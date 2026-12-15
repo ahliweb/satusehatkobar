@@ -2,6 +2,12 @@
 
 # Documentation
 
+**Looking for Satu Sehat Kobar itself?** Its product documents are in [`ssk/`](ssk/README.md) (Indonesian): blueprint, requirements, threat model, data, access, API contract, decisions and roadmap.
+
+The rest of this directory is the reference for the **inherited platform**. It came with the `awcms-one` template, still says `awcms-one` and BjekMart, and is kept as it is so that template merges stay readable. Issue numbers in it belong to `ahliweb/awcms-one`.
+
+## Inherited platform reference
+
 Architecture, schema, API, CMS workflow, storefront behaviour, testing, deployment, and process documentation for `awcms-one` — describing the repository **as it actually is in the tree today**, never as it was originally planned. Where the tree and an issue's original text disagree, these documents follow the tree, and say so. [`status.md`](status.md) is the single current-state summary these documents' own detail backs up; history — which issue or epic built which piece — lives in [`CHANGELOG.md`](../CHANGELOG.md) and the [ADR index](adr/README.md).
 
 | Document                                                                           | Contents                                                                                                                                                                                                                                                   |

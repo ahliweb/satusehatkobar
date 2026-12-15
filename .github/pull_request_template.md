@@ -1,30 +1,42 @@
-## Summary
+<!-- Repo ini publik: jangan menulis rahasia, data pribadi, atau nama repo privat. -->
 
-<!-- What changed, and why. A sentence or two is usually enough. -->
+Closes #<nomor issue>
 
-## Linked issue
+## Ringkasan
+Satu sampai tiga kalimat: apa yang berubah dan mengapa.
 
-Closes #
+## Jenis perubahan
+- [ ] Dokumen
+- [ ] Software
+- [ ] Keduanya
 
-## How it was verified
+## Bukti verifikasi
+Perintah dan hasilnya (tempel keluaran asli, bukan ringkasan). Check wajib repo harus berstatus `SUCCESS`.
 
-<!-- Commands you actually ran, and their result — not "should work". e.g.
+```text
+$ <perintah>
+<hasil>
+```
 
-     bun test                        → OK
-     bun run audit:dokumen           → OK
-     cd apps/cms && bun run check    → OK (only if apps/cms/ was touched)
--->
+## Risiko dan rollback
+Dampak bila gagal, cara mendeteksi, dan cara mundur (misalnya `git revert`). Bila tidak menyentuh produksi, tulis `Tidak menyentuh produksi` beserta alasannya.
 
-## Definition of Done
+## Dampak keamanan, privasi, dan aksesibilitas
+Hasil penilaian untuk tiga hal itu, atau `tidak relevan: alasan`.
 
-Mirrors [`AGENTS.md`](../AGENTS.md#definition-of-done) in substance — check what applies, and say in "How it was verified" above what does not and why.
+## Dokumen yang diperbarui
+- [ ] Dokumentasi yang terdampak diperbarui di PR ini (README, changelog, versi, catatan rilis), atau `tidak ada: alasan`
+- [ ] `git diff --name-only` sesuai scope issue; selisihnya dilaporkan sebagai temuan
 
-- [ ] Scoped to one workspace, or deliberately more than one (see `AGENTS.md`'s "Workspace boundaries").
-- [ ] `bun install` resolves cleanly.
-- [ ] Root `bun test` is green, and `bun run check:cms` too if `apps/cms/` was touched.
-- [ ] `bun run audit:dokumen`, `bun run audit:rilis`, and `bun run audit:translation` are green.
-- [ ] Any new or changed governance document ships its Indonesian mirror in this same change (`bun run docs:i18n:stamp`).
-- [ ] A changeset is added under `.changesets/` when this affects public behaviour, workspace structure, dependencies, or deployment.
-- [ ] Any new environment variable read by a root-level script is documented in `.env.example`.
-- [ ] If this PR syncs `apps/cms/` from upstream (`git subtree pull`), it is merged with a **merge commit** — never squashed, never rebased. (n/a otherwise.)
-- [ ] Documentation explaining the changed behaviour is updated in this same change.
+## Pemeriksaan
+- [ ] PR ini memuat tepat satu tujuan dan menutup issue lewat `Closes #n`
+- [ ] Tidak ada rahasia, token, kunci API, isi `.env`, atau data pribadi di berkas, commit, maupun deskripsi PR
+- [ ] Tidak ada nama, path, atau tautan repo privat
+- [ ] Tidak ada kode fitur SSK sebelum Gerbang 9 lolos (`docs/ssk/gerbang-9.md`)
+- [ ] `bun run ssk:spec:check` bersih
+- [ ] Changeset ditambahkan bila perilaku publik, struktur, dependensi, atau deployment berubah
+- [ ] Sinkronisasi hulu digabung dengan **merge commit**
+
+## Dikerjakan oleh
+- [ ] Manusia
+- [ ] Agent AI (sebut agent dan model): ...

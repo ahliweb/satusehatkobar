@@ -1,8 +1,75 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:0d93cfbc304573486472f388fc343a2551061164de920b0cf11d83cd8a48f67f -->
+<!-- i18n-source-hash: sha256:fc9048fdacf391b1f8e8a81a49ae441fffc2e0e81ee2d8a56e2a56b80a433fa7 -->
 
-# AGENTS.md — kontrak kerja awcms-one
+# AGENTS.md — kontrak kerja Satu Sehat Kobar
+
+Berlaku bagi manusia dan agen AI. **Bagian I** adalah kontrak produk ini sendiri. **Bagian II** diwarisi dari template `awcms-one` dan dipertahankan kata demi kata, supaya penggabungan template tetap mudah dibaca. Bila keduanya berbeda, Bagian I yang berlaku.
+
+# Bagian I: Satu Sehat Kobar
+
+## Apa repo ini
+
+Satu Sehat Kobar (SSK) adalah aplikasi internal untuk merencanakan kegiatan dan menerbitkan surat tugas yang disetujui di dinas kesehatan kabupaten. Repo ini adalah **produk turunan**: ia memiliki backend, database, rahasia, deployment, dan UAT-nya sendiri. Dokumen produk ada di [`docs/ssk/`](docs/ssk/README.md); mulai dari [`docs/ssk/status.md`](docs/ssk/status.md).
+
+## Aturan yang didahulukan
+
+**Tidak ada kode fitur SSK sebelum Gerbang 9.** Tabel `awcms_ssk_*`, izin `ssk.*`, rute `/api/v1/ssk`, dan layar admin SSK tidak boleh ditambahkan sebelum pemilik mencatat bahwa [Gerbang 9](docs/ssk/gerbang-9.md) lolos. Sampai saat itu pekerjaannya adalah spesifikasi, prototipe, keputusan, dan fondasi. Kode yang mendahului spesifikasi memaksa spesifikasi mengikuti kode.
+
+## Sumber kebenaran
+
+- **Kebutuhan, data, akses:** `docs/ssk/spec/*.yaml`. **Kontrak:** `docs/ssk/kontrak/*.yaml`. Sunting berkas ini, lalu jalankan `bun run ssk:spec`. Jangan menyunting `docs/ssk/katalog/` dengan tangan.
+- **ID bersifat tetap.** Nomor REQ, TST, THR, ALG, UI, dan OD tidak dinomori ulang atau dipakai ulang.
+- **Keputusan terbuka** ada di [`docs/ssk/keputusan-terbuka.md`](docs/ssk/keputusan-terbuka.md). Jangan menyelesaikannya dengan menulis kode atau teks yang mengandaikan jawabannya.
+- **Nilai yang belum diputuskan siapa pun** ditulis `(ditetapkan pemilik; belum ditetapkan)`. Jangan mengarang ambang, tanggal, tarif, atau nama resmi.
+- **Prototipe** di `design/prototype/` bukan kode produk dan tidak boleh diimpor oleh kode produk.
+
+## Saat pekerjaan fitur dimulai
+
+- Semuanya masuk ke satu modul aditif, `ssk`, di `apps/cms/src/modules/`, dengan tabel bernama `awcms_ssk_*`, `FORCE ROW LEVEL SECURITY`, dan migrasi bernomor `9000` sampai `9999` ([ADR-SSK-0002](docs/ssk/adr/0002-satu-modul-dan-pita-migrasi.md)).
+- Setiap slice berurutan: layar terhadap mock, backend terhadap kontrak, lalu penyatuan.
+- Otorisasi ditegakkan API dan sekali lagi oleh database. Tombol yang disembunyikan tidak melindungi apa pun.
+
+## Data dan kerahasiaan
+
+- Repo ini publik. Jangan meng-commit rahasia, kredensial, nama asli, NIP, nomor telepon, surat, atau pindaian. Jangan menyebut repo atau server privat.
+- Data uji dan contoh bersifat sintetis dan terlihat demikian: "Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`, domain di bawah `.test`.
+- Data pasien tidak pernah masuk SSK, termasuk sebagai contoh.
+
+## Yang tidak boleh dilakukan agen
+
+- Menandatangani, menomori, menyetujui, atau memberi tanggal dokumen resmi, atau menyebut nama pejabat.
+- Mengklaim sertifikasi, kepatuhan hukum, gerbang yang lolos, uji usabilitas yang terlaksana, atau deployment yang tidak terjadi.
+- Melakukan merge, rilis, perubahan setelan repo, atau penutupan issue massal tanpa persetujuan tegas pemilik.
+- Menyetujui pull request buatannya sendiri.
+
+## Bagian II yang tidak berlaku
+
+- **"Repositori ini tidak boleh menjadi backend runtime bersama"** dan aturan khusus template lainnya menjelaskan template. Repo inilah repo produk yang dituju aturan itu.
+- **Dua belas konteks CI menjadi delapan di sini.** Leg `template-*` dimatikan ([ADR-SSK-0007](docs/ssk/adr/0007-leg-template-dimatikan.md)).
+- **UAT dijalankan di sini**, bukan di hulu.
+- **`docs/ssk/` tidak punya cermin berbahasa Inggris**, sesuai keputusan ([ADR-SSK-0002](docs/ssk/adr/0002-satu-modul-dan-pita-migrasi.md)). Dokumen lain tetap dua bahasa.
+- **BjekMart, borneojek-mart, dan nomor issue** di Bagian II merujuk ke `ahliweb/awcms-one`, bukan repo ini.
+
+## Mengambil pembaruan dari hulu
+
+Dua remote memasok repo ini, keduanya dibatasi ke `main` dan tanpa tag: `awcms-one` (template, digabung dengan `git merge`) dan `awcms` (subtree di `apps/cms`). Kedua jenis pull request digabung dengan **merge commit**, tidak pernah squash atau rebase.
+
+```
+git remote add awcms-one https://github.com/ahliweb/awcms-one.git
+git config remote.awcms-one.fetch '+refs/heads/main:refs/remotes/awcms-one/main'
+git config remote.awcms-one.tagOpt --no-tags
+```
+
+Dasar template: `4f1cdd8b118d1a7e020b379bf84e63fde189fee9` (v0.23.0). Selesaikan konflik di berkas ini dengan mempertahankan Bagian I dan mengambil Bagian II dari template.
+
+## Definition of Done, di samping milik Bagian II
+
+- [ ] `bun run ssk:spec:check` bersih.
+- [ ] `bun run ssk:prototype --check` bersih, dan `bun run ssk:prototype:check` lolos bila prototipe berubah.
+- [ ] `docs/ssk/status.md` masih menggambarkan yang ada.
+
+# Bagian II: diwarisi dari template awcms-one
 
 Berlaku untuk manusia maupun agen AI yang bekerja di repo ini. Baca ini sebelum melakukan apa pun yang lain. Bila sebuah aturan di sini berbenturan dengan kebiasaan yang terasa alami, aturan di sinilah yang menang — setiap butir ada karena melanggarnya sudah, atau akan, menyebabkan cacat yang tidak terlihat sampai seseorang bertindak atas asumsi yang salah.
 

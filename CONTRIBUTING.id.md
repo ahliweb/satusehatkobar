@@ -1,10 +1,10 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](CONTRIBUTING.md)
 
-<!-- i18n-source-hash: sha256:aa23aaa9a33414826aa13fc56287e89ee39795526c76f00e883d5f887d224692 -->
+<!-- i18n-source-hash: sha256:135c9802a39ff3b405bbe5f513026a0a4155d84226dec5407416b82300ced20c -->
 
 # Panduan Kontribusi
 
-Terima kasih atas niat Anda untuk membantu. Sebelum yang lain: repo ini me-re-platform toko komersial borneojek-mart ke stack AWCMS ([issue #1](https://github.com/ahliweb/awcms-one/issues/1)), dan menyematkan `ahliweb/awcms` utuh sebagai `apps/cms` lewat `git subtree`. Baca [`AGENTS.md`](AGENTS.md) sebelum menyentuh apa pun — ia adalah kontrak kerja yang mengikat, bukan ringkasan, dan memuat satu aturan (syarat merge commit untuk subtree) yang mudah dilanggar karena kebiasaan dan mahal untuk dipulihkan.
+Terima kasih atas niat Anda untuk membantu. Repo ini memuat Satu Sehat Kobar, produk turunan yang menyematkan `ahliweb/awcms` utuh sebagai `apps/cms` dengan `git subtree`. Baca [`AGENTS.md`](AGENTS.id.md) sebelum menyentuh apa pun: Bagian I adalah kontrak produk ini dan mengalahkan Bagian II yang diwarisi. Dua aturannya mudah dilanggar karena kebiasaan: **tidak ada kode fitur SSK sebelum [Gerbang 9](docs/ssk/gerbang-9.md)**, dan kewajiban merge commit untuk sinkronisasi hulu.
 
 Kontributor agen AI: `AGENTS.md` ditulis untuk Anda sama seriusnya dengan untuk manusia. Baca dulu, sampai tuntas.
 
@@ -25,23 +25,24 @@ bun test                # rangkaian gerbang akar
 | `bun run audit:dokumen` | Tautan mati, indeks ADR, jalur yang disebut, kutipan ADR, hitungan tertaut di seluruh markdown repo ini |
 | `bun run audit:rilis` | Backlog changeset yang menunggu |
 | `bun run audit:translation` | Cermin Indonesia yang basi atau hilang |
+| `bun run ssk:spec:check` | Spesifikasi produk saling cocok dan katalognya mutakhir |
 | `bun run docs:i18n:stamp` | Menulis banner bahasa + penanda hash sumber pada cermin sebuah dokumen |
 | `bun run check:cms` | Rangkaian gerbang penuh `apps/cms` sendiri — lihat `apps/cms/AGENTS.md` |
 | `bun audit` | Kerentanan rantai dependency |
 | `bun run release` | Memotong rilis bertag dari changeset yang menunggu (tindakan maintainer) |
 
-Skrip akar `dev`/`build`/`check`/`serve` mendelegasikan ke `apps/storefront` (`cd apps/storefront && bun run <skrip>`) — workspace itu sudah membawa seluruh situs publik dan rangkaian gerbangnya sendiri sejak increment 2 ([issue #5](https://github.com/ahliweb/awcms-one/issues/5)).
+Skrip akar `dev`/`build`/`check`/`serve` didelegasikan ke `apps/storefront` (`cd apps/storefront && bun run <skrip>`), yaitu situs publik.
 
 ## Alur kontribusi
 
-1. **Mulai dari sebuah issue** dengan cakupan yang jelas — pilih yang paling sesuai di antara [formulir issue](.github/ISSUE_TEMPLATE/): **Bug report**, **Feature request**, atau **Upstream sync (apps/cms)**. Issue kosong tetap tersedia untuk apa pun yang tidak cocok dengan salah satu dari ketiganya, misalnya sebuah epic yang mencakup beberapa child issue.
+1. **Mulai dari sebuah issue** dengan cakupan jelas dan ID kebutuhan yang dilayaninya. Pilih [formulir issue](.github/ISSUE_TEMPLATE/): **Fitur atau tugas**, **Laporan bug**, **Riset**, atau **Epik**.
 2. **Branch dari `main` sebelum menyentuh berkas apa pun.** Jangan commit langsung ke `main`.
 3. **Satu iterasi = satu cakupan atomik**, terbatas pada satu workspace kecuali perubahannya memang tentang lebih dari satu — lihat "Workspace boundaries" di `AGENTS.md`. Selesaikan dan validasi sebelum berpindah.
 4. **Perbarui dokumentasi** di iterasi yang sama saat perilaku, alur kerja, struktur, atau konfigurasi berubah. Dokumen governance ikut mengirim cermin Indonesianya di perubahan yang sama (`bun run docs:i18n:stamp`).
 5. **Tulis sebuah changeset** di [`.changesets/`](.changesets/README.md) di iterasi yang sama, bukan dikumpulkan di akhir.
 6. **Jalankan `bun test`** (dan `bun run check:cms` bila perubahan menyentuh `apps/cms/`); keduanya harus bersih.
 7. **Buka Pull Request** dengan `Closes #<issue>`, mengisi [`.github/pull_request_template.md`](.github/pull_request_template.md) — GitHub sudah mengisinya lebih dulu, dan daftar periksanya mengulang Definition of Done dari bagian ini. Merge setelah review dan CI hijau.
-8. **Bila PR menyinkronkan `apps/cms/` dari upstream** (`git subtree pull`), ia **wajib** di-merge dengan merge commit — jangan pernah di-squash, jangan pernah di-rebase. "The subtree embed" di `AGENTS.md` menjelaskan alasannya. Ini kini juga berlaku secara mekanis untuk setiap PR di repositori ini: squash dan rebase merge dinonaktifkan di seluruh repositori (issue #149), jadi merge commit adalah satu-satunya metode yang ditawarkan tombol merge GitHub.
+8. **Bila PR menyinkronkan `apps/cms/` dari upstream** (`git subtree pull`), ia **wajib** di-merge dengan merge commit — jangan pernah di-squash, jangan pernah di-rebase. "The subtree embed" di `AGENTS.md` menjelaskan alasannya. Ini kini juga berlaku secara mekanis untuk setiap PR di repositori ini: squash dan rebase merge dinonaktifkan di seluruh repositori, jadi merge commit adalah satu-satunya metode yang ditawarkan tombol merge GitHub.
 9. **Saat backlog changeset yang menunggu jatuh tempo** (`bun run audit:rilis` memerah melewati 20 berkas atau 14 hari), seorang maintainer menjalankan `bun run release`, yang melipat backlog ke `CHANGELOG.md` dan menandai tag `vX.Y.Z`.
 
 ### Penamaan branch

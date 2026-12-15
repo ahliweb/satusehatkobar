@@ -1,12 +1,12 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](CODE_OF_CONDUCT.md)
 
-<!-- i18n-source-hash: sha256:499d9b1ed8680f620839fe5cd223561e20e5b1b5712bef0e00cf106374972369 -->
+<!-- i18n-source-hash: sha256:3e08dcc2743fe3006332645a6865ba03b6f40d898f0f880e8af75a252b65ffe2 -->
 
 # Kode Etik
 
 ## Komitmen
 
-Repo ini melakukan re-platform toko komersial sungguhan, borneojek-mart. Kontributornya datang dari latar belakang berbeda — insinyur, orang yang memahami skema sumber dan bisnis yang dilayaninya, serta reviewer dari sisi AWCMS maupun sisi borneojek-mart. Semuanya diperlakukan setara.
+Proyek ini melayani dinas kesehatan. Kontributornya datang dari latar belakang berbeda: insinyur, pegawai yang menulis dan menyetujui surat tugas, dan peninjau. Semuanya diperlakukan setara.
 
 Kami berkomitmen menjadikan partisipasi di repo ini bebas dari pelecehan bagi siapa pun, tanpa memandang usia, ukuran tubuh, disabilitas, etnis, identitas dan ekspresi gender, tingkat pengalaman, pendidikan, status sosial-ekonomi, kebangsaan, penampilan, ras, agama, atau identitas dan orientasi seksual.
 
@@ -17,8 +17,8 @@ Perilaku yang diharapkan:
 - Menggunakan bahasa yang ramah dan inklusif.
 - Menghormati sudut pandang dan pengalaman yang berbeda.
 - Menerima kritik yang membangun dengan lapang dada.
-- Mengutamakan kebenaran data yang di-re-platform dan penggunanya kelak, di atas preferensi pribadi.
-- Memperlakukan perbedaan pendapat soal skema sumber, atau soal bagaimana ia seharusnya diekspresikan ulang, sebagai pertanyaan teknis yang diselesaikan dengan bukti — bukan soal siapa yang menyatakannya paling percaya diri.
+- Mengutamakan yang benar bagi pegawai dan catatan publik, di atas preferensi pribadi.
+- Memperlakukan perbedaan pendapat tentang aturan atau kebutuhan sebagai pertanyaan yang diselesaikan dengan bukti, bukan dengan jabatan atau rasa percaya diri.
 
 Perilaku yang tidak dapat diterima:
 

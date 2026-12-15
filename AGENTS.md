@@ -1,6 +1,73 @@
 🇬🇧 English (source) · 🇮🇩 [Bahasa Indonesia](AGENTS.id.md)
 
-# AGENTS.md — awcms-one's working contract
+# AGENTS.md — Satu Sehat Kobar working contract
+
+Applies to humans and AI agents alike. **Part I** is this product's own contract. **Part II** is inherited from the `awcms-one` template and kept word for word, so that template merges stay readable. Where they disagree, Part I wins.
+
+# Part I: Satu Sehat Kobar
+
+## What this repository is
+
+Satu Sehat Kobar (SSK) is an internal application for planning activities and issuing approved duty letters in a district health office. It is a **derived product**: it owns its backend, database, secrets, deployment and UAT. Product documents are in [`docs/ssk/`](docs/ssk/README.md); start with [`docs/ssk/status.md`](docs/ssk/status.md).
+
+## The rule that comes first
+
+**No SSK feature code before Gate 9.** No `awcms_ssk_*` table, `ssk.*` permission, `/api/v1/ssk` route or SSK admin screen may be added until the owner records that [Gate 9](docs/ssk/gerbang-9.md) has passed. Until then the work is specification, prototype, decisions and the foundation. Code that comes before its specification forces the specification to follow the code.
+
+## Sources of truth
+
+- **Requirements, data, access:** `docs/ssk/spec/*.yaml`. **Contracts:** `docs/ssk/kontrak/*.yaml`. Edit these, then run `bun run ssk:spec`. Never edit `docs/ssk/katalog/` by hand.
+- **IDs are permanent.** REQ, TST, THR, ALG, UI and OD numbers are not renumbered or reused.
+- **Open decisions** are in [`docs/ssk/keputusan-terbuka.md`](docs/ssk/keputusan-terbuka.md). Do not settle one by writing code or text that assumes the answer.
+- **A value nobody has decided** is written `(ditetapkan pemilik; belum ditetapkan)`. Never invent a threshold, date, rate or official name.
+- **The prototype** in `design/prototype/` is not product code and must not be imported by it.
+
+## When feature work starts
+
+- Everything goes into one additive module, `ssk`, in `apps/cms/src/modules/`, with tables named `awcms_ssk_*`, `FORCE ROW LEVEL SECURITY`, and migrations numbered `9000` to `9999` ([ADR-SSK-0002](docs/ssk/adr/0002-satu-modul-dan-pita-migrasi.md)).
+- Each slice runs in order: screen against the mock, backend against the contract, then integration.
+- Authorization is enforced by the API and again by the database. A hidden button protects nothing.
+
+## Data and confidentiality
+
+- This repository is public. Commit no secret, credential, real name, employee number, phone number, letter or scan. Do not name private repositories or servers.
+- Test and example data is synthetic and looks it: "Pegawai Contoh 01", numbers beginning with `99`, document numbers beginning with `CONTOH/`, domains under `.test`.
+- Patient data never enters SSK, not even as an example.
+
+## What an agent must not do
+
+- Sign, number, approve or date an official document, or name an official.
+- Claim certification, legal compliance, a passed gate, a held usability test or a deployment that did not happen.
+- Merge, release, change repository settings, or close issues in bulk without the owner's explicit yes.
+- Approve its own pull request.
+
+## Where Part II does not apply
+
+- **"This repository must never become the shared runtime backend"** and the other template-only rules describe the template. This is the product repository that they send work to.
+- **Twelve CI contexts are eight here.** The `template-*` legs are off ([ADR-SSK-0007](docs/ssk/adr/0007-leg-template-dimatikan.md)).
+- **UAT is run here**, not upstream.
+- **`docs/ssk/` has no English mirror**, by decision ([ADR-SSK-0002](docs/ssk/adr/0002-satu-modul-dan-pita-migrasi.md)). Every other document keeps the two-language rule.
+- **BjekMart, borneojek-mart and issue numbers** in Part II refer to `ahliweb/awcms-one`, not to this repository.
+
+## Taking updates from upstream
+
+Two remotes feed this repository, both limited to `main` and without tags: `awcms-one` (the template, merged with `git merge`) and `awcms` (the subtree in `apps/cms`). Both kinds of pull request are merged with a **merge commit**, never squashed or rebased.
+
+```
+git remote add awcms-one https://github.com/ahliweb/awcms-one.git
+git config remote.awcms-one.fetch '+refs/heads/main:refs/remotes/awcms-one/main'
+git config remote.awcms-one.tagOpt --no-tags
+```
+
+Template base: `4f1cdd8b118d1a7e020b379bf84e63fde189fee9` (v0.23.0). Resolve a conflict in this file by keeping Part I and taking the template's Part II.
+
+## Definition of Done, in addition to Part II's
+
+- [ ] `bun run ssk:spec:check` is clean.
+- [ ] `bun run ssk:prototype --check` is clean, and `bun run ssk:prototype:check` passes when the prototype changed.
+- [ ] `docs/ssk/status.md` still describes what exists.
+
+# Part II: inherited from the awcms-one template
 
 Applies to humans and AI agents working in this repo alike. Read this before doing anything else. Where a rule here collides with a habit that feels natural, the rule here wins — every item exists because breaking it has caused, or would cause, a defect that is invisible until someone acts on the wrong assumption.
 

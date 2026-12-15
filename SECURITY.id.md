@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](SECURITY.md)
 
-<!-- i18n-source-hash: sha256:b936faef6988d026f2f8d339b8b07ce20790392b19c52902f11977f98562b397 -->
+<!-- i18n-source-hash: sha256:42add59b21f0a928c41c381ac7ad08aaf990ef18580d50363a6ab39b90842821 -->
 
 # Kebijakan Keamanan
 
@@ -8,15 +8,29 @@
 
 **Jangan buka issue publik untuk kerentanan yang bisa dieksploitasi.**
 
-Laporkan lewat [GitHub Security Advisory](https://github.com/ahliweb/awcms-one/security/advisories/new) (jalur privat). Sertakan langkah reproduksi, perkiraan dampak, dan commit yang Anda uji.
+Laporkan lewat [GitHub Security Advisory](https://github.com/ahliweb/satusehatkobar/security/advisories/new) (jalur privat). Sertakan langkah reproduksi, perkiraan dampak, dan commit yang Anda uji.
 
 Kami menargetkan respons awal dalam **3 hari kerja** dan perbaikan untuk kerentanan yang terkonfirmasi dalam **14 hari kerja**, tergantung tingkat keparahannya.
+
+Jangan pernah melampirkan surat asli, data pegawai, atau data pasien pada laporan. Contoh sintetis sudah cukup.
+
+## Satu Sehat Kobar
+
+**Belum ada yang dideploy, dan belum ada fitur SSK dalam kode.** Rancangannya terbuka untuk ditinjau sekarang, saat menemukan cacat masih paling murah:
+
+- [`docs/ssk/threat-model.md`](docs/ssk/threat-model.md) memuat 13 ancaman slice S1, mitigasinya, dan sisa risikonya.
+- [`docs/ssk/access-control.md`](docs/ssk/access-control.md) menjelaskan empat lapisan yang masing-masing harus menolak permintaan tak berwenang.
+- [`docs/ssk/dpia.md`](docs/ssk/dpia.md) membahas data pribadi pegawai. Isinya draf yang belum disetujui pengendali mana pun.
+
+Empat temuan diperlakukan sebagai kritis apa pun tingkat teknisnya: menyetujui surat tugas sendiri, dua surat dengan satu nomor, dokumen terbit yang dapat diubah, dan pindaian yang dapat dibaca tanpa izin.
+
+Semua yang ada di bawah menjelaskan **platform yang diwarisi**. Permukaan commerce adalah bagian dari kode tetapi bukan bagian produk ini. Semuanya harus dimatikan untuk tenant-nya sebelum deployment apa pun. Riwayat di bagian itu, termasuk catatan pemindaian dan nomor issue, milik `ahliweb/awcms-one`.
 
 ## Lima permukaan, dilaporkan dengan cara sama tetapi dimiliki berbeda
 
 Repo ini adalah monorepo, dan hari ini ia memuat lima permukaan serangan sungguhan beserta perkakas di sekitarnya:
 
-- **`apps/cms`** — `ahliweb/awcms`, disematkan utuh lewat `git subtree`. Ia adalah system of record platform ini: basis data, autentikasi, otorisasi (RBAC/ABAC), dan setiap modul yang menyimpan data komersial — termasuk, sejak increment 4, tabel akun-pelanggan/OTP/sesi dan integrasi provider increment 5. Kerentanan yang ditemukan di kodenya, sebagaimana berada di repositori ini, dilaporkan di sini (GitHub Security Advisory pada `ahliweb/awcms-one`), karena di situlah kode yang terdampak sebenarnya berjalan. [`apps/cms/SECURITY.md`](apps/cms/SECURITY.md) (dibawa dari upstream) mendokumentasikan rincian permukaan itu lebih dalam. Bila cacat yang sama belum diperbaiki di `ahliweb/awcms` versi terkini, laporkan juga di sana, karena deployment lain proyek itu ikut memilikinya — salinan repo ini tetap diperbaiki di sini, mengikuti subtree pull yang dijelaskan di [`AGENTS.md`](AGENTS.md#the-subtree-embed).
+- **`apps/cms`** — `ahliweb/awcms`, disematkan utuh lewat `git subtree`. Ia adalah system of record platform ini: basis data, autentikasi, otorisasi (RBAC/ABAC), dan setiap modul yang menyimpan data komersial — termasuk, sejak increment 4, tabel akun-pelanggan/OTP/sesi dan integrasi provider increment 5. Kerentanan yang ditemukan di kodenya, sebagaimana berada di repositori ini, dilaporkan di sini (GitHub Security Advisory pada repo ini), karena di situlah kode yang terdampak sebenarnya berjalan. [`apps/cms/SECURITY.md`](apps/cms/SECURITY.md) (dibawa dari upstream) mendokumentasikan rincian permukaan itu lebih dalam. Bila cacat yang sama belum diperbaiki di `ahliweb/awcms` versi terkini, laporkan juga di sana, karena deployment lain proyek itu ikut memilikinya — salinan repo ini tetap diperbaiki di sini, mengikuti subtree pull yang dijelaskan di [`AGENTS.md`](AGENTS.md#the-subtree-embed).
 - **Permukaan commerce anonim milik `apps/storefront`** — sejak increment 2, browser pembeli memanggil endpoint `/api/v1/commerce/storefront/*` anonim dan lintas-origin milik `apps/cms` langsung, untuk kutipan keranjang, pembuatan pesanan, pelacakan pesanan, konfirmasi pembayaran, pembatalan, dan ulasan. Lihat "Permukaan anonim storefront" di bawah untuk perlindungan yang berlaku. Kode ini hidup di `apps/cms` (endpoint itu sendiri) dan `apps/storefront` (klien yang memanggilnya); kerentanan di salah satunya dilaporkan di sini.
 - **Permukaan pelanggan terautentikasi milik `apps/storefront`** — sejak increment 4 ([ADR-0016](docs/adr/0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md), [issue #32](https://github.com/ahliweb/awcms-one/issues/32)), browser pembeli yang terverifikasi OTP memegang sesi bearer dan memanggil sumber daya `/api/v1/commerce/storefront/account/*` milik `apps/cms` langsung — login/registrasi, profil, alamat, wishlist, riwayat pesanan, ulasan, dan program afiliasi. Lihat "Permukaan pelanggan terautentikasi storefront" di bawah untuk perlindungan yang berlaku. Kode ini hidup di `apps/cms` (endpoint itu sendiri) dan `apps/storefront` (`apps/storefront/src/lib/akun-sesi.ts`/`akun-klien.ts`, klien sesinya); kerentanan di salah satunya dilaporkan di sini.
 - **Permukaan provider dan webhook milik `apps/cms`** — sejak increment 5 ([ADR-0017](docs/adr/0017-external-providers-are-commerce-owned-ports-with-env-credentials-and-token-addressed-webhooks.md), [issue #33](https://github.com/ahliweb/awcms-one/issues/33)), `commerce` memiliki sekumpulan port dan adapter yang menghadap provider (payment gateway Midtrans Snap dengan intake webhook beralamat-token, outbox OTP WhatsApp lewat Fonnte/Meta Cloud API, cache tarif kurir RajaOngkir) yang dipanggil masuk oleh layanan eksternal, atau yang memanggil keluar ke salah satunya. Lihat "Permukaan provider dan webhook" di bawah untuk perlindungan yang berlaku.

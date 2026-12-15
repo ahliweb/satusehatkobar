@@ -1,8 +1,10 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](status.md)
 
-<!-- i18n-source-hash: sha256:41311f9de618bc3ec0e14ac192b9864b54e435ebbbac78803325fdce4a571474 -->
+<!-- i18n-source-hash: sha256:433dc87c521a5c57dd66901818a04da5859d67d3b56dca70bda0521e306a8d8f -->
 
 # Status
+
+> Halaman ini menjelaskan **platform yang diwarisi** sebagaimana ditinggalkan template `awcms-one`. Yang sudah ada dari Satu Sehat Kobar tercatat di [`ssk/status.md`](ssk/status.md).
 
 Referensi keadaan-terkini tunggal untuk `awcms-one` — apa yang ada, per permukaan, dan apa yang belum, masing-masing item menaut ke dokumen atau ADR yang punya detailnya. Bukan kronik increment: riwayat hidup di [`CHANGELOG.md`](../CHANGELOG.md) dan [indeks ADR](adr/README.id.md); halaman ini hanya menyatakan apa yang benar tentang tree hari ini. Di mana halaman ini dan dokumen lain berbeda, detail dokumen lain itu yang menang dan halaman ini sudah usang — ajukan issue.
 

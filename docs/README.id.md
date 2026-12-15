@@ -1,8 +1,14 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:9c08a5cab55cf72a73b65d50d2e53ba0a8f02970b57eceb3ced7b19f72106df4 -->
+<!-- i18n-source-hash: sha256:f3c3bfa3d5757bfde4690dc687d0376b1312129ef19d2ff372f9337c38d1d34e -->
 
 # Dokumentasi
+
+**Mencari Satu Sehat Kobar sendiri?** Dokumen produknya ada di [`ssk/`](ssk/README.md): blueprint, kebutuhan, model ancaman, data, akses, kontrak API, keputusan, dan roadmap.
+
+Isi lain direktori ini adalah rujukan **platform yang diwarisi**. Dokumennya datang bersama template `awcms-one`, masih menyebut `awcms-one` dan BjekMart, dan dibiarkan demikian supaya penggabungan template tetap mudah dibaca. Nomor issue di dalamnya milik `ahliweb/awcms-one`.
+
+## Rujukan platform yang diwarisi
 
 Dokumentasi arsitektur, skema, API, alur kerja CMS, perilaku storefront, pengujian, deployment, dan proses untuk `awcms-one` — mendeskripsikan repositori **sebagaimana ia benar-benar ada di tree hari ini**, tidak pernah sebagaimana direncanakan semula. Di mana tree dan teks asli suatu issue berbeda, dokumen-dokumen ini mengikuti tree, dan menyatakannya. [`status.md`](status.id.md) adalah ringkasan keadaan-terkini tunggal yang didukung detail dokumen-dokumen ini sendiri; riwayat — issue atau epic mana yang membangun bagian mana — hidup di [`CHANGELOG.md`](../CHANGELOG.md) dan [indeks ADR](adr/README.id.md).
 

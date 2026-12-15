@@ -1,42 +1,42 @@
 [
   {
     "slug": "beranda-tentang",
-    "title": "Tentang PT Contoh Karya",
+    "title": "Tentang Satu Sehat Kobar",
     "pageType": "landing",
-    "excerpt": "Profil singkat PT Contoh Karya, perusahaan contoh untuk profil build 'landing'.",
+    "excerpt": "Aplikasi kerja internal untuk agenda, surat tugas, dan persetujuannya.",
     "bodyParagraphs": [
-      "PT Contoh Karya adalah perusahaan fiktif yang digunakan sebagai contoh isi (sample content) untuk profil build 'landing' pada template awcms-one.",
-      "PLACEHOLDER — konten contoh. Ganti paragraf ini dengan profil perusahaan sungguhan sebelum situs ini dipublikasikan."
+      "Satu Sehat Kobar membantu pegawai merencanakan kegiatan dan mengurus surat tugas tanpa mengetik ulang data yang sama.",
+      "CONTOH ISI. Ganti dengan keterangan resmi sebelum situs dipublikasikan."
     ]
   },
   {
     "slug": "layanan",
-    "title": "Layanan Kami",
+    "title": "Yang dikerjakan aplikasi",
     "pageType": "standard",
-    "excerpt": "Ringkasan layanan contoh PT Contoh Karya.",
+    "excerpt": "Agenda, surat tugas, persetujuan bertingkat, dan dokumen bernomor.",
     "bodyParagraphs": [
-      "Halaman ini merangkum layanan contoh yang ditawarkan PT Contoh Karya — isi dengan layanan sungguhan perusahaan Anda.",
-      "PLACEHOLDER — konten contoh untuk demonstrasi profil build 'landing'."
+      "Aplikasi ini dipakai pegawai. Situs ini tidak menerima pengaduan, pendaftaran pasien, atau permohonan layanan kesehatan.",
+      "CONTOH ISI. Fitur di halaman ini masih dirancang dan belum tersedia."
     ]
   },
   {
     "slug": "kontak",
     "title": "Kontak",
     "pageType": "standard",
-    "excerpt": "Informasi kontak contoh PT Contoh Karya.",
+    "excerpt": "Kontak contoh yang belum aktif.",
     "bodyParagraphs": [
-      "Hubungi kami melalui alamat surel kontak@example.com atau telepon +62 800 0000 0000 (nomor dan alamat surel placeholder, tidak aktif).",
-      "PLACEHOLDER — ganti dengan informasi kontak sungguhan sebelum situs ini dipublikasikan."
+      "Alamat surel kontak@example.com dan telepon +62 800 0000 0000 adalah contoh dan tidak aktif.",
+      "CONTOH ISI. Ganti dengan kontak resmi sebelum situs dipublikasikan."
     ]
   },
   {
     "slug": "kebijakan-privasi",
     "title": "Kebijakan Privasi",
     "pageType": "legal",
-    "excerpt": "Bagaimana PT Contoh Karya mengumpulkan dan menggunakan data pengunjung.",
+    "excerpt": "Kebijakan contoh untuk pengunjung situs publik.",
     "bodyParagraphs": [
-      "Kebijakan ini menjelaskan bagaimana PT Contoh Karya mengumpulkan, menggunakan, dan melindungi data pengunjung situs ini.",
-      "PLACEHOLDER — konten seed awal. Operator menggantikan paragraf ini dengan kebijakan privasi resmi sebelum situs ini dipublikasikan."
+      "Situs publik ini tidak meminta data pribadi pengunjung dan tidak memuat data pasien.",
+      "CONTOH ISI. Kebijakan resmi ditetapkan pengendali data sebelum situs dipublikasikan."
     ]
   }
 ]

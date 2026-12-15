@@ -2,7 +2,7 @@
 
 # Contributing Guide
 
-Thank you for intending to help. Before anything else: this repo re-platforms the borneojek-mart commerce store onto the AWCMS stack ([issue #1](https://github.com/ahliweb/awcms-one/issues/1)), and it embeds `ahliweb/awcms` whole as `apps/cms` via `git subtree`. Read [`AGENTS.md`](AGENTS.md) before touching anything — it is the binding working contract, not a summary, and it carries one rule (the subtree merge-commit requirement) that is easy to break by habit and expensive to recover from.
+Thank you for intending to help. This repository holds Satu Sehat Kobar, a derived product that embeds `ahliweb/awcms` whole as `apps/cms` with `git subtree`. Read [`AGENTS.md`](AGENTS.md) before touching anything: Part I is the product's own contract and wins over the inherited Part II. Two of its rules are easy to break by habit: **no SSK feature code before [Gate 9](docs/ssk/gerbang-9.md)**, and the merge-commit requirement for upstream syncs.
 
 AI agent contributors: `AGENTS.md` is written for you as much as for a human. Read it first, in full.
 
@@ -23,23 +23,24 @@ bun test                # the root gate suite
 | `bun run audit:dokumen` | Dead links, ADR index, named paths, ADR citations, linked counts across this repo's markdown |
 | `bun run audit:rilis` | The waiting changeset backlog |
 | `bun run audit:translation` | Stale or missing Indonesian mirrors |
+| `bun run ssk:spec:check` | The product specification agrees with itself and its catalog is current |
 | `bun run docs:i18n:stamp` | Writes the language banner + source-hash marker on a document's mirror |
 | `bun run check:cms` | `apps/cms`'s own full gate chain — see `apps/cms/AGENTS.md` |
 | `bun audit` | Dependency-chain vulnerabilities |
 | `bun run release` | Cuts a tagged release from the waiting changesets (a maintainer's action) |
 
-The root `dev`/`build`/`check`/`serve` scripts delegate into `apps/storefront` (`cd apps/storefront && bun run <script>`) — that workspace has carried the full public site and its own gate chain since increment 2 ([issue #5](https://github.com/ahliweb/awcms-one/issues/5)).
+The root `dev`/`build`/`check`/`serve` scripts delegate into `apps/storefront` (`cd apps/storefront && bun run <script>`), the public site.
 
 ## The contribution flow
 
-1. **Start from an issue** with a clear scope — pick the closest fit among the [issue forms](.github/ISSUE_TEMPLATE/): **Bug report**, **Feature request**, or **Upstream sync (apps/cms)**. A blank issue stays available for anything that does not fit one of those three, such as an epic spanning several child issues.
+1. **Start from an issue** with a clear scope and the ID of the requirement it serves. Pick an [issue form](.github/ISSUE_TEMPLATE/): **Fitur atau tugas**, **Laporan bug**, **Riset**, or **Epik**. The forms are in Indonesian because the office staff use them too.
 2. **Branch from `main` before touching any file.** Do not commit directly to `main`.
 3. **One iteration = one atomic scope**, scoped to one workspace unless the change is genuinely about more than one — see `AGENTS.md`'s "Workspace boundaries". Finish and validate it before moving on.
 4. **Update the documentation** in the same iteration when behaviour, workflow, structure, or configuration changes. A governance document ships its Indonesian mirror in the same change (`bun run docs:i18n:stamp`).
 5. **Write a changeset** in [`.changesets/`](.changesets/README.md) in the same iteration, not batched up at the end.
 6. **Run `bun test`** (and `bun run check:cms` if the change touched `apps/cms/`); both must be clean.
 7. **Open a Pull Request** with `Closes #<issue>`, filling in [`.github/pull_request_template.md`](.github/pull_request_template.md) — GitHub pre-fills it, and its checklist restates this section's own Definition of Done. Merge after review and a green CI.
-8. **If the PR syncs `apps/cms/` from upstream** (`git subtree pull`), it **must** be merged with a merge commit — never squashed, never rebased. `AGENTS.md`'s "The subtree embed" explains why. This is also now mechanically true of every PR in the repo: squash and rebase merges are disabled repository-wide (issue #149), so a merge commit is the only method GitHub's merge button offers.
+8. **If the PR syncs `apps/cms/` from upstream** (`git subtree pull`), it **must** be merged with a merge commit — never squashed, never rebased. `AGENTS.md`'s "The subtree embed" explains why. This is also now mechanically true of every PR in the repo: squash and rebase merges are disabled repository-wide, so a merge commit is the only method GitHub's merge button offers.
 9. **When the waiting changeset backlog is due** (`bun run audit:rilis` reddens past 20 files or 14 days), a maintainer runs `bun run release`, which folds the backlog into `CHANGELOG.md` and tags `vX.Y.Z`.
 
 ### Branch naming

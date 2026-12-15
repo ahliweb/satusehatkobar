@@ -2,6 +2,8 @@
 
 # Status
 
+> This page describes the **inherited platform** as the `awcms-one` template left it. What exists of Satu Sehat Kobar is in [`ssk/status.md`](ssk/status.md).
+
 The single, current-state reference for `awcms-one` — what exists, by surface, and what does not, each item linking to the document or ADR that has the detail. No increment chronicle: history lives in [`CHANGELOG.md`](../CHANGELOG.md) and the [ADR index](adr/README.md); this page only states what is true of the tree today. Where this page and another document disagree, the other document's own detail wins and this page is stale — file an issue.
 
 ## The platform

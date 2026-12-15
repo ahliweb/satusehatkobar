@@ -1,125 +1,74 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:d98432c049c823eae950942ec4ff765b9db0e6f70bccc0bc9636da0c7318e2f4 -->
+<!-- i18n-source-hash: sha256:d488092c5960a0222e54d4ba9372f22c7289702f60fa8284cb5e55a7167fe6ea -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
-# awcms-one
+# Satu Sehat Kobar
 
-**Satu Sehat Kobar** adalah deployment yang dibuat dari template [awcms-one](https://github.com/ahliweb/awcms-one) — Bun, Astro, dan PostgreSQL dengan row-level security. Profil build-nya adalah `landing` dan domain kanoniknya adalah `satusehatkobar.test` (lihat [`docs/template.md`](docs/template.id.md)).
+Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya. Pegawai merencanakan kegiatan, mengajukan Surat Tugas, menunggu persetujuan bertingkat, lalu menerima dokumen resmi bernomor.
 
-## Letak repo ini di keluarga AWCMS
+SSK **tidak memuat data pasien** dan tidak menggantikan aplikasi kearsipan nasional.
 
-| | |
+## Keadaan sekarang
+
+| Bagian | Keadaan |
 | --- | --- |
-| **Repo ini** | `ahliweb/awcms-one` — monorepo Bun: satu backend commerce/berita (`apps/cms`), satu storefront publik (`apps/storefront`), satu kontrak DTO bersama (`packages/kontrak`) |
-| **Backend / system of record** | `apps/cms`, di repo ini — `ahliweb/awcms` disematkan utuh lewat `git subtree`, menjaga riwayat upstream tetap ada |
-| **Repo model** | [`ahliweb/media-lenterakalteng`](https://github.com/ahliweb/media-lenterakalteng) — tata letak workspace, gerbang audit, konvensi changeset, dan struktur dokumen governance di repo ini diadaptasi darinya |
+| Fondasi AWCMS: admin, tenant, identitas, audit, situs publik | Berjalan di lokal |
+| Spesifikasi slice S1, agenda sampai surat terbit | Draf lengkap |
+| Kontrak API dengan mock yang dihasilkan | Draf |
+| Prototipe yang dapat diklik | Siap diuji; belum ada pengujian |
+| Fitur SSK (modul `ssk`) | **Belum dibangun.** Menunggu Gerbang 9 |
+| Staging dan produksi | Belum ada |
 
-## Kenapa `apps/cms` menyematkan `awcms` utuh
+Catatan terbarunya ada di [`docs/ssk/status.md`](docs/ssk/status.md).
 
-Modul commerce yang dibutuhkan platform ini tidak bisa berdiri sendiri — ia bergantung pada infrastruktur bersama `awcms` yang tidak punya paket mandiri: `withTenant` (konteks tenant RLS), `authorizeInTransaction` (RBAC/ABAC), `appendDomainEvent` (outbox), `recordAuditEvent`, `_shared/module-contract` (`defineModule`), `getDatabaseClient`, runner migrasi SQL, dan `_shared/api-response`. Jadi `awcms` disematkan utuh, lewat `git subtree`, alih-alih dijadikan dependency sebagai paket — lihat [`AGENTS.md`](AGENTS.md#the-subtree-embed) untuk mekanika sinkronisasi dan satu aturan yang melindunginya.
+## Mulai dari sini
 
-## Gunakan sebagai template
-
-Repositori ini dibuat dari template [`ahliweb/awcms-one`](https://github.com/ahliweb/awcms-one) menggunakan `bun run template:init` milik template itu sendiri — lihat [`docs/template.md`](https://github.com/ahliweb/awcms-one/blob/main/docs/template.md) repositori tersebut untuk panduannya dan [ADR-0018](https://github.com/ahliweb/awcms-one/blob/main/docs/adr/0018-awcms-one-is-a-template-with-build-profiles-and-an-idempotent-init.md) untuk keputusan desain di baliknya.
-
-## Dokumentasi
-
-| Dokumen | Isi |
+| Anda | Baca |
 | --- | --- |
-| [`docs/status.md`](docs/status.id.md) | Referensi keadaan-terkini: apa yang ada per permukaan, apa yang belum — mulai di sini untuk "apa yang sungguh ada hari ini" |
-| [`AGENTS.md`](AGENTS.md) | Kontrak kerja repo ini — dibaca sebelum melakukan apa pun, manusia maupun agen |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Penyiapan, alur kerja, konvensi branch/commit, Definition of Done |
-| [`SECURITY.md`](SECURITY.md) | Cara melaporkan kerentanan, dan permukaan serangan repo ini hari ini |
-| [`GOVERNANCE.md`](GOVERNANCE.md) | Peran, alur keputusan, rilis |
-| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Perilaku yang diharapkan |
-| [`SUPPORT.md`](SUPPORT.md) | Ke mana pertanyaan atau laporan bug diarahkan |
-| [`CHANGELOG.md`](CHANGELOG.md) | Riwayat rilis, dilipat dari changeset — riwayat per-increment yang tidak lagi dibawa README ini |
-| [`.changesets/README.md`](.changesets/README.md) | Cara menulis catatan perubahan |
-| [`knowledge/README.md`](knowledge/README.md) | Workflow graf pengetahuan Graphify + Obsidian yang terfederasi |
-| [`docs/README.md`](docs/README.id.md) | Referensi arsitektur, skema, API, CMS, routing, SEO, aksesibilitas, responsif, UI/UX, pengujian, deployment, alur kerja, dan template, plus [`docs/adr/`](docs/adr/README.md) |
+| Pegawai dinas atau pengambil keputusan | [`docs/ssk/README.md`](docs/ssk/README.md) |
+| Menguji prototipe | Buka `design/prototype/index.html` di peramban, lalu [`docs/ssk/ux.md`](docs/ssk/ux.md) |
+| Kontributor atau agen AI | [`AGENTS.md`](AGENTS.id.md), lalu [`CONTRIBUTING.md`](CONTRIBUTING.id.md) |
+| Mencari rujukan platform yang diwarisi | [`docs/README.md`](docs/README.id.md) |
+| Melaporkan kerentanan | [`SECURITY.md`](SECURITY.id.md) |
 
-## Menjalankan secara lokal
+## Menjalankan di lokal
+
+Anda memerlukan Bun 1.4.5 dan Docker.
 
 ```bash
 cp .env.example .env
-bun install
-bun test               # rangkaian gerbang akar — lihat "Gerbang" di bawah
+cp apps/cms/.env.example apps/cms/.env
+bun install --frozen-lockfile
+bun run db:up
+bun run db:migrate:cms
+bun test
 ```
-
-Repo ini **hanya-Bun**: Bun adalah runtime sekaligus package manager, versinya dipin di `packageManager`/`engines.bun`, dan `bun.lock` adalah satu-satunya lockfile.
 
 | Perintah | Kegunaan |
 | --- | --- |
-| `bun install` | Meresolusi seluruh workspace |
-| `bun test` | Rangkaian gerbang akar. `bunfig.toml` mengecualikan `apps/cms/**` — rangkaian itu ~500 berkas dan butuh PostgreSQL hidup; ia berjalan di bawah gerbangnya sendiri, `bun run check:cms` |
-| `bun run check:lockfile` | Membuktikan `bun.lock` benar-benar milik `package.json` repo ini, untuk akar dan setiap anggota workspace |
-| `bun run check:cms` | Rangkaian gerbang penuh `apps/cms` sendiri (53 langkah — lint, docs, inventaris, spec, gerbang, typecheck, tesnya sendiri, build-nya sendiri) |
-| `bun run db:up` / `db:down` / `db:reset` | Menyalakan/mematikan/mereset `postgres:18.7` lokal sekali-pakai (`compose.yaml`) |
-| `bun run db:migrate:cms` | Menjalankan migrasi `apps/cms` terhadap `DATABASE_URL` — lihat `apps/cms/.env.example` |
-| `bun run db:seed:cms` | Men-seed tenant `borneojek-mart`, katalog, permukaan marketing, dan contoh pesanan lewat API publik `apps/cms` sendiri — lihat [`docs/deployment.md`](docs/deployment.id.md) |
-| `bun run deploy:preflight` | Preflight produksi fail-closed — bentuk env build storefront, lalu mendelegasikan ke `commerce:deploy:preflight` milik `apps/cms` sendiri — lihat [`docs/deployment.md`](docs/deployment.id.md) dan ADR-0019 |
-| `bun run release` | Memotong rilis bertag dari changeset yang menunggu — lihat [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| `dev` / `build` / `check` / `serve` | Mendelegasikan ke `apps/storefront` — `bun run build` men-type-check, mengambil konten katalog/marketing/berita dari `apps/cms` saat build, dan memanggang output statis termasuk CSP turunan; `bun run serve` menjalankan `apps/storefront/server/penyaji.mjs` yang sudah di-build. Ketiga perintah saat-build ini menuruti `SITE_PROFILE` (default `toko`) — lihat [`docs/deployment.md`](docs/deployment.id.md) |
-| `bun run template:init` | Inisialisasi merek/profil yang idempoten untuk repo turunan — lihat [`docs/template.md`](docs/template.id.md) |
+| `bun run ssk:spec` | Memeriksa spesifikasi dan menghasilkan ulang katalognya |
+| `bun run ssk:spec:check` | Pemeriksaan yang sama, gagal bila katalog basi |
+| `bun run ssk:mock` | Menyajikan contoh kontrak API di port 4323 |
+| `bun run ssk:prototype` | Membangun prototipe |
+| `bun run ssk:prototype:check` | Menjalankan prototipe di peramban sungguhan, dengan axe |
+| `bun run check:cms` | Rangkaian gerbang penuh `apps/cms` |
+| `bun run ci` | Semua leg CI lokal produk ini |
 
-## Arsitektur sekilas
+## Susunan
 
 ```
-apps/
-├── cms/                     ahliweb/awcms, disematkan lewat git subtree dengan riwayat penuh —
-│                             backend commerce/berita dan system of record, membawa satu modul
-│                             commerce (katalog, marketing, pesanan, akun pelanggan, afiliasi,
-│                             integrasi provider eksternal — lihat docs/status.md) plus API
-│                             anonim dan ber-bearer /api/v1/commerce/storefront/* serta route
-│                             intake webhook publik
-└── storefront/              storefront Astro publik — output: "static" di seluruh bagian,
-                              dibangun per SITE_PROFILE; keranjang/checkout dan permukaan akun
-                              memanggil API storefront apps/cms langsung dari browser
-                              (ADR-0007, ADR-0016)
-packages/
-├── config/                  preset tsconfig bersama
-├── gerbang/                 gerbang audit workspace ini, sebagai paket
-└── kontrak/                 kontrak DTO bertipe-saja yang diimpor apps/storefront dari apps/cms,
-                              plus gerbang arah-impornya
-tools/                       skrip lintas-workspace: rilis, pemeriksaan lockfile, stamp i18n docs,
-                              update/combine/export graf pengetahuan, data seed, template:init
-tests/                       tes gerbang tingkat akar (docs, changeset, toolchain, skrip,
-                              arah impor)
-docs/                        referensi arsitektur, skema, API, CMS, routing, SEO, aksesibilitas,
-                              responsif, UI/UX, pengujian, deployment, alur kerja, dan
-                              template, plus docs/adr/ dan docs/status.md
-knowledge/                   workflow graf pengetahuan Graphify + Obsidian yang terfederasi
-.claude/skills/               awcms-one-storefront, awcms-one-commerce, awcms-one-template —
-                              panduan cara menambah halaman storefront, tabel/endpoint
-                              commerce, atau memulai aplikasi baru dari template ini
-.changesets/, .github/       tetap di akar repo — keputusan tentang repo secara keseluruhan
+apps/cms/          ahliweb/awcms, disematkan utuh dengan git subtree: admin, API, database
+apps/storefront/   situs publik, dibangun dengan SITE_PROFILE=landing
+docs/ssk/          dokumen produk, spesifikasi, dan kontrak API
+design/prototype/  prototipe yang dapat diklik; bukan kode produk
+tools/ssk/         pemeriksa spesifikasi, server mock, pembangun prototipe
+packages/, tools/  gerbang, kontrak bersama, dan perkakas rilis, diwarisi
 ```
 
-PostgreSQL hidup dan tersedia ada untuk pengembangan lokal dan CI (`compose.yaml`, `bun run db:up`/`db:migrate:cms`/`db:seed:cms`, job CI `check-cms`), dan topologi produksi nyata juga sudah ada (`compose.production.yaml`, `bun run deploy:preflight` yang fail-closed, ADR-0019) — lihat [`docs/deployment.md`](docs/deployment.id.md) untuk kedua urutannya, [`docs/arsitektur.md`](docs/arsitektur.id.md) untuk topologi lengkap dan desain trust-tier-nya, dan [`docs/status.md`](docs/status.id.md) untuk apa yang ada hari ini, per permukaan, dan apa yang belum.
-
-## Gerbang
-
-**Workflow GitHub Actions bukan jalur implementasi yang diterima di repositori ini (ADR-0021, issue #225).** CI, pemindaian keamanan, template smoke, dan tes end-to-end semuanya berjalan sebagai leg `local-ci/*` (`tools/ci/`) — di mesin kontributor sendiri, atau di server CI terpercaya milik AhliWeb — dilaporkan sebagai commit status oleh `bun run ci:pr -- <pr-number>`/`bun run ci:watch`. `bun test` plus empat skrip `audit:*` berjalan tanpa syarat sebagai bagian leg `local-ci/check-toko`, tidak butuh build, jaringan, atau `apps/cms`. Leg check adalah **matriks atas tiga profil build** — `local-ci/check-toko`, `local-ci/check-berita`, `local-ci/check-landing` — tiap leg men-type-check dan menjalankan profile-smoke-test `apps/storefront` di bawah `SITE_PROFILE` masing-masing; tes akar dan skrip `audit:*` berjalan sekali, di leg `toko`. `local-ci/check-cms` menjalankan rangkaian gerbang penuh `apps/cms` sendiri plus rangkaian integrasi ber-gerbang-DB-nya terhadap PostgreSQL hidup yang sekali-pakai — lihat [`docs/alur-kerja-pengembangan.md`](docs/alur-kerja-pengembangan.id.md). Empat leg `local-ci/template-*` menjalankan matriks `bun run template:init` atas ketiga profil ke dalam salinan sekali-pakai repo, plus satu leg `root` yang menjalankan suite tes derived-repository penuh sekali. Tiga leg `local-ci/e2e-*` menjalankan matriks Playwright atas ketiga profil yang sama (checkout, popup iklan, aksesibilitas axe-core, pemeriksaan responsif/overflow). **Kedua belas context `local-ci/*` semuanya status check wajib di `main`.**
-
-| Gerbang | Yang ditangkapnya |
-| --- | --- |
-| `bun run audit:dokumen` | Tautan markdown mati; indeks ADR yang tidak lengkap di salah satu arah atau membawa baris duplikat; jalur berkas dalam backtick yang tidak ada di repo ini; kutipan `ADR-NNNN` yang tidak menuju ke mana pun; angka yang dieja yang tidak cocok dengan set yang diklaimnya dihitung |
-| `bun run audit:rilis` | Backlog `.changesets/` yang menunggu melewati batasnya — 20 berkas atau 14 hari |
-| `bun run audit:translation` | Cermin Indonesia (`<nama>.id.md`) yang hash sumber tercatatnya tidak lagi cocok dengan sumber Inggrisnya, atau dokumen governance tanpa cermin sama sekali |
-| `bun run audit:graf` (alias: `knowledge:check`) | Korpus graf pengetahuan akar (graphify-out/) menggambarkan dirinya sendiri secara jujur, termasuk bahwa korpus tidak melenceng lebih dari `MAX_STALE_FILES` (40) berkas dari pohon yang digambarkannya — lihat [`knowledge/README.md`](knowledge/README.md) |
-| `bun test` | Rangkaian tes gerbang akar — `tests/*.test.mjs` — plus tes unit/build-smoke/route milik `apps/storefront` sendiri |
-| `local-ci/check-cms` | Rangkaian `bun run check` ~53 langkah `apps/cms` sendiri, lalu rangkaian `tests/integration/`-nya terhadap PostgreSQL hidup yang termigrasi sungguhan |
-
-`local-ci/security` (SAST OpenGrep, gitleaks, `bun audit`, lapis L1 per ekosistem, dan pilot Betterleaks yang tidak memblokir; CodeQL tidak dijalankan, lihat [ADR-0060](docs/adr/0060-sast-with-opengrep-replaces-codeql-in-the-security-leg.id.md) dan [ADR-0062](docs/adr/0062-the-security-leg-adds-a-per-ecosystem-l1-layer-a-verified-opengrep-signature-and-a-non-blocking-betterleaks-pilot.id.md)) juga berjalan sebagai bagian `bun run ci`/`ci:pr` — lihat "Local CI: dua belas leg" di `docs/alur-kerja-pengembangan.md` untuk isi pemeriksaan leg itu. Build/publish image dan publikasi rilis tidak lagi dipicu CI sama sekali: `bun run release:images -- --publish` (image `runtime`/`jobs` milik `apps/cms` ke GHCR dengan SBOM dan provenance) dan `bun run release:publish` (GitHub Release dari bagian `CHANGELOG.md` sebuah versi yang di-tag) keduanya dijalankan dengan tangan dari server rilis terpercaya — lihat [`docs/rilis.md`](docs/rilis.id.md). Lihat [`docs/README.md`](docs/README.id.md) untuk indeks dokumentasi lengkap.
-
-## Bahasa
-
-Bahasa Inggris di jalur telanjang adalah sumber otoritatif; Bahasa Indonesia di `<nama>.id.md` adalah cerminnya, dan ia mencatat hash dari bahasa Inggris yang diterjemahkannya. `bun run audit:translation` gagal saat sebuah cermin menjadi basi. Cermin dokumen ini adalah [`README.id.md`](README.id.md).
-
-Kode repo ini sendiri (`packages/gerbang/`, `tools/`, `tests/`) ditulis dalam bahasa Inggris sepenuhnya — identifier, komentar, maupun pesan gerbang. `apps/cms` membawa konvensinya sendiri yang terpisah sebagai kode `ahliweb/awcms` yang disematkan; repo ini tidak mengatur atau mengubahnya.
+Repo ini dimulai dari template [`ahliweb/awcms-one`](https://github.com/ahliweb/awcms-one) beserta riwayatnya, supaya perbaikan tetap dapat diambil. Modul yang tidak dipakai SSK, misalnya commerce, ikut terbawa. Modul itu bukan bagian produk ini, dan penonaktifannya untuk tenant SSK ada di [backlog](docs/ssk/backlog.md). Pohon AWCMS-Micro sebelumnya dipensiunkan; [`docs/ssk/asal-konsep.md`](docs/ssk/asal-konsep.md) mencatat apa yang dipertahankan dari konsepnya.
 
 ## Lisensi
 
-[MIT](LICENSE) untuk kode di repo ini. `apps/cms` membawa lisensi dan notice hak cipta `ahliweb/awcms` sendiri sebagai bagian dari riwayat yang disematkan; lihat `LICENSE` workspace itu sendiri.
+[MIT](LICENSE).

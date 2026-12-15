@@ -35,5 +35,5 @@ Pilihan A. Pohon lama dihapus dalam satu commit, lalu riwayat template digabung.
 
 - Repo bertambah besar karena membawa riwayat `awcms` dan `awcms-one`.
 - Pull request ini dan setiap sinkronisasi hulu wajib digabung dengan merge commit.
-- Modul yang tidak dipakai ikut terbawa dan dinonaktifkan per tenant.
+- Modul yang tidak dipakai ikut terbawa dan harus dinonaktifkan per tenant sebelum deployment.
 - Pengelola harus menyediakan server, PostgreSQL, cadangan, dan latihan pemulihan.

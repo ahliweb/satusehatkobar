@@ -4,30 +4,30 @@
 
 ## The principle that binds every decision
 
-**This repo re-platforms a real commerce store's data and, eventually, its live traffic.** A defect here is not abstract: the source schema comes from a production MySQL database serving real orders, and the destination is a PostgreSQL-backed platform that will eventually carry real transactions. Every decision is judged against that.
+**This application issues official letters and records who approved public spending.** A defect here can put two people's names on the wrong trip, give two letters one number, or let someone approve their own travel. Every decision is judged against that.
 
 What follows from it:
 
 - A new rule brings its own checker where one is possible. A rule that is merely written is a rule that erodes, and the most dangerous version is one that looks guarded and is not.
-- Re-platforming means re-expressing, not guessing. A schema decision that cannot be traced back to the live `commerce_bj_mart` database is a decision made on an assumption, in a domain where the assumption is checkable.
+- Official rules are cited, not guessed. A letter layout, number pattern, approver or retention period that cannot be traced to a regulation or a recorded decision is an open decision ([`docs/ssk/keputusan-terbuka.md`](docs/ssk/keputusan-terbuka.md)).
 - A gate is loosened only by a deliberate, recorded decision — never quietly, to make CI green.
 
 ## Roles
 
 | Role | Authority |
 | --- | --- |
-| **Maintainer** | Approves merges, settles scope questions, publishes releases and tags |
+| **Owner** (`ahliweb`) | Approves merges and releases, decides Gates 9 and 15, settles open decisions or takes them to the health office |
 | **Contributor** | Proposes a change to this repo's code or documentation, with its reasoning and (where possible) its checker |
 | **Translator** | Fills in and edits the Indonesian mirrors of the governance documents |
-| **AI agent** | May do anything [`AGENTS.md`](AGENTS.md) permits |
+| **AI agent** | May do anything [`AGENTS.md`](AGENTS.md) permits. Never approves, signs or merges |
 
-Roles inside `apps/cms` for its own general-purpose capabilities — module admission, RBAC/ABAC policy — follow `awcms`'s own governance as carried in `apps/cms/GOVERNANCE.md`; this document governs `awcms-one` as a repository, not `awcms`'s own internal design authority.
+Roles inside `apps/cms` for its own general-purpose capabilities — module admission, RBAC/ABAC policy — follow `awcms`'s own governance as carried in `apps/cms/GOVERNANCE.md`; this document governs Satu Sehat Kobar as a repository, not `awcms`'s own internal design authority.
 
 ## Recording a decision
 
-This repo does not yet have a formal architecture-decision-record log (`docs/adr/`) — [issue #7](https://github.com/ahliweb/awcms-one/issues/7) covers architecture and reference documentation and may introduce one. Until then, a decision that changes this repo's structure, its data model, or a rule in `AGENTS.md` is recorded in the pull request that makes it and, where the change is public or structural, in its changeset (see [`.changesets/README.md`](.changesets/README.md)).
+A product decision is recorded as an `ADR-SSK-nnnn` in [`docs/ssk/adr/`](docs/ssk/adr/README.md). Its status is Proposed until the owner accepts it. The records in [`docs/adr/`](docs/adr/README.md) are inherited from the template: they explain the platform and are not renumbered here.
 
-`bun run audit:dokumen` already carries the checks a `docs/adr/` index would need — a complete two-way index, no duplicate rows, status agreement, and `ADR-NNNN` citations that resolve — and self-skips until that directory exists, rather than being bolted on after the fact under the same pressure that tends to leave such things half-done.
+A decision that belongs to the health office is first listed in [`docs/ssk/keputusan-terbuka.md`](docs/ssk/keputusan-terbuka.md) and stays there with its outcome, who decided, and when.
 
 A changeset alone is enough for a bug fix, a style change, a new component following an existing contract, or a routine dependency update.
 
@@ -38,7 +38,7 @@ flowchart TD
   Proposal["Change proposal"] --> Branch["Branch from main"]
   Branch --> Gates["bun test + audit:dokumen/rilis/translation green"]
   Gates --> Review["Maintainer review"]
-  Review --> MergeCommit["Merge commit — the only method GitHub offers repo-wide (issue #149)"]
+  Review --> MergeCommit["Merge commit — the only method GitHub offers repo-wide"]
   MergeCommit --> Changeset["Changeset, if public/structural"]
   Changeset --> Due{"Backlog due? (audit:rilis)"}
   Due -->|Yes| Release["bun run release"]
@@ -49,7 +49,8 @@ flowchart TD
 
 The following always need a recorded maintainer decision, however small the change looks:
 
-- Merging a `git subtree pull` PR with anything other than a merge commit — since issue #149 this is also mechanically impossible repository-wide, not only a rule to follow.
+- Starting SSK feature code before Gate 9, or releasing before Gate 15.
+- Merging a `git subtree pull` PR with anything other than a merge commit — the history that the next sync needs is lost otherwise.
 - Loosening a gate to make CI green. If the rule really is wrong, change it deliberately, with its reasoning, and record why in the PR.
 - Editing `apps/cms`'s source in a way that a future `git subtree pull` is likely to conflict with or silently overwrite, rather than contributing the change upstream first.
 

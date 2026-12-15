@@ -4,21 +4,21 @@
 
 ## What this channel is NOT
 
-**This repo holds the code and documentation for Satu Sehat Kobar, not its live storefront or customer support.** There is no live production deployment of this platform yet — see [`docs/deployment.md`](docs/deployment.md) and [`SECURITY.md`](SECURITY.md) for exactly what is and is not provisioned — and even once there is, a customer's order, payment, or account issue on the running store is not something this repository's issue tracker handles.
+**This repository holds the code and documents of Satu Sehat Kobar. It is not a help desk for health office staff or for the public.** Nothing is deployed yet; see [`docs/ssk/status.md`](docs/ssk/status.md). Never post a letter, an employee's data or a patient's data in an issue: this repository is public.
 
-Questions about the code, the workspace, the re-platform's scope, or integration with `apps/cms` are welcome through GitHub Issues.
+Questions about the code, the specification, or the integration with `apps/cms` are welcome through GitHub Issues.
 
 ## What can be helped with here
 
 | Need | Route |
 | --- | --- |
-| A broken gate, a wrong CI result, a workspace that does not build | Open an issue with the **Bug report** template |
+| A broken gate, a wrong CI result, a workspace that does not build | Open an issue with the **Laporan bug** form |
 | A question about this repo's structure, its gates, or the subtree embed of `apps/cms` | Open an issue; start from [`AGENTS.md`](AGENTS.md) |
-| A question about the re-platform's scope for the current increment | See [issue #1](https://github.com/ahliweb/awcms-one/issues/1) first, then open an issue if it is still unclear |
+| A question about what SSK will do, or a rule it gets wrong | Read [`docs/ssk/`](docs/ssk/README.md) first, then open an issue naming the REQ or OD number |
 | Wanting to help translate a governance document's Indonesian mirror | Open an issue, then see [`CONTRIBUTING.md`](CONTRIBUTING.md#translation) |
 | Finding a security vulnerability | **Do not open a public issue.** Follow [`SECURITY.md`](SECURITY.md) |
-| A live storefront or account issue | Not here — this repository has no live deployment yet; once it does, that channel will be documented here |
+| Help with a Surat Tugas or an account | Not here. The health office names that channel before the pilot |
 
 ## Priority
 
-Handled before anything else: a defect that does not fail any gate but is wrong anyway — a schema field re-expressed with the wrong meaning, a workspace boundary quietly crossed, a document that no longer matches what the code does. Every gate in this repo is written to narrow that gap, but a gate only catches what it was written to catch.
+Handled before anything else: a defect that does not fail any gate but is wrong anyway — a business rule that the specification states wrongly, a workspace boundary quietly crossed, a document that no longer matches what the code does. Every gate in this repo is written to narrow that gap, but a gate only catches what it was written to catch.

@@ -6,15 +6,29 @@
 
 **Do not open a public issue for an exploitable vulnerability.**
 
-Report it through [GitHub Security Advisory](https://github.com/ahliweb/awcms-one/security/advisories/new) (a private route). Include reproduction steps, the impact you estimate, and the commit you tested.
+Report it through [GitHub Security Advisory](https://github.com/ahliweb/satusehatkobar/security/advisories/new) (a private route). Include reproduction steps, the impact you estimate, and the commit you tested.
 
 We aim for an initial response within **3 working days** and a fix for a confirmed vulnerability within **14 working days**, depending on severity.
+
+Never attach a real letter, an employee's data or a patient's data to a report. A synthetic example is enough.
+
+## Satu Sehat Kobar
+
+**Nothing is deployed, and no SSK feature exists in code.** The design is open to review now, which is the cheapest time to find a flaw:
+
+- [`docs/ssk/threat-model.md`](docs/ssk/threat-model.md) lists 13 threats to slice S1, their mitigations and what remains.
+- [`docs/ssk/access-control.md`](docs/ssk/access-control.md) explains the four layers that must each refuse an unauthorised request.
+- [`docs/ssk/dpia.md`](docs/ssk/dpia.md) covers the personal data of staff. It is a draft that no controller has approved.
+
+Four findings are treated as critical whatever their technical severity: approving one's own duty letter, two letters with one number, an issued document that can be altered, and a scan that can be read without permission.
+
+Everything below describes the **inherited platform**. The commerce surfaces are part of the code but not of this product. They must be switched off for its tenant before any deployment. The history in those sections, including scan records and issue numbers, belongs to `ahliweb/awcms-one`.
 
 ## Five surfaces, reported the same way but owned differently
 
 This repo is a monorepo, and today it holds five real attack surfaces plus the machinery around them:
 
-- **`apps/cms`** — `ahliweb/awcms`, embedded whole via `git subtree`. It is this platform's system of record: the database, authentication, authorization (RBAC/ABAC), and every module that stores commerce data — including, since increment 4, the customer-account/OTP/session tables and the increment-5 provider integrations. A vulnerability found in its code, as it stands in this repository, is reported here (GitHub Security Advisory on `ahliweb/awcms-one`), because that is where the affected code actually runs. [`apps/cms/SECURITY.md`](apps/cms/SECURITY.md) (carried over from upstream) documents that surface's own specifics in more depth. If the same defect is unpatched in current `ahliweb/awcms` too, report it there as well, since other deployments of that project share it — this repo's own copy is fixed here regardless, following the subtree pull described in [`AGENTS.md`](AGENTS.md#the-subtree-embed).
+- **`apps/cms`** — `ahliweb/awcms`, embedded whole via `git subtree`. It is this platform's system of record: the database, authentication, authorization (RBAC/ABAC), and every module that stores commerce data — including, since increment 4, the customer-account/OTP/session tables and the increment-5 provider integrations. A vulnerability found in its code, as it stands in this repository, is reported here (GitHub Security Advisory on this repository), because that is where the affected code actually runs. [`apps/cms/SECURITY.md`](apps/cms/SECURITY.md) (carried over from upstream) documents that surface's own specifics in more depth. If the same defect is unpatched in current `ahliweb/awcms` too, report it there as well, since other deployments of that project share it — this repo's own copy is fixed here regardless, following the subtree pull described in [`AGENTS.md`](AGENTS.md#the-subtree-embed).
 - **`apps/storefront`'s anonymous commerce surface** — since increment 2, a shopper's browser calls `apps/cms`'s anonymous, cross-origin `/api/v1/commerce/storefront/*` endpoints directly, for cart quoting, order creation, order tracking, payment confirmation, cancellation, and reviews. See "The storefront's anonymous surface" below for the protections in force. This code lives in `apps/cms` (the endpoints themselves) and `apps/storefront` (the client calling them); a vulnerability in either is reported here.
 - **`apps/storefront`'s authenticated customer surface** — since increment 4 ([ADR-0016](docs/adr/0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md), [issue #32](https://github.com/ahliweb/awcms-one/issues/32)), an OTP-verified shopper's browser holds a bearer session and calls `apps/cms`'s `/api/v1/commerce/storefront/account/*` resources directly — login/registration, profile, addresses, wishlist, order history, reviews, and the affiliate program. See "The storefront's authenticated customer surface" below for the protections in force. This code lives in `apps/cms` (the endpoints themselves) and `apps/storefront` (`apps/storefront/src/lib/akun-sesi.ts`/`akun-klien.ts`, the session client); a vulnerability in either is reported here.
 - **`apps/cms`'s provider and webhook surfaces** — since increment 5 ([ADR-0017](docs/adr/0017-external-providers-are-commerce-owned-ports-with-env-credentials-and-token-addressed-webhooks.md), [issue #33](https://github.com/ahliweb/awcms-one/issues/33)), `commerce` owns a set of provider-facing ports and adapters (a Midtrans Snap payment gateway with token-addressed public webhook intake, a WhatsApp OTP outbox via Fonnte/Meta Cloud API, a RajaOngkir courier-rate cache) that an external service calls into, or that call out to one. See "Provider and webhook surfaces" below for the protections in force.
