@@ -14,6 +14,9 @@ flowchart LR
     S1 --> Pilot[Pilot satu dinas<br/>dan satu puskesmas]
     Pilot --> G15{Gerbang 15}
     G15 --> S2[S2 Laporan dan bukti]
+    S1 --> T9{Gerbang 9<br/>slice E2}
+    Izin[Izin dan kredensial<br/>BSrE, Diskominfo, ANRI] --> T9
+    T9 --> E2[E2 TTE dan SRIKANDI]
     S1 --> E9{Gerbang 9<br/>slice E1}
     E9 --> E1[E1 Akses mitra<br/>pusat sampai RT]
     S2 --> S3[S3 Arsip]
@@ -22,7 +25,7 @@ flowchart LR
     S3 --> S6[S6 Integrasi]
 ```
 
-Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bahwa akses mitra menyusul S1 tanpa menahannya.
+Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bahwa akses mitra serta naskah elektronik menyusul S1 tanpa menahannya.
 
 | Urutan | Pekerjaan | Pelaku utama | Selesai bila |
 | --- | --- | --- | --- |
@@ -34,6 +37,8 @@ Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bah
 | 6 | Staging, UAT, pilot | Dinas | Berita acara Gerbang 15 |
 | 7 | OD-13, uji UXT-007 dan UXT-008, Gerbang 9 slice E1 | Pemilik, dinas, satu kecamatan | Berita acara |
 | 8 | Bangun E1 dan coba di satu kecamatan | Pengembang, dinas | Berita acara Gerbang 15 |
+| 9 | Urus lima kebutuhan di [integrasi.md](integrasi.md) bagian 7 | Pemilik, Diskominfo, dinas kearsipan | Kredensial pengembangan diterima dan OD-17 dijawab |
+| 10 | Bangun E2: SRIKANDI manual, lalu TTE | Pengembang | Berita acara Gerbang 15 |
 
 Tanggal (ditetapkan pemilik; belum ditetapkan).
 

@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 3: model ancaman slice S1 dan E1, diperiksa ulang setelah kontrak API tersedia.`
+- Changeset: `Langkah 3: model ancaman slice S1, E1, dan E2, diperiksa ulang setelah kontrak API tersedia.`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -18,9 +18,12 @@ flowchart LR
     B -->|6 berkas| G[(Objek privat)]
     B -->|7 peristiwa| H[Pemberitahuan]
     K[Mitra wilayah<br/>pusat sampai RT] -->|8 baca jadwal dan rekap| B
+    B -->|9 PDF dan OTP| I[Esign Client Service<br/>jaringan daerah]
+    L[Pemindai kode QR] -->|10 keaslian| B
+    B -->|11 naskah dan nomor| J[SRIKANDI]
 ```
 
-Diagram menunjukkan delapan aliran yang diperiksa; setiap ancaman di bawah menyebut aliran tempatnya muncul.
+Diagram menunjukkan sebelas aliran yang diperiksa; setiap ancaman di bawah menyebut aliran tempatnya muncul.
 
 ## Ancaman
 
@@ -148,6 +151,40 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Mitigasi:** isi ringkasan dirancang seolah akan dibaca umum: tanpa nama petugas, nomor telepon pribadi, atau rute kendaraan.
 - **Sisa risiko:** diterima. Penerusan justru sering menjadi tujuan pemberitahuan.
 
+### THR-019 Rahasia penanda tangan bocor
+
+- **Aliran:** 9. **Jenis:** pemalsuan identitas. **Risiko:** tinggi.
+- **Cara:** OTP atau passphrase tercatat di log, jejak audit, laporan galat, atau cadangan.
+- **Mitigasi:** OTP diutamakan karena sekali pakai; rahasia hanya di memori satu permintaan; rute tidak mencatat isi; galat dicatat sebagai kode.
+- **Bukti yang dituntut:** TST-056-1, TST-056-2, dan pencarian nilai uji di log, audit, outbox, serta cadangan.
+
+### THR-020 Menandatangani isi yang lain
+
+- **Aliran:** 6, 9. **Jenis:** pengubahan data. **Risiko:** tinggi.
+- **Cara:** berkas di penyimpanan ditukar antara pratinjau dan tanda tangan, atau orang lain menandatangani dengan sertifikatnya sendiri.
+- **Mitigasi:** sidik jari dihitung ulang tepat sebelum dikirim dan dicocokkan dengan yang dilihat pejabat; hasil diverifikasi; nama pada sertifikat dicocokkan dengan pejabat.
+- **Sisa risiko:** kesamaan nama. Nomor seri sertifikat disimpan untuk penelusuran.
+
+### THR-021 Halaman keaslian membocorkan data
+
+- **Aliran:** 10. **Jenis:** pengungkapan informasi. **Risiko:** sedang.
+- **Cara:** menebak kode untuk mengumpulkan daftar perjalanan pegawai.
+- **Mitigasi:** kode 128 bit acak; lima isian tanpa nama pelaksana dan tujuan; pembatasan laju; jawaban sama untuk kode salah dan kode yang tidak ada; tidak diindeks mesin pencari.
+
+### THR-022 Naskah ganda atau hilang di antara dua sistem
+
+- **Aliran:** 11. **Jenis:** pengubahan data. **Risiko:** sedang.
+- **Cara:** pengiriman diulang setelah jawaban hilang, atau operator lupa mencatat nomor.
+- **Mitigasi:** kunci korelasi tetap; keadaan `unknown` tidak dikirim ulang tanpa pencarian; nomor unik; antrean yang menua menjadi tugas.
+- **Sisa risiko:** salah ketik nomor pada jalur manual. Auditor mencocokkan kedua daftar secara berkala.
+
+### THR-023 Kredensial aplikasi disalahgunakan
+
+- **Aliran:** 9, 11. **Jenis:** pemalsuan identitas. **Risiko:** tinggi.
+- **Cara:** kredensial Esign Client Service atau SRIKANDI dicuri dari server atau repo.
+- **Mitigasi:** disimpan sebagai secret server; layanan hanya dapat dicapai dari jaringan daerah; kredensial pengembangan dan produksi dipisah; pemindai rahasia di CI.
+- **Sisa risiko:** kredensial aplikasi saja tidak cukup untuk menandatangani, karena OTP atau passphrase pejabat tetap dibutuhkan.
+
 ## Ditangani fondasi
 
 Pencurian sesi, percobaan kata sandi, CSRF, pembatasan laju, dan rahasia di log ditangani modul `identity_access` dan `logging`. SSK wajib memakai lapisan itu dan tidak membuat sendiri. Buktinya mengikuti gerbang `apps/cms`.
@@ -165,6 +202,7 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 | NIP penuh di jawaban JSON | Tidak ada; hanya pada cetakan |
 | Data di peristiwa | Hanya ID dan kode |
 | Izin mitra hanya pada rute `/external`, dan sebaliknya | Ya, diperiksa otomatis |
+| Operasi tanpa akun | Satu, hanya baca, di bawah `/public/`; diperiksa otomatis |
 
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
@@ -172,4 +210,4 @@ Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ### 2026-12-15 - v0.1.0
 
-- Versi awal dengan 18 ancaman.
+- Versi awal dengan 23 ancaman.

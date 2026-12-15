@@ -1,8 +1,8 @@
-# Kontrak API Satu Sehat Kobar, slice S1 dan E1 (langkah 8). Sumber; disunting tangan.
+# Kontrak API Satu Sehat Kobar, slice S1, E1, dan E2 (langkah 8). Sumber; disunting tangan.
 # Periksa: bun tools/ssk/spec.ts --check   Mock: bun run ssk:mock
 openapi: 3.1.0
 info:
-  title: Satu Sehat Kobar API (slice S1 dan E1)
+  title: "Satu Sehat Kobar API (slice S1, E1, dan E2)"
   version: 0.1.0-draft.1
   description: "DRAF langkah 8, sebelum Gerbang 9. Belum ada handler yang mengimplementasikannya.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
 servers:
@@ -16,6 +16,7 @@ tags:
   - name: Data induk
   - name: Wilayah
   - name: Mitra
+  - name: Naskah elektronik
 security:
   - sessionCookie: []
 paths:
@@ -8421,6 +8422,1853 @@ paths:
                       message: Jenjang akun Anda tidak berhak atas data ini.
                     meta:
                       correlationId: corr-contoh-0001
+  /api/v1/ssk/issuance-modes:
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskIssuanceModeList
+      summary: Jalur naskah tiap lembaga
+      x-permission: ssk.issuance_modes.read
+      x-requirements:
+        - REQ-052
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Kata kunci.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Jalur naskah
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/IssuanceMode"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000001401
+                      unitId: 00000000-0000-4000-8000-000000000102
+                      unitName: Puskesmas Contoh 1
+                      documentType: st
+                      version: 1
+                      mode: ssk_sign
+                      srikandiAdapter: manual
+                      decreeRef: CONTOH-SK-21
+                      status: published
+                      effectiveFrom: 2027-01-01
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskIssuanceModeCreate
+      summary: Menyusun draf jalur naskah
+      x-permission: ssk.issuance_modes.configure
+      x-requirements:
+        - REQ-052
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuanceModeWrite"
+            example:
+              unitId: 00000000-0000-4000-8000-000000000102
+              documentType: st
+              mode: ssk_sign
+              srikandiAdapter: manual
+              decreeRef: CONTOH-SK-21
+      responses:
+        "201":
+          description: Draf dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/IssuanceMode"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001401
+                  unitId: 00000000-0000-4000-8000-000000000102
+                  unitName: Puskesmas Contoh 1
+                  documentType: st
+                  version: 2
+                  mode: ssk_sign
+                  srikandiAdapter: manual
+                  decreeRef: CONTOH-SK-21
+                  status: draft
+                  effectiveFrom: 2027-01-01
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: decreeRef
+                            message: Isi dasar keputusannya.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/issuance-modes/{issuanceModeId}/publish":
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskIssuanceModePublish
+      summary: Memberlakukan jalur naskah
+      x-permission: ssk.issuance_modes.publish
+      x-requirements:
+        - REQ-052
+        - REQ-063
+      x-step-up: true
+      parameters:
+        - name: issuanceModeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishWrite"
+            example:
+              effectiveFrom: 2027-04-01
+      responses:
+        "200":
+          description: Jalur berlaku
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/IssuanceMode"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001401
+                  unitId: 00000000-0000-4000-8000-000000000102
+                  unitName: Puskesmas Contoh 1
+                  documentType: st
+                  version: 2
+                  mode: ssk_sign
+                  srikandiAdapter: manual
+                  decreeRef: CONTOH-SK-21
+                  status: published
+                  effectiveFrom: 2027-04-01
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, STEP_UP_REQUIRED, SELF_DECISION"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STEP_UP_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: STEP_UP_REQUIRED
+                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                SELF_DECISION:
+                  value:
+                    success: false
+                    error:
+                      code: SELF_DECISION
+                      message: Penyusun draf tidak dapat memberlakukannya.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, CONNECTION_NOT_READY, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Versi ini bukan draf.
+                    meta:
+                      correlationId: corr-contoh-0001
+                CONNECTION_NOT_READY:
+                  value:
+                    success: false
+                    error:
+                      code: CONNECTION_NOT_READY
+                      message: Sambungan untuk jalur ini belum tersedia.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/signer-certificate:
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskSignerCertificateGet
+      summary: Keadaan sertifikat elektronik saya
+      x-permission: ssk.signatures.create
+      x-requirements:
+        - REQ-055
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Keadaan sertifikat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/SignerCertificate"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  state: ISSUE
+                  mayIssue: true
+                  checkedAt: 2027-02-03T01:00:00Z
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "503":
+          description: SIGNING_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                SIGNING_UNAVAILABLE:
+                  value:
+                    success: false
+                    error:
+                      code: SIGNING_UNAVAILABLE
+                      message: Layanan tanda tangan tidak dapat dihubungi. Dokumen Anda tidak berubah.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/documents/{documentId}/signature":
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskSignatureGet
+      summary: Keadaan tanda tangan sebuah dokumen
+      x-permission: ssk.signatures.read
+      x-requirements:
+        - REQ-053
+        - REQ-054
+        - REQ-057
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Keadaan tanda tangan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Signature"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  documentId: 00000000-0000-4000-8000-000000000701
+                  number: CONTOH/014/BID-A/2027
+                  state: ready
+                  signerTitle: Kepala Puskesmas Contoh 1
+                  mayIssue: true
+                  contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
+                  signedAt: null
+                  certificateSerial: null
+                  failureCode: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskSignatureCreate
+      summary: Menandatangani dokumen secara elektronik
+      description: "secret diteruskan ke layanan tanda tangan dan tidak pernah disimpan atau dicatat. Kunci idempotensi menyimpan hasil, bukan isi permintaan."
+      x-permission: ssk.signatures.create
+      x-requirements:
+        - REQ-054
+        - REQ-056
+        - REQ-057
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignatureWrite"
+            example:
+              method: totp
+              secret: "000000"
+              contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
+      responses:
+        "200":
+          description: Ditandatangani dan diverifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Signature"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  documentId: 00000000-0000-4000-8000-000000000701
+                  number: CONTOH/014/BID-A/2027
+                  state: signed
+                  signerTitle: Kepala Puskesmas Contoh 1
+                  mayIssue: true
+                  contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
+                  signedAt: 2027-02-03T02:00:00Z
+                  certificateSerial: CONTOH-0001
+                  failureCode: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: SIGNING_SECRET_REJECTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                SIGNING_SECRET_REJECTED:
+                  value:
+                    success: false
+                    error:
+                      code: SIGNING_SECRET_REJECTED
+                      message: Kode salah atau sudah tidak berlaku. Minta kode baru.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, NOT_OFFICE_HOLDER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                NOT_OFFICE_HOLDER:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_OFFICE_HOLDER
+                      message: Anda bukan penanda tangan dokumen ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "CONTENT_CHANGED, SIGNER_MISMATCH, CERTIFICATE_NOT_ACTIVE, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                CONTENT_CHANGED:
+                  value:
+                    success: false
+                    error:
+                      code: CONTENT_CHANGED
+                      message: Berkas berbeda dari yang Anda lihat. Muat ulang.
+                    meta:
+                      correlationId: corr-contoh-0001
+                SIGNER_MISMATCH:
+                  value:
+                    success: false
+                    error:
+                      code: SIGNER_MISMATCH
+                      message: Sertifikat yang dipakai bukan milik pejabat ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                CERTIFICATE_NOT_ACTIVE:
+                  value:
+                    success: false
+                    error:
+                      code: CERTIFICATE_NOT_ACTIVE
+                      message: Sertifikat elektronik Anda belum dapat dipakai.
+                      details:
+                        certificateState: EXPIRED
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "503":
+          description: SIGNING_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                SIGNING_UNAVAILABLE:
+                  value:
+                    success: false
+                    error:
+                      code: SIGNING_UNAVAILABLE
+                      message: Layanan tanda tangan tidak dapat dihubungi. Dokumen Anda tidak berubah.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/documents/{documentId}/unsigned-file":
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskUnsignedFileDownload
+      summary: Berkas persis yang akan ditandatangani
+      x-permission: ssk.signatures.read
+      x-requirements:
+        - REQ-053
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/documents/{documentId}/signature/otp":
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskSignatureOtpRequest
+      summary: Meminta kode OTP; BSrE mengirimnya ke e-mail pejabat
+      x-permission: ssk.signatures.create
+      x-requirements:
+        - REQ-054
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Kode diminta
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Signature"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  documentId: 00000000-0000-4000-8000-000000000701
+                  number: CONTOH/014/BID-A/2027
+                  state: otp_sent
+                  signerTitle: Kepala Puskesmas Contoh 1
+                  mayIssue: true
+                  contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
+                  signedAt: null
+                  certificateSerial: null
+                  failureCode: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, NOT_OFFICE_HOLDER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                NOT_OFFICE_HOLDER:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_OFFICE_HOLDER
+                      message: Anda bukan penanda tangan dokumen ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, CERTIFICATE_NOT_ACTIVE, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Dokumen ini sedang tidak menunggu tanda tangan.
+                    meta:
+                      correlationId: corr-contoh-0001
+                CERTIFICATE_NOT_ACTIVE:
+                  value:
+                    success: false
+                    error:
+                      code: CERTIFICATE_NOT_ACTIVE
+                      message: Sertifikat elektronik Anda belum dapat dipakai.
+                      details:
+                        certificateState: EXPIRED
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "503":
+          description: SIGNING_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                SIGNING_UNAVAILABLE:
+                  value:
+                    success: false
+                    error:
+                      code: SIGNING_UNAVAILABLE
+                      message: Layanan tanda tangan tidak dapat dihubungi. Dokumen Anda tidak berubah.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/documents/{documentId}/paper":
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskDocumentSwitchToPaper
+      summary: Mengalihkan dokumen yang belum ditandatangani ke kertas
+      x-permission: ssk.documents.update
+      x-requirements:
+        - REQ-059
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reason"
+            example:
+              reason: "Layanan tanda tangan terputus, petugas berangkat pukul 07.00."
+      responses:
+        "200":
+          description: Dialihkan; nomornya tetap
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Document"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000000701
+                  dutyOrderId: 00000000-0000-4000-8000-000000000501
+                  documentType: st
+                  memberId: null
+                  number: CONTOH/014/BID-A/2027
+                  datedOn: 2027-02-03
+                  templateVersion: 1
+                  status: issued
+                  contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
+                  signedFile: null
+                  revokeReason: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: "Alasan wajib diisi, paling sedikit 10 karakter."
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Dokumen sudah ditandatangani secara elektronik.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/archive-registrations:
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskArchiveRegistrationList
+      summary: Antrean SRIKANDI
+      x-permission: ssk.archive_registrations.read
+      x-requirements:
+        - REQ-060
+        - REQ-062
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Kata kunci.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Saring keadaan.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Antrean
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ArchiveRegistration"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000001301
+                      documentId: 00000000-0000-4000-8000-000000000701
+                      title: Supervisi imunisasi di Puskesmas Contoh 1
+                      unitName: Puskesmas Contoh 1
+                      purpose: file
+                      state: waiting
+                      externalNumber: null
+                      attempts: 0
+                      waitingSince: 2027-02-03T02:00:00Z
+                      lastError: null
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/archive-registrations/{registrationId}/package":
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskArchivePackageGet
+      summary: Isian dan berkas untuk SRIKANDI
+      x-permission: ssk.archive_registrations.read
+      x-requirements:
+        - REQ-061
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Paket naskah
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ArchivePackage"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  registrationId: 00000000-0000-4000-8000-000000001301
+                  documentKind: Surat Tugas
+                  subject: Supervisi imunisasi di Puskesmas Contoh 1
+                  classificationCode: null
+                  securityLevel: Biasa
+                  signerTitle: Kepala Puskesmas Contoh 1
+                  recipients:
+                    - Pegawai Contoh 10
+                  bodyText: Membina kader posyandu di dua desa.
+                  missing:
+                    - classificationCode
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/archive-registrations/{registrationId}/confirm":
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskArchiveRegistrationConfirm
+      summary: Mencatat nomor dari SRIKANDI
+      x-permission: ssk.archive_registrations.update
+      x-requirements:
+        - REQ-060
+        - REQ-062
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArchiveConfirm"
+            example:
+              externalNumber: CONTOH-SRIKANDI-0007
+              datedOn: 2027-02-03
+      responses:
+        "200":
+          description: Tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ArchiveRegistration"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001301
+                  documentId: 00000000-0000-4000-8000-000000000701
+                  title: Supervisi imunisasi di Puskesmas Contoh 1
+                  unitName: Puskesmas Contoh 1
+                  purpose: file
+                  state: registered
+                  externalNumber: CONTOH-SRIKANDI-0007
+                  attempts: 0
+                  waitingSince: 2027-02-03T02:00:00Z
+                  lastError: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: externalNumber
+                            message: Isi nomor dari SRIKANDI.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "NUMBER_TAKEN, STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NUMBER_TAKEN:
+                  value:
+                    success: false
+                    error:
+                      code: NUMBER_TAKEN
+                      message: Nomor ini sudah tercatat untuk naskah lain.
+                      details:
+                        trackingCode: ST-7K3QF
+                    meta:
+                      correlationId: corr-contoh-0001
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Naskah ini sudah terdaftar.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/archive-registrations/{registrationId}/retry":
+    post:
+      tags:
+        - Naskah elektronik
+      operationId: sskArchiveRegistrationRetry
+      summary: Mengirim ulang ke SRIKANDI
+      x-permission: ssk.archive_registrations.create
+      x-requirements:
+        - REQ-063
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Dijadwalkan ulang
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ArchiveRegistration"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001301
+                  documentId: 00000000-0000-4000-8000-000000000701
+                  title: Supervisi imunisasi di Puskesmas Contoh 1
+                  unitName: Puskesmas Contoh 1
+                  purpose: file
+                  state: sending
+                  externalNumber: null
+                  attempts: 2
+                  waitingSince: 2027-02-03T02:00:00Z
+                  lastError: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "CONNECTION_NOT_READY, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                CONNECTION_NOT_READY:
+                  value:
+                    success: false
+                    error:
+                      code: CONNECTION_NOT_READY
+                      message: Pengiriman otomatis belum tersedia. Catat nomornya secara manual.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/public/documents/{verificationCode}":
+    get:
+      tags:
+        - Naskah elektronik
+      operationId: sskDocumentVerifyPublic
+      summary: Keaslian dokumen dari kode QR
+      description: Satu-satunya operasi tanpa akun. Dibatasi per alamat jaringan. Kode yang salah dan kode yang tidak ada dijawab sama.
+      x-permission: ssk.signatures.read
+      x-requirements:
+        - REQ-058
+      parameters:
+        - name: verificationCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_-]{22}$"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Keadaan dokumen
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/PublicVerification"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  documentType: st
+                  number: CONTOH/014/BID-A/2027
+                  datedOn: 2027-02-03
+                  signerTitle: Kepala Puskesmas Contoh 1
+                  state: valid
+                meta:
+                  correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+      x-public: true
+      security: []
 components:
   securitySchemes:
     sessionCookie:
@@ -10278,6 +12126,313 @@ components:
                 type: string
               count:
                 type: integer
+    IssuanceModeKey:
+      type: string
+      enum:
+        - paper
+        - ssk_sign
+        - srikandi
+    SrikandiAdapter:
+      type: string
+      enum:
+        - none
+        - manual
+        - api
+    IssuanceMode:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - unitId
+        - unitName
+        - documentType
+        - version
+        - mode
+        - srikandiAdapter
+        - decreeRef
+        - status
+        - effectiveFrom
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        unitName:
+          type: string
+        documentType:
+          $ref: "#/components/schemas/DocumentType"
+        version:
+          type: integer
+        mode:
+          $ref: "#/components/schemas/IssuanceModeKey"
+        srikandiAdapter:
+          $ref: "#/components/schemas/SrikandiAdapter"
+        decreeRef:
+          type: string
+        status:
+          type: string
+          enum:
+            - draft
+            - published
+            - retired
+        effectiveFrom:
+          type: string
+          format: date
+    IssuanceModeWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - unitId
+        - documentType
+        - mode
+        - srikandiAdapter
+        - decreeRef
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        documentType:
+          $ref: "#/components/schemas/DocumentType"
+        mode:
+          $ref: "#/components/schemas/IssuanceModeKey"
+        srikandiAdapter:
+          $ref: "#/components/schemas/SrikandiAdapter"
+        decreeRef:
+          type: string
+          minLength: 3
+          maxLength: 120
+    CertificateState:
+      type: string
+      enum:
+        - ISSUE
+        - EXPIRED
+        - RENEW
+        - WAITING_FOR_VERIFICATION
+        - NEW
+        - NO_CERTIFICATE
+        - NOT_REGISTERED
+        - SUSPEND
+        - REVOKE
+      description: Keadaan menurut petunjuk teknis BSrE. Hanya ISSUE yang dapat menandatangani.
+    SignerCertificate:
+      type: object
+      additionalProperties: false
+      required:
+        - state
+        - mayIssue
+        - checkedAt
+      properties:
+        state:
+          $ref: "#/components/schemas/CertificateState"
+        mayIssue:
+          type: boolean
+        checkedAt:
+          type: string
+          format: date-time
+    Signature:
+      type: object
+      additionalProperties: false
+      required:
+        - documentId
+        - number
+        - state
+        - signerTitle
+        - mayIssue
+        - contentSha256
+        - signedAt
+        - certificateSerial
+        - failureCode
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        number:
+          type: string
+        state:
+          type: string
+          enum:
+            - ready
+            - otp_sent
+            - signing
+            - verifying
+            - signed
+            - failed
+            - unknown
+            - cancelled
+        signerTitle:
+          type: string
+        mayIssue:
+          type: boolean
+          description: Benar bila Anda penanda tangannya hari ini.
+        contentSha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        signedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        certificateSerial:
+          type:
+            - string
+            - "null"
+        failureCode:
+          type:
+            - string
+            - "null"
+    SignatureWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - secret
+        - contentSha256
+      properties:
+        method:
+          type: string
+          enum:
+            - totp
+            - passphrase
+        secret:
+          type: string
+          minLength: 4
+          maxLength: 200
+          description: Tidak disimpan dan tidak dicatat.
+        contentSha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+    ArchiveRegistration:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - documentId
+        - title
+        - unitName
+        - purpose
+        - state
+        - externalNumber
+        - attempts
+        - waitingSince
+        - lastError
+      properties:
+        id:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        unitName:
+          type: string
+        purpose:
+          type: string
+          enum:
+            - issue
+            - file
+        state:
+          type: string
+          enum:
+            - waiting
+            - sending
+            - registered
+            - failed
+            - unknown
+            - cancelled
+        externalNumber:
+          type:
+            - string
+            - "null"
+        attempts:
+          type: integer
+        waitingSince:
+          type: string
+          format: date-time
+        lastError:
+          type:
+            - string
+            - "null"
+    ArchivePackage:
+      type: object
+      additionalProperties: false
+      required:
+        - registrationId
+        - documentKind
+        - subject
+        - classificationCode
+        - securityLevel
+        - signerTitle
+        - recipients
+        - bodyText
+        - missing
+      properties:
+        registrationId:
+          type: string
+          format: uuid
+        documentKind:
+          type: string
+        subject:
+          type: string
+        classificationCode:
+          type:
+            - string
+            - "null"
+        securityLevel:
+          type: string
+        signerTitle:
+          type: string
+        recipients:
+          type: array
+          items:
+            type: string
+        bodyText:
+          type: string
+        missing:
+          type: array
+          items:
+            type: string
+    ArchiveConfirm:
+      type: object
+      additionalProperties: false
+      required:
+        - externalNumber
+        - datedOn
+      properties:
+        externalNumber:
+          type: string
+          minLength: 3
+          maxLength: 120
+        datedOn:
+          type: string
+          format: date
+    PublicVerification:
+      type: object
+      additionalProperties: false
+      required:
+        - documentType
+        - number
+        - datedOn
+        - signerTitle
+        - state
+      properties:
+        documentType:
+          $ref: "#/components/schemas/DocumentType"
+        number:
+          type: string
+        datedOn:
+          type: string
+          format: date
+        signerTitle:
+          type: string
+        state:
+          type: string
+          enum:
+            - valid
+            - revoked
+      description: Satu-satunya bentuk data yang terbuka tanpa akun. Menambah kolom di sini berarti membukanya untuk umum.
     TemplateWrite:
       type: object
       additionalProperties: false

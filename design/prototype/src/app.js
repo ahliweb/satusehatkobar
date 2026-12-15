@@ -1,4 +1,4 @@
-/** app.js — screens UI-01 to UI-15 of the clickable prototype. Prototype code; see rules.js. */
+/** app.js — screens UI-01 to UI-19 of the clickable prototype. Prototype code; see rules.js. */
 import * as R from "./rules.js";
 import { createState } from "./data.js";
 
@@ -74,7 +74,8 @@ const touches = (order) => order.rounds.some((r) => r.decisions.some((d) => d.pe
 const waitsFor = (order) => { const s = R.openStep(order); return Boolean(s) && R.holdersOn(state, s.unitId, s.roleKey, R.TODAY).some((x) => x.personId === ui.me); };
 const seesCost = (order) => has("auditor") || order.createdBy === ui.me || order.members.some((m) => m.personId === ui.me) || touches(order);
 const queue = () => state.orders.filter(waitsFor).sort((a, b) => R.openStep(a).openedAt - R.openStep(b).openedAt);
-const toIssue = () => state.orders.filter((o) => o.status === "approved");
+const toIssue = () => state.orders.filter((o) => o.status === "approved" && R.modeOf(state, o.unitId) !== "srikandi");
+const MODES = { paper: "Kertas", ssk_sign: "TTE lewat SSK", srikandi: "SRIKANDI" };
 
 // --------------------------------------------------------------- components
 const button = (label, action, { tone = "", id, name, disabled, type = "button" } = {}) =>
@@ -126,6 +127,8 @@ function homeScreen() {
     ...agendas.map((a) => [a.title, `Agenda dari ${nameOf(a.createdBy)} menunggu konfirmasi`, `agenda/${a.id}`, "Periksa", "info", "calendar"]),
     ...issue.map((o) => [o.title, `${o.code} sudah disetujui dan siap diterbitkan`, `dokumen/${o.id}`, "Terbitkan", "success", "doc"])
   ];
+  for (const o of R.toSign(state, ui.me)) todo.push([o.title, `${o.code} menunggu tanda tangan elektronik Anda`, `tandatangan/${o.id}`, "Tandatangani", "info", "edit"]);
+  if (has("operator")) for (const r of R.archiveQueue(state)) todo.push([r.order.title, `${r.order.code} ${r.purpose === "issue" ? "menunggu nomor dari SRIKANDI" : "belum didaftarkan di SRIKANDI"}`, `srikandi/${r.id}`, "Catat nomor", "info", "send"]);
   const ongoing = mine.filter((o) => ["in_review", "approved", "issued"].includes(o.status));
   return h`${header(`Selamat pagi, ${me().name}`, `${formatDate(R.TODAY)}. ${me().position}.`)}
     <section aria-labelledby="todo"><h2 id="todo">Perlu tindakan Anda</h2>
@@ -136,7 +139,7 @@ function homeScreen() {
 const orderTable = (orders) => table(["Surat Tugas", "Tanggal", "Status", "Posisi"], orders.map((o) => {
   const step = R.openStep(o);
   return [h`<a href="#/st/${o.id}">${o.title || "Tanpa perihal"}</a><br><span class="muted">${o.code}, ${unitName(o.unitId)}</span>`, o.startsOn ? formatRange(o.startsOn, o.endsOn) : "Belum diisi", badge(ORDER_STATUS[o.status]),
-    step ? office(step) : o.status === "approved" ? "Operator surat" : ["draft", "returned"].includes(o.status) ? nameOf(o.createdBy) : "Selesai"];
+    step ? office(step) : o.status === "approved" ? "Operator surat" : o.documents.some((d) => d.mode === "ssk_sign" && d.status === "issued") ? "Menunggu TTE" : ["draft", "returned"].includes(o.status) ? nameOf(o.createdBy) : "Selesai"];
 }), "Daftar Surat Tugas");
 
 function agendaScreen() {
@@ -359,11 +362,11 @@ function documentDetail(id) {
   if (!o || !sees(o)) return missing();
   const issueBlocked = R.issueBlock(state, o, ui.me), revokeBlocked = R.revokeBlock(state, o, ui.me);
   if (!o.documents.length) return h`${back("dokumen", "Dokumen")}${header("Terbitkan dokumen", `${o.title}, ${o.code}`)}${issueBlocked ? notice("info", "Belum dapat diterbitkan", issueBlocked) : h`${errorSummary()}<form class="card form" data-submit="issue" data-id="${o.id}" novalidate>
-      <p>Yang akan terbit: <strong>1 Surat Tugas${R.hasCost(o) ? ` dan ${o.members.length} SPD` : ""}</strong>. Nomor diberikan setelah Anda menekan Terbitkan dan tidak dapat dipakai ulang.</p>${input("datedOn", "Tanggal naskah", R.TODAY, { type: "date" })}${summary(o)}<div class="actions left"><button class="btn primary" type="submit">Terbitkan dan beri nomor</button></div></form>`}`;
+      <p>Yang akan terbit: <strong>1 Surat Tugas${R.hasCost(o) ? ` dan ${o.members.length} SPD` : ""}</strong>. Nomor diberikan setelah Anda menekan Terbitkan dan tidak dapat dipakai ulang. Jalur Surat Tugas: <strong>${MODES[R.modeOf(state, o.unitId)]}</strong>.</p>${input("datedOn", "Tanggal naskah", R.TODAY, { type: "date" })}${summary(o)}<div class="actions left"><button class="btn primary" type="submit">Terbitkan dan beri nomor</button></div></form>`}`;
   return h`${back("dokumen", "Dokumen")}${header(o.title, h`${o.code} ${badge(ORDER_STATUS[o.status])}`, !revokeBlocked ? button("Cabut dokumen", "revoke", { id: o.id, tone: "quiet-danger" }) : "")}
-    ${o.status === "revoked" ? notice("danger", "Dicabut", o.events.at(-1).reason, "x") : o.status === "issued" && has("operator") ? notice("info", "Langkah berikutnya", "Cetak, mintakan tanda tangan, lalu unggah pindaiannya di bawah.", "print") : ""}
-    <ul class="doc-list">${o.documents.map((d) => h`<li class="card"><div><h2>${d.type === "st" ? "Surat Tugas" : `SPD ${nameOf(d.memberId)}`}</h2><p class="mono">${d.number.text}</p>${d.file ? h`<p class="muted">${d.file.name}, ${d.file.size < 1048576 ? `${Math.max(1, Math.round(d.file.size / 1024))} KB` : `${(d.file.size / 1048576).toFixed(1).replace(".", ",")} MB`}</p>` : h`<p class="muted">Pindaian belum diunggah</p>`}</div>
-      <div class="actions">${link("Pratinjau cetak", `cetak/${o.id}/${d.id}`, "", "print")}${has("operator") && d.status !== "revoked" ? h`<label class="btn file">${icon("upload")}${d.file ? "Ganti pindaian" : "Unggah pindaian"}<input type="file" class="visually-hidden" accept="application/pdf" data-upload="${d.id}" data-order="${o.id}" aria-label="Unggah pindaian ${d.number.text}"></label>` : ""}</div></li>`)}</ul>`;
+    ${o.status === "revoked" ? notice("danger", "Dicabut", o.events.at(-1).reason, "x") : o.status === "issued" && has("operator") ? (o.documents.some((d) => d.mode === "ssk_sign") ? notice("info", "Menunggu tanda tangan elektronik", "Penanda tangan menerima tugasnya di Beranda. SPD tetap dicetak dan ditandatangani basah.", "clock") : notice("info", "Langkah berikutnya", "Cetak, mintakan tanda tangan, lalu unggah pindaiannya di bawah.", "print")) : ""}
+    <ul class="doc-list">${o.documents.map((d) => h`<li class="card"><div><h2>${d.type === "st" ? "Surat Tugas" : `SPD ${nameOf(d.memberId)}`}</h2><p class="mono">${d.number.text}</p>${d.file ? h`<p class="muted">${d.file.name}, ${d.file.size < 1048576 ? `${Math.max(1, Math.round(d.file.size / 1024))} KB` : `${(d.file.size / 1048576).toFixed(1).replace(".", ",")} MB`}</p>` : h`<p class="muted">${d.mode === "ssk_sign" ? (d.signature?.state === "signed" ? `Ditandatangani elektronik, ${formatClock(d.signature.at)}` : "Menunggu tanda tangan elektronik") : d.mode === "srikandi" ? "Naskahnya berada di SRIKANDI" : "Pindaian belum diunggah"}</p>`}</div>
+      <div class="actions">${d.mode === "srikandi" ? "" : link(d.mode === "ssk_sign" ? "Lihat naskah" : "Pratinjau cetak", `cetak/${o.id}/${d.id}`, "", "print")}${d.mode === "ssk_sign" && d.status === "issued" && has("operator") ? button("Alihkan ke kertas", "to-paper", { id: `${o.id}/${d.id}` }) : ""}${d.mode === "ssk_sign" && d.status !== "issued" ? link("Cek keaslian", `verifikasi/${d.code}`, "", "check") : ""}${has("operator") && d.mode === "paper" && d.status !== "revoked" ? h`<label class="btn file">${icon("upload")}${d.file ? "Ganti pindaian" : "Unggah pindaian"}<input type="file" class="visually-hidden" accept="application/pdf" data-upload="${d.id}" data-order="${o.id}" aria-label="Unggah pindaian ${d.number.text}"></label>` : ""}</div></li>`)}</ul>`;
 }
 const ledgerScreen = () => h`${back("dokumen", "Dokumen")}${header("Buku nomor", "Setiap nomor yang pernah diberikan. Nomor batal tetap tercatat dan tidak dipakai ulang.")}
   ${table(["Nomor", "Jenis", "Status", "Alasan batal"], [...state.numbers].reverse().map((n) => [h`<span class="mono">${n.text}</span>`, n.type.toUpperCase(), badge(n.status === "issued" ? ["Terpakai", "check", "success"] : ["Batal", "x", "danger"]), n.voidReason ?? "-"]), "Buku nomor")}`;
@@ -374,6 +377,7 @@ function printScreen(orderId, docId) {
   const o = R.byId(state.orders, orderId), d = o && R.byId(o.documents, docId);
   if (!d || !sees(o)) return missing();
   const template = state.templates.find((t) => t.type === d.type && t.version === d.templateVersion);
+  if (d.mode === "ssk_sign") return h`<div class="no-print">${back(`dokumen/${o.id}`, "Dokumen")}${header("Naskah elektronik", "Bentuk menurut Perbup 7/2025. Yang sah adalah berkasnya; cetakannya hanya salinan.")}${d.status === "issued" ? notice("warning", "Belum ditandatangani", "Jangan dibagikan dulu.") : ""}</div>${dutySheet(o, d)}`;
   return h`<div class="no-print">${back(`dokumen/${o.id}`, "Dokumen")}${header("Pratinjau cetak", `${LONG[d.type]}, A4. ${d.type === "spd" ? "Cetak bolak-balik. " : ""}Bentuk menurut ${template.basis}.`, button("Cetak", "print", { tone: "primary", name: "print" }))}
       ${notice("info", "Setelah dicetak", "Paraf dan tanda tangan memakai tinta biru tua, stempel memakai tinta ungu. Logo daerah dipasang admin dan belum ada di prototipe.", "print")}</div>
     ${d.type === "st" ? dutySheet(o, d) : [travelFront(o, d, template), travelBack(o, d, template)]}`;
@@ -384,6 +388,8 @@ const kop = (o) => { const k = R.letterhead(state, o.unitId); return h`<div clas
 const signature = (title, person, rank = true) => h`<p>${title},</p><p class="space"></p><p>${person.name}${rank && person.rank ? h`<br>${person.rank}` : ""}<br>NIP ${person.nip}</p>`;
 const initials = (o) => { const list = R.initialsOf(state, o); return list.length ? h`<table class="initials"><caption>Paraf hierarki</caption><tbody>${list.map((x) => h`<tr><th scope="row">${x}</th><td><span class="visually-hidden">Ruang paraf</span></td></tr>`)}</tbody></table>` : h`<span></span>`; };
 
+/** Article 41: a code with the signer's name and office. No initials and no stamp (articles 35 and 42). */
+const electronic = (d, title) => { const p = R.person(state, d.signerId); return h`<p>${title},</p><div class="esign"><span class="qr">Kode QR</span><p>${d.signature?.state === "signed" ? "Ditandatangani secara elektronik oleh" : "Belum ditandatangani"}<br><strong>${p.name}</strong><br>${p.rank}<br>NIP ${p.nip}</p></div>`; };
 function dutySheet(o, d) {
   const final = R.currentRound(o).steps.find((s) => s.isFinal);
   const tasks = [o.title === o.taskText ? o.title : `${o.title}. ${o.taskText}`, `Tempat: ${o.destinations.map((x) => x.place).join("; ")}.`, `Waktu: ${formatRange(o.startsOn, o.endsOn)} (${dayCount(o.startsOn, o.endsOn)} hari).`];
@@ -392,7 +398,7 @@ function dutySheet(o, d) {
     <p class="center">MEMERINTAHKAN:</p>
     <div class="clause"><span>Kepada</span><span>:</span><ol>${o.members.map((m) => { const p = R.person(state, m.personId); return h`<li><dl>${[["Nama", p.name], ["Pangkat/gol", p.rank || "-"], ["NIP", p.nip], ["Jabatan", p.position]].map(([k, v]) => h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></li>`; })}</ol></div>
     <div class="clause"><span>Untuk</span><span>:</span><ol>${tasks.map((x) => h`<li>${x}</li>`)}</ol></div>
-    <div class="foot">${initials(o)}<div class="signature"><p>Kota Contoh, ${formatDate(d.datedOn)}</p>${signature(R.signatureTitle(state, final.unitId, d.signerCapacity), R.person(state, d.signerId))}</div></div>`, "Surat Tugas");
+    <div class="foot">${d.mode === "ssk_sign" ? h`<span></span>` : initials(o)}<div class="signature"><p>Kota Contoh, ${formatDate(d.datedOn)}</p>${d.mode === "ssk_sign" ? electronic(d, R.signatureTitle(state, final.unitId, d.signerCapacity)) : signature(R.signatureTitle(state, final.unitId, d.signerCapacity), R.person(state, d.signerId))}</div></div>`, "Surat Tugas");
 }
 
 function travelFront(o, d, template) {
@@ -405,7 +411,7 @@ function travelFront(o, d, template) {
   const row = ([label, value], i) => h`<tr><td class="no">${i}</td><th scope="row">${label}</th><td colspan="2">${value}</td></tr>`;
   return sheet(d, h`${kop(o)}<dl class="codes"><div><dt>Lembar ke</dt><dd>....................</dd></div><div><dt>Kode No.</dt><dd>....................</dd></div><div><dt>Nomor</dt><dd>${d.number.text}</dd></div></dl>
     <h2 class="center under">SURAT PERJALANAN DINAS (SPD)</h2>
-    <table class="form"><tbody>${rows.map((r, i) => row(r, i + 1))}
+    <table class="spd-form"><tbody>${rows.map((r, i) => row(r, i + 1))}
       <tr><td class="no" rowspan="2">8</td><th scope="col">Pengikut: nama</th><th scope="col">Tanggal lahir</th><th scope="col">Keterangan</th></tr><tr><td>1. -</td><td>-</td><td>-</td></tr>
       ${row([h`Pembebanan anggaran${lines(...template.budgetLabels)}`, h`<br>${lines(unitName(R.institutionOf(state, o.unitId)), [...new Set(own.map((c) => c.fund))].join(", ") || "-")}`], 9)}${row(["Keterangan lain-lain", `Surat Tugas Nomor ${st.number.text}`], 10)}</tbody></table>
     <p class="small">*) coret yang tidak perlu</p>
@@ -422,6 +428,53 @@ function travelBack(o, d, template) {
     <div class="legs-foot"><p><strong>VII.</strong> Catatan lain-lain</p><p class="space"></p>
     <p><strong>VIII.</strong> PERHATIAN: ${template.signerTitle === "Pejabat Pembuat Komitmen" ? "PPK" : "PA/KPA"} yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan keuangan negara apabila negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.</p></div>
     <div class="foot"><span></span><div class="signature">${signature(template.signerTitle, R.person(state, d.signerId), false)}</div></div>`, "SPD halaman belakang");
+}
+
+// ------------------------------------- slice E2: BSrE signature and SRIKANDI
+function signScreen(id) {
+  if (!has("pejabat")) return missing();
+  const rows = R.toSign(state, ui.me), o = id && R.byId(state.orders, id);
+  if (!id) return h`${header("Tanda tangan elektronik", "Naskah yang menunggu tanda tangan Anda.")}${listState(rows, { empty: "Tidak ada naskah yang menunggu tanda tangan Anda", render: (items) => h`<ul class="task-list">${items.map((x) => h`<li class="card"><span class="dot info">${icon("edit")}</span><div><strong>${x.title}</strong><p>${x.code}, ${formatRange(x.startsOn, x.endsOn)}</p></div>${link("Buka", `tandatangan/${x.id}`)}</li>`)}</ul>` })}`;
+  const d = o?.documents.find((x) => x.type === "st" && x.mode === "ssk_sign");
+  if (!d) return missing();
+  const block = R.signBlock(state, o, d, ui.me), certificate = me().certificate ?? "NOT_REGISTERED", active = certificate === "ISSUE", sent = d.signature?.state === "otp_sent";
+  if (d.status === "signed" && d.signerId === ui.me) return h`${back("tandatangan", "Tanda tangan elektronik")}${header("Surat Tugas sudah ditandatangani", `${o.title}, ${d.number.text}`, link("Lihat naskah", `cetak/${o.id}/${d.id}`, "primary", "doc"))}${notice("success", "Ditandatangani dan diverifikasi", `${formatClock(d.signature.at)}. Operator surat akan mendaftarkannya di SRIKANDI.`, "check")}`;
+  if (block) return h`${back("tandatangan", "Tanda tangan elektronik")}${header("Tanda tangan elektronik", o.code)}${notice("info", "Tidak dapat ditandatangani", block)}`;
+  return h`${back("tandatangan", "Tanda tangan elektronik")}${header("Tandatangani Surat Tugas", `${o.title}, ${d.number.text}`)}${errorSummary()}
+    ${active ? "" : notice("danger", "Sertifikat Anda belum dapat dipakai", `Keadaannya di BSrE: ${R.CERTIFICATE[certificate].toLowerCase()}. Hubungi pengelola sertifikat di Diskominfo.`)}
+    <section class="card"><h2>1. Baca naskahnya</h2>${summary(o)}<div class="actions left">${link("Lihat naskah lengkap", `cetak/${o.id}/${d.id}`, "", "doc")}</div></section>
+    <section class="card form"><h2>2. Minta kode</h2><p>Sertifikat ${badge(active ? [R.CERTIFICATE[certificate], "check", "success"] : [R.CERTIFICATE[certificate], "x", "danger"])}</p><p class="muted">BSrE mengirim kode sekali pakai ke e-mail dinas Anda. Jangan berikan kode itu kepada siapa pun, termasuk operator dan admin.</p>${active ? h`<div class="actions left">${button(sent ? "Kirim ulang kode" : "Minta kode OTP", "request-otp", { id: `${o.id}/${d.id}`, tone: sent ? "" : "primary", name: "send" })}</div>` : ""}${sent ? notice("info", "Simulasi", `Tidak ada e-mail yang dikirim. Pakai kode ${R.SIMULATED_OTP}.`) : ""}</section>
+    ${sent ? h`<form class="card form" data-submit="sign" data-id="${o.id}/${d.id}" novalidate><h2>3. Tandatangani</h2>${input("otp", "Kode OTP", "", { hint: "Enam angka. Kode tidak disimpan.", attrs: 'inputmode="numeric" autocomplete="one-time-code" maxlength="6"' })}<div class="actions left"><button class="btn primary" type="submit">Tandatangani</button></div></form>` : ""}`;
+}
+
+function archiveScreen(id) {
+  if (!has("operator") && !has("admin") && !has("auditor")) return missing();
+  const rows = R.archiveQueue(state), row = id && rows.find((r) => r.id === id), purpose = { issue: "Terbitkan di SRIKANDI", file: "Daftarkan sebagai arsip" };
+  if (id && !row) return missing();
+  if (!row) return h`${header("Antrean SRIKANDI", "Sambungan otomatis belum tersedia. Nomornya dicatat di sini setelah Anda mengerjakannya di SRIKANDI.")}
+    ${listState(rows, { empty: "Semua naskah sudah tercatat", render: (items) => table(["Naskah", "Yang dikerjakan", "Lembaga"], items.map((r) => [h`<a href="#/srikandi/${r.id}">${r.order.title}</a><br><span class="muted">${r.order.code}</span>`, purpose[r.purpose], unitName(R.institutionOf(state, r.order.unitId))]), "Antrean SRIKANDI") })}
+    ${state.archive.some((r) => r.number) ? h`<section class="group"><h2>Sudah tercatat</h2>${table(["Naskah", "Nomor SRIKANDI"], state.archive.filter((r) => r.number).map((r) => [R.byId(state.orders, r.orderId).title, h`<span class="mono">${r.number}</span>`]), "Naskah tercatat")}</section>` : ""}`;
+  const o = row.order, f = ui.form ?? { datedOn: R.TODAY }, final = R.currentRound(o).steps.find((s) => s.isFinal);
+  return h`${back("srikandi", "Antrean SRIKANDI")}${header(purpose[row.purpose], `${o.title}, ${o.code}`)}${errorSummary()}
+    <section class="card"><h2>1. Salin ke SRIKANDI</h2>${facts([["Jenis naskah", "Surat Tugas"], ["Perihal", o.title], ["Isi", o.taskText], ["Sifat", "Biasa"], ["Kode klasifikasi", h`<span class="tag changed">Belum diatur</span> Tanyakan ke dinas kearsipan.`], ["Penanda tangan", R.signatureTitle(state, final.unitId, final.capacity ?? "definitive")], ["Tujuan", o.members.map((m) => nameOf(m.personId)).join("; ")], ["Waktu dan tempat", `${formatRange(o.startsOn, o.endsOn)}, ${o.destinations.map((x) => x.place).join("; ")}`]])}</section>
+    ${has("operator") ? h`<form class="card form" data-submit="confirm-archive" data-id="${row.id}" novalidate><h2>2. Catat nomornya</h2>${row.purpose === "issue" ? h`<p>Isi setelah naskahnya <strong>ditandatangani</strong> di SRIKANDI.</p>` : ""}${input("externalNumber", "Nomor dari SRIKANDI", f.externalNumber)}${input("datedOn", "Tanggal naskah", f.datedOn, { type: "date" })}<div class="actions left"><button class="btn primary" type="submit">Simpan nomor</button></div></form>` : ""}`;
+}
+
+function modeScreen() {
+  if (!has("admin") && !has("auditor")) return missing();
+  const off = ["Belum tersambung", "x", "neutral"];
+  return h`${header("Jalur naskah dan sambungan", "Cara setiap lembaga menerbitkan Surat Tugas. SPD tetap di atas kertas.")}
+    ${table(["Lembaga", "Jalur", "SRIKANDI", "Dasar", "Mulai"], state.modes.map((m) => [unitName(m.unitId), badge([MODES[m.mode], m.mode === "paper" ? "print" : m.mode === "ssk_sign" ? "edit" : "send", "info"]), { none: "Tidak dipakai", manual: "Dicatat operator", api: "Otomatis" }[m.adapter], m.decree, formatDate(m.from)]), "Jalur naskah")}
+    <section class="group"><h2>Sambungan</h2>${table(["Layanan", "Keadaan", "Yang dibutuhkan"], [["BSrE Esign Client Service", badge(off), "Pemasangan dan kredensial dari Diskominfo, izin BSrE, dan jawaban OD-17"], ["SRIKANDI, pencatatan manual", badge(["Siap", "check", "success"]), "Akun SRIKANDI operator"], ["SRIKANDI, otomatis", badge(off), "Spesifikasi antarmuka dan kredensial dari ANRI"]], "Sambungan")}</section>
+    ${notice("info", "Ini simulasi", "Prototipe menganggap BSrE tersambung untuk puskesmas supaya alurnya dapat dicoba.")}`;
+}
+
+/** UI-19: the only page without an account. It says nothing about who travels, where or why. */
+function verifyScreen(code) {
+  const v = R.verifyPublic(state, code);
+  if (!v) return h`${header("Keaslian dokumen")}${notice("warning", "Tidak ditemukan", "Kode tidak dikenal. Pindai ulang dari naskah aslinya, atau hubungi dinas kesehatan.")}`;
+  return h`${header("Keaslian dokumen", "Dinas Kesehatan Contoh")}${v.state === "valid" ? notice("success", "Sah", "Naskah ini diterbitkan dan ditandatangani secara elektronik.", "check") : notice("danger", "Dicabut", "Naskah ini pernah sah, tetapi sudah dicabut. Jangan dipakai.", "x")}
+    <section class="card">${facts([["Jenis", LONG[v.documentType]], ["Nomor", h`<span class="mono">${v.number}</span>`], ["Tanggal", formatDate(v.datedOn)], ["Penanda tangan", v.signerTitle]])}<p class="muted">Cocokkan nomor dan tanggalnya dengan naskah yang Anda pegang. Halaman ini tidak menampilkan nama pelaksana.</p></section>`;
 }
 
 const unitTree = (parentId) => { const below = state.units.filter((u) => u.parentId === parentId); return below.length ? h`<ul class="org">${below.map((u) => h`<li><strong>${u.name}</strong> <span class="muted">${R.KINDS[u.kind].name}${u.areas ? `, melayani ${u.areas.map(regionName).join(" dan ")}` : ""}</span>${unitTree(u.id)}</li>`)}</ul>` : ""; };
@@ -451,8 +504,8 @@ const missing = () => h`<div class="card blank">${icon("search")}<h1 tabindex="-
 const back = (to, label) => h`<a class="back" href="#/${to}">${icon("back")}${label}</a>`;
 
 // -------------------------------------------------------------------- shell
-const MENU = [["beranda", "Beranda", "home", () => true], ["agenda", "Agenda", "calendar", () => true], ["st", "Surat Tugas", "doc", () => true], ["persetujuan", "Persetujuan", "inbox", () => has("pejabat")], ["dokumen", "Dokumen", "print", () => true],
-  ["pejabat", "Unit dan pejabat", "users", () => has("admin") || has("auditor") || has("pejabat")], ["alur", "Alur persetujuan", "flow", () => has("admin") || has("auditor") || has("pejabat")], ["templat", "Templat naskah", "template", () => has("admin") || has("auditor") || has("operator")], ["mitra", "Akses mitra", "globe", () => has("admin") || has("auditor")]];
+const MENU = [["beranda", "Beranda", "home", () => true], ["agenda", "Agenda", "calendar", () => true], ["st", "Surat Tugas", "doc", () => true], ["persetujuan", "Persetujuan", "inbox", () => has("pejabat")], ["tandatangan", "Tanda tangan", "edit", () => has("pejabat")], ["dokumen", "Dokumen", "print", () => true],
+  ["srikandi", "Antrean SRIKANDI", "send", () => has("operator") || has("admin") || has("auditor")], ["pejabat", "Unit dan pejabat", "users", () => has("admin") || has("auditor") || has("pejabat")], ["alur", "Alur persetujuan", "flow", () => has("admin") || has("auditor") || has("pejabat")], ["templat", "Templat naskah", "template", () => has("admin") || has("auditor") || has("operator")], ["jalur", "Jalur naskah", "flow", () => has("admin") || has("auditor")], ["mitra", "Akses mitra", "globe", () => has("admin") || has("auditor")]];
 /** Partners have a shell of their own: no internal entry exists in it, and no internal route answers them. */
 const PARTNER_MENU = [["jadwal", "Jadwal kegiatan", "calendar", () => R.STAKEHOLDER_LEVELS[partner().level].schedule], ["rekap", "Rekap kegiatan", "template", () => R.STAKEHOLDER_LEVELS[partner().level].summary]];
 const homeOf = () => has("mitra") ? (R.STAKEHOLDER_LEVELS[partner().level].schedule ? "jadwal" : "rekap") : "beranda";
@@ -460,9 +513,13 @@ const route = () => { const [name = "beranda", ...args] = location.hash.replace(
 const ACTIVE_MENU = { "agenda-baru": "agenda", cetak: "dokumen", "buku-nomor": "dokumen", "pejabat-baru": "pejabat", "mitra-baru": "mitra", bagikan: "agenda" };
 function screen() {
   const { name, args } = route();
+  if (name === "verifikasi") return verifyScreen(args[0]);
   if (has("mitra")) return name === "jadwal" ? scheduleScreen(args[0]) : name === "rekap" ? summaryScreen() : missing();
   switch (name) {
     case "bagikan": return shareForm(args[0]);
+    case "tandatangan": return signScreen(args[0]);
+    case "srikandi": return archiveScreen(args[0]);
+    case "jalur": return modeScreen();
     case "mitra": return partnersScreen();
     case "mitra-baru": return partnerForm();
     case "beranda": return homeScreen();
@@ -525,7 +582,7 @@ const attempt = (work, message, after) => { try { work(); say(message); after?.(
 // ------------------------------------------------------------------ actions
 const draft = () => R.byId(state.orders, route().args[0]);
 const newOrder = (agenda) => {
-  const code = `ST-${["2HNVE", "7QDGY", "4KZJT", "9FBRS"][state.orders.length - 9] ?? `X${state.orders.length}`}`;
+  const code = `ST-${["7QDGY", "4KZJT", "9FBRS"][state.orders.length - 10] ?? `X${state.orders.length}`}`;
   state.orders.push({ id: code, code, createdBy: ui.me, agendaId: agenda?.id ?? null, unitId: me().unitId, title: agenda?.title ?? "", basisText: "", taskText: "", startsOn: agenda?.startsOn ?? "", endsOn: agenda?.endsOn ?? "", agendaDates: agenda ? [agenda.startsOn, agenda.endsOn] : null,
     members: [{ personId: ui.me, isLead: true }], destinations: [{ place: agenda?.place ?? "", arriveOn: agenda?.startsOn ?? "", leaveOn: agenda?.endsOn ?? "" }], costs: [], departFrom: unitName(R.institutionOf(state, me().unitId)), transportMode: "Kendaraan dinas", status: "draft", rounds: [], documents: [], events: [] });
   ui.step = 1;
@@ -557,6 +614,8 @@ const ACTIONS = {
   "reject-order": async (id) => { const reason = await ask({ title: "Tolak Surat Tugas?", text: "Penolakan bersifat akhir. Bila masih dapat diperbaiki, pilih Kembalikan.", action: "Tolak" }); if (reason !== null) decideWith(id, "reject", reason, "Surat Tugas ditolak."); },
   revoke: async (id) => { const reason = await ask({ title: "Cabut dokumen?", text: "Surat Tugas dan semua SPD-nya dicabut. Nomornya menjadi batal dan tidak dipakai ulang.", action: "Cabut dokumen" }); if (reason !== null) attempt(() => R.revokeDocuments(state, R.byId(state.orders, id), ui.me, reason), "Dokumen dicabut.", () => render({ focus: "main h1" })); },
   "withdraw-share": async (id) => { const reason = await ask({ title: "Tarik pemberitahuan?", text: "Penerima melihat kegiatan ini sebagai batal, beserta alasan Anda.", hint: "Paling sedikit 10 karakter. Terlihat oleh penerima di luar dinas.", action: "Tarik" }); if (reason !== null) attempt(() => R.withdrawShare(state, R.byId(state.agendas, id), ui.me, reason), "Pemberitahuan ditarik.", () => render({ focus: "main h1" })); },
+  "request-otp": (id) => { const [orderId, docId] = id.split("/"); ui.errors = {}; attempt(() => R.requestOtp(state, R.byId(state.orders, orderId), docId, ui.me), "Kode diminta ke BSrE (simulasi).", () => render({ focus: "otp" })); },
+  "to-paper": async (id) => { const [orderId, docId] = id.split("/"), reason = await ask({ title: "Alihkan ke kertas?", text: "Nomornya tetap. Naskah dicetak dan ditandatangani basah.", action: "Alihkan", danger: false }); if (reason !== null) attempt(() => R.switchToPaper(state, R.byId(state.orders, orderId), docId, ui.me, reason), "Dialihkan ke kertas.", () => render({ focus: "main h1" })); },
   acknowledge: (id) => attempt(() => R.acknowledge(state, id, ui.me), "Tercatat. Unit penyelenggara tahu Anda sudah menerimanya.", () => render({ focus: "main h1" })),
   "revoke-partner": async (id) => { const s = R.stakeholder(state, id), reason = await ask({ title: "Akhiri akses?", text: `${s.position} tidak dapat membuka jadwal lagi.`, hint: "Paling sedikit 10 karakter. Tercatat di jejak audit.", action: "Akhiri akses" }); if (reason !== null) { s.revoked = true; say("Akses diakhiri."); render({ focus: "main h1" }); } },
   "publish-policy": async (id) => { const policy = R.byId(state.policies, id), ok = await ask({ title: "Terbitkan versi ini?", text: `Berlaku mulai ${formatDate(policy.effectiveFrom)} untuk pengajuan baru.`, action: "Terbitkan", reason: false, danger: false }); if (ok !== null) attempt(() => R.publishPolicy(policy, ui.me), "Versi alur diterbitkan.", () => render({ focus: "main h1" })); }
@@ -616,6 +675,8 @@ const SUBMITS = {
     attempt(() => R.submitOrder(state, o, ui.me), `${o.code} diajukan.`, () => go(`st/${o.id}`));
   },
   issue: (f, form) => { const o = R.byId(state.orders, form.dataset.id); if (!f.datedOn) { ui.errors = { datedOn: "Pilih tanggal naskah." }; return render({ focus: "error-summary" }); } attempt(() => R.issueDocuments(state, o, ui.me, f.datedOn), "Dokumen terbit dan bernomor.", () => go(`dokumen/${o.id}`)); },
+  sign: (f, form) => { const [orderId, docId] = form.dataset.id.split("/"); if (!/^\d{6}$/.test(f.otp.trim())) { ui.errors = { otp: "Isi enam angka dari e-mail BSrE." }; return render({ focus: "error-summary" }); } ui.errors = {}; attempt(() => R.signDocument(state, R.byId(state.orders, orderId), docId, ui.me, f.otp), "Ditandatangani dan diverifikasi.", () => render({ focus: "main h1" })); },
+  "confirm-archive": (f, form) => { ui.form = f; ui.errors = R.confirmArchive(state, form.dataset.id, ui.me, f.externalNumber, f.datedOn); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" }); say("Nomor SRIKANDI tercatat."); go("srikandi"); },
   "share-agenda": (_, form) => { const f = shareValues(form), a = R.byId(state.agendas, form.dataset.id); ui.form = f; let errors; attempt(() => { errors = R.shareAgenda(state, a, ui.me, { title: f.shareTitle, note: f.shareNote, place: f.sharePlace, targets: f.targets, confirmed: f.confirmed }); if (Object.keys(errors).length) throw new R.RuleError("VALIDATION_ERROR", `Masih ada ${Object.keys(errors).length} isian yang perlu diperiksa.`); }, "Pemberitahuan dibagikan.", () => go(`agenda/${a.id}`)); if (Object.keys(errors ?? {}).length) { ui.errors = errors; render({ focus: "error-summary" }); } },
   "assign-partner": (f) => { ui.form = f; ui.errors = R.assignStakeholder(state, { path: "", ...f }); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" }); say("Akses diberikan."); go("mitra"); },
   "assign-holder": (f) => { const [unitId, roleKey] = f.slot.split("/"); ui.form = f; ui.errors = R.assignHolder(state, { unitId, roleKey, personId: f.personId, capacity: f.capacity, decree: f.decree, from: f.from, to: f.to || null }); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" }); say("Pejabat ditetapkan."); go("pejabat"); }

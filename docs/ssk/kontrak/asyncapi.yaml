@@ -1,7 +1,7 @@
-# Kontrak peristiwa Satu Sehat Kobar, slice S1 (langkah 8). Sumber; disunting tangan.
+# Kontrak peristiwa Satu Sehat Kobar, slice S1 dan E2 (langkah 8). Sumber; disunting tangan.
 asyncapi: 3.0.0
 info:
-  title: Satu Sehat Kobar Domain Events (slice S1)
+  title: Satu Sehat Kobar Domain Events (slice S1 dan E2)
   version: 0.1.0-draft.1
   description: "DRAF langkah 8. Amplop, outbox, urutan, dan pengulangan mengikuti modul domain_event_runtime awcms.\nPayload hanya berisi ID dan kode: tidak ada nama, NIP, alasan, atau biaya. Alasan berada di buku keputusan."
 defaultContentType: application/json
@@ -52,6 +52,15 @@ channels:
     x-producer:
       - sskDocumentIssue
     x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana"
+  awcms.ssk.document.electronically-signed:
+    address: awcms.ssk.document.electronically-signed
+    messages:
+      DocumentElectronicallySigned:
+        $ref: "#/components/messages/DocumentElectronicallySigned"
+    description: TTE dokumen sudah diverifikasi.
+    x-producer:
+      - sskSignatureCreate
+    x-consumer: "ssk.archive_registrar: membuat satu baris antrean arsip SRIKANDI per dokumen"
   awcms.ssk.document.revoked:
     address: awcms.ssk.document.revoked
     messages:
@@ -82,6 +91,10 @@ operations:
     action: send
     channel:
       $ref: "#/channels/awcms.ssk.document.issued"
+  publishDocumentElectronicallySigned:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.electronically-signed"
   publishDocumentRevoked:
     action: send
     channel:
@@ -112,6 +125,11 @@ components:
       name: DocumentIssued
       payload:
         $ref: "#/components/schemas/DocumentIssued"
+      x-schema-version: 1
+    DocumentElectronicallySigned:
+      name: DocumentElectronicallySigned
+      payload:
+        $ref: "#/components/schemas/DocumentElectronicallySigned"
       x-schema-version: 1
     DocumentRevoked:
       name: DocumentRevoked
@@ -214,10 +232,27 @@ components:
           type: string
           format: uuid
         documentType:
+          &documentType
           type: string
           enum:
             - st
             - spd
+    DocumentElectronicallySigned:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+        - documentType
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        documentType:
+          *documentType
     DocumentRevoked:
       type: object
       additionalProperties: false

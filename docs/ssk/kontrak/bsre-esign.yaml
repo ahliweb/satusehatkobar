@@ -1,0 +1,337 @@
+# Salinan kontrak pihak lain (BSrE), slice E2. Simulasi: bun run ssk:mock:esign. Lihat docs/ssk/integrasi.md.
+openapi: 3.1.0
+info:
+  title: "Salinan kontrak BSrE Esign Client Service, bagian yang dipakai SSK"
+  version: 0.1.0-draft.1
+  description: "Disusun SSK dari Petunjuk Teknis API Esign Client Service BSrE, Januari 2024. Pemiliknya BSrE, bukan SSK.\nNama isian permintaan dan sembilan keadaan sertifikat berasal dari dokumen itu. Bentuk jawaban keadaan pengguna, jawaban OTP, dan galat TIDAK dirinci di sana; nilainya di sini contoh dan wajib dicocokkan dengan layanan pengembangan BSrE sebelum adaptor dibuat."
+servers:
+  - url: http://127.0.0.1:4324
+    description: "Simulasi: bun run ssk:mock:esign"
+security:
+  - appCredential: []
+paths:
+  /api/v2/user/check/status:
+    post:
+      operationId: esignUserStatus
+      summary: Memeriksa keadaan sertifikat pengguna
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRef"
+            example:
+              email: pejabat.contoh@example.com
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStatus"
+              example:
+                status: ISSUE
+                message: Contoh
+  /api/v2/sign/get/totp:
+    post:
+      operationId: esignRequestTotp
+      summary: Meminta OTP untuk sejumlah berkas; dikirim ke e-mail pengguna
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpRequest"
+            example:
+              email: pejabat.contoh@example.com
+              data: 1
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpResult"
+              example:
+                success: true
+                message: Contoh
+  /api/v2/sign/pdf:
+    post:
+      operationId: esignSignPdf
+      summary: Membubuhkan tanda tangan pada satu atau beberapa PDF
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignRequest"
+            example:
+              email: pejabat.contoh@example.com
+              totp: "000000"
+              signatureProperties:
+                - tampilan: INVISIBLE
+                  location: Kota Contoh
+                  reason: Surat Tugas
+              file:
+                - JVBERi0xLjQKJSBjb250b2gK
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignResult"
+              example:
+                time: 1000
+                file:
+                  - JVBERi0xLjQKJSBjb250b2gK
+        "400":
+          description: WRONG_SECRET
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EsignError"
+              examples:
+                WRONG_SECRET:
+                  value:
+                    error: "Contoh: kode tidak cocok"
+        "503":
+          description: UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EsignError"
+              examples:
+                UNAVAILABLE:
+                  value:
+                    error: "Contoh: layanan tidak tersedia"
+  /api/v2/verify/pdf:
+    post:
+      operationId: esignVerifyPdf
+      summary: Memverifikasi tanda tangan pada PDF
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyRequest"
+            example:
+              file: JVBERi0xLjQKJSBjb250b2gK
+      responses:
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyResult"
+              example:
+                conclusion: VALID
+                description: Contoh
+                signatureCount: 1
+                signatureInformations:
+                  - signerName: Pejabat Contoh 08
+                    signatureDate: 2027-02-03T02:00:00Z
+                    integrityValid: true
+                    certificateTrusted: true
+                    lastSignature: true
+                    certificateDetails:
+                      - serialNumber: CONTOH-0001
+                        commonName: Pejabat Contoh 08
+components:
+  securitySchemes:
+    appCredential:
+      type: http
+      scheme: basic
+      description: Kredensial aplikasi dari halaman admin Esign Client Service; disimpan sebagai secret server.
+  schemas:
+    UserRef:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+    UserStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ISSUE
+            - EXPIRED
+            - RENEW
+            - WAITING_FOR_VERIFICATION
+            - NEW
+            - NO_CERTIFICATE
+            - NOT_REGISTERED
+            - SUSPEND
+            - REVOKE
+        message:
+          type: string
+    TotpRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - data
+      properties:
+        email:
+          type: string
+        data:
+          type: integer
+          minimum: 1
+          description: Jumlah berkas yang akan ditandatangani.
+    TotpResult:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+    SignatureProperty:
+      type: object
+      additionalProperties: false
+      required:
+        - tampilan
+      properties:
+        tampilan:
+          type: string
+          enum:
+            - VISIBLE
+            - INVISIBLE
+        imageBase64:
+          type: string
+        page:
+          type: integer
+          minimum: 1
+        originX:
+          type: number
+        originY:
+          type: number
+        width:
+          type: number
+        height:
+          type: number
+        tag_koordinat:
+          type: string
+        location:
+          type: string
+        reason:
+          type: string
+    SignRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - signatureProperties
+        - file
+      properties:
+        email:
+          type: string
+        totp:
+          type: string
+        passphrase:
+          type: string
+        signatureProperties:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignatureProperty"
+          minItems: 1
+        file:
+          type: array
+          items:
+            type: string
+            description: PDF dalam base64.
+          minItems: 1
+    SignResult:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+      properties:
+        time:
+          type: integer
+        file:
+          type: array
+          items:
+            type: string
+    VerifyRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+      properties:
+        file:
+          type: string
+        password:
+          type: string
+    VerifyResult:
+      type: object
+      additionalProperties: false
+      required:
+        - conclusion
+        - description
+        - signatureCount
+        - signatureInformations
+      properties:
+        conclusion:
+          type: string
+        description:
+          type: string
+        signatureCount:
+          type: integer
+        signatureInformations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - signerName
+              - signatureDate
+              - integrityValid
+              - certificateTrusted
+              - lastSignature
+              - certificateDetails
+            properties:
+              signerName:
+                type: string
+              signatureDate:
+                type: string
+              integrityValid:
+                type: boolean
+              certificateTrusted:
+                type: boolean
+              lastSignature:
+                type: boolean
+              certificateDetails:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - serialNumber
+                    - commonName
+                  properties:
+                    serialNumber:
+                      type: string
+                    commonName:
+                      type: string
+    EsignError:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string

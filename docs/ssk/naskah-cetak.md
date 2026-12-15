@@ -45,7 +45,7 @@ Diagram menunjukkan dua peraturan yang membentuk templat dan tiga keputusan yang
 | Paraf | Pasal 35 dan 36: matriks, paling banyak tiga orang; SPD di lembar pertama | Kotak paraf dicetak sesuai urutan persetujuan |
 | Tinta | Pasal 26: tanda tangan dan paraf biru tua, stempel ungu | Pengingat di layar cetak dan SOP-001 |
 | Stempel | Pasal 42 dan 43: hanya pada kertas; UPTD punya stempel sendiri | Urusan operator |
-| Tanda tangan elektronik | Pasal 41: kode QR, sertifikat Indonesia, tidak dicetak | Slice S6 |
+| Tanda tangan elektronik | Pasal 41: kode QR, sertifikat Indonesia, tidak dicetak | Slice E2, [integrasi.md](integrasi.md). Tanpa kotak paraf dan stempel |
 
 ## 3. Yang tidak diatur dan menjadi usulan
 

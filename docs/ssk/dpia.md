@@ -53,7 +53,7 @@ flowchart LR
 
 Diagram menunjukkan bahwa data berhenti di dalam lembaga; satu-satunya keluaran ke luar sistem adalah cetakan kertas.
 
-Tidak ada pengiriman ke pihak ketiga atau ke luar negeri pada S1. Lokasi server dan penyimpanan belum dipilih dan harus dicatat di sini sebelum pilot.
+Tidak ada pengiriman ke pihak ketiga atau ke luar negeri pada S1. Slice E2 mengubahnya; lihat bagian 12. Lokasi server dan penyimpanan belum dipilih dan harus dicatat di sini sebelum pilot.
 
 ## 5. Retensi
 
@@ -153,6 +153,20 @@ Ketua RT dan RW adalah warga, bukan pegawai. Nomor induk kependudukan, alamat, d
 | Kategori subjek | Perangkat pemerintah luar dinas, ketua RW, ketua RT |
 | Penerima | Admin lembaga, auditor, unit yang membagikan (jabatan dan wilayah saja) |
 | Transfer luar negeri | Tidak ada menurut rancangan |
+
+## 12. Tambahan slice E2: BSrE dan SRIKANDI
+
+| Yang berpindah | Ke mana | Isi |
+| --- | --- | --- |
+| Permintaan tanda tangan | Esign Client Service di jaringan daerah | PDF ST, e-mail dinas pejabat, OTP |
+| Hash dokumen | BSrE | Tidak memuat data pribadi |
+| Naskah | SRIKANDI, dikelola ANRI | ST lengkap dengan nama dan NIP pelaksana |
+| Keaslian | Siapa pun yang memegang kodenya | Jenis, nomor, tanggal, jabatan, keadaan |
+
+- **NIK tidak dikumpulkan.** BSrE menerima e-mail sebagai pengganti.
+- **Nama pejabat pada sertifikat** disimpan sebagai bukti, mengikuti retensi ST.
+- **SRIKANDI menerima data pribadi pegawai.** Ini pengungkapan antar lembaga pemerintah yang perlu dasar dan dicatat di PRC-001 sebelum jalurnya dinyalakan (OD-10).
+- **Lokasi** Esign Client Service dan SRIKANDI dicatat di sini setelah dipastikan.
 
 ## Changelog
 

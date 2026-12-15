@@ -67,6 +67,11 @@ export function createState() {
       { id: "T2", type: "spd", version: 1, status: "published", createdBy: "P9", basis: "Perbup 7/2025, Lampiran I", signerTitle: "Pejabat Pembuat Komitmen", budgetLabels: ["Instansi", "Akun"] },
       { id: "T3", type: "spd", version: 2, status: "draft", createdBy: "P9", basis: "Perbup 2/2024, Lampiran I", signerTitle: "Pengguna Anggaran/Kuasa Pengguna Anggaran", budgetLabels: ["SKPD", "Kode rekening"] }
     ],
+    modes: [
+      { unitId: "DIN", mode: "paper", adapter: "none", status: "published", decree: "CONTOH-SK-20", from: "2027-01-01" }, { unitId: "PK", mode: "ssk_sign", adapter: "manual", status: "published", decree: "CONTOH-SK-21", from: "2027-01-01" },
+      { unitId: "RS", mode: "paper", adapter: "none", status: "published", decree: "CONTOH-SK-20", from: "2027-01-01" }, { unitId: "IF", mode: "srikandi", adapter: "manual", status: "published", decree: "CONTOH-SK-22", from: "2027-01-01" }, { unitId: "LK", mode: "srikandi", adapter: "manual", status: "published", decree: "CONTOH-SK-22", from: "2027-01-01" }
+    ],
+    archive: [],
     agendas: [
       { id: "A1", title: "Supervisi imunisasi di Puskesmas Contoh 1", startsOn: "2027-02-08", endsOn: "2027-02-09", time: "08.00", place: "Puskesmas Contoh 1", unitId: "BA", status: "confirmed", createdBy: "P1" },
       { id: "A2", title: "Pertemuan koordinasi program gizi", startsOn: "2027-02-11", endsOn: "2027-02-11", time: "09.00", place: "Aula Contoh", unitId: "BA", status: "proposed", createdBy: "P2" },
@@ -93,6 +98,9 @@ export function createState() {
     ].map(([position, level, path, to], i) => ({ id: `M${i + 1}`, name: `Mitra Contoh ${String(i + 1).padStart(2, "0")}`, position, level, path, decree: `CONTOH-SURAT-${String(i + 1).padStart(2, "0")}`, from: "2027-01-01", to, revoked: false })),
     orders: []
   };
+
+  for (const id of ["J4", "J8", "J13", "J15"]) state.people.find((p) => p.id === id).certificate = "ISSUE";
+  state.people.find((p) => p.id === "J17").certificate = "EXPIRED";
 
   const daily = (memberId, days) => ({ memberId, component: "daily_allowance", fund: "CONTOH-A", quantity: `${days}.00`, unitLabel: "hari", unitPrice: "100000.00" });
   const transport = (price) => ({ memberId: null, component: "transport", fund: "CONTOH-A", quantity: "1.00", unitLabel: "kali", unitPrice: price });
@@ -139,6 +147,8 @@ export function createState() {
   issueDocuments(state, village, "P6", "2027-01-25");
 
   run(add("ST-5XPRA", "P10", "A7", { unitId: "PT", taskText: "Menimbang balita dan memberi imunisasi sesuai jadwal.", members: members("P10") }), []);
+
+  run(add("ST-2HNVE", "P12", null, { unitId: "IF", title: "Penghitungan stok obat di puskesmas", basisText: "Jadwal pemeriksaan stok, contoh 07", taskText: "Mencocokkan stok fisik dan catatan.", startsOn: "2027-02-09", endsOn: "2027-02-09", members: members("P12"), destinations: [{ place: "Puskesmas Contoh 1", arriveOn: "2027-02-09", leaveOn: "2027-02-09" }] }), ["J14", "J15"]);
 
   return state;
 }

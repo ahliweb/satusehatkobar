@@ -3,6 +3,7 @@
  * mock.ts — serve the examples of docs/ssk/kontrak/openapi.yaml.
  *
  *   bun run ssk:mock [--port 4323]
+ *   bun run ssk:mock:esign [--port 4324]   the BSrE contract instead (kontrak/bsre-esign.yaml)
  *
  * The mock is generated from the contract, never written by hand: a path, a
  * status or a field that the contract does not declare cannot be served.
@@ -19,7 +20,7 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 const failure = (status: number, code: string, message: string, details?: unknown) =>
   json(status, { success: false, error: { code, message, ...(details ? { details } : {}) }, meta: { correlationId: "corr-mock" } });
 
-export function createHandler(openapi: Json): (request: Request) => Promise<Response> {
+export function createHandler(openapi: Json, { idempotency = true } = {}): (request: Request) => Promise<Response> {
   const routes = operations(openapi).map((operation) => ({
     operation, pattern: new RegExp(`^${operation.path.replace(/\{\w+\}/g, "([^/]+)")}$`)
   }));
@@ -42,7 +43,7 @@ export function createHandler(openapi: Json): (request: Request) => Promise<Resp
     const forced = request.headers.get("X-Mock-Error");
     if (forced) return declaredError(operation, forced);
 
-    if (operation.method !== "get" && !request.headers.get("Idempotency-Key"))
+    if (idempotency && operation.method !== "get" && !request.headers.get("Idempotency-Key"))
       return failure(400, "VALIDATION_ERROR", "Periksa isian yang ditandai.", { fields: [{ field: "Idempotency-Key", message: "Wajib diisi." }] });
 
     const body = operation.op.requestBody?.content?.["application/json"];
@@ -62,8 +63,10 @@ export function createHandler(openapi: Json): (request: Request) => Promise<Resp
 
 if (import.meta.main) {
   const flag = process.argv.indexOf("--port");
-  const port = flag === -1 ? 4323 : Number(process.argv[flag + 1]);
-  const { openapi } = loadSpec(resolve(import.meta.dir, "../.."));
-  const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: createHandler(openapi) });
+  const esign = process.argv.includes("--esign");
+  const port = flag === -1 ? (esign ? 4324 : 4323) : Number(process.argv[flag + 1]);
+  const spec = loadSpec(resolve(import.meta.dir, "../.."));
+  const openapi = esign ? spec.esign : spec.openapi;
+  const server = Bun.serve({ hostname: "127.0.0.1", port, fetch: createHandler(openapi, { idempotency: !esign }) });
   console.log(`Mock of ${openapi.info.title} ${openapi.info.version} on ${server.url}`);
 }

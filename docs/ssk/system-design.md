@@ -4,9 +4,9 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Versi awal: komponen, alur, transaksi, akses mitra, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
-Dokumen ini menjelaskan bagaimana slice S1 dan E1 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
+Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
 ## 1. Ringkasan
 
@@ -41,6 +41,8 @@ flowchart TB
     J -->|baca berkas| O
     J --> V
     J -.->|opsional| W[Web Push]
+    C -.->|slice E2| X[Esign Client Service<br/>milik Diskominfo]
+    J -.->|slice E2, bila ada antarmukanya| Y[SRIKANDI]
     B[backup, offsite-copy,<br/>restore-drill] --> DB
     B --> R[(Cadangan terenkripsi<br/>di luar server)]
 ```
@@ -74,7 +76,7 @@ flowchart LR
 
 Diagram menunjukkan arah ketergantungan: aturan domain tidak mengenal database, dan modul lain hanya dicapai lewat port-nya.
 
-- **domain** berisi ALG-001 sampai ALG-009 sebagai fungsi murni. Ujinya tidak memerlukan database.
+- **domain** berisi ALG-001 sampai ALG-011 sebagai fungsi murni. Ujinya tidak memerlukan database.
 - **application** membuka transaksi, memeriksa izin dan cakupan, memanggil domain, menulis, lalu mencatat audit.
 - **infrastructure** berisi kueri. Tidak ada kueri di rute atau layar.
 
@@ -190,6 +192,16 @@ Diagram menunjukkan bahwa wilayah pembaca berasal dari database, bukan dari perm
 - Membatalkan agenda menarik jadwalnya dalam transaksi yang sama. Urutan kuncinya agenda, lalu pembagian.
 - Jawaban memakai `no-store`. Ponsel yang dipinjamkan tidak menyimpan jadwal setelah keluar.
 
+### 4.7 Tanda tangan elektronik dan SRIKANDI (slice E2)
+
+Alurnya ada di [integrasi.md](integrasi.md) bagian 3. Yang menentukan bagi rancangan sistem:
+
+- Panggilan ke Esign Client Service terjadi **di antara** dua transaksi pendek. Transaksi pertama mencatat `signing`, transaksi kedua mencatat hasilnya. Batas tunggunya 60 detik.
+- Panggilan itu dilakukan `cms`, bukan pekerja, karena OTP hanya berlaku sebentar dan tidak boleh masuk antrean.
+- Paling banyak empat tanda tangan serentak per server, dengan pemutus arus yang terbuka setelah lima kegagalan berturut-turut. Layanan yang lambat tidak boleh menghabiskan koneksi.
+- SRIKANDI `api` sebaliknya dikerjakan pekerja dari outbox, karena tidak ada orang yang menunggu dan tidak ada rahasia pribadi di dalamnya.
+- Alamat kedua layanan berasal dari konfigurasi server yang diperiksa saat mulai: hanya HTTPS, dan host-nya harus ada di daftar izin.
+
 ## 5. Transaksi, kunci, dan pengulangan
 
 Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan oleh tingkat isolasi yang lebih tinggi.
@@ -203,6 +215,8 @@ Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan
 | Cabut | ST, dokumen, nomor | transisi satu arah | `critical_transaction` |
 | Tetapkan pejabat | advisori per jabatan | batasan `EXCLUDE` rentang waktu | `interactive` |
 | Pindai | baris berkas, `SKIP LOCKED` | status satu arah | `background_sync` |
+| Tandatangani | dokumen, permintaan tanda tangan; dua transaksi pendek | unik satu permintaan aktif per dokumen | `critical_transaction` |
+| Catat nomor SRIKANDI | antrean, dokumen | unik `external_number` dan buku nomor | `critical_transaction` |
 | Bagikan atau tarik jadwal | agenda, pembagian | unik satu pembagian aktif per agenda | `interactive` |
 | Beri akses mitra | advisori per akun | batasan `EXCLUDE`; trigger SOD-08 | `interactive` |
 
@@ -248,6 +262,8 @@ Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari keti
 | `clamd` mati | "Berkas masih diperiksa" | `pending` menumpuk, tidak ada yang lolos | Pekerja mencoba lagi tiap menit |
 | Pekerja mati | Aplikasi tetap jalan; notifikasi dan pemindaian tertunda | Outbox menunggu | Peringatan umur antrean |
 | Konsumen peristiwa galat | Tidak terlihat | Diulang 7 kali selama sekitar 64 menit, lalu ditahan | Diputar ulang oleh admin |
+| Esign Client Service mati | "Dokumen Anda tidak berubah" dan pilihan kertas | Permintaan kembali `ready` atau `unknown` | Coba lagi, atau alihkan ke kertas |
+| SRIKANDI mati | Antrean bertambah | Naskah SSK tetap sah dan tersimpan | Pekerja atau operator melanjutkan |
 | Server hilang | Tidak dapat dibuka | Hilang sampai 24 jam | Pulihkan dari cadangan luar |
 | Templat belum terbit | 409 saat menerbitkan | Tidak ada nomor terpakai | Admin menerbitkan templat |
 
@@ -277,6 +293,8 @@ Setiap permintaan membawa correlation ID ke log dan audit. Metrik berikut belum 
 | Penolakan `MEMBER_CONFLICT` per minggu | tidak ada peringatan | Manfaat REQ-010 |
 | Penolakan `ACCESS_DENIED` per pengguna | 20 dalam 10 menit | Coba-coba akses |
 | Selisih buku nomor dan dokumen | lebih dari 0 | Cacat serius |
+| Umur antrean SRIKANDI terlama (E2) | 7 hari | Naskah belum diarsipkan |
+| Tanda tangan `unknown` (E2) | lebih dari 0 selama 1 jam | Layanan bermasalah |
 | p95 waktu jawab baca | NFR-01 | Perlu dilihat |
 | Umur cadangan berhasil terakhir | 26 jam | RPO terancam |
 
@@ -284,7 +302,7 @@ Metrik tidak memuat nama, NIP, atau ID pegawai.
 
 ## 10. Celah platform yang harus ditutup
 
-Ditemukan dengan memeriksa kode platform, bukan dokumennya. Dua baris terakhir hanya menyangkut slice E1.
+Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir hanya menyangkut slice E1 dan E2.
 
 | Celah | Akibat bila dibiarkan | Ditutup di |
 | --- | --- | --- |
@@ -297,6 +315,8 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Dua baris terakhir h
 | Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26 |
 | Undangan akun mensyaratkan e-mail | Ketua RT tanpa e-mail tidak dapat masuk | OD-13, lalu E1/04 |
 | Setelah masuk, semua akun tiba di kerangka admin | Mitra melihat menu yang bukan untuknya | E1/05 |
+| Tidak ada pembuat PDF di server | ST tidak dapat ditandatangani elektronik | E2/04, ADR-SSK-0013 |
+| Tidak ada adaptor tanda tangan elektronik | Sama | E2/06, ADR-SSK-0011 |
 
 ## 11. Pilihan yang ditolak
 
@@ -311,9 +331,9 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Dua baris terakhir h
 
 ## 12. Yang membuat rancangan ini berubah
 
-- **OD-01.** Bila nomor berasal dari SRIKANDI, pencacah diganti panggilan atau isian nomor. Penerbitan tidak lagi satu transaksi lokal dan memerlukan status tunggu.
+- **OD-01.** Bila semua lembaga memakai SRIKANDI, pencacah SSK hanya dipakai untuk SPD. Jalurnya sudah dirancang di §4.7.
 - **OD-12.** Bila pengguna nyata jauh di atas 200, §6 dihitung ulang dari pengukuran.
-- **TTE di slice S6.** Panggilan ke penyedia menjadi pekerjaan di luar transaksi, mengikuti pola §4.4.
+- **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
 

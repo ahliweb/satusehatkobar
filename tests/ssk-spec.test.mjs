@@ -70,6 +70,24 @@ describe("specification", () => {
       ["acknowledgedAt", "contactUnitName", "endsAt", "id", "note", "placeText", "startsAt", "status", "targets", "title", "withdrawReason"]);
   });
 
+  test("one operation is public, and a second or a writing one is a finding", () => {
+    expect(operations(spec.openapi).filter((o) => o.op["x-public"]).map((o) => o.id)).toEqual(["sskDocumentVerifyPublic"]);
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskDutyOrderGet").op["x-public"] = true))).toContain("public operations are GET under /public/");
+    expect(Object.keys(spec.openapi.components.schemas.PublicVerification.properties)).toEqual(["documentType", "number", "datedOn", "signerTitle", "state"]);
+  });
+
+  test("no table and no event has a place for a code, a passphrase or a NIK", () => {
+    const names = spec.tables.flatMap((t) => t.columns.map((c) => c.split("|")[0].trim()));
+    expect(names.filter((n) => /otp|totp|passphrase|secret|password|^nik$|_nik/.test(n))).toEqual([]);
+    expect(JSON.stringify(spec.asyncapi)).not.toMatch(/passphrase|totp/i);
+  });
+
+  test("the copy of BSrE's contract names the signer by e-mail, and its examples hold", () => {
+    expect(broken((s) => (s.esign.components.schemas.SignRequest.properties.nik = { type: "string" }))).toContain("no NIK may appear");
+    expect(broken((s) => (s.esign.paths["/api/v2/user/check/status"].post.responses[200].content["application/json"].example.status = "AKTIF"))).toContain("not in enum");
+    expect(spec.esign.components.schemas.UserStatus.properties.status.enum).toEqual(spec.openapi.components.schemas.CertificateState.enum);
+  });
+
   test("an example that breaks its schema is a finding", () => {
     expect(broken((s) => delete s.openapi.paths["/api/v1/ssk/agendas"].post.requestBody.content["application/json"].example.title)).toContain("title: missing");
   });
@@ -122,4 +140,12 @@ describe("mock server", () => {
     expect((await stale.json()).error.code).toBe("STALE_ROUND");
     expect((await call("GET", "/agendas", { headers: { "X-Mock-Error": "STALE_ROUND" } })).status).toBe(501);
   });
+});
+
+test("the signing simulation answers every operation, refuses a malformed call, and serves declared errors", async () => {
+  const handle = createHandler(spec.esign, { idempotency: false });
+  const post = (path, body, headers = {}) => handle(new Request(`http://mock.test${path}`, { method: "POST", headers, body: JSON.stringify(body) }));
+  for (const { path, op } of operations(spec.esign)) expect((await post(path, op.requestBody.content["application/json"].example)).status).toBe(200);
+  expect((await post("/api/v2/sign/pdf", { email: "pejabat.contoh@example.com" })).status).toBe(400);
+  expect((await post("/api/v2/sign/pdf", {}, { "X-Mock-Error": "UNAVAILABLE" })).status).toBe(503);
 });

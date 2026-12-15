@@ -14,8 +14,10 @@ capabilities:
   - { id: CAP-08, name: Arsip digital dan retensi, slice: S3 }
   - { id: CAP-09, name: Dasbor dan capaian SPM, slice: S4 }
   - { id: CAP-10, name: Draf publikasi kegiatan, slice: S5 }
-  - { id: CAP-11, name: "Integrasi (TTE, SRIKANDI, SIMPEG, SIPD, SATUSEHAT)", slice: S6 }
+  - { id: CAP-11, name: "Integrasi lain (SIMPEG, SIPD, SATUSEHAT)", slice: S6 }
   - { id: CAP-12, name: Akses pemangku kepentingan wilayah, slice: E1 }
+  - { id: CAP-13, name: Tanda tangan elektronik tersertifikasi (BSrE), slice: E2 }
+  - { id: CAP-14, name: Naskah dan arsip lewat SRIKANDI, slice: E2 }
 
 requirements:
   # ---------------------------------------------------------------- CAP-01
@@ -850,6 +852,200 @@ requirements:
     api: [sskAgendaShareWithdraw, sskAgendaCancel, sskExternalScheduleGet]
     thr: []
     alg: [ALG-001]
+
+  # ---------------------------------------------------------------- CAP-13 dan CAP-14
+  - id: REQ-052
+    cap: CAP-14
+    title: Jalur naskah per lembaga
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menerbitkan setiap naskah lewat satu jalur yang berlaku bagi lembaganya, yaitu kertas, TTE lewat SSK, atau SRIKANDI.
+    measure: jumlah naskah menurut jalur
+    scenarios:
+      - Given puskesmas memakai jalur TTE dan dinas memakai jalur kertas, When ST puskesmas disetujui, Then yang diminta adalah tanda tangan elektronik kepala puskesmas.
+      - Given jalur diganti saat sebuah ST sudah bernomor, When ST itu diselesaikan, Then ia tetap memakai jalur lamanya.
+    ui: [UI-18]
+    tbl: [awcms_ssk_issuance_modes, awcms_ssk_documents]
+    perm: [ssk.issuance_modes.read, ssk.issuance_modes.configure, ssk.issuance_modes.publish]
+    api: [sskIssuanceModeList, sskIssuanceModeCreate, sskIssuanceModePublish]
+    thr: [THR-007]
+    alg: [ALG-010]
+  - id: REQ-053
+    cap: CAP-13
+    title: Berkas PDF siap tanda tangan
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS membuat satu berkas PDF dari cuplikan dokumen yang isinya tidak berubah di antara pratinjau dan tanda tangan.
+    measure: nol selisih sidik jari antara pratinjau dan berkas yang ditandatangani
+    scenarios:
+      - Given ST terbit di jalur TTE, When kepala puskesmas membuka berkasnya, Then sidik jari yang tampil sama dengan berkas yang akan ditandatangani.
+      - Given berkas di penyimpanan berubah setelah dibuat, When tanda tangan diminta, Then sistem menolak dan mencatat kejadian keamanan.
+    ui: [UI-16]
+    tbl: [awcms_ssk_document_files, awcms_ssk_documents]
+    perm: [ssk.signatures.read]
+    api: [sskSignatureGet, sskUnsignedFileDownload]
+    thr: [THR-020]
+    alg: [ALG-010]
+  - id: REQ-054
+    cap: CAP-13
+    title: Menandatangani dengan TTE
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS membubuhkan TTE tersertifikasi hanya atas tindakan pejabat yang memegang jabatan penanda tangan pada hari itu.
+    measure: median lama dari terbit sampai ditandatangani
+    scenarios:
+      - Given kepala puskesmas memegang jabatannya dan sertifikatnya aktif, When ia memasukkan kode OTP, Then ST berstatus ditandatangani.
+      - Given kepala tata usaha membuka tautan yang sama, When ia mencoba menandatangani, Then sistem menolak karena ia bukan penanda tangannya.
+    ui: [UI-16]
+    tbl: [awcms_ssk_signature_requests, awcms_ssk_office_holders]
+    perm: [ssk.signatures.create, ssk.signatures.read]
+    api: [sskSignatureOtpRequest, sskSignatureCreate, sskSignatureGet]
+    thr: [THR-003, THR-020]
+    alg: [ALG-010]
+  - id: REQ-055
+    cap: CAP-13
+    title: Keadaan sertifikat diperiksa dulu
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS menolak permintaan tanda tangan bila keadaan sertifikat pejabat di BSrE bukan ISSUE.
+    measure: jumlah penolakan per keadaan sertifikat
+    scenarios:
+      - Given sertifikat pejabat berstatus EXPIRED, When ia membuka halaman tanda tangan, Then tampil bahwa masa berlakunya habis dan cara memperbaruinya.
+      - Given sertifikat berstatus ISSUE, When ia membuka halaman itu, Then tombol Minta kode OTP tersedia.
+    ui: [UI-16]
+    tbl: [awcms_ssk_signature_requests]
+    perm: [ssk.signatures.create]
+    api: [sskSignerCertificateGet]
+    thr: []
+    alg: [ALG-010]
+  - id: REQ-056
+    cap: CAP-13
+    title: Rahasia penanda tangan tidak disimpan
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS meneruskan OTP atau passphrase ke layanan tanda tangan tanpa menyimpannya di database, log, jejak audit, atau antrean.
+    measure: hasil pemeriksaan log dan cadangan
+    scenarios:
+      - Given pejabat menandatangani dengan OTP, When log dan jejak audit diperiksa, Then kodenya tidak ditemukan di mana pun.
+      - Given layanan tanda tangan tidak menjawab, When sistem mencatat kegagalannya, Then catatan itu tidak memuat isi permintaan.
+    ui: [UI-16]
+    tbl: [awcms_ssk_signature_requests]
+    perm: [ssk.signatures.create]
+    api: [sskSignatureCreate]
+    thr: [THR-019]
+    alg: [ALG-010]
+  - id: REQ-057
+    cap: CAP-13
+    title: Hasil tanda tangan diverifikasi
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menandai dokumen ditandatangani hanya setelah verifikasi menyatakan berkasnya utuh dan penanda tangannya sesuai.
+    measure: nol dokumen bertanda tangan yang gagal diverifikasi ulang
+    scenarios:
+      - Given layanan mengembalikan berkas bertanda tangan, When verifikasi menyatakan utuh dan nama penanda tangan sesuai, Then dokumen berstatus ditandatangani.
+      - Given verifikasi menyatakan penanda tangannya orang lain, When hasilnya diterima, Then dokumen tetap menunggu dan operator diberi tahu.
+    ui: [UI-16, UI-08]
+    tbl: [awcms_ssk_signature_requests, awcms_ssk_document_files]
+    perm: [ssk.signatures.create, ssk.signatures.read]
+    api: [sskSignatureCreate, sskSignatureGet]
+    thr: [THR-020]
+    alg: [ALG-010]
+  - id: REQ-058
+    cap: CAP-13
+    title: Memeriksa keaslian lewat kode QR
+    persona: PSN-08
+    moscow: Must
+    statement: Sistem HARUS menampilkan kepada pemindai kode QR hanya jenis, nomor, tanggal, jabatan penanda tangan, dan keadaan dokumen.
+    measure: jumlah pemeriksaan per bulan
+    scenarios:
+      - Given ST elektronik sah, When petugas di tempat tujuan memindai kodenya, Then tampil Sah beserta nomor dan jabatan penanda tangannya tanpa nama pelaksana.
+      - Given ST sudah dicabut, When kodenya dipindai, Then tampil Dicabut.
+    ui: [UI-19]
+    tbl: [awcms_ssk_documents]
+    perm: [ssk.signatures.read]
+    api: [sskDocumentVerifyPublic]
+    thr: [THR-021]
+    alg: [ALG-010]
+  - id: REQ-059
+    cap: CAP-13
+    title: Kembali ke kertas
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mengizinkan operator mengalihkan dokumen yang belum ditandatangani ke jalur kertas dengan alasan.
+    measure: persentase dokumen yang dialihkan
+    scenarios:
+      - Given layanan BSrE tidak dapat dihubungi dan petugas harus berangkat, When operator mengalihkan ST ke kertas dengan alasan, Then bentuk cetaknya tersedia dengan nomor yang sama.
+      - Given ST sudah ditandatangani elektronik, When operator mencoba mengalihkannya, Then sistem menolak.
+    ui: [UI-08]
+    tbl: [awcms_ssk_documents, awcms_ssk_signature_requests]
+    perm: [ssk.documents.update]
+    api: [sskDocumentSwitchToPaper]
+    thr: []
+    alg: [ALG-010]
+  - id: REQ-060
+    cap: CAP-14
+    title: Naskah diterbitkan di SRIKANDI
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mencatat nomor dan tanggal naskah dari SRIKANDI ke buku nomor tanpa mengambil nomor sendiri.
+    measure: nol nomor ganda antara kedua sistem
+    scenarios:
+      - Given lembaga memakai jalur SRIKANDI dan ST disetujui, When operator memasukkan nomor yang diberikan SRIKANDI, Then nomor itu tercatat dan pencacah SSK tidak bergerak.
+      - Given nomor itu sudah tercatat untuk ST lain, When operator menyimpannya, Then sistem menolak dan menyebut ST pemiliknya.
+    ui: [UI-17]
+    tbl: [awcms_ssk_archive_registrations, awcms_ssk_document_numbers]
+    perm: [ssk.archive_registrations.read, ssk.archive_registrations.update]
+    api: [sskArchiveRegistrationList, sskArchiveRegistrationConfirm]
+    thr: [THR-010, THR-022]
+    alg: [ALG-011]
+  - id: REQ-061
+    cap: CAP-14
+    title: Paket naskah untuk SRIKANDI
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menyediakan paket berisi isian naskah dan berkasnya agar operator tidak mengetik ulang di SRIKANDI.
+    measure: median lama memasukkan satu naskah
+    scenarios:
+      - Given ST menunggu di antrean SRIKANDI, When operator membuka paketnya, Then perihal, klasifikasi, tujuan, dan isi dapat disalin satu per satu.
+      - Given kode klasifikasi lembaga belum diisi, When paket dibuka, Then kekurangannya disebut sebelum operator mulai menyalin.
+    ui: [UI-17]
+    tbl: [awcms_ssk_archive_registrations]
+    perm: [ssk.archive_registrations.read]
+    api: [sskArchivePackageGet]
+    thr: []
+    alg: [ALG-011]
+  - id: REQ-062
+    cap: CAP-14
+    title: Naskah SSK didaftarkan sebagai arsip
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mempertahankan setiap naskah bertanda tangan elektronik di antrean arsip sampai nomor registrasi SRIKANDI-nya tercatat.
+    measure: umur antrean terlama
+    scenarios:
+      - Given ST ditandatangani lewat SSK, When tanda tangannya diverifikasi, Then ia muncul di antrean arsip.
+      - Given tiga naskah belum terdaftar lebih dari tujuh hari, When operator membuka Beranda, Then ketiganya tampil sebagai tugas.
+    ui: [UI-17, UI-01]
+    tbl: [awcms_ssk_archive_registrations]
+    perm: [ssk.archive_registrations.read, ssk.archive_registrations.update]
+    api: [sskArchiveRegistrationList, sskArchiveRegistrationConfirm]
+    thr: [THR-022]
+    alg: [ALG-011]
+  - id: REQ-063
+    cap: CAP-14
+    title: Pengiriman otomatis tanpa ganda
+    persona: PSN-05
+    moscow: Should
+    statement: Sistem HARUS mengirim satu naskah paling banyak satu kali ke antarmuka SRIKANDI walaupun pengirimannya diulang.
+    measure: nol naskah ganda di SRIKANDI
+    scenarios:
+      - Given pengiriman terputus sebelum jawaban diterima, When pekerja mengulangnya, Then ia mencari kiriman sebelumnya lebih dulu dan tidak membuat naskah kedua.
+      - Given antarmuka SRIKANDI belum disediakan untuk daerah, When lembaga memilih pengiriman otomatis, Then pilihan itu ditolak dan jalur manual tetap berlaku.
+    ui: [UI-17, UI-18]
+    tbl: [awcms_ssk_archive_registrations, awcms_ssk_issuance_modes]
+    perm: [ssk.archive_registrations.create, ssk.issuance_modes.publish]
+    api: [sskArchiveRegistrationRetry, sskIssuanceModePublish]
+    thr: [THR-022, THR-023]
+    alg: [ALG-011]
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

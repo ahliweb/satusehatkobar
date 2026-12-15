@@ -4,7 +4,7 @@
  *
  *   bun run ssk:prototype:check [--shots <directory>]
  *
- * Walks the eight usability tasks of docs/ssk/ux.md, then scans every screen
+ * Walks the ten usability tasks of docs/ssk/ux.md, then scans every screen
  * with axe (WCAG 2.2 AA tags) in both themes at 1280 and 360 pixels, and
  * looks for horizontal overflow and a missing or second h1. A pass says the
  * page works; it says nothing about whether staff understand it.
@@ -66,21 +66,22 @@ await step("UXT-005 issue and upload", async () => {
 const pages = async (hash) => { await nav(p, hash); return (await p.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b/g).length; };
 await step("TST-049-1 and TST-049-2 sheets follow the regency form and fit A4", async () => {
   if (await pages("/cetak/ST-8CWMU/ST-8CWMU-st-all") !== 1) throw new Error("duty letter is not one page");
-  for (const text of ["Puskesmas Contoh 1", "MEMERINTAHKAN:", "Pangkat/gol", "Kepala Puskesmas Contoh 1,", "Paraf hierarki"]) if (!(await p.locator(".paper").innerText()).toLowerCase().includes(text.toLowerCase())) throw new Error(`missing: ${text}`);
+  for (const text of ["Puskesmas Contoh 1", "MEMERINTAHKAN:", "Pangkat/gol", "Kepala Puskesmas Contoh 1,", "Kode QR"]) if (!(await p.locator(".paper").innerText()).toLowerCase().includes(text.toLowerCase())) throw new Error(`missing: ${text}`);
   if (await pages("/cetak/ST-8CWMU/ST-8CWMU-spd-P10") !== 2) throw new Error("travel letter is not two pages");
   for (const text of ["Pejabat Pembuat Komitmen", "Lembar ke", "Tingkat biaya", "VIII.", "PERHATIAN"]) await has(p, text);
   if (/Rp/.test(await p.locator("main").innerText())) throw new Error("an amount is printed");
 });
 await step("nothing on a sheet is cut off, four travellers included", async () => {
-  for (const hash of ["/cetak/ST-8CWMU/ST-8CWMU-st-all", "/cetak/ST-8CWMU/ST-8CWMU-spd-P10"]) {
+  for (const hash of ["/cetak/ST-6VJKM/ST-6VJKM-st-all", "/cetak/ST-8CWMU/ST-8CWMU-st-all", "/cetak/ST-8CWMU/ST-8CWMU-spd-P10"]) {
     await nav(p, hash); await p.emulateMedia({ media: "print" });
-    if (hash.endsWith("all")) await p.evaluate(() => { const item = document.querySelector(".clause li dl").closest("li"); for (let i = 0; i < 3; i++) item.parentElement.append(item.cloneNode(true)); });
+    if (hash.endsWith("all")) await p.evaluate(() => { const item = document.querySelector(".clause li dl").closest("li"); while (item.parentElement.children.length < 4) item.parentElement.append(item.cloneNode(true)); });
     // The signature block is last: the space left below it, in millimetres. The slanted watermark is not content.
     const left = await p.evaluate(() => [...document.querySelectorAll(".paper")].map((x) => Math.round((x.getBoundingClientRect().bottom - x.querySelector(".foot").getBoundingClientRect().bottom) / 3.78))); await p.emulateMedia({ media: null });
     console.log(`     space below the signature: ${left.join(", ")} mm`);
     if (left.some((mm) => mm < 10)) throw new Error("too close to the edge");
   }
 });
+await step("the print styles stay on the sheet", async () => { await as(p, "P1"); await nav(p, "/agenda-baru"); const card = await p.evaluate(() => { const s = getComputedStyle(document.querySelector("form.card")); return [s.borderTopColor, parseFloat(s.fontSize)]; }); if (card[0] === "rgb(17, 17, 17)" || card[1] < 15) throw new Error(`form looks like paper: ${card}`); await as(p, "P6"); });
 await step("operator sees no amounts", async () => { await nav(p, "/st/ST-7K3QF"); const t = await p.locator("main").innerText(); if (/Rp \d/.test(t)) throw new Error("amount visible"); });
 await step("UXT-006 assign Plh", async () => {
   await as(p, "P7"); await nav(p, "/pejabat-baru"); await p.getByRole("button", { name: "Tetapkan", exact: true }).click(); await has(p, "Periksa 3 isian");
@@ -91,6 +92,11 @@ await step("revoke by final approver voids numbers", async () => { await as(p, "
 await step("policy draft without a secretary still needs the final step", async () => { await as(p, "P7"); await nav(p, "/alur"); await p.getByRole("button", { name: "Terbitkan versi ini" }).click(); await p.locator("dialog").getByRole("button", { name: "Terbitkan" }).click(); await has(p, "diterbitkan"); });
 
 await step("TST-040-1 an order from a pustu waits for its leader first", async () => { await as(p, "P10"); await nav(p, "/st/ST-5XPRA"); await has(p, "Menunggu penanggung jawab pustu"); await has(p, "Dilewati, tidak berbiaya"); await as(p, "J9"); await nav(p, "/persetujuan/ST-5XPRA"); await p.getByRole("button", { name: "Setujui" }).click(); await as(p, "J6"); await has(p, "Imunisasi dan timbang balita"); });
+await step("UXT-010 the operator records a SRIKANDI number", async () => {
+  await as(p, "P6"); await nav(p, "/srikandi"); await p.getByRole("link", { name: "Penghitungan stok obat di puskesmas" }).click(); await has(p, "Kode klasifikasi"); await shoot(p, "srikandi");
+  await p.getByRole("button", { name: "Simpan nomor" }).click(); await has(p, "Isi nomor dari SRIKANDI."); await p.getByLabel("Nomor dari SRIKANDI").fill("SRIKANDI-CONTOH-7"); await p.getByRole("button", { name: "Simpan nomor" }).click(); await has(p, "Sudah tercatat"); await has(p, "SRIKANDI-CONTOH-7");
+  await as(p, "P7"); await nav(p, "/jalur"); await has(p, "Belum tersambung"); await shoot(p, "modes");
+});
 await step("UXT-007 tell two RT, name who else sees it", async () => {
   await as(p, "J9"); await nav(p, "/bagikan/A10"); await p.getByRole("button", { name: "Bagikan", exact: true }).click(); await has(p, "Periksa 4 isian");
   await p.getByLabel("Judul untuk warga").fill("Kunjungan petugas kesehatan"); await p.getByLabel("Tempat").fill("Balai RW 001");
@@ -111,13 +117,18 @@ const m = await open(360, 740); m.setDefaultTimeout(3000);
 await step("UXT-008 an RT head reads and acknowledges from a phone", async () => {
   await as(m, "M7"); await shoot(m, "m-partner"); await m.getByRole("link", { name: "Buka Timbang balita dan imunisasi" }).click(); await has(m, "10 Februari 2027"); await m.getByRole("button", { name: "Sudah saya terima" }).click(); await has(m, "Sudah Anda terima"); await shoot(m, "m-partner-detail");
 });
+await step("UXT-009 the head signs from a phone, and the code proves it without names", async () => {
+  await as(m, "J8"); await has(m, "menunggu tanda tangan elektronik"); await nav(m, "/tandatangan/ST-8CWMU"); await m.getByRole("button", { name: "Minta kode OTP" }).click(); await has(m, "Simulasi"); await shoot(m, "m-sign");
+  await m.getByLabel("Kode OTP").fill("12"); await m.getByRole("button", { name: "Tandatangani", exact: true }).click(); await has(m, "Isi enam angka"); await m.getByLabel("Kode OTP").fill("482913"); await m.getByRole("button", { name: "Tandatangani", exact: true }).click(); await has(m, "Ditandatangani dan diverifikasi");
+  await nav(m, "/dokumen/ST-8CWMU"); await m.getByRole("link", { name: "Cek keaslian" }).click(); await has(m, "Sah"); const t = await m.locator("main").innerText(); if (/Pegawai Contoh|Balai Desa|posyandu/.test(t)) throw new Error("the public page names a person, a place or a task"); await shoot(m, "m-verify");
+});
 await step("UXT-003 return from a phone", async () => {
   await as(m, "J1"); await nav(m, "/persetujuan"); await shoot(m, "m-queue", false); await m.getByRole("link", { name: /surveilans/ }).click(); await shoot(m, "m-review", false);
   await m.getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog #reason").fill("Agenda hanya satu hari, perbaiki tanggal selesai."); await shoot(m, "m-dialog", false); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await has(m, "ST-2M9XA: Dikembalikan");
 });
 
 // every screen, every persona that can see it: axe in both themes, overflow at 360 px, one h1
-const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada"]]];
+const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "srikandi", "srikandi/issue-ST-2HNVE", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru", "jalur"]], ["J8", ["tandatangan", "tandatangan/ST-8CWMU", "cetak/ST-8CWMU/ST-8CWMU-st-all", "verifikasi/tidak-ada"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada"]]];
 let scans = 0;
 for (const [width, theme] of [[1280, "light"], [360, "light"], [1280, "dark"], [360, "dark"]]) {
   const q = await open(width); if (theme === "dark") await q.locator("[data-do=theme]").click();

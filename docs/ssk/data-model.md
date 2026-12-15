@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 5: ERD dan aturan integritas slice S1 dan E1.`
+- Changeset: `Langkah 5: ERD dan aturan integritas slice S1, E1, dan E2.`
 
 Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Belum ada satu pun tabel ini di database.
 
@@ -53,6 +53,21 @@ erDiagram
 Diagram menunjukkan lima tabel E1; satu-satunya penghubung ke data internal adalah agenda yang diringkas.
 
 Target dan akun tidak memiliki kunci asing satu sama lain. Keduanya dipertemukan lewat jalur wilayah (ALG-008), sehingga akun baru langsung melihat jadwal lama yang masih berlaku dan target tidak perlu ditulis ulang saat ketua RT berganti.
+
+### Slice E2: naskah elektronik
+
+```mermaid
+erDiagram
+    UNITS ||--o{ ISSUANCE_MODES : memakai
+    DOCUMENTS ||--o{ SIGNATURE_REQUESTS : ditandatangani
+    OFFICE_HOLDERS ||--o{ SIGNATURE_REQUESTS : berwenang
+    DOCUMENT_FILES ||--o{ SIGNATURE_REQUESTS : menjadi
+    DOCUMENTS ||--o| ARCHIVE_REGISTRATIONS : diarsipkan
+```
+
+Diagram menunjukkan tiga tabel E2; semuanya menunjuk ke dokumen dan tidak mengubah tabel S1 selain tiga kolom baru.
+
+Tidak ada kolom untuk OTP, passphrase, atau NIK. Ketiadaannya disengaja dan diperiksa uji.
 
 ## 2. Aturan untuk semua tabel
 

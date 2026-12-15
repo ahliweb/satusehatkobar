@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki, wilayah, dan bentuk cetak.`
+- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki, wilayah, bentuk cetak, TTE, dan SRIKANDI.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -190,6 +190,50 @@ Aturan tambahan:
 | ST seksi rumah sakit | RSUD | Direktur RSUD Pratama Contoh | penerbit SPD RSUD |
 
 Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan lembar tambahan, yang belum dirancang.
+
+### ALG-010 Jalur naskah dan tanda tangan elektronik
+
+**Jalur.** Saat terbit, jalur yang berlaku bagi lembaga dan jenis naskah dibekukan pada dokumen. Tanpa jalur terbit, yang dipakai `paper`. SPD selalu `paper` (usulan, OD-18).
+
+| Jalur | Nomor diambil saat | Dokumen `signed` setelah |
+| --- | --- | --- |
+| `paper` | terbit | pindaian lolos pemeriksaan |
+| `ssk_sign` | terbit, karena nomor harus ada di berkas | TTE diverifikasi |
+| `srikandi` | nomor SRIKANDI dicatat operator | nomor dicatat, karena naskah sudah ditandatangani di sana |
+
+**Permintaan tanda tangan.**
+
+| Dari | Peristiwa | Syarat | Ke |
+| --- | --- | --- | --- |
+| - | PDF dibuat | dokumen terbit di jalur `ssk_sign` | ready |
+| ready | minta OTP | penanda tangan hari ini; sertifikat ISSUE | otp_sent |
+| otp_sent | kirim kode | sidik jari sama dengan berkas tersimpan | signing |
+| signing | berkas diterima | - | verifying |
+| verifying | utuh, dipercaya, nama cocok | - | signed |
+| verifying | tidak cocok | - | failed |
+| signing | kode ditolak | - | ready |
+| signing | tidak ada jawaban dalam 60 detik | - | unknown |
+| unknown, failed | coba lagi | berkas belum dicabut | ready |
+| ready, otp_sent, unknown, failed | alihkan ke kertas | operator, alasan diisi | cancelled |
+
+**Penanda tangan hari ini** adalah pemegang jabatan akhir pada tanggal tanda tangan, Plt atau Plh mendahului definitif. Bila pejabatnya berganti setelah terbit, berkas dibuat ulang dengan nama baru dan nomor yang sama, karena nama tercetak di berkas.
+
+**Invarian:** paling banyak satu permintaan aktif per dokumen; satu berkas bertanda tangan per dokumen; OTP dan passphrase tidak pernah ditulis ke mana pun; dokumen yang sudah `signed` tidak dapat dialihkan ke kertas.
+
+### ALG-011 Antrean SRIKANDI
+
+1. Baris antrean dibuat pada dua keadaan: ST disetujui di jalur `srikandi` (tujuan `issue`), atau TTE selesai di jalur `ssk_sign` (tujuan `file`).
+2. Adaptor `manual`: operator mencatat nomor dan tanggal. Nomor yang sudah dipakai naskah lain ditolak dengan `NUMBER_TAKEN`.
+3. Pada tujuan `issue`, nomor itu masuk buku nomor dengan penanda asal SRIKANDI. Pencacah ST di SSK tidak bergerak. SPD untuk ST berbiaya terbit di SSK pada saat yang sama, dengan nomor SSK dan tanda tangan basah.
+4. Adaptor `api`: pekerja mengirim satu kali dengan `correlation_key` yang tetap. Bila jawaban hilang, keadaannya `unknown`, dan percobaan berikutnya **mencari** dengan kunci itu sebelum mengirim lagi. Bila antarmukanya tidak menyediakan pencarian, baris `unknown` hanya boleh diselesaikan manusia.
+5. Percobaan diulang paling banyak tujuh kali dengan jeda yang membesar, lalu menjadi `failed` dan masuk Beranda operator.
+
+| Keadaan | Yang dilihat operator |
+| --- | --- |
+| menunggu kurang dari 7 hari | baris di antrean |
+| menunggu lebih dari 7 hari | tugas di Beranda |
+| ST dicabut sebelum terdaftar | baris dibatalkan |
+| ST dicabut setelah terdaftar | tugas untuk mencabutnya juga di SRIKANDI |
 
 ## Changelog
 

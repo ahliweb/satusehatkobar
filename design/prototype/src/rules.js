@@ -217,30 +217,39 @@ function takeNumber(state, unitId, type) {
   return entry;
 }
 
+/** How an institution issues its duty letters (ALG-010): paper, ssk_sign or srikandi. */
+export const modeOf = (state, unitId) => state.modes.find((m) => m.unitId === institutionOf(state, unitId) && m.status === "published")?.mode ?? "paper";
+
 export function issueBlock(state, order, personId) {
   if (order.status !== "approved") return "Surat Tugas belum disetujui pejabat akhir.";
+  if (modeOf(state, order.unitId) === "srikandi") return "Lembaga ini menerbitkan naskahnya di SRIKANDI. Catat nomornya di Antrean SRIKANDI.";
   if (!person(state, personId).roles.includes("operator")) return "Hanya operator surat yang dapat menerbitkan.";
   if (currentRound(order).decisions.some((d) => d.personId === personId)) return "Pemberi keputusan tidak dapat menerbitkan dokumen Surat Tugas ini.";
   return null;
 }
 
+const templateVersion = (state, type) => state.templates.filter((t) => t.type === type && t.status === "published").at(-1).version;
+/** Travel letters always come from SSK, on paper, signed by their own officer (ALG-009, OD-18). */
+function travelLetters(state, order, datedOn) {
+  if (!hasCost(order)) return [];
+  const issuer = holdersOn(state, institutionOf(state, order.unitId), "commitment_officer", TODAY)[0];
+  if (!issuer) fail("NO_SPD_ISSUER", "Pejabat penerbit SPD belum ditetapkan. Minta admin menetapkannya di Unit dan pejabat.");
+  return order.members.map((m) => ({ id: `${order.id}-spd-${m.personId}`, type: "spd", memberId: m.personId, number: takeNumber(state, order.unitId, "spd"), datedOn, signerId: issuer.personId, signerCapacity: issuer.capacity, templateVersion: templateVersion(state, "spd"), status: "issued", file: null, mode: "paper", signature: null, code: null }));
+}
+
 export function issueDocuments(state, order, actorId, datedOn) {
   const blocked = issueBlock(state, order, actorId);
   if (blocked) fail("ACCESS_DENIED", blocked);
-  const final = currentRound(order).decisions.find((d) => currentRound(order).steps[d.stepNo - 1].isFinal);
-  const top = institutionOf(state, order.unitId), issuer = holdersOn(state, top, "commitment_officer", TODAY)[0];
-  if (hasCost(order) && !issuer) fail("NO_SPD_ISSUER", "Pejabat penerbit SPD belum ditetapkan. Minta admin menetapkannya di Unit dan pejabat.");
-  const make = (type, memberId) => {
-    const number = takeNumber(state, order.unitId, type), signer = type === "spd" ? issuer : final;
-    return { id: `${order.id}-${type}-${memberId ?? "all"}`, type, memberId, number, datedOn, signerId: signer.personId, signerCapacity: signer.capacity, templateVersion: state.templates.filter((t) => t.type === type && t.status === "published").at(-1).version, status: "issued", file: null };
-  };
-  order.documents = [make("st", null), ...(hasCost(order) ? order.members.map((m) => make("spd", m.personId)) : [])];
+  const final = currentRound(order).decisions.find((d) => currentRound(order).steps[d.stepNo - 1].isFinal), mode = modeOf(state, order.unitId);
+  const travel = travelLetters(state, order, datedOn);
+  order.documents = [{ id: `${order.id}-st-all`, type: "st", memberId: null, number: takeNumber(state, order.unitId, "st"), datedOn, signerId: final.personId, signerCapacity: final.capacity, templateVersion: templateVersion(state, "st"), status: "issued", file: null, mode, signature: null, code: `CONTOH${order.code.slice(3)}`.padEnd(22, "x") }, ...travel];
   order.status = "issued";
   note(state, order, { kind: "issued", actorId, summary: `Diterbitkan dengan nomor ${order.documents[0].number.text}` });
 }
 
 export function attachSigned(state, order, documentId, actorId, file) {
   const doc = byId(order.documents, documentId);
+  if (doc.mode === "ssk_sign") fail("STATE_CONFLICT", "Dokumen ini ditandatangani secara elektronik. Alihkan ke kertas dulu bila perlu.");
   if (doc.status === "revoked") fail("STATE_CONFLICT", "Dokumen sudah dicabut.");
   if (!file.isPdf) fail("UNSUPPORTED_FILE", "Isi berkas bukan PDF. Pindai ulang sebagai PDF.");
   if (file.size > 10 * 1024 * 1024) fail("PAYLOAD_TOO_LARGE", "Berkas melebihi 10 MB. Turunkan resolusi pindaian.");
@@ -248,6 +257,78 @@ export function attachSigned(state, order, documentId, actorId, file) {
   doc.status = "signed";
   note(state, order, { kind: "signed", actorId, summary: `Pindaian ${doc.type.toUpperCase()} diunggah` });
   if (doc.type === "st") order.status = "signed";
+}
+
+// ------------------------- slice E2: BSrE signature and SRIKANDI (ALG-010/011)
+
+/** States of BSrE's guide. Only ISSUE may sign. */
+export const CERTIFICATE = { ISSUE: "Aktif", EXPIRED: "Masa berlaku habis", RENEW: "Sedang diperbarui", WAITING_FOR_VERIFICATION: "Menunggu verifikasi BSrE", NEW: "Belum diaktifkan", NO_CERTIFICATE: "Belum punya sertifikat", NOT_REGISTERED: "Belum terdaftar di BSrE", SUSPEND: "Ditangguhkan", REVOKE: "Dicabut" };
+/** The simulated one-time code. The product never shows, stores or logs one: BSrE mails it to the signer. */
+export const SIMULATED_OTP = "482913";
+const waitsForSignature = (doc) => doc.mode === "ssk_sign" && doc.status === "issued";
+export const toSign = (state, personId) => state.orders.filter((o) => o.documents.some((d) => waitsForSignature(d) && !signBlock(state, o, d, personId)));
+
+export function signBlock(state, order, doc, personId) {
+  if (!waitsForSignature(doc)) return "Dokumen ini tidak menunggu tanda tangan elektronik.";
+  const step = currentRound(order).steps.find((s) => s.isFinal);
+  return holdersOn(state, step.unitId, "final_approver", TODAY)[0]?.personId === personId ? null : "Anda bukan penanda tangan dokumen ini.";
+}
+export function requestOtp(state, order, documentId, personId) {
+  const doc = byId(order.documents, documentId), blocked = signBlock(state, order, doc, personId);
+  if (blocked) fail("NOT_OFFICE_HOLDER", blocked);
+  const certificate = person(state, personId).certificate ?? "NOT_REGISTERED";
+  if (certificate !== "ISSUE") fail("CERTIFICATE_NOT_ACTIVE", `Sertifikat elektronik Anda: ${CERTIFICATE[certificate].toLowerCase()}.`);
+  doc.signature = { state: "otp_sent" };
+}
+export function signDocument(state, order, documentId, personId, otp) {
+  const doc = byId(order.documents, documentId), blocked = signBlock(state, order, doc, personId);
+  if (blocked) fail("NOT_OFFICE_HOLDER", blocked);
+  if (doc.signature?.state !== "otp_sent") fail("STATE_CONFLICT", "Minta kode OTP dulu.");
+  if (otp.trim() !== SIMULATED_OTP) { doc.signature = null; fail("SIGNING_SECRET_REJECTED", "Kode salah atau sudah tidak berlaku. Minta kode baru."); }
+  Object.assign(doc, { status: "signed", signerId: personId, signature: { state: "signed", at: tick(state) } });
+  order.status = "signed";
+  order.events.push({ at: state.minutes, round: order.rounds.length, kind: "signed", actorId: personId, summary: "Ditandatangani secara elektronik" });
+  state.archive.push({ id: `R${state.archive.length + 1}`, orderId: order.id, purpose: "file", number: null });
+}
+export function switchToPaper(state, order, documentId, actorId, reason) {
+  const doc = byId(order.documents, documentId);
+  if (!waitsForSignature(doc)) fail("STATE_CONFLICT", "Dokumen sudah ditandatangani secara elektronik.");
+  if (!person(state, actorId).roles.includes("operator")) fail("ACCESS_DENIED", "Hanya operator surat yang dapat mengalihkannya.");
+  if (reason.trim().length < 10) fail("VALIDATION_ERROR", "Tulis alasan, paling sedikit 10 karakter.");
+  Object.assign(doc, { mode: "paper", signature: null });
+  order.events.push({ at: tick(state), round: order.rounds.length, kind: "paper", actorId, summary: "Dialihkan ke kertas", reason: reason.trim() });
+}
+
+/** Approved orders that SRIKANDI must issue, then signed letters that it must file. */
+export const archiveQueue = (state) => [
+  ...state.orders.filter((o) => o.status === "approved" && modeOf(state, o.unitId) === "srikandi").map((order) => ({ id: `issue-${order.id}`, order, purpose: "issue" })),
+  ...state.archive.filter((r) => !r.number).map((r) => ({ id: r.id, order: byId(state.orders, r.orderId), purpose: "file" }))
+];
+export function confirmArchive(state, id, actorId, number, datedOn) {
+  const row = archiveQueue(state).find((r) => r.id === id), text = number.trim(), errors = {};
+  if (!row) fail("STATE_CONFLICT", "Naskah ini sudah tercatat.");
+  if (!person(state, actorId).roles.includes("operator")) fail("ACCESS_DENIED", "Hanya operator surat yang dapat mencatat nomor.");
+  const taken = state.numbers.find((n) => n.text === text) ?? state.archive.find((r) => r.number === text);
+  if (text.length < 3) errors.externalNumber = "Isi nomor dari SRIKANDI.";
+  else if (taken) errors.externalNumber = "Nomor ini sudah tercatat untuk naskah lain.";
+  if (!datedOn) errors.datedOn = "Pilih tanggal naskah.";
+  if (Object.keys(errors).length) return errors;
+  if (row.purpose === "file") { state.archive.find((r) => r.id === id).number = text; return {}; }
+  const { order } = row, final = currentRound(order).decisions.at(-1), entry = { value: null, type: "st", unitId: order.unitId, year: datedOn.slice(0, 4), text, status: "issued", voidReason: null, origin: "SRIKANDI" };
+  const travel = travelLetters(state, order, datedOn);
+  state.numbers.push(entry);
+  order.documents = [{ id: `${order.id}-st-all`, type: "st", memberId: null, number: entry, datedOn, signerId: final.personId, signerCapacity: final.capacity, templateVersion: 1, status: "signed", file: null, mode: "srikandi", signature: null, code: null }, ...travel];
+  order.status = "signed";
+  state.archive.push({ id: `R${state.archive.length + 1}`, orderId: order.id, purpose: "issue", number: text });
+  order.events.push({ at: tick(state), round: order.rounds.length, kind: "issued", actorId, summary: `Terbit di SRIKANDI dengan nomor ${text}` });
+  return {};
+}
+/** What anyone who holds the code may know. Five fields; a wrong and a missing code look the same. */
+export function verifyPublic(state, code) {
+  const order = state.orders.find((o) => o.documents.some((d) => d.code === code && d.signature?.state === "signed"));
+  if (!order) return null;
+  const doc = order.documents.find((d) => d.code === code);
+  return { documentType: doc.type, number: doc.number.text, datedOn: doc.datedOn, signerTitle: signatureTitle(state, institutionOf(state, order.unitId), doc.signerCapacity), state: doc.status === "revoked" ? "revoked" : "valid" };
 }
 
 export function revokeBlock(state, order, personId) {

@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:5ee46611573b6350f26be1d3c7401332321de251d5a7abe063574b2d4a9f16c4 -->
+<!-- i18n-source-hash: sha256:90e9614451f686796ed0a5adb8f5695e3a452dc41afcf30a586abfb070ca6cf4 -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
@@ -51,6 +51,7 @@ bun test
 | `bun run ssk:spec` | Memeriksa spesifikasi dan menghasilkan ulang katalognya |
 | `bun run ssk:spec:check` | Pemeriksaan yang sama, gagal bila katalog basi |
 | `bun run ssk:mock` | Menyajikan contoh kontrak API di port 4323 |
+| `bun run ssk:mock:esign` | Menyimulasikan layanan tanda tangan BSrE di port 4324 |
 | `bun run ssk:prototype` | Membangun prototipe |
 | `bun run ssk:prototype:check` | Menjalankan prototipe di peramban sungguhan, dengan axe |
 | `bun run check:cms` | Rangkaian gerbang penuh `apps/cms` |

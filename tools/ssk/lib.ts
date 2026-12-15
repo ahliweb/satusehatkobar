@@ -50,6 +50,8 @@ export type Spec = {
   screens: Screen[];
   openapi: Json;
   asyncapi: Json;
+  /** The part of BSrE's Esign Client Service that SSK calls. Another party owns it; ours is a copy to test against. */
+  esign: Json;
   threatIds: string[];
   algorithmIds: string[];
 };
@@ -75,6 +77,7 @@ export function loadSpec(root: string): Spec {
     commonColumns: data.common_columns, retention: data.retention_rules, tables: data.tables, screens: data.screens,
     openapi: readYaml(root, `${DOCS}/kontrak/openapi.yaml`),
     asyncapi: readYaml(root, `${DOCS}/kontrak/asyncapi.yaml`),
+    esign: readYaml(root, `${DOCS}/kontrak/bsre-esign.yaml`),
     threatIds: headingIds(root, `${DOCS}/threat-model.md`, "THR"),
     algorithmIds: headingIds(root, `${DOCS}/algoritma.md`, "ALG")
   };
@@ -140,6 +143,28 @@ export function validate(doc: Json, schema: Json, value: any, at = "$"): string[
     }
     if (schema.if && validate(doc, schema.if, value, at).length === 0) out.push(...validate(doc, schema.then, value, at));
   }
+  return out;
+}
+
+/** Every request and response example matches its schema. */
+function checkExamples(doc: Json, id: string, op: Json): string[] {
+  const out: string[] = [];
+  const body = op.requestBody?.content?.["application/json"];
+  if (body) out.push(...validate(doc, body.schema, body.example).map((e) => `operation ${id} request ${e}`));
+  for (const [status, response] of Object.entries(op.responses as Json)) {
+    const media = (response as Json).content?.["application/json"];
+    if (!media) continue;
+    const examples = media.examples ? Object.values(media.examples as Json).map((e) => (e as Json).value) : [media.example];
+    for (const example of examples) out.push(...validate(doc, media.schema, example).map((e) => `operation ${id} ${status} ${e}`));
+  }
+  return out;
+}
+
+/** The copy of BSrE's contract holds no national identity number and no secret that looks real. */
+function checkEsign(esign: Json): string[] {
+  const out = operations(esign).flatMap(({ id, op }) => checkExamples(esign, id, op));
+  const text = JSON.stringify(esign);
+  if (/\b\d{16}\b/.test(text) || /"nik"/.test(text)) out.push("esign contract: the signer is named by e-mail; no NIK may appear");
   return out;
 }
 
@@ -263,22 +288,19 @@ export function checkSpec(spec: Spec): string[] {
 
   out.push(...checkOrganization(spec));
 
-  for (const { id, method, op } of ops) {
+  for (const { id, method, path, op } of ops) {
+    // The one public door: read-only, under /public/, and it names the permission that guards the same data inside.
+    const isPublic = op["x-public"] === true;
+    if (isPublic !== path.startsWith("/api/v1/ssk/public/") || (isPublic && method !== "get")) out.push(`operation ${id}: public operations are GET under /public/ and only there`);
     const perm = spec.permissions.find((p) => p.key === op["x-permission"]);
     if (!perm) out.push(`operation ${id}: unknown permission ${op["x-permission"]}`);
     else if (Boolean(perm.step_up) !== Boolean(op["x-step-up"])) out.push(`operation ${id}: step-up differs from permission ${perm.key}`);
     for (const r of op["x-requirements"] ?? []) if (!reqIds.has(r)) out.push(`operation ${id}: unknown requirement ${r}`);
     const refs = (op.parameters as Json[]).map((p) => p.$ref ?? "");
     if ((method !== "get") !== refs.includes("#/components/parameters/IdempotencyKey")) out.push(`operation ${id}: Idempotency-Key must be on every write and only there`);
-    const body = op.requestBody?.content?.["application/json"];
-    if (body) out.push(...validate(spec.openapi, body.schema, body.example).map((e) => `operation ${id} request ${e}`));
-    for (const [status, response] of Object.entries(op.responses as Json)) {
-      const media = (response as Json).content?.["application/json"];
-      if (!media) continue;
-      const examples = media.examples ? Object.values(media.examples as Json).map((e) => (e as Json).value) : [media.example];
-      for (const example of examples) out.push(...validate(spec.openapi, media.schema, example).map((e) => `operation ${id} ${status} ${e}`));
-    }
+    out.push(...checkExamples(spec.openapi, id, op));
   }
+  out.push(...checkEsign(spec.esign));
 
   for (const [name, channel] of Object.entries(spec.asyncapi.channels as Json)) {
     const c = channel as Json;
@@ -352,7 +374,7 @@ export function renderCatalog(spec: Spec): Record<string, string> {
     table(["ID", "Aturan"], spec.separation.map((s) => [s.id, s.rule]))
   ]);
   const api = page("Katalog operasi API", "`docs/ssk/kontrak/openapi.yaml` dan `docs/ssk/kontrak/asyncapi.yaml`", [
-    table(["Operasi", "Rute", "Izin", "Kebutuhan"], ops.map((o) => [code(o.id), `${o.method.toUpperCase()} ${o.path}`, code(o.op["x-permission"]), o.op["x-requirements"].join(", ")])),
+    table(["Operasi", "Rute", "Izin", "Kebutuhan"], ops.map((o) => [code(o.id), `${o.method.toUpperCase()} ${o.path}`, o.op["x-public"] ? "publik" : code(o.op["x-permission"]), o.op["x-requirements"].join(", ")])),
     "## Peristiwa",
     table(["Peristiwa", "Produsen", "Konsumen"], Object.entries(spec.asyncapi.channels as Json).map(([name, c]) => [code(name), (c as Json)["x-producer"].map(code).join(", "), (c as Json)["x-consumer"]]))
   ]);

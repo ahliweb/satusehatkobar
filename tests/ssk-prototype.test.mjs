@@ -170,6 +170,90 @@ describe("printed sheets (ALG-009)", () => {
   });
 });
 
+describe("electronic letters (ALG-010, ALG-011)", () => {
+  const st = (o) => o.documents[0];
+
+  test("TST-052-1 and TST-054-1: the head of the puskesmas signs with a code, and the letter joins the archive queue", () => {
+    const state = createState(), o = order(state, "ST-8CWMU");
+    expect([st(o).mode, o.documents[1].mode]).toEqual(["ssk_sign", "paper"]);
+    expect(R.toSign(state, "J8")).toEqual([o]);
+    R.requestOtp(state, o, st(o).id, "J8");
+    R.signDocument(state, o, st(o).id, "J8", R.SIMULATED_OTP);
+    expect([st(o).status, o.status]).toEqual(["signed", "signed"]);
+    expect(R.archiveQueue(state).map((r) => [r.order.id, r.purpose])).toContainEqual(["ST-8CWMU", "file"]);
+  });
+
+  test("TST-054-2: nobody else can ask for a code or sign, and an upload cannot replace the signature", () => {
+    const state = createState(), o = order(state, "ST-8CWMU");
+    expect(codeOf(() => R.requestOtp(state, o, st(o).id, "J6"))).toBe("NOT_OFFICE_HOLDER");
+    expect(codeOf(() => R.signDocument(state, o, st(o).id, "J6", R.SIMULATED_OTP))).toBe("NOT_OFFICE_HOLDER");
+    expect(codeOf(() => R.attachSigned(state, o, st(o).id, "P6", { name: "a.pdf", size: 9, isPdf: true }))).toBe("STATE_CONFLICT");
+  });
+
+  test("TST-055-1: only an ISSUE certificate may sign", () => {
+    for (const certificate of Object.keys(R.CERTIFICATE)) {
+      const state = createState(), o = order(state, "ST-8CWMU");
+      R.person(state, "J8").certificate = certificate;
+      expect(codeOf(() => R.requestOtp(state, o, st(o).id, "J8"))).toBe(certificate === "ISSUE" ? null : "CERTIFICATE_NOT_ACTIVE");
+    }
+  });
+
+  test("TST-056: the code is kept nowhere, and a wrong one is spent", () => {
+    const state = createState(), o = order(state, "ST-8CWMU");
+    R.requestOtp(state, o, st(o).id, "J8");
+    expect(codeOf(() => R.signDocument(state, o, st(o).id, "J8", "111111"))).toBe("SIGNING_SECRET_REJECTED");
+    expect(codeOf(() => R.signDocument(state, o, st(o).id, "J8", R.SIMULATED_OTP))).toBe("STATE_CONFLICT");
+    R.requestOtp(state, o, st(o).id, "J8");
+    R.signDocument(state, o, st(o).id, "J8", R.SIMULATED_OTP);
+    const kept = JSON.stringify(state);
+    expect(kept.includes(R.SIMULATED_OTP) || kept.includes("111111")).toBe(false);
+  });
+
+  test("TST-058: the public page gives five fields, says when a letter is revoked, and knows nothing unsigned", () => {
+    const state = createState(), o = order(state, "ST-8CWMU"), { code } = st(o);
+    expect(R.verifyPublic(state, code)).toBe(null);
+    R.requestOtp(state, o, st(o).id, "J8");
+    R.signDocument(state, o, st(o).id, "J8", R.SIMULATED_OTP);
+    const shown = R.verifyPublic(state, code);
+    expect(Object.keys(shown)).toEqual(["documentType", "number", "datedOn", "signerTitle", "state"]);
+    expect(JSON.stringify(shown)).not.toMatch(/Pegawai|Desa|posyandu/);
+    R.revokeDocuments(state, o, "J8", "Tanggal kegiatan berubah");
+    expect(R.verifyPublic(state, code).state).toBe("revoked");
+    expect(R.verifyPublic(state, "salah")).toBe(null);
+  });
+
+  test("TST-059: an unsigned letter can go to paper with the same number; a signed one cannot", () => {
+    const state = createState(), o = order(state, "ST-8CWMU"), number = st(o).number.text;
+    R.switchToPaper(state, o, st(o).id, "P6", "Layanan tanda tangan terputus.");
+    expect([st(o).mode, st(o).number.text]).toEqual(["paper", number]);
+    const other = createState(), signed = order(other, "ST-8CWMU");
+    R.requestOtp(other, signed, st(signed).id, "J8");
+    R.signDocument(other, signed, st(signed).id, "J8", R.SIMULATED_OTP);
+    expect(codeOf(() => R.switchToPaper(other, signed, st(signed).id, "P6", "Minta versi kertas saja."))).toBe("STATE_CONFLICT");
+  });
+
+  test("TST-060-1: a number from SRIKANDI enters the ledger and leaves our counter alone", () => {
+    const state = createState(), o = order(state, "ST-2HNVE"), counters = structuredClone(state.sequences);
+    expect(codeOf(() => R.issueDocuments(state, o, "P6", R.TODAY))).toBe("ACCESS_DENIED");
+    expect(R.confirmArchive(state, "issue-ST-2HNVE", "P6", "SRIKANDI-CONTOH-7", R.TODAY)).toEqual({});
+    expect(state.sequences).toEqual(counters);
+    expect([o.status, st(o).number.text, st(o).number.origin]).toEqual(["signed", "SRIKANDI-CONTOH-7", "SRIKANDI"]);
+  });
+
+  test("TST-060-2: a number that another letter already has is refused", () => {
+    const state = createState(), taken = state.numbers[0].text;
+    expect(Object.keys(R.confirmArchive(state, "issue-ST-2HNVE", "P6", taken, R.TODAY))).toEqual(["externalNumber"]);
+    expect(order(state, "ST-2HNVE").status).toBe("approved");
+  });
+
+  test("a funded order issued in SRIKANDI still gets its travel letters from SSK", () => {
+    const state = createState(), o = order(state, "ST-2HNVE");
+    o.costs = [{ memberId: "P12", component: "daily_allowance", fund: "CONTOH-A", quantity: "1.00", unitLabel: "hari", unitPrice: "100000.00" }];
+    R.confirmArchive(state, "issue-ST-2HNVE", "P6", "SRIKANDI-CONTOH-8", R.TODAY);
+    expect(o.documents.map((d) => [d.type, d.mode])).toEqual([["st", "srikandi"], ["spd", "paper"]]);
+  });
+});
+
 describe("regional access in the prototype (ALG-008)", () => {
   const seen = (state, id) => R.schedulesFor(state, id).map((x) => x.id);
 

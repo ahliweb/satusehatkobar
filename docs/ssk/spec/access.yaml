@@ -60,6 +60,14 @@ permissions:
   - { key: ssk.regional_schedules.read, purpose: Membaca jadwal yang dibagikan, grants: { mitra: wilayah } }
   - { key: ssk.regional_summaries.read, purpose: Membaca rekap kegiatan, grants: { mitra: wilayah } }
   - { key: ssk.share_acknowledgements.create, purpose: Menandai jadwal sudah diterima, grants: { mitra: wilayah } }
+  - { key: ssk.signatures.read, purpose: Melihat berkas dan keadaan tanda tangan elektronik, grants: { pegawai: milik, pejabat: langkah, operator_surat: lembaga, auditor: semua } }
+  - { key: ssk.signatures.create, purpose: Menandatangani secara elektronik, grants: { pejabat: langkah } }
+  - { key: ssk.archive_registrations.read, purpose: Melihat antrean arsip SRIKANDI, grants: { operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.archive_registrations.create, purpose: Mengirim ulang ke SRIKANDI, grants: { operator_surat: lembaga } }
+  - { key: ssk.archive_registrations.update, purpose: Mencatat nomor dan registrasi SRIKANDI, grants: { operator_surat: lembaga } }
+  - { key: ssk.issuance_modes.read, purpose: Membaca jalur naskah lembaga, grants: { pejabat: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.issuance_modes.configure, purpose: Menyusun draf jalur naskah, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.issuance_modes.publish, purpose: Memberlakukan jalur naskah, grants: { admin_lembaga: lembaga }, step_up: true }
 
 # Pasangan izin yang tidak boleh dipakai satu orang pada satu catatan. Ditegakkan di database.
 separation:
@@ -71,3 +79,4 @@ separation:
   - { id: SOD-06, a: ssk.document_templates.configure, b: ssk.document_templates.publish, rule: "Penyusun draf templat tidak menerbitkannya." }
   - { id: SOD-07, a: ssk.agendas.create, b: ssk.agendas.approve, rule: "Pembuat agenda tidak mengonfirmasinya." }
   - { id: SOD-08, a: ssk.regional_schedules.read, b: ssk.duty_orders.read, rule: "Akun mitra tidak boleh memiliki peran internal apa pun." }
+  - { id: SOD-09, a: ssk.issuance_modes.configure, b: ssk.issuance_modes.publish, rule: "Penyusun draf jalur naskah tidak memberlakukannya." }

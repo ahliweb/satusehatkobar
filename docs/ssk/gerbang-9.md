@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Pemeriksaan awal slice S1 dan E1. Hasil: keduanya belum lolos.`
+- Changeset: `Pemeriksaan awal slice S1, E1, dan E2. Hasil: semuanya belum lolos.`
 
 **Hasil 15 Desember 2026: belum lolos.** Halaman ini persiapan, bukan berita acara. Berita acara dibuat orang yang berwenang setelah semua butir terbukti.
 
@@ -23,8 +23,10 @@ Jalankan `bun run ssk:spec:check`.
 | Setiap peristiwa punya produsen, konsumen, dan versi skema | Lolos |
 | Setiap jenis unit punya induk yang sah dan setiap tingkat berakhir pada pejabat akhir | Lolos, sebagian barisnya usulan |
 | Izin mitra hanya ada di rute mitra | Lolos |
+| Hanya satu operasi terbuka tanpa akun, dan hanya baca | Lolos |
+| Salinan kontrak BSrE sesuai contohnya dan tanpa NIK | Lolos; belum dicocokkan dengan layanan aslinya |
 
-Rancangan sistem menemukan sembilan celah platform ([system-design.md](system-design.md) §10). Masing-masing punya issue, tetapi ADR-SSK-0002 sampai 0010 masih menunggu persetujuan pemilik.
+Rancangan sistem menemukan sebelas celah platform ([system-design.md](system-design.md) §10). Masing-masing punya issue, tetapi ADR-SSK-0002 sampai 0013 masih menunggu persetujuan pemilik.
 
 ## 2. Butir yang memerlukan orang
 
@@ -45,14 +47,23 @@ Tambahan untuk slice E1, yang punya gerbang sendiri:
 | Uji UXT-007 dan UXT-008 dengan perangkat desa | **Belum** | Satu kecamatan yang bersedia |
 | DPIA-002 disetujui | **Belum** | Pengendali data dan bagian hukum |
 
+Tambahan untuk slice E2, yang juga punya gerbang sendiri:
+
+| Butir | Keadaan | Yang dibutuhkan |
+| --- | --- | --- |
+| OD-17 sampai OD-20 | **Belum** | Bagian hukum, Diskominfo, dinas kearsipan |
+| Salinan kontrak dicocokkan dengan layanan pengembangan BSrE | **Belum** | Kredensial pengembangan |
+| Spesifikasi antarmuka SRIKANDI | **Belum**; hanya menahan adaptor `api` | ANRI |
+| Uji UXT-009 dan UXT-010 | **Belum** | Satu kepala lembaga, satu operator |
+
 ## 3. Artefak bersyarat
 
 | Artefak | Perlu? | Keadaan |
 | --- | --- | --- |
 | Algoritma lengkap | Ya: uang, status, konkurensi | Ada, [algoritma.md](algoritma.md) |
 | Model proses | Ya: lima pelaku | Ada, BPM-001 |
-| SOP | Ya: dijalankan manusia | SOP-001 sampai SOP-006 draf, belum disahkan |
-| Validasi konsumen tanpa layar | Tidak: semua operasi dipakai layar | N/A |
+| SOP | Ya: dijalankan manusia | SOP-001 sampai SOP-007 draf, belum disahkan |
+| Validasi konsumen tanpa layar | Tidak: semua operasi SSK dipakai layar | N/A |
 
 ## 4. Aturan setelah lolos
 

@@ -57,19 +57,31 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-046 | UI-15 | THR-016 | ALG-008 | TST-046-1, TST-046-2 | `sskStakeholderList`, `sskStakeholderAssign`, `sskStakeholderRevoke` |
 | REQ-047 | UI-13 | THR-015 | ALG-008 | TST-047-1, TST-047-2 | `sskExternalScheduleGet`, `sskExternalScheduleList` |
 | REQ-048 | UI-03, UI-13 | tidak ada | ALG-001 | TST-048-1, TST-048-2 | `sskAgendaShareWithdraw`, `sskAgendaCancel`, `sskExternalScheduleGet` |
+| REQ-052 | UI-18 | THR-007 | ALG-010 | TST-052-1, TST-052-2 | `sskIssuanceModeList`, `sskIssuanceModeCreate`, `sskIssuanceModePublish` |
+| REQ-053 | UI-16 | THR-020 | ALG-010 | TST-053-1, TST-053-2 | `sskSignatureGet`, `sskUnsignedFileDownload` |
+| REQ-054 | UI-16 | THR-003, THR-020 | ALG-010 | TST-054-1, TST-054-2 | `sskSignatureOtpRequest`, `sskSignatureCreate`, `sskSignatureGet` |
+| REQ-055 | UI-16 | tidak ada | ALG-010 | TST-055-1, TST-055-2 | `sskSignerCertificateGet` |
+| REQ-056 | UI-16 | THR-019 | ALG-010 | TST-056-1, TST-056-2 | `sskSignatureCreate` |
+| REQ-057 | UI-16, UI-08 | THR-020 | ALG-010 | TST-057-1, TST-057-2 | `sskSignatureCreate`, `sskSignatureGet` |
+| REQ-058 | UI-19 | THR-021 | ALG-010 | TST-058-1, TST-058-2 | `sskDocumentVerifyPublic` |
+| REQ-059 | UI-08 | tidak ada | ALG-010 | TST-059-1, TST-059-2 | `sskDocumentSwitchToPaper` |
+| REQ-060 | UI-17 | THR-010, THR-022 | ALG-011 | TST-060-1, TST-060-2 | `sskArchiveRegistrationList`, `sskArchiveRegistrationConfirm` |
+| REQ-061 | UI-17 | tidak ada | ALG-011 | TST-061-1, TST-061-2 | `sskArchivePackageGet` |
+| REQ-062 | UI-17, UI-01 | THR-022 | ALG-011 | TST-062-1, TST-062-2 | `sskArchiveRegistrationList`, `sskArchiveRegistrationConfirm` |
+| REQ-063 | UI-17, UI-18 | THR-022, THR-023 | ALG-011 | TST-063-1, TST-063-2 | `sskArchiveRegistrationRetry`, `sskIssuanceModePublish` |
 
 ## Layar ke kebutuhan
 
 | Layar | Nama | Templat | Menu | Kebutuhan |
 | --- | --- | --- | --- | --- |
-| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037 |
+| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062 |
 | UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-003 |
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
 | UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035 |
 | UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036 |
 | UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037 |
-| UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050 |
+| UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050, REQ-057, REQ-059 |
 | UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-049, REQ-035 |
 | UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-050, REQ-030, REQ-031, REQ-038, REQ-039 |
 | UI-11 | Alur persetujuan | T5 | Data induk | REQ-014, REQ-016, REQ-032, REQ-040 |
@@ -77,3 +89,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-13 | Jadwal wilayah | T1 | Mitra | REQ-042, REQ-043, REQ-045, REQ-047, REQ-048 |
 | UI-14 | Rekap kegiatan | T6 | Mitra | REQ-044 |
 | UI-15 | Akses mitra dan RT RW | T5 | Data induk | REQ-043, REQ-046 |
+| UI-16 | Tanda tangan elektronik | T3 | Dokumen | REQ-053, REQ-054, REQ-055, REQ-056, REQ-057 |
+| UI-17 | Antrean SRIKANDI | T5 | Dokumen | REQ-060, REQ-061, REQ-062, REQ-063 |
+| UI-18 | Jalur naskah dan sambungan | T5 | Data induk | REQ-052, REQ-063 |
+| UI-19 | Keaslian dokumen | publik | Publik | REQ-058 |

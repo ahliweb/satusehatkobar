@@ -4,13 +4,13 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `16 keputusan yang tidak dapat diambil agen atau pengembang.`
+- Changeset: `20 keputusan yang tidak dapat diambil agen atau pengembang.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
 | ID | Pertanyaan | Usulan | Menahan |
 | --- | --- | --- | --- |
-| OD-01 | Apa pembagian tugas SSK dan SRIKANDI, dan mana yang memberi nomor? | SSK mengurus permohonan dan persetujuan; naskah resmi mengikuti SRIKANDI bila daerah sudah memakainya | Gerbang 9 |
+| OD-01 | Apa pembagian tugas SSK dan SRIKANDI, dan mana yang memberi nomor? | SSK mengurus permohonan dan persetujuan. Penomoran mengikuti jalur lembaga di [integrasi.md](integrasi.md): SSK untuk kertas, SRIKANDI bila lembaga sudah memakainya | Gerbang 9 |
 | OD-02 | Siapa saja penyetuju di dinas, puskesmas, rumah sakit, instalasi farmasi, dan laboratorium? | Alur per tingkat di [katalog organisasi](katalog/organisasi.md). Dua UPTD terakhir menunggu naskah peraturannya | Gerbang 9 |
 | OD-03 | Bagaimana pola nomor resmi, dan apakah buku manual tetap berjalan? | Satu urutan per unit, jenis, dan tahun; buku manual ditutup saat SSK mulai. Perbup 7/2025 tidak mengatur polanya. Kode klasifikasi: 094 menurut Perbup 12/2020, atau susunan Permendagri 83/2022 | Gerbang 9 |
 | OD-04 | SPD diterbitkan Pejabat Pembuat Komitmen (Perbup 7/2025) atau Pengguna Anggaran dan kuasanya (Perbup 2/2024)? Perlukah SPD untuk tugas tanpa biaya? | PPK, mengikuti peraturan yang lebih baru; tanpa biaya tanpa SPD. Istilah resminya sudah pasti: Surat Perjalanan Dinas (SPD) | Gerbang 9 |
@@ -26,6 +26,10 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-14 | Apakah RSUD Sultan Imanuddin juga memakai SSK? | Di luar lingkup sampai diminta; jenis unit rumah sakit sudah mendukungnya | Gerbang 9 |
 | OD-15 | Apakah puskesmas tetap memiliki kepala tata usaha, dan bagaimana nasib poskesdes? | Keduanya didukung sebagai usulan; Permenkes 19/2024 tidak menyebut keduanya dalam susunan | Gerbang 9 |
 | OD-16 | Siapa menandatangani ST perjalanan dinas pegawai UPTD: kepala UPTD atau kepala dinas? | Kepala UPTD, menurut wewenang di Perbup 7/2025 Lampiran II. Bila harus kepala dinas, alur UPTD mendapat satu langkah tambahan | Gerbang 9 |
+| OD-17 | Bolehkah naskah dinas elektronik dibuat di SSK menurut Perbup 7/2025 Pasal 17, atau harus di SRIKANDI? | Jalur TTE lewat SSK tetap mati sampai ada pendapat tertulis | Gerbang 9 slice E2 |
+| OD-18 | Bagaimana pejabat di tempat tujuan mengesahkan SPD bila suratnya elektronik? | SPD tetap kertas; TTE hanya untuk ST | Gerbang 9 slice E2 |
+| OD-19 | Pejabat membuktikan kehendaknya dengan OTP lewat e-mail atau dengan passphrase? | OTP, dengan e-mail dinas | Gerbang 9 slice E2 |
+| OD-20 | Siapa memasang dan mengelola Esign Client Service, dan siapa mengurus izin BSrE serta ANRI? | Diskominfo; dinas kesehatan sebagai pemakai | Gerbang 9 slice E2 |
 
 ## Cara mencatat keputusan
 

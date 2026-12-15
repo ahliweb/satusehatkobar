@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Sepuluh ADR produk; hanya 0001 yang sudah diterima.`
+- Changeset: `Tiga belas ADR produk; hanya 0001 yang sudah diterima.`
 
 ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan template di [docs/adr](../../adr/README.md). Status Diusulkan berubah menjadi Diterima hanya oleh pemilik, paling lambat di Gerbang 9.
 
@@ -20,6 +20,9 @@ ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan templa
 | [0008](0008-pemindaian-pindaian.md) | Pemindaian berkas unggahan | Diusulkan |
 | [0009](0009-ringkasan-terpisah-untuk-mitra.md) | Ringkasan terpisah untuk mitra wilayah | Diusulkan |
 | [0010](0010-hierarki-sebagai-data.md) | Struktur organisasi sebagai data yang diperiksa | Diusulkan |
+| [0011](0011-tte-lewat-esign-client-service.md) | TTE lewat Esign Client Service, dengan OTP | Diusulkan |
+| [0012](0012-jalur-naskah-dan-adaptor-srikandi.md) | Jalur naskah per lembaga dan adaptor SRIKANDI | Diusulkan |
+| [0013](0013-pdf-tanpa-peramban-di-server.md) | PDF dibuat tanpa peramban di server | Diusulkan |
 
 ## Changelog
 

@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 2: ruang lingkup S1 dan E1, persona, dan ukuran keberhasilan.`
+- Changeset: `Langkah 2: ruang lingkup S1, E1, dan E2, persona, dan ukuran keberhasilan.`
 
 Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuhan](katalog/kebutuhan.md). Halaman ini menjelaskan mengapa lingkupnya demikian.
 
@@ -32,13 +32,14 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 | S4 | Dasbor dan capaian SPM | CAP-09 | Konsep |
 | S5 | Draf publikasi kegiatan | CAP-10 | Konsep |
 | S6 | Integrasi | CAP-11 | Konsep |
+| E2 | Naskah elektronik: TTE BSrE dan SRIKANDI | CAP-13, CAP-14 | Spesifikasi draf |
 | E1 | Akses non-publik bagi pemangku kepentingan dari pusat sampai RT | CAP-12 | Spesifikasi draf |
 
-E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia punya Gerbang 9 sendiri supaya keputusan OD-13 tidak menahan S1.
+E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia punya Gerbang 9 sendiri supaya keputusan OD-13 tidak menahan S1. E2 juga punya gerbang sendiri, karena bergantung pada izin BSrE, Diskominfo, dan ANRI.
 
 ## 3. Di luar slice S1
 
-- Tanda tangan elektronik. S1 memakai cetak, tanda tangan basah, lalu unggah pindaian ([ADR-SSK-0005](adr/0005-dokumen-cuplikan-dan-cetak.md)).
+- Tanda tangan elektronik. S1 memakai cetak, tanda tangan basah, lalu unggah pindaian ([ADR-SSK-0005](adr/0005-dokumen-cuplikan-dan-cetak.md)). TTE dan SRIKANDI ada di slice E2 ([integrasi.md](integrasi.md)).
 - Pengiriman WhatsApp dan e-mail. Tugas tampil di Beranda; notifikasi perangkat lewat Web Push bersifat opsional.
 - Pertanggungjawaban biaya (SPJ) dan pembayaran. Perbup 2/2024 Pasal 38 memberi batas lima hari kerja setelah pulang; laporannya masuk slice S2.
 - Impor data pegawai massal dari sistem lain.

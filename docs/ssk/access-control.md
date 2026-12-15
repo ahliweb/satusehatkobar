@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 6: lapisan penegakan izin slice S1 dan akses mitra slice E1.`
+- Changeset: `Langkah 6: lapisan penegakan izin slice S1, akses mitra slice E1, dan tanda tangan slice E2.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -34,7 +34,7 @@ Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antre
 
 ## 3. Pemisahan tugas
 
-SOD-01 sampai SOD-08 ada di katalog. SOD-01 sampai SOD-04 ditegakkan trigger database karena pelanggarannya menyangkut uang dan keabsahan surat. SOD-08 juga, karena satu akun dengan peran ganda membuka data internal ke luar. Sisanya ditegakkan batasan `CHECK` antara penyusun dan penerbit.
+SOD-01 sampai SOD-09 ada di katalog. SOD-01 sampai SOD-04 ditegakkan trigger database karena pelanggarannya menyangkut uang dan keabsahan surat. SOD-08 juga, karena satu akun dengan peran ganda membuka data internal ke luar. Sisanya ditegakkan batasan `CHECK` antara penyusun dan penerbit.
 
 Bila tidak ada pejabat yang memenuhi syarat, pengajuan ditolak dengan `NO_ELIGIBLE_APPROVER` dan menyebut langkahnya. Admin lalu menetapkan Plh. Sistem tidak pernah melewati langkah karena kekurangan orang.
 
@@ -86,6 +86,12 @@ Aturannya di ALG-008. Pembatasnya:
 4. **Tanpa tulis selain tanda terima.** Mitra tidak dapat mengubah jadwal, dan tidak ada kolom komentar yang dapat memuat nama warga.
 
 Masuk memakai undangan platform, yang saat ini mensyaratkan alamat e-mail. Banyak ketua RT mungkin tidak memakainya; cara lain diputuskan di OD-13. Sampai saat itu, desa dapat meneruskan jadwal seperti biasa.
+
+## 9. Tanda tangan elektronik
+
+Menandatangani memerlukan empat hal sekaligus: peran `pejabat`, jabatan penanda tangan yang berlaku hari ini, sertifikat BSrE yang aktif, dan OTP miliknya. Tidak ada peran yang dapat menandatangani atas nama orang lain, termasuk administrator platform.
+
+Satu operasi terbuka tanpa akun, yaitu halaman keaslian. Pemeriksa spesifikasi menolak operasi terbuka lain, operasi terbuka yang menulis, dan bentuk jawaban yang tidak ditinjau.
 
 ## Changelog
 

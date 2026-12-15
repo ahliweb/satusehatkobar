@@ -605,3 +605,143 @@ Sistem HARUS menampilkan jadwal yang ditarik sebagai batal kepada penerimanya sa
 
 - **TST-048-1:** Given jadwal sudah ditandai diterima, When pejabat unit menariknya dengan alasan, Then penerima melihat tanda Batal dan alasannya.
 - **TST-048-2:** Given agenda dibatalkan, When jadwalnya masih aktif, Then jadwal itu ikut ditarik dalam transaksi yang sama.
+
+## CAP-13 Tanda tangan elektronik tersertifikasi (BSrE)
+
+Slice E2.
+
+### REQ-053 Berkas PDF siap tanda tangan
+
+Sistem HARUS membuat satu berkas PDF dari cuplikan dokumen yang isinya tidak berubah di antara pratinjau dan tanda tangan.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol selisih sidik jari antara pratinjau dan berkas yang ditandatangani
+
+- **TST-053-1:** Given ST terbit di jalur TTE, When kepala puskesmas membuka berkasnya, Then sidik jari yang tampil sama dengan berkas yang akan ditandatangani.
+- **TST-053-2:** Given berkas di penyimpanan berubah setelah dibuat, When tanda tangan diminta, Then sistem menolak dan mencatat kejadian keamanan.
+
+### REQ-054 Menandatangani dengan TTE
+
+Sistem HARUS membubuhkan TTE tersertifikasi hanya atas tindakan pejabat yang memegang jabatan penanda tangan pada hari itu.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** median lama dari terbit sampai ditandatangani
+
+- **TST-054-1:** Given kepala puskesmas memegang jabatannya dan sertifikatnya aktif, When ia memasukkan kode OTP, Then ST berstatus ditandatangani.
+- **TST-054-2:** Given kepala tata usaha membuka tautan yang sama, When ia mencoba menandatangani, Then sistem menolak karena ia bukan penanda tangannya.
+
+### REQ-055 Keadaan sertifikat diperiksa dulu
+
+Sistem HARUS menolak permintaan tanda tangan bila keadaan sertifikat pejabat di BSrE bukan ISSUE.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah penolakan per keadaan sertifikat
+
+- **TST-055-1:** Given sertifikat pejabat berstatus EXPIRED, When ia membuka halaman tanda tangan, Then tampil bahwa masa berlakunya habis dan cara memperbaruinya.
+- **TST-055-2:** Given sertifikat berstatus ISSUE, When ia membuka halaman itu, Then tombol Minta kode OTP tersedia.
+
+### REQ-056 Rahasia penanda tangan tidak disimpan
+
+Sistem HARUS meneruskan OTP atau passphrase ke layanan tanda tangan tanpa menyimpannya di database, log, jejak audit, atau antrean.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** hasil pemeriksaan log dan cadangan
+
+- **TST-056-1:** Given pejabat menandatangani dengan OTP, When log dan jejak audit diperiksa, Then kodenya tidak ditemukan di mana pun.
+- **TST-056-2:** Given layanan tanda tangan tidak menjawab, When sistem mencatat kegagalannya, Then catatan itu tidak memuat isi permintaan.
+
+### REQ-057 Hasil tanda tangan diverifikasi
+
+Sistem HARUS menandai dokumen ditandatangani hanya setelah verifikasi menyatakan berkasnya utuh dan penanda tangannya sesuai.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol dokumen bertanda tangan yang gagal diverifikasi ulang
+
+- **TST-057-1:** Given layanan mengembalikan berkas bertanda tangan, When verifikasi menyatakan utuh dan nama penanda tangan sesuai, Then dokumen berstatus ditandatangani.
+- **TST-057-2:** Given verifikasi menyatakan penanda tangannya orang lain, When hasilnya diterima, Then dokumen tetap menunggu dan operator diberi tahu.
+
+### REQ-058 Memeriksa keaslian lewat kode QR
+
+Sistem HARUS menampilkan kepada pemindai kode QR hanya jenis, nomor, tanggal, jabatan penanda tangan, dan keadaan dokumen.
+
+- **Persona:** PSN-08
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pemeriksaan per bulan
+
+- **TST-058-1:** Given ST elektronik sah, When petugas di tempat tujuan memindai kodenya, Then tampil Sah beserta nomor dan jabatan penanda tangannya tanpa nama pelaksana.
+- **TST-058-2:** Given ST sudah dicabut, When kodenya dipindai, Then tampil Dicabut.
+
+### REQ-059 Kembali ke kertas
+
+Sistem HARUS mengizinkan operator mengalihkan dokumen yang belum ditandatangani ke jalur kertas dengan alasan.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase dokumen yang dialihkan
+
+- **TST-059-1:** Given layanan BSrE tidak dapat dihubungi dan petugas harus berangkat, When operator mengalihkan ST ke kertas dengan alasan, Then bentuk cetaknya tersedia dengan nomor yang sama.
+- **TST-059-2:** Given ST sudah ditandatangani elektronik, When operator mencoba mengalihkannya, Then sistem menolak.
+
+## CAP-14 Naskah dan arsip lewat SRIKANDI
+
+Slice E2.
+
+### REQ-052 Jalur naskah per lembaga
+
+Sistem HARUS menerbitkan setiap naskah lewat satu jalur yang berlaku bagi lembaganya, yaitu kertas, TTE lewat SSK, atau SRIKANDI.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah naskah menurut jalur
+
+- **TST-052-1:** Given puskesmas memakai jalur TTE dan dinas memakai jalur kertas, When ST puskesmas disetujui, Then yang diminta adalah tanda tangan elektronik kepala puskesmas.
+- **TST-052-2:** Given jalur diganti saat sebuah ST sudah bernomor, When ST itu diselesaikan, Then ia tetap memakai jalur lamanya.
+
+### REQ-060 Naskah diterbitkan di SRIKANDI
+
+Sistem HARUS mencatat nomor dan tanggal naskah dari SRIKANDI ke buku nomor tanpa mengambil nomor sendiri.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol nomor ganda antara kedua sistem
+
+- **TST-060-1:** Given lembaga memakai jalur SRIKANDI dan ST disetujui, When operator memasukkan nomor yang diberikan SRIKANDI, Then nomor itu tercatat dan pencacah SSK tidak bergerak.
+- **TST-060-2:** Given nomor itu sudah tercatat untuk ST lain, When operator menyimpannya, Then sistem menolak dan menyebut ST pemiliknya.
+
+### REQ-061 Paket naskah untuk SRIKANDI
+
+Sistem HARUS menyediakan paket berisi isian naskah dan berkasnya agar operator tidak mengetik ulang di SRIKANDI.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** median lama memasukkan satu naskah
+
+- **TST-061-1:** Given ST menunggu di antrean SRIKANDI, When operator membuka paketnya, Then perihal, klasifikasi, tujuan, dan isi dapat disalin satu per satu.
+- **TST-061-2:** Given kode klasifikasi lembaga belum diisi, When paket dibuka, Then kekurangannya disebut sebelum operator mulai menyalin.
+
+### REQ-062 Naskah SSK didaftarkan sebagai arsip
+
+Sistem HARUS mempertahankan setiap naskah bertanda tangan elektronik di antrean arsip sampai nomor registrasi SRIKANDI-nya tercatat.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** umur antrean terlama
+
+- **TST-062-1:** Given ST ditandatangani lewat SSK, When tanda tangannya diverifikasi, Then ia muncul di antrean arsip.
+- **TST-062-2:** Given tiga naskah belum terdaftar lebih dari tujuh hari, When operator membuka Beranda, Then ketiganya tampil sebagai tugas.
+
+### REQ-063 Pengiriman otomatis tanpa ganda
+
+Sistem HARUS mengirim satu naskah paling banyak satu kali ke antarmuka SRIKANDI walaupun pengirimannya diulang.
+
+- **Persona:** PSN-05
+- **Prioritas:** Should
+- **Ukuran keberhasilan:** nol naskah ganda di SRIKANDI
+
+- **TST-063-1:** Given pengiriman terputus sebelum jawaban diterima, When pekerja mengulangnya, Then ia mencari kiriman sebelumnya lebih dulu dan tidak membuat naskah kedua.
+- **TST-063-2:** Given antarmuka SRIKANDI belum disediakan untuk daerah, When lembaga memilih pengiriman otomatis, Then pilihan itu ditolak dan jalur manual tetap berlaku.

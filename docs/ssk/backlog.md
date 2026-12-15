@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Rancangan issue slice S1 dan E1. Belum ada issue yang dibuat di GitHub.`
+- Changeset: `Rancangan issue slice S1, E1, dan E2. Belum ada issue yang dibuat di GitHub.`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -22,6 +22,8 @@ Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibu
 | `[K/08] tugas: tinjauan Gerbang 9 oleh orang selain penyusun` | S | K/07 |
 | `[K/09] tugas: minta naskah peraturan pembentukan UPTD farmasi dan laboratorium` | S | - |
 | `[K/10] tugas: kumpulkan daftar desa per puskesmas, pustu, dan poskesdes` | S | - |
+| `[K/11] tugas: minta pendapat tertulis tentang Perbup 7/2025 Pasal 17 (OD-17)` | S | - |
+| `[K/12] tugas: pastikan pemakaian SRIKANDI dan Esign Client Service di daerah` | S | - |
 
 ## Fase S1: setelah Gerbang 9
 
@@ -46,6 +48,19 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | J. Akun dan wilayah | REQ-043, REQ-046, REQ-047 | E1/03 RW dan RT, E1/04 akses mitra dan SOD-08, E1/05 kerangka layar mitra | M, M, M | B, I |
 | K. Membagikan | REQ-041, REQ-048 | E1/06 layar, E1/07 server, E1/08 penyatuan | M, M, S | D, J |
 | L. Membaca | REQ-042, REQ-044, REQ-045 | E1/09 jadwal dan tanda terima, E1/10 rekap, E1/11 uji matriks jenjang dan target | M, S, M | K |
+
+## Fase E2: setelah Gerbang 9 slice E2
+
+| Irisan | Kebutuhan | Issue | Ukuran | Bergantung pada |
+| --- | --- | --- | --- | --- |
+| M. Jalur naskah | REQ-052, REQ-059 | E2/01 jalur per lembaga dan pembekuannya | M | G |
+| N. SRIKANDI manual | REQ-060, REQ-061, REQ-062 | E2/02 antrean dan paket, E2/03 pencatatan nomor | M, M | M, K/12 |
+| O. Berkas PDF | REQ-053 | E2/04 pilih pustaka dan buat PDF, E2/05 uji banding dengan halaman cetak | M, S | M |
+| P. TTE | REQ-054 sampai REQ-057 | E2/06 adaptor terhadap simulasi, E2/07 layar, E2/08 uji terhadap layanan pengembangan BSrE, E2/09 uji kebocoran rahasia | M, M, M, S | O, K/11, kredensial |
+| Q. Keaslian | REQ-058 | E2/10 kode QR dan halaman keaslian | M | O |
+| R. SRIKANDI otomatis | REQ-063 | E2/11 adaptor `api` | M | spesifikasi ANRI |
+
+Irisan N tidak bergantung pada BSrE, sehingga dapat dirilis lebih dulu.
 
 ## Setiap issue memuat
 

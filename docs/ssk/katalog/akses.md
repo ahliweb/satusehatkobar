@@ -71,6 +71,14 @@ Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verif
 | `ssk.regional_schedules.read` | - | - | - | - | - | - | wilayah |
 | `ssk.regional_summaries.read` | - | - | - | - | - | - | wilayah |
 | `ssk.share_acknowledgements.create` | - | - | - | - | - | - | wilayah |
+| `ssk.signatures.read` | milik | langkah | - | lembaga | - | semua | - |
+| `ssk.signatures.create` | - | langkah | - | - | - | - | - |
+| `ssk.archive_registrations.read` | - | - | - | lembaga | lembaga | semua | - |
+| `ssk.archive_registrations.create` | - | - | - | lembaga | - | - | - |
+| `ssk.archive_registrations.update` | - | - | - | lembaga | - | - | - |
+| `ssk.issuance_modes.read` | - | lembaga | - | lembaga | lembaga | semua | - |
+| `ssk.issuance_modes.configure` | - | - | - | - | lembaga | - | - |
+| `ssk.issuance_modes.publish` * | - | - | - | - | lembaga | - | - |
 
 ## Pemisahan tugas
 
@@ -84,3 +92,4 @@ Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verif
 | SOD-06 | Penyusun draf templat tidak menerbitkannya. |
 | SOD-07 | Pembuat agenda tidak mengonfirmasinya. |
 | SOD-08 | Akun mitra tidak boleh memiliki peran internal apa pun. |
+| SOD-09 | Penyusun draf jalur naskah tidak memberlakukannya. |

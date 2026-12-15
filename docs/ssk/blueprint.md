@@ -33,10 +33,14 @@ flowchart TB
     Mitra[Mitra wilayah<br/>pusat, provinsi, kabupaten,<br/>kecamatan, desa, RW, RT]
     Pub[Masyarakat]
     Site[Situs publik SSK]
-    Ext[SRIKANDI, penyedia TTE,<br/>SIMPEG, SIPD]
+    Esign[Esign Client Service<br/>BSrE, jaringan daerah]
+    Sri[SRIKANDI]
+    Ext[SIMPEG, SIPD, SATUSEHAT]
     P -->|agenda, ST, keputusan| SSK
     Mitra -.->|slice E1: jadwal dan rekap| SSK
     Pub --> Site
+    SSK -.->|slice E2: tanda tangan| Esign
+    SSK -.->|slice E2: naskah dan arsip| Sri
     SSK -.->|slice S6, belum dirancang| Ext
 ```
 

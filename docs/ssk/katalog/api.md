@@ -60,6 +60,20 @@
 | `sskExternalScheduleGet` | GET /api/v1/ssk/external/schedules/{shareId} | `ssk.regional_schedules.read` | REQ-042, REQ-047, REQ-048 |
 | `sskExternalScheduleAcknowledge` | POST /api/v1/ssk/external/schedules/{shareId}/acknowledgement | `ssk.share_acknowledgements.create` | REQ-045 |
 | `sskExternalSummaryGet` | GET /api/v1/ssk/external/summary | `ssk.regional_summaries.read` | REQ-044 |
+| `sskIssuanceModeList` | GET /api/v1/ssk/issuance-modes | `ssk.issuance_modes.read` | REQ-052 |
+| `sskIssuanceModeCreate` | POST /api/v1/ssk/issuance-modes | `ssk.issuance_modes.configure` | REQ-052 |
+| `sskIssuanceModePublish` | POST /api/v1/ssk/issuance-modes/{issuanceModeId}/publish | `ssk.issuance_modes.publish` | REQ-052, REQ-063 |
+| `sskSignerCertificateGet` | GET /api/v1/ssk/signer-certificate | `ssk.signatures.create` | REQ-055 |
+| `sskSignatureGet` | GET /api/v1/ssk/documents/{documentId}/signature | `ssk.signatures.read` | REQ-053, REQ-054, REQ-057 |
+| `sskSignatureCreate` | POST /api/v1/ssk/documents/{documentId}/signature | `ssk.signatures.create` | REQ-054, REQ-056, REQ-057 |
+| `sskUnsignedFileDownload` | GET /api/v1/ssk/documents/{documentId}/unsigned-file | `ssk.signatures.read` | REQ-053 |
+| `sskSignatureOtpRequest` | POST /api/v1/ssk/documents/{documentId}/signature/otp | `ssk.signatures.create` | REQ-054 |
+| `sskDocumentSwitchToPaper` | POST /api/v1/ssk/documents/{documentId}/paper | `ssk.documents.update` | REQ-059 |
+| `sskArchiveRegistrationList` | GET /api/v1/ssk/archive-registrations | `ssk.archive_registrations.read` | REQ-060, REQ-062 |
+| `sskArchivePackageGet` | GET /api/v1/ssk/archive-registrations/{registrationId}/package | `ssk.archive_registrations.read` | REQ-061 |
+| `sskArchiveRegistrationConfirm` | POST /api/v1/ssk/archive-registrations/{registrationId}/confirm | `ssk.archive_registrations.update` | REQ-060, REQ-062 |
+| `sskArchiveRegistrationRetry` | POST /api/v1/ssk/archive-registrations/{registrationId}/retry | `ssk.archive_registrations.create` | REQ-063 |
+| `sskDocumentVerifyPublic` | GET /api/v1/ssk/public/documents/{verificationCode} | publik | REQ-058 |
 
 ## Peristiwa
 
@@ -70,4 +84,5 @@
 | `awcms.ssk.duty-order.rejected` | `sskApprovalDecide` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat |
 | `awcms.ssk.duty-order.approved` | `sskApprovalDecide` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: operator surat lembaga |
 | `awcms.ssk.document.issued` | `sskDocumentIssue` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana |
+| `awcms.ssk.document.electronically-signed` | `sskSignatureCreate` | ssk.archive_registrar: membuat satu baris antrean arsip SRIKANDI per dokumen |
 | `awcms.ssk.document.revoked` | `sskDocumentRevoke` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana |

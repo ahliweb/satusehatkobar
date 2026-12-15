@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 7: model proses dan prosedur kerja slice S1 dan E1, belum disahkan.`
+- Changeset: `Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -112,6 +112,16 @@ Register ditinjau auditor setiap (ditetapkan pemilik; belum ditetapkan) untuk me
 5. Akhiri akses pada hari yang sama saat pergantian diberitahukan.
 
 Menurut Permendagri 18/2018 masa jabatan pengurus RT dan RW lima tahun. Tanggal akhir diisi menurut keputusannya, bukan dihitung sistem.
+
+## SOP-007 Menandatangani secara elektronik (slice E2)
+
+1. Kepala lembaga membuka Tanda tangan elektronik dan membaca berkasnya sampai selesai.
+2. Tekan Minta kode OTP. Kode dikirim BSrE ke e-mail dinas.
+3. Masukkan kode sendiri. **Kode dan passphrase tidak diberikan kepada siapa pun**, termasuk operator, admin, atau petugas bantuan.
+4. Setelah berstatus ditandatangani, operator membagikan berkas PDF-nya. Cetakan dari berkas itu hanya salinan.
+5. Operator mendaftarkannya di SRIKANDI dan mencatat nomornya.
+
+Bila layanan tidak dapat dihubungi dan petugas harus segera berangkat, operator mengalihkan ST ke kertas dengan alasan, lalu mengikuti SOP-001. Bila sertifikat pejabat habis atau dicabut, hubungi pengelola sertifikat di Diskominfo.
 
 ## Changelog
 

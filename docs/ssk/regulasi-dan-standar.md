@@ -48,6 +48,17 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 
 Untuk dua UPTD terakhir, SSK memakai susunan kepala, subbagian tata usaha, dan jabatan fungsional. Susunan itu dipakai UPTD lain di kabupaten ini, misalnya [Perbup 5/2021](https://peraturan.bpk.go.id/Download/175036/PERBUP%20KOBAR%20NOMOR%205%20TAHUN%202021%20TENTANNG%20PEMBENTUKAN,%20KEDUDUKAN,%20SUSUNAN%20ORGANISASI,%20TUGAS,%20FUNGSI%20DAN%20TATA%20KERJA%20UNIT%20PELAKSANA%20TEKNIS%20PENGUJIAN%20KENDARAAN%20BERMOTOR%20PADA%20DINAS%20PERHUBUNGAN.pdf), tetapi bukan bukti untuk keduanya. Peraturan umumnya Permendagri 12/2017.
 
+### Naskah elektronik
+
+| Sumber | Yang diambil | Yang belum pasti |
+| --- | --- | --- |
+| Perbup 7/2025 Pasal 17, 35, 41, 42 | Cara membuat naskah elektronik, paraf sebagai riwayat, kode QR, tanpa stempel | Apakah SSK termasuk aplikasi yang dimaksud (OD-17) |
+| [Petunjuk teknis BSrE, 2024](https://jdih.bintankab.go.id/upload/peraturan/pdf-petunjuk-teknis-api-esign-client-service-v221-sign-2_compress.pdf) | Operasi dan isian layanan tanda tangan | Versi terbarunya; salinan ini dari situs pemerintah daerah lain |
+| [Kerangka acuan SRIKANDI, ANRI 2024](https://anri.go.id/storage/attachment/2024%20-%20Paket%202%20-%20KAK%20SRIKANDI.pdf) | Adanya pengelolaan API dan rencana panduan interoperabilitas | Spesifikasinya |
+| UU ITE dan PP 71/2019 | Kedudukan tanda tangan elektronik tersertifikasi | Pasalnya **belum diperiksa ulang** untuk dokumen ini |
+
+Kotawaringin Barat pernah mengadakan sosialisasi TTE bersama BSrE pada [Maret 2019](https://diskominfo.kotawaringinbaratkab.go.id/page/detail/pemkab-kobar-akan-mulai-terapkan-tanda-tangan-elektronik1), dan salinan Perbup 7/2025 sendiri bertanda tangan elektronik. Artinya layanan BSrE kemungkinan sudah ada di daerah; Diskominfo perlu memastikannya.
+
 ### Perangkat wilayah
 
 RT dan RW adalah lembaga kemasyarakatan desa menurut [Permendagri 18/2018](https://peraturan.go.id/files/bn569-2018.pdf), dengan masa jabatan pengurus lima tahun. Pengurusnya warga, bukan pegawai. Akibatnya bagi SSK: akunnya wajib bertanggal akhir, datanya dinilai tersendiri (DPIA-002), dan pemakaiannya tidak dapat diwajibkan dinas.
@@ -59,7 +70,7 @@ SSK **tidak** mengklaim sertifikasi atau kesesuaian. Tabel ini menunjukkan stand
 | Standar | Dipakai untuk | Bukti di rancangan |
 | --- | --- | --- |
 | ISO/IEC 27001:2022 | Kerangka pengelolaan keamanan informasi | Risiko dan pemiliknya di [threat-model.md](threat-model.md) |
-| ISO/IEC 27002:2022 | Kendali 5.3 pemisahan tugas | SOD-01 sampai SOD-08 |
+| ISO/IEC 27002:2022 | Kendali 5.3 pemisahan tugas | SOD-01 sampai SOD-09 |
 | ISO/IEC 27002:2022 | Kendali 5.33 pelindungan rekaman | Buku keputusan dan buku nomor hanya tambah |
 | ISO/IEC 27002:2022 | Kendali 8.3, 8.11, 8.15 akses, samaran, pencatatan | REQ-033, REQ-035, REQ-036 |
 | ISO/IEC 27002:2022 | Kendali 5.14 dan 5.18 pertukaran informasi, hak akses | Akses mitra bertanggal akhir, ringkasan terpisah, SOP-006 |

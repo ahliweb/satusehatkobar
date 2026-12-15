@@ -49,6 +49,7 @@
     "ssk:spec": "bun tools/ssk/spec.ts",
     "ssk:spec:check": "bun tools/ssk/spec.ts --check",
     "ssk:mock": "bun tools/ssk/mock.ts",
+    "ssk:mock:esign": "bun tools/ssk/mock.ts --esign",
     "ssk:prototype": "bun tools/ssk/build-prototype.ts",
     "ssk:prototype:check": "bun tools/ssk/check-prototype.mjs",
     "docs:i18n:stamp": "bun tools/docs-i18n-stamp.mjs",

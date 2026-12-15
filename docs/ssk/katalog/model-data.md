@@ -69,7 +69,7 @@ Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Satu pemegang definitif per (unit_id, role_key) pada satu waktu (EXCLUDE). Plt dan Plh mendahului definitif selama masa berlakunya.
-- **Kebutuhan:** REQ-002, REQ-017, REQ-050, REQ-031
+- **Kebutuhan:** REQ-002, REQ-017, REQ-050, REQ-031, REQ-054
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -318,7 +318,7 @@ Buku nomor; setiap nomor yang pernah dipakai, termasuk yang batal.
 - **Kelas:** S1
 - **Retensi:** RET-LEDGER
 - **Aturan:** UNIQUE (sequence_id, value) dan UNIQUE (tenant_id, formatted). Tidak ada DELETE; hanya issued ke void.
-- **Kebutuhan:** REQ-023, REQ-024, REQ-028
+- **Kebutuhan:** REQ-023, REQ-024, REQ-028, REQ-060
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -354,7 +354,7 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (duty_order_id, document_type, member_id) untuk dokumen yang tidak dicabut. Kolom isi tidak dapat diubah (trigger).
-- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035
+- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -367,6 +367,8 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 | `content_snapshot` | jsonb | wajib | S2 | nilai akhir semua placeholder termasuk penanda tangan |
 | `content_sha256` | text | wajib | S1 | sidik jari |
 | `dated_on` | date | wajib | S1 | tanggal naskah |
+| `issuance_mode` | text | wajib | S1 | paper, ssk_sign, atau srikandi; dibekukan saat terbit |
+| `verification_code` | text | opsional | S1 | 128 bit acak untuk kode QR; wajib pada ssk_sign |
 | `status` | text | wajib | S1 | issued, signed, revoked |
 | `revoke_reason` | text | opsional | S1 | wajib bila revoked |
 
@@ -377,7 +379,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean.
-- **Kebutuhan:** REQ-027
+- **Kebutuhan:** REQ-027, REQ-053, REQ-057
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -385,6 +387,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 | `storage_key` | text | wajib | S2 | kunci acak ke bucket privat; isi berkasnya memuat nama, NIP, dan tanda tangan |
 | `file_sha256` | text | wajib | S1 | sidik jari isi asli |
 | `byte_size` | integer | wajib | S1 | paling besar 10485760 |
+| `file_kind` | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf |
 | `scan_status` | text | wajib | S1 | pending, clean, rejected |
 | `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru |
 
@@ -493,3 +496,67 @@ Tanda terima jadwal oleh perangkat wilayah; hanya tambah.
 | --- | --- | --- | --- | --- |
 | `share_id` | uuid | wajib | S1 | FK awcms_ssk_agenda_shares |
 | `stakeholder_id` | uuid | wajib | S2 | FK awcms_ssk_stakeholders; jabatan dan wilayah dibaca dari sana |
+
+## awcms_ssk_issuance_modes
+
+Jalur naskah yang berlaku bagi satu lembaga, berversi dan bertanggal.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, unit_id, document_type, version). Baris terbit tidak dapat diubah. published_by berbeda dari created_by (CHECK). srikandi_adapter api hanya bila kredensialnya terpasang.
+- **Kebutuhan:** REQ-052, REQ-063
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units, unit puncak lembaga |
+| `document_type` | text | wajib | S1 | st atau spd; SPD usulannya tetap paper (OD-18) |
+| `version` | integer | wajib | S1 | naik satu per terbit |
+| `mode` | text | wajib | S1 | paper, ssk_sign, srikandi |
+| `srikandi_adapter` | text | wajib | S1 | none, manual, api |
+| `decree_ref` | text | wajib | S1 | dasar keputusan pemakaian jalur |
+| `status` | text | wajib | S1 | draft, published, retired |
+| `effective_from` | date | wajib | S1 | mulai berlaku |
+| `published_by` | uuid | opsional | S1 | FK awcms_tenant_users |
+
+## awcms_ssk_signature_requests
+
+Satu upaya tanda tangan elektronik atas satu dokumen; hasilnya, bukan rahasianya.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** Paling banyak satu permintaan aktif per dokumen (indeks unik parsial). Tidak ada kolom OTP atau passphrase, dan tidak akan ditambahkan. Baris selesai tidak dapat diubah (trigger).
+- **Kebutuhan:** REQ-054, REQ-055, REQ-056, REQ-057, REQ-059
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `document_id` | uuid | wajib | S1 | FK awcms_ssk_documents |
+| `office_holder_id` | uuid | wajib | S1 | jabatan yang dipakai menandatangani |
+| `signer_email` | text | wajib | S2 | e-mail dinas yang terdaftar di BSrE; NIK tidak disimpan |
+| `state` | text | wajib | S1 | ready, otp_sent, signing, verifying, signed, failed, unknown, cancelled |
+| `unsigned_file_id` | uuid | wajib | S1 | FK awcms_ssk_document_files |
+| `signed_file_id` | uuid | opsional | S1 | FK awcms_ssk_document_files; wajib bila signed |
+| `certificate_serial` | text | opsional | S1 | dari hasil verifikasi |
+| `certificate_name` | text | opsional | S2 | nama pada sertifikat, dicocokkan dengan pejabat |
+| `signed_at` | timestamptz | opsional | S1 | waktu dari stempel waktu tanda tangan |
+| `failure_code` | text | opsional | S1 | kode galat tanpa isi permintaan |
+
+## awcms_ssk_archive_registrations
+
+Keadaan satu naskah terhadap SRIKANDI.
+
+- **Kelas:** S1
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (document_id). UNIQUE (tenant_id, external_number) bila terisi. Nomor yang tercatat tidak diubah; koreksi menambah catatan audit.
+- **Kebutuhan:** REQ-060, REQ-061, REQ-062, REQ-063
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `document_id` | uuid | wajib | S1 | FK awcms_ssk_documents |
+| `purpose` | text | wajib | S1 | issue (naskah dibuat di SRIKANDI) atau file (naskah SSK diarsipkan) |
+| `state` | text | wajib | S1 | waiting, sending, registered, failed, unknown, cancelled |
+| `external_number` | text | opsional | S1 | nomor naskah atau registrasi dari SRIKANDI |
+| `external_ref` | text | opsional | S1 | ID dari antarmuka SRIKANDI bila memakai api |
+| `correlation_key` | text | wajib | S1 | kunci tetap untuk mencari kiriman sebelumnya |
+| `attempts` | smallint | wajib | S1 | jumlah pengiriman |
+| `recorded_by` | uuid | opsional | S1 | operator pada jalur manual |
+| `last_error` | text | opsional | S1 | kode galat tanpa isi naskah |

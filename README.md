@@ -49,6 +49,7 @@ bun test
 | `bun run ssk:spec` | Check the specification and regenerate its catalog |
 | `bun run ssk:spec:check` | The same check, failing when the catalog is stale |
 | `bun run ssk:mock` | Serve the API contract's examples on port 4323 |
+| `bun run ssk:mock:esign` | Simulate the BSrE signing service on port 4324 |
 | `bun run ssk:prototype` | Build the clickable prototype |
 | `bun run ssk:prototype:check` | Drive the prototype in a real browser, with axe |
 | `bun run check:cms` | The full gate chain of `apps/cms` |

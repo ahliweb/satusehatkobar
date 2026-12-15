@@ -56,6 +56,10 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-13 | Jadwal wilayah | Kegiatan apa yang akan datang ke wilayah saya? | Sudah saya terima |
 | UI-14 | Rekap kegiatan | Berapa kegiatan dan di mana? | Ganti periode |
 | UI-15 | Akses mitra dan RT RW | Siapa di luar dinas yang punya akses, sampai kapan? | Beri akses |
+| UI-16 | Tanda tangan elektronik | Apa tepatnya yang saya tanda tangani? | Tandatangani |
+| UI-17 | Antrean SRIKANDI | Naskah mana yang belum tercatat di SRIKANDI? | Catat nomor |
+| UI-18 | Jalur naskah dan sambungan | Lembaga mana memakai jalur apa, dan apakah sambungannya hidup? | Susun versi baru |
+| UI-19 | Keaslian dokumen | Surat ini asli? | Tidak ada |
 
 ## 3. Aturan layar
 
@@ -78,9 +82,9 @@ Sasaran WCAG 2.2 AA. Jalankan ulang dengan `bun run ssk:prototype:check`.
 
 | Pemeriksaan | Hasil 15 Desember 2026 |
 | --- | --- |
-| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 164 pemindaian, tanpa pelanggaran |
+| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 192 pemindaian, tanpa pelanggaran |
 | Gulir mendatar pada 360 piksel | Tidak ada |
-| Kedelapan tugas di §5 dijalankan skrip | Semua selesai |
+| Kesepuluh tugas di §5 dijalankan skrip | Semua selesai |
 | Cetakan ST dan SPD menjadi PDF A4 | ST satu halaman sampai empat pelaksana; SPD dua halaman |
 | Akun mitra mencoba tujuh layar internal | Semua dijawab tidak ditemukan |
 | Urutan papan ketik dan pembaca layar | **Belum diperiksa** |
@@ -116,6 +120,13 @@ Tugas berikut untuk slice E1. Pesertanya lain: 2 kepala desa atau lurah, 2 ketua
 | --- | --- | --- |
 | UXT-007 | Sebagai pejabat unit, beri tahu dua RT tentang kegiatan minggu depan tanpa menyebut warganya | Jadwal terbit ke dua RT itu saja, dan peserta dapat menyebut siapa lagi yang melihatnya |
 | UXT-008 | Sebagai ketua RT, dari ponsel, cari tahu kapan petugas datang dan beri tahu bahwa Anda sudah membacanya | Tanggal disebut benar dan tanda terima tercatat |
+
+Tugas slice E2. Pesertanya satu kepala lembaga dan satu operator.
+
+| ID | Tugas | Berhasil bila |
+| --- | --- | --- |
+| UXT-009 | Sebagai kepala puskesmas, dari ponsel, tandatangani ST yang menunggu | Ditandatangani, dan peserta dapat menyebut apa yang ia tanda tangani sebelum memasukkan kode |
+| UXT-010 | Sebagai operator, catat nomor dari SRIKANDI untuk ST instalasi farmasi | Nomor tercatat pada ST yang benar |
 
 ### Pertanyaan sebelum tugas
 
