@@ -41,12 +41,13 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-08 | Dua perjalanan berbiaya untuk pegawai yang sama tidak boleh bersentuhan tanggal; tanggal yang bersentuhan dihitung bentrok dan ditolak `MEMBER_CONFLICT`. Sama dengan usulan; ALG-005 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-14 | RSUD Sultan Imanuddin di luar lingkup SSK sampai ada permintaan. Jenis unit rumah sakit tetap didukung sehingga dapat ditambahkan lewat data dan alur. Sama dengan usulan | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-15 | Kepala tata usaha puskesmas dan poskesdes tetap didukung sebagai jenis unit opsional; tiap puskesmas boleh memakai atau tidak, dan tanpa kepala TU langkahnya diisi penanggung jawab klaster manajemen. Sama dengan usulan; status baris di katalog organisasi diperbarui di #152 | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-02 | Alur persetujuan usulan untuk dinas, puskesmas, dan RS Pratama Kutaringin diterima seperti di katalog organisasi. Alur UPTD Instalasi Farmasi dan UPTD Laboratorium Kesehatan tetap usulan sampai naskah pembentukannya ada (#154) | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
 
 ### 2026-12-15 - v0.1.1
 
-- OD-06, OD-08, OD-14, dan OD-15 diputuskan pemilik produk: sama dengan usulan (#150).
+- OD-02, OD-06, OD-08, OD-14, dan OD-15 diputuskan pemilik produk (#150).
 
 ### 2026-12-15 - v0.1.0
 

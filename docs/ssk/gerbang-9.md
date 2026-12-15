@@ -33,7 +33,7 @@ Rancangan sistem menemukan sebelas celah platform ([system-design.md](system-des
 | Butir | Keadaan | Yang dibutuhkan |
 | --- | --- | --- |
 | Uji usabilitas dengan pegawai | **Belum** | Pemilik menunjuk moderator dan peserta |
-| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16 | **Belum**; OD-06, OD-08, OD-14, dan OD-15 sudah (2026-12-15) | Keputusan pemilik dan dinas |
+| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16 | **Belum**; OD-02, OD-06, OD-08, OD-14, dan OD-15 sudah (2026-12-15) | Keputusan pemilik dan dinas |
 | Tinjauan ancaman oleh orang selain penyusun | **Belum** | Peninjau |
 | DPIA disetujui | **Belum** | Pengendali data dan bagian hukum |
 | Definisi selesai tingkat issue disepakati | **Sudah** (2026-12-15): [paket tinjauan](riset/k08-paket-tinjauan.md) §1, dipilih pemilik produk | - |
@@ -74,7 +74,7 @@ Perubahan spesifikasi setelah Gerbang 9 kembali melewati gerbang ini untuk bagia
 ### 2026-12-15 - v0.1.1
 
 - Butir definisi selesai tingkat issue: disepakati pemilik produk lewat dialog pilihan baku. Butir lain tetap belum.
-- Baris keputusan: OD-06, OD-08, OD-14, dan OD-15 sudah diputuskan (#150).
+- Baris keputusan: OD-02, OD-06, OD-08, OD-14, dan OD-15 sudah diputuskan (#150).
 
 ### 2026-12-15 - v0.1.0
 
