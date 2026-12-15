@@ -100,6 +100,10 @@ describe("isInScope — which documents the policy governs", () => {
     // CHANGELOG.md records what was said when it was said; re-translating
     // it on every release would rewrite the record.
     expect(isInScope("CHANGELOG.md")).toBe(false);
+    // Product documents are Indonesian only (ADR-SSK-0002); their neighbours are not.
+    expect(isInScope("docs/ssk/README.md")).toBe(false);
+    expect(isInScope("docs/ssk/adr/README.md")).toBe(false);
+    expect(isInScope("docs/ssk-other.md")).toBe(true);
 
     // An individual changeset is folded into CHANGELOG.md and deleted by
     // `bun run release`, so its mirror would outlive it by one release.

@@ -3,11 +3,11 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
-  "description": "Satu Sehat Kobar — dibuat dari template awcms-one.",
+  "description": "Satu Sehat Kobar: agenda, Surat Tugas, persetujuan bertingkat, dan dokumen resmi untuk dinas kesehatan.",
   "homepage": "https://satusehatkobar.test",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GANTI-ORG/satusehatkobar.git"
+    "url": "git+https://github.com/ahliweb/satusehatkobar.git"
   },
   "license": "MIT",
   "packageManager": "bun@1.4.5",
@@ -46,6 +46,10 @@
     "knowledge:graph:update": "bun tools/knowledge-graph-update.mjs",
     "knowledge:graph:combine": "bun tools/knowledge-graph-combine.mjs",
     "knowledge:obsidian:export": "bun tools/knowledge-obsidian-export.mjs",
+    "ssk:spec": "bun tools/ssk/spec.ts",
+    "ssk:spec:check": "bun tools/ssk/spec.ts --check",
+    "ssk:mock": "bun tools/ssk/mock.ts",
+    "ssk:prototype": "bun tools/ssk/build-prototype.ts",
     "docs:i18n:stamp": "bun tools/docs-i18n-stamp.mjs",
     "docs:formal:guide": "bun tools/dokumen-formal.ts generate --kind guide",
     "docs:formal:sop": "bun tools/dokumen-formal.ts generate --kind sop",

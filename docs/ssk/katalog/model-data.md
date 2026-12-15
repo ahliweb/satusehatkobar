@@ -1,0 +1,381 @@
+# Katalog model data
+
+> Dihasilkan dari `docs/ssk/spec/data-model.yaml` oleh `bun run ssk:spec`. Jangan disunting tangan.
+
+Kelas: S0 publik, S1 internal, S2 pribadi, S3 pribadi spesifik. Tabel ini belum ada di database.
+
+## Kolom bersama setiap tabel
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `id` | uuid | wajib | S1 | kunci utama, gen_random_uuid() |
+| `tenant_id` | uuid | wajib | S1 | FK awcms_tenants; kunci gabungan (tenant_id, id) di setiap tabel |
+| `created_at` | timestamptz | wajib | S1 | waktu server |
+| `created_by` | uuid | wajib | S1 | FK awcms_tenant_users |
+
+## Aturan retensi
+
+| ID | Aturan |
+| --- | --- |
+| RET-ST | Usulan 5 tahun aktif + 5 tahun inaktif sejak ST selesai. Menunggu jadwal retensi arsip resmi (OD-09). |
+| RET-AGENDA | Usulan 2 tahun aktif + 3 tahun inaktif. Menunggu jadwal retensi arsip resmi (OD-09). |
+| RET-MASTER | Selama dirujuk dokumen yang masih disimpan; versi lama tidak dihapus lebih dulu. |
+| RET-LEDGER | Sama dengan dokumen terlama di buku nomor; tidak pernah dihapus per baris. |
+
+## awcms_ssk_units
+
+Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
+- **Kebutuhan:** REQ-030
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `office_id` | uuid | wajib | S1 | FK awcms_offices; hierarki dibaca dari parent_office_id |
+| `institution_office_id` | uuid | wajib | S1 | unit puncak lembaga (dinas atau UPTD); dasar cakupan lembaga |
+| `unit_kind` | text | wajib | S1 | dinas, sekretariat, bidang, subbagian, seksi, puskesmas, labkesda, lainnya |
+| `org_level` | text | wajib | S1 | dinas atau faskes; menentukan kebijakan alur |
+| `letter_code` | text | wajib | S1 | kode unit pada nomor surat |
+| `status` | text | wajib | S1 | active, inactive |
+
+## awcms_ssk_staff_positions
+
+Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforce dan profile_identity.
+
+- **Kelas:** S2
+- **Retensi:** RET-MASTER
+- **Aturan:** Masa berlaku tidak tumpang tindih per employment_id (EXCLUDE). Hanya tambah; perubahan menutup baris lama.
+- **Kebutuhan:** REQ-007, REQ-035
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `employment_id` | uuid | wajib | S2 | FK awcms_hr_employments; nama dan NIP dibaca lewat port, tidak disalin |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
+| `rank_grade` | text | opsional | S2 | pangkat dan golongan; kosong untuk non-ASN |
+| `position_title` | text | wajib | S2 | nama jabatan resmi |
+| `effective_from` | date | wajib | S1 | mulai berlaku |
+| `effective_to` | date | opsional | S1 | akhir eksklusif; kosong = masih berlaku |
+
+## awcms_ssk_office_holders
+
+Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
+
+- **Kelas:** S2
+- **Retensi:** RET-MASTER
+- **Aturan:** Satu pemegang definitif per (unit_id, role_key) pada satu waktu (EXCLUDE). Plt dan Plh mendahului definitif selama masa berlakunya.
+- **Kebutuhan:** REQ-002, REQ-017, REQ-031
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
+| `role_key` | text | wajib | S1 | unit_head, secretary, admin_head, finance_verifier, final_approver |
+| `tenant_user_id` | uuid | wajib | S2 | FK awcms_tenant_users |
+| `capacity` | text | wajib | S1 | definitive, acting_vacant (Plt), acting_absent (Plh) |
+| `decree_ref` | text | wajib | S1 | nomor keputusan atau surat perintah |
+| `effective_from` | timestamptz | wajib | S1 | mulai berlaku |
+| `effective_to` | timestamptz | opsional | S1 | wajib untuk Plt dan Plh |
+| `revoked_at` | timestamptz | opsional | S1 | diakhiri lebih awal |
+| `revoke_reason` | text | opsional | S1 | wajib bila revoked_at terisi |
+
+## awcms_ssk_approval_policies
+
+Versi kebijakan alur persetujuan per tingkat organisasi.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, org_level, version). Baris terbit tidak dapat diubah (trigger).
+- **Kebutuhan:** REQ-014, REQ-032
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `org_level` | text | wajib | S1 | dinas atau faskes |
+| `version` | integer | wajib | S1 | naik satu per terbit |
+| `status` | text | wajib | S1 | draft, published, retired |
+| `effective_from` | date | opsional | S1 | wajib saat terbit |
+| `published_by` | uuid | opsional | S1 | berbeda dari created_by (CHECK) |
+
+## awcms_ssk_approval_policy_steps
+
+Langkah-langkah satu versi kebijakan.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (policy_id, step_no). Tepat satu is_final per kebijakan, berada paling akhir, dan condition-nya always (CHECK dan trigger terbit).
+- **Kebutuhan:** REQ-014, REQ-016, REQ-032
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `policy_id` | uuid | wajib | S1 | FK awcms_ssk_approval_policies |
+| `step_no` | smallint | wajib | S1 | urutan mulai 1 |
+| `role_key` | text | wajib | S1 | jabatan yang memutuskan |
+| `unit_source` | text | wajib | S1 | own_unit, parent_unit, institution |
+| `condition` | text | wajib | S1 | always atau has_cost |
+| `is_final` | boolean | wajib | S1 | langkah pejabat akhir |
+| `max_wait_hours` | integer | opsional | S1 | batas tunggu untuk penanda terlambat; nilai ditetapkan pemilik (OD-07) |
+
+## awcms_ssk_agendas
+
+Kegiatan yang direncanakan unit.
+
+- **Kelas:** S1
+- **Retensi:** RET-AGENDA
+- **Aturan:** CHECK (ends_at > starts_at). Tidak ada DELETE untuk awcms_app; pembatalan adalah status.
+- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units, unit penyelenggara |
+| `title` | text | wajib | S1 | paling banyak 200 karakter |
+| `description` | text | opsional | S1 | tanpa data pribadi; dijelaskan di petunjuk isian |
+| `starts_at` | timestamptz | wajib | S1 | disimpan UTC, ditampilkan WIB |
+| `ends_at` | timestamptz | wajib | S1 | setelah starts_at |
+| `location_text` | text | wajib | S1 | nama tempat |
+| `region_code` | text | opsional | S0 | kode wilayah dari idn_admin_regions |
+| `region_dataset_id` | uuid | opsional | S0 | versi dataset saat divalidasi |
+| `status` | text | wajib | S1 | draft, proposed, confirmed, cancelled, completed |
+| `row_version` | integer | wajib | S1 | kunci optimistis |
+
+## awcms_ssk_agenda_events
+
+Riwayat status agenda; hanya tambah.
+
+- **Kelas:** S1
+- **Retensi:** RET-AGENDA
+- **Aturan:** UPDATE dan DELETE ditolak (REVOKE dan trigger).
+- **Kebutuhan:** REQ-001, REQ-002, REQ-004, REQ-036
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `agenda_id` | uuid | wajib | S1 | FK awcms_ssk_agendas |
+| `from_status` | text | opsional | S1 | kosong untuk baris pertama |
+| `to_status` | text | wajib | S1 | status hasil |
+| `reason` | text | opsional | S1 | wajib untuk kembalikan dan batal |
+
+## awcms_ssk_duty_orders
+
+Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002.
+- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-033
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `tracking_code` | text | wajib | S1 | kode pelacakan acak, bukan nomor surat |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units, unit pembuat |
+| `agenda_id` | uuid | opsional | S1 | FK awcms_ssk_agendas |
+| `agenda_snapshot` | jsonb | opsional | S1 | judul, waktu, lokasi saat disalin |
+| `title` | text | wajib | S1 | perihal |
+| `task_text` | text | wajib | S1 | uraian tugas |
+| `basis_text` | text | opsional | S1 | dasar penugasan; wajib bila tanpa agenda |
+| `starts_on` | date | wajib | S2 | tanggal mulai |
+| `ends_on` | date | wajib | S2 | tanggal selesai, >= starts_on |
+| `has_cost` | boolean | wajib | S1 | diturunkan server dari baris biaya |
+| `status` | text | wajib | S1 | draft, in_review, returned, approved, issued, signed, rejected, cancelled, revoked |
+| `current_round` | smallint | wajib | S1 | 0 sebelum diajukan |
+| `row_version` | integer | wajib | S1 | kunci optimistis |
+
+## awcms_ssk_duty_order_members
+
+Pelaksana ST.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (duty_order_id, employment_id). Paling banyak satu is_lead.
+- **Kebutuhan:** REQ-007, REQ-010, REQ-018
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
+| `employment_id` | uuid | wajib | S2 | FK awcms_hr_employments |
+| `is_lead` | boolean | wajib | S1 | ketua tim |
+| `sort_no` | smallint | wajib | S1 | urutan cetak |
+
+## awcms_ssk_duty_order_destinations
+
+Tujuan berurutan.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (duty_order_id, sort_no). Tanggal berada dalam rentang ST (trigger).
+- **Kebutuhan:** REQ-008
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
+| `sort_no` | smallint | wajib | S1 | urutan perjalanan |
+| `place_text` | text | wajib | S1 | nama tempat tujuan |
+| `region_code` | text | opsional | S0 | kode wilayah |
+| `arrive_on` | date | wajib | S2 | tanggal tiba |
+| `leave_on` | date | wajib | S2 | >= arrive_on |
+
+## awcms_ssk_duty_order_cost_lines
+
+Rincian rencana biaya SPD.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** quantity > 0; unit_price >= 0; amount = round(quantity * unit_price, 2) sebagai kolom GENERATED.
+- **Kebutuhan:** REQ-009, REQ-034
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
+| `member_id` | uuid | opsional | S2 | FK awcms_ssk_duty_order_members; kosong = biaya bersama |
+| `component` | text | wajib | S1 | daily_allowance, transport, lodging, representation, other |
+| `funding_source` | text | wajib | S1 | kode sumber dana dari daftar yang ditetapkan (OD-05) |
+| `account_code` | text | opsional | S1 | kode rekening |
+| `quantity` | numeric(8,2) | wajib | S1 | volume |
+| `unit_label` | text | wajib | S1 | hari, malam, kali, orang |
+| `unit_price` | numeric(14,2) | wajib | S2 | melintasi API sebagai string |
+| `amount` | numeric(14,2) | wajib | S2 | dihitung database |
+
+## awcms_ssk_duty_order_rounds
+
+Satu pengajuan; cuplikan lengkap yang ditinjau.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (duty_order_id, round_no). Tidak dapat diubah setelah dibuat.
+- **Kebutuhan:** REQ-007, REQ-011, REQ-013, REQ-020
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
+| `round_no` | smallint | wajib | S1 | mulai 1 |
+| `policy_id` | uuid | wajib | S1 | versi kebijakan yang dipakai |
+| `snapshot` | jsonb | wajib | S2 | isi ST termasuk nama, NIP, pangkat, jabatan pelaksana saat itu |
+| `content_sha256` | text | wajib | S1 | sidik jari JSON kanonis |
+
+## awcms_ssk_approval_steps
+
+Langkah nyata satu putaran.
+
+- **Kelas:** S1
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial).
+- **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-037
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `round_id` | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds |
+| `step_no` | smallint | wajib | S1 | urutan |
+| `role_key` | text | wajib | S1 | jabatan |
+| `unit_id` | uuid | wajib | S1 | unit tempat jabatan dicari |
+| `state` | text | wajib | S1 | waiting, open, approved, returned, rejected, skipped, closed |
+| `skip_reason` | text | opsional | S1 | no_cost; hanya untuk skipped |
+| `opened_at` | timestamptz | opsional | S1 | dasar hitung lama tunggu |
+
+## awcms_ssk_approval_decisions
+
+Buku keputusan; hanya tambah.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (step_id). UNIQUE (round_id, decided_by) menegakkan SOD-03. Trigger menolak pembuat dan pelaksana (SOD-01, SOD-02) serta content_sha256 yang berbeda dari putaran.
+- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `round_id` | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds |
+| `step_id` | uuid | wajib | S1 | FK awcms_ssk_approval_steps |
+| `decided_by` | uuid | wajib | S2 | FK awcms_tenant_users |
+| `office_holder_id` | uuid | wajib | S1 | jabatan yang dipakai; bukti kapasitas |
+| `decision` | text | wajib | S1 | approve, return, reject |
+| `reason` | text | opsional | S1 | wajib untuk return dan reject |
+| `content_sha256` | text | wajib | S1 | isi yang dilihat pemutus |
+
+## awcms_ssk_number_sequences
+
+Pencacah nomor per unit, jenis, dan tahun.
+
+- **Kelas:** S1
+- **Retensi:** RET-LEDGER
+- **Aturan:** UNIQUE (tenant_id, unit_id, document_type, year). Baris dikunci FOR UPDATE saat penerbitan.
+- **Kebutuhan:** REQ-023
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
+| `document_type` | text | wajib | S1 | st atau spd |
+| `year` | smallint | wajib | S1 | tahun WIB saat terbit |
+| `last_value` | integer | wajib | S1 | hanya naik |
+| `pattern` | text | wajib | S1 | pola nomor; nilai resmi menunggu OD-03 |
+
+## awcms_ssk_document_numbers
+
+Buku nomor; setiap nomor yang pernah dipakai, termasuk yang batal.
+
+- **Kelas:** S1
+- **Retensi:** RET-LEDGER
+- **Aturan:** UNIQUE (sequence_id, value) dan UNIQUE (tenant_id, formatted). Tidak ada DELETE; hanya issued ke void.
+- **Kebutuhan:** REQ-023, REQ-024, REQ-028
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `sequence_id` | uuid | wajib | S1 | FK awcms_ssk_number_sequences |
+| `value` | integer | wajib | S1 | nomor urut |
+| `formatted` | text | wajib | S1 | nomor surat lengkap |
+| `status` | text | wajib | S1 | issued atau void |
+| `void_reason` | text | opsional | S1 | wajib bila void |
+
+## awcms_ssk_document_templates
+
+Versi templat naskah ST dan SPD.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, document_type, version). Baris terbit tidak dapat diubah. published_by berbeda dari created_by (CHECK).
+- **Kebutuhan:** REQ-025, REQ-029
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `document_type` | text | wajib | S1 | st atau spd |
+| `version` | integer | wajib | S1 | naik satu per terbit |
+| `status` | text | wajib | S1 | draft, published, retired |
+| `body` | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas |
+| `published_by` | uuid | opsional | S1 | FK awcms_tenant_users |
+
+## awcms_ssk_documents
+
+Naskah terbit; satu ST dan satu SPD per pelaksana.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (duty_order_id, document_type, member_id) untuk dokumen yang tidak dicabut. Kolom isi tidak dapat diubah (trigger).
+- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-033, REQ-035
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
+| `round_id` | uuid | wajib | S1 | putaran yang disetujui |
+| `document_type` | text | wajib | S1 | st atau spd |
+| `member_id` | uuid | opsional | S2 | wajib untuk spd |
+| `number_id` | uuid | wajib | S1 | FK awcms_ssk_document_numbers |
+| `template_id` | uuid | wajib | S1 | versi templat |
+| `content_snapshot` | jsonb | wajib | S2 | nilai akhir semua placeholder termasuk penanda tangan |
+| `content_sha256` | text | wajib | S1 | sidik jari |
+| `dated_on` | date | wajib | S1 | tanggal naskah |
+| `status` | text | wajib | S1 | issued, signed, revoked |
+| `revoke_reason` | text | opsional | S1 | wajib bila revoked |
+
+## awcms_ssk_document_files
+
+Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean.
+- **Kebutuhan:** REQ-027
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `document_id` | uuid | wajib | S1 | FK awcms_ssk_documents |
+| `storage_key` | text | wajib | S2 | kunci acak ke bucket privat; isi berkasnya memuat nama, NIP, dan tanda tangan |
+| `file_sha256` | text | wajib | S1 | sidik jari isi asli |
+| `byte_size` | integer | wajib | S1 | paling besar 10485760 |
+| `scan_status` | text | wajib | S1 | pending, clean, rejected |
+| `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru |

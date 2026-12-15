@@ -62,6 +62,9 @@ export function findMarkerLines(content) {
   return content.split("\n").filter((line) => MARKER_LINE_REGEX.test(line));
 }
 
+/** Document trees written in one language on purpose; see `isInScope`. */
+export const SINGLE_LANGUAGE_PREFIXES = ["docs/ssk/"];
+
 /**
  * Is this path a document mirrored by the policy?
  *
@@ -88,12 +91,16 @@ export function findMarkerLines(content) {
  *     own translation convention and its own gates. Not this repo's tree to
  *     govern; a `git subtree pull` that carries a stale mirror there is
  *     upstream's to fix, not a finding here.
+ *   - `SINGLE_LANGUAGE_PREFIXES` — product documents whose readers are all
+ *     Indonesian-speaking staff (ADR-SSK-0002). The inherited corpus keeps
+ *     the two-language rule; only these prefixes leave it.
  *
  * @param {string} path - repo-relative path
  * @returns {boolean}
  */
 export function isInScope(path) {
   if (!path.endsWith(".md")) return false;
+  if (SINGLE_LANGUAGE_PREFIXES.some((prefix) => path.startsWith(prefix))) return false;
   if (path.endsWith(".id.md")) return false;
   if (path === "CHANGELOG.md") return false;
   if (path.startsWith("apps/cms/")) return false;

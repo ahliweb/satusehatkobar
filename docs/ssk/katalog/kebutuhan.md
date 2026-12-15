@@ -1,0 +1,434 @@
+# Katalog kebutuhan
+
+> Dihasilkan dari `docs/ssk/spec/requirements.yaml` oleh `bun run ssk:spec`. Jangan disunting tangan.
+
+## Persona
+
+| ID | Persona | Tujuan |
+| --- | --- | --- |
+| PSN-01 | Pegawai pemohon dan pelaksana | Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya |
+| PSN-02 | Pejabat unit (Kepala Bidang, Kepala TU) | Memastikan kegiatan unit perlu dan tidak bentrok |
+| PSN-03 | Petugas keuangan | Memastikan biaya tersedia dan tidak ganda |
+| PSN-04 | Pejabat akhir (Kepala Dinas, Kepala Puskesmas) | Memutuskan cepat, termasuk dari ponsel |
+| PSN-05 | Operator surat | Menerbitkan naskah dengan nomor dan format yang benar |
+| PSN-06 | Admin organisasi | Menjaga unit, pejabat, alur, dan templat tetap mutakhir |
+| PSN-07 | Auditor | Menelusuri siapa memutuskan apa dan kapan tanpa bisa mengubahnya |
+
+## CAP-01 Perencanaan agenda
+
+### REQ-001 Membuat agenda
+
+Sistem HARUS menyimpan agenda kegiatan sebagai draf milik pembuatnya.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah agenda dibuat per minggu (jejak audit)
+
+- **TST-001-1:** Given pegawai unit A mengisi judul, waktu mulai, waktu selesai, dan unit penyelenggara, When ia menyimpan, Then agenda berstatus draf tampil di daftarnya.
+- **TST-001-2:** Given waktu selesai mendahului waktu mulai, When ia menyimpan, Then penyimpanan ditolak dan isian waktu selesai ditandai.
+
+### REQ-002 Konfirmasi agenda oleh atasan
+
+Sistem HARUS mensyaratkan konfirmasi pejabat unit sebelum sebuah agenda dapat menjadi dasar Surat Tugas.
+
+- **Persona:** PSN-02
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** lama dari diajukan sampai dikonfirmasi
+
+- **TST-002-1:** Given agenda diajukan pegawai unit A, When pejabat unit A mengonfirmasi, Then status menjadi dikonfirmasi dan tombol Buat ST tersedia.
+- **TST-002-2:** Given agenda dibuat oleh pejabat unit A sendiri, When ia mencoba mengonfirmasinya, Then sistem menolak dan menyebut pejabat lain yang berwenang.
+
+### REQ-003 Mencari agenda
+
+Sistem HARUS menampilkan agenda dalam cakupan unit pengguna sebagai daftar yang dapat dicari dan sebagai kalender bulanan.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase agenda yang ditemukan tanpa bantuan pada uji usabilitas
+
+- **TST-003-1:** Given 3 agenda unit A dan 2 agenda unit B pada bulan yang sama, When pegawai unit A membuka daftar, Then hanya 3 agenda tampil.
+- **TST-003-2:** Given kata kunci yang tidak cocok dengan agenda mana pun, When ia mencari, Then tampil keadaan tanpa hasil dengan tombol Hapus pencarian.
+
+### REQ-004 Membatalkan agenda
+
+Sistem HARUS menolak pembatalan agenda yang masih memiliki Surat Tugas aktif.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pembatalan yang ditolak karena ST aktif
+
+- **TST-004-1:** Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
+- **TST-004-2:** Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan nomor pelacakan ST tersebut.
+
+## CAP-02 Penugasan (ST dan SPD)
+
+### REQ-005 Membuat ST dari agenda
+
+Sistem HARUS menyalin judul, waktu, dan lokasi agenda ke draf ST sehingga perubahan agenda sesudahnya tidak mengubah ST.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase ST yang lahir dari agenda
+
+- **TST-005-1:** Given agenda dikonfirmasi berjudul Supervisi Imunisasi, When pegawai menekan Buat ST, Then draf ST berisi judul, waktu, dan lokasi yang sama.
+- **TST-005-2:** Given ST sudah dibuat dari agenda, When judul agenda diubah, Then judul ST tidak berubah.
+
+### REQ-006 Membuat ST tanpa agenda
+
+Sistem HARUS mewajibkan dasar penugasan pada ST yang dibuat tanpa agenda.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase ST tanpa agenda
+
+- **TST-006-1:** Given pegawai membuat ST tanpa agenda dan mengisi dasar penugasan, When ia menyimpan, Then draf ST tersimpan.
+- **TST-006-2:** Given dasar penugasan kosong, When ia mengajukan ST tanpa agenda, Then pengajuan ditolak dan isian dasar ditandai.
+
+### REQ-007 Pelaksana dari data pegawai
+
+Sistem HARUS mengambil nama, NIP, pangkat, dan jabatan pelaksana dari data pegawai pada saat ST diajukan.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah ST dikembalikan karena salah data pelaksana
+
+- **TST-007-1:** Given pegawai dipilih sebagai pelaksana, When ST diajukan, Then jabatan yang berlaku hari itu tersimpan dalam cuplikan ST.
+- **TST-007-2:** Given pelaksana naik jabatan setelah ST diajukan, When ST dicetak, Then jabatan pada cuplikan yang tampil.
+
+### REQ-008 Tujuan dan tanggal
+
+Sistem HARUS menerima satu atau lebih tujuan berurutan yang tanggalnya berada di dalam rentang ST.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah galat validasi tanggal per ST
+
+- **TST-008-1:** Given ST tanggal 12 sampai 14, When dua tujuan diisi pada tanggal 12 dan 13, Then keduanya tersimpan berurutan.
+- **TST-008-2:** Given ST tanggal 12 sampai 14, When tujuan diisi tanggal 15, Then penyimpanan ditolak dan baris tujuan ditandai.
+
+### REQ-009 Rincian biaya dihitung server
+
+Sistem HARUS menghitung jumlah setiap baris biaya dan totalnya di server dari volume dan harga satuan.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** selisih total antara ST dan SPJ (diukur mulai slice S2)
+
+- **TST-009-1:** Given baris 3 hari x Rp 100.000 dan 1 kali x Rp 250.000, When biaya disimpan, Then total yang dikembalikan adalah 550000.00.
+- **TST-009-2:** Given klien mengirim jumlah baris yang tidak sama dengan volume x harga satuan, When biaya disimpan, Then nilai klien diabaikan dan jumlah server yang tersimpan.
+
+### REQ-010 Mencegah penugasan bentrok
+
+Sistem HARUS menolak pengajuan ST berbiaya bila seorang pelaksana sudah tercantum pada ST berbiaya aktif lain di tanggal yang sama.
+
+- **Persona:** PSN-03
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah bentrok yang dicegah per bulan
+
+- **TST-010-1:** Given pegawai P tercantum pada ST berbiaya aktif tanggal 12 sampai 14, When ST berbiaya lain untuk P tanggal 14 diajukan, Then pengajuan ditolak dan ST yang bentrok disebut.
+- **TST-010-2:** Given salah satu dari dua ST tidak berbiaya, When ST kedua diajukan, Then pengajuan diterima dengan peringatan bentrok yang terlihat penyetuju.
+
+### REQ-011 Pengajuan mengunci isi
+
+Sistem HARUS mengunci isi ST dan menyimpan sidik jarinya (SHA-256) pada setiap pengajuan.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol keputusan yang merujuk sidik jari usang
+
+- **TST-011-1:** Given draf ST lengkap, When diajukan, Then status menjadi ditinjau dan isi tidak dapat diubah.
+- **TST-011-2:** Given penyetuju membuka tinjauan putaran 1, When ST sudah diajukan ulang sebagai putaran 2, Then keputusan atas putaran 1 ditolak sebagai usang.
+
+### REQ-012 Membatalkan ST
+
+Sistem HARUS menyimpan alasan setiap pembatalan ST.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pembatalan per alasan
+
+- **TST-012-1:** Given draf ST milik sendiri, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan ST tetap dapat dibaca.
+- **TST-012-2:** Given ST yang sudah diterbitkan, When pembuatnya mencoba membatalkan, Then sistem menolak dan mengarahkan ke pencabutan oleh pejabat.
+
+### REQ-013 Garis waktu ST
+
+Sistem HARUS menampilkan setiap perubahan status ST beserta waktu, pelaku, dan alasannya kepada pembuat dan pelaksana.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pertanyaan status lewat jalur lain (survei pilot)
+
+- **TST-013-1:** Given ST dikembalikan Sekretaris dengan alasan, When pelaksana membuka ST, Then nama jabatan, waktu, dan alasan tampil.
+- **TST-013-2:** Given pegawai yang bukan pembuat, pelaksana, atau penyetuju, When ia membuka tautan ST itu, Then sistem menjawab tidak ditemukan.
+
+## CAP-03 Persetujuan bertingkat
+
+### REQ-014 Alur persetujuan menurut kebijakan
+
+Sistem HARUS menyusun langkah persetujuan dari kebijakan yang berlaku untuk tingkat organisasi pembuat ST pada tanggal pengajuan.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah perubahan alur tanpa rilis kode
+
+- **TST-014-1:** Given kebijakan dinas versi 2 berlaku mulai 1 Februari, When ST dinas diajukan 31 Januari, Then langkah versi 1 yang dipakai sampai ST selesai.
+- **TST-014-2:** Given tingkat organisasi tanpa kebijakan terbit, When ST diajukan, Then pengajuan ditolak dengan pesan bahwa alur belum ditetapkan.
+
+### REQ-015 Langkah keuangan bersyarat
+
+Sistem HARUS menandai langkah keuangan sebagai dilewati bila ST tidak berbiaya.
+
+- **Persona:** PSN-03
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase ST tidak berbiaya yang melewati langkah keuangan
+
+- **TST-015-1:** Given ST tanpa baris biaya, When diajukan, Then langkah keuangan tercatat dilewati beserta alasannya dan tidak masuk antrean keuangan.
+- **TST-015-2:** Given ST tanpa baris biaya, When langkah sebelum pejabat akhir selesai, Then ST tetap menunggu persetujuan pejabat akhir.
+
+### REQ-016 Persetujuan akhir tidak dapat dilewati
+
+Sistem HARUS mewajibkan persetujuan pejabat akhir pada setiap ST.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol ST terbit tanpa keputusan pejabat akhir
+
+- **TST-016-1:** Given kebijakan yang langkah akhirnya diberi syarat, When admin menerbitkannya, Then penerbitan kebijakan ditolak.
+- **TST-016-2:** Given semua langkah sebelum pejabat akhir disetujui, When operator mencoba menerbitkan dokumen, Then sistem menolak karena ST belum disetujui.
+
+### REQ-017 Hanya pejabat yang sedang menjabat
+
+Sistem HARUS menerima keputusan hanya dari orang yang memegang jabatan langkah aktif pada saat keputusan dibuat.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah percobaan keputusan yang ditolak
+
+- **TST-017-1:** Given Plt Kepala Bidang berlaku 10 sampai 20 Maret, When ia memutuskan pada 15 Maret, Then keputusan tercatat dengan kapasitas Plt.
+- **TST-017-2:** Given masa Plt berakhir 20 Maret, When ia memutuskan pada 21 Maret, Then sistem menolak keputusan.
+
+### REQ-018 Pemisahan tugas
+
+Sistem HARUS menolak keputusan dari pembuat ST, dari pelaksana ST itu, dan dari orang yang sudah memutuskan langkah lain pada putaran yang sama.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol pelanggaran pada pemeriksaan jejak audit
+
+- **TST-018-1:** Given Kepala Bidang tercantum sebagai pelaksana, When langkah Kepala Bidang aktif, Then ia tidak dapat memutuskan dan sistem meminta pejabat pengganti.
+- **TST-018-2:** Given satu orang memegang dua jabatan dalam alur, When ia sudah memutuskan langkah 1, Then langkah kedua menolak keputusannya.
+
+### REQ-019 Setujui, kembalikan, atau tolak
+
+Sistem HARUS mewajibkan alasan pada setiap keputusan mengembalikan atau menolak.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** sebaran alasan pengembalian
+
+- **TST-019-1:** Given penyetuju memilih Kembalikan tanpa alasan, When ia mengirim, Then keputusan ditolak dan isian alasan ditandai.
+- **TST-019-2:** Given penyetuju memilih Tolak dengan alasan, When ia mengirim, Then ST berakhir sebagai ditolak dan pembuatnya diberi tahu.
+
+### REQ-020 Putaran baru setelah dikembalikan
+
+Sistem HARUS memulai putaran persetujuan baru dari langkah pertama ketika ST yang dikembalikan diajukan ulang.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** rata-rata putaran per ST
+
+- **TST-020-1:** Given ST dikembalikan di langkah 3, When diajukan ulang, Then putaran 2 dimulai dari langkah 1 dan keputusan putaran 1 tetap terbaca.
+- **TST-020-2:** Given putaran 2 berjalan, When penyetuju membuka tinjauan, Then bagian yang berubah sejak putaran 1 ditandai.
+
+### REQ-021 Antrean persetujuan
+
+Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, terurut dari yang paling lama menunggu.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** median lama tunggu per langkah
+
+- **TST-021-1:** Given 4 ST menunggu Sekretaris dan 2 menunggu keuangan, When Sekretaris membuka antrean, Then 4 ST tampil dengan yang terlama di atas.
+- **TST-021-2:** Given antrean kosong, When dibuka, Then tampil keterangan bahwa tidak ada ST yang menunggu.
+
+### REQ-022 Pemberitahuan dalam aplikasi
+
+When sebuah langkah persetujuan menjadi aktif, sistem HARUS membuat pemberitahuan dalam aplikasi bagi pemegang jabatannya tanpa memuat data pribadi pelaksana.
+
+- **Persona:** PSN-04
+- **Prioritas:** Should
+- **Ukuran keberhasilan:** lama dari langkah aktif sampai dibuka
+
+- **TST-022-1:** Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu pemberitahuan berisi nomor pelacakan dan tautan tampil.
+- **TST-022-2:** Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak menerima pemberitahuan.
+
+## CAP-04 Dokumen resmi dan penomoran
+
+### REQ-023 Nomor surat saat terbit
+
+Sistem HARUS memberi nomor surat unik per unit, jenis dokumen, dan tahun pada saat dokumen diterbitkan.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol nomor ganda
+
+- **TST-023-1:** Given dua operator menerbitkan dua ST unit yang sama secara bersamaan, When keduanya selesai, Then keduanya mendapat nomor urut berbeda.
+- **TST-023-2:** Given ST yang belum disetujui, When operator mencoba menerbitkan, Then tidak ada nomor yang terpakai.
+
+### REQ-024 Nomor tidak dipakai ulang
+
+Sistem HARUS mempertahankan nomor dokumen yang dicabut dalam buku nomor dengan status batal.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** kesesuaian buku nomor dengan dokumen (pemeriksaan bulanan)
+
+- **TST-024-1:** Given ST nomor 014 dicabut, When ST berikutnya terbit, Then ia bernomor 015.
+- **TST-024-2:** Given buku nomor tahun berjalan, When auditor membukanya, Then nomor 014 tampil sebagai batal beserta alasannya.
+
+### REQ-025 Dokumen tidak berubah setelah terbit
+
+Sistem HARUS menyimpan isi dokumen terbit beserta versi templatnya sebagai cuplikan yang tidak dapat diubah.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol selisih sidik jari pada pemeriksaan berkala
+
+- **TST-025-1:** Given ST terbit dengan templat versi 3, When templat versi 4 diterbitkan, Then ST itu tetap tercetak dengan versi 3.
+- **TST-025-2:** Given dokumen sudah terbit, When peran aplikasi mencoba mengubah isinya di database, Then database menolak.
+
+### REQ-026 Mencetak ST dan SPD
+
+Sistem HARUS menyediakan tampilan cetak ST, dan SPD per pelaksana bila ST berbiaya, dari cuplikan dokumen terbit.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah cetak ulang per dokumen
+
+- **TST-026-1:** Given ST berbiaya dengan 3 pelaksana, When operator menerbitkan, Then tersedia 1 ST dan 3 SPD.
+- **TST-026-2:** Given ST tidak berbiaya, When operator menerbitkan, Then hanya ST yang tersedia.
+
+### REQ-027 Mengunggah dokumen bertanda tangan
+
+Sistem HARUS menyimpan pindaian dokumen bertanda tangan sebagai berkas privat beserta sidik jari SHA-256.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase dokumen terbit yang sudah diunggah
+
+- **TST-027-1:** Given dokumen terbit, When operator mengunggah PDF 2 MB, Then status menjadi ditandatangani dan sidik jarinya tampil.
+- **TST-027-2:** Given berkas bukan PDF walaupun namanya berakhiran pdf, When diunggah, Then sistem menolak dan tidak menyimpan berkas.
+
+### REQ-028 Mencabut dokumen terbit
+
+Sistem HARUS mengizinkan pencabutan dokumen terbit hanya oleh pejabat akhir dengan alasan.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pencabutan per alasan
+
+- **TST-028-1:** Given ST terbit salah tanggal, When pejabat akhir mencabut dengan alasan, Then ST berstatus dicabut dan cetakannya bertanda DICABUT.
+- **TST-028-2:** Given operator surat tanpa jabatan akhir, When ia mencoba mencabut, Then sistem menolak.
+
+### REQ-029 Mengelola templat naskah
+
+Sistem HARUS menerbitkan perubahan templat naskah sebagai versi baru yang disetujui orang selain penyusunnya.
+
+- **Persona:** PSN-06
+- **Prioritas:** Should
+- **Ukuran keberhasilan:** jumlah versi templat per tahun
+
+- **TST-029-1:** Given draf templat disusun admin A, When admin B menerbitkannya, Then versi baru berlaku untuk dokumen berikutnya.
+- **TST-029-2:** Given draf templat disusun admin A, When admin A mencoba menerbitkannya, Then sistem menolak.
+
+## CAP-05 Data induk organisasi dan pejabat
+
+### REQ-030 Unit organisasi
+
+Sistem HARUS menyimpan setiap unit dengan tingkat organisasi, unit induk, dan kode surat yang unik.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** kelengkapan unit terhadap struktur organisasi resmi
+
+- **TST-030-1:** Given puskesmas baru didaftarkan dengan kode surat PKM-X, When disimpan, Then ia dapat dipilih sebagai unit pembuat ST.
+- **TST-030-2:** Given kode surat PKM-X sudah dipakai, When unit lain memakai kode yang sama, Then penyimpanan ditolak.
+
+### REQ-031 Register pejabat bertanggal
+
+Sistem HARUS menyimpan pemegang jabatan dengan kapasitas (definitif, Plt, atau Plh), nomor keputusan, dan masa berlaku.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah langkah persetujuan tanpa pejabat
+
+- **TST-031-1:** Given Kepala Bidang cuti, When admin menetapkan Plh tanggal 3 sampai 7, Then Plh menerima antrean selama tanggal itu.
+- **TST-031-2:** Given jabatan sudah punya pemegang definitif yang berlaku, When admin menambah pemegang definitif kedua pada tanggal yang sama, Then sistem menolak.
+
+### REQ-032 Kebijakan alur berversi
+
+Sistem HARUS menerbitkan perubahan alur persetujuan sebagai versi baru yang tidak memengaruhi ST yang sedang berjalan.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah versi kebijakan
+
+- **TST-032-1:** Given ST sedang di langkah 2 versi 1, When versi 2 diterbitkan, Then ST itu tetap memakai versi 1.
+- **TST-032-2:** Given versi 1 sudah terbit, When admin mencoba mengubah langkahnya, Then sistem menolak dan menawarkan versi baru.
+
+## CAP-06 Akses, audit, dan privasi
+
+### REQ-033 Akses bercakupan unit
+
+Sistem HARUS menolak setiap baca dan tulis di luar cakupan pengguna, baik di API maupun di database.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** hasil uji akses silang unit dan tenant
+
+- **TST-033-1:** Given pegawai Puskesmas A, When ia meminta ST Puskesmas B lewat ID-nya, Then jawabannya tidak ditemukan dan percobaan tercatat.
+- **TST-033-2:** Given koneksi database tanpa konteks pengguna, When tabel SSK dibaca, Then hasilnya nol baris.
+
+### REQ-034 Biaya hanya bagi yang berkepentingan
+
+Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor.
+
+- **Persona:** PSN-03
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah akses biaya yang ditolak
+
+- **TST-034-1:** Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
+- **TST-034-2:** Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
+
+### REQ-035 NIP tersamar
+
+Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya menampilkannya penuh pada cetakan dokumen dan layar penerbitan.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol NIP penuh pada respons daftar (uji otomatis)
+
+- **TST-035-1:** Given daftar pelaksana, When ditampilkan, Then NIP tampil dengan hanya 4 digit terakhir.
+- **TST-035-2:** Given cetakan ST terbit, When dibuka operator surat, Then NIP tampil penuh dan pembukaannya tercatat.
+
+### REQ-036 Jejak audit
+
+Sistem HARUS mencatat pelaku, waktu, objek, dan hasil setiap tulis dan setiap penolakan akses tanpa menyalin data pribadi ke dalam catatan.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** cakupan rute yang tercatat (uji otomatis)
+
+- **TST-036-1:** Given sebuah keputusan persetujuan, When auditor mencari nomor pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
+- **TST-036-2:** Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
+
+### REQ-037 Dapat dipakai di ponsel
+
+Sistem HARUS dapat dipakai untuk meninjau dan memutuskan ST pada lebar layar 360 piksel tanpa gulir mendatar.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** keberhasilan tugas pada uji usabilitas di ponsel
+
+- **TST-037-1:** Given layar 360 piksel, When penyetuju membuka tinjauan, Then ringkasan, alasan, dan tombol keputusan terjangkau tanpa gulir mendatar.
+- **TST-037-2:** Given pengguna hanya memakai papan ketik, When ia memutuskan ST, Then setiap kontrol terjangkau dan fokusnya terlihat.

@@ -1,0 +1,33 @@
+# Status produk
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Keadaan per 15 Desember 2026.`
+
+Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
+
+| Bagian | Keadaan | Bukti |
+| --- | --- | --- |
+| Fondasi AWCMS (admin, tenant, identitas, audit) | Ada dan berjalan di lokal | 437 migrasi terpasang di PostgreSQL 18.7 kosong |
+| Situs publik profil `landing` | Ada, isi netral | `bun run check` tanpa galat |
+| Spesifikasi slice S1 | Draf lengkap | `bun run ssk:spec:check` |
+| Kontrak API dan mock | Draf | `bun run ssk:mock` |
+| Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
+| Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |
+| Gerbang 9 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
+| Modul `ssk` (tabel, API, layar) | **Belum ada** | menunggu Gerbang 9 |
+| Staging dan produksi | **Belum ada** | menunggu slice S1 |
+
+## Yang tidak boleh diasumsikan
+
+- Tabel `awcms_ssk_*`, izin `ssk.*`, dan rute `/api/v1/ssk` hanya ada di dokumen.
+- Modul lain dari template (commerce, booking, news, dan seterusnya) ikut terbawa, tetapi bukan bagian SSK. Penonaktifannya per tenant ada di [backlog.md](backlog.md).
+- Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal.

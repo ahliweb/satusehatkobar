@@ -1,0 +1,25 @@
+# Keputusan arsitektur produk
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Tujuh ADR produk; hanya 0001 yang sudah diterima.`
+
+ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan template di [docs/adr](../../adr/README.md). Status Diusulkan berubah menjadi Diterima hanya oleh pemilik, paling lambat di Gerbang 9.
+
+| Nomor | Judul | Status |
+| --- | --- | --- |
+| [0001](0001-bangun-ulang-dari-awcms-one.md) | Bangun ulang dari template awcms-one | Diterima |
+| [0002](0002-satu-modul-dan-pita-migrasi.md) | Satu modul `ssk`, pita migrasi, dan bahasa dokumen | Diusulkan |
+| [0003](0003-ssk-memiliki-alur-persetujuan.md) | SSK memiliki alur persetujuannya | Diusulkan |
+| [0004](0004-pegawai-dan-unit-dari-modul-awcms.md) | Pegawai dan unit dari modul AWCMS | Diusulkan |
+| [0005](0005-dokumen-cuplikan-dan-cetak.md) | Dokumen sebagai cuplikan, cetak, dan pindaian | Diusulkan |
+| [0006](0006-nomor-saat-terbit.md) | Nomor diberikan saat terbit | Diusulkan |
+| [0007](0007-leg-template-dimatikan.md) | Leg CI template dimatikan | Diusulkan |
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal.

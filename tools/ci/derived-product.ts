@@ -21,4 +21,5 @@
  */
 import type { LegGroup } from "./legs.ts";
 
-export const DISABLED_LEG_GROUPS: readonly LegGroup[] = [];
+// Satu Sehat Kobar is an initialised product, not a template: ADR-SSK-0007.
+export const DISABLED_LEG_GROUPS: readonly LegGroup[] = ["template"];

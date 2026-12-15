@@ -1,0 +1,59 @@
+# Sumber tunggal izin, peran, dan cakupan Satu Sehat Kobar (langkah 6).
+# Kosakata aksi mengikuti AccessAction awcms; tidak ada aksi baru yang ditambahkan ke kode hulu.
+# Sel matriks: cakupan terluas yang boleh dicapai peran itu. Peran yang tidak disebut = ditolak.
+
+scopes:
+  - { id: milik, name: Milik sendiri, rule: "pembuat atau pelaksana catatan itu" }
+  - { id: unit, name: Unit, rule: "unit penugasan pengguna dan unit di bawahnya" }
+  - { id: langkah, name: Langkah aktif, rule: "pengguna memegang jabatan langkah yang sedang aktif atau pernah memutuskannya" }
+  - { id: lembaga, name: Lembaga, rule: "seluruh unit dalam lembaga pengguna: dinas, atau satu UPTD/puskesmas" }
+  - { id: semua, name: Semua unit, rule: "seluruh unit dalam tenant" }
+
+roles:
+  - { id: pegawai, name: Pegawai, note: "Peran dasar setiap akun pegawai." }
+  - { id: pejabat, name: Pejabat, note: "Memberi hak membuka antrean. Hak memutuskan tetap dari register pejabat, bukan dari peran ini." }
+  - { id: keuangan, name: Keuangan, note: "Melihat biaya dalam lembaganya. Memutuskan langkah keuangan memerlukan jabatan verifikator dan peran pejabat." }
+  - { id: operator_surat, name: Operator surat, note: "Menerbitkan dan mengunggah dokumen. Tidak melihat angka biaya di layar ST." }
+  - { id: admin_lembaga, name: Admin lembaga, note: "Unit, pejabat, alur, dan templat lembaganya. Tidak memutuskan ST." }
+  - { id: auditor, name: Auditor, note: "Hanya baca, wajib bertanggal akhir." }
+
+permissions:
+  - { key: ssk.agendas.read, purpose: Membaca agenda, grants: { pegawai: unit, pejabat: unit, keuangan: unit, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.agendas.create, purpose: Membuat agenda, grants: { pegawai: unit } }
+  - { key: ssk.agendas.update, purpose: Mengubah draf agenda, grants: { pegawai: milik } }
+  - { key: ssk.agendas.approve, purpose: Mengonfirmasi atau mengembalikan agenda, grants: { pejabat: unit } }
+  - { key: ssk.agendas.cancel, purpose: Membatalkan agenda, grants: { pegawai: milik, pejabat: unit } }
+  - { key: ssk.duty_orders.read, purpose: Membaca ST dan garis waktunya, grants: { pegawai: milik, pejabat: langkah, keuangan: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.duty_orders.create, purpose: Membuat draf ST, grants: { pegawai: unit } }
+  - { key: ssk.duty_orders.update, purpose: Mengubah draf ST, grants: { pegawai: milik } }
+  - { key: ssk.duty_orders.cancel, purpose: Membatalkan ST yang belum terbit, grants: { pegawai: milik } }
+  - { key: ssk.duty_costs.read, purpose: Membaca rincian biaya, grants: { pegawai: milik, pejabat: langkah, keuangan: lembaga, auditor: semua } }
+  - { key: ssk.duty_costs.update, purpose: Mengubah rincian biaya pada draf, grants: { pegawai: milik } }
+  - { key: ssk.duty_submissions.create, purpose: Mengajukan dan mengajukan ulang ST, grants: { pegawai: milik } }
+  - { key: ssk.duty_decisions.approve, purpose: Menyetujui atau mengembalikan, grants: { pejabat: langkah }, step_up: false }
+  - { key: ssk.duty_decisions.reject, purpose: Menolak ST, grants: { pejabat: langkah } }
+  - { key: ssk.documents.read, purpose: "Membaca, mencetak, dan mengunduh dokumen", grants: { pegawai: milik, pejabat: langkah, operator_surat: lembaga, auditor: semua } }
+  - { key: ssk.documents.publish, purpose: Menerbitkan dokumen dan memakai nomor, grants: { operator_surat: lembaga } }
+  - { key: ssk.documents.update, purpose: Mengunggah pindaian bertanda tangan, grants: { operator_surat: lembaga } }
+  - { key: ssk.documents.revoke, purpose: Mencabut dokumen terbit, grants: { pejabat: langkah }, step_up: true }
+  - { key: ssk.units.read, purpose: Membaca unit dan mencari pegawai, grants: { pegawai: lembaga, pejabat: lembaga, keuangan: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.units.manage, purpose: Mengelola unit dan jabatan pegawai, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.office_holders.read, purpose: Membaca register pejabat, grants: { pejabat: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.office_holders.assign, purpose: Menetapkan pejabat, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.office_holders.revoke, purpose: Mengakhiri masa jabatan, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.approval_policies.read, purpose: Membaca alur persetujuan, grants: { pegawai: lembaga, pejabat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.approval_policies.configure, purpose: Menyusun draf alur, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.approval_policies.publish, purpose: Menerbitkan versi alur, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.document_templates.read, purpose: Membaca templat naskah, grants: { operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.document_templates.configure, purpose: Menyusun draf templat, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.document_templates.publish, purpose: Menerbitkan versi templat, grants: { admin_lembaga: lembaga }, step_up: true }
+
+# Pasangan izin yang tidak boleh dipakai satu orang pada satu catatan. Ditegakkan di database.
+separation:
+  - { id: SOD-01, a: ssk.duty_submissions.create, b: ssk.duty_decisions.approve, rule: "Pembuat ST tidak memutuskan ST itu." }
+  - { id: SOD-02, a: ssk.duty_orders.read, b: ssk.duty_decisions.approve, rule: "Pelaksana ST tidak memutuskan ST itu." }
+  - { id: SOD-03, a: ssk.duty_decisions.approve, b: ssk.duty_decisions.approve, rule: "Satu orang paling banyak satu keputusan per putaran." }
+  - { id: SOD-04, a: ssk.duty_decisions.approve, b: ssk.documents.publish, rule: "Pemberi keputusan tidak menerbitkan dokumen ST itu." }
+  - { id: SOD-05, a: ssk.approval_policies.configure, b: ssk.approval_policies.publish, rule: "Penyusun draf alur tidak menerbitkannya." }
+  - { id: SOD-06, a: ssk.document_templates.configure, b: ssk.document_templates.publish, rule: "Penyusun draf templat tidak menerbitkannya." }
+  - { id: SOD-07, a: ssk.agendas.create, b: ssk.agendas.approve, rule: "Pembuat agenda tidak mengonfirmasinya." }

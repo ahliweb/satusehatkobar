@@ -1,0 +1,319 @@
+# Kontrak peristiwa Satu Sehat Kobar, slice S1 (langkah 8). Sumber; disunting tangan.
+asyncapi: 3.0.0
+info:
+  title: Satu Sehat Kobar Domain Events (slice S1)
+  version: 0.1.0-draft.1
+  description: "DRAF langkah 8. Amplop, outbox, urutan, dan pengulangan mengikuti modul domain_event_runtime awcms.\nPayload hanya berisi ID dan kode: tidak ada nama, NIP, alasan, atau biaya. Alasan berada di buku keputusan."
+defaultContentType: application/json
+channels:
+  awcms.ssk.agenda.confirmed:
+    address: awcms.ssk.agenda.confirmed
+    messages:
+      AgendaConfirmed:
+        $ref: "#/components/messages/AgendaConfirmed"
+    description: Agenda dikonfirmasi pejabat unit.
+    x-producer: sskAgendaConfirm
+    x-consumer: belum ada; tercatat untuk dasbor slice S4
+  awcms.ssk.duty-order.submitted:
+    address: awcms.ssk.duty-order.submitted
+    messages:
+      DutyOrderSubmitted:
+        $ref: "#/components/messages/DutyOrderSubmitted"
+    description: ST diajukan sebagai putaran baru.
+    x-producer: sskDutyOrderSubmit
+    x-consumer: notifikasi dalam aplikasi untuk pemegang jabatan langkah pertama
+  awcms.ssk.duty-order.step-opened:
+    address: awcms.ssk.duty-order.step-opened
+    messages:
+      DutyOrderStepOpened:
+        $ref: "#/components/messages/DutyOrderStepOpened"
+    description: Langkah persetujuan berikutnya aktif.
+    x-producer: sskApprovalDecide
+    x-consumer: notifikasi dalam aplikasi untuk pemegang jabatan langkah itu
+  awcms.ssk.duty-order.returned:
+    address: awcms.ssk.duty-order.returned
+    messages:
+      DutyOrderReturned:
+        $ref: "#/components/messages/DutyOrderReturned"
+    description: ST dikembalikan untuk diperbaiki.
+    x-producer: sskApprovalDecide
+    x-consumer: notifikasi dalam aplikasi untuk pembuat
+  awcms.ssk.duty-order.rejected:
+    address: awcms.ssk.duty-order.rejected
+    messages:
+      DutyOrderRejected:
+        $ref: "#/components/messages/DutyOrderRejected"
+    description: ST ditolak; status akhir.
+    x-producer: sskApprovalDecide
+    x-consumer: notifikasi dalam aplikasi untuk pembuat
+  awcms.ssk.duty-order.approved:
+    address: awcms.ssk.duty-order.approved
+    messages:
+      DutyOrderApproved:
+        $ref: "#/components/messages/DutyOrderApproved"
+    description: ST disetujui pejabat akhir.
+    x-producer: sskApprovalDecide
+    x-consumer: notifikasi dalam aplikasi untuk operator surat lembaga
+  awcms.ssk.document.issued:
+    address: awcms.ssk.document.issued
+    messages:
+      DocumentIssued:
+        $ref: "#/components/messages/DocumentIssued"
+    description: Dokumen terbit dan bernomor.
+    x-producer: sskDocumentIssue
+    x-consumer: notifikasi dalam aplikasi untuk pembuat dan pelaksana
+  awcms.ssk.document.signed:
+    address: awcms.ssk.document.signed
+    messages:
+      DocumentSigned:
+        $ref: "#/components/messages/DocumentSigned"
+    description: Pindaian bertanda tangan lolos pemindaian.
+    x-producer: sskSignedFileUpload
+    x-consumer: notifikasi dalam aplikasi untuk pelaksana
+  awcms.ssk.document.revoked:
+    address: awcms.ssk.document.revoked
+    messages:
+      DocumentRevoked:
+        $ref: "#/components/messages/DocumentRevoked"
+    description: Dokumen dicabut; nomornya batal.
+    x-producer: sskDocumentRevoke
+    x-consumer: notifikasi dalam aplikasi untuk pembuat dan pelaksana
+operations:
+  publishAgendaConfirmed:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.agenda.confirmed"
+  publishDutyOrderSubmitted:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.submitted"
+  publishDutyOrderStepOpened:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.step-opened"
+  publishDutyOrderReturned:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.returned"
+  publishDutyOrderRejected:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.rejected"
+  publishDutyOrderApproved:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.approved"
+  publishDocumentIssued:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.issued"
+  publishDocumentSigned:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.signed"
+  publishDocumentRevoked:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.revoked"
+components:
+  messages:
+    AgendaConfirmed:
+      name: AgendaConfirmed
+      payload:
+        $ref: "#/components/schemas/AgendaConfirmed"
+      x-schema-version: 1
+    DutyOrderSubmitted:
+      name: DutyOrderSubmitted
+      payload:
+        $ref: "#/components/schemas/DutyOrderSubmitted"
+      x-schema-version: 1
+    DutyOrderStepOpened:
+      name: DutyOrderStepOpened
+      payload:
+        $ref: "#/components/schemas/DutyOrderStepOpened"
+      x-schema-version: 1
+    DutyOrderReturned:
+      name: DutyOrderReturned
+      payload:
+        $ref: "#/components/schemas/DutyOrderReturned"
+      x-schema-version: 1
+    DutyOrderRejected:
+      name: DutyOrderRejected
+      payload:
+        $ref: "#/components/schemas/DutyOrderRejected"
+      x-schema-version: 1
+    DutyOrderApproved:
+      name: DutyOrderApproved
+      payload:
+        $ref: "#/components/schemas/DutyOrderApproved"
+      x-schema-version: 1
+    DocumentIssued:
+      name: DocumentIssued
+      payload:
+        $ref: "#/components/schemas/DocumentIssued"
+      x-schema-version: 1
+    DocumentSigned:
+      name: DocumentSigned
+      payload:
+        $ref: "#/components/schemas/DocumentSigned"
+      x-schema-version: 1
+    DocumentRevoked:
+      name: DocumentRevoked
+      payload:
+        $ref: "#/components/schemas/DocumentRevoked"
+      x-schema-version: 1
+  schemas:
+    AgendaConfirmed:
+      type: object
+      additionalProperties: false
+      required:
+        - agendaId
+        - unitId
+      properties:
+        agendaId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+    DutyOrderSubmitted:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          &round
+          type: integer
+          minimum: 1
+    DutyOrderStepOpened:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+        - stepNo
+        - roleKey
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+        stepNo:
+          &stepNo
+          type: integer
+          minimum: 1
+        roleKey:
+          type: string
+    DutyOrderReturned:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+        - stepNo
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+        stepNo:
+          *stepNo
+    DutyOrderRejected:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+        - stepNo
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+        stepNo:
+          *stepNo
+    DutyOrderApproved:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+    DocumentIssued:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+        - documentType
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        documentType:
+          type: string
+          enum:
+            - st
+            - spd
+    DocumentSigned:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+    DocumentRevoked:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid

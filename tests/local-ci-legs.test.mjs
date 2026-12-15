@@ -1,6 +1,6 @@
 /**
  * The local-ci leg table (`tools/ci/legs.ts`) — the single source of truth
- * issue #225's twelve `local-ci/*` status contexts come from. No network,
+ * this product's eight `local-ci/*` status contexts come from. No network,
  * no docker, no subprocess: purely the exported table's own shape.
  */
 import { describe, test } from "bun:test";
@@ -13,10 +13,6 @@ const EXPECTED_CONTEXTS = [
   "local-ci/check-berita",
   "local-ci/check-landing",
   "local-ci/check-cms",
-  "local-ci/template-toko",
-  "local-ci/template-berita",
-  "local-ci/template-landing",
-  "local-ci/template-root",
   "local-ci/e2e-toko",
   "local-ci/e2e-berita",
   "local-ci/e2e-landing",
@@ -24,7 +20,7 @@ const EXPECTED_CONTEXTS = [
 ];
 
 describe("tools/ci/legs.ts", () => {
-  test("names exactly the twelve local-ci/* contexts, in order", () => {
+  test("names exactly the eight local-ci/* contexts, in order", () => {
     assert.deepEqual(LEG_CONTEXTS, EXPECTED_CONTEXTS);
   });
 
@@ -45,21 +41,21 @@ describe("tools/ci/legs.ts", () => {
 
   test("legsInGroup partitions the table correctly", () => {
     assert.equal(legsInGroup("check").length, 4);
-    assert.equal(legsInGroup("template").length, 4);
+    assert.equal(legsInGroup("template").length, 0);
     assert.equal(legsInGroup("e2e").length, 3);
     assert.equal(legsInGroup("security").length, 1);
   });
 
-  test("check-toko and template-root are the only 'primary' legs", () => {
+  test("check-toko is the only 'primary' leg", () => {
     const primary = LEGS.filter((leg) => leg.primary).map((leg) => leg.context);
-    assert.deepEqual(primary, ["local-ci/check-toko", "local-ci/template-root"]);
+    assert.deepEqual(primary, ["local-ci/check-toko"]);
   });
 });
 
 describe("tools/ci/derived-product.ts (issue #531)", () => {
-  test("the template ships an empty disabled-groups list, so LEGS is the inherited table", () => {
-    assert.deepEqual([...DISABLED_LEG_GROUPS], []);
-    assert.deepEqual(LEGS, TEMPLATE_LEGS);
+  test("this product disables only the template group (ADR-SSK-0007)", () => {
+    assert.deepEqual([...DISABLED_LEG_GROUPS], ["template"]);
+    assert.deepEqual(LEGS, filterDisabledGroups(TEMPLATE_LEGS, ["template"]));
   });
 
   test("a derived product that disables a group posts exactly the remaining contexts", () => {

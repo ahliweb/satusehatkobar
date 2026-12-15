@@ -1,0 +1,107 @@
+# Rancangan pengalaman pengguna
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Langkah 4: alur, layar, dan rencana uji usabilitas. Uji belum dilakukan.`
+
+Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
+
+## 1. Alur utama
+
+```mermaid
+flowchart LR
+    A[Agenda dikonfirmasi] --> B[Buat ST]
+    B --> C[Pelaksana dan tujuan]
+    C --> D[Biaya, bila ada]
+    D --> E[Periksa dan ajukan]
+    E --> F[Antrean pejabat]
+    F -->|kembalikan| B
+    F -->|setujui semua| G[Terbit dan bernomor]
+    G --> H[Cetak, tanda tangan, unggah]
+```
+
+Diagram menunjukkan jalur utama dan satu-satunya jalan kembali, yaitu pengembalian oleh pejabat.
+
+## 2. Layar
+
+| ID | Layar | Pertanyaan yang dijawab | Tindakan utama |
+| --- | --- | --- | --- |
+| UI-01 | Beranda | Apa yang menunggu saya? | Buka yang paling lama menunggu |
+| UI-02 | Daftar dan kalender agenda | Kegiatan apa di unit saya? | Buat agenda |
+| UI-03 | Detail agenda | Sudah boleh dibuatkan ST? | Buat ST |
+| UI-04 | Daftar Surat Tugas | Di mana ST saya? | Buat ST |
+| UI-05 | Wizard Surat Tugas | Apa yang masih kurang? | Ajukan |
+| UI-06 | Detail dan garis waktu | Siapa memegangnya sekarang? | Menurut status |
+| UI-07 | Antrean dan tinjauan | Layak disetujui? | Setujui |
+| UI-08 | Penerbitan dokumen | Nomor dan berkas apa yang keluar? | Terbitkan |
+| UI-09 | Pratinjau cetak | Suratnya benar? | Cetak |
+| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? | Tetapkan pejabat |
+| UI-11 | Alur persetujuan | Langkah apa yang berlaku? | Susun versi baru |
+| UI-12 | Templat naskah | Bentuk surat yang berlaku? | Susun versi baru |
+
+## 3. Aturan layar
+
+1. Satu tindakan utama per layar.
+2. Status selalu berupa teks dan ikon, tidak hanya warna.
+3. Setiap daftar punya empat keadaan: memuat, kosong, tanpa hasil, gagal.
+4. Tindakan yang tidak boleh dilakukan menjelaskan alasannya, misalnya "Anda pelaksana ST ini".
+5. Mengembalikan, menolak, membatalkan, dan mencabut selalu meminta alasan.
+6. Ringkasan galat berada di atas formulir dan menautkan ke isiannya.
+7. Daftar berubah menjadi kartu pada layar sempit, bukan tabel yang digulir.
+8. Waktu ditampilkan dalam WIB dengan bulan ditulis kata.
+
+Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
+
+## 4. Pemeriksaan aksesibilitas prototipe
+
+Sasaran WCAG 2.2 AA. Yang sudah diperiksa: kontras kedua tema, fokus terlihat, urutan papan ketik, label isian, ukuran sasaran 24 piksel, dan lebar 360 piksel. Yang **belum** diperiksa: pembaca layar dengan pengguna nyata.
+
+## 5. Rencana uji usabilitas (UXT)
+
+| Isian | Nilai |
+| --- | --- |
+| Peserta | 5 sampai 8 orang: 2 atau 3 pemohon, 1 atau 2 pejabat, 1 keuangan, 1 atau 2 operator |
+| Tempat | Satu kantor dinas dan satu puskesmas |
+| Perangkat | Laptop kantor dan ponsel peserta |
+| Lama | 45 menit per orang |
+| Moderator | (ditetapkan pemilik; belum ditetapkan) |
+| Catatan | Tanpa nama; peserta ditulis P1, P2, dan seterusnya |
+
+### Tugas
+
+| ID | Tugas | Berhasil bila |
+| --- | --- | --- |
+| UXT-001 | Buat ST dari agenda untuk 2 orang selama 2 hari, dengan biaya | Terkirim tanpa bantuan |
+| UXT-002 | Cari tahu ST Anda sedang di meja siapa | Menyebut jabatannya |
+| UXT-003 | Sebagai pejabat, kembalikan ST yang tanggalnya salah, dari ponsel | Alasan terkirim |
+| UXT-004 | Perbaiki ST yang dikembalikan lalu ajukan ulang | Putaran 2 berjalan |
+| UXT-005 | Terbitkan ST yang sudah disetujui, cetak, dan unggah pindaiannya | Status ditandatangani |
+| UXT-006 | Pejabat cuti 3 hari; tetapkan penggantinya | Plh terdaftar dengan tanggal benar |
+
+### Pertanyaan sebelum tugas
+
+1. Ceritakan ST terakhir yang Anda buat atau setujui, dari awal sampai akhir.
+2. Bagian mana yang paling lama?
+3. Apa yang pernah salah, dan siapa yang menemukannya?
+
+### Aturan lolos
+
+- Setiap tugas berhasil tanpa bantuan oleh sedikitnya 4 dari 5 peserta yang perannya sesuai.
+- Temuan berat (tugas gagal atau hasil salah tanpa disadari) diperbaiki dan diuji ulang sebelum Gerbang 9.
+- Hasil dicatat apa adanya di tabel di bawah, termasuk yang gagal.
+
+### Hasil
+
+Belum ada. Tabel diisi setelah uji dengan pegawai.
+
+| Temuan | Tugas | Berat | Peserta | Tindak lanjut |
+| --- | --- | --- | --- | --- |
+| belum diuji | - | - | - | - |
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal.
