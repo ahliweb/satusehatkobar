@@ -35,6 +35,9 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-027 | UI-08 | THR-011, THR-012 | ALG-002 | TST-027-1, TST-027-2 | `sskSignedFileUpload`, `sskSignedFileDownload` |
 | REQ-028 | UI-08 | THR-008 | ALG-002, ALG-004 | TST-028-1, TST-028-2 | `sskDocumentRevoke` |
 | REQ-029 | UI-12 | THR-013 | tidak ada | TST-029-1, TST-029-2 | `sskTemplateList`, `sskTemplateCreate`, `sskTemplatePublish` |
+| REQ-049 | UI-09, UI-12 | tidak ada | ALG-009 | TST-049-1, TST-049-2 | `sskDocumentPrint`, `sskTemplateList` |
+| REQ-050 | UI-08, UI-10 | THR-003 | ALG-004, ALG-009 | TST-050-1, TST-050-2 | `sskDocumentIssue`, `sskOfficeHolderList` |
+| REQ-051 | UI-05 | tidak ada | ALG-009 | TST-051-1, TST-051-2 | `sskDutyCostsReplace` |
 | REQ-030 | UI-10 | tidak ada | tidak ada | TST-030-1, TST-030-2 | `sskUnitList`, `sskUnitCreate`, `sskUnitUpdate` |
 | REQ-031 | UI-10 | THR-003 | ALG-003 | TST-031-1, TST-031-2 | `sskOfficeHolderList`, `sskOfficeHolderAssign`, `sskOfficeHolderRevoke` |
 | REQ-032 | UI-11 | THR-007 | ALG-003 | TST-032-1, TST-032-2 | `sskApprovalPolicyList`, `sskApprovalPolicyCreate`, `sskApprovalPolicyPublish` |
@@ -63,14 +66,14 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-003 |
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
-| UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-040, REQ-035 |
+| UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035 |
 | UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036 |
 | UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037 |
-| UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028 |
-| UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-035 |
-| UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-030, REQ-031, REQ-038, REQ-039 |
+| UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050 |
+| UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-049, REQ-035 |
+| UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-050, REQ-030, REQ-031, REQ-038, REQ-039 |
 | UI-11 | Alur persetujuan | T5 | Data induk | REQ-014, REQ-016, REQ-032, REQ-040 |
-| UI-12 | Templat naskah | T5 | Data induk | REQ-029 |
+| UI-12 | Templat naskah | T5 | Data induk | REQ-029, REQ-049 |
 | UI-13 | Jadwal wilayah | T1 | Mitra | REQ-042, REQ-043, REQ-045, REQ-047, REQ-048 |
 | UI-14 | Rekap kegiatan | T6 | Mitra | REQ-044 |
 | UI-15 | Akses mitra dan RT RW | T5 | Data induk | REQ-043, REQ-046 |

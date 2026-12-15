@@ -27,7 +27,7 @@ Repo ini pernah berisi rancangan SSK di atas AWCMS-Micro. Pemilik memutuskan pad
 | Penyetuju ditentukan oleh peran | Peran tidak tahu siapa yang sedang menjabat, Plt, atau Plh | Register pejabat bertanggal (REQ-017, REQ-031) |
 | 17 peran | Banyak yang berbeda nama saja | 6 peran; wewenang memutuskan berasal dari jabatan |
 | Diagram status membuat ST tidak berbiaya melewati keuangan **dan** Kepala Dinas, sedangkan data awalnya tidak | Dua arti yang bertentangan | Hanya keuangan yang dilewati |
-| Istilah SPPD | Istilah yang umum dipakai sekarang SPD (Surat Perjalanan Dinas) | SPD di antarmuka; istilah resmi daerah menunggu OD-04 |
+| Istilah SPPD | Istilah yang umum dipakai sekarang SPD (Surat Perjalanan Dinas) | SPD di antarmuka; sama dengan Perbup 7/2025 |
 | Dokumen dirender dari data terkini | Mutasi pegawai mengubah surat lama | Cuplikan beku (REQ-025) |
 | Retensi ST berbeda antar dokumen ("dinilai kembali" dan "musnah") | Tidak ada satu sumber | Usulan tunggal, menunggu jadwal retensi resmi (OD-09) |
 

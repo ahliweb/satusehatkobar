@@ -40,7 +40,7 @@ E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia
 
 - Tanda tangan elektronik. S1 memakai cetak, tanda tangan basah, lalu unggah pindaian ([ADR-SSK-0005](adr/0005-dokumen-cuplikan-dan-cetak.md)).
 - Pengiriman WhatsApp dan e-mail. Tugas tampil di Beranda; notifikasi perangkat lewat Web Push bersifat opsional.
-- Pertanggungjawaban biaya (SPJ) dan pembayaran.
+- Pertanggungjawaban biaya (SPJ) dan pembayaran. Perbup 2/2024 Pasal 38 memberi batas lima hari kerja setelah pulang; laporannya masuk slice S2.
 - Impor data pegawai massal dari sistem lain.
 - Keluhan, usulan, atau pesan dari mitra wilayah. Itu kanal lain dengan kewajiban lain.
 - Perbandingan biaya dengan standar harga satuan. Aturan dan tabelnya menunggu OD-05.

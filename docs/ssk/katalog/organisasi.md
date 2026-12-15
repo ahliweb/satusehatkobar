@@ -67,6 +67,16 @@ Diagram menunjukkan jenis unit yang sah di bawah setiap induk; satu kabupaten me
 | Rumah sakit | 1. Kepala seksi (bila ST dari subunit)<br>2. Kepala Subbagian Tata Usaha selaku pejabat keuangan<br>3. Direktur |
 | UPTD lain | 1. Kepala Subbagian Tata Usaha<br>2. Kepala UPTD |
 
+## Penanda tangan naskah
+
+| Naskah | Penanda tangan | Berlaku untuk | Dasar | Status |
+| --- | --- | --- | --- | --- |
+| ST | Kepala Dinas | ST dinas | Perbup 7/2025 Lampiran II; Perbup 2/2024 Pasal 6 ayat (2) huruf c | terverifikasi |
+| ST | Kepala UPTD atau Direktur | ST puskesmas, rumah sakit, dan UPTD lain | Perbup 7/2025 Lampiran II memberi wewenang; Perbup 2/2024 Pasal 6 menyebut kepala perangkat daerah untuk perjalanan dinas (OD-16) | usulan |
+| ST | Bupati | Perjalanan dinas kepala dinas sendiri; di luar SSK | Perbup 2/2024 Pasal 6 ayat (2) huruf a | terverifikasi |
+| SPD | Pejabat Pembuat Komitmen | SPD, bentuk yang berlaku sekarang | Perbup 7/2025 Pasal 7 ayat (4) (OD-04) | usulan |
+| SPD | Pengguna Anggaran atau Kuasa Pengguna Anggaran | SPD, bentuk pengganti bila diputuskan | Perbup 2/2024 Pasal 1 angka 29 dan Lampiran I (OD-04) | usulan |
+
 ## Jenjang pemangku kepentingan
 
 | Jenjang | Contoh | Jadwal | Rekap | Tanda terima |

@@ -34,5 +34,6 @@ Pilihan A. Cuplikan dan sidik jarinya menjadi sumber. PDF server dan TTE dapat d
 ## Akibat
 
 - SSK tidak menyatakan cetakan sebagai dokumen elektronik bertanda tangan sah.
+- Bentuknya mengikuti Perbup 7/2025 dan dipetakan di [naskah-cetak.md](../naskah-cetak.md). Perubahan peraturan menjadi versi templat baru.
 - Pindaian disimpan privat dan dipindai sebelum dapat diunduh.
 - Penyimpanan privat di `media_library` dibuat untuk gambar; dukungan PDF dirancang pada issue S1/20.

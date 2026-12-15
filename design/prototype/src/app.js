@@ -258,7 +258,7 @@ function ordersScreen() {
 }
 
 const WIZARD = ["Tugas", "Pelaksana", "Tujuan", "Biaya", "Periksa"];
-const STEP_OF = (key) => key.startsWith("members") ? 2 : /^(destinations|place|arriveOn)/.test(key) ? 3 : /^cost/.test(key) ? 4 : 1;
+const STEP_OF = (key) => key.startsWith("members") ? 2 : /^(destinations|place|arriveOn)/.test(key) ? 3 : /^(cost|depart)/.test(key) ? 4 : 1;
 function wizard(id) {
   const o = R.byId(state.orders, id);
   if (!o || o.createdBy !== ui.me) return missing();
@@ -291,7 +291,7 @@ const stepCosts = (o) => h`<form class="card form" data-submit="step-costs" nova
     <div class="pair">${select(`component-${i}`, "Komponen", Object.entries(COMPONENTS), c.component)}${select(`member-${i}`, "Untuk", [["", "Bersama"], ...o.members.map((m) => [m.personId, nameOf(m.personId)])], c.memberId ?? "")}</div>
     <div class="triple">${input(`cost-quantity-${i}`, "Volume", c.quantity.replace(".00", ""), { attrs: 'inputmode="decimal"' })}${select(`unit-${i}`, "Satuan", ["hari", "malam", "kali", "orang"].map((u) => [u, u]), c.unitLabel)}${input(`cost-price-${i}`, "Harga satuan (Rp)", c.unitPrice.replace(".00", ""), { attrs: 'inputmode="numeric"' })}</div>
     <div class="line-foot">${button(`Hapus baris ${i + 1}`, "remove-cost", { id: i, name: "trash" })}<strong>${formatMoney(R.lineAmount(c.quantity, c.unitPrice))}</strong></div></fieldset>`)}
-  ${button("Tambah biaya", "add-cost", { name: "plus" })}${o.costs.length ? h`<p class="total"><span>Total, dihitung sistem</span><strong>${formatMoney(R.totalCents(o))}</strong></p>` : ""}${wizardActions()}</form>`;
+  ${button("Tambah biaya", "add-cost", { name: "plus" })}${o.costs.length ? h`<fieldset><legend>Untuk SPD</legend><div class="pair">${input("departFrom", "Tempat berangkat", o.departFrom)}${select("transportMode", "Alat angkut", ["Kendaraan dinas", "Kendaraan umum", "Kendaraan pribadi", "Pesawat udara", "Kapal"].map((x) => [x, x]), o.transportMode)}</div></fieldset>` : ""}${o.costs.length ? h`<p class="total"><span>Total, dihitung sistem</span><strong>${formatMoney(R.totalCents(o))}</strong></p>` : ""}${wizardActions()}</form>`;
 function stepReview(o) {
   const conflicts = R.conflictsOf(state, o), blocked = conflicts.some((c) => c.severity === "block");
   let chain, stuck, problem;
@@ -368,19 +368,60 @@ function documentDetail(id) {
 const ledgerScreen = () => h`${back("dokumen", "Dokumen")}${header("Buku nomor", "Setiap nomor yang pernah diberikan. Nomor batal tetap tercatat dan tidak dipakai ulang.")}
   ${table(["Nomor", "Jenis", "Status", "Alasan batal"], [...state.numbers].reverse().map((n) => [h`<span class="mono">${n.text}</span>`, n.type.toUpperCase(), badge(n.status === "issued" ? ["Terpakai", "check", "success"] : ["Batal", "x", "danger"]), n.voidReason ?? "-"]), "Buku nomor")}`;
 
+const LONG = { st: "Surat Tugas", spd: "Surat Perjalanan Dinas" };
+/** Form and wording: Perbup Kotawaringin Barat 7/2025, Lampiran I. The mapping is in docs/ssk/naskah-cetak.md. */
 function printScreen(orderId, docId) {
   const o = R.byId(state.orders, orderId), d = o && R.byId(o.documents, docId);
   if (!d || !sees(o)) return missing();
-  const signer = R.person(state, d.signerId), prefix = d.signerCapacity === "definitive" ? "" : `${R.CAPACITIES[d.signerCapacity]} `, people = d.type === "st" ? o.members : o.members.filter((m) => m.personId === d.memberId);
-  const own = o.costs.filter((c) => c.memberId === d.memberId);
-  return h`<div class="no-print">${back(`dokumen/${o.id}`, "Dokumen")}${header("Pratinjau cetak", "Bentuk naskah ini contoh. Templat resmi belum ditetapkan.", button("Cetak", "print", { tone: "primary", name: "print" }))}</div>
-    <article class="paper ${d.status === "revoked" ? "revoked" : ""}"><div class="kop"><strong>PEMERINTAH KABUPATEN CONTOH</strong><strong>DINAS KESEHATAN CONTOH</strong><span>Jalan Contoh Nomor 1</span></div>
-      <h2>${d.type === "st" ? "SURAT TUGAS" : "SURAT PERJALANAN DINAS"}</h2><p class="center">Nomor ${d.number.text}</p>
-      ${d.type === "st" ? h`<table class="letter"><tbody><tr><th scope="row">Dasar</th><td>${o.agendaId ? `Agenda ${R.byId(state.agendas, o.agendaId).title}` : o.basisText}</td></tr></tbody></table><p class="center spaced">MENUGASKAN</p>` : ""}
-      <table class="letter"><tbody>${people.map((m, i) => { const p = R.person(state, m.personId); return h`<tr><th scope="row">${people.length > 1 ? `Kepada ${i + 1}` : "Kepada"}</th><td>${p.name}<br>NIP ${p.nip}<br>${p.rank ? h`${p.rank}<br>` : ""}${p.position}</td></tr>`; })}
-        <tr><th scope="row">Untuk</th><td>${o.title}. ${o.taskText}</td></tr><tr><th scope="row">Tujuan</th><td>${o.destinations.map((x) => x.place).join("; ")}</td></tr><tr><th scope="row">Tanggal</th><td>${formatRange(o.startsOn, o.endsOn)} (${dayCount(o.startsOn, o.endsOn)} hari)</td></tr>
-        ${d.type === "spd" && own.length ? h`<tr><th scope="row">Biaya</th><td>${own.map((c) => h`${COMPONENTS[c.component]} ${formatMoney(R.lineAmount(c.quantity, c.unitPrice))}<br>`)}</td></tr>` : ""}</tbody></table>
-      <div class="signature"><p>Kota Contoh, ${formatDate(d.datedOn)}<br>${prefix}${signer.position}</p><p class="space">(tanda tangan dan cap)</p><p>${signer.name}<br>NIP ${signer.nip}</p></div></article>`;
+  const template = state.templates.find((t) => t.type === d.type && t.version === d.templateVersion);
+  return h`<div class="no-print">${back(`dokumen/${o.id}`, "Dokumen")}${header("Pratinjau cetak", `${LONG[d.type]}, A4. ${d.type === "spd" ? "Cetak bolak-balik. " : ""}Bentuk menurut ${template.basis}.`, button("Cetak", "print", { tone: "primary", name: "print" }))}
+      ${notice("info", "Setelah dicetak", "Paraf dan tanda tangan memakai tinta biru tua, stempel memakai tinta ungu. Logo daerah dipasang admin dan belum ada di prototipe.", "print")}</div>
+    ${d.type === "st" ? dutySheet(o, d) : [travelFront(o, d, template), travelBack(o, d, template)]}`;
+}
+const sheet = (d, body, label) => h`<article class="paper ${d.status === "revoked" ? "revoked" : ""}" aria-label="${label}">${body}</article>`;
+const kop = (o) => { const k = R.letterhead(state, o.unitId); return h`<div class="kop"><span class="logo">Logo daerah</span><div>${k.lines.map((line, i) => i === k.lines.length - 1 ? h`<strong class="kop-own">${line}</strong>` : i === 0 ? h`<span class="kop-line">${line}</span>` : h`<strong class="kop-line">${line}</strong>`)}<span class="kop-contact">${k.address}<br>${k.contact}</span></div>${k.isUptd ? h`<span class="logo">Logo UPTD</span>` : h`<span class="logo blank-logo"></span>`}</div>`; };
+/** Officials other than the Bupati and the Sekda sign with rank and employee number (Pasal 40). */
+const signature = (title, person, rank = true) => h`<p>${title},</p><p class="space"></p><p>${person.name}${rank && person.rank ? h`<br>${person.rank}` : ""}<br>NIP ${person.nip}</p>`;
+const initials = (o) => { const list = R.initialsOf(state, o); return list.length ? h`<table class="initials"><caption>Paraf hierarki</caption><tbody>${list.map((x) => h`<tr><th scope="row">${x}</th><td><span class="visually-hidden">Ruang paraf</span></td></tr>`)}</tbody></table>` : h`<span></span>`; };
+
+function dutySheet(o, d) {
+  const final = R.currentRound(o).steps.find((s) => s.isFinal);
+  const tasks = [o.title === o.taskText ? o.title : `${o.title}. ${o.taskText}`, `Tempat: ${o.destinations.map((x) => x.place).join("; ")}.`, `Waktu: ${formatRange(o.startsOn, o.endsOn)} (${dayCount(o.startsOn, o.endsOn)} hari).`];
+  return sheet(d, h`${kop(o)}<div class="center"><h2>SURAT TUGAS</h2><p>NOMOR ${d.number.text}</p></div>
+    <div class="clause"><span>Dasar</span><span>:</span><p>${o.agendaId ? `Agenda ${R.byId(state.agendas, o.agendaId).title}, ${formatRange(...o.agendaDates)}` : o.basisText}</p></div>
+    <p class="center">MEMERINTAHKAN:</p>
+    <div class="clause"><span>Kepada</span><span>:</span><ol>${o.members.map((m) => { const p = R.person(state, m.personId); return h`<li><dl>${[["Nama", p.name], ["Pangkat/gol", p.rank || "-"], ["NIP", p.nip], ["Jabatan", p.position]].map(([k, v]) => h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></li>`; })}</ol></div>
+    <div class="clause"><span>Untuk</span><span>:</span><ol>${tasks.map((x) => h`<li>${x}</li>`)}</ol></div>
+    <div class="foot">${initials(o)}<div class="signature"><p>Kota Contoh, ${formatDate(d.datedOn)}</p>${signature(R.signatureTitle(state, final.unitId, d.signerCapacity), R.person(state, d.signerId))}</div></div>`, "Surat Tugas");
+}
+
+function travelFront(o, d, template) {
+  const p = R.person(state, d.memberId), issuer = R.person(state, d.signerId), own = o.costs.filter((c) => !c.memberId || c.memberId === d.memberId), lines = (...items) => h`<ol type="a">${items.map((x) => h`<li>${x}</li>`)}</ol>`;
+  const st = o.documents.find((x) => x.type === "st");
+  const rows = [[template.signerTitle, issuer.name], ["Nama/NIP pegawai yang melaksanakan perjalanan dinas", h`${p.name}<br>NIP ${p.nip}`],
+    [lines("Pangkat dan golongan", "Jabatan/instansi", "Tingkat biaya perjalanan dinas"), lines(p.rank || "-", `${p.position}, ${unitName(R.institutionOf(state, p.unitId))}`, p.travelClass ?? "C")],
+    ["Maksud perjalanan dinas", o.title], ["Alat angkut yang dipergunakan", o.transportMode], [lines("Tempat berangkat", "Tempat tujuan"), lines(o.departFrom, o.destinations.map((x) => x.place).join("; "))],
+    [lines("Lamanya perjalanan dinas", "Tanggal berangkat", "Tanggal harus kembali/tiba di tempat baru *)"), lines(`${dayCount(o.startsOn, o.endsOn)} hari`, formatDate(o.startsOn), formatDate(o.endsOn))]];
+  const row = ([label, value], i) => h`<tr><td class="no">${i}</td><th scope="row">${label}</th><td colspan="2">${value}</td></tr>`;
+  return sheet(d, h`${kop(o)}<dl class="codes"><div><dt>Lembar ke</dt><dd>....................</dd></div><div><dt>Kode No.</dt><dd>....................</dd></div><div><dt>Nomor</dt><dd>${d.number.text}</dd></div></dl>
+    <h2 class="center under">SURAT PERJALANAN DINAS (SPD)</h2>
+    <table class="form"><tbody>${rows.map((r, i) => row(r, i + 1))}
+      <tr><td class="no" rowspan="2">8</td><th scope="col">Pengikut: nama</th><th scope="col">Tanggal lahir</th><th scope="col">Keterangan</th></tr><tr><td>1. -</td><td>-</td><td>-</td></tr>
+      ${row([h`Pembebanan anggaran${lines(...template.budgetLabels)}`, h`<br>${lines(unitName(R.institutionOf(state, o.unitId)), [...new Set(own.map((c) => c.fund))].join(", ") || "-")}`], 9)}${row(["Keterangan lain-lain", `Surat Tugas Nomor ${st.number.text}`], 10)}</tbody></table>
+    <p class="small">*) coret yang tidak perlu</p>
+    <div class="foot">${initials(o)}<div class="signature"><p>Dikeluarkan di Kota Contoh<br>Tanggal ${formatDate(d.datedOn)}</p>${signature(`${d.signerCapacity === "definitive" ? "" : `${R.CAPACITIES[d.signerCapacity]}. `}${template.signerTitle}`, issuer, false)}</div></div>`, "SPD halaman depan");
+}
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+/** The places are printed; dates and names are left for the officials who certify arrival and departure by hand. */
+function travelBack(o, d, template) {
+  const stops = [o.departFrom, ...o.destinations.map((x) => x.place)], blank = "....................";
+  const leg = (rows) => h`<dl>${rows.map(([k, v]) => h`<div><dt>${k}</dt><dd>${v ?? blank}</dd></div>`)}</dl><p class="space"></p><p>(..............................)<br>NIP</p>`;
+  return sheet(d, h`<div class="legs">${ROMAN.map((no, i) => h`<div>${i === 0 ? "" : h`<strong>${no}.</strong>${leg([["Tiba di", i < stops.length ? stops[i] : i === stops.length ? stops[0] : null], ["Pada tanggal"], ["Kepala"]])}`}</div>
+      <div>${i === 0 ? h`<strong>I.</strong>` : ""}${leg([[i === 0 ? "Berangkat dari (tempat kedudukan)" : "Berangkat dari", i < stops.length ? stops[i] : null], ["Ke", i < stops.length ? stops[i + 1] ?? stops[0] : null], ["Pada tanggal"], ["Kepala"]])}</div>`)}</div>
+    <div class="legs-foot"><p><strong>VII.</strong> Catatan lain-lain</p><p class="space"></p>
+    <p><strong>VIII.</strong> PERHATIAN: ${template.signerTitle === "Pejabat Pembuat Komitmen" ? "PPK" : "PA/KPA"} yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan keuangan negara apabila negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.</p></div>
+    <div class="foot"><span></span><div class="signature">${signature(template.signerTitle, R.person(state, d.signerId), false)}</div></div>`, "SPD halaman belakang");
 }
 
 const unitTree = (parentId) => { const below = state.units.filter((u) => u.parentId === parentId); return below.length ? h`<ul class="org">${below.map((u) => h`<li><strong>${u.name}</strong> <span class="muted">${R.KINDS[u.kind].name}${u.areas ? `, melayani ${u.areas.map(regionName).join(" dan ")}` : ""}</span>${unitTree(u.id)}</li>`)}</ul>` : ""; };
@@ -404,8 +445,8 @@ function policyScreen() {
   return h`${header("Alur persetujuan", "Surat Tugas yang sedang berjalan tetap memakai versi saat diajukan.")}<div class="cards">${state.policies.map((p) => h`<section class="card"><h2>${R.LEVELS[p.orgLevel]}, versi ${p.version}</h2><p>${badge(p.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"])} <span class="muted">mulai ${formatDate(p.effectiveFrom)}</span></p>
     <ol class="numbered">${p.steps.map((s) => h`<li>${POLICY_OFFICE[p.orgLevel]?.[s.roleKey] ?? R.STEP_ROLES[s.roleKey]}${s.condition === "has_cost" ? h` <span class="muted">hanya bila berbiaya</span>` : s.condition === "from_subunit" ? h` <span class="muted">hanya bila dari subunit</span>` : ""}${s.isFinal ? h` <span class="tag">Wajib, langkah akhir</span>` : ""}</li>`)}</ol>${p.status === "draft" && has("admin") ? h`<p class="muted">Disusun ${nameOf(p.createdBy)}. Penyusun tidak dapat menerbitkannya sendiri.</p><div class="actions left">${button("Terbitkan versi ini", "publish-policy", { id: p.id, tone: "primary" })}</div>` : ""}</section>`)}</div>`;
 }
-const templateScreen = () => h`${header("Templat naskah", "Dokumen yang sudah terbit tetap memakai versinya.")}${notice("warning", "Menunggu templat resmi", "Susunan kop, dasar, dan tanda tangan harus mengikuti tata naskah dinas daerah.")}
-  ${table(["Templat", "Versi", "Status", "Penyusun"], state.templates.map((t) => [t.type === "st" ? "Surat Tugas" : "Surat Perjalanan Dinas", String(t.version), badge(t.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"]), nameOf(t.createdBy)]), "Templat naskah")}`;
+const templateScreen = () => h`${header("Templat naskah", "Dokumen yang sudah terbit tetap memakai versinya.")}${notice("info", "Dua bentuk SPD", "Perbup 7/2025 menyebut Pejabat Pembuat Komitmen sebagai penerbit SPD, sedangkan Perbup 2/2024 menyebut Pengguna Anggaran atau kuasanya. Yang berlaku sekarang mengikuti Perbup 7/2025 sampai dinas memutuskan.")}
+  ${table(["Templat", "Versi", "Status", "Dasar", "Penanda tangan"], state.templates.map((t) => [LONG[t.type], String(t.version), badge(t.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"]), t.basis, t.signerTitle ?? "Kepala lembaga"]), "Templat naskah")}`;
 const missing = () => h`<div class="card blank">${icon("search")}<h1 tabindex="-1">Data tidak ditemukan</h1><p>Mungkin sudah dihapus, atau berada di luar cakupan Anda.</p>${link(has("mitra") ? "Ke halaman utama" : "Ke beranda", homeOf())}</div>`;
 const back = (to, label) => h`<a class="back" href="#/${to}">${icon("back")}${label}</a>`;
 
@@ -484,9 +525,9 @@ const attempt = (work, message, after) => { try { work(); say(message); after?.(
 // ------------------------------------------------------------------ actions
 const draft = () => R.byId(state.orders, route().args[0]);
 const newOrder = (agenda) => {
-  const code = `ST-${["8CWMU", "2HNVE", "7QDGY", "4KZJT", "9FBRS"][state.orders.length - 8] ?? `X${state.orders.length}`}`;
+  const code = `ST-${["2HNVE", "7QDGY", "4KZJT", "9FBRS"][state.orders.length - 9] ?? `X${state.orders.length}`}`;
   state.orders.push({ id: code, code, createdBy: ui.me, agendaId: agenda?.id ?? null, unitId: me().unitId, title: agenda?.title ?? "", basisText: "", taskText: "", startsOn: agenda?.startsOn ?? "", endsOn: agenda?.endsOn ?? "", agendaDates: agenda ? [agenda.startsOn, agenda.endsOn] : null,
-    members: [{ personId: ui.me, isLead: true }], destinations: [{ place: agenda?.place ?? "", arriveOn: agenda?.startsOn ?? "", leaveOn: agenda?.endsOn ?? "" }], costs: [], status: "draft", rounds: [], documents: [], events: [] });
+    members: [{ personId: ui.me, isLead: true }], destinations: [{ place: agenda?.place ?? "", arriveOn: agenda?.startsOn ?? "", leaveOn: agenda?.endsOn ?? "" }], costs: [], departFrom: unitName(R.institutionOf(state, me().unitId)), transportMode: "Kendaraan dinas", status: "draft", rounds: [], documents: [], events: [] });
   ui.step = 1;
   go(`st/${code}/ubah`);
 };
@@ -532,6 +573,7 @@ function keep() {
   const o = draft(), f = Object.fromEntries(new FormData(form));
   if (ui.step === 1) Object.assign(o, { title: f.title, taskText: f.taskText, basisText: f.basisText ?? "", startsOn: f.startsOn, endsOn: f.endsOn });
   if (ui.step === 3) o.destinations = o.destinations.map((_, i) => ({ place: f[`place-${i}`], arriveOn: f[`arriveOn-${i}`], leaveOn: f[`leaveOn-${i}`] }));
+  if (ui.step === 4 && "departFrom" in f) Object.assign(o, { departFrom: f.departFrom, transportMode: f.transportMode });
   if (ui.step === 4) o.costs = o.costs.map((c, i) => ({ ...c, component: f[`component-${i}`], memberId: f[`member-${i}`] || null, unitLabel: f[`unit-${i}`], quantity: decimal(f[`cost-quantity-${i}`], c.quantity), unitPrice: decimal(f[`cost-price-${i}`], c.unitPrice) }));
 }
 /** "100.000" and "2,5" as Indonesians type them; null when it is not a number. */
@@ -562,6 +604,7 @@ const SUBMITS = {
   "step-costs": (f) => {
     const errors = {};
     draft().costs.forEach((_, i) => { if (!parseDecimal(f[`cost-quantity-${i}`])) errors[`cost-quantity-${i}`] = `Volume baris ${i + 1} harus berupa angka.`; const price = parseDecimal(f[`cost-price-${i}`]); if (!price || price === "0.00") errors[`cost-price-${i}`] = `Isi harga satuan baris ${i + 1}.`; });
+    if (draft().costs.length && f.departFrom.trim().length < 2) errors.departFrom = "Isi tempat berangkat.";
     keep();
     ui.errors = errors;
     if (!Object.keys(errors).length) ui.step = 5;

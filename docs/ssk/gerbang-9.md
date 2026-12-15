@@ -31,7 +31,7 @@ Rancangan sistem menemukan sembilan celah platform ([system-design.md](system-de
 | Butir | Keadaan | Yang dibutuhkan |
 | --- | --- | --- |
 | Uji usabilitas dengan pegawai | **Belum** | Pemilik menunjuk moderator dan peserta |
-| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15 | **Belum** | Keputusan pemilik dan dinas |
+| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16 | **Belum** | Keputusan pemilik dan dinas |
 | Tinjauan ancaman oleh orang selain penyusun | **Belum** | Peninjau |
 | DPIA disetujui | **Belum** | Pengendali data dan bagian hukum |
 | Definisi selesai tingkat issue disepakati | **Belum** | Pemilik |

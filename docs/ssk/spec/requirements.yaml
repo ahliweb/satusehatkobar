@@ -490,6 +490,55 @@ requirements:
     thr: [THR-013]
     alg: []
 
+  - id: REQ-049
+    cap: CAP-04
+    title: Bentuk cetak menurut tata naskah daerah
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mencetak ST dan SPD dengan susunan Lampiran I Peraturan Bupati Kotawaringin Barat Nomor 7 Tahun 2025.
+    measure: jumlah surat yang dikembalikan karena bentuknya salah
+    scenarios:
+      - Given ST puskesmas sudah terbit, When operator membuka pratinjau cetak, Then kop memuat pemerintah kabupaten, dinas kesehatan, dan nama puskesmas yang ditebalkan.
+      - Given SPD untuk satu pelaksana, When operator mencetaknya, Then keluar dua halaman A4 dengan halaman belakang berisi kolom tiba dan berangkat.
+    ui: [UI-09, UI-12]
+    tbl: [awcms_ssk_document_templates, awcms_ssk_documents, awcms_ssk_units]
+    perm: [ssk.documents.read, ssk.document_templates.read]
+    api: [sskDocumentPrint, sskTemplateList]
+    thr: []
+    alg: [ALG-009]
+  - id: REQ-050
+    cap: CAP-04
+    title: Penanda tangan SPD terpisah
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menolak penerbitan SPD selama pejabat penerbit SPD lembaga itu belum ditetapkan.
+    measure: nol SPD tanpa penerbit yang berwenang
+    scenarios:
+      - Given ST berbiaya disetujui dan pejabat penerbit SPD terdaftar, When operator menerbitkan, Then SPD memuat nama pejabat itu dan ST memuat kepala lembaga.
+      - Given ST berbiaya dan jabatan penerbit SPD kosong, When operator menerbitkan, Then penerbitan ditolak dan tidak ada nomor yang terpakai.
+    ui: [UI-08, UI-10]
+    tbl: [awcms_ssk_office_holders, awcms_ssk_documents]
+    perm: [ssk.documents.publish, ssk.office_holders.read]
+    api: [sskDocumentIssue, sskOfficeHolderList]
+    thr: [THR-003]
+    alg: [ALG-004, ALG-009]
+  - id: REQ-051
+    cap: CAP-03
+    title: Isian SPD
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS mewajibkan tempat berangkat dan alat angkut pada ST berbiaya.
+    measure: persentase SPD yang dilengkapi tulisan tangan sebelum ditandatangani
+    scenarios:
+      - Given ST berbiaya tanpa tempat berangkat, When pegawai melanjutkan ke pemeriksaan, Then langkah itu ditolak dan isiannya ditandai.
+      - Given ST tanpa biaya, When pegawai mengisinya, Then tempat berangkat dan alat angkut tidak ditanyakan.
+    ui: [UI-05]
+    tbl: [awcms_ssk_duty_orders, awcms_ssk_staff_positions]
+    perm: [ssk.duty_costs.update]
+    api: [sskDutyCostsReplace]
+    thr: []
+    alg: [ALG-009]
+
   # ---------------------------------------------------------------- CAP-05
   - id: REQ-030
     cap: CAP-05

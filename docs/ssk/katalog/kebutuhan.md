@@ -270,6 +270,17 @@ When sebuah langkah persetujuan menjadi aktif, sistem HARUS menampilkannya sebag
 - **TST-022-1:** Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu tugas berisi kode pelacakan dan tautan tampil di Beranda.
 - **TST-022-2:** Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak melihat tugas untuk ST itu.
 
+### REQ-051 Isian SPD
+
+Sistem HARUS mewajibkan tempat berangkat dan alat angkut pada ST berbiaya.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase SPD yang dilengkapi tulisan tangan sebelum ditandatangani
+
+- **TST-051-1:** Given ST berbiaya tanpa tempat berangkat, When pegawai melanjutkan ke pemeriksaan, Then langkah itu ditolak dan isiannya ditandai.
+- **TST-051-2:** Given ST tanpa biaya, When pegawai mengisinya, Then tempat berangkat dan alat angkut tidak ditanyakan.
+
 ### REQ-040 ST dari unit di bawah lembaga
 
 Sistem HARUS meminta persetujuan pimpinan subunit hanya bila ST dibuat dari subunit.
@@ -362,6 +373,28 @@ Sistem HARUS menerbitkan perubahan templat naskah sebagai versi baru yang disetu
 
 - **TST-029-1:** Given draf templat disusun admin A, When admin B menerbitkannya, Then versi baru berlaku untuk dokumen berikutnya.
 - **TST-029-2:** Given draf templat disusun admin A, When admin A mencoba menerbitkannya, Then sistem menolak.
+
+### REQ-049 Bentuk cetak menurut tata naskah daerah
+
+Sistem HARUS mencetak ST dan SPD dengan susunan Lampiran I Peraturan Bupati Kotawaringin Barat Nomor 7 Tahun 2025.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah surat yang dikembalikan karena bentuknya salah
+
+- **TST-049-1:** Given ST puskesmas sudah terbit, When operator membuka pratinjau cetak, Then kop memuat pemerintah kabupaten, dinas kesehatan, dan nama puskesmas yang ditebalkan.
+- **TST-049-2:** Given SPD untuk satu pelaksana, When operator mencetaknya, Then keluar dua halaman A4 dengan halaman belakang berisi kolom tiba dan berangkat.
+
+### REQ-050 Penanda tangan SPD terpisah
+
+Sistem HARUS menolak penerbitan SPD selama pejabat penerbit SPD lembaga itu belum ditetapkan.
+
+- **Persona:** PSN-05
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol SPD tanpa penerbit yang berwenang
+
+- **TST-050-1:** Given ST berbiaya disetujui dan pejabat penerbit SPD terdaftar, When operator menerbitkan, Then SPD memuat nama pejabat itu dan ST memuat kepala lembaga.
+- **TST-050-2:** Given ST berbiaya dan jabatan penerbit SPD kosong, When operator menerbitkan, Then penerbitan ditolak dan tidak ada nomor yang terpakai.
 
 ## CAP-05 Data induk organisasi dan pejabat
 

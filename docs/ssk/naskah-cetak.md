@@ -1,0 +1,82 @@
+# Bentuk cetak Surat Tugas dan SPD
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
+
+Halaman ini menunjukkan ketentuan mana yang diikuti, mana yang hanya usulan, dan mana yang belum dapat dipenuhi. Penyusunnya bukan penasihat hukum.
+
+## 1. Peraturan yang dipakai
+
+| Peraturan | Isi | Keadaan pada 15 Desember 2026 |
+| --- | --- | --- |
+| [Perbup Kotawaringin Barat 7/2025](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_7_Tahun_2025.pdf) | Tata naskah dinas; mencabut Perbup 24/2011 | Berlaku sejak 3 Maret 2025. Perubahannya tidak ditemukan |
+| [Perbup Kotawaringin Barat 2/2024](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_2_Tahun_2024.pdf) | Perjalanan dinas dalam negeri | Berlaku sejak 1 Maret 2024. Perubahannya tidak ditemukan |
+| [Perbup Kotawaringin Barat 12/2020](https://ppid.kotawaringinbaratkab.go.id/storage/dokumen/Osf5FN4wGJOXpLHTi9AlBsdFdaq9YFebpeJtwDDo.pdf) | Klasifikasi arsip | Status terhadap Permendagri 83/2022 belum diketahui |
+
+Dua yang pertama dibaca dari naskah resminya, termasuk gambar lampirannya. "Tidak ditemukan" berarti pencarian tidak menghasilkan perubahan, bukan kepastian bahwa tidak ada.
+
+```mermaid
+flowchart LR
+    P7[Perbup 7/2025<br/>bentuk, kop, paraf,<br/>wewenang tanda tangan] --> T[Templat berversi]
+    P2[Perbup 2/2024<br/>isi ST, tingkat biaya,<br/>penerbit SPD] --> T
+    T --> ST[Surat Tugas<br/>satu halaman]
+    T --> SPD[SPD<br/>depan dan belakang]
+    OD[OD-03, OD-04, OD-16] -.menentukan.-> T
+```
+
+Diagram menunjukkan dua peraturan yang membentuk templat dan tiga keputusan yang masih dapat mengubahnya.
+
+## 2. Ketentuan dan penerapannya
+
+| Hal | Ketentuan | Penerapan |
+| --- | --- | --- |
+| Kertas | Pasal 24: HVS A4, paling sedikit 70 gram | Ukuran A4 ditetapkan di halaman cetak; jenis kertas urusan operator |
+| Kop dinas | Lampiran I bagian II.B: logo daerah di kiri, nama perangkat daerah ditebalkan, perbandingan huruf 3 banding 4, Arial | Sama. Logo diunggah admin |
+| Kop puskesmas | Contoh di Lampiran I: pemerintah kabupaten, dinas, nama puskesmas; logo UPTD di kanan | Sama, dan dipakai juga untuk rumah sakit, farmasi, dan laboratorium |
+| Susunan ST | Lampiran I bagian I.A.2 | Nomor, Dasar, MEMERINTAHKAN, Kepada, Untuk, tempat dan tanggal, tanda tangan |
+| Isi paling sedikit ST | Perbup 2/2024 Pasal 6 ayat (3): pemberi tugas, pelaksana, waktu, tempat | Waktu dan tempat menjadi butir 2 dan 3 pada "Untuk" |
+| Susunan SPD | Lampiran I bagian I.A.3, dua halaman | Sepuluh baris di depan, delapan bagian di belakang |
+| Tingkat biaya | Perbup 2/2024 Pasal 7: A, B, C | Dari data jabatan pegawai |
+| Nama penanda tangan | Pasal 40: dengan gelar, pangkat, dan NIP | Sama; gelar dari data pegawai |
+| Plt. dan Plh. | Lampiran II bagian I.2 | Singkatan di depan jabatan yang digantikan |
+| Paraf | Pasal 35 dan 36: matriks, paling banyak tiga orang; SPD di lembar pertama | Kotak paraf dicetak sesuai urutan persetujuan |
+| Tinta | Pasal 26: tanda tangan dan paraf biru tua, stempel ungu | Pengingat di layar cetak dan SOP-001 |
+| Stempel | Pasal 42 dan 43: hanya pada kertas; UPTD punya stempel sendiri | Urusan operator |
+| Tanda tangan elektronik | Pasal 41: kode QR, sertifikat Indonesia, tidak dicetak | Slice S6 |
+
+## 3. Yang tidak diatur dan menjadi usulan
+
+| Hal | Keadaan di peraturan | Usulan |
+| --- | --- | --- |
+| Huruf naskah penugasan | Pasal 28 hanya mengatur pengaturan, penetapan, korespondensi, dan khusus | Arial 12, sama dengan korespondensi. Formulir SPD 10 supaya muat |
+| Ruang tepi naskah penugasan | Pasal 30 hanya mengatur korespondensi dan khusus | Kiri 3 cm, kanan 2 cm, bawah 2,5 cm. Halaman belakang SPD boleh lebih rapat di bawah |
+| Kop untuk ST bidang | Tidak disebut | Memakai kop dinas, bukan nama bidang |
+| Salah ketik pada formulir SPD | Tiga kata di bagian PERHATIAN | Ejaannya diperbaiki; maknanya sama |
+
+## 4. Yang belum selaras
+
+1. **Penerbit SPD.** Perbup 7/2025 menyebut Pejabat Pembuat Komitmen. Perbup 2/2024 menyebut Pengguna Anggaran atau kuasanya, dan formulir belakangnya juga berbeda. SSK memakai yang lebih baru dan menyiapkan yang lain sebagai versi templat (OD-04).
+2. **Penanda tangan ST di UPTD.** Perbup 7/2025 memberi wewenang kepada kepala UPTD. Perbup 2/2024 menyebut kepala perangkat daerah untuk perjalanan dinas pejabat eselon III ke bawah (OD-16).
+3. **Perjalanan dinas kepala dinas** ditandatangani Bupati, sehingga berada di luar SSK (OD-06).
+4. **SPD untuk setiap perjalanan dinas.** Perbup 2/2024 Pasal 6 mensyaratkan ST dan SPD sekaligus. SSK menerbitkan SPD hanya bila ada biaya, dengan anggapan bahwa tugas tanpa biaya bukan perjalanan dinas yang dibebankan ke APBD. Anggapan ini perlu dikonfirmasi bersama OD-04.
+5. **Kode klasifikasi.** Perbup 12/2020 memakai angka 094 untuk perjalanan pegawai. Permendagri 83/2022 memakai susunan lain. Kolom Kode No. pada SPD karena itu dikosongkan sampai OD-03 selesai.
+
+## 5. Yang belum didukung
+
+- **Kata penyambung** (Pasal 29) pada ST yang lebih dari satu halaman. ST dengan sampai empat pelaksana muat di satu halaman.
+- Lembar tambahan untuk SPD dengan lebih dari empat tujuan.
+- Pengikut pada SPD. Kolomnya dicetak kosong karena tanggal lahir keluarga belum dinilai di [dpia.md](dpia.md).
+- Tembusan (Pasal 32). Contoh ST tidak memuatnya.
+
+## 6. Cara memeriksa
+
+`bun run ssk:prototype:check` mencetak ST dan SPD menjadi PDF dan memastikan jumlah halamannya. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal.

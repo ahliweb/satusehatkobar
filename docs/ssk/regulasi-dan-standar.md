@@ -18,7 +18,7 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 | Tata naskah | Permendagri 54/2009 | [Permendagri 1/2023](https://peraturan.bpk.go.id/Details/245536) | Susunan dan kewenangan naskah mengikuti aturan baru |
 | Klasifikasi arsip | - | Permendagri 83/2022 | Kode klasifikasi pada nomor (OD-03) |
 | Standar harga | Perpres 33/2020 dan 53/2023 | [Perpres 72/2025](https://peraturan.bpk.go.id/Details/321610) | Harga satuan daerah ditetapkan kepala daerah (OD-05) |
-| Keuangan daerah | - | Permendagri 77/2020 | Kewenangan penerbitan SPD (OD-04) |
+| Keuangan daerah | - | Permendagri 77/2020 | Kewenangan anggaran; penerbit SPD diatur perbup (OD-04) |
 | Kearsipan | UU 43/2009 | UU 43/2009, [Keputusan Menteri PANRB 679/2020](https://archive.ipb.ac.id/wp-content/uploads/2022/06/KEPMENPANRB_679_-2020.pdf), [Peraturan ANRI 4/2021](https://peraturan.go.id/files/bn757-2021.pdf) | Hubungan dengan SRIKANDI (OD-01) |
 | Data pribadi | UU 27/2022 | UU 27/2022 | [dpia.md](dpia.md) |
 | Pelaksanaan PDP | - | PP 33/2026, **belum diverifikasi** | Lihat di bawah |
@@ -27,7 +27,14 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 
 ## 2. Peraturan daerah
 
-Peraturan Bupati Kotawaringin Barat tentang tata naskah, perjalanan dinas, standar harga satuan, dan jadwal retensi **belum ditemukan atau diverifikasi**. Semuanya menentukan isi templat, alur, dan nomor. SSK tidak menebaknya; pemilik perlu menyerahkan naskahnya.
+| Bidang | Peraturan | Keadaan |
+| --- | --- | --- |
+| Tata naskah | [Perbup 7/2025](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_7_Tahun_2025.pdf) | Dibaca lengkap; penerapannya di [naskah-cetak.md](naskah-cetak.md) |
+| Perjalanan dinas | [Perbup 2/2024](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_2_Tahun_2024.pdf) | Dibaca bagian ST, SPD, tingkat, dan pertanggungjawaban |
+| Klasifikasi arsip | [Perbup 12/2020](https://ppid.kotawaringinbaratkab.go.id/storage/dokumen/Osf5FN4wGJOXpLHTi9AlBsdFdaq9YFebpeJtwDDo.pdf) | Ditemukan; kelanjutannya setelah Permendagri 83/2022 belum diketahui |
+| Tata kearsipan | Perbup 9/2020 | Ditemukan, **belum dibaca** |
+| Standar harga satuan | Perbup 12/2025 | Ditemukan, **belum dibaca lengkap** |
+| Jadwal retensi | - | **Belum ditemukan** (OD-09) |
 
 ### Struktur organisasi
 

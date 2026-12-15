@@ -26,6 +26,9 @@ tables:
       - "unit_kind | text | wajib | S1 | salah satu unit_kinds di spec/organization.yaml; jenis induk diperiksa trigger"
       - "org_level | text | wajib | S1 | dinas, puskesmas, rumah_sakit, uptd; diturunkan dari unit_kind dan menentukan kebijakan alur"
       - "letter_code | text | wajib | S1 | kode unit pada nomor surat"
+      - "letterhead_address | text | opsional | S0 | alamat pada kop; wajib untuk unit puncak lembaga"
+      - "letterhead_contact | text | opsional | S0 | telepon, pos-el, dan laman pada kop"
+      - "logo_media_id | uuid | opsional | S0 | logo UPTD di kanan kop; logo daerah disimpan satu untuk tenant"
       - "status | text | wajib | S1 | active, inactive"
   - name: awcms_ssk_staff_positions
     purpose: Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforce dan profile_identity.
@@ -37,6 +40,7 @@ tables:
       - "unit_id | uuid | wajib | S1 | FK awcms_ssk_units"
       - "rank_grade | text | opsional | S2 | pangkat dan golongan; kosong untuk non-ASN"
       - "position_title | text | wajib | S2 | nama jabatan resmi"
+      - "travel_class | text | wajib | S1 | A, B, atau C menurut Perbup 2/2024 Pasal 7; dicetak pada SPD"
       - "effective_from | date | wajib | S1 | mulai berlaku"
       - "effective_to | date | opsional | S1 | akhir eksklusif; kosong = masih berlaku"
   - name: awcms_ssk_office_holders
@@ -119,6 +123,8 @@ tables:
       - "basis_text | text | opsional | S1 | dasar penugasan; wajib bila tanpa agenda"
       - "starts_on | date | wajib | S2 | tanggal mulai"
       - "ends_on | date | wajib | S2 | tanggal selesai, >= starts_on"
+      - "depart_from | text | opsional | S1 | tempat berangkat pada SPD; wajib bila has_cost"
+      - "transport_mode | text | opsional | S1 | alat angkut pada SPD; wajib bila has_cost"
       - "has_cost | boolean | wajib | S1 | diturunkan server dari baris biaya"
       - "status | text | wajib | S1 | draft, in_review, returned, approved, issued, signed, rejected, cancelled, revoked"
       - "current_round | smallint | wajib | S1 | 0 sebelum diajukan"
@@ -207,7 +213,7 @@ tables:
       - "document_type | text | wajib | S1 | st atau spd"
       - "year | smallint | wajib | S1 | tahun WIB saat terbit"
       - "last_value | integer | wajib | S1 | hanya naik"
-      - "pattern | text | wajib | S1 | pola nomor; nilai resmi menunggu OD-03"
+      - "pattern | text | wajib | S1 | pola nomor, termasuk kode klasifikasi arsip; nilai resmi menunggu OD-03"
   - name: awcms_ssk_document_numbers
     purpose: Buku nomor; setiap nomor yang pernah dipakai, termasuk yang batal.
     class: S1
@@ -229,6 +235,8 @@ tables:
       - "version | integer | wajib | S1 | naik satu per terbit"
       - "status | text | wajib | S1 | draft, published, retired"
       - "body | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas"
+      - "legal_basis | text | wajib | S0 | peraturan yang diikuti bentuknya, misalnya Perbup 7/2025 Lampiran I"
+      - "signer_title | text | opsional | S1 | sebutan penerbit SPD: Pejabat Pembuat Komitmen atau Pengguna Anggaran/Kuasa Pengguna Anggaran (OD-04)"
       - "published_by | uuid | opsional | S1 | FK awcms_tenant_users"
   - name: awcms_ssk_documents
     purpose: Naskah terbit; satu ST dan satu SPD per pelaksana.

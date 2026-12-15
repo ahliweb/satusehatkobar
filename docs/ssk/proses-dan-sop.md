@@ -58,12 +58,14 @@ Diagram menunjukkan lima pelaku dan menegaskan bahwa perbaikan selalu kembali ke
 | --- | --- | --- | --- |
 | 1 | Operator surat | Buka ST berstatus disetujui dan periksa pratinjau | Pratinjau benar |
 | 2 | Operator surat | Pilih tanggal naskah lalu terbitkan | Nomor dan dokumen |
-| 3 | Operator surat | Cetak ST dan setiap SPD | Cetakan |
-| 4 | Pejabat akhir | Tanda tangani dan bubuhkan cap | Naskah sah |
-| 5 | Operator surat | Pindai sebagai PDF lalu unggah | Status ditandatangani |
-| 6 | Pelaksana | Bawa naskah saat bertugas | - |
+| 3 | Operator surat | Cetak ST dan setiap SPD di HVS A4; SPD bolak-balik | Cetakan |
+| 4 | Pejabat yang menyetujui | Paraf pada kotak paraf, tinta biru tua | Cetakan berparaf |
+| 5 | Kepala lembaga untuk ST, penerbit SPD untuk SPD | Tanda tangani, tinta biru tua | Naskah bertanda tangan |
+| 6 | Operator surat | Bubuhkan stempel lembaga, tinta ungu | Naskah sah |
+| 7 | Operator surat | Pindai sebagai PDF lalu unggah | Status ditandatangani |
+| 8 | Pelaksana | Bawa naskah; mintakan pengesahan tiba dan berangkat di halaman belakang SPD | SPD terisi |
 
-Bila nomor pada pratinjau tidak sesuai buku, jangan terbitkan; hubungi admin lembaga.
+Warna tinta dan letak paraf mengikuti Perbup 7/2025 Pasal 26, 35, dan 36 ([naskah-cetak.md](naskah-cetak.md)). Bila nomor pada pratinjau tidak sesuai buku, jangan terbitkan; hubungi admin lembaga.
 
 ## SOP-002 Menetapkan Plt atau Plh
 

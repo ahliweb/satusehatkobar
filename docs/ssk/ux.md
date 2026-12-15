@@ -49,7 +49,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-06 | Detail dan garis waktu | Siapa memegangnya sekarang? | Menurut status |
 | UI-07 | Antrean dan tinjauan | Layak disetujui? | Setujui |
 | UI-08 | Penerbitan dokumen | Nomor dan berkas apa yang keluar? | Terbitkan |
-| UI-09 | Pratinjau cetak | Suratnya benar? | Cetak |
+| UI-09 | Pratinjau cetak ([bentuknya](naskah-cetak.md)) | Suratnya benar? | Cetak |
 | UI-10 | Unit dan pejabat | Siapa menjabat hari ini? | Tetapkan pejabat |
 | UI-11 | Alur persetujuan | Langkah apa yang berlaku? | Susun versi baru |
 | UI-12 | Templat naskah | Bentuk surat yang berlaku? | Susun versi baru |
@@ -78,9 +78,10 @@ Sasaran WCAG 2.2 AA. Jalankan ulang dengan `bun run ssk:prototype:check`.
 
 | Pemeriksaan | Hasil 15 Desember 2026 |
 | --- | --- |
-| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 160 pemindaian, tanpa pelanggaran |
+| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 164 pemindaian, tanpa pelanggaran |
 | Gulir mendatar pada 360 piksel | Tidak ada |
 | Kedelapan tugas di §5 dijalankan skrip | Semua selesai |
+| Cetakan ST dan SPD menjadi PDF A4 | ST satu halaman sampai empat pelaksana; SPD dua halaman |
 | Akun mitra mencoba tujuh layar internal | Semua dijawab tidak ditemukan |
 | Urutan papan ketik dan pembaca layar | **Belum diperiksa** |
 | Pegawai dan perangkat wilayah nyata | **Belum diperiksa** |
@@ -106,7 +107,7 @@ Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, 
 | UXT-002 | Cari tahu ST Anda sedang di meja siapa | Menyebut jabatannya |
 | UXT-003 | Sebagai pejabat, kembalikan ST yang tanggalnya salah, dari ponsel | Alasan terkirim |
 | UXT-004 | Perbaiki ST yang dikembalikan lalu ajukan ulang | Putaran 2 berjalan |
-| UXT-005 | Terbitkan ST yang sudah disetujui, cetak, dan unggah pindaiannya | Status ditandatangani |
+| UXT-005 | Terbitkan ST yang sudah disetujui, cetak, dan unggah pindaiannya | Status ditandatangani, dan peserta menyatakan bentuknya sama dengan surat resmi |
 | UXT-006 | Pejabat cuti 3 hari; tetapkan penggantinya | Plh terdaftar dengan tanggal benar |
 
 Tugas berikut untuk slice E1. Pesertanya lain: 2 kepala desa atau lurah, 2 ketua RW atau RT, dan 1 pejabat unit.

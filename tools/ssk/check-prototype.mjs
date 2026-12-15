@@ -63,6 +63,24 @@ await step("UXT-005 issue and upload", async () => {
   await p.locator("input[type=file]").first().setInputFiles({ name: "pindai.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 x") }); await has(p, "Ditandatangani"); await shoot(p, "documents");
   await p.getByRole("link", { name: "Pratinjau cetak" }).first().click(); await has(p, "SURAT TUGAS"); await shoot(p, "print");
 });
+const pages = async (hash) => { await nav(p, hash); return (await p.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b/g).length; };
+await step("TST-049-1 and TST-049-2 sheets follow the regency form and fit A4", async () => {
+  if (await pages("/cetak/ST-8CWMU/ST-8CWMU-st-all") !== 1) throw new Error("duty letter is not one page");
+  for (const text of ["Puskesmas Contoh 1", "MEMERINTAHKAN:", "Pangkat/gol", "Kepala Puskesmas Contoh 1,", "Paraf hierarki"]) if (!(await p.locator(".paper").innerText()).toLowerCase().includes(text.toLowerCase())) throw new Error(`missing: ${text}`);
+  if (await pages("/cetak/ST-8CWMU/ST-8CWMU-spd-P10") !== 2) throw new Error("travel letter is not two pages");
+  for (const text of ["Pejabat Pembuat Komitmen", "Lembar ke", "Tingkat biaya", "VIII.", "PERHATIAN"]) await has(p, text);
+  if (/Rp/.test(await p.locator("main").innerText())) throw new Error("an amount is printed");
+});
+await step("nothing on a sheet is cut off, four travellers included", async () => {
+  for (const hash of ["/cetak/ST-8CWMU/ST-8CWMU-st-all", "/cetak/ST-8CWMU/ST-8CWMU-spd-P10"]) {
+    await nav(p, hash); await p.emulateMedia({ media: "print" });
+    if (hash.endsWith("all")) await p.evaluate(() => { const item = document.querySelector(".clause li dl").closest("li"); for (let i = 0; i < 3; i++) item.parentElement.append(item.cloneNode(true)); });
+    // The signature block is last: the space left below it, in millimetres. The slanted watermark is not content.
+    const left = await p.evaluate(() => [...document.querySelectorAll(".paper")].map((x) => Math.round((x.getBoundingClientRect().bottom - x.querySelector(".foot").getBoundingClientRect().bottom) / 3.78))); await p.emulateMedia({ media: null });
+    console.log(`     space below the signature: ${left.join(", ")} mm`);
+    if (left.some((mm) => mm < 10)) throw new Error("too close to the edge");
+  }
+});
 await step("operator sees no amounts", async () => { await nav(p, "/st/ST-7K3QF"); const t = await p.locator("main").innerText(); if (/Rp \d/.test(t)) throw new Error("amount visible"); });
 await step("UXT-006 assign Plh", async () => {
   await as(p, "P7"); await nav(p, "/pejabat-baru"); await p.getByRole("button", { name: "Tetapkan", exact: true }).click(); await has(p, "Periksa 3 isian");
@@ -99,7 +117,7 @@ await step("UXT-003 return from a phone", async () => {
 });
 
 // every screen, every persona that can see it: axe in both themes, overflow at 360 px, one h1
-const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada"]]];
+const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada"]]];
 let scans = 0;
 for (const [width, theme] of [[1280, "light"], [360, "light"], [1280, "dark"], [360, "dark"]]) {
   const q = await open(width); if (theme === "dark") await q.locator("[data-do=theme]").click();

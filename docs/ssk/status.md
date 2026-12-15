@@ -15,6 +15,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Spesifikasi slice S1, termasuk hierarki puskesmas, rumah sakit, farmasi, dan laboratorium | Draf lengkap | `bun run ssk:spec:check` |
 | Spesifikasi slice E1, akses mitra dari pusat sampai RT | Draf lengkap | `bun run ssk:spec:check` |
 | Rancangan sistem | Draf, diperiksa terhadap kode platform | [system-design.md](system-design.md) |
+| Bentuk cetak ST dan SPD menurut Perbup 7/2025 | Ada di prototipe; belum diperiksa operator surat | [naskah-cetak.md](naskah-cetak.md) |
 | Kontrak API dan mock | Draf | `bun run ssk:mock` |
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |

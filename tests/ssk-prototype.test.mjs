@@ -138,6 +138,38 @@ describe("organisation in the prototype", () => {
   });
 });
 
+describe("printed sheets (ALG-009)", () => {
+  test("TST-049-1: the letterhead is the institution's, with the Dinas above a UPTD", () => {
+    const state = createState();
+    expect(R.letterhead(state, "BA")).toMatchObject({ lines: ["Pemerintah Kabupaten Contoh", "Dinas Kesehatan Contoh"], isUptd: false });
+    expect(R.letterhead(state, "PT")).toMatchObject({ lines: ["Pemerintah Kabupaten Contoh", "Dinas Kesehatan Contoh", "Puskesmas Contoh 1"], isUptd: true });
+  });
+
+  test("an acting officer signs under the office that is replaced, not under their own", () => {
+    const state = createState();
+    expect(R.signatureTitle(state, "DIN", "acting_absent")).toBe("Plh. Kepala Dinas Kesehatan Contoh");
+    expect(R.signatureTitle(state, "RS", "definitive")).toBe("Direktur RSUD Pratama Contoh");
+  });
+
+  test("initials list at most three approvers below the signer, the highest first, without skipped steps", () => {
+    const state = createState();
+    expect(R.initialsOf(state, order(state, "ST-6VJKM"))).toEqual(["Sekretaris dinas", "Kepala bidang", "Verifikator keuangan"]);
+    expect(R.initialsOf(state, order(state, "ST-8CWMU"))[0]).toBe("Kepala tata usaha");
+  });
+
+  test("TST-050-1: the travel letter has its own signer", () => {
+    const [st, spd] = order(createState(), "ST-8CWMU").documents;
+    expect([st.signerId, spd.signerId]).toEqual(["J8", "J19"]);
+  });
+
+  test("TST-050-2: without that officer nothing is issued and no number is used", () => {
+    const state = createState(), o = order(state, "ST-4BTZN"), before = state.numbers.length;
+    state.holders.find((h) => h.unitId === "DIN" && h.roleKey === "commitment_officer").revoked = true;
+    expect(codeOf(() => R.issueDocuments(state, o, "P6", R.TODAY))).toBe("NO_SPD_ISSUER");
+    expect([state.numbers.length, o.status]).toEqual([before, "approved"]);
+  });
+});
+
 describe("regional access in the prototype (ALG-008)", () => {
   const seen = (state, id) => R.schedulesFor(state, id).map((x) => x.id);
 

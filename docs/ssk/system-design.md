@@ -74,7 +74,7 @@ flowchart LR
 
 Diagram menunjukkan arah ketergantungan: aturan domain tidak mengenal database, dan modul lain hanya dicapai lewat port-nya.
 
-- **domain** berisi ALG-001 sampai ALG-008 sebagai fungsi murni. Ujinya tidak memerlukan database.
+- **domain** berisi ALG-001 sampai ALG-009 sebagai fungsi murni. Ujinya tidak memerlukan database.
 - **application** membuka transaksi, memeriksa izin dan cakupan, memanggil domain, menulis, lalu mencatat audit.
 - **infrastructure** berisi kueri. Tidak ada kueri di rute atau layar.
 
@@ -127,7 +127,7 @@ Diagram menunjukkan bahwa keputusan ditolak bila isi yang dilihat pejabat bukan 
 
 ### 4.3 Menerbitkan
 
-Satu transaksi: kunci ST, kunci pencacah nomor, naikkan nilainya, tulis nomor, cuplikan, sidik jari, dan dokumen. Gagal di titik mana pun membatalkan semuanya, termasuk nomornya. Karena itu tidak ada nomor yang hilang dan tidak ada dokumen tanpa nomor.
+Satu transaksi: kunci ST, pastikan penerbit SPD terdaftar, kunci pencacah nomor, naikkan nilainya, tulis nomor, cuplikan, sidik jari, dan dokumen. Gagal di titik mana pun membatalkan semuanya, termasuk nomornya. Karena itu tidak ada nomor yang hilang dan tidak ada dokumen tanpa nomor.
 
 ### 4.4 Mengunggah pindaian
 

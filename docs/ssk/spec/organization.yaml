@@ -54,6 +54,14 @@ default_policies:
   - org_level: uptd
     steps: [{ role_key: admin_head, unit_source: institution, condition: always }, { role_key: final_approver, unit_source: institution, condition: always }]
 
+# Siapa menandatangani naskah apa. role_key commitment_officer dipegang pejabat penerbit SPD; ia bukan langkah persetujuan.
+signatories:
+  - { document: st, signer: "Kepala Dinas", role_key: final_approver, applies: "ST dinas", status: terverifikasi, basis: "Perbup 7/2025 Lampiran II; Perbup 2/2024 Pasal 6 ayat (2) huruf c" }
+  - { document: st, signer: "Kepala UPTD atau Direktur", role_key: final_approver, applies: "ST puskesmas, rumah sakit, dan UPTD lain", status: usulan, basis: "Perbup 7/2025 Lampiran II memberi wewenang; Perbup 2/2024 Pasal 6 menyebut kepala perangkat daerah untuk perjalanan dinas (OD-16)" }
+  - { document: st, signer: "Bupati", role_key: "-", applies: "Perjalanan dinas kepala dinas sendiri; di luar SSK", status: terverifikasi, basis: "Perbup 2/2024 Pasal 6 ayat (2) huruf a" }
+  - { document: spd, signer: "Pejabat Pembuat Komitmen", role_key: commitment_officer, applies: "SPD, bentuk yang berlaku sekarang", status: usulan, basis: "Perbup 7/2025 Pasal 7 ayat (4) (OD-04)" }
+  - { document: spd, signer: "Pengguna Anggaran atau Kuasa Pengguna Anggaran", role_key: commitment_officer, applies: "SPD, bentuk pengganti bila diputuskan", status: usulan, basis: "Perbup 2/2024 Pasal 1 angka 29 dan Lampiran I (OD-04)" }
+
 # Jenjang pemangku kepentingan di luar dinas. depth = jumlah ruas kode wilayah.
 # sees: schedule = jadwal kegiatan yang dibagikan; summary = rekap tanpa rincian.
 # acknowledge: boleh menandai sudah menerima jadwal.

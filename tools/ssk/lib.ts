@@ -31,6 +31,7 @@ export type Organization = {
   unit_kinds: UnitKind[];
   offices: { org_level: string; role_key: string; name: string }[];
   default_policies: { org_level: string; steps: { role_key: string; unit_source: string; condition: string }[] }[];
+  signatories: { document: string; signer: string; role_key: string; applies: string; status: string; basis: string }[];
   stakeholder_levels: (Named & { depth: number; example: string; sees: string[]; acknowledge: boolean })[];
 };
 
@@ -174,6 +175,9 @@ function checkOrganization({ organization: org, permissions, openapi }: Spec): s
   }
   const contractKinds = JSON.stringify(openapi.components.schemas.UnitKind.enum);
   if (contractKinds !== JSON.stringify([...kinds.keys()])) out.push("contract: UnitKind differs from organization.yaml");
+  const roles = new Set(openapi.components.schemas.RoleKey.enum);
+  for (const row of org.signatories) if (row.role_key !== "-" && !roles.has(row.role_key)) out.push(`signatory ${row.signer}: unknown role ${row.role_key}`);
+  for (const document of ["st", "spd"]) if (!org.signatories.some((row) => row.document === document && row.role_key !== "-")) out.push(`document ${document}: has no signatory`);
   if (JSON.stringify(openapi.components.schemas.StakeholderLevel.enum) !== JSON.stringify(org.stakeholder_levels.map((l) => l.id))) out.push("contract: StakeholderLevel differs from organization.yaml");
   org.stakeholder_levels.forEach((l, i) => { if (l.depth !== i) out.push(`stakeholder level ${l.id}: depth must be ${i}`); });
 
@@ -363,6 +367,8 @@ export function renderCatalog(spec: Spec): Record<string, string> {
     table(["Jenis", "Induk", "Pimpinan", "Wilayah kerja", "Dasar", "Status"], org.unit_kinds.map((k) => [k.name, k.parents.map(kindName).join(", ") || "-", k.head, k.service_area === "desa" ? "Desa atau kelurahan" : "-", k.basis, k.status])),
     "## Alur persetujuan usulan",
     table(["Tingkat", "Langkah"], org.default_policies.map((p) => [org.org_levels.find((l) => l.id === p.org_level)!.name, p.steps.map((s, i) => `${i + 1}. ${officeName(p.org_level, s.role_key)}${conditions[s.condition]}`).join("<br>")])),
+    "## Penanda tangan naskah",
+    table(["Naskah", "Penanda tangan", "Berlaku untuk", "Dasar", "Status"], org.signatories.map((row) => [row.document.toUpperCase(), row.signer, row.applies, row.basis, row.status])),
     "## Jenjang pemangku kepentingan",
     table(["Jenjang", "Contoh", "Jadwal", "Rekap", "Tanda terima"], org.stakeholder_levels.map((l) => [l.name, l.example, l.sees.includes("schedule") ? "ya" : "-", l.sees.includes("summary") ? "ya" : "-", l.acknowledge ? "ya" : "-"]))
   ]);

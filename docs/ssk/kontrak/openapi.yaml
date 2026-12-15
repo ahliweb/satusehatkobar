@@ -1963,6 +1963,8 @@ paths:
                       unitPrice: "350000.00"
                       amount: "350000.00"
                   total: "550000.00"
+                  departFrom: Kantor Dinas Contoh
+                  transportMode: Kendaraan dinas
                   rowVersion: 5
                 meta:
                   correlationId: corr-contoh-0001
@@ -2020,6 +2022,7 @@ paths:
       x-permission: ssk.duty_costs.update
       x-requirements:
         - REQ-009
+        - REQ-051
       parameters:
         - name: dutyOrderId
           in: path
@@ -2048,6 +2051,8 @@ paths:
                   quantity: "1.00"
                   unitLabel: kali
                   unitPrice: "350000.00"
+              departFrom: Kantor Dinas Contoh
+              transportMode: Kendaraan dinas
               rowVersion: 5
       responses:
         "200":
@@ -2091,6 +2096,8 @@ paths:
                       unitPrice: "350000.00"
                       amount: "350000.00"
                   total: "550000.00"
+                  departFrom: Kantor Dinas Contoh
+                  transportMode: Kendaraan dinas
                   rowVersion: 6
                 meta:
                   correlationId: corr-contoh-0001
@@ -3523,6 +3530,7 @@ paths:
       x-requirements:
         - REQ-023
         - REQ-025
+        - REQ-050
       parameters:
         - name: dutyOrderId
           in: path
@@ -3653,7 +3661,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "409":
-          description: "STALE_VERSION, NOT_APPROVED, TEMPLATE_NOT_PUBLISHED, IDEMPOTENCY_CONFLICT"
+          description: "STALE_VERSION, NOT_APPROVED, TEMPLATE_NOT_PUBLISHED, NO_SPD_ISSUER, IDEMPOTENCY_CONFLICT"
           content:
             application/json:
               schema:
@@ -3681,6 +3689,14 @@ paths:
                     error:
                       code: TEMPLATE_NOT_PUBLISHED
                       message: Templat naskah belum diterbitkan.
+                    meta:
+                      correlationId: corr-contoh-0001
+                NO_SPD_ISSUER:
+                  value:
+                    success: false
+                    error:
+                      code: NO_SPD_ISSUER
+                      message: Pejabat penerbit SPD belum ditetapkan.
                     meta:
                       correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:
@@ -3819,6 +3835,7 @@ paths:
       x-requirements:
         - REQ-026
         - REQ-035
+        - REQ-049
       parameters:
         - name: documentId
           in: path
@@ -4538,6 +4555,8 @@ paths:
                       officeId: 00000000-0000-4000-8000-000000000111
                       parentUnitId: 00000000-0000-4000-8000-000000000100
                       unitKind: bidang
+                      letterheadAddress: null
+                      letterheadContact: null
                       status: active
                       rowVersion: 1
                     - id: 00000000-0000-4000-8000-000000000102
@@ -4547,6 +4566,8 @@ paths:
                       officeId: 00000000-0000-4000-8000-000000000111
                       parentUnitId: 00000000-0000-4000-8000-000000000100
                       unitKind: puskesmas
+                      letterheadAddress: null
+                      letterheadContact: null
                       status: active
                       rowVersion: 1
                   nextCursor: null
@@ -4634,6 +4655,8 @@ paths:
                   officeId: 00000000-0000-4000-8000-000000000111
                   parentUnitId: 00000000-0000-4000-8000-000000000100
                   unitKind: bidang
+                  letterheadAddress: null
+                  letterheadContact: null
                   status: active
                   rowVersion: 1
                 meta:
@@ -4802,6 +4825,8 @@ paths:
                   officeId: 00000000-0000-4000-8000-000000000111
                   parentUnitId: 00000000-0000-4000-8000-000000000100
                   unitKind: bidang
+                  letterheadAddress: null
+                  letterheadContact: null
                   status: active
                   rowVersion: 2
                 meta:
@@ -5022,6 +5047,7 @@ paths:
       x-permission: ssk.office_holders.read
       x-requirements:
         - REQ-031
+        - REQ-050
       parameters:
         - name: search
           in: query
@@ -6002,6 +6028,7 @@ paths:
       x-permission: ssk.document_templates.read
       x-requirements:
         - REQ-029
+        - REQ-049
       parameters:
         - name: search
           in: query
@@ -6068,6 +6095,8 @@ paths:
                       documentType: st
                       version: 1
                       status: published
+                      legalBasis: "Perbup 7/2025, Lampiran I"
+                      signerTitle: null
                       blocks:
                         - kind: heading
                           text: SURAT TUGAS
@@ -6127,6 +6156,7 @@ paths:
               $ref: "#/components/schemas/TemplateWrite"
             example:
               documentType: st
+              legalBasis: "Perbup 7/2025, Lampiran I"
               blocks:
                 - kind: heading
                   text: SURAT TUGAS
@@ -6160,6 +6190,8 @@ paths:
                   documentType: st
                   version: 2
                   status: draft
+                  legalBasis: "Perbup 7/2025, Lampiran I"
+                  signerTitle: null
                   blocks:
                     - kind: heading
                       text: SURAT TUGAS
@@ -6306,6 +6338,8 @@ paths:
                   documentType: st
                   version: 2
                   status: published
+                  legalBasis: "Perbup 7/2025, Lampiran I"
+                  signerTitle: null
                   blocks:
                     - kind: heading
                       text: SURAT TUGAS
@@ -8481,6 +8515,8 @@ components:
         - unitKind
         - orgLevel
         - letterCode
+        - letterheadAddress
+        - letterheadContact
         - status
         - rowVersion
       properties:
@@ -8524,6 +8560,14 @@ components:
             - uptd
         letterCode:
           type: string
+        letterheadAddress:
+          type:
+            - string
+            - "null"
+        letterheadContact:
+          type:
+            - string
+            - "null"
         status:
           type: string
           enum:
@@ -8555,6 +8599,16 @@ components:
         letterCode:
           type: string
           pattern: "^[A-Z0-9-]{2,20}$"
+        letterheadAddress:
+          type:
+            - string
+            - "null"
+          maxLength: 240
+        letterheadContact:
+          type:
+            - string
+            - "null"
+          maxLength: 240
         status:
           type: string
           enum:
@@ -9072,6 +9126,8 @@ components:
       required:
         - lines
         - total
+        - departFrom
+        - transportMode
         - rowVersion
       properties:
         lines:
@@ -9081,6 +9137,14 @@ components:
         total:
           type: string
           pattern: "^\\d{1,12}\\.\\d{2}$"
+        departFrom:
+          type:
+            - string
+            - "null"
+        transportMode:
+          type:
+            - string
+            - "null"
         rowVersion:
           type: integer
     CostsWrite:
@@ -9095,8 +9159,26 @@ components:
           items:
             $ref: "#/components/schemas/CostLineWrite"
           maxItems: 300
+        departFrom:
+          type:
+            - string
+            - "null"
+          maxLength: 160
+        transportMode:
+          type:
+            - string
+            - "null"
+          maxLength: 80
         rowVersion:
           type: integer
+      if:
+        properties:
+          lines:
+            minItems: 1
+      then:
+        required:
+          - departFrom
+          - transportMode
     Conflict:
       type: object
       additionalProperties: false
@@ -9214,6 +9296,7 @@ components:
         - admin_head
         - finance_verifier
         - final_approver
+        - commitment_officer
     Capacity:
       type: string
       enum:
@@ -9709,6 +9792,8 @@ components:
         - documentType
         - version
         - status
+        - legalBasis
+        - signerTitle
         - blocks
       properties:
         id:
@@ -9724,6 +9809,12 @@ components:
             - draft
             - published
             - retired
+        legalBasis:
+          type: string
+        signerTitle:
+          type:
+            - string
+            - "null"
         blocks:
           type: array
           items:
@@ -9737,12 +9828,14 @@ components:
         kind:
           type: string
           enum:
+            - letterhead
             - heading
             - text
             - field
             - members
             - destinations
-            - costs
+            - itinerary
+            - initials
             - signature
         text:
           type: string
@@ -10190,10 +10283,20 @@ components:
       additionalProperties: false
       required:
         - documentType
+        - legalBasis
         - blocks
       properties:
         documentType:
           $ref: "#/components/schemas/DocumentType"
+        legalBasis:
+          type: string
+          minLength: 3
+          maxLength: 160
+        signerTitle:
+          type:
+            - string
+            - "null"
+          maxLength: 80
         blocks:
           type: array
           items:

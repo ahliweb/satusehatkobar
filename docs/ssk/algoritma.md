@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki unit, dan wilayah.`
+- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki, wilayah, dan bentuk cetak.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -90,7 +90,7 @@ Di rumah sakit, kepala subbagian TU sekaligus pejabat keuangan. Ia karena itu ha
 
 Dalam transaksi penerbitan:
 
-1. Pastikan ST `approved` dan templat terbit tersedia.
+1. Pastikan ST `approved`, templat terbit tersedia, dan untuk ST berbiaya pejabat penerbit SPD terdaftar (ALG-009).
 2. Kunci baris pencacah `(unit, jenis, tahun)`; buat bila belum ada.
 3. Naikkan `last_value`, susun nomor menurut pola, dan catat di buku nomor.
 4. Untuk SPD, ulangi per pelaksana menurut `sort_no`.
@@ -98,7 +98,7 @@ Dalam transaksi penerbitan:
 
 Bila transaksi gagal, pencacah ikut batal sehingga tidak ada nomor yang hilang. Pencabutan mengubah status nomor menjadi `void` dan tidak menurunkan pencacah. Tahun mengikuti tanggal WIB saat terbit.
 
-Pola resmi belum diketahui (OD-03). Contoh di dokumen dan prototipe berawalan `CONTOH/` supaya tidak disangka nomor sah.
+Perbup 7/2025 Pasal 22 menyerahkan penomoran ke aturan lain, sehingga pola resmi belum diketahui (OD-03). Contoh di dokumen dan prototipe berawalan `CONTOH/` supaya tidak disangka nomor sah.
 
 ### ALG-005 Bentrok penugasan
 
@@ -171,6 +171,25 @@ Aturan tambahan:
 - Rekap menghitung jadwal `published` per unit, dan per wilayah satu tingkat di bawah pembacanya: kecamatan untuk pusat, provinsi, dan kabupaten; desa untuk kecamatan. Judul dan tempat tidak ikut.
 - Puskesmas hanya dapat membagikan ke wilayah kerjanya. Dinas dan UPTD lain dapat membagikan ke seluruh kabupaten.
 - Agenda yang dibatalkan menarik jadwalnya dalam transaksi yang sama.
+
+### ALG-009 Bentuk cetak dan penanda tangan
+
+1. **Kop** berasal dari lembaga puncak unit pembuat, bukan dari bidang atau pustu. Dinas: nama pemerintah kabupaten, lalu nama dinas yang ditebalkan. UPTD: nama pemerintah kabupaten, nama dinas, lalu nama UPTD yang ditebalkan. Perbandingan ukuran hurufnya 3 banding 4.
+2. **ST** ditandatangani pemegang langkah akhir. Sebutannya jabatan dan lembaganya, misalnya "Kepala Dinas Kesehatan Contoh". Pejabat sementara didahului "Plt." atau "Plh." di depan jabatan yang digantikan, **bukan** di depan jabatan aslinya.
+3. **SPD** ditandatangani pemegang jabatan `commitment_officer` di lembaga itu. Bila kosong, seluruh penerbitan ditolak dengan `NO_SPD_ISSUER` sebelum nomor diambil. Sebutannya berasal dari templat.
+4. **Blok tanda tangan** memuat nama, pangkat dan golongan, serta NIP. Pada SPD pangkat tidak dicetak, mengikuti contoh lampirannya.
+5. **Paraf hierarki** berisi jabatan yang menyetujui di bawah penanda tangan, dari yang tertinggi, paling banyak tiga. Langkah yang dilewati tidak dicetak. Letaknya di lembar terakhir ST dan lembar pertama SPD.
+6. **Halaman belakang SPD** mencetak nama tempat berurutan: kedudukan, setiap tujuan, lalu kembali ke kedudukan. Tanggal, nama, dan NIP pejabat setempat dibiarkan kosong karena merekalah yang mengesahkannya.
+7. Rincian biaya **tidak** dicetak pada SPD, karena formulirnya tidak memuatnya.
+
+| Keadaan | Kop | Penanda tangan ST | Penanda tangan SPD |
+| --- | --- | --- | --- |
+| ST bidang, kepala dinas definitif | Dinas | Kepala Dinas Kesehatan Contoh | penerbit SPD dinas |
+| ST bidang, sekretaris menjadi Plh. | Dinas | Plh. Kepala Dinas Kesehatan Contoh | penerbit SPD dinas |
+| ST pustu | Puskesmas | Kepala Puskesmas Contoh 1 | penerbit SPD puskesmas |
+| ST seksi rumah sakit | RSUD | Direktur RSUD Pratama Contoh | penerbit SPD RSUD |
+
+Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan lembar tambahan, yang belum dirancang.
 
 ## Changelog
 

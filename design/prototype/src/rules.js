@@ -11,7 +11,7 @@ export const ACTIVE = new Set(["draft", "in_review", "returned", "approved", "is
 const OCCUPYING = new Set(["in_review", "returned", "approved", "issued", "signed"]);
 export const STEP_ROLES = {
   unit_head: "Kepala bidang", secretary: "Sekretaris dinas", admin_head: "Kepala tata usaha",
-  finance_verifier: "Verifikator keuangan", final_approver: "Pejabat akhir"
+  finance_verifier: "Verifikator keuangan", final_approver: "Pejabat akhir", commitment_officer: "Pejabat penerbit SPD"
 };
 export const LEVELS = { dinas: "Dinas", puskesmas: "Puskesmas", rumah_sakit: "Rumah sakit", uptd: "UPTD lain" };
 /** Who may stand above whom (docs/ssk/spec/organization.yaml). `head` titles the unit's own leader. */
@@ -25,10 +25,24 @@ export const KINDS = {
 export function officeName(state, unitId, roleKey) {
   const own = unit(state, unitId);
   if (roleKey === "final_approver" || (roleKey === "unit_head" && own.kind !== "bidang")) return KINDS[own.kind].head;
+  if (roleKey === "commitment_officer") return "Pejabat Pembuat Komitmen";
   if (roleKey === "admin_head" && own.orgLevel === "uptd") return "Kepala subbagian tata usaha";
   if (roleKey === "finance_verifier" && own.orgLevel === "rumah_sakit") return "Kepala subbagian tata usaha";
   return STEP_ROLES[roleKey];
 }
+/** The office as it stands above a signature: "Kepala Dinas Kesehatan Contoh", "Direktur RSUD Pratama Contoh". */
+export const signatureTitle = (state, unitId, capacity) => {
+  const own = unit(state, unitId);
+  return `${capacity === "definitive" ? "" : `${CAPACITIES[capacity]}. `}${own.kind === "rumah_sakit" ? "Direktur" : "Kepala"} ${own.name}`;
+};
+/** Letterhead lines, regency first, the issuing institution last and bold (Perbup 7/2025, Lampiran I, II.B). */
+export const letterhead = (state, unitId) => {
+  const top = unit(state, institutionOf(state, unitId)), parent = top.parentId && unit(state, top.parentId);
+  return { lines: ["Pemerintah Kabupaten Contoh", ...(parent ? [parent.name] : []), top.name], address: top.address, contact: top.contact, isUptd: Boolean(parent) };
+};
+const RANK = ["secretary", "admin_head", "unit_head", "finance_verifier"];
+/** Officers who initial the sheet: those who approved below the signer, highest first, three at most (Pasal 36). */
+export const initialsOf = (state, order) => order.rounds.at(-1).steps.filter((s) => s.state === "approved" && !s.isFinal).sort((a, b) => RANK.indexOf(a.roleKey) - RANK.indexOf(b.roleKey)).slice(0, 3).map((s) => officeName(state, s.unitId, s.roleKey));
 export const CAPACITIES = { definitive: "Definitif", acting_vacant: "Plt", acting_absent: "Plh" };
 
 export class RuleError extends Error {
@@ -214,9 +228,11 @@ export function issueDocuments(state, order, actorId, datedOn) {
   const blocked = issueBlock(state, order, actorId);
   if (blocked) fail("ACCESS_DENIED", blocked);
   const final = currentRound(order).decisions.find((d) => currentRound(order).steps[d.stepNo - 1].isFinal);
+  const top = institutionOf(state, order.unitId), issuer = holdersOn(state, top, "commitment_officer", TODAY)[0];
+  if (hasCost(order) && !issuer) fail("NO_SPD_ISSUER", "Pejabat penerbit SPD belum ditetapkan. Minta admin menetapkannya di Unit dan pejabat.");
   const make = (type, memberId) => {
-    const number = takeNumber(state, order.unitId, type);
-    return { id: `${order.id}-${type}-${memberId ?? "all"}`, type, memberId, number, datedOn, signerId: final.personId, signerCapacity: final.capacity, templateVersion: state.templates.filter((t) => t.type === type && t.status === "published").at(-1).version, status: "issued", file: null };
+    const number = takeNumber(state, order.unitId, type), signer = type === "spd" ? issuer : final;
+    return { id: `${order.id}-${type}-${memberId ?? "all"}`, type, memberId, number, datedOn, signerId: signer.personId, signerCapacity: signer.capacity, templateVersion: state.templates.filter((t) => t.type === type && t.status === "published").at(-1).version, status: "issued", file: null };
   };
   order.documents = [make("st", null), ...(hasCost(order) ? order.members.map((m) => make("spd", m.personId)) : [])];
   order.status = "issued";

@@ -25,6 +25,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Tahu siapa di luar dinas yang dapat melihat apa | [access-control.md](access-control.md) bagian 8 |
 | Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
 | Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
+| Memeriksa bentuk cetak ST dan SPD terhadap tata naskah daerah | [naskah-cetak.md](naskah-cetak.md) |
 | Memeriksa dasar aturan dan standar | [regulasi-dan-standar.md](regulasi-dan-standar.md) |
 | Tahu urutan pekerjaan berikutnya | [roadmap.md](roadmap.md), [backlog.md](backlog.md) |
 | Tahu alasan sebuah pilihan teknis | [adr/README.md](adr/README.md) |

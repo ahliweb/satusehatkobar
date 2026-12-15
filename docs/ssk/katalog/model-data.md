@@ -29,7 +29,7 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
-- **Kebutuhan:** REQ-030, REQ-038
+- **Kebutuhan:** REQ-049, REQ-030, REQ-038
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -38,6 +38,9 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 | `unit_kind` | text | wajib | S1 | salah satu unit_kinds di spec/organization.yaml; jenis induk diperiksa trigger |
 | `org_level` | text | wajib | S1 | dinas, puskesmas, rumah_sakit, uptd; diturunkan dari unit_kind dan menentukan kebijakan alur |
 | `letter_code` | text | wajib | S1 | kode unit pada nomor surat |
+| `letterhead_address` | text | opsional | S0 | alamat pada kop; wajib untuk unit puncak lembaga |
+| `letterhead_contact` | text | opsional | S0 | telepon, pos-el, dan laman pada kop |
+| `logo_media_id` | uuid | opsional | S0 | logo UPTD di kanan kop; logo daerah disimpan satu untuk tenant |
 | `status` | text | wajib | S1 | active, inactive |
 
 ## awcms_ssk_staff_positions
@@ -47,7 +50,7 @@ Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforc
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Masa berlaku tidak tumpang tindih per employment_id (EXCLUDE). Hanya tambah; perubahan menutup baris lama.
-- **Kebutuhan:** REQ-007, REQ-035
+- **Kebutuhan:** REQ-007, REQ-051, REQ-035
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -55,6 +58,7 @@ Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforc
 | `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
 | `rank_grade` | text | opsional | S2 | pangkat dan golongan; kosong untuk non-ASN |
 | `position_title` | text | wajib | S2 | nama jabatan resmi |
+| `travel_class` | text | wajib | S1 | A, B, atau C menurut Perbup 2/2024 Pasal 7; dicetak pada SPD |
 | `effective_from` | date | wajib | S1 | mulai berlaku |
 | `effective_to` | date | opsional | S1 | akhir eksklusif; kosong = masih berlaku |
 
@@ -65,7 +69,7 @@ Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Satu pemegang definitif per (unit_id, role_key) pada satu waktu (EXCLUDE). Plt dan Plh mendahului definitif selama masa berlakunya.
-- **Kebutuhan:** REQ-002, REQ-017, REQ-031
+- **Kebutuhan:** REQ-002, REQ-017, REQ-050, REQ-031
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -160,7 +164,7 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002.
-- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-033
+- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -173,6 +177,8 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 | `basis_text` | text | opsional | S1 | dasar penugasan; wajib bila tanpa agenda |
 | `starts_on` | date | wajib | S2 | tanggal mulai |
 | `ends_on` | date | wajib | S2 | tanggal selesai, >= starts_on |
+| `depart_from` | text | opsional | S1 | tempat berangkat pada SPD; wajib bila has_cost |
+| `transport_mode` | text | opsional | S1 | alat angkut pada SPD; wajib bila has_cost |
 | `has_cost` | boolean | wajib | S1 | diturunkan server dari baris biaya |
 | `status` | text | wajib | S1 | draft, in_review, returned, approved, issued, signed, rejected, cancelled, revoked |
 | `current_round` | smallint | wajib | S1 | 0 sebelum diajukan |
@@ -303,7 +309,7 @@ Pencacah nomor per unit, jenis, dan tahun.
 | `document_type` | text | wajib | S1 | st atau spd |
 | `year` | smallint | wajib | S1 | tahun WIB saat terbit |
 | `last_value` | integer | wajib | S1 | hanya naik |
-| `pattern` | text | wajib | S1 | pola nomor; nilai resmi menunggu OD-03 |
+| `pattern` | text | wajib | S1 | pola nomor, termasuk kode klasifikasi arsip; nilai resmi menunggu OD-03 |
 
 ## awcms_ssk_document_numbers
 
@@ -329,7 +335,7 @@ Versi templat naskah ST dan SPD.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, document_type, version). Baris terbit tidak dapat diubah. published_by berbeda dari created_by (CHECK).
-- **Kebutuhan:** REQ-025, REQ-029
+- **Kebutuhan:** REQ-025, REQ-029, REQ-049
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -337,6 +343,8 @@ Versi templat naskah ST dan SPD.
 | `version` | integer | wajib | S1 | naik satu per terbit |
 | `status` | text | wajib | S1 | draft, published, retired |
 | `body` | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas |
+| `legal_basis` | text | wajib | S0 | peraturan yang diikuti bentuknya, misalnya Perbup 7/2025 Lampiran I |
+| `signer_title` | text | opsional | S1 | sebutan penerbit SPD: Pejabat Pembuat Komitmen atau Pengguna Anggaran/Kuasa Pengguna Anggaran (OD-04) |
 | `published_by` | uuid | opsional | S1 | FK awcms_tenant_users |
 
 ## awcms_ssk_documents
@@ -346,7 +354,7 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (duty_order_id, document_type, member_id) untuk dokumen yang tidak dicabut. Kolom isi tidak dapat diubah (trigger).
-- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-033, REQ-035
+- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
