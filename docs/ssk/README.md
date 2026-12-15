@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah tautan ke modul-tenant.md.`
+- Version: `v0.1.2`
+- Last updated: `2026-12-16`
+- Changeset: `Menambah tautan ke bahan riset K/01 dan K/02.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
@@ -18,7 +18,8 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Memahami produk dan batasnya | [blueprint.md](blueprint.md), [prd.md](prd.md) |
 | Tahu apa yang diambil dari konsep lama | [asal-konsep.md](asal-konsep.md) |
 | Memutuskan hal yang masih terbuka | [keputusan-terbuka.md](keputusan-terbuka.md) |
-| Menguji prototipe dengan pegawai | [ux.md](ux.md) |
+| Menguji prototipe dengan pegawai | [ux.md](ux.md), [bahan uji K/02](riset/k02-bahan-uji-usabilitas.md) |
+| Menyiapkan pengukuran proses ST manual | [bahan pengukuran K/01](riset/k01-pengukuran-st-manual.md) |
 | Menilai keamanan dan data pribadi | [threat-model.md](threat-model.md), [dpia.md](dpia.md) |
 | Memeriksa rancangan data dan akses | [data-model.md](data-model.md), [access-control.md](access-control.md) |
 | Melihat hierarki dinas, puskesmas, rumah sakit, dan UPTD lain | [katalog organisasi](katalog/organisasi.md) |
@@ -56,6 +57,10 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 Dokumen di direktori ini hanya berbahasa Indonesia karena pembacanya pegawai dinas. Kode, skema, dan nama teknis berbahasa Inggris. Alasannya ada di [ADR-SSK-0002](adr/0002-satu-modul-dan-pita-migrasi.md).
 
 ## Changelog
+
+### 2026-12-16 - v0.1.2
+
+- Menambah tautan ke bahan riset [K/01](riset/k01-pengukuran-st-manual.md) dan [K/02](riset/k02-bahan-uji-usabilitas.md).
 
 ### 2026-12-15 - v0.1.1
 

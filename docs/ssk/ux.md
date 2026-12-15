@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Langkah 4: alur, layar, dan rencana uji usabilitas. Uji belum dilakukan.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-16`
+- Changeset: `Menautkan bahan uji K/02 di bagian 5. Rencana tidak berubah; uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -94,6 +94,8 @@ Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, 
 
 ## 5. Rencana uji usabilitas (UXT)
 
+Bahan moderator untuk UXT-001 sampai UXT-006 (naskah, lembar persetujuan, lembar pengamatan, aturan menilai berat temuan) ada di [riset/k02-bahan-uji-usabilitas.md](riset/k02-bahan-uji-usabilitas.md).
+
 | Isian | Nilai |
 | --- | --- |
 | Peserta | 5 sampai 8 orang: 2 atau 3 pemohon, 1 atau 2 pejabat, 1 keuangan, 1 atau 2 operator |
@@ -149,6 +151,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-16 - v0.1.1
+
+- Menautkan bahan uji K/02 di bagian 5.
 
 ### 2026-12-15 - v0.1.0
 
