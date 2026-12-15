@@ -73,7 +73,7 @@ Diagram menunjukkan dua peraturan yang membentuk templat dan tiga keputusan yang
 
 ## 6. Cara memeriksa
 
-`bun run ssk:prototype:check` mencetak ST dan SPD menjadi PDF dan memastikan jumlah halamannya. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
+Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD menjadi PDF dan memastikan jumlah halamannya. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
 
 ## Changelog
 

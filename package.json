@@ -52,6 +52,7 @@
     "ssk:mock:esign": "bun tools/ssk/mock.ts --esign",
     "ssk:prototype": "bun tools/ssk/build-prototype.ts",
     "ssk:prototype:check": "bun tools/ssk/check-prototype.mjs",
+    "ssk:prototype:export": "bun tools/ssk/export-prototype.mjs",
     "docs:i18n:stamp": "bun tools/docs-i18n-stamp.mjs",
     "docs:formal:guide": "bun tools/dokumen-formal.ts generate --kind guide",
     "docs:formal:sop": "bun tools/dokumen-formal.ts generate --kind sop",

@@ -53,6 +53,7 @@ bun test
 | `bun run ssk:mock:esign` | Simulate the BSrE signing service on port 4324 |
 | `bun run ssk:prototype` | Build the clickable prototype |
 | `bun run ssk:prototype:check` | Drive the prototype in a real browser, with axe |
+| `bun run ssk:prototype:export` | Write the screenshots and the print sample next to the prototype |
 | `bun run check:cms` | The full gate chain of `apps/cms` |
 | `bun run ci` | Every local CI leg of this product |
 

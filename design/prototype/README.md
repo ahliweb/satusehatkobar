@@ -10,6 +10,15 @@ Setiap lembaga contoh memakai satu jalur naskah: kertas, TTE lewat SSK, atau SRI
 
 Tugas untuk peserta ada di [rencana uji usabilitas](../../docs/ssk/ux.md).
 
+## Bahan yang siap dibagikan
+
+| Berkas | Isi |
+| --- | --- |
+| [`samples/duty-and-travel-letters.pdf`](samples/duty-and-travel-letters.pdf) | Contoh cetak: ST kertas, ST elektronik, SPD halaman depan dan belakang |
+| [`screens/`](screens) | Gambar layar, terang dan gelap, desktop dan ponsel (awalan `m-`) |
+
+Keduanya dibuat dari prototipe dengan `bun run ssk:prototype:export`. Jalankan lagi setiap kali prototipe berubah. Jangan menyunting hasilnya. Perintah ini memerlukan peramban dan `pdfunite` (paket `poppler-utils`).
+
 ## Mengubah prototipe
 
 | Berkas | Isi |

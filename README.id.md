@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:0f9a976ad41de5e7de51a2e384ecd0faed6d75ad21854448399c01f57e70cf60 -->
+<!-- i18n-source-hash: sha256:711b3147481ed28a614be1f43032382e892ad5a7c17b470f1702c9e08ebf764a -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
@@ -55,6 +55,7 @@ bun test
 | `bun run ssk:mock:esign` | Menyimulasikan layanan tanda tangan BSrE di port 4324 |
 | `bun run ssk:prototype` | Membangun prototipe |
 | `bun run ssk:prototype:check` | Menjalankan prototipe di peramban sungguhan, dengan axe |
+| `bun run ssk:prototype:export` | Membuat gambar layar dan contoh cetak di samping prototipe |
 | `bun run check:cms` | Rangkaian gerbang penuh `apps/cms` |
 | `bun run ci` | Semua leg CI lokal produk ini |
 
