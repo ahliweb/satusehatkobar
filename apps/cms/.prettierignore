@@ -1,0 +1,39 @@
+node_modules
+dist
+.astro
+bun.lock
+CHANGELOG.md
+.changeset/*.md
+.claude/worktrees/
+graphify-out/
+# compiled message catalogs (bun run i18n:compile, ADR-0095) — same reason one
+# line up. `i18n:catalog:check` proves these files are FRESH by recompiling the
+# .po and comparing bytes, so the compiler has to be their only author. Prettier
+# unquotes object keys that do not need quotes ("Approvals" -> Approvals), which
+# is a change the compiler would not make and would therefore read as staleness
+# on every run — a permanently red gate that no edit could fix.
+src/lib/i18n/catalogs/*.generated.ts
+# vendored, pinned OMES v1 Control Center contract snapshot (Issue
+# ahliweb/omes#197, ADR-0122) — scripts/sync-omes-contracts.ts copies these
+# files byte-for-byte from a pinned OMES commit and records a SHA-256 of
+# each one in PIN.json. Reformatting them would diverge from the upstream
+# bytes for no reason and make `contracts:omes:sync:check` report drift
+# against its own pin on every run.
+src/modules/omes-control/contracts/v1/
+# Producer compatibility artifacts, vendored byte-for-byte with their own PIN.json
+# (preflight hashes them), so prettier must not rewrite them either.
+src/modules/omes-control/contracts/compatibility/v1/
+# contract-derived fixtures pack (bun run api:fixtures:generate, Issue #1392) -- the
+# `:check` gate compares bytes, so the generator must be its only author
+fixtures/api-contract/
+# SAST rules copied byte-for-byte from opengrep/opengrep-rules at a pinned commit
+# (ADR-0173). `bun tools/ci/sast/opengrep-scan.ts sinkron-aturan` is their only
+# author; reformatting them would diverge from the upstream bytes. The repo's own
+# rules live in `tools/ci/sast/rules/lokal/` and stay formatted.
+tools/ci/sast/rules/javascript/
+tools/ci/sast/rules/typescript/
+tools/ci/sast/rules/yaml/
+tools/ci/sast/rules/SUMBER.md
+# SAST baseline, written only by `opengrep-scan.ts baseline` (ADR-0173): the
+# script is its author, and a reformat would show up as churn on every `--rapikan`.
+tools/ci/sast/baseline.json

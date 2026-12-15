@@ -1,0 +1,121 @@
+# gitleaks.toml — the `local-ci/security` leg's gitleaks configuration.
+#
+# `gitleaks detect`'s default rule set is entropy/pattern-based and, run
+# over this whole repository once for real, found exactly twenty matches —
+# every one of them either a deliberate test fixture for this codebase's OWN
+# redaction logic (apps/cms/tests/redaction.test.ts's own committed
+# "here is what a real private key/API key LOOKS like" strings, which the
+# test asserts get masked), a machine-generated report (graphify-out/*,
+# which quotes source identifiers that merely look high-entropy), a legacy
+# crawl-index text dump (apps/cms/data/seputarborneo-legacy/), or ordinary
+# prose whose wording happens to trip the entropy heuristic — never a real
+# credential. `bun run audit:dokumen`-style hand-editing (adding one entry
+# per finding, forever) would fight the same noise on every future prose
+# edit; excluding entire generated/fixture SURFACES here instead is the
+# same choice the SAST scan's own exclude list (`SAST_EXCLUDES` in
+# `tools/ci/lib/opengrep-cli.ts`) makes, applied to gitleaks by its own native
+# mechanism.
+#
+# This file extends gitleaks' own default rule set (`useDefault = true`)
+# rather than replacing it — nothing here narrows what counts as a secret,
+# only WHERE this leg looks for one.
+[extend]
+useDefault = true
+
+[allowlist]
+paths = [
+  # Deliberately secret-shaped literals, asserted to be masked by the
+  # redaction logic they test — the whole POINT of this file is a
+  # private-key/API-key-shaped string.
+  '''apps/cms/tests/redaction\.test\.ts''',
+  '''apps/cms/tests/security-readiness-checks\.test\.ts''',
+  '''tests/deploy-preflight\.test\.mjs''',
+
+  # Upstream's Telegram delivery unit test (arrived with the AWCMS v10.8.0
+  # sync, #377): a self-generated 50-character webhook `secret_token`
+  # fixture used to assert the validator's 42/43-character length bounds.
+  # It authenticates nothing outside the test; editing the upstream file
+  # to annotate it would be a subtree divergence.
+  '''apps/cms/tests/telegram-delivery\.test\.ts''',
+
+  # Upstream's push-subscription auth_secret encryption test (#424 sync,
+  # ahliweb/awcms#1100) binds a fixed base64url fixture
+  # ("secret-auth-secret") to exercise the at-rest cipher. It authenticates
+  # nothing outside the test; editing the upstream file would be a subtree
+  # divergence.
+  '''apps/cms/tests/push-auth-secret\.test\.ts''',
+
+  # Machine-generated knowledge-graph output — AGENTS.md's "Working with
+  # the knowledge graph" already forbids hand-editing these; a node label
+  # or report line that merely looks high-entropy is not a secret.
+  '''apps/cms/graphify-out/.*''',
+  '''graphify-out/.*''',
+
+  # A legacy crawl-index text dump (URLs and hashes from the Wayback
+  # Machine CDX API), vendored reference data with no logic of its own —
+  # same class of exclusion as the SAST scan's own `apps/cms/data` entry
+  # (vendored reference/sample datasets).
+  '''apps/cms/data/seputarborneo-legacy/.*''',
+
+  # This module's own contract fixtures deliberately name INVALID example
+  # values under keys like "invalid-raw-secret-in-*" to test that a bad
+  # value is rejected — the JSON key states the point.
+  '''apps/cms/src/modules/omes-control/contracts/v1/PIN\.json''',
+
+  # Prose whose wording (not a credential) trips the entropy heuristic.
+  '''apps/cms/docs/awcms/release-process\.md''',
+  '''apps/cms/docs/awcms/release-process\.id\.md''',
+
+  # Upstream's FCM push adapter (arrived with the AWCMS subtree sync, #424):
+  # the two source files only HANDLE a service-account key's PEM header and
+  # footer (naming `-----BEGIN PRIVATE KEY-----` in a comment and in a
+  # `.replace(...)` that strips it) and carry no key material; the test builds
+  # throwaway fixtures around the same header text to exercise the parser and
+  # asserts the key is never logged. Editing upstream files to annotate them
+  # would be a subtree divergence, and a content regex on the header would
+  # excuse a real committed key anywhere, so these three exact paths are
+  # excluded instead.
+  '''apps/cms/src/modules/push-delivery/domain/fcm-credentials\.ts''',
+  '''apps/cms/src/modules/push-delivery/infrastructure/google-access-token\.ts''',
+  '''apps/cms/tests/push-fcm-adapter\.test\.ts''',
+
+  # Upstream files of the awcms f476fdbb sync whose gitleaks matches were each
+  # read and are not credentials; editing upstream files to annotate them would
+  # be a subtree divergence, so these exact paths are excluded instead:
+  #   - the omes-control compatibility PIN lists SHA-256 digests of its fixture
+  #     files (`"invalid-secret-field.json": "8e8ba5..."`), the same class as the
+  #     contracts/v1 PIN excluded above;
+  #   - the channel-accounts, WhatsApp Meta sender and audit-fix tests build
+  #     made-up app secrets (`"0123456789abcdef0123456789abcdef"`,
+  #     `"appsecret1298appsecret1298abcdef"`) and a template key
+  #     (`it1298.reminder`) to exercise HMAC verification and template lookup;
+  #     they authenticate nothing outside the test.
+  '''apps/cms/src/modules/omes-control/contracts/compatibility/v1/PIN\.json''',
+  '''apps/cms/tests/integration/channel-accounts-api\.integration\.test\.ts''',
+  '''apps/cms/tests/integration/whatsapp-meta-audit-lows\.integration\.test\.ts''',
+  '''apps/cms/tests/integration/whatsapp-meta-audit-fixes\.integration\.test\.ts''',
+  '''apps/cms/tests/whatsapp-meta-senders\.test\.ts'''
+]
+
+# Not a path exclusion: this one benign line (`row.p256dhKey`/`row.p256dh_key`,
+# a Web Push subscription's own column name — RFC 8291's ECDH public key
+# field, never a secret literal) tripped the generic-api-key rule's
+# `key\s*=` shape on the property NAME, not any value. A path exclusion
+# would be too broad for a real, non-generated application source file
+# (apps/cms/src/modules/push-delivery/application/subscription-directory.ts);
+# a content regex excuses only this exact benign shape.
+#
+# Two more benign literals, excused by their exact text for the same reason:
+#   - `AKIAIOSFODNN7EXAMPLE` is the AWS documentation's own example access key
+#     id, public by design and valid for nothing; upstream code, docs and tests
+#     use it as the canonical "looks like an AWS key" value (changelog line,
+#     security-readiness redaction samples, the domain-event envelope test).
+#   - `attempt-0123456789abcdef(-A|-B)` are this repo's own Idempotency-Key test
+#     literals (16-128 character keys of `[A-Za-z0-9_-]`, issue #513): a made-up
+#     client token that identifies a retry, not a credential, whose `key = "..."`
+#     shape trips the generic-api-key rule in the idempotency tests.
+regexes = [
+  '''row\.p256dh_key''',
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''attempt-0123456789abcdef(-[AB])?'''
+]

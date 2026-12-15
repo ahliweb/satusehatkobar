@@ -1,0 +1,128 @@
+---
+/**
+ * The site footer (issue #24): contact details, social links, static-page
+ * links, copyright.
+ *
+ * ## "Render only the ones set"
+ *
+ * Applied twice here, the same rule `labelClassName`/`stock-badge` already
+ * apply to product data: a social link renders only if `identity.
+ * socialLinks` actually has one (never a placeholder icon for a platform
+ * nobody configured), and a footer page link (privacy/TOS/shopping guide,
+ * or Redaksi/Pedoman Media Siber/Disclaimer once #28's news pages exist)
+ * renders only if `staticPages` confirms that slug is a live, published
+ * page — see `src/config/routes.ts`'s `FOOTER_PAGE_LINKS` for why the
+ * three press-council links need no separate "does news exist" signal
+ * beyond this.
+ *
+ * Issue #137: `FOOTER_PAGE_LINKS` now comes from `src/config/profil.ts`
+ * (the active profile's own list — `toko`'s six, unchanged; `berita`'s
+ * five; `landing`'s two), and the "Cari Produk" help link renders only
+ * when the profile has a search surface, pointing at whatever that surface
+ * is (`/cari` for `toko`, `/cari-berita` for `berita`).
+ *
+ * ## Issue #166 (2026-09 redesign): the "Kanal" column and dark surface
+ *
+ * `.site-footer` now sits on `.band-inverse` (the mockup's `#0f172a`), and
+ * gains a fourth column — "Kanal" — linking Katalog/Flash sale/Berita/
+ * Program afiliasi, EACH gated on `isGroupActive`/`isRouteActive`
+ * (`src/config/profil.ts`) exactly like every other profile-aware link in
+ * this file already is, so a `landing`/`berita`-only build renders none of
+ * a column it has no routes for. The bottom line's copyright falls back to
+ * `© YEAR name · Semua harga dalam Rupiah` (was bare `© YEAR name`) and
+ * gains the mockup's own Indonesian-language note.
+ */
+import type { SiteIdentity } from "../lib/awcms/profil";
+import type { StaticPageSummary } from "../lib/awcms/pages";
+import { ROUTES } from "../config/routes";
+import { INSTALL_HELP_PATH, isInstallHelpEnabled } from "../lib/pasang-aplikasi";
+import { FOOTER_PAGE_LINKS, SEARCH_SURFACE, isRouteActive } from "../config/profil";
+
+interface Props {
+  identity: SiteIdentity;
+  staticPages: StaticPageSummary[];
+}
+
+const { identity, staticPages } = Astro.props;
+
+const publishedSlugs = new Set(staticPages.map((page) => page.slug));
+const footerLinks = FOOTER_PAGE_LINKS.filter((link) => publishedSlugs.has(link.slug));
+
+type ChannelLink = { href: string; label: string };
+const channelCandidates: Array<ChannelLink | false> = [
+  isRouteActive("products") && { href: ROUTES.products, label: "Katalog" },
+  isRouteActive("flashSale") && { href: ROUTES.flashSale, label: "Flash Sale" },
+  isRouteActive("news") && { href: ROUTES.news, label: "Berita" },
+  isRouteActive("accountAffiliate") && { href: ROUTES.accountAffiliate, label: "Program Afiliasi" }
+];
+const channelLinks: ChannelLink[] = channelCandidates.filter((entry): entry is ChannelLink => entry !== false);
+
+const year = new Date().getFullYear();
+const copyright = identity.copyrightNotice ?? `© ${year} ${identity.name} · Semua harga dalam Rupiah`;
+---
+
+<footer class="site-footer band-inverse">
+  <div class="container site-footer-grid">
+    <div class="site-footer-column">
+      <h2>{identity.name}</h2>
+      {identity.address && <p>{identity.address}</p>}
+      {identity.contactPhone && (
+        <p><a href={`tel:${identity.contactPhone.replace(/[^+\d]/g, "")}`}>{identity.contactPhone}</a></p>
+      )}
+      {identity.contactEmail && (
+        <p><a href={`mailto:${identity.contactEmail}`}>{identity.contactEmail}</a></p>
+      )}
+    </div>
+
+    {identity.socialLinks.length > 0 && (
+      <div class="site-footer-column">
+        <h2>Ikuti Kami</h2>
+        <ul class="social-links">
+          {identity.socialLinks.map((link) => (
+            <li>
+              <a href={link.url} rel="noopener noreferrer" target="_blank">{link.platform}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {footerLinks.length > 0 && (
+      <div class="site-footer-column">
+        <h2>Informasi</h2>
+        <ul class="footer-page-links">
+          {footerLinks.map((link) => (
+            <li><a href={ROUTES.page(link.slug)}>{link.label}</a></li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    <div class="site-footer-column">
+      <h2>Bantuan</h2>
+      <ul class="footer-page-links">
+        <li><a href={ROUTES.contact}>Kontak</a></li>
+        {isInstallHelpEnabled() && <li><a href={INSTALL_HELP_PATH}>Pasang di Layar Utama</a></li>}
+        {SEARCH_SURFACE && (
+          <li><a href={SEARCH_SURFACE.action}>{SEARCH_SURFACE.route === "search" ? "Cari Produk" : "Cari Berita"}</a></li>
+        )}
+      </ul>
+    </div>
+
+    {channelLinks.length > 0 && (
+      <div class="site-footer-column">
+        <h2>Kanal</h2>
+        <ul class="footer-page-links">
+          {channelLinks.map((link) => (
+            <li><a href={link.href}>{link.label}</a></li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </div>
+
+  <div class="container site-footer-bottom">
+    <p>{copyright}</p>
+    <p class="site-footer-lang is-mono">Bahasa Indonesia · html lang="id"</p>
+  </div>
+</footer>

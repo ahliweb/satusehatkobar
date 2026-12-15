@@ -1,0 +1,299 @@
+import { log } from "../logging/logger";
+
+export type ClientKind = "app" | "worker" | "setup";
+
+const sharedClients = new Map<ClientKind, Bun.SQL>();
+
+const DEFAULT_POOL_MAX = 20;
+const DEFAULT_STATEMENT_TIMEOUT_MS = 15000;
+
+/** Per-kind override env var name — `null` for `"app"`, which keeps using the original, unprefixed `DATABASE_POOL_MAX` for backward compatibility (Issue #683 named the app role's connection string `DATABASE_URL`, not `APP_DATABASE_URL`, for the same reason). */
+const POOL_MAX_OVERRIDE_ENV_VAR: Record<ClientKind, string | null> = {
+  app: null,
+  worker: "DATABASE_POOL_MAX_WORKER",
+  setup: "DATABASE_POOL_MAX_SETUP"
+};
+
+/**
+ * Issue #743 (epic #738, platform-evolution) — resolves the effective pool
+ * `max` for one named client kind, so the capacity calculator
+ * (`src/lib/database/capacity-config.ts`) can read EXACTLY the number
+ * `buildClient` below actually configures, never a shadow copy that could
+ * drift from it. `worker`/`setup` each fall back to the shared
+ * `DATABASE_POOL_MAX` when their own override var is unset or invalid —
+ * this preserves the exact pre-#743 behavior (every kind used the same
+ * `DATABASE_POOL_MAX` number) for every deployment that has not opted into
+ * per-kind sizing. Tries, in order: the kind's own override var (if
+ * defined AND valid) -> `DATABASE_POOL_MAX` (if valid) -> the hardcoded
+ * `DEFAULT_POOL_MAX` — an INVALID override (non-finite/non-positive/
+ * non-integer) falls through to the next tier rather than jumping straight
+ * to the hardcoded default, so a malformed `DATABASE_POOL_MAX_WORKER`
+ * doesn't discard an otherwise-valid, deliberately-set `DATABASE_POOL_MAX`.
+ * Never throws — a malformed override must never prevent the process from
+ * starting; `bun run config:validate`/`database:capacity:check` are where
+ * operators are told about a bad value, not the pool constructor.
+ */
+export function resolvePoolMaxForKind(
+  kind: ClientKind,
+  env: Record<string, string | undefined> = process.env
+): number {
+  const overrideVar = POOL_MAX_OVERRIDE_ENV_VAR[kind];
+  const candidates = [
+    overrideVar ? env[overrideVar] : undefined,
+    env.DATABASE_POOL_MAX
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate === undefined) {
+      continue;
+    }
+
+    const parsed = Number(candidate);
+
+    if (Number.isFinite(parsed) && Number.isInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+
+  return DEFAULT_POOL_MAX;
+}
+
+/**
+ * Issue 10.2 pool config. `Bun.SQL` itself only understands a flat
+ * connection pool (`max`); it has no notion of "work class" — that
+ * concurrency gate lives in `work-class.ts` and sits in front of this
+ * client. This module only wires:
+ *
+ * - `max` — pool size, from `DATABASE_POOL_MAX` (doc 16 §Connection pooling),
+ *   optionally overridden per kind (`resolvePoolMaxForKind` above, Issue
+ *   #743) via `DATABASE_POOL_MAX_WORKER`/`DATABASE_POOL_MAX_SETUP`.
+ * - `prepare` — disabled when `DATABASE_PGBOUNCER=true`, since automatic
+ *   prepared statements are unsafe/ineffective behind PgBouncer transaction
+ *   mode (doc 16, `docs/awcms/database-pooling.md`).
+ * - `connection.statement_timeout` — sets the session-level
+ *   `statement_timeout` GUC on every new pooled connection. NOTE: per
+ *   `node_modules/bun-types/sql.d.ts`, `onconnect` on `Bun.SQL.Options` is
+ *   typed `(err: Error | null) => void` — it only reports connect
+ *   success/failure, it does not hand back a client to run SQL against (the
+ *   `onconnect: (client) => ...` shown in that same file's own JSDoc example
+ *   is inconsistent with the actual signature). The documented, type-correct
+ *   way to apply a per-connection session GUC like `statement_timeout` is
+ *   the `connection` option ("Postgres client runtime configuration
+ *   options", see postgresql.org/docs/current/runtime-config-client.html),
+ *   which Bun applies to every pooled connection at connect time. `onconnect`
+ *   is still used below, only to log connection failures.
+ */
+/**
+ * `true` when the app talks to PostgreSQL through PgBouncer in transaction
+ * mode (`DATABASE_PGBOUNCER=true`, Issue #1286).
+ */
+export function isPgBouncerMode(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return env.DATABASE_PGBOUNCER === "true";
+}
+
+/** The effective `statement_timeout` in milliseconds (`DATABASE_STATEMENT_TIMEOUT_MS`, default 15000; invalid values fall back to the default). */
+export function resolveStatementTimeoutMs(
+  env: Record<string, string | undefined> = process.env
+): number {
+  const parsed = Number(
+    env.DATABASE_STATEMENT_TIMEOUT_MS ?? DEFAULT_STATEMENT_TIMEOUT_MS
+  );
+
+  return Number.isFinite(parsed) && parsed > 0
+    ? Math.floor(parsed)
+    : DEFAULT_STATEMENT_TIMEOUT_MS;
+}
+
+function buildClient(databaseUrl: string, kind: ClientKind): Bun.SQL {
+  const poolMax = resolvePoolMaxForKind(kind);
+  const usePgBouncer = isPgBouncerMode();
+
+  // Issue #1286: PgBouncer rejects an unknown startup parameter
+  // ("unsupported startup parameter: statement_timeout", verified against
+  // PgBouncer 1.25), so under `DATABASE_PGBOUNCER=true` the timeout is NOT sent
+  // at connect time. `withTenant` applies it per transaction instead
+  // (`SET LOCAL statement_timeout`), and the runbook recommends a role-level
+  // `ALTER ROLE ... SET statement_timeout` for queries outside a transaction.
+  return new Bun.SQL(databaseUrl, {
+    max: poolMax,
+    prepare: !usePgBouncer,
+    ...(usePgBouncer
+      ? {}
+      : { connection: { statement_timeout: resolveStatementTimeoutMs() } }),
+    onconnect: (err) => {
+      if (err) {
+        log("error", "database.connection.failed", {
+          moduleKey: "database-connectivity",
+          clientKind: kind,
+          error: err.message
+        });
+      }
+    }
+  });
+}
+
+/**
+ * One connection-string variable, or `undefined` when it is not CONFIGURED.
+ *
+ * Blank counts as unset, and the distinction is not academic. The fallback
+ * above was written as `process.env[name] ?? process.env.DATABASE_URL`, and
+ * `??` only falls back on null/undefined — so `WORKER_DATABASE_URL=""` is
+ * "present" and shadows the fallback entirely. What the operator then sees is
+ *
+ *     WORKER_DATABASE_URL (or DATABASE_URL as a fallback) is required
+ *
+ * while `DATABASE_URL` is set and correct: an error that names the fallback it
+ * just refused to use. A blank value is what you get from a compose file with
+ * `WORKER_DATABASE_URL:` and nothing after it, from a PaaS UI row saved empty,
+ * and from `export A=1 B=$A` (where `$A` expands before `A` is assigned) — none
+ * of which look like "unset" to the person who wrote them.
+ *
+ * Trimmed, because a variable holding only whitespace is the same mistake with
+ * an invisible cause: `new Bun.SQL(" ")` fails somewhere far from here.
+ */
+export function readConfiguredUrl(name: string): string | undefined {
+  const raw = process.env[name];
+
+  if (raw === undefined) return undefined;
+
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/**
+ * Resolves the connection string for one named client kind.
+ *
+ * ROLE MAPPING — what this repo actually ships (Issues #141, #160, #163;
+ * `tests/db-role-separation-migration.test.ts` fails if any migration path
+ * cited here stops existing):
+ *
+ * - `app` -> `DATABASE_URL` -> role `awcms_app`, created by
+ *   `sql/019_awcms_db_role_separation.sql` (NOLOGIN + passwordless there;
+ *   deployment activates LOGIN + a secret and points `DATABASE_URL` at it —
+ *   doc 18 §Model role database). Not superuser, not BYPASSRLS, not the
+ *   tables' owner, so RLS is genuinely enforced against it, with a
+ *   fail-closed default `app.current_tenant_id` GUC as the backstop. Its
+ *   blanket DML on the RLS-free global tables was narrowed by
+ *   `sql/021_awcms_db_role_grants_narrow.sql` (Issue #160): it can no longer
+ *   DELETE `awcms_tenants`, DELETE `awcms_schema_migrations`, or write
+ *   `awcms_permissions`.
+ * - `worker` -> `WORKER_DATABASE_URL` -> role `awcms_worker`, `setup` ->
+ *   `SETUP_DATABASE_URL` -> role `awcms_setup`, both created by
+ *   `sql/022_awcms_db_worker_setup_roles.sql` (Issue #163 — the second half
+ *   of the mini-045 role split; the first half was sql/021's `awcms_app`
+ *   narrowing). Each holds ONLY the per-write-path grants its scripts use:
+ *   `awcms_worker` for the seven unattended cron jobs (audit purge, object/
+ *   email/domain-event/workflow/reporting dispatch), `awcms_setup` for the
+ *   one-time `POST /api/v1/setup/initialize` bootstrap. Like `awcms_app`,
+ *   both ship NOLOGIN + passwordless; a deployment OPTS IN by activating
+ *   LOGIN and pointing the URL at the role.
+ *   OPT-IN, NOT breaking: when `WORKER_DATABASE_URL`/`SETUP_DATABASE_URL` are
+ *   unset, both fall back to `DATABASE_URL` (the `awcms_app` connection) —
+ *   the supported default, so a deployment that manages one connection string
+ *   keeps working unchanged and the roles simply sit unused. The isolation
+ *   benefit is real only once an operator configures the dedicated URL (see
+ *   sql/022's header for the uneven-by-design trade-off this implies for
+ *   `awcms_tenants`/`awcms_setup_state` under the setup-fallback path).
+ *
+ * Each kind gets its OWN lazily-created, memoized `Bun.SQL` pool — never
+ * shared across kinds, even when they resolve to the same URL by fallback
+ * (simpler than trying to dedupe pools by URL, and pool-per-kind is cheap:
+ * `Bun.SQL` pools are lazy, an unused one opens zero connections). So the
+ * seams give per-kind pool sizing (`resolvePoolMaxForKind`) AND, when opted
+ * in, real least-privilege role isolation — keeping a slow background job
+ * from exhausting the pool serving HTTP requests either way.
+ */
+function getNamedDatabaseClient(kind: ClientKind): Bun.SQL {
+  const existing = sharedClients.get(kind);
+
+  if (existing) {
+    return existing;
+  }
+
+  const envVarName =
+    kind === "app"
+      ? "DATABASE_URL"
+      : kind === "worker"
+        ? "WORKER_DATABASE_URL"
+        : "SETUP_DATABASE_URL";
+  const databaseUrl =
+    readConfiguredUrl(envVarName) ?? readConfiguredUrl("DATABASE_URL");
+
+  if (!databaseUrl) {
+    throw new Error(
+      `${envVarName} (or DATABASE_URL as a fallback) is required to connect to the database.`
+    );
+  }
+
+  const client = buildClient(databaseUrl, kind);
+  sharedClients.set(kind, client);
+  return client;
+}
+
+/** The "web runtime" connection (role `awcms_app`, `sql/019`) — every ordinary HTTP request. */
+export function getDatabaseClient(): Bun.SQL {
+  return getNamedDatabaseClient("app");
+}
+
+/** The "background worker" connection — the unattended cron-style scripts with no corresponding web endpoint (ground truth = `grep -rl getWorkerDatabaseClient scripts/`; see `src/lib/database/work-class-registry.ts`'s `JOB_WORK_CLASS_REGISTRY` for the current list). Its own pool; maps to the least-privilege `awcms_worker` role (`sql/022`) when `WORKER_DATABASE_URL` points at it, else falls back to `DATABASE_URL` (`awcms_app`) — opt-in, see the mapping note above. */
+export function getWorkerDatabaseClient(): Bun.SQL {
+  return getNamedDatabaseClient("worker");
+}
+
+/** The "bootstrap/setup" connection — used ONLY by `tenant-admin/application/platform-bootstrap.ts`'s one-time setup wizard. Its own pool; maps to the least-privilege `awcms_setup` role (`sql/022`) when `SETUP_DATABASE_URL` points at it, else falls back to `DATABASE_URL` (`awcms_app`) — opt-in, see the mapping note above. */
+export function getSetupDatabaseClient(): Bun.SQL {
+  return getNamedDatabaseClient("setup");
+}
+
+/**
+ * A pool configured exactly like the named clients above, for a dedicated
+ * per-job role whose connection string lives in its own module (so that only
+ * the job that needs that role's URL reaches the code reading it). First user:
+ * `telegram-engagement-dispatch-client.ts` (Issue #1156), then
+ * `social-publishing-dispatch-client.ts` (Issue #1146).
+ */
+export function buildDedicatedRoleClient(databaseUrl: string): Bun.SQL {
+  return buildClient(databaseUrl, "worker");
+}
+
+/**
+ * The start-up check of a dedicated-role job (the #1271 audit, L2): the server
+ * must say this connection IS `roleName` in BOTH senses. `current_user` alone
+ * is not enough: another login that is a member of the role could connect and
+ * `SET ROLE` to it, keeping its own login next to the job's key ring. So
+ * `session_user` (the login itself) must be the role too, and the role must
+ * not be SUPERUSER or BYPASSRLS. The message names roles only, never a
+ * connection string.
+ */
+export async function assertConnectedAsDedicatedRole(
+  sql: Bun.SQL,
+  roleName: string,
+  jobName: string
+): Promise<void> {
+  const rows = (await sql`
+    SELECT current_user AS name, session_user AS login,
+           r.rolsuper AS superuser, r.rolbypassrls AS bypass
+    FROM pg_roles r
+    WHERE r.rolname = current_user
+  `) as {
+    name: string;
+    login: string;
+    superuser: boolean;
+    bypass: boolean;
+  }[];
+  const who = rows[0];
+
+  if (
+    !who ||
+    who.name !== roleName ||
+    who.login !== roleName ||
+    who.superuser ||
+    who.bypass
+  ) {
+    throw new Error(
+      `${jobName} must log in as ${roleName} (session and current user, non-superuser, no BYPASSRLS); connected as ${who?.login ?? "unknown"}${who && who.login !== who.name ? ` acting as ${who.name}` : ""}${who?.superuser ? " (SUPERUSER)" : ""}${who?.bypass ? " (BYPASSRLS)" : ""}.`
+    );
+  }
+}

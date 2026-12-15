@@ -1,0 +1,194 @@
+import { describe, expect, test } from "bun:test";
+
+import { validateJobDescriptor } from "../src/modules/module-management/domain/job-registry";
+import { fetchModuleJobs } from "../src/modules/module-management/application/job-registry";
+import { listModules } from "../src/modules";
+
+describe("validateJobDescriptor", () => {
+  test("accepts a well-formed job descriptor", () => {
+    const result = validateJobDescriptor({
+      command: "bun run config:validate",
+      purpose: "Validate required environment variables."
+    });
+
+    expect(result).toEqual({ valid: true });
+  });
+
+  test("rejects a command that isn't a bun run script", () => {
+    const result = validateJobDescriptor({
+      command: "npm run config:validate",
+      purpose: "Validate required environment variables."
+    });
+
+    expect(result).toMatchObject({ valid: false });
+    expect((result as { errors: string[] }).errors[0]).toContain(
+      "bun run <script>"
+    );
+  });
+
+  test("rejects a raw shell command", () => {
+    const result = validateJobDescriptor({
+      command: "rm -rf /tmp/whatever",
+      purpose: "Something"
+    });
+
+    expect(result).toMatchObject({ valid: false });
+  });
+
+  test("rejects an empty purpose", () => {
+    const result = validateJobDescriptor({
+      command: "bun run config:validate",
+      purpose: "   "
+    });
+
+    expect(result).toMatchObject({ valid: false });
+  });
+
+  test("collects multiple errors at once", () => {
+    const result = validateJobDescriptor({
+      command: "not-bun-at-all",
+      purpose: ""
+    });
+
+    expect(result).toMatchObject({ valid: false });
+    expect((result as { errors: string[] }).errors).toHaveLength(2);
+  });
+});
+
+describe("fetchModuleJobs", () => {
+  test("returns null for an unregistered module key", () => {
+    expect(fetchModuleJobs("does_not_exist")).toBeNull();
+  });
+
+  test("returns an empty list for a registered module with no declared jobs", () => {
+    // `tenant_admin` (Core, tenant/office data only) declares no scheduled
+    // jobs — a stable "zero jobs" fixture for the base registry.
+    expect(fetchModuleJobs("tenant_admin")).toEqual([]);
+  });
+
+  test("returns jobs scoped to one module, each tagged with its moduleKey", () => {
+    const jobs = fetchModuleJobs("module_management");
+
+    expect(jobs).toEqual([
+      expect.objectContaining({
+        moduleKey: "module_management",
+        command: "bun run config:validate"
+      })
+    ]);
+  });
+
+  test("returns every declared job across all modules when no moduleKey is given", () => {
+    const jobs = fetchModuleJobs();
+    const commands = jobs!.map((job) => job.command).sort();
+
+    expect(commands).toEqual(
+      [
+        "bun run analytics:purge",
+        "bun run analytics:rollup",
+        // ADR-0044 §4 Fase 2. The only two entries here that are NOT scheduled:
+        // an operator-run migration and the read-only readiness check that
+        // gates its irreversible final step. Their descriptors exist so the
+        // jobs are discoverable at all, and both retire along with the legacy
+        // ad tables they read.
+        "bun run blog:ads:drop-readiness",
+        "bun run blog:ads:ingest",
+        "bun run blog:portable-text:backfill",
+        "bun run blog:publish:scheduled",
+        "bun run booking:holds:expire",
+        "bun run booking:reminders:dispatch",
+        "bun run channel-accounts:secrets:rekey",
+        "bun run comments:retention",
+        // Issue #114 (awcms-one epic #33): the campaign claim/page/finalize drain.
+        "bun run commerce:campaigns:dispatch",
+        // Issue #87 (awcms-one epic #32): OTP/session purge.
+        "bun run commerce:customer-auth:purge",
+        // Issue #430: customer Web Push device maintenance (every 15 minutes)
+        // and the manual key-ring rekey; Issue #432: the dispatcher (every minute).
+        "bun run commerce:customer-push:dispatch",
+        "bun run commerce:customer-push:maintenance",
+        "bun run commerce:customer-push:rekey",
+        // Issue #26 (awcms-one epic #21): the flash-sale status tick.
+        "bun run commerce:flash-sales:tick",
+        // Issue #289 (awcms-one epic #281): the loyalty expiry sweep and the
+        // read-only loyalty balance reconcile.
+        "bun run commerce:loyalty:expire",
+        "bun run commerce:loyalty:reconcile",
+        // Issue #29 (awcms-one epic #21): the pending-order expiry sweep.
+        "bun run commerce:orders:expire",
+        // Issue #113 (awcms-one epic #33): the payment-gateway reconcile sweep.
+        "bun run commerce:payments:reconcile",
+        // Issue #107 (awcms-one epic #33): the courier-rate cache purge sweep.
+        "bun run commerce:shipping-rates:purge",
+        // Issue #108 (awcms-one epic #33): the WhatsApp delivery-queue drain.
+        "bun run commerce:whatsapp:dispatch",
+        // Issue #108 (awcms-one epic #33): the WhatsApp outbox retention sweep.
+        "bun run commerce:whatsapp:purge",
+        "bun run config:validate",
+        // Issue #1165 (ADR-0159): escalations and staff notices of crm_follow_up.
+        "bun run crm-follow-up:dispatch",
+        "bun run data-lifecycle:archive-purge",
+        "bun run domain-events:deliveries:purge",
+        "bun run domain-events:dispatch",
+        "bun run email:dispatch",
+        "bun run email:provider:health",
+        "bun run email:queue:purge",
+        "bun run email:senders:verify",
+        "bun run email:templates:seed-defaults",
+        "bun run entitlements:backfill",
+        "bun run form-drafts:purge",
+        "bun run hr-commission:intents:post",
+        "bun run identity-access:business-scope:expiry",
+        "bun run identity-access:delegated-access:expiry",
+        "bun run identity-access:subscription-lifecycle",
+        "bun run idn-population:activate",
+        "bun run idn-population:import",
+        "bun run idn-regions:activate",
+        "bun run idn-regions:import",
+        "bun run idn-regions:rollback",
+        "bun run logs:audit:purge",
+        "bun run news-media:reconcile",
+        "bun run omes:repository-progress:poll",
+        "bun run omnichannel-inbox:sla",
+        "bun run payroll:catalog-boundary:job",
+        "bun run push:auth-secret:backfill",
+        "bun run push:auth-secret:rekey",
+        "bun run push:dispatch",
+        "bun run push:queue:purge",
+        "bun run reporting:exports:dispatch",
+        "bun run reporting:projections:refresh",
+        "bun run site-search:reconcile",
+        "bun run social-publishing:dispatch",
+        "bun run social-publishing:retention:purge",
+        "bun run sync:objects:dispatch",
+        "bun run sync:objects:purge",
+        "bun run telegram:chat:rekey",
+        "bun run telegram:dispatch",
+        "bun run telegram:queue:purge",
+        "bun run telegram-engagement:dispatch",
+        "bun run tenant-domain:dns:sync",
+        "bun run whatsapp:dispatch",
+        "bun run whatsapp:meta:preflight",
+        "bun run whatsapp:queue:purge",
+        "bun run workflow:escalations:dispatch"
+      ].sort()
+    );
+  });
+
+  test("every real registered job descriptor passes shape validation", () => {
+    const jobs = fetchModuleJobs()!;
+    expect(jobs.length).toBeGreaterThan(0);
+
+    for (const job of jobs) {
+      const result = validateJobDescriptor(job);
+      expect(result).toEqual({ valid: true });
+    }
+  });
+
+  test("every real registered job descriptor's declared moduleKey is an actual registered module", () => {
+    const registeredKeys = new Set(listModules().map((d) => d.key));
+
+    for (const job of fetchModuleJobs()!) {
+      expect(registeredKeys.has(job.moduleKey)).toBe(true);
+    }
+  });
+});

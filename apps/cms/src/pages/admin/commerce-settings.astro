@@ -1,0 +1,1038 @@
+---
+/**
+ * Commerce store-settings screen (Issue #26) — a SINGLETON, `PUT`-only
+ * screen (`GET/PUT /api/v1/commerce/store-settings`), unlike every other
+ * screen in this module: there is nothing to list, create, or delete.
+ *
+ * Core identity fields (name/tagline/address/contact/logo/favicon ids) are
+ * plain inputs; the long tail (FAQs, social links, customer levels,
+ * shipping, payment, promo section, per-page meta) is ONE JSON textarea —
+ * the same deliberate compression `commerce.astro`'s own "Advanced fields
+ * (JSON)" editor uses for the product parity columns: dozens of individual
+ * controls would dwarf the screen, and this keeps every field genuinely
+ * editable without it. Bank account numbers/QRIS media id live inside that
+ * JSON, unmasked, because this IS the owner-only `settings.read` view — see
+ * `store-settings-directory.ts`'s header for why the PUBLIC read model
+ * strips them instead.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import CommerceSettingsSaveBar from "../../components/CommerceSettingsSaveBar.astro";
+import CommerceStepUpDialog from "../../components/CommerceStepUpDialog.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import {
+  commerceLabel,
+  createCommerceLabels
+} from "../../lib/ui/commerce-admin-labels";
+import {
+  fetchAffiliateCommissionRate,
+  fetchStoreSettings
+} from "../../modules/commerce/application/store-settings-directory";
+import { fetchTaxAdapterConfig } from "../../modules/commerce/application/tax-adapter-directory";
+import { listWebhookEndpoints } from "../../modules/commerce/application/webhook-endpoint-directory";
+import { fetchCommerceFeatures } from "../../modules/commerce/application/commerce-feature-gate";
+import {
+  fetchBookingServiceTenantUserId,
+  fetchCheckInRequiresSettlement
+} from "../../modules/commerce/application/booking-adapter-settings";
+import { MODULE_SETTINGS_UPDATE_GUARD } from "../../modules/module-management/application/module-settings";
+import { resolveRequestOrigin } from "../../lib/http/site-origin";
+
+const ssr = Astro.locals.ssrContext!;
+const { t, tn } = getTranslatorFor(Astro.locals.locale);
+const labels = createCommerceLabels(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "commerce",
+    activityCode: "settings",
+    action: "read"
+  },
+  load: async ({ tx, can }) => {
+    const [settings, affiliateCommissionRate, taxAdapter] = await Promise.all([
+      fetchStoreSettings(tx, ssr.tenantId),
+      fetchAffiliateCommissionRate(tx, ssr.tenantId),
+      fetchTaxAdapterConfig(tx, ssr.tenantId)
+    ]);
+    const canUpdate = await can({
+      moduleKey: "commerce",
+      activityCode: "settings",
+      action: "update"
+    });
+    // Issue #110 — a SEPARATE permission from `settings.update`: an owner
+    // who may edit store settings may not necessarily mint/revoke webhook
+    // tokens (`commerce.webhook_endpoints.update`), and vice versa.
+    const canManageWebhookEndpoints = await can({
+      moduleKey: "commerce",
+      activityCode: "webhook_endpoints",
+      action: "update"
+    });
+    const webhookEndpoints = canManageWebhookEndpoints
+      ? await listWebhookEndpoints(tx, ssr.tenantId)
+      : [];
+    // Issue #118 — the "Fitur" section writes through the GENERIC
+    // `PATCH /api/v1/tenant/modules/{moduleKey}/settings` route
+    // (`module-settings.ts`'s `updateModuleSettings`, per the issue's own
+    // "writing through updateModuleSettings" instruction), which is gated
+    // on `module_management.settings.update` — a DIFFERENT permission from
+    // this screen's own `commerce.settings.update`, on purpose: toggling
+    // whether a whole feature exists is a step up from editing that
+    // feature's own configuration, the same distinction
+    // `canManageWebhookEndpoints` already draws for `webhook_endpoints.update`
+    // vs. `settings.update`.
+    const canManageFeatures = await can(MODULE_SETTINGS_UPDATE_GUARD);
+    const commerceFeatures = await fetchCommerceFeatures(tx, ssr.tenantId);
+    // Issue #385 (ADR-0045 G3): the booking adapter's service-account user,
+    // shown only while the `booking` feature is on.
+    const bookingServiceTenantUserId = commerceFeatures.booking
+      ? await fetchBookingServiceTenantUserId(tx, ssr.tenantId)
+      : null;
+    // Issue #383 (ADR-0045 D19): whether the till refuses a check-in while a
+    // balance is owed (default: it does).
+    const checkinRequiresSettlement = commerceFeatures.booking
+      ? await fetchCheckInRequiresSettlement(tx, ssr.tenantId)
+      : true;
+    return {
+      bookingServiceTenantUserId,
+      checkinRequiresSettlement,
+      settings,
+      affiliateCommissionRate,
+      taxAdapter,
+      canUpdate,
+      canManageWebhookEndpoints,
+      webhookEndpoints,
+      canManageFeatures,
+      commerceFeatures
+    };
+  },
+  onError: (error) => {
+    logAdminPageError(
+      "admin/commerce-settings.astro: failed to load store settings",
+      error,
+      {
+        correlationId: Astro.locals.correlationId
+      }
+    );
+  }
+});
+
+// The step-up outcomes of a save that turned the check-in policy off (Issue
+// #383); the client script picks one by the error code.
+const stepUpMessages = JSON.stringify({
+  STEP_UP_CANCELLED: t("Confirmation cancelled. Nothing was changed."),
+  STEP_UP_FAILED: t("That code was not accepted. Nothing was changed.")
+});
+
+const canRead = screen.state !== "denied";
+const loadError = screen.state === "error";
+const settings = screen.state === "allowed" ? screen.data.settings : null;
+const affiliateCommissionRate =
+  screen.state === "allowed" ? screen.data.affiliateCommissionRate : null;
+// Issue #293 (ADR-0039) — read-only: only the audited cut-over tooling flips it.
+const taxAdapter =
+  screen.state === "allowed"
+    ? screen.data.taxAdapter
+    : { mode: "flat" as const, profileCode: "store-default" };
+const canUpdate = screen.state === "allowed" && screen.data.canUpdate;
+const bookingServiceTenantUserId =
+  screen.state === "allowed" ? screen.data.bookingServiceTenantUserId : null;
+const checkinRequiresSettlement =
+  screen.state === "allowed" ? screen.data.checkinRequiresSettlement : true;
+const canManageWebhookEndpoints =
+  screen.state === "allowed" && screen.data.canManageWebhookEndpoints;
+const webhookEndpoints =
+  screen.state === "allowed" ? screen.data.webhookEndpoints : [];
+const canManageFeatures =
+  screen.state === "allowed" && screen.data.canManageFeatures;
+const commerceFeatures =
+  screen.state === "allowed"
+    ? screen.data.commerceFeatures
+    : {
+        pos: true,
+        inbox: true,
+        campaigns: true,
+        gateway: true,
+        courier: true,
+        register: false,
+        documents: false,
+        loyalty: false,
+        loyaltyRedemption: false,
+        storedValue: false,
+        expenses: false,
+        documentDelivery: false,
+        barcode: false,
+        returns: false,
+        retention: false,
+        segments: false,
+        loyaltySegments: false,
+        campaignSegmentAudience: false,
+        booking: false,
+        customerPush: false
+      };
+const FEATURE_TOGGLES = [
+  { key: "pos", label: "Point of sale (POS)" },
+  { key: "inbox", label: "Inbox (customer messages)" },
+  { key: "campaigns", label: "Campaigns" },
+  { key: "gateway", label: "Payment gateway" },
+  { key: "courier", label: "Courier rates" },
+  { key: "documents", label: "Quotations, work orders and documents" },
+  { key: "register", label: "POS registers and cash-up" },
+  { key: "loyalty", label: "Loyalty points" },
+  {
+    key: "loyaltyRedemption",
+    label: "Spend loyalty points at checkout and the POS"
+  },
+  { key: "storedValue", label: "Gift cards and store credit" },
+  { key: "expenses", label: "Petty cash and expenses" },
+  {
+    key: "documentDelivery",
+    label: "Send documents by e-mail and WhatsApp"
+  },
+  { key: "barcode", label: "Barcodes, labels and cashier shortcuts" },
+  { key: "returns", label: "Returns, refunds and exchanges" },
+  { key: "retention", label: "Customer retention report" },
+  { key: "segments", label: "Customer segments" },
+  { key: "loyaltySegments", label: "Loyalty eligibility by segment" },
+  {
+    key: "campaignSegmentAudience",
+    label: "Send campaigns to a customer segment"
+  },
+  { key: "booking", label: "Sell Booking reservations (deposits, links)" },
+  {
+    key: "customerPush",
+    label: "Customer push notifications (browser, opt-in)"
+  }
+] as const;
+/** `${public CMS origin}/api/v1/commerce/webhooks/midtrans/{token}` — the URL shape to paste into Midtrans, per contract #106 D2. The token itself is filled in client-side, once, right after creation. */
+const webhookUrlBase = `${resolveRequestOrigin(Astro.url, Astro.request)}/api/v1/commerce/webhooks/midtrans`;
+
+// Issue #107 — `shipping.courier` gets its own explicit section below (an
+// enabled toggle, an origin-destination picker, a couriers multi-select),
+// the same "pull the field out of the JSON blob" treatment
+// `affiliateCommissionRate` already got. It is therefore EXCLUDED from the
+// advanced JSON here so there is exactly one place to edit it, never two
+// that can disagree — the submit handler re-attaches it from the dedicated
+// controls before sending.
+const shippingWithoutCourier = settings
+  ? (() => {
+      const { courier: _courier, ...rest } = settings.shipping;
+      return rest;
+    })()
+  : null;
+
+// Issue #110 — `payment.gateway` gets its own explicit enable toggle below,
+// same "pull the field out of the JSON blob" treatment `shipping.courier`
+// already got (see that comment above): excluded from the advanced JSON so
+// there is exactly one place to edit it.
+const paymentWithoutGateway = settings
+  ? (() => {
+      const { gateway: _gateway, ...rest } = settings.payment;
+      return rest;
+    })()
+  : null;
+
+const advancedJson = settings
+  ? JSON.stringify(
+      {
+        faqs: settings.faqs,
+        social: settings.social,
+        customerLevels: settings.customerLevels,
+        shipping: shippingWithoutCourier,
+        payment: paymentWithoutGateway,
+        promoSection: settings.promoSection,
+        meta: settings.meta
+      },
+      null,
+      2
+    )
+  : "{}";
+
+const gateway = settings?.payment.gateway ?? { enabled: false };
+
+const courier = settings?.shipping.courier ?? {
+  enabled: false,
+  originDestinationId: null,
+  couriers: []
+};
+
+// Issue #107 — fixed courier list the courier settings understand
+// (`domain/store-settings-validation.ts`'s `COURIER_CODE_PATTERN` accepts
+// any lowercase code, but this screen only ever offers the couriers the
+// RajaOngkir adapter is known to carry).
+const COURIER_OPTIONS = [
+  { value: "jne", label: "JNE" },
+  { value: "jnt", label: "J&T Express" },
+  { value: "sicepat", label: "SiCepat" },
+  { value: "pos", label: "POS Indonesia" },
+  { value: "tiki", label: "TIKI" },
+  { value: "anteraja", label: "AnterAja" }
+] as const;
+---
+
+<AdminLayout
+  title={t("Store settings")}
+  description={t(
+    "Store identity, shipping, payment and promo configuration for this tenant."
+  )}
+>
+  {!canRead && (
+    <p class="state-notice fade-in-up" id="settings-denied">
+      {t("You do not have permission to view store settings.")}
+    </p>
+  )}
+  {canRead && loadError && (
+    <p class="state-notice fade-in-up" id="settings-error">
+      {t(
+        "Store settings could not be loaded right now. Please try again later."
+      )}
+    </p>
+  )}
+
+  {canRead && !loadError && settings && (
+    <section id="store-settings-section">
+      <p class="state-notice fade-in-up" id="settings-tax-mode">
+        <span class="count-pill" id="settings-tax-mode-badge">
+          {taxAdapter.mode === "engine"
+            ? t("Tax: rules engine")
+            : t("Tax: flat percentage")}
+        </span>{" "}
+        {taxAdapter.mode === "engine"
+          ? t(
+              "Tax is computed by the tax module from effective-dated rules; the payment.tax percentage below is not used."
+            )
+          : t(
+              "Tax is the flat percentage below (payment.tax). An operator can move this store to effective-dated rules."
+            )}{" "}
+        <a href="/admin/tax">{t("Tax rules")}</a>
+      </p>
+      <form id="store-settings-form" class="admin-create-form fade-in-up">
+        <p class="form-legend">{t("Store identity")}</p>
+        <p
+          id="store-settings-error"
+          class="admin-create-error"
+          role="alert"
+          data-errors={stepUpMessages}
+          hidden
+        />
+        <p id="store-settings-success" class="state-notice" hidden>
+          {t("Saved.")}
+        </p>
+
+        <label for="settings-storeName">{t("Store name")}</label>
+        <input
+          id="settings-storeName"
+          type="text"
+          required
+          value={settings.storeName}
+        />
+
+        <label for="settings-tagline">{t("Tagline")}</label>
+        <input
+          id="settings-tagline"
+          type="text"
+          value={settings.tagline ?? ""}
+        />
+
+        <label for="settings-logoMediaObjectId">
+          {t("Logo media object id")}
+        </label>
+        <input
+          id="settings-logoMediaObjectId"
+          type="text"
+          value={settings.logoMediaObjectId ?? ""}
+          placeholder="uuid — see /admin/media"
+        />
+
+        <label for="settings-faviconMediaObjectId">
+          {t("Favicon media object id")}
+        </label>
+        <input
+          id="settings-faviconMediaObjectId"
+          type="text"
+          value={settings.faviconMediaObjectId ?? ""}
+          placeholder="uuid — see /admin/media"
+        />
+
+        <label for="settings-address">{t("Address")}</label>
+        <textarea id="settings-address" rows="2">
+            {settings.address ?? ""}
+          </textarea>
+
+        <label for="settings-phone">{t("Phone")}</label>
+        <input id="settings-phone" type="text" value={settings.phone ?? ""} />
+
+        <label for="settings-whatsapp">{t("WhatsApp")}</label>
+        <input
+          id="settings-whatsapp"
+          type="text"
+          value={settings.whatsapp ?? ""}
+        />
+
+        <label for="settings-email">{t("Email")}</label>
+        <input id="settings-email" type="email" value={settings.email ?? ""} />
+
+        <label for="settings-mapsEmbedUrl">{t("Maps embed URL")}</label>
+        <input
+          id="settings-mapsEmbedUrl"
+          type="text"
+          value={settings.mapsEmbedUrl ?? ""}
+        />
+
+        <p class="form-legend">{t("Affiliate program")}</p>
+        <p class="cell-muted">
+          {t(
+            "Leave blank to keep the affiliate program off for this store. Set a rate (0-100, two decimals) to turn it on — new enrolments copy this rate."
+          )}
+        </p>
+        <label for="settings-affiliateCommissionRate">
+          {t("Affiliate commission rate (%)")}
+        </label>
+        <input
+          id="settings-affiliateCommissionRate"
+          type="text"
+          inputmode="decimal"
+          placeholder="e.g. 10.00"
+          value={affiliateCommissionRate ?? ""}
+        />
+
+        {commerceFeatures.booking && (
+          <>
+            <p class="form-legend">{t("Booking")}</p>
+            <label for="settings-bookingServiceTenantUserId">
+              {t("Booking service account (user ID)")}
+            </label>
+            <input
+              id="settings-bookingServiceTenantUserId"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="settings-bookingServiceTenantUserId-hint"
+              value={bookingServiceTenantUserId ?? ""}
+            />
+            <p id="settings-bookingServiceTenantUserId-hint" class="form-hint">
+              {t(
+                "The staff user Booking records for guest checkouts and automatic actions. It must be an active user of this store. Leave blank to clear it."
+              )}
+            </p>
+            <label>
+              <input
+                id="settings-checkinRequiresSettlement"
+                type="checkbox"
+                checked={checkinRequiresSettlement}
+                aria-describedby="settings-checkinRequiresSettlement-hint"
+              />{" "}
+              {t("Require the balance to be paid before check-in")}
+            </label>
+            <p id="settings-checkinRequiresSettlement-hint" class="form-hint">
+              {t(
+                "When on, the front desk cannot check a guest in while any balance is owed. When off, the guest can be checked in and the balance stays to collect."
+              )}
+            </p>
+            <p class="form-hint">
+              {t(
+                "Turning this off needs a recent second-factor check and is recorded in the audit log."
+              )}
+            </p>
+          </>
+        )}
+
+        <p class="form-legend">{t("Courier rates (RajaOngkir)")}</p>
+        <p class="cell-muted">
+          {t(
+            "Turn on live courier rates for checkout. Requires a courier rate provider configured for this deployment (see the deployment guide) — otherwise shoppers still see a disabled courier option."
+          )}
+        </p>
+
+        <label>
+          <input id="cr-enabled" type="checkbox" checked={courier.enabled} />{" "}
+          {t("Enable courier rates")}
+        </label>
+
+        <label for="cr-search">
+          {t("Store origin (search by city or subdistrict)")}
+        </label>
+        <input
+          id="cr-search"
+          type="text"
+          list="cr-datalist"
+          placeholder="e.g. Sukajadi Bandung"
+          autocomplete="off"
+          value={courier.originDestinationId ?? ""}
+        />
+        <datalist id="cr-datalist" />
+        <p class="cell-muted">
+          {t("Type to search, then pick a suggestion to fill in its id.")}
+        </p>
+
+        <label for="cr-couriers">{t("Couriers to quote")}</label>
+        <select id="cr-couriers" multiple size={6}>
+          {COURIER_OPTIONS.map((option) => (
+            <option
+              value={option.value}
+              selected={courier.couriers.includes(option.value)}
+            >
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <p class="cell-muted">
+          {t("Hold Ctrl/Cmd (or Shift) to select more than one courier.")}
+        </p>
+
+        <p class="form-legend">{t("Payment gateway (Midtrans)")}</p>
+        <p class="cell-muted">
+          {t(
+            "Turn on hosted checkout (Midtrans Snap) for this store. Requires COMMERCE_PAYMENT_GATEWAY and COMMERCE_MIDTRANS_SERVER_KEY configured for this deployment (see the deployment guide) — otherwise shoppers still see a disabled gateway option."
+          )}
+        </p>
+        <label>
+          <input id="gw-enabled" type="checkbox" checked={gateway.enabled} />{" "}
+          {t("Enable payment gateway")}
+        </label>
+
+        <p class="form-legend">{t("Advanced settings (JSON)")}</p>
+        <p class="cell-muted">
+          {t(
+            "FAQs, social links, customer levels, shipping (except courier rates, above), payment (including bank accounts — never shown publicly), promo section, and per-page meta titles."
+          )}
+        </p>
+        <label for="settings-advanced" class="sr-only">
+          {t("Advanced settings JSON")}
+        </label>
+        <textarea id="settings-advanced" rows="20" spellcheck="false">
+            {advancedJson}
+          </textarea>
+      </form>
+
+      {/* One submit control for this form, not two (Issue #244): the sticky
+          bar's button, reached from OUTSIDE the form via
+          `form="store-settings-form"`, is now the only way to submit it.
+          Rendered only when there is something to submit — the same
+          `canUpdate` guard the removed inline button used, so a
+          `settings.read`-only viewer never sees a save affordance wired to
+          a request the endpoint will 403. Wrapped, together with the form
+          above, in `#store-settings-section` so this bar sticks only while
+          THIS section is in view — see the component's own docblock. */}
+      {canUpdate && (
+        <CommerceSettingsSaveBar
+          formId="store-settings-form"
+          saveLabel={t("Save store settings")}
+          resetLabel={t("Reset")}
+        >
+          <span
+            slot="status"
+            id="store-settings-save-status"
+            data-dirty-label={t("Unsaved changes")}
+            data-clean-label={t("Saved")}
+          >
+            {t("Saved")}
+          </span>
+        </CommerceSettingsSaveBar>
+      )}
+    </section>
+  )}
+
+  {canManageFeatures && (
+    <section
+      id="commerce-features-section"
+      class="admin-create-form fade-in-up"
+    >
+      <p class="form-legend">{t("Fitur")}</p>
+      <p class="cell-muted">
+        {t(
+          "Turn a whole feature off for this tenant. A disabled feature's owner routes answer 409, its public/storefront routes answer 404, and its admin screen is hidden from the sidebar."
+        )}
+      </p>
+      <p
+        id="commerce-features-error"
+        class="admin-create-error"
+        role="alert"
+        hidden
+      />
+      <p id="commerce-features-success" class="state-notice" hidden />
+
+      {/* "Configured" here means the toggle this settings view already
+            exposes (`courier.enabled`/`gateway.enabled`) — this screen has
+            no separate signal for "the deployment's env credential is set"
+            (that lives in each provider's own module, e.g.
+            `commerce-whatsapp.astro`'s outbox), so the card is honestly
+            worded around the ONE thing this view knows, never a secret
+            value. */}
+      <div class="admin-provider-grid">
+        <div class="admin-stat-card">
+          <span class="admin-stat-card-label">
+            {t("Courier rates (RajaOngkir)")}
+          </span>
+          <span
+            class="admin-status-pill"
+            data-tone={courier.enabled ? "success" : "neutral"}
+          >
+            <span class="admin-status-pill-dot" aria-hidden="true" />
+            {courier.enabled ? t("Enabled") : t("Disabled")}
+          </span>
+        </div>
+        <div class="admin-stat-card">
+          <span class="admin-stat-card-label">
+            {t("Payment gateway (Midtrans)")}
+          </span>
+          <span
+            class="admin-status-pill"
+            data-tone={gateway.enabled ? "success" : "neutral"}
+          >
+            <span class="admin-status-pill-dot" aria-hidden="true" />
+            {gateway.enabled ? t("Enabled") : t("Disabled")}
+          </span>
+        </div>
+      </div>
+
+      <form id="commerce-features-form">
+        {FEATURE_TOGGLES.map((toggle) => (
+          <p class="admin-feature-toggle-row">
+            <label class="admin-toggle">
+              <input
+                type="checkbox"
+                name={toggle.key}
+                data-feature-toggle={toggle.key}
+                checked={commerceFeatures[toggle.key]}
+              />
+              <span class="admin-toggle-track">
+                <span class="admin-toggle-thumb" />
+              </span>
+            </label>
+            <span>{t(toggle.label)}</span>
+          </p>
+        ))}
+      </form>
+
+      {/* One submit control for this form, not two (Issue #244) — same
+            note as the store-settings section above. This bar is already
+            inside `#commerce-features-section`'s own `canManageFeatures`
+            gate, so no separate permission check is needed here. */}
+      <CommerceSettingsSaveBar
+        formId="commerce-features-form"
+        saveLabel={t("Save features")}
+        resetLabel={t("Reset")}
+      >
+        <span
+          slot="status"
+          id="commerce-features-save-status"
+          data-dirty-label={t("Unsaved changes")}
+          data-clean-label={t("Saved")}
+        >
+          {t("Saved")}
+        </span>
+      </CommerceSettingsSaveBar>
+    </section>
+  )}
+
+  {canManageWebhookEndpoints && (
+    <section
+      id="webhook-endpoints-section"
+      class="admin-create-form fade-in-up"
+    >
+      <p class="form-legend">{t("Payment gateway webhook endpoints")}</p>
+      <p class="cell-muted">
+        {t(
+          "Mint a token, paste the resulting URL into Midtrans's own webhook settings. The token is shown exactly once — it is never retrievable again after this."
+        )}
+      </p>
+
+      <p
+        id="webhook-endpoint-error"
+        class="admin-create-error"
+        role="alert"
+        hidden
+      />
+      <p
+        id="webhook-endpoint-created"
+        class="state-notice"
+        hidden
+        data-url-base={webhookUrlBase}
+      />
+
+      <div
+        class="data-table-scroll fade-in-up"
+        role="region"
+        tabindex="0"
+        aria-label={t("Store settings")}
+      >
+        <table
+          class="data-table data-table--stack"
+          id="webhook-endpoints-table"
+        >
+          <caption>
+            {tn(
+              "{count} webhook endpoint",
+              "{count} webhook endpoints",
+              webhookEndpoints.length,
+              { count: webhookEndpoints.length }
+            )}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("Provider")}</th>
+              <th scope="col">{t("Label")}</th>
+              <th scope="col">{t("Created")}</th>
+              <th scope="col">{t("Status")}</th>
+              <th scope="col">{t("Action")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {webhookEndpoints.length === 0 ? (
+              <tr>
+                <td class="data-table-empty" colspan={5}>
+                  <div class="empty-state">
+                    <span class="empty-state-icon" aria-hidden="true">
+                      ◇
+                    </span>
+                    <span class="empty-state-title">
+                      {t("No webhook endpoints yet")}
+                    </span>
+                    <span class="empty-state-text">
+                      {t(
+                        "Webhook endpoints created for this tenant will appear here."
+                      )}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              webhookEndpoints.map((endpoint) => (
+                <tr>
+                  <td
+                    data-label={t("Provider")}
+                    data-provider={endpoint.provider}
+                  >
+                    {commerceLabel(
+                      labels.webhookEndpointProvider,
+                      endpoint.provider
+                    )}
+                  </td>
+                  <td data-label={t("Label")}>{endpoint.label ?? "—"}</td>
+                  <td data-label={t("Created")}>
+                    {new Date(endpoint.createdAt).toLocaleString()}
+                  </td>
+                  <td data-label={t("Status")}>
+                    {endpoint.revokedAt ? t("Revoked") : t("Active")}
+                  </td>
+                  <td data-label={t("Action")} class="stacked-block">
+                    <div class="row-actions">
+                      {!endpoint.revokedAt && (
+                        <button
+                          type="button"
+                          class="btn-inline js-revoke-webhook-endpoint"
+                          data-endpoint-id={endpoint.id}
+                        >
+                          {t("Revoke")}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <form id="webhook-endpoint-create-form">
+        <label for="webhook-endpoint-provider">{t("Provider")}</label>
+        <select id="webhook-endpoint-provider" name="provider">
+          <option value="midtrans">{t("Midtrans")}</option>
+        </select>
+
+        <label for="webhook-endpoint-label">{t("Label (optional)")}</label>
+        <input
+          id="webhook-endpoint-label"
+          name="label"
+          type="text"
+          placeholder="e.g. production"
+        />
+
+        <button type="submit">{t("Create webhook endpoint")}</button>
+      </form>
+    </section>
+  )}
+
+  {/* Issue #383 (security audit of PR #443, M1): turning the check-in policy
+      off needs a fresh step-up. Outside the form: the dialog is its own form. */}
+  {canUpdate && commerceFeatures.booking && (
+    <CommerceStepUpDialog
+      locale={Astro.locals.locale}
+      id="store-settings-stepup"
+    />
+  )}
+</AdminLayout>
+
+<script>
+  import {
+    field,
+    messageBox,
+    mutateAndReload,
+    onAction,
+    onSubmit,
+    sendJson,
+    sendJsonForData
+  } from "../../lib/ui/admin-form-client";
+  import {
+    commerceSaveBarButton,
+    initCommerceSettingsSaveBars
+  } from "../../lib/ui/commerce-settings-save-bar-client";
+  import { pickRefusalMessage } from "../../lib/ui/commerce-booking-client";
+  import {
+    promptStepUpCode,
+    sendWithStepUp
+  } from "../../lib/ui/commerce-stepup-client";
+
+  const el = (id: string) => document.getElementById(id);
+  const val = (id: string) =>
+    (el(id) as HTMLInputElement | HTMLTextAreaElement | null)?.value.trim() ??
+    "";
+  const orNull = (input: string) => (input === "" ? null : input);
+
+  // Issue #244 — dirty/clean status text on both settings save bars. Purely
+  // visual (see that module's own docblock); the submit/reset buttons below
+  // work with no JavaScript regardless of whether this ran.
+  initCommerceSettingsSaveBars();
+
+  const errorBox = messageBox("store-settings-error");
+  const successBox = messageBox("store-settings-success");
+
+  onSubmit("store-settings-form", async () => {
+    errorBox.clear();
+    successBox.clear();
+
+    // Issue #244 — the bar's button sits OUTSIDE this form's own markup
+    // (reached only via its `form="store-settings-form"` attribute), so it
+    // is looked up through the shared helper rather than
+    // `el("store-settings-submit")`, which this screen's now-removed inline
+    // button used to answer.
+    const submit = commerceSaveBarButton("store-settings-form");
+
+    let advanced: Record<string, unknown>;
+    try {
+      advanced = JSON.parse(val("settings-advanced") || "{}");
+    } catch {
+      errorBox.show("Advanced settings must be valid JSON.");
+      return;
+    }
+
+    // Issue #107 — re-attach `shipping.courier` from the dedicated controls
+    // (excluded from the advanced JSON, see the frontmatter's own comment).
+    // Both controls render whenever this form does, same as every other
+    // field here, so they are asserted rather than re-guarded.
+    advanced.shipping = {
+      ...(advanced.shipping as Record<string, unknown> | undefined),
+      courier: {
+        enabled: (el("cr-enabled") as HTMLInputElement).checked,
+        originDestinationId: orNull(val("cr-search")),
+        couriers: [
+          ...(el("cr-couriers") as HTMLSelectElement).selectedOptions
+        ].map((option) => option.value)
+      }
+    };
+
+    // Issue #110 — re-attach `payment.gateway` from its own dedicated
+    // toggle (excluded from the advanced JSON, see the frontmatter's own
+    // comment).
+    advanced.payment = {
+      ...(advanced.payment as Record<string, unknown> | undefined),
+      gateway: {
+        enabled: (el("gw-enabled") as HTMLInputElement).checked
+      }
+    };
+
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = "Saving…";
+    }
+
+    // Turning the check-in policy off is refused with `STEP_UP_REQUIRED` and
+    // nothing written until the operator proves a second factor; the SAME body is
+    // then sent once more (a PUT needs no Idempotency-Key). Any other save never
+    // sees the dialog.
+    const settingsBody = {
+      storeName: val("settings-storeName"),
+      tagline: orNull(val("settings-tagline")),
+      logoMediaObjectId: orNull(val("settings-logoMediaObjectId")),
+      faviconMediaObjectId: orNull(val("settings-faviconMediaObjectId")),
+      address: orNull(val("settings-address")),
+      phone: orNull(val("settings-phone")),
+      whatsapp: orNull(val("settings-whatsapp")),
+      email: orNull(val("settings-email")),
+      mapsEmbedUrl: orNull(val("settings-mapsEmbedUrl")),
+      affiliateCommissionRate: orNull(val("settings-affiliateCommissionRate")),
+      // Issue #385: present only while the booking field renders; an absent
+      // key leaves the stored value alone, `null` clears it.
+      ...(el("settings-bookingServiceTenantUserId")
+        ? {
+            bookingServiceTenantUserId: orNull(
+              val("settings-bookingServiceTenantUserId")
+            )
+          }
+        : {}),
+      // Issue #383: same rule - present only while the booking block renders.
+      ...(el("settings-checkinRequiresSettlement")
+        ? {
+            checkinRequiresSettlement: (
+              el("settings-checkinRequiresSettlement") as HTMLInputElement
+            ).checked
+          }
+        : {}),
+      ...advanced
+    };
+    const result = await sendWithStepUp(
+      () => sendJson("PUT", "/api/v1/commerce/store-settings", settingsBody),
+      () => promptStepUpCode("store-settings-stepup")
+    );
+
+    if (result.ok) {
+      successBox.show("Saved.");
+    } else {
+      errorBox.show(
+        pickRefusalMessage(
+          el("store-settings-error")?.dataset.errors,
+          result.errorCode,
+          "Could not save store settings. Check the advanced JSON shape and try again."
+        )
+      );
+    }
+
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = "Save store settings";
+    }
+  });
+
+  // Issue #107 — debounced search against the owner-only
+  // `GET /api/v1/commerce/shipping/destinations?search=`, offered through a
+  // native `<datalist>` (no custom list markup/selection JS to ship): each
+  // fetch fills the datalist with one `<option value=id>` per candidate
+  // (`textContent` is the visible suggestion text, `value` is what the
+  // browser fills THIS SAME field with on pick — the search box doubles as
+  // the id field, pre-filled with the currently configured id, so there is
+  // no second mirrored control to keep in sync). Provider-supplied text
+  // only ever goes through `textContent`, never `innerHTML`. `fetch`
+  // defaults to same-origin credentials already, so this never sets that
+  // option explicitly. `cr-datalist` renders alongside `cr-search` (same
+  // permission gate as every other field on this form), so it is asserted
+  // rather than re-guarded.
+  const search = el("cr-search") as HTMLInputElement | null;
+  const dl = el("cr-datalist") as HTMLDataListElement;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  search?.addEventListener("input", () => {
+    clearTimeout(timer);
+    const query = search.value.trim();
+    if (query.length < 2) return;
+
+    timer = setTimeout(async () => {
+      const response = await fetch(
+        `/api/v1/commerce/shipping/destinations?search=${encodeURIComponent(query)}`
+      );
+      const payload = response.ok ? await response.json() : null;
+      // A failure carries no `data` key at all (the shared error envelope),
+      // so this is already `[]` on failure — no separate `success` check.
+      const items = (payload?.data?.items ?? []) as {
+        id: string;
+        label: string;
+      }[];
+
+      dl.innerHTML = "";
+      for (const item of items) {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.label;
+        dl.appendChild(option);
+      }
+    }, 300);
+  });
+
+  // Issue #110 — webhook-endpoint create/revoke, same onSubmit/onAction/
+  // mutateAndReload idiom machine-credentials.astro uses. The token is
+  // rendered ONCE from this response (textContent, never innerHTML); the
+  // server never stores it, so a reload never shows it again.
+  const whError = messageBox("webhook-endpoint-error");
+  const createdBox = el("webhook-endpoint-created") as HTMLElement | null;
+
+  onSubmit("webhook-endpoint-create-form", async ({ data }) => {
+    const result = await sendJsonForData<{ token?: string }>(
+      "POST",
+      "/api/v1/commerce/webhook-endpoints",
+      { provider: field(data, "provider"), label: orNull(field(data, "label")) }
+    );
+
+    if (!result.ok || !result.data?.token || !createdBox) {
+      whError.show("Could not create the webhook endpoint. Try again.");
+      return;
+    }
+
+    createdBox.hidden = false;
+    createdBox.textContent = `Copy this now — it will not be shown again: ${createdBox.dataset.urlBase}/${result.data.token}`;
+  });
+
+  onAction(".js-revoke-webhook-endpoint", (button) => {
+    const id = button.dataset.endpointId;
+    if (!id) return;
+    return mutateAndReload(
+      button,
+      whError,
+      () => sendJson("DELETE", `/api/v1/commerce/webhook-endpoints/${id}`),
+      () => "Could not revoke that webhook endpoint. Please try again."
+    );
+  });
+
+  // Issue #118 — writes through the GENERIC module-settings route, per the
+  // issue's own "writing through updateModuleSettings" instruction. Always
+  // sends the WHOLE `features` object (every checkbox's current state, not
+  // only the one that changed): `updateModuleSettings`'s own merge is a
+  // shallow, TOP-LEVEL merge (`{...before, ...patch}`) — a patch carrying
+  // only `{features: {pos: false}}` would REPLACE the whole `features` key
+  // and silently turn every OTHER flag off for this tenant. See
+  // `module-settings.ts`'s own header for that contract.
+  const featuresError = messageBox("commerce-features-error");
+  const featuresSuccess = messageBox("commerce-features-success");
+
+  onSubmit("commerce-features-form", async () => {
+    featuresError.clear();
+    featuresSuccess.clear();
+
+    // Issue #244 — same reasoning as `store-settings-form`'s handler above:
+    // the bar's button sits outside this form's markup.
+    const submit = commerceSaveBarButton("commerce-features-form");
+    const toggles = document.querySelectorAll<HTMLInputElement>(
+      "[data-feature-toggle]"
+    );
+    const features: Record<string, boolean> = {};
+    for (const toggle of toggles) {
+      const key = toggle.dataset.featureToggle;
+      if (key) features[key] = toggle.checked;
+    }
+
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = "Saving…";
+    }
+
+    const result = await sendJson(
+      "PATCH",
+      "/api/v1/tenant/modules/commerce/settings",
+      { features }
+    );
+
+    if (result.ok) {
+      featuresSuccess.show("Saved.");
+    } else {
+      featuresError.show("Could not save features. Try again.");
+    }
+
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = "Save features";
+    }
+  });
+</script>

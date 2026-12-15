@@ -1,0 +1,517 @@
+🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
+
+<!-- i18n-source-hash: sha256:74bda7e472d4d7aec9b4c3d8fde91eec2bf9b3ae5e4555917711b2d57235676b -->
+
+# media_library
+
+Tenant-scoped media object registry and upload flow — a System Foundation module
+reusable by every website module ([ADR-0036](../../../docs/adr/0036-media-library-module-admission-ownership-inversion.md),
+adapting awcms-micro ADR-0026).
+
+## Origin — an ownership inversion, not a fresh port
+
+This module was created by **extracting the media registry out of `news_portal`**.
+Before ADR-0036, `news_portal` owned the registry (because the epic that needed
+media happened to be the news portal) and exposed it as the `news_media`
+capability; a brochure-site tenant (`blog_content` + `tenant_domain`, no news
+portal) therefore had no managed media at all.
+
+The coupling lived in the port contract itself
+(`NewsMediaPort.isFullOnlineR2ModeActiveForTenant` — a `news_portal` editorial
+question), so the port was **split**, not just renamed. `media_library` now owns:
+
+- the registry table `awcms_news_media_objects` (kept its name deliberately — §3
+  of the ADR: a hard composite FK from `awcms_news_portal_ad_placements` plus
+  three migrations reference it), migrations `041`/`042`/`045`;
+- the presigned direct-to-R2 upload/finalize/cancel flow
+  (`/api/v1/media/news-images/upload-sessions/*`) with real magic-byte MIME
+  sniffing and server-side SHA-256 verification;
+- the `news-media:reconcile` background job (command name kept);
+- the `media_library` capability (`_shared/ports/media-library-port.ts`,
+  `MediaLibraryPort`), consumed by `blog_content` (optional) and `news_portal`
+  (required — ad placements FK a media object).
+
+`news_portal` keeps homepage sections + ad placements (and, where ported, the
+R2-only editorial preset); it now **consumes** `media_library`.
+
+## Managed-media enforcement (ADR-0036 step 5a) — one-way by construction
+
+"Must this tenant's media references be registry-backed?" is answered by two
+halves that both must hold:
+
+1. **Deployment readiness** — `domain/managed-media-readiness.ts`
+   (`evaluateManagedMediaReadiness`), pure: R2 enabled, config complete, and
+   separated from `sync-storage`'s own `R2_*` credentials. Reason-code strings
+   are identical to `news-portal-preset-readiness.ts`'s (the media half was
+   carved out of it, and it now composes this).
+2. **Per-tenant opt-in** — `application/media-library-tenant-state.ts`
+   (`awcms_media_library_tenant_state`, migration `053`, RLS FORCE). The only
+   writer is `markManagedMediaEnforced`, called only from the sanctioned entry
+   point `application/enable-managed-media-enforcement.ts`, exposed as
+   `POST /api/v1/media/enforcement` (permission `media_library.enforcement.enable`).
+
+**Enforcement is one-way.** There is no `disable` action, no unmark function, and
+no DELETE against the state table anywhere — a tenant able to switch its own media
+validation off is the exploit `sql/043`'s header records as
+confirmed-exploitable. The only rollback is a deployment-level `NEWS_MEDIA_R2_*`
+change (fail-closed via readiness). Guarded by
+`tests/media-enforcement-one-way.test.ts`.
+
+## Batas ukuran upload dan kompresi di peramban (Issue #1221)
+
+**Ukuran maksimum default satu gambar yang diunggah adalah 2 MiB (2.097.152
+byte).** Sebelumnya 10 MiB. Atur `NEWS_MEDIA_R2_MAX_UPLOAD_BYTES` (bilangan bulat
+positif dalam byte; nilai yang salah bentuk kembali ke default) untuk
+mengubahnya per deployment — misalnya `10485760` untuk mempertahankan batas lama.
+Deployment yang sudah mengatur variabel ini tidak terpengaruh. Batas yang sama
+berlaku untuk semua tipe gambar yang diizinkan; tidak ada batas per tipe.
+
+**Server tetap sumber kebenaran, dan itu tidak berubah.** `byteSize` yang
+diklaim diperiksa saat sesi upload dibuat (`domain/media-upload-session-validation.ts`,
+`400 VALIDATION_ERROR` bila melebihi batas), dan objek yang sebenarnya diukur lagi
+saat finalize (`application/media-r2-verification.ts`, yang menghentikan
+pembacaan begitu melewati batas). Klien yang melewati kompresi, misalnya skrip
+yang memanggil API langsung, ditolak bila melebihi batas. Tidak ada pustaka
+gambar di sisi server dan alur presigned-upload tidak disentuh: server tidak
+pernah men-decode gambar untuk mengecilkannya.
+
+**Yang dilakukan pengunggah admin (`/admin/media`) sebelum mengirim apa pun:**
+
+| Berkas yang dipilih                       | Yang terjadi                                                                                                                                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dalam batas (tipe apa pun yang diizinkan) | Diunggah **apa adanya**. Tanpa penurunan kualitas, dan metadatanya (EXIF, GPS) tetap ada.                                                                                                                         |
+| JPEG, PNG, atau WebP melebihi batas       | Di-encode ulang di peramban sampai muat, lalu diunggah. Sesi mengklaim ukuran dan tipe **byte hasil kompresi**, bukan milik berkas asli.                                                                          |
+| GIF melebihi batas                        | **Ditolak**, dengan pesan yang menyebut batasnya. GIF tidak pernah di-encode ulang: canvas hanya menggambar satu frame, sehingga animasinya akan hilang tanpa pemberitahuan. GIF dalam batas diunggah apa adanya. |
+| WebP atau APNG beranimasi melebihi batas  | **Ditolak**, seperti GIF: dideteksi dari byte header (bukan tipe yang diklaim), karena canvas hanya menggambar satu frame. Di bawah batas, diunggah apa adanya.                                                   |
+| SVG, atau tipe lain melebihi batas        | Ditolak. SVG tetap dikecualikan dari daftar izin default (lihat §Keamanan upload SVG).                                                                                                                            |
+
+Cara JPEG, PNG, atau WebP dikompres (`src/lib/ui/media-image-compression-plan.ts`,
+perencana murni; `media-image-compression.ts` menjalankan rencananya;
+`media-image-compression-browser.ts` adalah adaptor tipis `createImageBitmap` +
+canvas):
+
+- **Decode dengan orientasi EXIF diterapkan** (`createImageBitmap(file,
+{ imageOrientation: "from-image" })`), sehingga foto ponsel potret tidak
+  terunggah miring.
+- **Tipe keluaran.** WebP, atau JPEG, mana yang lebih kecil. Gambar dengan
+  transparansi hanya WebP, sehingga logo PNG transparan tetap transparan dan
+  tidak mendapat kotak hitam. JPEG opak di-encode sebagai keduanya dan yang lebih
+  kecil dipakai. Bila peramban tidak bisa meng-encode WebP (ia menjawab PNG),
+  gambar opak jatuh ke JPEG, dan gambar bertransparansi ditolak, bukan diratakan.
+- **Urutan percobaan:** sisi terpanjang dimulai dari **2560 px** (tidak pernah
+  lebih besar dari gambarnya sendiri; **tidak pernah diperbesar**) dan untuk
+  tiap sisi terpanjang kualitas turun **0,85, 0,75, 0,65, 0,55, 0,5**; bila masih
+  melebihi batas, sisi terpanjang turun ke **1920, 1600, lalu 1280 px** dan
+  kualitas diulang. Percobaan pertama yang muat dipakai. **Batas bawahnya 1280
+  px pada kualitas 0,5**; gambar yang sudah lebih kecil dari satu langkah tidak
+  diperkecil di bawah ukurannya sendiri.
+- **Nama berkas mengikuti isinya:** `holiday.png` yang di-encode ulang sebagai
+  WebP dikirim sebagai `holiday.webp`.
+
+**EXIF dan GPS dibuang saat di-encode ulang, dengan sengaja.** Menggambar ke
+canvas lalu meng-encode-nya menulis berkas baru tanpa metadata, sehingga gambar
+hasil kompresi tidak membawa data kamera maupun lokasi. Ini manfaat privasi, dan
+hanya berlaku untuk berkas yang dikompres; berkas yang diunggah apa adanya
+mempertahankan apa pun yang dimilikinya.
+
+**Kegagalan bersifat eksplisit.** Tidak ada berkas berukuran berlebih yang pernah
+dikirim "siapa tahu server mengizinkan". Pengguna diberi tahu, dalam bahasanya dan
+dengan menyebut batas, ketika:
+
+- gambar **masih melebihi batas pada batas bawah** (pesan menampilkan ukuran
+  terkecil yang tercapai);
+- peramban **tidak punya `createImageBitmap` atau encoder canvas** (peramban
+  lama tetap bisa mengunggah berkas yang sudah dalam batas);
+- gambar **bertransparansi dan peramban tidak bisa meng-encode WebP**;
+- berkas **tidak bisa di-decode**, atau memiliki **lebih dari 100 juta piksel**
+  (bitmap hasil decode sebesar itu tidak muat di memori tab ponsel).
+
+Berkas yang ditolak tidak pernah membuat sesi upload, sehingga tidak
+meninggalkan baris `pending_upload`. Status kompresi ("Mengompres gambar di
+peramban Anda (4,2 MiB)…") dan hasilnya ("Dikompres dari 4,2 MiB menjadi 1,6
+MiB…") diumumkan lewat region `aria-live="polite"` yang ruangnya sudah
+dicadangkan di tata letak.
+
+**Di luar cakupan:** thumbnail atau varian di sisi server, upload video dan
+dokumen, batas per tipe, dan perubahan daftar tipe yang diizinkan. Klien API lain
+(misalnya `awcms-astro`) harus menjaga unggahannya dalam batas sendiri; hanya
+layar media admin yang mengompres. Pengujian: perencana, orkestrasi, dan adaptor
+diuji unit dengan fake (`tests/media-image-compression*.test.ts`); perilaku di
+peramban sungguhan adalah spec Playwright
+`tests/e2e/media-upload-compression.e2e.ts`, yang membutuhkan server dengan
+`NEWS_MEDIA_R2_ENABLED=true` dan dilewati bila tidak ada.
+
+## Layout
+
+```
+media-library/
+  module.ts                                  # descriptor: system, provides media_library, 11 permissions, reconcile job
+  domain/
+    media-permissions.ts                     # MEDIA_PERMISSIONS (9) + MEDIA_ENFORCEMENT_PERMISSIONS (2)
+    media-r2-config.ts                        # NEWS_MEDIA_R2_* config (names kept), separation-from-sync-storage checks
+    managed-media-readiness.ts               # evaluateManagedMediaReadiness (media half of preset readiness)
+    media-mime-sniffer.ts | media-svg-safety.ts | media-object-key.ts | media-finalize-decision.ts
+    media-upload-session-validation.ts | media-reconciliation-categorization.ts
+  application/
+    media-object-directory.ts                # registry data layer (internal symbols kept: fetchNewsMediaObjectById, ...)
+    media-finalize-upload-session.ts | media-r2-verification.ts | media-reconciliation.ts
+    media-library-port-adapter.ts            # mediaLibraryPortAdapter (imports ONLY media_library)
+    media-library-tenant-state.ts            # markManagedMediaEnforced (only writer) + isManagedMediaEnforcedForTenant
+    enable-managed-media-enforcement.ts      # sanctioned enforcement-enable entry point (readiness-gated + audited)
+  infrastructure/
+    media-r2-client.ts
+```
+
+## Migrations
+
+| Migration | What                                                                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `052`     | Repoint permission ownership `news_portal.media.*` → `media_library.media.*` (INSERT → repoint role grants → DELETE; order load-bearing) |
+| `053`     | `awcms_media_library_tenant_state` (RLS ENABLE+FORCE + tenant_isolation) + backfill from `awcms_news_portal_tenant_state`                |
+| `054`     | `media_library.enforcement.{read,enable}` permission catalog rows                                                                        |
+| `087`     | REVOKE `media_library.media.{attach,detach}` — grants first, then catalog rows (ADR-0056 §A)                                             |
+
+Registry/upload/homepage/ad-placement tables (`041`–`045`) were created before
+the inversion and are unchanged.
+
+## Object lifecycle ([ADR-0056](../../../docs/adr/0056-media-library-admin-surface.md) §B)
+
+Three of this module's permissions sat in the catalog since `sql/052`, granted
+to every tenant owner, and enforced by **nothing** — no route, no function, no
+job. The functions behind them were written and had zero callers. So an object
+uploaded by mistake, orphaned, or violating policy disappeared only if the
+reconciliation job happened to categorise it that way, on the job's schedule.
+There was no way for an administrator to remove one, and no way to undo it.
+
+| Endpoint                                  | Permission                    | Notes                                                               |
+| ----------------------------------------- | ----------------------------- | ------------------------------------------------------------------- |
+| `DELETE /api/v1/media/objects/{id}`       | `media_library.media.delete`  | Body `{ reason }`, required and bounded. Soft delete; R2 untouched. |
+| `POST /api/v1/media/objects/{id}/restore` | `media_library.media.restore` | Undo. A live object answers 404, not a silent success.              |
+| `POST /api/v1/media/objects/{id}/purge`   | `media_library.media.purge`   | Hard-deletes the REGISTRY ROW only. Cannot be undone.               |
+
+All three are high-risk actions and require `Idempotency-Key`.
+
+**Soft delete breaks live references, deliberately.** `resolveMediaReferences`
+filters `deleted_at IS NULL`, so a post whose `featured_media_id` points at a
+deleted object resolves to nothing immediately. That is the intended outcome for
+the case this exists to serve — a policy-violating image must stop being served
+— and `restore` is why it is recoverable. None of these endpoints scans for
+referencing rows first: that would make this module know its own consumers.
+
+**`purge` clears the registry, not the bucket.** The `news-media:reconcile` job
+owns R2 and has the ordering discipline for deleting from it; a second writer
+here would mean two processes with different ideas of what is safe to remove.
+Accepted, stated cost: a window where the R2 object outlives its registry row,
+closed by the next reconciliation tick, which sees a key with no row and treats
+it as an orphan-in-R2.
+
+`awcms_news_portal_ad_placements.media_object_id` is a hard NOT NULL FK here, so
+purging a still-referenced object answers `409 MEDIA_OBJECT_REFERENCED`. That
+path runs inside a **savepoint**: in PostgreSQL a `23503` aborts the whole
+transaction, so catching it without one turns a caller-actionable 409 into a 500
+at COMMIT. The SQLSTATE is read from `error.errno` — Bun puts its own constant
+on `error.code`, so comparing `code` to `"23503"` can never be true
+(`tests/postgres-sqlstate-detection.test.ts` now gates this repo-wide).
+
+## Browse listing ([ADR-0056](../../../docs/adr/0056-media-library-admin-surface.md) §C)
+
+`GET /api/v1/media/objects/list` — gated on `media_library.media.read`, keyset
+paginated (50/page), newest first. Filters: `status`, `mimeType`, `deletion`
+(`live` | `deleted` | `all`, default `live`), `cursor`.
+
+Before this, the application layer had only point lookups
+(`fetchNewsMediaObjectById`, `...ByIds`, `...ByObjectKey`). There was no way to
+ask "what media does this tenant have", so a browse screen could not be built on
+the existing surface at all, whatever the permissions said.
+
+**A separate path from `GET /api/v1/media/objects`, deliberately.** That
+endpoint demands `?ids=` — it is a batch RESOLVER for the `awcms-astro` build.
+Teaching it a no-`ids` mode would turn a request that is a **400 today** into a
+dump of the whole registry: a contract change wearing the clothes of an
+addition. `list` can never be read as an object id, because the `/{id}` routes
+require a uuid and answer 400 otherwise — so the static/dynamic precedence rule
+is not the only thing keeping the two paths apart.
+
+**It deliberately outgrows the resolver's safety rule**, returning rows in ANY
+status and, on request, soft-deleted ones. `isNewsMediaObjectSafeForPublicReference`
+admits only `verified`/`attached`; an administrator opens this list precisely
+because of the objects that are NOT healthy, and §B's lifecycle endpoints would
+otherwise have no way to find their targets. Nothing returned here may be used
+as a public reference — that is what the resolver is for.
+
+The cursor carries full-precision `created_at` text, never a JS `Date`. A batch
+upload writes many rows inside one millisecond, which is the exact shape of
+Issue #158; `tests/integration/media-object-list.integration.test.ts` inserts
+107 rows in ONE statement and walks every page, and reverting the cursor to a
+`Date` loses 57 of them.
+
+## `/admin/media` ([ADR-0056](../../../docs/adr/0056-media-library-admin-surface.md), ADR-0051)
+
+The object lifecycle console: browse with the §C filters, then delete, restore,
+or purge. Four permissions — `media.read`, `.delete`, `.restore`, `.purge`.
+Every mutation posts to the guarded endpoint with a fresh `Idempotency-Key`
+(unlike `/admin/sync`, where no endpoint wants one, all three here require it).
+
+Pengunggah membutuhkan TIGA izin sekaligus — `media.create` (membuka
+sesi), `media.verify` (finalisasi) dan `media.cancel` (membersihkan setelah
+gagal). Ketiganya kunci terpisah di balik endpoint terpisah, sehingga peran
+kustom bisa memegang `create` saja, dan setiap unggahan yang dimulainya akan
+403 saat finalisasi dan saat pembatalan lalu meninggalkan baris
+`pending_upload`. Karena itu halaman hanya menampilkan pengunggah bagi pemanggil
+yang memegang ketiganya, dan menampilkan pesan yang menyebut kunci yang hilang
+bagi pemanggil yang memegang sebagian. Hanya UX: endpoint tetap yang memutuskan.
+Sisi seed dipaku oleh `tests/media-upload-permission-seed.test.ts` (tidak ada
+migrasi yang memberi `create` tanpa dua lainnya).
+
+Dua ketiadaan yang disengaja (form unggah BUKAN salah satunya lagi — Issue #595
+menambahkannya, dan Issue #1221 menambahkan kompresi di browser; lihat
+§Upload size cap di atas), masing-masing dipaku oleh
+`tests/admin-media-page-contract.test.ts` agar tetap menjadi keputusan, bukan
+celah:
+
+- **`enforcement.*`** — a tenant-wide ONE-WAY policy switch, not an object
+  action. It lives on `/admin/security` with the other policy controls.
+- **No `<img>` preview.** A row can be `pending_upload` or `failed`: the bytes
+  may be absent, unverified, or the very thing the operator came to remove.
+  Rendering them shows a policy-violating image one more time, to the person
+  removing it.
+
+## Not ported to this base (deferred, additive)
+
+Responsive `srcset` render (micro step 5b) and the PDF media type (step 5c).
+The allowed MIME set defaults to the four raster types; `image/svg+xml`
+adalah opt-in operator (lihat §Keamanan upload SVG di bawah), bukan default
+kelima. Step 5d — the lifecycle API and `/admin/media` — is now ported in
+full.
+
+## Keamanan upload SVG (Issue #806)
+
+`NEWS_MEDIA_R2_ALLOWED_MIME_TYPES` (`domain/media-r2-config.ts`) sejak Issue
+#635 sudah mencantumkan `image/svg+xml` di `NEWS_MEDIA_R2_KNOWN_MIME_TYPES` —
+dikecualikan dari allow-list _default_, tapi opt-in nyata yang sudah bisa
+dikonfigurasi operator. Sebelum issue ini opt-in itu jalan buntu:
+`media-mime-sniffer.ts`'s `sniffNewsMediaMimeType` sama sekali tidak
+mengenali magic bytes SVG, jadi setiap upload SVG ter-sniff ke `undefined`
+dan ditolak keras sebagai `mime_not_recognized` terlepas dari allow-list —
+aman karena kebetulan, bukan karena cek konten sungguhan, dan tidak bisa
+dipakai untuk use case sesungguhnya (logo/lambang institusi/kabupaten, yang
+sangat sering berupa SVG — `blog_content` Issue #806).
+
+Dua penambahan menutup celah itu, keduanya murni/tanpa I/O:
+
+- `sniffNewsMediaMimeType` sekarang mengenali BENTUK SVG — BOM/`<?xml ... ?>`
+  prolog/`<!DOCTYPE ...>`/komentar opsional, lalu elemen root `<svg` dalam
+  prefix byte terbatas — mengembalikan `"image/svg+xml"`. Ini hanya cocok
+  bentuk; tidak bicara soal apakah SVG-nya aman disajikan.
+- `domain/media-svg-safety.ts`'s `findSvgSafetyViolations`/`isSvgContentSafe`
+  memindai seluruh byte yang sudah di-decode untuk vektor yang memang dibawa
+  format XML-executable ini: elemen `<script>`, atribut event-handler `on*=`,
+  URI `javascript:` (di `href`/`xlink:href`/atribut mana pun), URI `data:`
+  (di `href`/`xlink:href`/`src`), external entity/DOCTYPE
+  (`<!DOCTYPE`/`<!ENTITY ... SYSTEM|PUBLIC` — vektor XXE), atau deklarasi
+  `<!ENTITY` APA PUN. Denylist terarah, bukan sanitizer general-purpose: file
+  yang kena salah satu ditolak mentah-mentah, tidak pernah
+  di-strip/ditulis-ulang — logo/lambang institusi tidak punya alasan sah
+  butuh konstruksi mana pun di atas.
+
+**Tiga penutup celah ditambahkan di atas denylist pola-literal** (review PR
+#807 — denylist atas pola literal hanya sekuat resistensinya terhadap
+semantik yang sama diekspresikan ulang dalam bentuk yang tidak cocok literal
+dengan pola-pola itu):
+
+1. **URI `data:`** (`data_uri`) — `<use xlink:href="data:image/svg+xml;
+base64,...">`/`<image href="data:image/svg+xml,...">` bisa membawa
+   SELURUH dokumen SVG bersarang (dengan `<script>`/`on*=` sendiri, tak
+   terlihat oleh cek lain di sini) yang dievaluasi sebagai dokumennya sendiri
+   oleh renderer yang meng-inline referensi `<use>`/`<image>`. Daripada
+   mencoba decode-lalu-rekursi ke setiap kemungkinan encoding data-URI
+   (base64, percent-encoded, ...), SEMUA skema `data:` di
+   `href`/`xlink:href`/`src` ditolak tanpa syarat.
+2. **Obfuskasi character-reference / karakter kontrol** —
+   `&#106;avascript&#58;...` (desimal), `&#x6A;avascript&#x3A;...` (hex), dan
+   TAB/LF/CR polos yang disisipkan ke dalam skema itu sendiri
+   (`jav&#x09;ascript:...`, yang diperlakukan URL parser identik dengan
+   `javascript:` karena mereka strip TAB/LF/CR dari seluruh string sebelum
+   membaca skema) semuanya decode/normalize jadi URI yang tidak pernah
+   terlihat pola literal di byte mentah. `normalizeForUriChecks` men-decode
+   character reference numerik/hex/lima named reference standar XML, lalu
+   strip TAB/LF/CR, sebelum cek `javascript:`/`data:`/`on*=` berjalan — cek
+   `<script>`/entity sengaja tetap berjalan atas teks MENTAH, karena
+   character reference hanya pernah di-expand di dalam nilai
+   atribut/isi-teks oleh parser XML, tidak pernah di dalam sintaks markup itu
+   sendiri (decode duluan berisiko salah-tersandung pada teks ter-escape
+   yang inert seperti `&lt;script&gt;`).
+3. **Parameter-entity splitting** (`entity_declaration`) —
+   `<!ENTITY % p1 "SYST"><!ENTITY % p2 "EM \"file:///...\"">` tidak pernah
+   menaruh kata kunci literal `SYSTEM`/`PUBLIC` di dalam SATU deklarasi mana
+   pun, jadi pola XXE yang berpatokan kata kunci sendirian melewatkannya
+   (menelusuri ekspansi parameter-entity adalah pekerjaan parser XML
+   sungguhan, bukan regex). Deklarasi `<!ENTITY` APA PUN — parameter atau
+   general, ada kata kunci atau tidak — sekarang ditolak tanpa syarat.
+
+Ketiga penutup celah ini mengikuti filosofi "tolak bentuknya langsung" yang
+sama seperti empat cek awal, dan disiplin linear-scan aman-ReDoS yang sama
+seperti yang `media-mime-sniffer.ts`'s `looksLikeSvg` sudah tetapkan (setiap
+regex tambahan adalah satu kelas terkuantifikasi terbatas atau literal tetap
+— CodeQL js/redos adalah temuan nyata pada versi awal `looksLikeSvg`, jadi
+modul ini ditulis dengan standar yang sama sejak awal dan dijaga test timing
+input-adversarial-besar dengan gaya yang sama).
+
+`application/media-r2-verification.ts` menjalankan safety scan HANYA saat
+sniff sudah mengenali `image/svg+xml`, atas byte yang sama yang sudah dibaca
+`GET` bertopi-ukuran — upload raster tidak pernah membayar atau terpengaruh
+cek ini. `domain/media-finalize-decision.ts`'s `decideNewsMediaFinalizeOutcome`
+mendapat input baru `svgUnsafe` dan reason penolakan `svg_unsafe_content`,
+dicek setelah cek allow-list/claimed-mime-type dan sebelum klaim checksum —
+SVG yang belum di-opt-in sebuah deployment tetap ditolak `mime_not_allowed`
+lebih dulu, terlepas hasil safety-scan-nya.
+
+Tests: `tests/media-mime-sniffer.test.ts` (pengenalan bentuk + regression
+guard ReDoS), `tests/media-svg-safety.test.ts` (setiap vektor di atas,
+masing-masing dari tiga penutup celah dengan kasus adversarial berbentuk
+bypass-yang-direproduksi, guard linear-time untuk decoder character-reference,
+dan kasus kontrol logo aman), `tests/media-finalize-decision.test.ts`/
+`tests/media-r2-verification.test.ts` (pengkabelan end-to-end).
+
+## Resolusi referensi media (`GET /api/v1/media/objects`)
+
+Registry ini sebelumnya **tidak punya permukaan baca sama sekali** — hanya
+upload session dan flag enforcement. Akibatnya konsumen di luar proses bisa
+melihat bahwa sebuah post PUNYA gambar (`featured_media_id`,
+`seo_image_media_id`) tanpa cara apa pun mengetahui URL-nya; `article-images.ts`
+di `awcms-astro` mengembalikan `src: undefined` justru karena itu, dan setiap
+artikel terbit tanpa gambarnya sementara tak ada yang gagal.
+
+`GET /api/v1/media/objects?ids=<uuid>,<uuid>` me-resolve maksimal 100 id sekali
+jalan (gerbang `media_library.media.read` — permission yang sudah diseed sejak
+`sql/052` sambil menunggu permukaannya, ADR-0026 langkah 5d). Logikanya BUKAN
+baru: `MediaLibraryPort.resolveMediaReferences` sudah melakukan hal yang sama
+untuk konsumen in-process. Ini panggilan yang sama, lewat HTTP, dengan aturan
+keamanan yang sama — hanya objek `verified`/`attached`, satu tenant, tidak
+soft-deleted, yang resolve.
+
+Id yang tidak resolve **dilaporkan** di `unresolved`, tidak dibuang: mengembalikan
+hanya yang berhasil membuat "resource ini tidak punya gambar" dan "referensi
+gambarnya rusak" jadi respons yang sama — ambiguitas yang membuat celah gambar
+hilang ini bertahan tanpa disadari. Id yang bukan uuid ditolak 400, karena
+"Anda mengirim sampah" dan "objek itu tak boleh dirujuk" adalah dua fakta
+berbeda.
+
+Read-only, jadi kredensial mesin ([ADR-0049](../../../docs/adr/0049-machine-credentials-and-session-introspection.md))
+boleh memegangnya.
+
+### Field kredit/rights pada DTO publik (Issue #782)
+
+`sql/137` (Issue #615) memberi setiap objek media tujuh field rights:
+`creditLine`, `sourceName`, `rightsNotes`, `copyrightStatus`,
+`rightsVerificationStatus`, `rightsVerifiedBy`, `rightsVerifiedAt`. Sampai
+Issue #782, tidak satu pun menyeberangi batas `GET /api/v1/media/objects` —
+sebuah situs berita turunan bisa merender alt text sebuah foto tanpa kredit
+fotografernya, padahal kreditnya sudah ada di baris itu sejak awal.
+
+`ResolvedMediaReferenceDTO` (`_shared/ports/media-library-port.ts`) kini juga
+membawa `creditLine`, `sourceName`, dan `copyrightStatus` — tetapi **hanya
+tiga dari tujuh, dan hanya bersyarat**:
+
+- **`rightsVerifiedBy`/`rightsVerifiedAt` tidak pernah menyeberang sama
+  sekali.** Keduanya menyebut seorang reviewer internal dan momen review.
+  Postur yang sama dengan yang sudah diambil
+  [ADR-0109](../../../docs/adr/0109-a-byline-is-opted-into-and-it-is-not-your-account-name.md)
+  untuk `awcms_tenant_users.public_byline_name`: identitas internal tidak
+  boleh mencapai permukaan publik ber-kredensial sebagai efek samping field
+  lain yang diterbitkan.
+- **`rightsNotes` juga tidak pernah menyeberang.** Ia bisa memuat syarat
+  lisensi dan kontak — editorial-internal, bukan kredit.
+- **`creditLine`/`sourceName`/`copyrightStatus` menyeberang HANYA ketika
+  `rightsVerificationStatus === 'verified'`.** Pada keadaan lain — default
+  `'unverified'`, atau eksplisit `'rejected'` — ketiganya kembali sebagai
+  `null`, bahkan ketika baris di baliknya sudah terisi. Fail-closed: belum
+  ada yang mengonfirmasi ruang redaksi boleh mencetak kredit ini, jadi
+  endpoint pun tidak mencetaknya. Lihat
+  `domain/media-rights-policy.ts#resolvePublicMediaRightsFields` untuk fungsi
+  gerbang murni dan alasan lengkapnya, dan `resolveMediaReferences` di
+  `application/media-library-port-adapter.ts` untuk tempat ia diterapkan.
+
+Ini adalah pelebaran data yang sudah dikembalikan oleh rute yang ada,
+ber-gerbang `media_library.media.read` — tanpa endpoint baru, tanpa
+permission baru.
+
+### `media_library.media.adjudicate_rights` — membelah sisi TULIS (Issue #794)
+
+Issue #782/PR #791 (di atas) adalah yang mengubah `rightsVerificationStatus`
+dari sekadar flag editorial internal menjadi saklar yang menentukan apakah
+`creditLine`/`sourceName`/`copyrightStatus` menjadi publik. Sampai Issue #794,
+`PATCH /api/v1/media/objects/{id}` menggerbangi SELURUH form metadata rights —
+`creditLine`, `sourceName`, `copyrightStatus`, `rightsNotes`, DAN
+`rightsVerificationStatus` — di balik satu permission,
+`media_library.media.update` (`sql/137`, Issue #615). Artinya siapa pun yang
+bisa mengetik kredit foto juga bisa, dalam permintaan yang sama,
+men-self-attest-nya `'verified'` dan memicu disclosure publik di atas — tanpa
+reviewer kedua, tanpa otoritas terpisah, tanpa langkah workflow. Sebuah tenant
+yang memberi `media.update` ke peran content-editor rutin untuk tugas
+sehari-hari mengetik kredit, tanpa ada yang memutuskannya, juga memberi
+otoritas menerbitkan sebuah nama — mungkin milik pihak ketiga, mis. fotografer
+lepas.
+
+`sql/152` menambah permission media kesembilan,
+`media_library.media.adjudicate_rights`, dan
+`PATCH /api/v1/media/objects/{id}` kini mensyaratkan permission yang cocok
+dengan BENTUK isi request body:
+
+- Request yang **tidak** menyertakan `rightsVerificationStatus` hanya butuh
+  `media.update`, persis seperti sebelumnya — tanpa regresi untuk kasus rutin.
+- Request yang menyertakan `rightsVerificationStatus` **dan tidak ada field
+  lain** hanya butuh `media.adjudicate_rights` SENDIRI. `media.update`
+  sengaja TIDAK ikut disyaratkan: tugas seorang rights reviewer sepenuhnya
+  adalah adjudikasi, bukan menyunting kredit yang diadjudikasinya, dan
+  mensyaratkan keduanya akan memaksa tenant juga memberi peran reviewer hak
+  sunting atas field yang bukan urusannya — menghadirkan kembali, satu
+  tingkat lebih tinggi, kopling yang justru ingin dihapus pemisahan ini.
+- Request yang menyertakan `rightsVerificationStatus` **bersama** field rutin
+  butuh **kedua** permission. Salah satu permission yang tidak ada menolak
+  SELURUH request; tidak ada tulis sebagian.
+
+Tidak ada satu permission pun yang sama untuk SEMUA bentuk yang diterima rute
+ini (reviewer status-only tidak pernah butuh `update`), jadi gerbang utama
+`authorize` memakai bentuk ARRAY any-of (`tenant-route.ts`) — diizinkan begitu
+pemanggil memegang SETIDAKNYA SATU dari keduanya, lewat chokepoint
+`authorizeInTransaction` yang sesungguhnya, untuk setiap pemanggil, baik body
+valid maupun tidak. `handler` kemudian membuat panggilan
+`authorizeInTransaction` per kelompok field — satu untuk `update` saat body
+menyentuh field rutin, satu untuk `adjudicate_rights` saat body menyentuh
+`rightsVerificationStatus`, dijalankan independen — yang memutuskan apa yang
+BENAR-BENAR dibutuhkan body tersebut. (Revisi rute ini sebelumnya memilih
+permission lewat fungsi dari body yang sudah di-parse; itu tanpa sengaja
+cocok dengan satu carve-out di `tenant-route.ts` yang dimaksudkan untuk PERSIS
+dua rute LAIN, membuat pemanggil dengan body tidak valid bisa melewati
+otorisasi sepenuhnya. Lihat PR #797.)
+
+`media_library.media.adjudicate_rights` di-seed (`sql/152`) tanpa grant default
+di luar inklusi katalog standar tenant-baru yang didapat setiap permission
+ber-scope tenant — postur yang sama yang sudah dimiliki `media.update` sejak
+`sql/137`. TIDAK ADA peran lain, dan TIDAK ADA `owner` tenant yang SUDAH ADA,
+menerimanya tanpa grant yang disengaja (lewat editor peran, atau
+`bun run identity-access:permissions:backfill --tenant <code>`): ini dimaksudkan
+sebagai grant opt-in yang secara sadar diberikan tenant ke peran "rights
+reviewer" yang ditunjuk, bukan sesuatu yang ikut menumpang di setiap grant
+content-editor. Header `sql/152` sendiri memuat alasan seeding lengkapnya,
+termasuk kenapa `scope = 'platform'` (alat ADR-0052/0053 untuk
+`idn_admin_regions.dataset.*`) bukan yang cocok di sini — permission ini tidak
+pernah melintasi batas tenant.
+
+**Batas cakupan yang diketahui, bukan cacat:** peran `owner` default sebuah
+tenant menerima SETIAP permission ber-scope tenant, `media.update` maupun
+`media.adjudicate_rights` sekaligus — invariant "owner = semua permission"
+yang sama yang selalu dimiliki grant `owner` modul lain. Jadi pemisahan ini
+melindungi terhadap peran KUSTOM yang sengaja dibuat tenant dengan hanya salah
+satu dari keduanya; ia tidak, dan tidak dimaksudkan untuk, mencegah akun owner
+itu sendiri melakukan keduanya.
+
+Form rights-editor `/admin/media` masih mengirim setiap field rutin tanpa
+syarat (desain awal Issue #615), tetapi kini meniadakan
+`rightsVerificationStatus` dari body kecuali nilainya benar-benar berubah dari
+yang dirender halaman — kalau tidak, setiap simpan lewat form itu, termasuk
+yang cuma membetulkan salah ketik pada kredit, akan ikut mensyaratkan
+`media.adjudicate_rights`. `<select>` rights-verification itu sendiri
+di-disable untuk pemanggil yang tidak punya `adjudicate_rights`, jadi tidak
+ada yang diundang mengubah keputusan yang akan ditolak endpoint.
