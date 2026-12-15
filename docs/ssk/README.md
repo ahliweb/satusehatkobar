@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Versi awal setelah produk dibangun ulang dari template awcms-one.`
+- Changeset: `Menambah tautan ke modul-tenant.md.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
@@ -24,6 +24,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Melihat hierarki dinas, puskesmas, rumah sakit, dan UPTD lain | [katalog organisasi](katalog/organisasi.md) |
 | Tahu siapa di luar dinas yang dapat melihat apa | [access-control.md](access-control.md) bagian 8 |
 | Memahami hubungan dengan BSrE dan SRIKANDI | [integrasi.md](integrasi.md) |
+| Tahu modul template mana yang dinonaktifkan untuk SSK dan caranya | [modul-tenant.md](modul-tenant.md) |
 | Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
 | Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
 | Memeriksa bentuk cetak ST dan SPD terhadap tata naskah daerah | [naskah-cetak.md](naskah-cetak.md) |
@@ -55,6 +56,10 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 Dokumen di direktori ini hanya berbahasa Indonesia karena pembacanya pegawai dinas. Kode, skema, dan nama teknis berbahasa Inggris. Alasannya ada di [ADR-SSK-0002](adr/0002-satu-modul-dan-pita-migrasi.md).
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- Menambah baris tautan ke [modul-tenant.md](modul-tenant.md).
 
 ### 2026-12-15 - v0.1.0
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Keadaan per 15 Desember 2026.`
+- Changeset: `Penonaktifan modul template per tenant dicatat (issue #151).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -22,18 +22,23 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |
 | Gerbang 9, S1, E1, dan E2 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
+| Modul template yang tidak dipakai SSK, per tenant | Prosedur dan daftar 41 modul ada; 23 modul nonaktif terbukti di tenant lokal sintetis. Modul nonaktif dijawab 403, bukan 404. **Belum diterapkan** di staging atau produksi, karena belum ada | [modul-tenant.md](modul-tenant.md) |
 | Modul `ssk` (tabel, API, layar) | **Belum ada** | menunggu Gerbang 9 |
 | Staging dan produksi | **Belum ada** | menunggu slice S1 |
 
 ## Yang tidak boleh diasumsikan
 
 - Tabel `awcms_ssk_*`, izin `ssk.*`, dan rute `/api/v1/ssk` hanya ada di dokumen.
-- Modul lain dari template (commerce, booking, news, dan seterusnya) ikut terbawa, tetapi bukan bagian SSK. Penonaktifannya per tenant ada di [backlog.md](backlog.md).
+- Modul lain dari template (commerce, booking, news, dan seterusnya) ikut terbawa, tetapi bukan bagian SSK. Daftar dan cara menonaktifkannya per tenant ada di [modul-tenant.md](modul-tenant.md); keputusan tentang modul situs publik masih di pemilik.
 - Struktur rumah sakit, instalasi farmasi, dan laboratorium sebagian masih usulan; kolom Status di [katalog organisasi](katalog/organisasi.md) menandainya.
 - Data RW dan RT belum ada. Data wilayah nasional berhenti di desa dan kelurahan.
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- Menambah baris penonaktifan modul template per tenant dan menautkan [modul-tenant.md](modul-tenant.md) (issue #151).
 
 ### 2026-12-15 - v0.1.0
 
