@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `20 keputusan yang tidak dapat diambil agen atau pengembang.`
+- Changeset: `Keputusan pemilik produk atas OD dari K/05 dicatat.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -37,9 +37,13 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 
 | ID | Keputusan | Oleh | Tanggal | Bukti |
 | --- | --- | --- | --- | --- |
-| - | belum ada | - | - | - |
+| OD-06 | Kepala UPTD yang bertugas disetujui kepala dinas. ST perjalanan dinas kepala dinas ditandatangani Bupati dan dibuat di luar SSK. Sama dengan usulan; ALG-003 dan katalog organisasi tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- OD-06 diputuskan pemilik produk: sama dengan usulan (#150).
 
 ### 2026-12-15 - v0.1.0
 
