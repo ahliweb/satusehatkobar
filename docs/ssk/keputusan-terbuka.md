@@ -46,12 +46,13 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-04 | SPD diterbitkan Pejabat Pembuat Komitmen menurut Perbup 7/2025; ST tanpa biaya tidak mendapat SPD. Templat PA/KPA (Perbup 2/2024) tetap disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian keuangan dinas | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-05 | Pada S1, sumber dana dan kode rekening berupa daftar pilihan yang diisi admin, tanpa pemeriksaan tarif otomatis. Tabel tarif bertanggal dengan batas Lampiran I dan pembanding Lampiran II Perbup 12/2025 menyusul di irisan berikutnya. Isi daftar diminta dari bagian keuangan dinas | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-10 | Dinas Kesehatan sebagai pengendali data; pejabat pelindungan data pribadi ditunjuk kepala dinas; dasar pemrosesan: pelaksanaan tugas dan kewenangan pengendali menurut peraturan. Sama dengan usulan DPIA §3. Penunjukan pejabatnya dan persetujuan DPIA-001 tetap tindakan kepala dinas dan bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-16 | ST perjalanan dinas pegawai UPTD ditandatangani kepala UPTD menurut Perbup 7/2025 Lampiran II. Templat dengan kepala dinas sebagai penanda tangan (Perbup 2/2024 Pasal 6) disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
 
 ### 2026-12-15 - v0.1.1
 
-- OD-02, OD-03, OD-04, OD-05, OD-06, OD-08, OD-10, OD-14, dan OD-15 diputuskan pemilik produk (#150).
+- OD-02, OD-03, OD-04, OD-05, OD-06, OD-08, OD-10, OD-14, OD-15, dan OD-16 diputuskan pemilik produk (#150).
 
 ### 2026-12-15 - v0.1.0
 
