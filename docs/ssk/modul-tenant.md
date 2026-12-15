@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Daftar 41 modul terdaftar beserta kelasnya, prosedur menonaktifkan modul yang tidak dipakai per tenant, dan hasil pemeriksaan di lingkungan lokal (issue #151).`
+- Changeset: `Mencatat keputusan pemilik 15 Desember 2026: jawaban 403 diterima dan situs publik belum diputuskan.`
 
 Halaman ini menjalankan akibat [ADR-SSK-0001](adr/0001-bangun-ulang-dari-awcms-one.md): modul template yang bukan bagian SSK dinonaktifkan per tenant sebelum deployment. Yang diubah hanya status modul untuk satu tenant. Tidak ada modul, tabel, migrasi, atau data yang dihapus, dan kode `apps/cms` tidak berubah.
 
@@ -135,7 +135,7 @@ Menu admin diperiksa dengan membuka `/admin` dalam sesi pemilik dan menghitung t
 
 | Harapan issue #151 | Yang terukur | Akibat |
 | --- | --- | --- |
-| Rute modul nonaktif menjawab 404, bukan 403 | API menjawab **403 `MODULE_DISABLED`** untuk pemanggil yang sudah masuk; 404 hanya untuk rute yang memang tidak ada. Pemanggil anonim lebih dulu menerima 401. | Jawaban 403 membocorkan bahwa modul itu ada di aplikasi, tetapi bukan isinya. Mengubahnya menjadi 404 berarti mengubah `apps/cms`. **Keputusan pemilik** (bagian 7) |
+| Rute modul nonaktif menjawab 404, bukan 403 | API menjawab **403 `MODULE_DISABLED`** untuk pemanggil yang sudah masuk; 404 hanya untuk rute yang memang tidak ada. Pemanggil anonim lebih dulu menerima 401. | Jawaban 403 membocorkan bahwa modul itu ada di aplikasi, tetapi bukan isinya. Mengubahnya menjadi 404 berarti mengubah `apps/cms`. Pemilik menerima 403 pada 15 Desember 2026 (bagian 7) |
 | Menu admin dan rute tidak tersedia | Tautan sidebar hilang. Layar admin modul nonaktif masih dapat dibuka dan menampilkan keadaan ditolak tanpa data. | Tidak ada tautan mati di menu. Layar yang dibuka lewat alamat langsung menampilkan penolakan, bukan 404 |
 | Rute publik anonim modul nonaktif tidak tersedia | Tidak seragam: setiap modul memutuskan sendiri. Pendaftaran buletin (`/api/v1/newsletter/subscribe`) menjawab 200 generik tanpa menulis data. | Tidak ada eksposur data yang terukur, tetapi tidak ada jaminan umum untuk rute publik. Rute publik modul lain tidak diperiksa satu per satu |
 
@@ -143,9 +143,14 @@ Waktu mulai aplikasi tidak diukur sebelum dan sesudah. Menonaktifkan modul tidak
 
 ## 7. Keputusan yang menjadi hak pemilik
 
-- Apakah SSK memakai situs publik (profil `landing`). Bila ya, enam modul situs publik kelas `usulan dipertahankan` tetap aktif. Bila tidak, nonaktifkan dengan perintah bagian 4 untuk `visitor_analytics site_profile seo_distribution theming tenant_domain blog_content` dalam urutan itu (urutan ini diperiksa uji terhadap dependensi, belum dijalankan di lokal).
+Keputusan yang sudah diambil:
+
+- **Jawaban 403 diterima** (pemilik, 15 Desember 2026, dialog pilihan baku). Modul nonaktif tetap menjawab 403 `MODULE_DISABLED`; tidak ada perubahan `apps/cms` untuk jawaban 404.
+
+Yang masih terbuka:
+
+- Apakah SSK memakai situs publik (profil `landing`). Pada 15 Desember 2026 pemilik memilih "belum diputuskan", sehingga keenam modulnya tetap aktif. Bila ya, enam modul situs publik kelas `usulan dipertahankan` tetap aktif. Bila tidak, nonaktifkan dengan perintah bagian 4 untuk `visitor_analytics site_profile seo_distribution theming tenant_domain blog_content` dalam urutan itu (urutan ini diperiksa uji terhadap dependensi, belum dijalankan di lokal).
 - Apakah `email` tetap aktif. Tergantung OD-13 tentang undangan akun.
-- Apakah 404 untuk modul nonaktif diperlukan. Itu perubahan di `apps/cms` dan memerlukan keputusan terpisah.
 - Apakah tiga item bertanda "usulan" (`form_drafts`, `reporting`, `sync_storage`) tetap nonaktif.
 
 ## 8. Mundur
@@ -181,6 +186,10 @@ Lingkungan: PostgreSQL 18.7 kosong dengan 437 migrasi, `cms` dalam mode pengemba
 | Data tetap ada | Satu kategori sintetis dibuat saat aktif, dibaca 403 saat nonaktif, dan terbaca lagi setelah diaktifkan kembali |
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- Keputusan pemilik dicatat: jawaban 403 diterima; situs publik belum diputuskan dan keenam modulnya tetap aktif.
 
 ### 2026-12-15 - v0.1.0
 
