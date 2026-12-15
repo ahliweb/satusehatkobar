@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `20 keputusan yang tidak dapat diambil agen atau pengembang.`
+- Changeset: `Keputusan pemilik produk atas OD dari K/05 dicatat.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -37,9 +37,22 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 
 | ID | Keputusan | Oleh | Tanggal | Bukti |
 | --- | --- | --- | --- | --- |
-| - | belum ada | - | - | - |
+| OD-06 | Kepala UPTD yang bertugas disetujui kepala dinas. ST perjalanan dinas kepala dinas ditandatangani Bupati dan dibuat di luar SSK. Sama dengan usulan; ALG-003 dan katalog organisasi tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-08 | Dua perjalanan berbiaya untuk pegawai yang sama tidak boleh bersentuhan tanggal; tanggal yang bersentuhan dihitung bentrok dan ditolak `MEMBER_CONFLICT`. Sama dengan usulan; ALG-005 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-14 | RSUD Sultan Imanuddin di luar lingkup SSK sampai ada permintaan. Jenis unit rumah sakit tetap didukung sehingga dapat ditambahkan lewat data dan alur. Sama dengan usulan | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-15 | Kepala tata usaha puskesmas dan poskesdes tetap didukung sebagai jenis unit opsional; tiap puskesmas boleh memakai atau tidak, dan tanpa kepala TU langkahnya diisi penanggung jawab klaster manajemen. Sama dengan usulan; status baris di katalog organisasi diperbarui di #152 | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-02 | Alur persetujuan usulan untuk dinas, puskesmas, dan RS Pratama Kutaringin diterima seperti di katalog organisasi. Alur UPTD Instalasi Farmasi dan UPTD Laboratorium Kesehatan tetap usulan sampai naskah pembentukannya ada (#154) | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-03 | SSK memberi nomor dari satu urutan per unit, jenis naskah, dan tahun; buku manual ditutup saat SSK mulai dipakai; nomor darurat diambil dari urutan terpisah. Kode klasifikasi (Perbup 12/2020 atau Permendagri 83/2022) tetap pengaturan lembaga dan belum diputuskan; ALG-004 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-04 | SPD diterbitkan Pejabat Pembuat Komitmen menurut Perbup 7/2025; ST tanpa biaya tidak mendapat SPD. Templat PA/KPA (Perbup 2/2024) tetap disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian keuangan dinas | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-05 | Pada S1, sumber dana dan kode rekening berupa daftar pilihan yang diisi admin, tanpa pemeriksaan tarif otomatis. Tabel tarif bertanggal dengan batas Lampiran I dan pembanding Lampiran II Perbup 12/2025 menyusul di irisan berikutnya. Isi daftar diminta dari bagian keuangan dinas | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-10 | Dinas Kesehatan sebagai pengendali data; pejabat pelindungan data pribadi ditunjuk kepala dinas; dasar pemrosesan: pelaksanaan tugas dan kewenangan pengendali menurut peraturan. Sama dengan usulan DPIA §3. Penunjukan pejabatnya dan persetujuan DPIA-001 tetap tindakan kepala dinas dan bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-16 | ST perjalanan dinas pegawai UPTD ditandatangani kepala UPTD menurut Perbup 7/2025 Lampiran II. Templat dengan kepala dinas sebagai penanda tangan (Perbup 2/2024 Pasal 6) disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- OD-02, OD-03, OD-04, OD-05, OD-06, OD-08, OD-10, OD-14, OD-15, dan OD-16 diputuskan pemilik produk (#150).
 
 ### 2026-12-15 - v0.1.0
 
