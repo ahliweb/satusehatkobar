@@ -1,6 +1,6 @@
 # ADR-SSK-0012: Jalur naskah per lembaga dan adaptor SRIKANDI
 
-- Status: Diusulkan
+- Status: Diterima untuk pembagian jalur dan pemberi nomor (OD-01, keputusan pemilik 2026-12-15). Menyalakan jalur TTE tetap menunggu OD-17
 - Tanggal: 2026-12-15
 
 ## Konteks

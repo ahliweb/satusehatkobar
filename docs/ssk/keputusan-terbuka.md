@@ -4,7 +4,7 @@
 
 - Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Usulan OD-05 menautkan ringkasan Perbup 12/2025.`
+- Changeset: `OD-01 diputuskan; usulan OD-05 menautkan ringkasan Perbup 12/2025.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -37,12 +37,13 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 
 | ID | Keputusan | Oleh | Tanggal | Bukti |
 | --- | --- | --- | --- | --- |
-| - | belum ada | - | - | - |
+| OD-01 | Per jalur lembaga: persetujuan selalu di SSK; nomor diberi SSK untuk jalur kertas dan TTE lewat SSK, dan diberi SRIKANDI bagi lembaga yang sudah memakainya. Sama dengan usulan; ADR-SSK-0012 dan [integrasi.md](integrasi.md) §1 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#148](https://github.com/ahliweb/satusehatkobar/issues/148) |
 
 ## Changelog
 
 ### 2026-12-15 - v0.1.1
 
+- OD-01 diputuskan pemilik: nomor per jalur lembaga (#148).
 - OD-05: usulan menautkan ringkasan Perbup 12/2025 (#149). Usulan dan keputusan tidak berubah.
 
 ### 2026-12-15 - v0.1.0
