@@ -61,7 +61,7 @@ git config remote.awcms-one.tagOpt --no-tags
 
 Template base: `4f1cdd8b118d1a7e020b379bf84e63fde189fee9` (v0.23.0). Resolve a conflict in this file by keeping Part I and taking the template's Part II.
 
-Some template documents were removed here on purpose ([`docs/README.md`](docs/README.md)). When a merge reports one as modified upstream and deleted here, keep it deleted. Do not bring in new template plans or research about the store, booking or CRM. A code comment that still names a removed document refers to the template at the base commit above. The only difference from the template inside `apps/cms` is the links to those documents in `src/modules/commerce/README.md` and its mirror.
+Some template documents were removed here on purpose ([`docs/README.md`](docs/README.md)). When a merge reports one as modified upstream and deleted here, keep it deleted. Do not bring in new template plans or research about the store, booking or CRM. A code comment that still names a removed document refers to the template at the base commit above. The only difference from the template inside `apps/cms` is the links to those documents in `apps/cms/src/modules/commerce/README.md` and its mirror.
 
 ## Definition of Done, in addition to Part II's
 
