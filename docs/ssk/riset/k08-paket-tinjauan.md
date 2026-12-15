@@ -2,23 +2,23 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Draf definisi selesai tingkat issue, panduan tinjauan ancaman, dan ringkasan DPIA-001 untuk peninjau dan pengendali.`
+- Changeset: `Definisi selesai tingkat issue (§1) disepakati pemilik produk.`
 
 Paket ini bahan untuk [#153](https://github.com/ahliweb/satusehatkobar/issues/153). Ia disusun oleh penyusun spesifikasi, jadi **bukan tinjauan**. Ia menyiapkan tiga butir [Gerbang 9](../gerbang-9.md) §2 yang memerlukan orang, supaya orang itu cukup memeriksa dan memutuskan:
 
-| Butir §2                                    | Bagian di paket ini | Yang memutuskan                  |
-| ------------------------------------------- | ------------------- | -------------------------------- |
-| Definisi selesai tingkat issue disepakati   | §1                  | Pemilik                          |
-| Tinjauan ancaman oleh orang selain penyusun | §2                  | Peninjau yang ditunjuk pemilik   |
-| DPIA disetujui                              | §3                  | Pengendali data dan bagian hukum |
+| Butir §2 | Bagian di paket ini | Yang memutuskan |
+| --- | --- | --- |
+| Definisi selesai tingkat issue disepakati | §1 | Pemilik |
+| Tinjauan ancaman oleh orang selain penyusun | §2 | Peninjau yang ditunjuk pemilik |
+| DPIA disetujui | §3 | Pengendali data dan bagian hukum |
 
-Tidak ada butir yang dinyatakan lolos di sini. Nama peninjau dan penandatangan tidak ditulis di repo; cukup peran dan tanggal.
+Selain kesepakatan §1, tidak ada butir yang dinyatakan lolos di sini. Nama peninjau dan penandatangan tidak ditulis di repo; cukup peran dan tanggal.
 
-## 1. Draf definisi selesai tingkat issue
+## 1. Definisi selesai tingkat issue
 
-Berlaku untuk setiap issue S1 setelah Gerbang 9. Ia menambah, bukan mengganti, Definition of Done di [AGENTS.md](../../../AGENTS.md) dan templat issue. Isinya draf sampai pemilik memilih untuk menyepakatinya.
+Berlaku untuk setiap issue S1 setelah Gerbang 9. Ia menambah, bukan mengganti, Definition of Done di [AGENTS.md](../../../AGENTS.md) dan templat issue. **Disepakati pemilik produk pada 15 Desember 2026** lewat dialog pilihan baku, apa adanya. Perubahan berikutnya memerlukan kesepakatan baru.
 
 ### Semua issue S1
 
@@ -32,11 +32,11 @@ Berlaku untuk setiap issue S1 setelah Gerbang 9. Ia menambah, bukan mengganti, D
 
 ### Menurut jenis irisan
 
-| Irisan         | Tambahan                                                                                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 11.1 Layar     | Dibangun terhadap mock dari kontrak (`bun run ssk:mock`), bukan terhadap server. Pemindaian axe tanpa pelanggaran `serious` atau `critical`; tanpa gulir mendatar pada 360 piksel; urutan papan ketik diperiksa tangan                                                    |
-| 11.2 Server    | Tabel `awcms_ssk_*` dengan `FORCE ROW LEVEL SECURITY`, migrasi dalam pita `9000` sampai `9999`. Izin ditegakkan API **dan** database. Uji integrasi RLS membuktikan unit lain tidak terbaca. Larangan SOD yang ditegakkan trigger diuji dengan percobaan yang harus gagal |
-| 11.3 Penyatuan | Layar dipindah dari mock ke server tanpa mengubah kontrak. Uji e2e menjalankan skenario TST dari ujung ke ujung. Galat kontrak dijawab dengan kode galat kontrak, bukan pesan bebas                                                                                       |
+| Irisan | Tambahan |
+| --- | --- |
+| 11.1 Layar | Dibangun terhadap mock dari kontrak (`bun run ssk:mock`), bukan terhadap server. Pemindaian axe tanpa pelanggaran `serious` atau `critical`; tanpa gulir mendatar pada 360 piksel; urutan papan ketik diperiksa tangan |
+| 11.2 Server | Tabel `awcms_ssk_*` dengan `FORCE ROW LEVEL SECURITY`, migrasi dalam pita `9000` sampai `9999`. Izin ditegakkan API **dan** database. Uji integrasi RLS membuktikan unit lain tidak terbaca. Larangan SOD yang ditegakkan trigger diuji dengan percobaan yang harus gagal |
+| 11.3 Penyatuan | Layar dipindah dari mock ke server tanpa mengubah kontrak. Uji e2e menjalankan skenario TST dari ujung ke ujung. Galat kontrak dijawab dengan kode galat kontrak, bukan pesan bebas |
 
 ### Yang tidak termasuk
 
@@ -85,10 +85,10 @@ Jangan dihitung sebagai temuan baru, tetapi nilai apakah penanganannya cukup:
 
 ### 2.5 Lembar hasil
 
-| THR     | Nyata? | Mitigasi terdaftar? | Penegak tepat? | Sisa jujur? | Catatan |
-| ------- | ------ | ------------------- | -------------- | ----------- | ------- |
-| THR-001 |        |                     |                |             |         |
-| ...     |        |                     |                |             |         |
+| THR | Nyata? | Mitigasi terdaftar? | Penegak tepat? | Sisa jujur? | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| THR-001 |  |  |  |  |  |
+| ... |  |  |  |  |  |
 
 Hasil akhir: **cukup** atau **belum cukup**, dengan daftar temuan. Temuan menjadi issue dan masuk #152. Peninjau mencatat perannya dan tanggal, tanpa nama.
 
@@ -119,13 +119,17 @@ Ringkasan satu halaman dari [dpia.md](../dpia.md) bagian 1 sampai 10. Dokumen le
 
 Paket ini tidak mengklaim kesesuaian.
 
-| Bagian              | Rujukan                                                                                            |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Bagian | Rujukan |
+| --- | --- |
 | §1 Definisi selesai | ISO/IEC 27034-1 (keamanan aplikasi dalam siklus pengembangan); ISO/IEC 27002:2022 8.25, 8.28, 8.29 |
-| §2 Tinjauan ancaman | ISO/IEC 27005:2022 (penilaian risiko); ISO/IEC 27002:2022 5.3, 8.27                                |
-| §3 DPIA             | UU 27/2022 Pasal 34; ISO/IEC 27701 dan ISO/IEC 29134 (penilaian dampak privasi)                    |
+| §2 Tinjauan ancaman | ISO/IEC 27005:2022 (penilaian risiko); ISO/IEC 27002:2022 5.3, 8.27 |
+| §3 DPIA | UU 27/2022 Pasal 34; ISO/IEC 27701 dan ISO/IEC 29134 (penilaian dampak privasi) |
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- §1 disepakati pemilik produk apa adanya.
 
 ### 2026-12-15 - v0.1.0
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Pemeriksaan awal slice S1, E1, dan E2. Hasil: semuanya belum lolos.`
+- Changeset: `Definisi selesai tingkat issue disepakati pemilik; gerbang tetap belum lolos.`
 
 **Hasil 15 Desember 2026: belum lolos.** Halaman ini persiapan, bukan berita acara. Berita acara dibuat orang yang berwenang setelah semua butir terbukti.
 
@@ -36,7 +36,7 @@ Rancangan sistem menemukan sebelas celah platform ([system-design.md](system-des
 | Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16 | **Belum** | Keputusan pemilik dan dinas |
 | Tinjauan ancaman oleh orang selain penyusun | **Belum** | Peninjau |
 | DPIA disetujui | **Belum** | Pengendali data dan bagian hukum |
-| Definisi selesai tingkat issue disepakati | **Belum** | Pemilik |
+| Definisi selesai tingkat issue disepakati | **Sudah** (2026-12-15): [paket tinjauan](riset/k08-paket-tinjauan.md) §1, dipilih pemilik produk | - |
 
 Tambahan untuk slice E1, yang punya gerbang sendiri:
 
@@ -70,6 +70,10 @@ Tambahan untuk slice E2, yang juga punya gerbang sendiri:
 Perubahan spesifikasi setelah Gerbang 9 kembali melewati gerbang ini untuk bagian yang berubah. Kode tidak boleh mendahului spesifikasinya.
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- Butir definisi selesai tingkat issue: disepakati pemilik produk lewat dialog pilihan baku. Butir lain tetap belum.
 
 ### 2026-12-15 - v0.1.0
 
