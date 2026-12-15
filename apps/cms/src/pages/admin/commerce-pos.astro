@@ -1,0 +1,2441 @@
+---
+/**
+ * POS — counter sales (Issue #116, epic #33 C7, contract #106 D6). A cashier
+ * searches the existing product catalog, builds a cart, takes cash/QRIS
+ * payment, and submits — the order is created ALREADY `paid` (see
+ * `application/pos-directory.ts`'s `createPosOrder` header). The history
+ * tab (`?tab=history`) is an SSR table over the same `listPosOrders` the
+ * API route serves, filtered `channel = pos`, with date/cashier filters and
+ * keyset "next page" links.
+ *
+ * ## Split tender and due balances (Issue #285, ADR-0025)
+ *
+ * The payment panel takes ONE OR MORE tender lines (cash, QRIS, bank
+ * transfer) and posts the explicit `tenders[]` contract. Non-cash lines are
+ * amounts applied to the sale; the (single) cash line is what the customer
+ * handed over — the live summary below the lines (and the server, which is
+ * authoritative) computes change from the cash line only, after the non-cash
+ * lines are subtracted. The "leave the balance due" checkbox appears only for
+ * a cashier holding `commerce.pos_due.create` (a SECOND permission, checked
+ * by the endpoint as well); it also needs a customer phone. The receipt
+ * prints every tender and any balance still due.
+ *
+ * Entry is any-of `commerce.pos.create` (the sale panel) / `commerce.orders
+ * .read` (the history tab) — a staff member holding only the read
+ * permission sees the history and never the sale form, and the endpoints
+ * behind both still decide for themselves. Both panels are hidden behind the
+ * tenant's `pos` feature flag (#118): with POS off the page renders one
+ * notice pointing at the settings screen, matching the routes' own
+ * `409 FEATURE_DISABLED`.
+ *
+ * ## Register sessions (Issue #284, ADR-0028)
+ *
+ * When the tenant's `register` feature is on, a banner above the sale form
+ * says which register session the cashier is selling on (their own OPEN
+ * sessions only - the same list the endpoint's gate accepts) and the sale
+ * posts that `registerId`; with no open session the banner says so and links
+ * to `/admin/commerce-registers` (the screen that opens one - it is gated on
+ * its own permissions, so a cashier is never shown register data they could
+ * not otherwise read). With the feature off the banner does not render and
+ * the screen is exactly what it was.
+ *
+ * The cart/search interaction is the ONE client island this screen ships —
+ * a plain array closed over by the bundled `<script>`, rows built from
+ * `<template>`s via `textContent` (never `innerHTML` with catalog data), the
+ * SAME `sendJsonForData`/`messageBox`/`lockElement` idiom every other admin
+ * form uses (skill `awcms-ui-screen` §6: the import is what makes the script
+ * an external, CSP-permitted bundle). Every string the script shows is
+ * rendered by `t()` into a `data-*` attribute on `#pos-sale` and read from
+ * there, so the client half is translated like the SSR half. Money stays a
+ * `numeric(14,2)` STRING end to end; the on-screen change preview does its
+ * arithmetic in `bigint` cents exactly like `domain/pos-order-validation.ts`
+ * (ADR-0003), and the server's own `change` is what the receipt prints.
+ *
+ * The receipt is printable — `@media print` below hides everything but
+ * `#pos-receipt` (a plain 58 mm-ish receipt shape: no images, tabular
+ * figures, `page-break-inside: avoid`).
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import {
+  commerceLabel,
+  createCommerceLabels
+} from "../../lib/ui/commerce-admin-labels";
+import { decodeKeysetCursor } from "../../modules/_shared/keyset-pagination";
+import { formatCurrency } from "../../lib/i18n/format";
+import { fetchRedemptionTerms } from "../../modules/commerce/application/loyalty-redemption";
+import { fetchCommerceFeatures } from "../../modules/commerce/application/commerce-feature-gate";
+import {
+  listRegisterSessions,
+  type RegisterSessionRecord
+} from "../../modules/commerce/application/register-session-directory";
+import {
+  listPosOrders,
+  type PosOrderListPage
+} from "../../modules/commerce/application/pos-directory";
+import {
+  listHeldSales,
+  type HeldSaleRecord
+} from "../../modules/commerce/application/held-sale-directory";
+import CommerceFrontDesk from "../../components/CommerceFrontDesk.astro";
+import { POS_WALK_IN_CUSTOMER_NAME } from "../../modules/commerce/domain/pos-order-validation";
+import { fetchTenantShortcutOverrides } from "../../modules/commerce/application/barcode-http";
+import {
+  DEFAULT_POS_SHORTCUTS,
+  POS_SHORTCUT_ACTIONS,
+  type PosShortcutAction
+} from "../../modules/commerce/domain/pos-shortcuts";
+
+const ssr = Astro.locals.ssrContext!;
+const { t, tn } = getTranslatorFor(Astro.locals.locale);
+const labels = createCommerceLabels(t);
+
+/**
+ * `?tab=` is explicit when it names a tab. Without it the first tab the
+ * signed-in staff member may use opens (Issue #388): a front-desk cashier who
+ * holds the till keys but cannot ring up a sale lands on the front desk.
+ */
+const tabParam = Astro.url.searchParams.get("tab");
+const requestedTab: "sale" | "history" | "front-desk" | null =
+  tabParam === "history" || tabParam === "front-desk" || tabParam === "sale"
+    ? tabParam
+    : null;
+const dateFromParam = Astro.url.searchParams.get("dateFrom") ?? "";
+const dateToParam = Astro.url.searchParams.get("dateTo") ?? "";
+const cashierParam = Astro.url.searchParams.get("cashier") ?? "";
+const cursorParam = Astro.url.searchParams.get("cursor");
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const dateFrom = DAY_PATTERN.test(dateFromParam)
+  ? new Date(`${dateFromParam}T00:00:00.000Z`)
+  : undefined;
+const dateTo = DAY_PATTERN.test(dateToParam)
+  ? new Date(`${dateToParam}T23:59:59.999Z`)
+  : undefined;
+const cashierFilter = UUID_PATTERN.test(cashierParam)
+  ? cashierParam
+  : undefined;
+const cursor = cursorParam ? decodeKeysetCursor(cursorParam) : null;
+
+const SALE_ENTRY = {
+  moduleKey: "commerce",
+  activityCode: "pos",
+  action: "create"
+} as const;
+const HISTORY_ENTRY = {
+  moduleKey: "commerce",
+  activityCode: "orders",
+  action: "read"
+} as const;
+/** Issue #285 — finalizing a sale with a balance due (credit); a SECOND permission beyond `commerce.pos.create`. */
+const DUE_ENTRY = {
+  moduleKey: "commerce",
+  activityCode: "pos_due",
+  action: "create"
+} as const;
+
+/**
+ * Issue #388 - the front desk (check-in, check-out, balance collection for a
+ * booking reservation) opens on the lookup permission of Issue #383; each of its
+ * three writes is its own key, asked below only on that tab.
+ */
+const FRONT_DESK_ENTRY = {
+  moduleKey: "commerce",
+  activityCode: "booking_reservation_links",
+  action: "read"
+} as const;
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: [SALE_ENTRY, HISTORY_ENTRY, DUE_ENTRY, FRONT_DESK_ENTRY],
+  load: async ({ tx, entry, can }) => {
+    const features = await fetchCommerceFeatures(tx, ssr.tenantId);
+    const canSell = entry[0] === true;
+    const canReadHistory = entry[1] === true;
+    const canSellOnCredit = entry[2] === true;
+    const canFrontDesk = entry[3] === true && features.booking && features.pos;
+    const tab: "sale" | "history" | "front-desk" =
+      requestedTab ??
+      (canSell
+        ? "sale"
+        : canReadHistory
+          ? "history"
+          : canFrontDesk
+            ? "front-desk"
+            : "sale");
+    const history: PosOrderListPage | null =
+      features.pos && canReadHistory && tab === "history"
+        ? await listPosOrders(tx, ssr.tenantId, cursor, {
+            dateFrom,
+            dateTo,
+            cashierTenantUserId: cashierFilter
+          })
+        : null;
+    // Issue #284 - the cashier's OWN open register sessions (never another
+    // cashier's), only while the register feature is on and the sale form shows.
+    const registerSessions: RegisterSessionRecord[] =
+      features.pos &&
+      features.register &&
+      ((canSell && tab === "sale") || (canFrontDesk && tab === "front-desk"))
+        ? (
+            await listRegisterSessions(tx, ssr.tenantId, null, {
+              status: "open",
+              cashierTenantUserId: ssr.tenantUserId
+            })
+          ).items
+        : [];
+    // Issue #286 (ADR-0029) - the cashier's OWN parked carts, only while the
+    // `documents` feature is on; resuming/holding need their own keys.
+    const heldAvailable =
+      features.pos && features.documents && canSell && tab === "sale";
+    const canHold =
+      heldAvailable &&
+      (await can({
+        moduleKey: "commerce",
+        activityCode: "held_sales",
+        action: "create"
+      }));
+    const canResumeHeld =
+      heldAvailable &&
+      (await can({
+        moduleKey: "commerce",
+        activityCode: "held_sales",
+        action: "update"
+      }));
+    const heldSales: HeldSaleRecord[] = canResumeHeld
+      ? (
+          await listHeldSales(
+            tx,
+            ssr.tenantId,
+            { actorTenantUserId: ssr.tenantUserId, all: false },
+            null,
+            "held"
+          )
+        ).items
+      : [];
+    // Issue #292 (ADR-0032) - scanner input and the shortcut layer, only while
+    // the `barcode` feature is on and the sale form shows. The scan field
+    // needs its own key (`commerce.barcodes.read`); the shortcuts do not.
+    const barcodeAvailable =
+      features.pos && features.barcode && canSell && tab === "sale";
+    const canLookup =
+      barcodeAvailable &&
+      (await can({
+        moduleKey: "commerce",
+        activityCode: "barcodes",
+        action: "read"
+      }));
+    const tenantShortcuts = barcodeAvailable
+      ? await fetchTenantShortcutOverrides(tx, ssr.tenantId)
+      : {};
+    // Issue #363 (ADR-0043) - the "spend points" field appears only for a
+    // cashier who may redeem, while the tenant has both features on AND has set
+    // a point value. The terms are display-only: the server recomputes.
+    const loyaltyTerms =
+      features.loyalty &&
+      features.loyaltyRedemption &&
+      (await can({
+        moduleKey: "commerce",
+        activityCode: "loyalty_redemptions",
+        action: "create"
+      }))
+        ? await fetchRedemptionTerms(tx, ssr.tenantId)
+        : null;
+    // Issue #388 - the front desk's three writes and the audit link, each its own
+    // key (UX only: every route behind them still decides for itself).
+    const frontDeskOn = canFrontDesk && tab === "front-desk";
+    const frontDesk = {
+      canCheckIn:
+        frontDeskOn &&
+        (await can({
+          moduleKey: "commerce",
+          activityCode: "booking_check_ins",
+          action: "create"
+        })),
+      canCheckOut:
+        frontDeskOn &&
+        (await can({
+          moduleKey: "commerce",
+          activityCode: "booking_check_outs",
+          action: "create"
+        })),
+      canCollect:
+        frontDeskOn &&
+        (await can({
+          moduleKey: "commerce",
+          activityCode: "booking_balance_payments",
+          action: "create"
+        })),
+      canReadAudit:
+        frontDeskOn &&
+        (await can({
+          moduleKey: "logging",
+          activityCode: "audit_trail",
+          action: "read"
+        })),
+      shortcuts: frontDeskOn
+        ? await fetchTenantShortcutOverrides(tx, ssr.tenantId)
+        : {}
+    };
+    return {
+      tab,
+      canFrontDesk,
+      frontDesk,
+      barcodeAvailable,
+      canLookup,
+      tenantShortcuts,
+      loyaltyTerms,
+      posEnabled: features.pos,
+      registerEnabled: features.register,
+      storedValueEnabled: features.storedValue,
+      registerSessions,
+      canHold,
+      canResumeHeld,
+      heldSales,
+      canSell,
+      canReadHistory,
+      canSellOnCredit,
+      history
+    };
+  },
+  onError: (error) => {
+    logAdminPageError("admin/commerce-pos.astro: failed to load", error, {
+      correlationId: Astro.locals.correlationId
+    });
+  }
+});
+
+const allowed = screen.state === "allowed";
+const tab = allowed ? screen.data.tab : (requestedTab ?? "sale");
+const canFrontDesk = allowed && screen.data.canFrontDesk;
+const denied = screen.state === "denied";
+const loadError = screen.state === "error";
+const posEnabled = allowed && screen.data.posEnabled;
+const registerEnabled = allowed && screen.data.registerEnabled;
+// Issue #288 - gift card / store credit tenders appear only while the tenant's
+// `storedValue` feature is on (the server refuses them otherwise).
+const storedValueEnabled = allowed && screen.data.storedValueEnabled;
+const loyaltyTerms = allowed ? screen.data.loyaltyTerms : null;
+const registerSessions = allowed ? screen.data.registerSessions : [];
+const canSell = allowed && screen.data.canSell;
+const canReadHistory = allowed && screen.data.canReadHistory;
+// The checkbox is only a convenience: the endpoint re-checks `pos_due.create`.
+const canSellOnCredit = allowed && screen.data.canSellOnCredit && canSell;
+const history = allowed ? screen.data.history : null;
+const canHold = allowed && screen.data.canHold;
+const canResumeHeld = allowed && screen.data.canResumeHeld;
+const heldSales = allowed ? screen.data.heldSales : [];
+const barcodeAvailable = allowed && screen.data.barcodeAvailable;
+const canLookup = allowed && screen.data.canLookup;
+const tenantShortcuts = allowed ? screen.data.tenantShortcuts : {};
+/** Human label per shortcut action (Issue #292). */
+const SHORTCUT_LABELS: Record<PosShortcutAction, string> = {
+  focusScan: t("Focus the scan field"),
+  focusSearch: t("Focus product search"),
+  editQuantity: t("Edit the quantity of a cart line"),
+  removeLine: t("Remove a cart line"),
+  focusCustomer: t("Go to the customer field"),
+  focusPayment: t("Go to the payment lines"),
+  hold: t("Hold the sale"),
+  resume: t("Resume a held sale"),
+  finalize: t("Finalize the sale"),
+  printReceipt: t("Print the receipt"),
+  newSale: t("Start a new sale"),
+  showHelp: t("Show keyboard shortcuts")
+};
+const cashierTenantUserId = ssr.tenantUserId;
+const storeName = ssr.display.tenantName?.trim() || "";
+
+function historyHref(next: { cursor?: string | null } = {}): string {
+  const params = new URLSearchParams({ tab: "history" });
+  if (dateFromParam) params.set("dateFrom", dateFromParam);
+  if (dateToParam) params.set("dateTo", dateToParam);
+  if (cashierParam) params.set("cashier", cashierParam);
+  if (next.cursor) params.set("cursor", next.cursor);
+  return `/admin/commerce-pos?${params.toString()}`;
+}
+
+/** `orders.payment_method` is a legacy summary hint (the tender with the largest applied amount); it maps onto the tender labels. */
+const METHOD_TO_TENDER: Record<string, string> = {
+  cash: "cash",
+  manual_qris: "manual_qris",
+  manual_bank: "manual_bank_transfer",
+  gateway: "gateway"
+};
+const tenderLabel = (method: string): string =>
+  commerceLabel(labels.paymentTenderType, METHOD_TO_TENDER[method] ?? method);
+---
+
+<AdminLayout
+  title={t("Point of Sale")}
+  description={t(
+    "Ring up a counter sale — cash, QRIS or bank transfer, in one or more payments — and browse past POS sales."
+  )}
+>
+  {denied && (
+    <p class="state-notice fade-in-up" id="pos-denied" role="status">
+      {t("You do not have permission to use the POS screen.")}
+    </p>
+  )}
+  {loadError && (
+    <p class="state-notice fade-in-up" id="pos-error" role="alert">
+      {t(
+        "The POS screen could not be loaded right now. Please try again later."
+      )}
+    </p>
+  )}
+  {allowed && !posEnabled && (
+    <p class="state-notice fade-in-up" id="pos-feature-disabled" role="status">
+      {t("Point of sale is turned off for this store.")}{" "}
+      <a class="quick-link" href="/admin/commerce-settings">
+        {t("Turn it on under Features in the store settings.")}
+      </a>
+    </p>
+  )}
+
+  {allowed && posEnabled && (
+    <nav class="row-actions fade-in-up" aria-label={t("POS sections")}>
+      {canSell && (
+        <a
+          href="/admin/commerce-pos"
+          class={tab === "sale" ? "module-toggle" : ""}
+          aria-current={tab === "sale" ? "page" : undefined}
+        >
+          {t("New sale")}
+        </a>
+      )}
+      {canReadHistory && (
+        <a
+          href={historyHref()}
+          class={tab === "history" ? "module-toggle" : ""}
+          aria-current={tab === "history" ? "page" : undefined}
+        >
+          {t("History")}
+        </a>
+      )}
+      {canFrontDesk && (
+        <a
+          href="/admin/commerce-pos?tab=front-desk"
+          class={tab === "front-desk" ? "module-toggle" : ""}
+          aria-current={tab === "front-desk" ? "page" : undefined}
+        >
+          {t("Front desk")}
+        </a>
+      )}
+    </nav>
+  )}
+
+  {allowed && posEnabled && tab === "front-desk" && !canFrontDesk && (
+    <p class="state-notice fade-in-up" id="pos-front-desk-off" role="status">
+      {t(
+        "The front desk needs the booking feature, point of sale and permission to look up a reservation."
+      )}
+    </p>
+  )}
+
+  {allowed && posEnabled && tab === "front-desk" && canFrontDesk && (
+    <CommerceFrontDesk
+      locale={Astro.locals.locale}
+      registerEnabled={registerEnabled}
+      sessions={registerSessions.map((session) => ({
+        id: session.id,
+        registerId: session.registerId,
+        registerCode: session.registerCode,
+        registerName: session.registerName
+      }))}
+      canCheckIn={allowed && screen.data.frontDesk.canCheckIn}
+      canCheckOut={allowed && screen.data.frontDesk.canCheckOut}
+      canCollect={allowed && screen.data.frontDesk.canCollect}
+      storedValueEnabled={storedValueEnabled}
+      canReadAudit={allowed && screen.data.frontDesk.canReadAudit}
+      tenantShortcuts={allowed ? screen.data.frontDesk.shortcuts : {}}
+    />
+  )}
+
+  {allowed && posEnabled && tab === "sale" && !canSell && (
+    <p class="state-notice fade-in-up" id="pos-sale-denied" role="status">
+      {t(
+        "You can browse POS history but do not have permission to ring up a sale."
+      )}
+    </p>
+  )}
+
+  {allowed && posEnabled && tab === "sale" && canSell && (
+    <section
+      class="fade-in-up pos-sale"
+      id="pos-sale"
+      aria-labelledby="pos-sale-heading"
+      data-walk-in-name={POS_WALK_IN_CUSTOMER_NAME}
+      data-msg-hold-failed={t("Could not hold the sale. Please try again.")}
+      data-msg-resume-failed={t(
+        "Could not resume the held sale. Please try again."
+      )}
+      data-msg-held-expired={t("That held sale has expired.")}
+      data-msg-held-gone={t("That held sale was already resumed or discarded.")}
+      data-msg-held-limit={t(
+        "Too many parked sales; resume or discard some first."
+      )}
+      data-register-mode={registerEnabled ? "true" : "false"}
+      data-barcode-mode={barcodeAvailable ? "true" : "false"}
+      data-tenant-shortcuts={JSON.stringify(tenantShortcuts)}
+      data-msg-scan-failed={t(
+        "Could not look up that barcode. Please try again."
+      )}
+      data-msg-scan-unknown={t("No product has the barcode {code}.")}
+      data-msg-scan-invalid={t(
+        "That is not a valid barcode. Use a code, or a quantity and a code like 3*CODE."
+      )}
+      data-msg-scan-requires-variant={t(
+        "{name} has variants; search for it and pick one."
+      )}
+      data-msg-scan-out-of-stock={t("{name} is out of stock.")}
+      data-msg-scan-not-for-sale={t("{name} is not for sale.")}
+      data-msg-scan-stock={t("Only {stock} of {name} in stock.")}
+      data-msg-scan-added={t("Added {quantity} x {name}.")}
+      data-msg-line-removed={t("Removed {name}.")}
+      data-label-rebind={t("Change")}
+      data-label-press-keys={t("Press keys…")}
+      data-msg-press-keys={t(
+        "Press the new key combination, or Escape to cancel."
+      )}
+      data-msg-record-cancelled={t("Cancelled. The shortcut is unchanged.")}
+      data-msg-combo-bare={t(
+        "A shortcut must include a modifier key such as Alt+Shift, or be a function key."
+      )}
+      data-msg-combo-reserved={t(
+        "That combination is reserved by the browser or your assistive technology. Try another."
+      )}
+      data-msg-combo-conflict={t(
+        "That combination is already used for: {action}."
+      )}
+      data-msg-combo-saved={t("Shortcut saved on this device.")}
+      data-msg-shortcuts-reset={t("Shortcuts reset to the store defaults.")}
+      data-msg-register-required={t("Choose the register you are selling on.")}
+      data-msg-register-session-required={t(
+        "This register has no open session. Open one on the Registers screen first."
+      )}
+      data-msg-register-session-closing={t(
+        "This register's session is being closed and accepts no sales."
+      )}
+      data-msg-not-session-cashier={t(
+        "This register's session belongs to another cashier. Ask for a handover."
+      )}
+      data-msg-register-not-found={t("That register no longer exists.")}
+      data-msg-empty-cart={t("Add at least one product to the cart.")}
+      data-msg-cart-changed={t(
+        "One or more items changed price or stock. Search for them again and retry."
+      )}
+      data-msg-insufficient={t(
+        "The payments entered do not cover the total. Add a payment or leave the balance due."
+      )}
+      data-msg-overpayment={t(
+        "The non-cash payments are more than the total. Only a cash payment may exceed it, as change."
+      )}
+      data-msg-two-cash={t("Only one cash line is allowed per sale.")}
+      data-msg-bad-amount={t(
+        "Every payment line needs an amount greater than zero, like 25000 or 25000.50."
+      )}
+      data-msg-due-phone={t(
+        "A sale left with a balance due needs a customer phone number."
+      )}
+      data-msg-due-denied={t(
+        "You do not have permission to leave a balance due."
+      )}
+      data-msg-no-tender={t(
+        "Add at least one payment line, or leave the balance due."
+      )}
+      data-msg-code-required={t(
+        "Enter the gift card or credit code for that payment line."
+      )}
+      data-msg-sv-not-found={t(
+        "That gift card or credit code was not recognised."
+      )}
+      data-msg-sv-unavailable={t(
+        "That gift card or credit is disabled or has expired."
+      )}
+      data-msg-sv-insufficient={t(
+        "That gift card or credit does not have enough balance for the amount entered."
+      )}
+      data-msg-sv-throttled={t(
+        "Too many code lookups. Wait a moment and try again."
+      )}
+      data-msg-feature-disabled={t(
+        "Point of sale is turned off for this store."
+      )}
+      data-msg-invalid-phone={t("The customer phone number is not valid.")}
+      data-loyalty-rate={
+        loyaltyTerms ? String(loyaltyTerms.rupiahPerPoint) : ""
+      }
+      data-msg-points-phone={t(
+        "Spending loyalty points needs the customer's phone number."
+      )}
+      data-msg-points-denied={t(
+        "You do not have permission to spend loyalty points."
+      )}
+      data-msg-points-unavailable={t(
+        "Loyalty points cannot be spent at this store right now."
+      )}
+      data-msg-points-limit={t(
+        "That many points is worth more than the goods allow. Enter fewer points."
+      )}
+      data-msg-points-insufficient={t(
+        "The customer does not have enough points."
+      )}
+      data-msg-points-customer={t("This customer cannot spend loyalty points.")}
+      data-msg-generic={t("Could not complete the sale. Please try again.")}
+      data-msg-search-failed={t("Product search failed. Please try again.")}
+      data-msg-no-results={t("No products match.")}
+      data-msg-out-of-stock={t("out of stock")}
+      data-msg-cart-empty-row={t("Cart is empty.")}
+      data-label-remove={t("Remove")}
+      data-label-cash={t("Cash")}
+      data-label-qris={t("QRIS")}
+      data-label-bank={t("Bank transfer")}
+      data-label-gift-card={t("Gift card")}
+      data-label-store-credit={t("Store credit")}
+      data-label-code={t("Gift card or credit code")}
+      data-label-tender={t("Payment line")}
+      data-label-amount={t("Amount")}
+      data-label-amount-cash={t("Amount handed over")}
+      data-label-reference={t("Reference (optional)")}
+      data-label-method={t("Payment method")}
+      data-label-balance-due={t("Balance due")}
+      data-label-tendered={t("Amount tendered")}
+      data-label-change={t("Change")}
+      data-label-walk-in={t("Walk-in customer")}
+      data-busy-label={t("Completing…")}
+    >
+      <h2 id="pos-sale-heading">{t("New sale")}</h2>
+
+      <p id="pos-sale-error" class="admin-create-error" role="alert" hidden />
+
+      {registerEnabled && (
+        <section
+          class="admin-panel pos-register"
+          id="pos-register-banner"
+          aria-labelledby="pos-register-heading"
+          data-session-count={registerSessions.length}
+        >
+          <h3 id="pos-register-heading">{t("Cash register")}</h3>
+          {registerSessions.length === 0 ? (
+            <p id="pos-register-none" role="status">
+              <span class="admin-status-pill" data-tone="warning">
+                <span class="admin-status-pill-dot" aria-hidden="true" />
+                {t("No open session")}
+              </span>{" "}
+              {t(
+                "Register mode is on: open a register session before ringing up a sale."
+              )}{" "}
+              <a class="quick-link" href="/admin/commerce-registers">
+                {t("Open a register session")}
+              </a>
+            </p>
+          ) : (
+            <div id="pos-register-open">
+              <p role="status">
+                <span class="admin-status-pill" data-tone="success">
+                  <span class="admin-status-pill-dot" aria-hidden="true" />
+                  {t("Session open")}
+                </span>{" "}
+                {registerSessions.length === 1
+                  ? t("Selling on {register}.", {
+                      register: `${registerSessions[0]!.registerCode} · ${registerSessions[0]!.registerName}`
+                    })
+                  : t("You have several open register sessions.")}
+              </p>
+              {registerSessions.length === 1 ? (
+                <input
+                  type="hidden"
+                  id="pos-register"
+                  value={registerSessions[0]!.registerId}
+                />
+              ) : (
+                <label for="pos-register">
+                  {t("Sell on register")}
+                  <select id="pos-register">
+                    {registerSessions.map((session) => (
+                      <option value={session.registerId}>
+                        {session.registerCode} · {session.registerName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <p class="form-hint">
+                {registerSessions.map((session, index) => (
+                  <>
+                    {index > 0 ? " · " : ""}
+                    <a
+                      class="quick-link"
+                      href={`/admin/commerce-registers/${session.id}`}
+                    >
+                      {t("Drawer and cash-up")}
+                      {registerSessions.length > 1
+                        ? ` (${session.registerCode})`
+                        : ""}
+                    </a>
+                  </>
+                ))}
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      <div class="pos-layout">
+        <div class="admin-panel pos-panel">
+          {barcodeAvailable && (
+            <div class="admin-form pos-scan">
+              {canLookup && (
+                <>
+                  <label for="pos-scan-input">
+                    {t("Scan a barcode")}
+                    <input
+                      type="text"
+                      id="pos-scan-input"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      maxlength="60"
+                      aria-describedby="pos-scan-hint pos-scan-status pos-scan-error"
+                    />
+                  </label>
+                  <p class="form-hint" id="pos-scan-hint">
+                    {t(
+                      "Scan, or type a code and press Enter. Use 3*CODE to add three."
+                    )}
+                  </p>
+                </>
+              )}
+              <p
+                class="form-hint"
+                id="pos-scan-status"
+                role="status"
+                aria-live="polite"
+              />
+              <p
+                class="admin-create-error"
+                id="pos-scan-error"
+                role="alert"
+                hidden
+              />
+              <button type="button" class="btn-inline" id="pos-shortcuts-open">
+                {t("Keyboard shortcuts")}
+              </button>
+            </div>
+          )}
+          <div class="admin-form">
+            <label for="pos-search-input">
+              {t("Product search")}
+              <input
+                type="search"
+                id="pos-search-input"
+                placeholder={t("Search by name or SKU…")}
+                autocomplete="off"
+                aria-controls="pos-search-results"
+              />
+            </label>
+            <p class="form-hint">
+              {t(
+                "Type at least two characters. Pick a product to add one unit; products with variants list each variant."
+              )}
+            </p>
+          </div>
+          <ul
+            id="pos-search-results"
+            class="pos-search-results"
+            aria-live="polite"
+            aria-label={t("Search results")}
+          />
+
+          <div
+            class="data-table-scroll"
+            role="region"
+            tabindex="0"
+            aria-label={t("Cash register")}
+          >
+            <table class="data-table" id="pos-cart-table">
+              <caption>{t("Cart")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("Product")}</th>
+                  <th scope="col">{t("Unit price")}</th>
+                  <th scope="col">{t("Quantity")}</th>
+                  <th scope="col">{t("Line total")}</th>
+                  <th scope="col">
+                    <span class="visually-hidden">{t("Actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="pos-cart-body">
+                <tr id="pos-cart-empty-row">
+                  <td class="data-table-empty" colspan="5">
+                    {t("Cart is empty.")}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="3">
+                    {t("Subtotal")}
+                  </th>
+                  <td class="pos-money" id="pos-cart-subtotal" colspan="2">
+                    0.00
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="form-hint">
+            {t(
+              "The server re-prices every line when the sale is completed; tax from the store settings is added to the total there."
+            )}
+          </p>
+        </div>
+
+        <form class="admin-panel pos-panel admin-form" id="pos-checkout-form">
+          <fieldset>
+            <legend>{t("Customer (optional)")}</legend>
+            <label for="pos-customer-name">
+              {t("Name")}
+              <input
+                type="text"
+                id="pos-customer-name"
+                name="name"
+                maxlength="200"
+                placeholder={t("Walk-in customer")}
+                autocomplete="off"
+              />
+            </label>
+            <label for="pos-customer-phone">
+              {t("Phone")}
+              <input
+                type="tel"
+                id="pos-customer-phone"
+                name="phone"
+                maxlength="30"
+                placeholder="08…"
+                autocomplete="off"
+              />
+            </label>
+            <p class="form-hint">
+              {t(
+                "Leave the phone blank for a walk-in customer. A phone finds or creates the customer and applies their price level."
+              )}
+            </p>
+            {loyaltyTerms && (
+              <label for="pos-loyalty-points">
+                {t("Spend loyalty points (optional)")}
+                <input
+                  type="number"
+                  id="pos-loyalty-points"
+                  name="loyaltyPoints"
+                  min="1"
+                  step="1"
+                  inputmode="numeric"
+                  autocomplete="off"
+                />
+              </label>
+            )}
+            {loyaltyTerms && (
+              <p class="form-hint" id="pos-loyalty-hint">
+                {t(
+                  "Needs the customer's phone. One point is worth {amount}; the server works out the discount from the goods, never the shipping or tax.",
+                  {
+                    amount: formatCurrency(
+                      Astro.locals.locale,
+                      String(loyaltyTerms.rupiahPerPoint),
+                      "IDR",
+                      { maximumFractionDigits: 0 }
+                    )
+                  }
+                )}
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>{t("Payment")}</legend>
+            <p class="form-hint">
+              {t(
+                "Add one line for each way the customer pays. For cash, enter the amount handed over; change is worked out from the cash line only, after the other lines."
+              )}
+            </p>
+            <div id="pos-tenders" class="pos-tenders" />
+            <p>
+              <button type="button" class="btn-inline" id="pos-add-tender">
+                {t("Add payment line")}
+              </button>
+            </p>
+            <dl
+              class="pos-tender-summary"
+              id="pos-tender-summary"
+              aria-live="polite"
+              aria-label={t("Payment summary")}
+            >
+              {loyaltyTerms && <dt>{t("Points discount")}</dt>}
+              {loyaltyTerms && (
+                <dd>
+                  <output class="pos-money" id="pos-sum-points">
+                    0.00
+                  </output>
+                </dd>
+              )}
+              <dt>{t("Total")}</dt>
+              <dd>
+                <output class="pos-money" id="pos-sum-total">
+                  0.00
+                </output>
+              </dd>
+              <dt>{t("Applied to the sale")}</dt>
+              <dd>
+                <output class="pos-money" id="pos-sum-applied">
+                  0.00
+                </output>
+              </dd>
+              <dt>{t("Change")}</dt>
+              <dd>
+                <output
+                  class="admin-status-pill pos-money"
+                  data-tone="neutral"
+                  id="pos-change"
+                >
+                  0.00
+                </output>
+              </dd>
+              <dt>{t("Balance due")}</dt>
+              <dd>
+                <output
+                  class="admin-status-pill pos-money"
+                  data-tone="neutral"
+                  id="pos-sum-due"
+                >
+                  0.00
+                </output>
+              </dd>
+            </dl>
+            {canSellOnCredit && (
+              <label class="pos-allow-due" for="pos-allow-due">
+                <input type="checkbox" id="pos-allow-due" name="allowDue" />
+                {t("Leave the unpaid balance as due (needs a customer phone)")}
+              </label>
+            )}
+            <label for="pos-notes">
+              {t("Notes")}
+              <textarea id="pos-notes" name="notes" rows="2" maxlength="1000" />
+            </label>
+          </fieldset>
+
+          <div class="admin-form-actions">
+            <button type="submit" class="module-toggle" id="pos-submit">
+              {t("Complete sale")}
+            </button>
+            <button type="button" class="btn-inline" id="pos-clear">
+              {t("Clear cart")}
+            </button>
+            {canHold && (
+              <button type="button" class="btn-inline" id="pos-hold">
+                {t("Hold sale")}
+              </button>
+            )}
+          </div>
+          {canResumeHeld && heldSales.length > 0 && (
+            <div class="admin-form-actions" id="pos-held">
+              <label for="pos-held-select">
+                {t("Held sales")}
+                <select id="pos-held-select">
+                  {heldSales.map((sale) => (
+                    <option value={sale.id}>
+                      {sale.label ?? sale.id.slice(0, 8)} · {sale.lineCount}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" class="btn-inline" id="pos-resume">
+                {t("Resume held sale")}
+              </button>
+            </div>
+          )}
+        </form>
+      </div>
+
+      <section
+        class="admin-panel pos-receipt-wrapper"
+        id="pos-receipt-wrapper"
+        aria-labelledby="pos-receipt-heading"
+        hidden
+      >
+        <div class="row-actions pos-receipt-actions">
+          <h2 id="pos-receipt-heading">{t("Receipt")}</h2>
+          <button type="button" class="module-toggle" id="pos-print">
+            {t("Print receipt")}
+          </button>
+          <button type="button" class="btn-inline" id="pos-new-sale">
+            {t("Start another sale")}
+          </button>
+        </div>
+        <div class="pos-receipt" id="pos-receipt">
+          <p class="pos-receipt-store" id="pos-receipt-store">
+            {storeName}
+          </p>
+          <p class="pos-receipt-meta">
+            <span>{t("Order")}</span> <span data-receipt="orderCode" />
+          </p>
+          <p class="pos-receipt-meta">
+            <span>{t("Date")}</span> <span data-receipt="createdAt" />
+          </p>
+          <p class="pos-receipt-meta">
+            <span>{t("Customer")}</span> <span data-receipt="customer" />
+          </p>
+          <table class="pos-receipt-lines">
+            <thead>
+              <tr>
+                <th scope="col">{t("Item")}</th>
+                <th scope="col">{t("Qty")}</th>
+                <th scope="col">{t("Amount")}</th>
+              </tr>
+            </thead>
+            <tbody data-receipt="lines" />
+          </table>
+          <dl class="pos-receipt-totals">
+            <dt>{t("Subtotal")}</dt>
+            <dd data-receipt="subtotal" />
+            <dt>{t("Tax")}</dt>
+            <dd data-receipt="tax" />
+            <dt data-receipt="points-label" hidden>
+              {t("Points discount")}
+            </dt>
+            <dd data-receipt="points" hidden />
+            <dt>{t("Total")}</dt>
+            <dd data-receipt="total" />
+          </dl>
+          <dl class="pos-receipt-totals" data-receipt="payments" />
+          <dl class="pos-receipt-totals">
+            <dt>{t("Change")}</dt>
+            <dd data-receipt="change" />
+            <dt data-receipt="outstanding-label" hidden>
+              {t("Balance due")}
+            </dt>
+            <dd data-receipt="outstanding" hidden />
+          </dl>
+          <p class="pos-receipt-footer">{t("Thank you for your purchase.")}</p>
+        </div>
+      </section>
+    </section>
+  )}
+
+  {allowed && posEnabled && tab === "history" && !canReadHistory && (
+    <p class="state-notice fade-in-up" id="pos-history-denied" role="status">
+      {t("You do not have permission to view POS history.")}
+    </p>
+  )}
+
+  {allowed && posEnabled && tab === "history" && canReadHistory && history && (
+    <section
+      class="fade-in-up"
+      id="pos-history"
+      aria-labelledby="pos-history-heading"
+    >
+      <h2 id="pos-history-heading">{t("History")}</h2>
+
+      <form
+        class="admin-create-form"
+        method="get"
+        role="search"
+        id="pos-history-filter"
+      >
+        <input type="hidden" name="tab" value="history" />
+        <p class="form-legend">{t("Filter POS sales")}</p>
+        <label for="pos-filter-date-from">
+          {t("Date from")}
+          <input
+            type="date"
+            id="pos-filter-date-from"
+            name="dateFrom"
+            value={dateFromParam}
+          />
+        </label>
+        <label for="pos-filter-date-to">
+          {t("Date to")}
+          <input
+            type="date"
+            id="pos-filter-date-to"
+            name="dateTo"
+            value={dateToParam}
+          />
+        </label>
+        <label for="pos-filter-cashier">
+          {t("Cashier")}
+          <input
+            type="text"
+            id="pos-filter-cashier"
+            name="cashier"
+            value={cashierParam}
+            placeholder={t("Tenant user id")}
+            list="pos-cashier-options"
+          />
+          <datalist id="pos-cashier-options">
+            <option value={cashierTenantUserId}>{t("Me")}</option>
+          </datalist>
+        </label>
+        <button type="submit" class="module-toggle">
+          {t("Apply filter")}
+        </button>
+      </form>
+
+      <div
+        class="data-table-scroll"
+        role="region"
+        tabindex="0"
+        aria-label={t("History")}
+      >
+        <table class="data-table data-table--stack" id="pos-history-table">
+          <caption>
+            {tn("{count} POS sale", "{count} POS sales", history.items.length, {
+              count: history.items.length
+            })}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("Order code")}</th>
+              <th scope="col">{t("Customer")}</th>
+              <th scope="col">{t("Payment method")}</th>
+              <th scope="col">{t("Status")}</th>
+              <th scope="col">{t("Total")}</th>
+              <th scope="col">{t("Balance due")}</th>
+              <th scope="col">{t("Cashier")}</th>
+              <th scope="col">{t("Created")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.items.length === 0 ? (
+              <tr>
+                <td class="data-table-empty" colspan="8">
+                  <div class="empty-state">
+                    <span class="empty-state-icon" aria-hidden="true">
+                      ◇
+                    </span>
+                    <span class="empty-state-title">
+                      {t("No POS sales match this filter.")}
+                    </span>
+                    <span class="empty-state-text">
+                      {t(
+                        "Counter sales completed on the New sale tab appear here."
+                      )}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              history.items.map((order) => (
+                <tr data-pos-order-row={order.id}>
+                  <th scope="row" data-label={t("Order code")}>
+                    {order.orderCode}
+                  </th>
+                  <td data-label={t("Customer")}>
+                    {order.customerName}
+                    <span class="cell-muted"> {order.customerPhoneMasked}</span>
+                  </td>
+                  <td data-label={t("Payment method")}>
+                    {tenderLabel(order.paymentMethod)}
+                  </td>
+                  <td data-label={t("Status")}>
+                    <span class="admin-status-pill" data-status={order.status}>
+                      {commerceLabel(labels.orderStatus, order.status)}
+                    </span>
+                  </td>
+                  <td data-label={t("Total")} class="pos-money">
+                    {order.total}
+                  </td>
+                  <td data-label={t("Balance due")} class="pos-money">
+                    {order.outstanding === "0.00" ? "—" : order.outstanding}
+                  </td>
+                  <td data-label={t("Cashier")}>
+                    <span class="cell-muted">
+                      {order.cashierTenantUserId === cashierTenantUserId
+                        ? t("Me")
+                        : (order.cashierTenantUserId ?? "—")}
+                    </span>
+                  </td>
+                  <td data-label={t("Created")}>{order.createdAt}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {history.nextCursor && (
+        <p class="row-actions">
+          <a
+            class="module-toggle"
+            href={historyHref({ cursor: history.nextCursor })}
+          >
+            {t("Next page")}
+          </a>
+        </p>
+      )}
+    </section>
+  )}
+</AdminLayout>
+
+{barcodeAvailable && (
+  <dialog
+    id="pos-shortcuts-dialog"
+    class="pos-shortcuts-dialog"
+    aria-labelledby="pos-shortcuts-heading"
+  >
+    <h2 id="pos-shortcuts-heading">{t("Keyboard shortcuts")}</h2>
+    <p class="form-hint">
+      {t(
+        "These shortcuts work anywhere on the sale screen. Your changes are saved on this device only."
+      )}
+    </p>
+    <table class="data-table" id="pos-shortcuts-table">
+      <caption class="sr-only">{t("Keyboard shortcuts")}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t("Action")}</th>
+          <th scope="col">{t("Shortcut")}</th>
+          <th scope="col">
+            <span class="sr-only">{t("Change")}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody id="pos-shortcuts-body">
+        {POS_SHORTCUT_ACTIONS.map((action) => (
+          <tr data-action-id={action}>
+            <td data-field="label">{SHORTCUT_LABELS[action]}</td>
+            <td>
+              <kbd data-field="combo">{DEFAULT_POS_SHORTCUTS[action]}</kbd>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="btn-inline"
+                data-field="change"
+                aria-label={`${t("Change")}: ${SHORTCUT_LABELS[action]}`}
+              >
+                {t("Change")}
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p
+      class="form-hint"
+      id="pos-shortcuts-message"
+      role="status"
+      aria-live="polite"
+    />
+    <div class="admin-form-actions">
+      <button type="button" class="btn-inline" id="pos-shortcuts-reset">
+        {t("Reset to store defaults")}
+      </button>
+      <button type="button" class="module-toggle" id="pos-shortcuts-close">
+        {t("Close")}
+      </button>
+    </div>
+  </dialog>
+)}
+
+<template id="pos-result-template">
+  <li>
+    <button type="button" class="btn-inline pos-result-btn">
+      <span data-field="name"></span>
+      <span class="cell-muted" data-field="sku"></span>
+      <span class="pos-money" data-field="price"></span>
+      <span class="cell-muted" data-field="stock"></span>
+    </button>
+  </li>
+</template>
+
+<template id="pos-tender-row-template">
+  <div class="pos-tender-row" role="group">
+    <label>
+      <span data-field="type-label"></span>
+      <select data-field="type">
+        <option value="cash">{t("Cash")}</option>
+        <option value="manual_qris">{t("QRIS")}</option>
+        <option value="manual_bank_transfer">{t("Bank transfer")}</option>
+        {storedValueEnabled && (
+          <option value="gift_card">{t("Gift card")}</option>
+        )}
+        {storedValueEnabled && (
+          <option value="store_credit">{t("Store credit")}</option>
+        )}
+      </select>
+    </label>
+    <label>
+      <span data-field="amount-label"></span>
+      <input
+        type="text"
+        data-field="amount"
+        inputmode="decimal"
+        pattern="\d{1,12}(\.\d{1,2})?"
+        placeholder="0.00"
+        autocomplete="off"
+      />
+    </label>
+    <label data-field="reference-wrap">
+      <span data-field="reference-label"></span>
+      <input
+        type="text"
+        data-field="reference"
+        maxlength="100"
+        autocomplete="off"
+      />
+    </label>
+    <label data-field="code-wrap" hidden>
+      <span data-field="code-label"></span>
+      <input
+        type="text"
+        data-field="code"
+        maxlength="64"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+      />
+    </label>
+    <button
+      type="button"
+      class="btn-inline btn-inline--danger"
+      data-field="remove"
+    ></button>
+  </div>
+</template>
+
+<template id="pos-cart-row-template">
+  <tr>
+    <td data-field="name"></td>
+    <td class="pos-money" data-field="price"></td>
+    <td>
+      <input
+        type="number"
+        class="pos-qty-input"
+        min="1"
+        max="10000"
+        step="1"
+        inputmode="numeric"
+      />
+    </td>
+    <td class="pos-money" data-field="lineTotal"></td>
+    <td>
+      <button
+        type="button"
+        class="btn-inline btn-inline--danger pos-remove-btn"
+      ></button>
+    </td>
+  </tr>
+</template>
+
+<style>
+  .pos-layout {
+    display: grid;
+    gap: var(--sp-4);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .pos-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .pos-panel {
+    min-width: 0;
+  }
+  .pos-scan {
+    margin-bottom: var(--sp-3);
+  }
+  .pos-shortcuts-dialog {
+    max-width: min(40rem, 94vw);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md, 8px);
+    padding: var(--sp-4);
+  }
+  .pos-shortcuts-dialog::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+  .pos-shortcuts-dialog kbd {
+    font-family: ui-monospace, "Courier New", monospace;
+    padding: 1px 6px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 4px;
+  }
+  .pos-search-results {
+    list-style: none;
+    margin: 0 0 var(--sp-3);
+    padding: 0;
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+  .pos-search-results:empty {
+    display: none;
+  }
+  .pos-search-results li + li {
+    border-top: 1px solid var(--color-border-soft);
+  }
+  .pos-result-btn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: var(--sp-2);
+    width: 100%;
+    text-align: left;
+    align-items: baseline;
+  }
+  .pos-money {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .pos-qty-input {
+    width: 5.5rem;
+  }
+  .pos-tenders {
+    display: grid;
+    gap: var(--sp-3);
+  }
+  .pos-tender-row {
+    display: grid;
+    gap: var(--sp-2);
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    align-items: end;
+    padding-bottom: var(--sp-2);
+    border-bottom: 1px solid var(--color-border-soft);
+  }
+  .pos-tender-summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--sp-1) var(--sp-3);
+    margin: var(--sp-3) 0;
+    font-weight: 600;
+  }
+  .pos-tender-summary dd {
+    margin: 0;
+    text-align: right;
+  }
+  .pos-allow-due {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+  }
+  .pos-receipt-actions {
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pos-receipt {
+    max-width: 22rem;
+    margin: var(--sp-3) auto 0;
+    padding: var(--sp-3);
+    border: 1px dashed var(--color-border-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .pos-receipt-store {
+    margin: 0 0 var(--sp-2);
+    text-align: center;
+    font-weight: 700;
+  }
+  .pos-receipt-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin: 0;
+    font-size: var(--fs-sm);
+  }
+  .pos-receipt-lines {
+    width: 100%;
+    margin: var(--sp-2) 0;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+  .pos-receipt-lines th,
+  .pos-receipt-lines td {
+    padding: 2px 0;
+    text-align: left;
+    border-bottom: 1px dotted var(--color-border-soft);
+  }
+  .pos-receipt-lines th:not(:first-child),
+  .pos-receipt-lines td:not(:first-child) {
+    text-align: right;
+  }
+  .pos-receipt-totals {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px var(--sp-3);
+    margin: 0;
+    font-size: var(--fs-sm);
+  }
+  .pos-receipt-totals dd {
+    margin: 0;
+    text-align: right;
+  }
+  .pos-receipt-footer {
+    margin: var(--sp-2) 0 0;
+    text-align: center;
+    font-size: var(--fs-sm);
+  }
+
+  @media print {
+    :global(body) :global(*) {
+      visibility: hidden;
+    }
+    #pos-receipt,
+    #pos-receipt * {
+      visibility: visible;
+    }
+    #pos-receipt {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 58mm;
+      max-width: none;
+      margin: 0;
+      padding: 2mm;
+      border: 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      font-family: ui-monospace, "Courier New", monospace;
+      font-size: 10pt;
+    }
+  }
+</style>
+
+<script>
+  import {
+    lockElement,
+    messageBox,
+    onAction,
+    onSubmit,
+    sendJsonForData
+  } from "../../lib/ui/admin-form-client";
+  import { initPosKeyboard } from "../../lib/ui/pos-keyboard-client";
+
+  type CartLine = {
+    productId: string;
+    variantId: string | null;
+    name: string;
+    price: string;
+    stock: number;
+    quantity: number;
+  };
+
+  type ProductVariant = {
+    id: string;
+    name: string;
+    value: string;
+    sku: string | null;
+    price: string | null;
+    stock: number;
+  };
+  type ProductHit = {
+    id: string;
+    name: string;
+    sku: string;
+    finalPrice: string;
+    stock: number;
+    status: string;
+    variants: ProductVariant[];
+  };
+
+  type PosPayment = {
+    kind: "payment" | "reversal";
+    status: string;
+    tenderType: string;
+    amount: string;
+    tenderedAmount: string | null;
+    changeAmount: string | null;
+    /** Issue #288 - the MASKED code of the gift card / credit a leg drew from; the plaintext is never stored or returned. */
+    storedValue?: { maskedCode: string } | null;
+  };
+
+  type PosOrderResponse = {
+    orderCode: string;
+    createdAt: string;
+    paymentMethod: string;
+    subtotal: string;
+    tax: string;
+    total: string;
+    /** Issue #363 - the points discount; `"0.00"` when none. */
+    loyaltyDiscount?: string;
+    change: string | null;
+    amountTendered: string | null;
+    settlement: { outstanding: string };
+    payments?: PosPayment[];
+    customer: { name: string; phone: string };
+    lines: {
+      name: string;
+      variantName: string | null;
+      quantity: number;
+      lineTotal: string;
+    }[];
+  };
+
+  const root = document.getElementById("pos-sale");
+  const msg = (key: string): string => root?.dataset[key] ?? "";
+
+  // ADR-0003 — `numeric(14,2)` strings in, `bigint` cents inside, strings
+  // out. Mirrors `domain/price-calculation.ts`'s `toCents`/`fromCents`.
+  const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+  function toCents(value: string): bigint {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole || "0") * 100n + BigInt((fraction + "00").slice(0, 2));
+  }
+  function fromCents(cents: bigint): string {
+    const negative = cents < 0n;
+    const abs = negative ? -cents : cents;
+    return `${negative ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}`;
+  }
+
+  const cart: CartLine[] = [];
+  const el = <T extends HTMLElement>(id: string) =>
+    document.getElementById(id) as T | null;
+  const saleError = messageBox("pos-sale-error");
+  const cartBody = el<HTMLTableSectionElement>("pos-cart-body");
+  const subtotalEl = el<HTMLElement>("pos-cart-subtotal");
+  const changeEl = el<HTMLElement>("pos-change");
+  const tendersEl = el<HTMLElement>("pos-tenders");
+  const tenderRowTemplate = el<HTMLTemplateElement>("pos-tender-row-template");
+  const sumTotalEl = el<HTMLElement>("pos-sum-total");
+  const sumAppliedEl = el<HTMLElement>("pos-sum-applied");
+  const sumDueEl = el<HTMLElement>("pos-sum-due");
+  const allowDueInput = el<HTMLInputElement>("pos-allow-due");
+  const registerEl = el<HTMLInputElement | HTMLSelectElement>("pos-register");
+  const registerMode = root?.dataset.registerMode === "true";
+  const searchInput = el<HTMLInputElement>("pos-search-input");
+  const searchResults = el<HTMLUListElement>("pos-search-results");
+  const resultTemplate = el<HTMLTemplateElement>("pos-result-template");
+  const cartRowTemplate = el<HTMLTemplateElement>("pos-cart-row-template");
+  const receiptWrapper = el<HTMLElement>("pos-receipt-wrapper");
+
+  // Issue #388 - the front-desk tab ships its script as a separate chunk,
+  // fetched only when that tab rendered its root: the sale and history tabs
+  // download none of it.
+  const frontDeskRoot = el<HTMLElement>("fd-root");
+  if (frontDeskRoot) {
+    void import("../../lib/ui/front-desk-island").then((module) => {
+      module.initFrontDesk(frontDeskRoot);
+    });
+  }
+
+  function cartSubtotalCents(): bigint {
+    return cart.reduce(
+      (sum, line) => sum + toCents(line.price) * BigInt(line.quantity),
+      0n
+    );
+  }
+
+  function setField(scope: ParentNode, name: string, text: string): void {
+    const node = scope.querySelector<HTMLElement>(`[data-field="${name}"]`);
+    if (node) node.textContent = text;
+  }
+
+  function renderCart(): void {
+    if (!cartBody || !subtotalEl || !cartRowTemplate) return;
+    cartBody.textContent = "";
+
+    if (cart.length === 0) {
+      const row = document.createElement("tr");
+      row.id = "pos-cart-empty-row";
+      const cell = document.createElement("td");
+      cell.className = "data-table-empty";
+      cell.colSpan = 5;
+      cell.textContent = msg("msgCartEmptyRow");
+      row.appendChild(cell);
+      cartBody.appendChild(row);
+    }
+
+    cart.forEach((line, index) => {
+      const fragment = cartRowTemplate.content.cloneNode(
+        true
+      ) as DocumentFragment;
+      const row = fragment.querySelector("tr");
+      if (!row) return;
+      setField(row, "name", line.name);
+      setField(row, "price", line.price);
+      setField(
+        row,
+        "lineTotal",
+        fromCents(toCents(line.price) * BigInt(line.quantity))
+      );
+      const qty = row.querySelector<HTMLInputElement>(".pos-qty-input");
+      if (qty) {
+        qty.value = String(line.quantity);
+        qty.max = String(Math.max(1, Math.min(10000, line.stock)));
+        qty.setAttribute("aria-label", line.name);
+        qty.addEventListener("change", () => {
+          const next = Math.trunc(Number(qty.value));
+          cart[index]!.quantity =
+            Number.isFinite(next) && next >= 1 ? Math.min(next, 10000) : 1;
+          renderCart();
+        });
+      }
+      const remove = row.querySelector<HTMLButtonElement>(".pos-remove-btn");
+      if (remove) {
+        remove.textContent = msg("labelRemove");
+        remove.setAttribute(
+          "aria-label",
+          `${msg("labelRemove")}: ${line.name}`
+        );
+        remove.addEventListener("click", () => {
+          cart.splice(index, 1);
+          renderCart();
+        });
+      }
+      cartBody.appendChild(fragment);
+    });
+
+    subtotalEl.textContent = fromCents(cartSubtotalCents());
+    recomputeSummary();
+  }
+
+  // ---- tender lines (Issue #285) ----------------------------------------
+  type TenderLine = {
+    row: HTMLElement;
+    type: HTMLSelectElement;
+    amount: HTMLInputElement;
+    reference: HTMLInputElement;
+    referenceWrap: HTMLElement;
+    code: HTMLInputElement;
+    codeWrap: HTMLElement;
+    remove: HTMLButtonElement;
+    amountLabel: HTMLElement;
+  };
+
+  /** Issue #288 - a gift card / store credit line names its account by code. */
+  const isStoredValue = (type: string): boolean =>
+    type === "gift_card" || type === "store_credit";
+  const tenderLines: TenderLine[] = [];
+
+  function tenderLine(row: HTMLElement): TenderLine {
+    const q = <T extends HTMLElement>(name: string) =>
+      row.querySelector(`[data-field="${name}"]`) as T;
+    return {
+      row,
+      type: q<HTMLSelectElement>("type"),
+      amount: q<HTMLInputElement>("amount"),
+      reference: q<HTMLInputElement>("reference"),
+      referenceWrap: q<HTMLElement>("reference-wrap"),
+      code: q<HTMLInputElement>("code"),
+      codeWrap: q<HTMLElement>("code-wrap"),
+      remove: q<HTMLButtonElement>("remove"),
+      amountLabel: q<HTMLElement>("amount-label")
+    };
+  }
+
+  /** Re-labels every line (ordinal, cash vs non-cash amount wording, reference only for non-cash) and re-runs the summary. */
+  function syncTenderLines(): void {
+    tenderLines.forEach((line, index) => {
+      const cash = line.type.value === "cash";
+      line.row.setAttribute("aria-label", `${msg("labelTender")} ${index + 1}`);
+      line.amountLabel.textContent = cash
+        ? msg("labelAmountCash")
+        : msg("labelAmount");
+      const stored = isStoredValue(line.type.value);
+      line.referenceWrap.hidden = cash || stored;
+      line.codeWrap.hidden = !stored;
+      if (!stored) line.code.value = "";
+      line.remove.textContent = msg("labelRemove");
+      line.remove.setAttribute(
+        "aria-label",
+        `${msg("labelRemove")}: ${msg("labelTender")} ${index + 1}`
+      );
+      line.remove.hidden = tenderLines.length <= 1 && !allowDueInput?.checked;
+    });
+    recomputeSummary();
+  }
+
+  function addTenderLine(type: string, focus: boolean): void {
+    if (!tendersEl || !tenderRowTemplate) return;
+    const fragment = tenderRowTemplate.content.cloneNode(
+      true
+    ) as DocumentFragment;
+    const row = fragment.querySelector<HTMLElement>(".pos-tender-row");
+    if (!row) return;
+    const line = tenderLine(row);
+    const methodLabel = row.querySelector<HTMLElement>(
+      '[data-field="type-label"]'
+    );
+    const referenceLabel = row.querySelector<HTMLElement>(
+      '[data-field="reference-label"]'
+    );
+    if (methodLabel) methodLabel.textContent = msg("labelMethod");
+    if (referenceLabel) referenceLabel.textContent = msg("labelReference");
+    const codeLabel = row.querySelector<HTMLElement>(
+      '[data-field="code-label"]'
+    );
+    if (codeLabel) codeLabel.textContent = msg("labelCode");
+    line.type.value = type;
+    line.type.addEventListener("change", syncTenderLines);
+    line.amount.addEventListener("input", recomputeSummary);
+    line.remove.addEventListener("click", () => {
+      const index = tenderLines.indexOf(line);
+      if (index >= 0) tenderLines.splice(index, 1);
+      line.row.remove();
+      syncTenderLines();
+    });
+    tenderLines.push(line);
+    tendersEl.appendChild(fragment);
+    syncTenderLines();
+    if (focus) line.amount.focus();
+  }
+
+  function resetTenderLines(): void {
+    tenderLines.length = 0;
+    if (tendersEl) tendersEl.textContent = "";
+    addTenderLine("cash", false);
+  }
+
+  type Plan = {
+    totalCents: bigint;
+    nonCashCents: bigint;
+    cashCount: number;
+    cashHandedCents: bigint;
+    appliedCashCents: bigint;
+    changeCents: bigint;
+    dueCents: bigint;
+    overpaid: boolean;
+    badAmount: boolean;
+  };
+
+  /**
+   * Mirrors `domain/payment-allocation.ts`'s `planTenders` in `bigint` cents
+   * (ADR-0003): non-cash lines first, cash applied to what is left, change
+   * from the cash line only. The preview runs against the cart SUBTOTAL; the
+   * server adds store tax and its own plan is what the receipt prints.
+   */
+  function planFromLines(): Plan {
+    // Issue #363 - the points discount ESTIMATE (points x the point value, the
+    // same integer arithmetic the server uses); the server's figure, bounded
+    // by the goods and the tenant's cap, is the one that counts.
+    const gross = cartSubtotalCents();
+    const discount = pointsDiscountCents();
+    const totalCents = discount >= gross ? 0n : gross - discount;
+    let nonCash = 0n;
+    let cashHanded = 0n;
+    let cashCount = 0;
+    let badAmount = false;
+    for (const line of tenderLines) {
+      const raw = line.amount.value.trim();
+      if (raw === "") continue;
+      if (!MONEY.test(raw) || toCents(raw) <= 0n) {
+        badAmount = true;
+        continue;
+      }
+      if (line.type.value === "cash") {
+        cashCount += 1;
+        cashHanded += toCents(raw);
+      } else {
+        nonCash += toCents(raw);
+      }
+    }
+    const remaining = totalCents > nonCash ? totalCents - nonCash : 0n;
+    const appliedCash = cashHanded >= remaining ? remaining : cashHanded;
+    const change = cashHanded - appliedCash;
+    const due = totalCents - nonCash - appliedCash;
+    return {
+      totalCents,
+      nonCashCents: nonCash,
+      cashCount,
+      cashHandedCents: cashHanded,
+      appliedCashCents: appliedCash,
+      changeCents: change,
+      dueCents: due > 0n ? due : 0n,
+      overpaid: nonCash > totalCents,
+      badAmount
+    };
+  }
+
+  const pointsInput = el<HTMLInputElement>("pos-loyalty-points");
+  const sumPointsEl = el<HTMLElement>("pos-sum-points");
+  const loyaltyRate = Number(root?.dataset.loyaltyRate ?? "");
+
+  /** The whole points typed, or 0 for none / not a positive whole number. */
+  function pointsEntered(): number {
+    const raw = pointsInput?.value.trim() ?? "";
+    if (!/^\d{1,12}$/.test(raw)) return 0;
+    const value = Number(raw);
+    return Number.isSafeInteger(value) && value > 0 ? value : 0;
+  }
+  function pointsDiscountCents(): bigint {
+    if (!Number.isInteger(loyaltyRate) || loyaltyRate < 1) return 0n;
+    return BigInt(pointsEntered()) * BigInt(loyaltyRate) * 100n;
+  }
+  pointsInput?.addEventListener("input", () => recomputeSummary());
+
+  function recomputeSummary(): void {
+    const plan = planFromLines();
+    if (sumPointsEl) sumPointsEl.textContent = fromCents(pointsDiscountCents());
+    if (sumTotalEl) sumTotalEl.textContent = fromCents(plan.totalCents);
+    if (sumAppliedEl) {
+      sumAppliedEl.textContent = fromCents(
+        plan.nonCashCents + plan.appliedCashCents
+      );
+    }
+    if (changeEl) {
+      changeEl.textContent = fromCents(plan.changeCents);
+      changeEl.dataset.tone = plan.changeCents > 0n ? "success" : "neutral";
+    }
+    if (sumDueEl) {
+      sumDueEl.textContent = fromCents(plan.dueCents);
+      sumDueEl.dataset.tone =
+        plan.dueCents === 0n
+          ? "neutral"
+          : allowDueInput?.checked
+            ? "warning"
+            : "danger";
+    }
+  }
+
+  function addToCart(line: Omit<CartLine, "quantity">): void {
+    const existing = cart.find(
+      (entry) =>
+        entry.productId === line.productId && entry.variantId === line.variantId
+    );
+    if (existing) existing.quantity += 1;
+    else cart.push({ ...line, quantity: 1 });
+    renderCart();
+    if (searchResults) searchResults.textContent = "";
+    if (searchInput) {
+      searchInput.value = "";
+      searchInput.focus();
+    }
+  }
+
+  // Issue #292 (ADR-0032) - the scan/shortcut layer lives in
+  // `lib/ui/pos-keyboard-client.ts`; the cart only exposes this one hook.
+  if (root?.dataset.barcodeMode === "true") {
+    initPosKeyboard({
+      root,
+      addScanned: (item, quantity) => {
+        const existing = cart.find(
+          (entry) =>
+            entry.productId === item.productId &&
+            entry.variantId === item.variantId
+        );
+        if ((existing?.quantity ?? 0) + quantity > item.stock) return "stock";
+        if (existing) existing.quantity += quantity;
+        else cart.push({ ...item, quantity });
+        renderCart();
+        return "added";
+      }
+    });
+  }
+
+  function renderResults(items: ProductHit[]): void {
+    if (!searchResults || !resultTemplate) return;
+    searchResults.textContent = "";
+    const sellable = items.filter((item) => item.status === "active");
+    if (sellable.length === 0) {
+      const li = document.createElement("li");
+      li.className = "cell-muted";
+      li.textContent = msg("msgNoResults");
+      searchResults.appendChild(li);
+      return;
+    }
+    for (const item of sellable.slice(0, 20)) {
+      const options =
+        item.variants.length > 0
+          ? item.variants.map((variant) => ({
+              variantId: variant.id,
+              name: `${item.name} — ${variant.name}: ${variant.value}`,
+              sku: variant.sku ?? item.sku,
+              price: variant.price ?? item.finalPrice,
+              stock: variant.stock
+            }))
+          : [
+              {
+                variantId: null,
+                name: item.name,
+                sku: item.sku,
+                price: item.finalPrice,
+                stock: item.stock
+              }
+            ];
+      for (const option of options) {
+        const fragment = resultTemplate.content.cloneNode(
+          true
+        ) as DocumentFragment;
+        const button =
+          fragment.querySelector<HTMLButtonElement>(".pos-result-btn");
+        if (!button) continue;
+        setField(button, "name", option.name);
+        setField(button, "sku", option.sku);
+        setField(button, "price", option.price);
+        setField(
+          button,
+          "stock",
+          option.stock > 0 ? `×${option.stock}` : msg("msgOutOfStock")
+        );
+        button.disabled = option.stock <= 0;
+        button.addEventListener("click", () =>
+          addToCart({
+            productId: item.id,
+            variantId: option.variantId,
+            name: option.name,
+            price: option.price,
+            stock: option.stock
+          })
+        );
+        searchResults.appendChild(fragment);
+      }
+    }
+  }
+
+  let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let searchSequence = 0;
+  searchInput?.addEventListener("input", () => {
+    if (searchTimer) clearTimeout(searchTimer);
+    const query = searchInput.value.trim();
+    if (query.length < 2) {
+      if (searchResults) searchResults.textContent = "";
+      return;
+    }
+    searchTimer = setTimeout(async () => {
+      const sequence = ++searchSequence;
+      try {
+        // A read, so the shared mutation helpers do not apply — the same
+        // same-origin GET `commerce-orders.astro` uses for its detail panel.
+        const response = await fetch(
+          `/api/v1/commerce/products?q=${encodeURIComponent(query)}&status=active`,
+          { credentials: "same-origin" }
+        );
+        const payload = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          data?: { items?: ProductHit[] };
+        } | null;
+        if (sequence !== searchSequence) return;
+        if (!response.ok || !payload?.success) {
+          saleError.show(msg("msgSearchFailed"));
+          return;
+        }
+        saleError.clear();
+        renderResults(payload.data?.items ?? []);
+      } catch {
+        if (sequence === searchSequence) saleError.show(msg("msgSearchFailed"));
+      }
+    }, 250);
+  });
+
+  el<HTMLButtonElement>("pos-add-tender")?.addEventListener("click", () => {
+    // New lines default to QRIS: the first line is cash, and a second cash
+    // line is refused (one cash tender per sale).
+    addTenderLine("manual_qris", true);
+  });
+  allowDueInput?.addEventListener("change", syncTenderLines);
+
+  el<HTMLButtonElement>("pos-clear")?.addEventListener("click", () => {
+    cart.length = 0;
+    renderCart();
+  });
+
+  // Issue #286 (ADR-0029) - hold / resume. A held sale stores lines only (no
+  // prices, no stock reservation); resuming puts the lines back in the cart
+  // and the ordinary checkout re-prices them.
+  onAction("#pos-hold", async (button) => {
+    saleError.clear();
+    if (cart.length === 0) {
+      saleError.show(msg("msgEmptyCart"));
+      return;
+    }
+    const unlock = lockElement(button, button.textContent ?? "");
+    try {
+      const name = (
+        el<HTMLInputElement>("pos-customer-name")?.value ?? ""
+      ).trim();
+      const phone = (
+        el<HTMLInputElement>("pos-customer-phone")?.value ?? ""
+      ).trim();
+      const notes = (el<HTMLTextAreaElement>("pos-notes")?.value ?? "").trim();
+      const registerId = registerEl?.value ?? "";
+      const { ok, errorCode } = await sendJsonForData(
+        "POST",
+        "/api/v1/commerce/held-sales",
+        {
+          lines: cart.map((line) => ({
+            productId: line.productId,
+            variantId: line.variantId,
+            quantity: line.quantity
+          })),
+          customer:
+            name || phone ? { name: name || null, phone: phone || null } : null,
+          notes: notes || null,
+          ...(registerId !== "" ? { registerId } : {})
+        },
+        { "Idempotency-Key": crypto.randomUUID() }
+      );
+      if (!ok) {
+        saleError.show(
+          errorCode === "HELD_SALE_LIMIT"
+            ? msg("msgHeldLimit")
+            : msg("msgHoldFailed")
+        );
+        return;
+      }
+      window.location.reload();
+    } finally {
+      unlock();
+    }
+  });
+
+  onAction("#pos-resume", async (button) => {
+    saleError.clear();
+    const id = el<HTMLSelectElement>("pos-held-select")?.value ?? "";
+    if (id === "") return;
+    const unlock = lockElement(button, button.textContent ?? "");
+    try {
+      const { ok, errorCode, data } = await sendJsonForData<{
+        cart: {
+          lines: {
+            productId: string;
+            variantId: string | null;
+            quantity: number;
+          }[];
+          customer: { name: string | null; phone: string | null } | null;
+          notes: string | null;
+        };
+      }>(
+        "POST",
+        `/api/v1/commerce/held-sales/${id}/resume`,
+        {},
+        {
+          "Idempotency-Key": crypto.randomUUID()
+        }
+      );
+      if (!ok || !data) {
+        saleError.show(
+          errorCode === "HELD_SALE_EXPIRED"
+            ? msg("msgHeldExpired")
+            : errorCode === "HELD_SALE_NOT_HELD"
+              ? msg("msgHeldGone")
+              : msg("msgResumeFailed")
+        );
+        return;
+      }
+      // Re-read each product (price, stock, variants) rather than trusting
+      // anything stored: the cart comes back as ids and quantities only.
+      const hits = new Map<string, ProductHit>();
+      for (const line of data.cart.lines) {
+        if (hits.has(line.productId)) continue;
+        const response = await fetch(
+          `/api/v1/commerce/products/${line.productId}`,
+          {
+            credentials: "same-origin"
+          }
+        );
+        const payload = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          data?: ProductHit;
+        } | null;
+        if (response.ok && payload?.success && payload.data) {
+          hits.set(line.productId, payload.data);
+        }
+      }
+      cart.length = 0;
+      for (const line of data.cart.lines) {
+        const hit = hits.get(line.productId);
+        if (!hit) continue;
+        const variant = hit.variants.find(
+          (entry) => entry.id === line.variantId
+        );
+        cart.push({
+          productId: hit.id,
+          variantId: line.variantId,
+          name: variant
+            ? `${hit.name} — ${variant.name}: ${variant.value}`
+            : hit.name,
+          price: variant?.price ?? hit.finalPrice,
+          stock: variant ? variant.stock : hit.stock,
+          quantity: line.quantity
+        });
+      }
+      const nameInput = el<HTMLInputElement>("pos-customer-name");
+      const phoneInput = el<HTMLInputElement>("pos-customer-phone");
+      const notesInput = el<HTMLTextAreaElement>("pos-notes");
+      if (nameInput) nameInput.value = data.cart.customer?.name ?? "";
+      if (phoneInput) phoneInput.value = data.cart.customer?.phone ?? "";
+      if (notesInput) notesInput.value = data.cart.notes ?? "";
+      el<HTMLElement>("pos-held")
+        ?.querySelector<HTMLOptionElement>(`option[value="${id}"]`)
+        ?.remove();
+      renderCart();
+    } finally {
+      unlock();
+    }
+  });
+
+  function renderReceipt(order: PosOrderResponse): void {
+    if (!receiptWrapper) return;
+    const set = (name: string, text: string) => {
+      const node = receiptWrapper.querySelector<HTMLElement>(
+        `[data-receipt="${name}"]`
+      );
+      if (node) node.textContent = text;
+    };
+    set("orderCode", order.orderCode);
+    set("createdAt", new Date(order.createdAt).toLocaleString());
+    set(
+      "customer",
+      order.customer.name === msg("walkInName")
+        ? msg("labelWalkIn")
+        : `${order.customer.name} ${order.customer.phone}`
+    );
+    set("subtotal", order.subtotal);
+    set("tax", order.tax);
+    const pointsDiscount = order.loyaltyDiscount ?? "0.00";
+    const hasPoints = toCents(pointsDiscount) > 0n;
+    for (const name of ["points-label", "points"]) {
+      const node = receiptWrapper.querySelector<HTMLElement>(
+        `[data-receipt="${name}"]`
+      );
+      if (node) node.hidden = !hasPoints;
+    }
+    set("points", hasPoints ? `-${pointsDiscount}` : "");
+    set("total", order.total);
+    set("change", order.change ?? "—");
+
+    // One entry per tender (Issue #285): the amount APPLIED, and for the cash
+    // leg what was handed over. Built with `textContent` (never `innerHTML`).
+    const payments = receiptWrapper.querySelector<HTMLElement>(
+      '[data-receipt="payments"]'
+    );
+    if (payments) {
+      payments.textContent = "";
+      const methodNames: Record<string, string> = {
+        cash: msg("labelCash"),
+        manual_qris: msg("labelQris"),
+        manual_bank_transfer: msg("labelBank"),
+        gift_card: msg("labelGiftCard"),
+        store_credit: msg("labelStoreCredit")
+      };
+      const addRow = (label: string, value: string) => {
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+        const dd = document.createElement("dd");
+        dd.textContent = value;
+        payments.append(dt, dd);
+      };
+      for (const payment of order.payments ?? []) {
+        if (payment.kind !== "payment" || payment.status !== "succeeded") {
+          continue;
+        }
+        addRow(
+          `${methodNames[payment.tenderType] ?? payment.tenderType}${
+            payment.storedValue ? ` ${payment.storedValue.maskedCode}` : ""
+          }`,
+          payment.amount
+        );
+        if (payment.tenderedAmount !== null) {
+          addRow(msg("labelTendered"), payment.tenderedAmount);
+        }
+      }
+    }
+    const outstanding = order.settlement.outstanding;
+    const owing = outstanding !== "0.00";
+    const outstandingLabel = receiptWrapper.querySelector<HTMLElement>(
+      '[data-receipt="outstanding-label"]'
+    );
+    const outstandingValue = receiptWrapper.querySelector<HTMLElement>(
+      '[data-receipt="outstanding"]'
+    );
+    if (outstandingLabel) outstandingLabel.hidden = !owing;
+    if (outstandingValue) {
+      outstandingValue.hidden = !owing;
+      outstandingValue.textContent = outstanding;
+    }
+
+    const lines = receiptWrapper.querySelector<HTMLElement>(
+      '[data-receipt="lines"]'
+    );
+    if (lines) {
+      lines.textContent = "";
+      for (const line of order.lines) {
+        const row = document.createElement("tr");
+        const name = document.createElement("td");
+        name.textContent = line.variantName
+          ? `${line.name} — ${line.variantName}`
+          : line.name;
+        const qty = document.createElement("td");
+        qty.textContent = String(line.quantity);
+        const amount = document.createElement("td");
+        amount.textContent = line.lineTotal;
+        row.append(name, qty, amount);
+        lines.appendChild(row);
+      }
+    }
+    receiptWrapper.hidden = false;
+    receiptWrapper.scrollIntoView({ block: "start" });
+  }
+
+  onSubmit("pos-checkout-form", async ({ form, data }) => {
+    saleError.clear();
+
+    if (cart.length === 0) {
+      saleError.show(msg("msgEmptyCart"));
+      return;
+    }
+    const submit = el<HTMLButtonElement>("pos-submit");
+    if (!submit) return;
+
+    const name = String(data.get("name") ?? "").trim();
+    const phone = String(data.get("phone") ?? "").trim();
+    const notes = String(data.get("notes") ?? "").trim();
+    const allowDue = allowDueInput?.checked === true;
+
+    // Issue #284 - with register mode on, the sale names the register it is
+    // rung up on (the server re-checks the open session and the cashier).
+    const registerId = registerEl?.value ?? "";
+    if (registerMode && registerId === "") {
+      saleError.show(msg("msgRegisterRequired"));
+      return;
+    }
+
+    const points = pointsEntered();
+    if (points > 0 && phone === "") {
+      saleError.show(msg("msgPointsPhone"));
+      el<HTMLInputElement>("pos-customer-phone")?.focus();
+      return;
+    }
+
+    const plan = planFromLines();
+    const filled = tenderLines.filter(
+      (line) => line.amount.value.trim() !== ""
+    );
+    if (plan.badAmount) {
+      saleError.show(msg("msgBadAmount"));
+      return;
+    }
+    if (plan.cashCount > 1) {
+      saleError.show(msg("msgTwoCash"));
+      return;
+    }
+    if (
+      filled.some(
+        (line) =>
+          isStoredValue(line.type.value) && line.code.value.trim() === ""
+      )
+    ) {
+      saleError.show(msg("msgCodeRequired"));
+      return;
+    }
+    if (plan.overpaid) {
+      saleError.show(msg("msgOverpayment"));
+      return;
+    }
+    if (filled.length === 0 && !allowDue) {
+      saleError.show(msg("msgNoTender"));
+      return;
+    }
+    if (plan.dueCents > 0n && !allowDue) {
+      saleError.show(msg("msgInsufficient"));
+      return;
+    }
+    if (plan.dueCents > 0n && phone === "") {
+      saleError.show(msg("msgDuePhone"));
+      el<HTMLInputElement>("pos-customer-phone")?.focus();
+      return;
+    }
+
+    // ONE key per attempt-set: a network retry of this same submission
+    // replays the same sale; a fresh submission (after the cart changed)
+    // gets a fresh key. `admin-form-client`'s own idiom.
+    const idempotencyKey = crypto.randomUUID();
+    const unlock = lockElement(submit, msg("busyLabel"));
+    try {
+      const {
+        ok,
+        errorCode,
+        data: order
+      } = await sendJsonForData<PosOrderResponse>(
+        "POST",
+        "/api/v1/commerce/pos/orders",
+        {
+          customer: { name: name || null, phone: phone || null },
+          lines: cart.map((line) => ({
+            productId: line.productId,
+            variantId: line.variantId,
+            quantity: line.quantity
+          })),
+          // The explicit multi-tender contract (Issue #285). Non-cash: the
+          // amount applied; cash: the amount handed over — the server derives
+          // the applied amount and the change from the cash line only.
+          tenders: filled.map((line) => ({
+            tenderType: line.type.value,
+            amount: fromCents(toCents(line.amount.value.trim())),
+            reference:
+              line.type.value === "cash" || isStoredValue(line.type.value)
+                ? null
+                : line.reference.value.trim() || null,
+            // Issue #288 - the code is sent once, in this request, and
+            // resolved server-side; it is never stored or echoed back.
+            ...(isStoredValue(line.type.value)
+              ? { storedValueCode: line.code.value.trim() }
+              : {})
+          })),
+          ...(allowDue ? { allowDue: true } : {}),
+          ...(registerId !== "" ? { registerId } : {}),
+          // Issue #363 - the ONLY figure sent: whole points. The account is
+          // the customer the phone above identifies; the discount is the
+          // server's.
+          ...(points > 0 ? { loyaltyRedemption: { points } } : {}),
+          notes: notes || null
+        },
+        { "Idempotency-Key": idempotencyKey }
+      );
+
+      if (!ok || !order) {
+        const messages: Record<string, string> = {
+          CART_CHANGED: msg("msgCartChanged"),
+          INSUFFICIENT_TENDER: msg("msgInsufficient"),
+          OVERPAYMENT: msg("msgOverpayment"),
+          ACCESS_DENIED:
+            points > 0 && !allowDue
+              ? msg("msgPointsDenied")
+              : msg("msgDueDenied"),
+          LOYALTY_REDEMPTION_UNAVAILABLE: msg("msgPointsUnavailable"),
+          LOYALTY_REDEMPTION_REQUIRES_CUSTOMER: msg("msgPointsPhone"),
+          LOYALTY_REDEMPTION_EXCEEDS_LIMIT: msg("msgPointsLimit"),
+          LOYALTY_REDEMPTION_CUSTOMER_UNAVAILABLE: msg("msgPointsCustomer"),
+          INSUFFICIENT_POINTS: msg("msgPointsInsufficient"),
+          FEATURE_DISABLED: msg("msgFeatureDisabled"),
+          STORED_VALUE_NOT_FOUND: msg("msgSvNotFound"),
+          STORED_VALUE_UNAVAILABLE: msg("msgSvUnavailable"),
+          STORED_VALUE_INSUFFICIENT: msg("msgSvInsufficient"),
+          STORED_VALUE_LOOKUP_THROTTLED: msg("msgSvThrottled"),
+          REGISTER_SESSION_REQUIRED: msg("msgRegisterSessionRequired"),
+          REGISTER_SESSION_CLOSING: msg("msgRegisterSessionClosing"),
+          NOT_SESSION_CASHIER: msg("msgNotSessionCashier"),
+          RESOURCE_NOT_FOUND: msg("msgRegisterNotFound"),
+          VALIDATION_ERROR: phone ? msg("msgInvalidPhone") : msg("msgGeneric")
+        };
+        saleError.show(messages[errorCode ?? ""] ?? msg("msgGeneric"));
+        return;
+      }
+
+      renderReceipt(order);
+      cart.length = 0;
+      renderCart();
+      form.reset();
+      resetTenderLines();
+    } finally {
+      unlock();
+    }
+  });
+
+  el<HTMLButtonElement>("pos-print")?.addEventListener("click", () => {
+    window.print();
+  });
+  el<HTMLButtonElement>("pos-new-sale")?.addEventListener("click", () => {
+    if (receiptWrapper) receiptWrapper.hidden = true;
+    searchInput?.focus();
+  });
+
+  resetTenderLines();
+  renderCart();
+</script>

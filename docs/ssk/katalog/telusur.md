@@ -1,0 +1,95 @@
+# Telusur kebutuhan
+
+> Dihasilkan dari seluruh `docs/ssk/spec/` dan `docs/ssk/kontrak/` oleh `bun run ssk:spec`. Jangan disunting tangan.
+
+Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
+
+| REQ | Layar | Ancaman | Aturan | Tes | Operasi |
+| --- | --- | --- | --- | --- | --- |
+| REQ-001 | UI-02, UI-03 | tidak ada | ALG-001 | TST-001-1, TST-001-2 | `sskAgendaCreate`, `sskAgendaUpdate` |
+| REQ-002 | UI-03 | THR-004 | ALG-001 | TST-002-1, TST-002-2 | `sskAgendaPropose`, `sskAgendaConfirm`, `sskAgendaReturn` |
+| REQ-003 | UI-02 | THR-001 | tidak ada | TST-003-1, TST-003-2 | `sskAgendaList`, `sskAgendaGet` |
+| REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2 | `sskAgendaCancel` |
+| REQ-005 | UI-03, UI-05 | tidak ada | ALG-002 | TST-005-1, TST-005-2 | `sskDutyOrderCreate` |
+| REQ-006 | UI-05 | tidak ada | ALG-002 | TST-006-1, TST-006-2 | `sskDutyOrderCreate`, `sskDutyOrderUpdate` |
+| REQ-007 | UI-05 | THR-002 | ALG-002 | TST-007-1, TST-007-2 | `sskDutyOrderUpdate`, `sskStaffSearch` |
+| REQ-008 | UI-05 | tidak ada | ALG-005 | TST-008-1, TST-008-2 | `sskDutyOrderUpdate` |
+| REQ-009 | UI-05 | THR-006 | ALG-006 | TST-009-1, TST-009-2 | `sskDutyCostsGet`, `sskDutyCostsReplace` |
+| REQ-010 | UI-05, UI-07 | THR-006 | ALG-005 | TST-010-1, TST-010-2 | `sskDutyConflictCheck`, `sskDutyOrderSubmit` |
+| REQ-011 | UI-05, UI-06 | THR-005 | ALG-002 | TST-011-1, TST-011-2 | `sskDutyOrderSubmit` |
+| REQ-012 | UI-06 | tidak ada | ALG-002 | TST-012-1, TST-012-2 | `sskDutyOrderCancel` |
+| REQ-013 | UI-04, UI-06 | THR-001 | tidak ada | TST-013-1, TST-013-2 | `sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline` |
+| REQ-014 | UI-05, UI-11 | THR-007 | ALG-003 | TST-014-1, TST-014-2 | `sskApprovalPreview`, `sskDutyOrderSubmit` |
+| REQ-015 | UI-06, UI-07 | THR-007 | ALG-003 | TST-015-1, TST-015-2 | `sskDutyOrderSubmit`, `sskApprovalPreview` |
+| REQ-016 | UI-07, UI-11 | THR-007 | ALG-003 | TST-016-1, TST-016-2 | `sskApprovalPolicyPublish`, `sskApprovalDecide` |
+| REQ-017 | UI-07, UI-10 | THR-003 | ALG-003 | TST-017-1, TST-017-2 | `sskApprovalDecide` |
+| REQ-018 | UI-05, UI-07 | THR-004 | ALG-003 | TST-018-1, TST-018-2 | `sskApprovalDecide`, `sskApprovalPreview` |
+| REQ-019 | UI-07 | THR-008 | ALG-002, ALG-003 | TST-019-1, TST-019-2 | `sskApprovalDecide` |
+| REQ-020 | UI-06, UI-07 | THR-005 | ALG-002, ALG-003 | TST-020-1, TST-020-2 | `sskDutyOrderSubmit`, `sskDutyOrderTimeline` |
+| REQ-021 | UI-01, UI-07 | THR-001 | tidak ada | TST-021-1, TST-021-2 | `sskApprovalTaskList` |
+| REQ-022 | UI-01 | THR-009 | tidak ada | TST-022-1, TST-022-2 | `sskApprovalTaskList` |
+| REQ-023 | UI-08 | THR-010 | ALG-004 | TST-023-1, TST-023-2 | `sskDocumentIssue` |
+| REQ-024 | UI-08 | THR-010 | ALG-004 | TST-024-1, TST-024-2 | `sskDocumentRevoke`, `sskNumberLedger` |
+| REQ-025 | UI-08, UI-09 | THR-005 | ALG-002 | TST-025-1, TST-025-2 | `sskDocumentIssue`, `sskDocumentGet` |
+| REQ-026 | UI-08, UI-09 | THR-002 | tidak ada | TST-026-1, TST-026-2 | `sskDocumentPrint`, `sskDocumentList` |
+| REQ-027 | UI-08 | THR-011, THR-012 | ALG-002 | TST-027-1, TST-027-2 | `sskSignedFileUpload`, `sskSignedFileDownload` |
+| REQ-028 | UI-08 | THR-008 | ALG-002, ALG-004 | TST-028-1, TST-028-2 | `sskDocumentRevoke` |
+| REQ-029 | UI-12 | THR-013 | tidak ada | TST-029-1, TST-029-2 | `sskTemplateList`, `sskTemplateCreate`, `sskTemplatePublish` |
+| REQ-049 | UI-09, UI-12 | tidak ada | ALG-009 | TST-049-1, TST-049-2 | `sskDocumentPrint`, `sskTemplateList` |
+| REQ-050 | UI-08, UI-10 | THR-003 | ALG-004, ALG-009 | TST-050-1, TST-050-2 | `sskDocumentIssue`, `sskOfficeHolderList` |
+| REQ-051 | UI-05 | tidak ada | ALG-009 | TST-051-1, TST-051-2 | `sskDutyCostsReplace` |
+| REQ-030 | UI-10 | tidak ada | tidak ada | TST-030-1, TST-030-2 | `sskUnitList`, `sskUnitCreate`, `sskUnitUpdate` |
+| REQ-031 | UI-10 | THR-003 | ALG-003 | TST-031-1, TST-031-2 | `sskOfficeHolderList`, `sskOfficeHolderAssign`, `sskOfficeHolderRevoke` |
+| REQ-032 | UI-11 | THR-007 | ALG-003 | TST-032-1, TST-032-2 | `sskApprovalPolicyList`, `sskApprovalPolicyCreate`, `sskApprovalPolicyPublish` |
+| REQ-038 | UI-10 | tidak ada | ALG-007 | TST-038-1, TST-038-2 | `sskUnitCreate`, `sskUnitUpdate` |
+| REQ-039 | UI-10 | tidak ada | ALG-007 | TST-039-1, TST-039-2 | `sskServiceAreasGet`, `sskServiceAreasReplace` |
+| REQ-040 | UI-05, UI-11 | THR-007 | ALG-003 | TST-040-1, TST-040-2, TST-040-3 | `sskApprovalPreview`, `sskDutyOrderSubmit` |
+| REQ-033 | UI-04 | THR-001 | tidak ada | TST-033-1, TST-033-2 | `sskDutyOrderGet`, `sskDutyOrderList` |
+| REQ-034 | UI-06, UI-07 | THR-002 | tidak ada | TST-034-1, TST-034-2 | `sskDutyCostsGet` |
+| REQ-035 | UI-05, UI-09 | THR-002 | tidak ada | TST-035-1, TST-035-2 | `sskStaffSearch`, `sskDocumentPrint` |
+| REQ-036 | UI-06 | THR-008 | tidak ada | TST-036-1, TST-036-2 | `sskDutyOrderTimeline` |
+| REQ-037 | UI-01, UI-07 | tidak ada | tidak ada | TST-037-1, TST-037-2 | `sskApprovalTaskList`, `sskApprovalDecide` |
+| REQ-041 | UI-03 | THR-015, THR-017 | ALG-008 | TST-041-1, TST-041-2 | `sskAgendaShareGet`, `sskAgendaSharePublish` |
+| REQ-042 | UI-13 | THR-014, THR-018 | ALG-008 | TST-042-1, TST-042-2 | `sskExternalScheduleList`, `sskExternalScheduleGet` |
+| REQ-043 | UI-13, UI-15 | THR-014 | ALG-008 | TST-043-1, TST-043-2 | `sskExternalScheduleList`, `sskNeighborhoodList`, `sskNeighborhoodCreate` |
+| REQ-044 | UI-14 | THR-014 | ALG-008 | TST-044-1, TST-044-2 | `sskExternalSummaryGet` |
+| REQ-045 | UI-03, UI-13 | THR-014 | ALG-008 | TST-045-1, TST-045-2 | `sskExternalScheduleAcknowledge`, `sskAgendaShareGet` |
+| REQ-046 | UI-15 | THR-016 | ALG-008 | TST-046-1, TST-046-2 | `sskStakeholderList`, `sskStakeholderAssign`, `sskStakeholderRevoke` |
+| REQ-047 | UI-13 | THR-015 | ALG-008 | TST-047-1, TST-047-2 | `sskExternalScheduleGet`, `sskExternalScheduleList` |
+| REQ-048 | UI-03, UI-13 | tidak ada | ALG-001 | TST-048-1, TST-048-2 | `sskAgendaShareWithdraw`, `sskAgendaCancel`, `sskExternalScheduleGet` |
+| REQ-052 | UI-18 | THR-007 | ALG-010 | TST-052-1, TST-052-2 | `sskIssuanceModeList`, `sskIssuanceModeCreate`, `sskIssuanceModePublish` |
+| REQ-053 | UI-16 | THR-020 | ALG-010 | TST-053-1, TST-053-2 | `sskSignatureGet`, `sskUnsignedFileDownload` |
+| REQ-054 | UI-16 | THR-003, THR-020 | ALG-010 | TST-054-1, TST-054-2 | `sskSignatureOtpRequest`, `sskSignatureCreate`, `sskSignatureGet` |
+| REQ-055 | UI-16 | tidak ada | ALG-010 | TST-055-1, TST-055-2 | `sskSignerCertificateGet` |
+| REQ-056 | UI-16 | THR-019 | ALG-010 | TST-056-1, TST-056-2 | `sskSignatureCreate` |
+| REQ-057 | UI-16, UI-08 | THR-020 | ALG-010 | TST-057-1, TST-057-2 | `sskSignatureCreate`, `sskSignatureGet` |
+| REQ-058 | UI-19 | THR-021 | ALG-010 | TST-058-1, TST-058-2 | `sskDocumentVerifyPublic` |
+| REQ-059 | UI-08 | tidak ada | ALG-010 | TST-059-1, TST-059-2 | `sskDocumentSwitchToPaper` |
+| REQ-060 | UI-17 | THR-010, THR-022 | ALG-011 | TST-060-1, TST-060-2 | `sskArchiveRegistrationList`, `sskArchiveRegistrationConfirm` |
+| REQ-061 | UI-17 | tidak ada | ALG-011 | TST-061-1, TST-061-2 | `sskArchivePackageGet` |
+| REQ-062 | UI-17, UI-01 | THR-022 | ALG-011 | TST-062-1, TST-062-2 | `sskArchiveRegistrationList`, `sskArchiveRegistrationConfirm` |
+| REQ-063 | UI-17, UI-18 | THR-022, THR-023 | ALG-011 | TST-063-1, TST-063-2 | `sskArchiveRegistrationRetry`, `sskIssuanceModePublish` |
+
+## Layar ke kebutuhan
+
+| Layar | Nama | Templat | Menu | Kebutuhan |
+| --- | --- | --- | --- | --- |
+| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062 |
+| UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-003 |
+| UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048 |
+| UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
+| UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035 |
+| UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036 |
+| UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037 |
+| UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050, REQ-057, REQ-059 |
+| UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-049, REQ-035 |
+| UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-050, REQ-030, REQ-031, REQ-038, REQ-039 |
+| UI-11 | Alur persetujuan | T5 | Data induk | REQ-014, REQ-016, REQ-032, REQ-040 |
+| UI-12 | Templat naskah | T5 | Data induk | REQ-029, REQ-049 |
+| UI-13 | Jadwal wilayah | T1 | Mitra | REQ-042, REQ-043, REQ-045, REQ-047, REQ-048 |
+| UI-14 | Rekap kegiatan | T6 | Mitra | REQ-044 |
+| UI-15 | Akses mitra dan RT RW | T5 | Data induk | REQ-043, REQ-046 |
+| UI-16 | Tanda tangan elektronik | T3 | Dokumen | REQ-053, REQ-054, REQ-055, REQ-056, REQ-057 |
+| UI-17 | Antrean SRIKANDI | T5 | Dokumen | REQ-060, REQ-061, REQ-062, REQ-063 |
+| UI-18 | Jalur naskah dan sambungan | T5 | Data induk | REQ-052, REQ-063 |
+| UI-19 | Keaslian dokumen | publik | Publik | REQ-058 |

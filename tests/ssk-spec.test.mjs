@@ -1,0 +1,151 @@
+/**
+ * The Satu Sehat Kobar specification (docs/ssk/spec, docs/ssk/kontrak) stays
+ * consistent, its catalog is current, and the checker is not vacuous: every
+ * rule below is proven by breaking the specification and expecting a finding.
+ */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { CATALOG, checkSpec, loadSpec, operations, renderCatalog, validate } from "../tools/ssk/lib.ts";
+import { createHandler } from "../tools/ssk/mock.ts";
+
+const root = new URL("..", import.meta.url).pathname;
+const spec = loadSpec(root);
+const broken = (mutate) => {
+  const copy = structuredClone(spec);
+  mutate(copy);
+  return checkSpec(copy).join("\n");
+};
+
+describe("specification", () => {
+  test("has no finding", () => expect(checkSpec(spec)).toEqual([]));
+
+  test("the generated catalog is current", () => {
+    for (const [name, content] of Object.entries(renderCatalog(spec)))
+      expect(readFileSync(`${root}${CATALOG}/${name}`, "utf8")).toBe(content);
+  });
+
+  test("a requirement without a screen, a table or an operation is a finding", () => {
+    expect(broken((s) => (s.requirements[0].ui = []))).toContain("REQ-001: has no ui");
+    expect(broken((s) => (s.requirements[0].tbl = []))).toContain("REQ-001: has no tbl");
+    expect(broken((s) => (s.requirements[0].api = ["sskMissing"]))).toContain("unknown api sskMissing");
+  });
+
+  test("two requirements in one sentence and a loose scenario are findings", () => {
+    expect(broken((s) => (s.requirements[0].statement += " Sistem HARUS lain."))).toContain("exactly one");
+    expect(broken((s) => (s.requirements[0].scenarios[0] = "Berhasil."))).toContain("not Given/When/Then");
+  });
+
+  test("a table without a class or a retention rule is a finding", () => {
+    expect(broken((s) => (s.tables[0].class = undefined))).toContain("no data class");
+    expect(broken((s) => (s.tables[0].retention = "RET-NONE"))).toContain("no retention rule");
+    expect(broken((s) => s.tables[0].columns.push("nip | text | wajib | S2 | x"))).toContain("exceeds the table class");
+  });
+
+  test("an operation without a known permission, or a write without a key, is a finding", () => {
+    expect(broken((s) => (operations(s.openapi)[0].op["x-permission"] = "ssk.none.read"))).toContain("unknown permission");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.method === "post").op.parameters = []))).toContain("Idempotency-Key");
+  });
+
+  test("an auditor never receives a write permission", () => {
+    expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.documents.revoke").grants.auditor = "semua"))).toContain("read-only");
+  });
+
+  test("a broken organisation is a finding", () => {
+    const org = (change) => broken((s) => change(s.organization));
+    expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").parents = ["nothing"]))).toContain("unknown parent nothing");
+    expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").parents = ["rumah_sakit"]))).toContain("on another level");
+    expect(org((o) => (o.unit_kinds[0].parents = ["bidang"]))).toContain("exactly one root");
+    expect(org((o) => (o.default_policies[1].steps.at(-1).condition = "has_cost"))).toContain("unconditional final approver");
+    expect(org((o) => o.unit_kinds.pop())).toContain("UnitKind differs");
+  });
+
+  test("an outside permission never reaches an internal route or an internal role, nor the reverse", () => {
+    expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.regional_schedules.read").grants.pegawai = "unit"))).toContain("shares it with an internal role");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskDutyOrderList").op["x-permission"] = "ssk.regional_schedules.read"))).toContain("belong to /external routes");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskExternalScheduleList").op["x-permission"] = "ssk.agendas.read"))).toContain("belong to /external routes");
+  });
+
+  test("the shape that leaves for partners is reviewed, field by field", () => {
+    expect(Object.keys(spec.openapi.components.schemas.ExternalSchedule.properties).sort()).toEqual(
+      ["acknowledgedAt", "contactUnitName", "endsAt", "id", "note", "placeText", "startsAt", "status", "targets", "title", "withdrawReason"]);
+  });
+
+  test("one operation is public, and a second or a writing one is a finding", () => {
+    expect(operations(spec.openapi).filter((o) => o.op["x-public"]).map((o) => o.id)).toEqual(["sskDocumentVerifyPublic"]);
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskDutyOrderGet").op["x-public"] = true))).toContain("public operations are GET under /public/");
+    expect(Object.keys(spec.openapi.components.schemas.PublicVerification.properties)).toEqual(["documentType", "number", "datedOn", "signerTitle", "state"]);
+  });
+
+  test("no table and no event has a place for a code, a passphrase or a NIK", () => {
+    const names = spec.tables.flatMap((t) => t.columns.map((c) => c.split("|")[0].trim()));
+    expect(names.filter((n) => /otp|totp|passphrase|secret|password|^nik$|_nik/.test(n))).toEqual([]);
+    expect(JSON.stringify(spec.asyncapi)).not.toMatch(/passphrase|totp/i);
+  });
+
+  test("the copy of BSrE's contract names the signer by e-mail, and its examples hold", () => {
+    expect(broken((s) => (s.esign.components.schemas.SignRequest.properties.nik = { type: "string" }))).toContain("no NIK may appear");
+    expect(broken((s) => (s.esign.paths["/api/v2/user/check/status"].post.responses[200].content["application/json"].example.status = "AKTIF"))).toContain("not in enum");
+    expect(spec.esign.components.schemas.UserStatus.properties.status.enum).toEqual(spec.openapi.components.schemas.CertificateState.enum);
+  });
+
+  test("an example that breaks its schema is a finding", () => {
+    expect(broken((s) => delete s.openapi.paths["/api/v1/ssk/agendas"].post.requestBody.content["application/json"].example.title)).toContain("title: missing");
+  });
+
+  test("a reason is required to return or reject, and not to approve", () => {
+    const schema = { $ref: "#/components/schemas/DecisionWrite" };
+    const contentSha256 = "0".repeat(64);
+    expect(validate(spec.openapi, schema, { decision: "approve", contentSha256 })).toEqual([]);
+    expect(validate(spec.openapi, schema, { decision: "return", contentSha256 })).toEqual(["$.reason: missing"]);
+  });
+
+  test("no JSON example carries an unmasked employee number", () => {
+    expect(JSON.stringify(spec.openapi)).not.toMatch(/\b\d{16,18}\b/);
+  });
+
+  test("event payloads carry identifiers and codes only", () => {
+    const allowed = new Set(["agendaId", "unitId", "dutyOrderId", "documentId", "round", "stepNo", "roleKey", "documentType"]);
+    for (const schema of Object.values(spec.asyncapi.components.schemas))
+      for (const name of Object.keys(schema.properties)) expect(allowed.has(name)).toBe(true);
+  });
+});
+
+describe("mock server", () => {
+  const handle = createHandler(spec.openapi);
+  const id = "00000000-0000-4000-8000-000000000501";
+  const call = (method, path, { headers = {}, body } = {}) =>
+    handle(new Request(`http://mock.test/api/v1/ssk${path}`, { method, headers, body: body && JSON.stringify(body) }));
+
+  test("answers every declared operation with its declared success status", async () => {
+    for (const { method, path, op } of operations(spec.openapi)) {
+      const body = op.requestBody?.content["application/json"]?.example;
+      const response = await handle(new Request(`http://mock.test${path.replace(/\{\w+\}/g, id)}`, {
+        method: method.toUpperCase(), headers: { "Idempotency-Key": "test-key-0001" }, body: body && JSON.stringify(body)
+      }));
+      expect(Object.keys(op.responses)).toContain(String(response.status));
+      expect(response.status).toBeLessThan(300);
+    }
+  });
+
+  test("refuses a write without a key, an invalid body, and an unknown path", async () => {
+    expect((await call("POST", "/agendas", { body: {} })).status).toBe(400);
+    expect((await call("POST", "/agendas", { headers: { "Idempotency-Key": "test-key-0001" }, body: { title: "x" } })).status).toBe(400);
+    expect((await call("GET", "/nothing")).status).toBe(404);
+    expect((await call("DELETE", "/agendas")).status).toBe(405);
+  });
+
+  test("serves a declared error on request, and refuses an undeclared one", async () => {
+    const stale = await call("POST", `/approval-tasks/${id}/decisions`, { headers: { "X-Mock-Error": "STALE_ROUND" } });
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).error.code).toBe("STALE_ROUND");
+    expect((await call("GET", "/agendas", { headers: { "X-Mock-Error": "STALE_ROUND" } })).status).toBe(501);
+  });
+});
+
+test("the signing simulation answers every operation, refuses a malformed call, and serves declared errors", async () => {
+  const handle = createHandler(spec.esign, { idempotency: false });
+  const post = (path, body, headers = {}) => handle(new Request(`http://mock.test${path}`, { method: "POST", headers, body: JSON.stringify(body) }));
+  for (const { path, op } of operations(spec.esign)) expect((await post(path, op.requestBody.content["application/json"].example)).status).toBe(200);
+  expect((await post("/api/v2/sign/pdf", { email: "pejabat.contoh@example.com" })).status).toBe(400);
+  expect((await post("/api/v2/sign/pdf", {}, { "X-Mock-Error": "UNAVAILABLE" })).status).toBe(503);
+});

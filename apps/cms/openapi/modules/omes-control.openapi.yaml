@@ -1,0 +1,2095 @@
+# Source fragment for the "omes_control" module (Issue ahliweb/omes#198,
+# ADR-0122).
+#
+# Owns every path whose operations carry this module's OpenAPI tag. NOT
+# independently valid OpenAPI: $ref targets pointing at shared components
+# (securitySchemes/parameters/responses/schemas) only resolve after
+# `bun run openapi:bundle` merges this file with the root fragment
+# (openapi/awcms-public-api.src.yaml) and every sibling module fragment.
+# Edit this file (or the root fragment for shared components), never the
+# generated bundle.
+paths:
+  /api/v1/omes/overview:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Tenant-wide OMES fleet overview
+      description: Gated by omes_control.servers.read. A pure aggregation computed directly from the omes_control tables at request time — never sourced from the reporting module's projection facilities.
+      operationId: omesGetOverview
+      responses:
+        "200":
+          description: Fleet rollup.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      overview:
+                        type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/mission-control/scene:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read the 3D Mission Control scene (ahliweb/omes#265)
+      description: >-
+        Gated by omes_control.servers.read, which only admits the viewer to
+        the workspace; each source is then included only if the viewer also
+        holds that source's own read permission (omes_control.deployments.read,
+        jobs.read, backups.read, hermes_orchestration.read, architecture.read,
+        ai_privacy.read, workflow.approval.read). A source the viewer may not
+        read is reported with status "unavailable" and contributes no nodes.
+        Returns the vendored mission-control-scene-view v1 shape (ADR-0031): a
+        read-only, tenant-scoped, bounded (at most 500 nodes and 1000
+        relations; omitted counts are reported in "truncated") composition of
+        references to records that existing screens own. It is a derived
+        projection with no new permission, table, or action. An invalid
+        composition fails closed with 500 MISSION_CONTROL_SCENE_INVALID.
+      operationId: omesReadMissionControlScene
+      parameters:
+        - name: as_of
+          in: query
+          required: false
+          description: >-
+            ahliweb/omes#266. A UTC instant (2026-10-02T08:00:00Z). Absent =
+            the live scene. Present = the HISTORICAL scene that instant's
+            retained evidence proves (mode "historical", with evidence_gaps):
+            each event-backed object is in the state of its latest evidence at
+            or before as_of (evidence is read from the 24 hours before as_of
+            for Hermes and health, and newest-first for backups, jobs and
+            approvals), an object with no such evidence is absent, and
+            current-only objects (servers, deployments, architecture,
+            repository progress, AI privacy) are shown with freshness
+            "unknown" and are never back-dated. Must not be in the future nor
+            older than the retention horizon (the longest data-lifecycle
+            retention of the replay sources, 90 days). It is the ONLY query
+            parameter accepted; any other is a 400 VALIDATION_ERROR.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+      responses:
+        "200":
+          description: The tenant's scene (live, or historical when as_of is given).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      scene:
+                        type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/mission-control/replay:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read one page of Mission Control replay evidence (ahliweb/omes#266)
+      description: >-
+        Gated by omes_control.servers.read, which only admits the viewer to the
+        workspace; each source is then read only if the viewer also holds that
+        source's own read permission (the same guards as the live scene). A
+        source the viewer may not read contributes no events and is reported as
+        a source_unavailable evidence gap. Returns one bounded, keyset-paginated
+        page (at most 500 events) of the vendored mission-control-replay-window
+        v1 shape (ADR-0031): a read projection over evidence existing tables
+        already retain (Hermes orchestration events, health and backup
+        snapshots, job and worker-result records, workflow decisions) - never a
+        new event store or audit authority. Events are de-duplicated by
+        (evidence_kind, evidence_id), ordered deterministically by (at,
+        evidence_kind, evidence_id), and evidence recorded out of order is
+        labelled late_arrival. Gaps are explicit (not_retained,
+        retention_expired, source_unavailable, before_first_observation) and
+        never interpolated. No raw payload, log, prompt or provider response is
+        carried. The window may span at most 24 hours; from and to are required
+        UTC instants with from earlier than to and to not in the future; cursor
+        is the opaque next_cursor of the previous page; any other query
+        parameter is a 400 VALIDATION_ERROR. An invalid page fails closed with
+        500 MISSION_CONTROL_REPLAY_INVALID.
+      operationId: omesReadMissionControlReplay
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Window start, a UTC instant (2026-10-02T07:00:00Z).
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+        - name: to
+          in: query
+          required: true
+          description: >-
+            Window end (inclusive), a UTC instant; at most 24 hours after from,
+            and not in the future.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+        - name: cursor
+          in: query
+          required: false
+          description: The opaque next_cursor of the previous page of the same window.
+          schema:
+            type: string
+            maxLength: 256
+            pattern: "^[A-Za-z0-9_-]+$"
+      responses:
+        "200":
+          description: One replay page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      window:
+                        type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/mission-control/actions:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read the advisory action availability of one Mission Control object (ahliweb/omes#267)
+      description: >-
+        ADVISORY ONLY - this endpoint authorizes nothing. Every action it lists
+        is a shortcut to an EXISTING endpoint (POST /api/v1/omes/operations,
+        POST /api/v1/omes/jobs/{id}/cancel, POST /api/v1/omes/jobs/{id}/approve,
+        POST /api/v1/omes/backups/{id}/restore, or a link to the canonical
+        /admin/approvals inbox), and each of those re-authorizes, rate-limits,
+        applies the destructive-workflow gate, audits and enforces
+        idempotency on its own; a forged direct POST without the permission is
+        still a 403. The answer only tells the UI which buttons to enable and
+        why a disabled one is disabled. Gated by omes_control.servers.read
+        (the workspace gate); the target is read only if the viewer also holds
+        its source's own read permission. An unknown id, another tenant's id
+        and an object in a source the viewer may not read are indistinguishable
+        (every action reason "not_found"). Per action: "available" mirrors
+        exactly what the existing endpoint enforces (job cancel only while
+        queued, requeue only while failed, plus the viewer's permission);
+        "advisories" (target_stale, target_decommissioned,
+        backup_not_verified) are non-blocking warnings the endpoints do not
+        enforce, shown in the preflight summary. "requires_approval" is true
+        for stop, rollback and backup restore (workflow
+        omes_control.destructive_operation). "body" is present for operation.*
+        actions and is exactly what the Operations screen sends. Strict query
+        validation: kind must be a Mission Control kind, id must match
+        ^[A-Za-z0-9_.:-]{1,128}$, and any other parameter (command, shell,
+        target, url, ...) is a 400 VALIDATION_ERROR. No new permission,
+        operation name, table or executor.
+      operationId: omesReadMissionControlActions
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - server
+              - deployment
+              - job
+              - health_report
+              - backup
+              - hermes_subagent
+              - architecture_plane
+              - capability
+              - repository_milestone
+              - ai_privacy_posture
+              - approval_item
+        - name: id
+          in: query
+          required: true
+          description: The scene node's source_id.
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_.:-]{1,128}$"
+      responses:
+        "200":
+          description: Advisory availability for exactly the kind's candidate actions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      actions:
+                        type: object
+                        properties:
+                          kind:
+                            type: string
+                          source_id:
+                            type: string
+                          advisory:
+                            type: boolean
+                            enum: [true]
+                          actions:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                action:
+                                  type: string
+                                available:
+                                  type: boolean
+                                reason:
+                                  type: string
+                                  enum:
+                                    - available
+                                    - permission_denied
+                                    - state_not_eligible
+                                    - not_found
+                                    - historical_mode
+                                requires_approval:
+                                  type: boolean
+                                mutating:
+                                  type: boolean
+                                method:
+                                  type: string
+                                  enum: [GET, POST]
+                                path:
+                                  type: string
+                                advisories:
+                                  type: array
+                                  items:
+                                    type: string
+                                    enum:
+                                      - target_stale
+                                      - target_decommissioned
+                                      - backup_not_verified
+                                body:
+                                  type: object
+                                  properties:
+                                    serverId:
+                                      type: string
+                                    operation:
+                                      type: string
+                                    deploymentId:
+                                      type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/servers:
+    get:
+      tags:
+        - OMES Control Center
+      summary: List enrolled servers
+      description: Gated by omes_control.servers.read. Keyset-paginated. Sanitized — no enrollment key material.
+      operationId: omesListServers
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [offline, online, degraded, maintenance, decommissioned]
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Servers page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OmesServerListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - OMES Control Center
+      summary: Register a new server
+      description: Gated by omes_control.servers.register. Records registration INTENT only (status=offline, no heartbeat) — never talks to a host. Rate-limited per actor. Requires Idempotency-Key.
+      operationId: omesRegisterServer
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hostname, platform]
+              properties:
+                hostname:
+                  type: string
+                platform:
+                  type: object
+                  required: [os, version, arch]
+                  properties:
+                    os:
+                      type: string
+                      enum: [ubuntu, linuxmint]
+                    version:
+                      type: string
+                    arch:
+                      type: string
+                      enum: [amd64, arm64]
+                ip:
+                  type: string
+                tags:
+                  type: array
+                  items: {}
+      responses:
+        "201":
+          description: Server registered, or replay of a prior identical request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      server:
+                        $ref: "#/components/schemas/OmesServer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Too many registration attempts (RATE_LIMITED).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/servers/{id}:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Get a server's detail, including enrollment evidence
+      description: Gated by omes_control.servers.read. A row belonging to another tenant is indistinguishable from a missing one.
+      operationId: omesGetServer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Server detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      server:
+                        $ref: "#/components/schemas/OmesServer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - OMES Control Center
+      summary: Decommission a server
+      description: Gated by omes_control.servers.delete. Soft delete — flips status to decommissioned. Requires Idempotency-Key, audited.
+      operationId: omesDecommissionServer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Server decommissioned, or replay of a prior identical request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      server:
+                        $ref: "#/components/schemas/OmesServer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/servers/{id}/enrollment-challenges:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Issue an enrollment challenge for a registered server
+      description: Gated by omes_control.enrollments.manage. The raw challenge is returned exactly ONCE and never persisted — only its sha256 hash is stored. Rate-limited per actor, requires Idempotency-Key, audited.
+      operationId: omesIssueEnrollmentChallenge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "201":
+          description: Challenge issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      workerId:
+                        type: string
+                      enrollmentChallenge:
+                        type: string
+                        description: The raw one-time challenge value. Shown only in the live response to the original request — a replay of the same Idempotency-Key returns a redacted stand-in.
+                      expiresAt:
+                        type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Server is not eligible for a new challenge in its current state (SERVER_NOT_ELIGIBLE), or the Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Too many enrollment-challenge requests (RATE_LIMITED).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/servers/{id}/enrollment-challenges/{workerId}/revoke:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Revoke a pending or enrolled worker credential
+      description: Gated by omes_control.enrollments.manage. Requires Idempotency-Key, audited.
+      operationId: omesRevokeEnrollment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: workerId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Enrollment revoked, or replay of a prior identical request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      workerId:
+                        type: string
+                      status:
+                        type: string
+                        enum: [revoked]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/deployments:
+    get:
+      tags:
+        - OMES Control Center
+      summary: List deployments — desired vs observed state
+      description: Gated by omes_control.deployments.read. Desired and observed state are rendered as SEPARATE fields, never merged. Keyset-paginated.
+      operationId: omesListDeployments
+      parameters:
+        - name: serverId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: reconciliationStatus
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, in_progress, converged, drifted, failed]
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deployments page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      deployments:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OmesDeployment"
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/deployments/{id}:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Get a deployment's desired/observed detail
+      description: Gated by omes_control.deployments.read.
+      operationId: omesGetDeployment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deployment detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      deployment:
+                        $ref: "#/components/schemas/OmesDeployment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/omes/operations:
+    get:
+      tags:
+        - OMES Control Center
+      summary: List submitted operation requests
+      description: Gated by omes_control.deployments.read. Keyset-paginated.
+      operationId: omesListOperations
+      parameters:
+        - name: serverId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [requested, approved, rejected, dispatched, completed, failed]
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Operation requests page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      operationRequests:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OmesOperationRequest"
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - OMES Control Center
+      summary: Submit a safe OMES operation
+      description: >-
+        Guarded per-operation: status/preflight require deployments.read; start/stop/restart/update/backup
+        require deployments.operate; rollback requires backups.rollback. operation is a closed enum copied
+        verbatim from the OMES contract operation-request.schema.json. Destructive operations (stop, rollback)
+        route through the canonical workflow-approval engine — refused with 409 APPROVAL_WORKFLOW_NOT_CONFIGURED
+        if the tenant has not published an active workflow under key "omes_control.destructive_operation".
+        Rate-limited per actor, requires Idempotency-Key, audited.
+      operationId: omesSubmitOperation
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [serverId, operation]
+              properties:
+                serverId:
+                  type: string
+                deploymentId:
+                  type: string
+                operation:
+                  type: string
+                  enum:
+                    [
+                      status,
+                      preflight,
+                      start,
+                      stop,
+                      restart,
+                      update,
+                      backup,
+                      rollback
+                    ]
+                parameters:
+                  type: object
+                backupId:
+                  type: string
+                rollbackRef:
+                  type: string
+      responses:
+        "201":
+          description: Operation request created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      operationRequest:
+                        $ref: "#/components/schemas/OmesOperationRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: No active destructive-operation approval workflow is published (APPROVAL_WORKFLOW_NOT_CONFIGURED), or the Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Too many operation submissions (RATE_LIMITED).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/operations/{id}:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Get an operation request's detail
+      description: Gated by omes_control.deployments.read.
+      operationId: omesGetOperation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Operation request detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      operationRequest:
+                        $ref: "#/components/schemas/OmesOperationRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/omes/jobs:
+    get:
+      tags:
+        - OMES Control Center
+      summary: List worker jobs
+      description: Gated by omes_control.jobs.read. target/payload/result are redacted defense-in-depth. Keyset-paginated.
+      operationId: omesListJobs
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [queued, leased, running, completed, failed, cancelled]
+        - name: serverId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Jobs page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      jobs:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OmesJob"
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/jobs/{id}:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Get a job's detail
+      description: Gated by omes_control.jobs.read.
+      operationId: omesGetJob
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Job detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      job:
+                        $ref: "#/components/schemas/OmesJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/omes/jobs/{id}/cancel:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Cancel a queued job
+      description: Gated by omes_control.jobs.cancel. Only a queued job may be cancelled — a leased/running job is refused with 409 JOB_NOT_CANCELLABLE. Requires Idempotency-Key, audited.
+      operationId: omesCancelJob
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Job cancelled, or replay of a prior identical request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      job:
+                        $ref: "#/components/schemas/OmesJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Job is not queued (JOB_NOT_CANCELLABLE), or the Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/jobs/{id}/approve:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Approve a failed job for retry
+      description: Gated by omes_control.jobs.approve. Only a failed job may be requeued — refused with 409 JOB_NOT_RETRYABLE otherwise. Not a second, independent approval authority — the underlying operation request already passed the safe-operation or workflow-approval gate before this job existed. Requires Idempotency-Key, audited.
+      operationId: omesApproveJob
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Job requeued for retry, or replay of a prior identical request.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      job:
+                        $ref: "#/components/schemas/OmesJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Job is not failed (JOB_NOT_RETRYABLE), or the Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/health:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Latest health snapshot per server, or history for one server
+      description: Gated by omes_control.servers.read. Default (no serverId) returns the latest snapshot per server. With serverId, returns keyset-paginated history for that server.
+      operationId: omesGetHealth
+      parameters:
+        - name: serverId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Health snapshots.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/backups:
+    get:
+      tags:
+        - OMES Control Center
+      summary: List backup snapshots
+      description: Gated by omes_control.backups.read. Keyset-paginated.
+      operationId: omesListBackups
+      parameters:
+        - name: serverId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [completed, in_progress, verified, failed]
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Backups page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      backups:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OmesBackup"
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/backups/{id}:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Get a backup snapshot's detail
+      description: Gated by omes_control.backups.read.
+      operationId: omesGetBackup
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Backup detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      backup:
+                        $ref: "#/components/schemas/OmesBackup"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/omes/backups/{id}/restore:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Request a restore from a backup snapshot
+      description: >-
+        Gated by omes_control.backups.restore. Always-destructive: routes through the canonical
+        workflow-approval engine like rollback/stop, refused with 409 APPROVAL_WORKFLOW_NOT_CONFIGURED
+        if the tenant has not published an active workflow. Deliberately NOT part of the safe-operation
+        enum on POST /api/v1/omes/operations — restore is excluded from the OMES contract's own
+        Control-Center-facing operation enum. Rate-limited per actor, requires Idempotency-Key, audited critical.
+      operationId: omesRestoreBackup
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "201":
+          description: Restore requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      operationRequest:
+                        $ref: "#/components/schemas/OmesOperationRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: No active destructive-operation approval workflow is published (APPROVAL_WORKFLOW_NOT_CONFIGURED), or the Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Too many restore requests (RATE_LIMITED).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/audit:
+    get:
+      tags:
+        - OMES Control Center
+      summary: List OMES host execution/reconciliation audit projections
+      description: Gated by omes_control.audit.read. Keyset-paginated. Distinct from AWCMS's own awcms_audit_events (this API's own authorization/mutation decision log).
+      operationId: omesListAudit
+      parameters:
+        - name: serverId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: eventType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit projections page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      projections:
+                        type: array
+                        items:
+                          type: object
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/worker/enroll:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Worker enrollment challenge redemption (ahliweb/omes#199)
+      description: >-
+        `security: []` — deliberately session-UNauthenticated, like
+        POST /api/v1/analytics/collect. The caller is an OMES host pull worker,
+        not an AWCMS session; identity is established by redeeming a single-use
+        enrollment challenge and proving possession of the presented Ed25519
+        public key's matching private key (X-Omes-Enrollment-Signature, a
+        signature over the raw challenge value). Every response, including a
+        rejection, conforms to the pinned worker-enrollment.response contract
+        vendored under src/modules/omes-control/contracts/v1/ — this endpoint
+        never leaks whether a tenant/server/worker exists via its shape or
+        status code (always 200, `status` distinguishes enrolled/rejected/
+        token_expired).
+      operationId: omesWorkerEnroll
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: Enrollment outcome (enrolled, rejected, or token_expired — see description).
+          content:
+            application/json:
+              schema: {}
+        "413":
+          description: Request body exceeded the bounded size ceiling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate-limited per (tenant, server).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/worker/poll:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Poll for a pending allowlisted job (ahliweb/omes#199)
+      description: >-
+        `security: []`. Authenticated by Ed25519 signature over a canonical
+        envelope (X-Omes-Worker-Signature) binding tenant/server/worker/path/
+        timestamp/nonce/body-hash, verified against the enrolled worker's
+        stored public key. Nonce/timestamp replay protection is bounded and
+        persisted (awcms_omes_worker_nonces). Any identity/replay/scope
+        failure answers the pinned worker-poll.response contract's own
+        `re-enroll_required` status rather than an HTTP error — never
+        distinguishing the reason. A returned `job` conforms exactly to the
+        pinned operation-request contract.
+      operationId: omesWorkerPoll
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: idle, job_available (with job), or re-enroll_required.
+          content:
+            application/json:
+              schema: {}
+        "413":
+          description: Request body exceeded the bounded size ceiling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate-limited per (tenant, worker).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/worker/result:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Ingest a worker-reported job execution result (ahliweb/omes#199)
+      description: >-
+        `security: []`. Same envelope authentication as poll, with
+        X-Omes-Nonce/X-Omes-Timestamp headers (worker-result.request has no
+        nonce/timestamp body fields, and no job_id field at all — issue
+        ahliweb/omes#221). Idempotent by (tenant, server, idempotency_key).
+        The response's job_id is the server's own resolved
+        awcms_omes_jobs.id on recorded/duplicate_ignored, or the fixed
+        literal "unknown" on rejected (never a resolved id, to avoid an
+        existence oracle); see application/worker-result-ingestion.ts. A 2xx
+        response is an acknowledgement of receipt only: every recorded row
+        is stamped `source: "worker_reported"` / `reconciled: false` and is
+        never presented elsewhere as independently confirmed success.
+      operationId: omesWorkerResult
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: recorded, duplicate_ignored, or rejected.
+          content:
+            application/json:
+              schema: {}
+        "429":
+          description: Rate-limited per (tenant, worker).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/worker/heartbeat:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Ingest worker/host heartbeat telemetry (ahliweb/omes#199)
+      description: >-
+        `security: []`. Same envelope authentication as result. Updates
+        last_heartbeat_at and redacted evidence (omes_version/
+        contract_version/capability digest/platform/uptime, attributed to
+        omes-host). Staleness is derived on READ from heartbeat age
+        (domain/staleness.ts) — missing evidence never implies healthy. Never
+        resurrects a decommissioned server's status.
+      operationId: omesWorkerHeartbeat
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: acknowledged or re-enroll_required.
+          content:
+            application/json:
+              schema: {}
+        "413":
+          description: Request body exceeded the bounded size ceiling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate-limited per (tenant, worker).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/worker/ai-privacy-posture:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Ingest an AI privacy posture projection (ahliweb/omes#232)
+      description: >-
+        `security: []`. Same Ed25519 worker-envelope authentication as
+        poll/result/heartbeat. The request body wraps a `posture` object that
+        MUST independently validate against the vendored
+        ai-privacy-posture-view schema (OMES issue #217, ADR-0029) — bounded
+        metadata only, no prompt/transcript/credential field can pass
+        validation. Upserts one current row per (tenant, server, deployment)
+        target.
+      operationId: omesWorkerIngestAiPrivacyPosture
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: acknowledged or rejected.
+          content:
+            application/json:
+              schema: {}
+        "413":
+          description: Request body exceeded the bounded size ceiling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate-limited per (tenant, worker).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/worker/hermes-orchestration-tree:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Ingest a Hermes orchestration tree snapshot (ahliweb/omes#246)
+      description: >-
+        `security: []`. Same Ed25519 worker-envelope authentication as
+        poll/result/heartbeat. The request body wraps a `tree` object that
+        MUST independently validate against the vendored
+        hermes-orchestration-tree schema (OMES issue #183, ADR-0028) —
+        bounded metadata only, no prompt/transcript/tool-argument field can
+        pass validation. Upserts one current row per (tenant, server,
+        session) target; ADR-0017: read-only Hermes observability, no
+        control action.
+      operationId: omesWorkerIngestHermesOrchestrationTree
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: acknowledged or rejected.
+          content:
+            application/json:
+              schema: {}
+        "413":
+          description: Request body exceeded the bounded size ceiling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate-limited per (tenant, worker).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/worker/hermes-orchestration-event:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Ingest a Hermes orchestration lifecycle event (ahliweb/omes#246)
+      description: >-
+        `security: []`. Same Ed25519 worker-envelope authentication as
+        poll/result/heartbeat. The request body wraps an `event` object that
+        MUST independently validate against the vendored
+        hermes-orchestration-event schema (OMES issue #183, ADR-0028).
+        Appended to the tenant's activity log, deduplicated by a natural
+        idempotency key so a redelivered event is a no-op.
+      operationId: omesWorkerIngestHermesOrchestrationEvent
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {}
+      responses:
+        "200":
+          description: acknowledged or rejected.
+          content:
+            application/json:
+              schema: {}
+        "413":
+          description: Request body exceeded the bounded size ceiling.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate-limited per (tenant, worker).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/hermes-orchestration/tree:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read live Hermes orchestration tree snapshots (ahliweb/omes#246)
+      description: >-
+        Gated by omes_control.hermes_orchestration.read. Freshness and node
+        state rollups are recomputed at read time (never trusted off the
+        stored snapshot) — a snapshot older than its liveness window is
+        never reported as live.
+      operationId: omesReadHermesOrchestrationTree
+      responses:
+        "200":
+          description: The tenant's current orchestration tree snapshots.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      trees:
+                        type: array
+                        items:
+                          type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/hermes-orchestration/events:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read the Hermes orchestration activity stream (ahliweb/omes#246)
+      description: >-
+        Gated by omes_control.hermes_orchestration.read. Optional
+        `session_id` query parameter narrows to one session's activity.
+      operationId: omesReadHermesOrchestrationEvents
+      parameters:
+        - name: session_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The tenant's recent orchestration activity-stream events.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      events:
+                        type: array
+                        items:
+                          type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/ai-privacy/posture:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read AI privacy posture and egress-approval history (ahliweb/omes#232)
+      description: >-
+        Gated by omes_control.ai_privacy.read. Freshness/effective status are
+        recomputed at read time (never trusted off the stored evidence) —
+        stale or unrecognized evidence is never reported as healthy.
+      operationId: omesReadAiPrivacyPosture
+      responses:
+        "200":
+          description: Posture fleet view plus egress-approval request history.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      posture:
+                        type: array
+                        items:
+                          type: object
+                      fleetHealthy:
+                        type: boolean
+                      approvals:
+                        type: array
+                        items:
+                          type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/ai-privacy/egress-approvals:
+    post:
+      tags:
+        - OMES Control Center
+      summary: Submit an AI egress owner-approval decision (ahliweb/omes#232)
+      description: >-
+        Gated by omes_control.ai_privacy.approve. A RESTRICTED classification
+        resolving to a cloud_sanitized destination is structurally refused —
+        unconditionally, independent of the submitted reason_code — before
+        the canonical workflow-approval engine is ever touched, and is also
+        blocked by a database CHECK constraint. Refused with 409
+        APPROVAL_WORKFLOW_NOT_CONFIGURED if the tenant has not published an
+        active approval workflow. Requires Idempotency-Key, audited critical.
+      operationId: omesSubmitAiEgressApproval
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - serverId
+                - policyVersion
+                - classification
+                - destination
+                - reasonCode
+                - approve
+              properties:
+                serverId:
+                  type: string
+                deploymentId:
+                  type: string
+                policyVersion:
+                  type: string
+                classification:
+                  type: string
+                  enum: [CONFIDENTIAL, RESTRICTED]
+                destination:
+                  type: string
+                  enum: [private_endpoint, cloud_sanitized]
+                reasonCode:
+                  type: string
+                  enum:
+                    - AI_EGRESS_APPROVAL_REQUIRED_CONFIDENTIAL_PRIVATE_ENDPOINT
+                    - AI_EGRESS_APPROVAL_REQUIRED_CONFIDENTIAL_CLOUD_SANITIZED
+                    - AI_EGRESS_APPROVAL_REQUIRED_RESTRICTED_PRIVATE_ENDPOINT
+                justification:
+                  type: string
+                  maxLength: 500
+                approve:
+                  type: boolean
+      responses:
+        "201":
+          description: Approval decision recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      approval:
+                        type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: No active AI-egress approval workflow is published (APPROVAL_WORKFLOW_NOT_CONFIGURED), or the Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: Structurally refused (AI_EGRESS_APPROVAL_DENIED) — e.g. RESTRICTED classification resolving to cloud_sanitized, or a not-approvable reason_code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Too many approval requests (RATE_LIMITED).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/omes/repository-progress:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read the GitHub repository-progress projection (ahliweb/omes#249)
+      description: >-
+        Gated by omes_control.hermes_orchestration.read (reused — see
+        sql/167). Milestone/issue progress for the tenant's configured
+        repository, polled from the GitHub REST API on a schedule (ADR-0030,
+        `ahliweb/omes` repository). Freshness is recomputed at read time; a
+        stale or failing poll is reported explicitly, never silently as
+        current.
+      operationId: omesReadRepositoryProgress
+      responses:
+        "200":
+          description: The tenant's repository-progress projection (or an "unconfigured" state).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      progress:
+                        type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/omes/repository-progress/config:
+    get:
+      tags:
+        - OMES Control Center
+      summary: Read the tenant's repository-progress configuration (ahliweb/omes#249)
+      description: Gated by omes_control.hermes_orchestration.read.
+      operationId: omesReadRepositoryProgressConfig
+      responses:
+        "200":
+          description: The tenant's configuration, or null if unconfigured.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      config:
+                        type: object
+                        nullable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - OMES Control Center
+      summary: Set the tenant's observed GitHub repository (ahliweb/omes#249)
+      description: >-
+        Gated by omes_control.repository_progress.configure (a NEW
+        permission — see sql/167). owner/name are re-validated server-side
+        against the GitHub identifier charset regardless of client input.
+        Reconfiguring to a different repository clears any existing
+        projection for the old one. Requires Idempotency-Key, audited.
+      operationId: omesSetRepositoryProgressConfig
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - owner
+                - name
+              properties:
+                owner:
+                  type: string
+                  pattern: "^[A-Za-z0-9._-]{1,100}$"
+                name:
+                  type: string
+                  pattern: "^[A-Za-z0-9._-]{1,100}$"
+                useToken:
+                  type: boolean
+                  description: >-
+                    When true, the poller resolves the ONE supported v1
+                    secret_ref shape ({"store":"env","key":
+                    "OMES_REPOSITORY_PROGRESS_GITHUB_TOKEN"}) — never a raw
+                    token in this request or any response.
+      responses:
+        "200":
+          description: Configuration saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      config:
+                        type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      tags:
+        - OMES Control Center
+      summary: Clear the tenant's repository-progress configuration (ahliweb/omes#249)
+      description: >-
+        Gated by omes_control.repository_progress.configure. Also clears any
+        existing projection row. Requires Idempotency-Key, audited.
+      operationId: omesClearRepositoryProgressConfig
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Configuration cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      cleared:
+                        type: boolean
+                        enum: [true]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The Idempotency-Key was reused with a different request (IDEMPOTENCY_CONFLICT).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  schemas:
+    OmesServer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverId:
+          type: string
+        hostname:
+          type: string
+        ip:
+          type: string
+          nullable: true
+        osName:
+          type: string
+          nullable: true
+        osVersion:
+          type: string
+          nullable: true
+        arch:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [offline, online, degraded, maintenance, decommissioned]
+        tags: {}
+        lastHeartbeatAt:
+          type: string
+          nullable: true
+        stale:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    OmesServerListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          properties:
+            servers:
+              type: array
+              items:
+                $ref: "#/components/schemas/OmesServer"
+            nextCursor:
+              type: string
+              nullable: true
+    OmesDeployment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        deploymentId:
+          type: string
+        serverId:
+          type: string
+        desiredState: {}
+        observedState: {}
+        reconciliationStatus:
+          type: string
+          enum: [pending, in_progress, converged, drifted, failed]
+        errorEvidence: {}
+        lastReconciledAt:
+          type: string
+          nullable: true
+        stale:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    OmesOperationRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+        serverId:
+          type: string
+        operation:
+          type: string
+        parameters: {}
+        status:
+          type: string
+          enum: [requested, approved, rejected, dispatched, completed, failed]
+        requestedBy:
+          type: string
+          nullable: true
+        approvedBy:
+          type: string
+          nullable: true
+        workflowInstanceId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    OmesJob:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        jobId:
+          type: string
+        operationRequestId:
+          type: string
+          nullable: true
+        serverId:
+          type: string
+        operation:
+          type: string
+        state:
+          type: string
+          enum: [queued, leased, running, completed, failed, cancelled]
+        target: {}
+        payload: {}
+        result: {}
+        leasedBy:
+          type: string
+          nullable: true
+        leasedUntil:
+          type: string
+          nullable: true
+        retryCount:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    OmesBackup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        backupId:
+          type: string
+        serverId:
+          type: string
+        status:
+          type: string
+          enum: [completed, in_progress, verified, failed]
+        manifest: {}
+        sizeBytes:
+          type: integer
+          nullable: true
+        checksumSha256:
+          type: string
+          nullable: true
+        capturedAt:
+          type: string
+        fresh:
+          type: boolean

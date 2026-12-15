@@ -1,0 +1,100 @@
+# Kendali akses
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Langkah 6: lapisan penegakan izin slice S1, akses mitra slice E1, dan tanda tangan slice E2.`
+
+Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
+
+## 1. Empat pertanyaan, empat lapisan
+
+```mermaid
+flowchart TD
+    A[Permintaan] --> B{1 Punya izin?<br/>RBAC}
+    B -->|tidak| X[403]
+    B -->|ya| C{2 Dalam cakupan?<br/>unit, langkah, milik}
+    C -->|tidak| Y[404]
+    C -->|ya| D{3 Boleh untuk catatan ini?<br/>pemisahan tugas, status}
+    D -->|tidak| Z[403 atau 409 dengan alasan]
+    D -->|ya| E[4 Database<br/>RLS, trigger, batasan]
+```
+
+Diagram menunjukkan bahwa setiap permintaan harus lolos izin, cakupan, dan aturan catatan sebelum database memeriksanya sekali lagi.
+
+Layar hanya mencerminkan jawaban lapisan ini. Menyembunyikan tombol bukan pengamanan.
+
+## 2. Peran dan jabatan dibedakan
+
+- **Peran** memberi akses ke layar dan operasi. Peran `pejabat` membuka antrean.
+- **Jabatan** memberi wewenang memutuskan. Sumbernya register pejabat dengan tanggal berlaku.
+
+Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antrean kosong dan tidak dapat memutuskan apa pun.
+
+## 3. Pemisahan tugas
+
+SOD-01 sampai SOD-09 ada di katalog. SOD-01 sampai SOD-04 ditegakkan trigger database karena pelanggarannya menyangkut uang dan keabsahan surat. SOD-08 juga, karena satu akun dengan peran ganda membuka data internal ke luar. Sisanya ditegakkan batasan `CHECK` antara penyusun dan penerbit.
+
+Bila tidak ada pejabat yang memenuhi syarat, pengajuan ditolak dengan `NO_ELIGIBLE_APPROVER` dan menyebut langkahnya. Admin lalu menetapkan Plh. Sistem tidak pernah melewati langkah karena kekurangan orang.
+
+## 4. Verifikasi ulang
+
+Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kata sandi atau kode autentikator sekali lagi. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya MFA saat masuk untuk peran `pejabat` (OD-11).
+
+## 5. Auditor
+
+Auditor membaca semua unit tanpa hak tulis. Penetapannya wajib bertanggal akhir, dan setiap pembukaan dokumen serta biaya olehnya diaudit seperti pengguna lain.
+
+## 6. Pengelola teknis
+
+Administrator platform mengelola tenant dan akun. Peran itu tidak mendapat izin `ssk.*`, sehingga tidak dapat membaca ST lewat aplikasi. Akses langsung ke database tetap mungkin bagi pengelola server; pengendaliannya prosedur, bukan kode.
+
+## 7. Hierarki internal
+
+Cakupan `unit` mencakup unit itu dan turunannya **di dalam lembaga yang sama**. Kepala puskesmas melihat agenda pustu dan poskesdes di bawahnya, tetapi tidak agenda puskesmas lain. ST lebih sempit: pejabat membacanya saat langkahnya tiba, dan sesudahnya.
+
+Dinas tidak otomatis membaca agenda atau ST semua UPTD. Yang membaca lintas lembaga hanya auditor. Bila dinas menghendaki pengawasan rutin, dasbor S4 adalah tempatnya.
+
+## 8. Mitra wilayah
+
+```mermaid
+flowchart LR
+    AG[Agenda internal] -->|pejabat unit menulis ringkasan| SH[Jadwal yang dibagikan]
+    SH --> K1[Pusat, provinsi<br/>rekap]
+    SH --> K2[Kabupaten, kecamatan, desa<br/>jadwal dan rekap]
+    SH --> K3[RW<br/>jadwal semua RT-nya]
+    SH --> K4[RT<br/>jadwal RT-nya]
+    ST[ST, biaya, nama pegawai,<br/>persetujuan, surat] -.-x SH
+```
+
+Diagram menunjukkan bahwa mitra hanya mencapai ringkasan yang sengaja dibagikan; tidak ada jalur dari ST ke luar.
+
+| Jenjang | Jadwal | Rekap | Menandai diterima |
+| --- | --- | --- | --- |
+| Pusat, provinsi | tidak | ya | tidak |
+| Kabupaten | ya, semua yang dibagikan | ya | tidak |
+| Kecamatan, desa atau kelurahan | ya, wilayahnya | ya | ya |
+| RW | ya, RW itu dan semua RT-nya | tidak | ya |
+| RT | ya, RT itu saja | tidak | ya |
+
+Aturannya di ALG-008. Pembatasnya:
+
+1. **Bukan akses publik.** Setiap pembaca memiliki akun bernama, dasar penunjukan, dan tanggal akhir. Tidak ada tautan yang dapat dibuka tanpa masuk.
+2. **Pintu sendiri.** Mitra memakai rute `/api/v1/ssk/external` dan kerangka layar sendiri, tanpa menu admin.
+3. **Tertutup sejak awal.** Agenda tidak terlihat sampai dibagikan. Lupa membagikan berarti mitra tidak tahu, bukan data bocor.
+4. **Tanpa tulis selain tanda terima.** Mitra tidak dapat mengubah jadwal, dan tidak ada kolom komentar yang dapat memuat nama warga.
+
+Masuk memakai undangan platform, yang saat ini mensyaratkan alamat e-mail. Banyak ketua RT mungkin tidak memakainya; cara lain diputuskan di OD-13. Sampai saat itu, desa dapat meneruskan jadwal seperti biasa.
+
+## 9. Tanda tangan elektronik
+
+Menandatangani memerlukan empat hal sekaligus: peran `pejabat`, jabatan penanda tangan yang berlaku hari ini, sertifikat BSrE yang aktif, dan OTP miliknya. Tidak ada peran yang dapat menandatangani atas nama orang lain, termasuk administrator platform.
+
+Satu operasi terbuka tanpa akun, yaitu halaman keaslian. Pemeriksa spesifikasi menolak operasi terbuka lain, operasi terbuka yang menulis, dan bentuk jawaban yang tidak ditinjau.
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal.

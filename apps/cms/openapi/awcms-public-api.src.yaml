@@ -1,0 +1,271 @@
+# Root OpenAPI source fragment (Issue #182, epic #177).
+#
+# Contains everything shared across every module: openapi/info/servers/tags/
+# security, and components.securitySchemes/parameters/responses/schemas (only
+# the schemas genuinely shared by 2+ modules, plus schemas not referenced by
+# any path). This file is NOT the published contract by itself and is NOT
+# independently valid OpenAPI (it has no `paths`). It is merged with every
+# openapi/modules/*.openapi.yaml fragment by `bun run openapi:bundle`
+# (scripts/openapi-bundle.ts) into the single published artifact,
+# openapi/awcms-public-api.openapi.yaml -- edit sources here and in
+# openapi/modules/*.openapi.yaml, never the generated bundle directly.
+openapi: 3.1.0
+info:
+  title: AWCMS Public API
+  version: 0.1.0
+  description: |-
+    REST contract for the AWCMS foundation modules (tenant-admin, profile-identity,
+    identity-access, logging). Every endpoint that accepts a body enforces an
+    application-level size cap (default 128 KiB) independent of any reverse-proxy
+    limit; a body over the limit is rejected with `413 Payload Too Large` /
+    `PAYLOAD_TOO_LARGE`, using the same envelope as every other error response.
+servers:
+  - url: http://localhost:4321
+    description: Local development
+tags:
+  - name: Foundation
+    description: Foundation and platform endpoints.
+  - name: Tenant Admin
+    description: Tenant, office, tenant settings, and the one-time setup wizard.
+  - name: Tenant Domains
+    description: Tenant domain/subdomain mapping for host-based public routing (tenant_domain module, ported from awcms-micro) — tenant-scoped, RLS-protected CRUD over hostname mappings plus verification (dns_txt/dns_cname/file/manual) and primary-host selection. A hostname only serves a tenant once it is verified and active; the optional DNS provider adapter is env-gated and never stores a provider credential in the database. verify and set-primary change which host answers for a tenant, so both are ABAC-gated, idempotency-keyed, and audited.
+  - name: Identity & Access
+    description: Login identity, session authentication, and tenant user membership.
+  - name: Profile Identity
+    description: Canonical person/organization profile lifecycle, identifiers, and entity links.
+  - name: Logging & Audit
+    description: Cross-module audit trail (awcms_audit_events) and its read API.
+  - name: Module Management
+    description: Database-backed module registry, tenant module lifecycle, settings, permission sync, jobs, and health.
+  - name: Sync Storage
+    description: "Offline-first sync node registration, HMAC-signed push/pull, conflict tracking, and the object sync upload queue. Server-to-node replication is DECLARED EMPTY, not missing (ADR-0077): POST /api/v1/sync/pull reads awcms_domain_events — this repo's one transactional outbox — filtered by an explicit allow-list of replicable event types that currently contains none, so it answers 200 with an empty list. A node polling it is up to date with everything the server has chosen to replicate, which today is nothing. Two things block the first entry, both stated in src/modules/sync-storage/domain/sync-replication.ts: a per-event-type payload projection (a node is HMAC-authenticated, not a session), and commit-visibility safety (event_sequence is assigned at INSERT and visible at COMMIT, so a plain cursor can skip a late-committing event). The push direction (node to server) is fully implemented and unaffected. The operation's own description is unchanged because the pre-migration contract snapshot is frozen, so this notice lives here."
+  - name: Workflow Approval
+    description: Managed, versioned graph-based approval workflows — definition lifecycle, approval inbox/decisions, delegation, escalation, and administrative recovery.
+  - name: Email
+    description: Provider-neutral transactional email — template management, bulk announcement/notification enqueue, delivery-queue diagnostics/cancel, and suppression list.
+  - name: Management Reporting
+    description: Generic management reporting views (tenant activity, access/audit summary, sync health, module usage, email queue health) built as live read-aggregations over the foundation modules' tables.
+  - name: Reporting Projections
+    description: Module-contributed read-model projection extension to Management Reporting — list registered projection descriptors with live snapshot/freshness status, trigger/resume/cancel an idempotent full rebuild, trigger an on-demand reconciliation against a source control total, and manage/trigger/download scheduled exports (manifest/checksum/expiry, secure tenant-scoped download). A projection is a DERIVED read model, never an authorization source of truth — every operation independently re-checks RBAC/ABAC.
+  - name: Domain Event Runtime
+    description: Transactional, versioned domain-event outbox and dispatcher admin API — read-only inspection of outbox events and per-consumer deliveries (redacted payload projections only), permission-gated/reason-required/idempotent/audited replay of a dead-lettered delivery, and per-tenant pause/resume of a registered consumer.
+  - name: Theming
+    description: Tenant-selectable presentation (ADR-0034 Fase 3 — the first website module in the base). Select a trusted, reviewed, build-time theme and configure it by DATA only (design tokens, slot variants, media asset ids, section order, nav placement) — no uploaded code, no arbitrary templates. Every token value is validated by rejection against strict CSS grammars; published versions are immutable; publish/rollback/retire are ABAC-gated, idempotency-keyed, and audited.
+  - name: News Media
+    description: Direct-to-R2 presigned upload flow for news images (media_library module, ADR-0036 ownership inversion — the registry moved out of the retired news_portal module and the tag/path names were deliberately kept) — create an upload session (server-generated object key + short-lived presigned PUT URL), finalize (real R2 GET + magic-byte MIME sniffing + server-side SHA-256 checksum, never a bare HEAD), and cancel a still-pending_upload session. R2 credentials are never exposed to the browser; only a scoped, expiring presigned URL is returned.
+  - name: Blog Content
+    description: "Tenant-scoped blog/content administration (blog_content module, ported from awcms-mini) — posts and pages with their full lifecycle (draft → review → scheduled/published → archived, soft delete/restore/purge), hierarchical categories/tags, append-only revision history (restore APPENDS a revision, never overwrites), PostgreSQL full-text search, presentation/monetization extensions (templates, hierarchical menus, position-based widgets, advertisements), per-tenant blog settings, internal tag-link policy, and the editorial content-quality checklist. The public, anonymous reader surface (`/blog/{tenantCode}/...` index/detail/archive/search/feed/sitemap, ADR-0009) is served by Astro text/html/xml routes and is deliberately NOT part of this REST contract. Publish/unpublish/purge and settings writes are ABAC-gated, idempotency-keyed, and audited."
+  - name: News Portal Homepage Sections
+    description: Editorial homepage section composer (blog_content module — absorbed from the retired news_portal module by ADR-0044, which moved ownership without renaming the paths or this tag) — tenant-scoped, RLS-protected CRUD for configurable homepage sections (headline, latest_posts, featured_posts, editor_picks, category_grid, gallery_block). config shape is validated per sectionType server-side; every referenced post/category/media object must already exist for the same tenant (and gallery_block media must be a verified R2 media object). sectionType is immutable after creation; reordering is just a patchable sortOrder field.
+  - name: News Portal Ad Placements
+    description: R2-only advertisement placement presets for the news portal (blog_content module — absorbed from the retired news_portal module by ADR-0044, which moved ownership without renaming the paths or this tag) — tenant-scoped, RLS-protected CRUD for ads assigned to a fixed set of placement keys. mediaObjectId must reference a verified R2 media object belonging to the same tenant — never a local path or arbitrary external image URL. linkUrl is optional and may be external, but is validated server-side as an absolute http(s) URL only.
+  - name: Visitor Analytics
+    description: "Privacy-first human visitor statistics for admin and public routes (visitor_analytics module, ported from awcms-micro) — the anonymous public visit-ingest beacon plus the authenticated, ABAC-guarded read API (summary/realtime/sessions/events/pages/devices/locations/security), tenant analytics settings, and the high-risk retention purge. Collection is OFF until an operator opts in, and raw IP/user-agent/geolocation are each independently disabled unless explicitly enabled: visitor identifiers are stored as salted HMAC-SHA256 hashes, never raw. The retention purge is idempotency-keyed, critically audited, and refused while a data_lifecycle legal hold is active."
+  - name: Indonesia Regions
+    description: "Versioned master data for Indonesia's administrative hierarchy — province / regency-city / district / village (idn_admin_regions module, ADR-0046) — for address forms, coverage mapping, and regional reporting. Read-only lookup with tier/parent/name filters and keyset pagination, plus the imported dataset versions and their upstream provenance. The rows are GLOBAL reference data (identical for every tenant, no tenant_id, no RLS), but every endpoint still requires a session, a tenant context, and a permission grant: what is global is the row, not the authorization. Importing is deliberately NOT in this contract — it is a worker job reading a repo-vendored dump; what IS here are the two audited, idempotency-keyed lifecycle actions (activate, rollback) that decide which imported version the platform serves. The data is a third-party community packaging of the Kepmendagri decree, NOT an official Kementerian Dalam Negeri API or export, and that caveat is returned in the dataset response body rather than left to documentation."
+  - name: Data Lifecycle
+    description: "Module-contributed high-volume table registry and safe lifecycle engine (data_lifecycle module, ADR-0037, ported from awcms-micro) — read the code-declared retention/partition/archive/purge descriptors and past run history, plan a dry run, and manage legal holds. Real archive/purge execution is deliberately NOT exposed over HTTP; it runs only as a bounded worker job. A legal hold overrides ordinary retention and is non-bypassable: it is enforced through a port that logging and visitor_analytics consume at their own purge composition roots, and placing/releasing one is a maker-checker SoD-guarded, audited action. The registry endpoint returns code-declared metadata only, never row contents."
+  - name: SEO & Distribution
+    description: Tenant SEO defaults for the central metadata renderer + public discovery/syndication surfaces (seo_distribution module, ADR-0038 discovery scope) — read/update site identity, default social/Organization images, Twitter handle, the tenant-wide noindex switch, and feed/sitemap config. The public robots.txt/sitemap/feed routes themselves are unauthenticated Astro XML/text routes (not part of this OpenAPI contract), host-resolved and cache-validated. config.update is high-risk (rewrites the public metadata/indexability surface), idempotency-keyed, and audited.
+  - name: Form Drafts
+    description: Generic, domain-agnostic server-side draft store for multi-step forms (form_drafts module) — tenant-scoped, RLS-protected create/read/update/submit/delete of an opaque JSONB payload plus the wizard coordinates needed to resume it. The payload is size-bounded and rejected outright (never silently redacted) when any key at any nesting depth resembles a secret — password/token/secret/credential/apiKey/privateKey — so a caller can never mistake a stripped field for a saved one. What a payload MEANS is owned by the module that created it (moduleKey/wizardKey), never by this one. submit is high-risk (it hands the payload to a domain action), idempotency-keyed, and audited; create deliberately is not, since a retry costs one deletable scratch row.
+  - name: Site Search
+    description: "Tenant-scoped, cross-content PostgreSQL full-text search over PUBLISHED public website content (site_search module, ADR-0040) — the public, anonymous, host-resolved query/suggest endpoints plus the admin index status/reconcile/rebuild, tenant search configuration, and failed-item diagnostics API. The index is a projection of public content only and is NEVER an authorization source: publication state is enforced at the source-to-index boundary, so a draft/private/deleted/scheduled resource is never even read into it. The query is tokenized into Unicode letters/digits (the last word of 3 or more characters also matches as a prefix) and bound as one parameter into to_tsquery (no SQL or tsquery-operator injection) and snippets are HTML-escaped before the <mark> highlights are inserted (no XSS). index.rebuild is high-risk (delete + re-extract every document); index.reconcile is an idempotent, fully regenerable sync — both are idempotency-keyed and audited, as is settings.update, which changes what the public surface returns."
+  - name: Newsletter
+    description: "Per-tenant newsletter subscriber list (newsletter module, Issue #598, ADR-0103, PRD §22/§30). The email module could already SEND mail; there was no list a reader could JOIN. All three operations are anonymous — a reader has no account, and PRD §30 forbids making them get one to stop receiving mail — with the tenant resolved from the request HOST rather than a header, so a caller cannot choose whose list they are writing to. Every one answers the SAME neutral body for every outcome, because a distinguishing response turns a public endpoint into a way to ask whether a named person subscribes to a particular newsroom. Double opt-in: consent is recorded when the confirmation link is FOLLOWED, never at submission. Both tokens are stored hashed because both are bearer credentials, and the unsubscribe token is stable for the row's lifetime because it appears in the footer of every message the subscriber receives."
+  - name: Tax
+    description: "Generic, jurisdiction-neutral tax calculation (tax module, Issue #889, ADR-0127). Versioned rule profiles with half-open effective windows (published windows never overlap per profile — enforced in the database), categories, a jurisdiction/scope reference, inclusive and exclusive pricing, multiple stacked or compound components, an explicit rounding mode/scale/level, and exempt vs zero-rated kept distinct. ONE pure calculator on exact bigint-rational arithmetic (no floating point; every amount, quantity and rate is a decimal STRING) behind a stateless quote and an idempotent finalise. SERVER-AUTHORITATIVE: no request accepts a tax amount, and a payload that names one is refused with 400 TAX_AMOUNT_NOT_ACCEPTED rather than ignored. A finalised document's tax is an APPEND-ONLY snapshot carrying a copy of the rule version it was computed under, so updating a rule never changes a historical document, and a refund or return is computed from the original snapshot alone, never from today's rule. Publishing a rule version and reversing a snapshot are high-risk, idempotency-keyed and audited; both, and finalising, emit domain events through the outbox. Ships no country profile: that needs a verified regulatory mapping first."
+  - name: Site Profile
+    description: "Per-tenant SITE CHROME (site_profile module, Issue #596, ADR-0102) — the masthead tagline, footer copyright line, logo and favicon, editorial address, contact email/phone/WhatsApp, and social profile links that every public page renders. Before it, a footer, masthead, contact page and Organization JSON-LD node all had to hard-code the publisher's identity in frontend source, which made a second tenant impossible without a fork. The boundary against seo_distribution is deliberate: awcms_seo_tenant_settings keeps what CRAWLERS see (og:site_name, the JSON-LD Organization node, the default og:image) because each is an SEO output consumed by a meta-tag renderer, while this module owns what PEOPLE read. Nothing is duplicated across the two, so no value can drift, and consumers are never asked to know the split — GET /api/v1/site-profile/composed merges both halves for build clients. Social link URLs are REFUSED rather than sanitized unless absolute http(s), because they are rendered as <a href> on every public page. read and update are separately grantable: changing what every page's contact block says is a different power from reading it. Nothing here is anonymous — 'public read' means the public site's BUILDER can read it, not that anyone can."
+  - name: Comments
+    description: "Tenant-scoped, moderation-first commenting over PUBLISHED, PUBLIC commentable resources (comments module, ADR-0041) — the public, anonymous, host-resolved submit/list/reply/edit/report/delete-request surface plus the ABAC-guarded admin moderation queue, per-decision transitions, bulk moderation, and tenant comment configuration. A comment is only ever accepted against, or shown on, a resource that satisfies its owning module's declarative publicationFilter, so a draft/private/deleted/scheduled resource never receives or exposes comments, and the comment surface is NEVER an authorization source for the underlying resource. Bodies are stored as raw plain text and HTML-escaped on render (no stored HTML, therefore no stored XSS), permitting only http(s) autolinks with rel=nofollow ugc noopener noreferrer. The public list returns approved rows only and never moderation metadata. Public submit responses are deliberately uniform: an anti-abuse block, an unresolved resource, and an accepted-but-pending comment all return the same neutral body, so the endpoint cannot be used as an oracle for blocked terms or for unpublished content. moderation.approve/restore/delete and settings.update are high-risk, idempotency-keyed, and audited with a reason code."
+  - name: Push Delivery
+    description: "Transactional outbox for device push notifications (push_delivery module, ADR-0074) — the caller's own device registration/revocation plus the operator's queue diagnostics, message cancel, and end-to-end delivery probe. It is a SECOND outbox on purpose: domain-event-runtime calls its consumers INSIDE the claim transaction by design, and ADR-0006 forbids the external HTTP call a push provider needs from inside a transaction. Two transports, neither of which costs a client byte or a CSP origin: Web Push (RFC 8030/8291/8292, VAPID) to browsers — chosen over the FCM Web SDK, which is 2.1x the per-file asset budget and demands three third-party origins the CSP does not have — and FCM HTTP v1 server-to-Google for native clients. Managing one's own device is self-service (the subject is the caller and no recipient is accepted); everything that touches another person's rows or makes the deployment emit traffic goes through the ABAC chokepoint. Endpoints are credential-grade and are stored hashed/masked, projected raw by exactly one function immediately before a provider call."
+  - name: Commerce
+    description: "Catalog slice of the re-platformed storefront (commerce module, Issue #4, epic #1) — tenant-scoped product categories (hierarchical, self-referencing parent) and products (physical/digital/service/subscription), ported from the legacy MySQL commerce_bj_mart schema's core catalog columns. price is numeric(14,2) and crosses the wire as a string, never a JSON number, so money arithmetic never drifts through binary floating point. A product's lifecycle status (draft/active/inactive/archived) travels through the same PATCH as every other field and is checked against a legal-transition table before any write. Categories have no status and no re-parenting via update — a hierarchy position is set once, at creation. This slice ships no restore endpoint: a soft-deleted row is retained (for the FK integrity of anything still referencing it) but not exposed for recovery here."
+  - name: Commerce Accounts
+    description: "Issue #86 (ADR-0016, epic #32 wave 0) — CONTRACT ONLY, no route file yet (handlers land in C2–C4, issues #87–#93). Customer accounts are OTP-verified, password-free `commerce` rows (D1), authenticated by a 6-digit e-mail OTP (D2) and a `customerBearer` opaque session token (D3) — a security surface deliberately separate from the staff `bearerAuth`/session schemes, so a customer credential can never reach a staff-only endpoint and vice versa. Registration binds to an existing guest checkout customer by phone when the e-mail also matches (D4). Covers OTP request/verify, the account profile, saved addresses, wishlist, the account's own order history and reviews, and the account's own affiliate enrolment/commissions."
+  - name: Commerce Affiliates
+    description: "Issue #86 (ADR-0016, epic #32 wave 0) — CONTRACT ONLY, no route file yet (handler lands in C4). The staff side of the affiliate program designed fresh by D5 (no legacy column carried over): review/approve/pay/void a referred order's commission, and edit an affiliate's status or commission rate. Gated on `commerce.affiliates.{read,update}` and `commerce.affiliate_commissions.{read,update}`."
+  - name: Commerce Customer Push
+    description: "Issue #430 (ADR-0048). Customer Web Push device enrolment for storefront shoppers: the shopper's own browser push subscription (register, list, revoke one or all), the consent per purpose, and an aggregate-only staff diagnostics read. Bearer only (`customerBearer`, a `cs_` session token; never a cookie or a staff credential), behind the per-tenant `customerPush` feature (default OFF = a neutral 404). The endpoint is personal data and a bearer-grade capability: stored only as an AES-256-GCM envelope under the auth-secret key ring with a customer-specific AAD purpose, returned only masked, destroyed on revoke/logout/block. A host outside the browser push-service allowlist is refused; a shared storefront/CMS origin is unsupported in v1. Notifications carry generic text and a fixed storefront path only; `sent` means the push service accepted the request, never delivered or read. Staff diagnostics are gated on `commerce.customer_push.read`."
+  - name: Commerce WhatsApp
+    description: 'Issue #108 (contract #106/ADR-0017 D5). Read-only owner diagnostics over the WhatsApp outbox (`awcms_commerce_whatsapp_messages`) — a message''s masked phone, template key, delivery status and attempt count, never the raw phone/rendered body/OTP code. Gated on `commerce.whatsapp.read`. WhatsApp itself is the third `CustomerOtpChannel` (Fonnte/Meta Cloud API adapters, `log` for dev/CI) and a second login identifier: `POST .../account/otp/request` accepts `via: "whatsapp"` (login only, phone required) and `.../otp/verify` accepts `phone` as an alternative to `email`.'
+  - name: OMES Control Center
+    description: "Owner/operator API for OMES projections and safe operations (omes_control module, ADR-0122, Issue ahliweb/omes#198) — tenant-scoped fleet overview, server registration/decommission, enrollment-challenge issuance/revocation, desired-vs-observed deployment views, allowlisted safe-operation submission (with destructive operations routed through the canonical workflow-approval engine), worker job listing/cancel/retry-approval, health/backup/audit projections. AWCMS only ever records intent against OMES-owned capability evidence stored server-side — it never executes arbitrary shell/SSH, reads host files directly, or reads Hermes private state. Host/deployment execution is exclusively OMES's own pull worker (ahliweb/omes#199, out of scope here)."
+  - name: Inventory
+    description: "A generic, auditable multi-location STOCK LEDGER (inventory module, Issue #887, ADR-0126) that any domain module — commerce, POS, storefront — adopts as its inventory authority instead of keeping its own stock counter. Stock locations; IMMUTABLE finalised movements (opening, receive, sale, sale_return, supplier_return, transfer_out/transfer_in, adjustment) that are append-only by trigger and by privileges and corrected only by compensating movements; a per-(location,item) balance that is a read model always equal to the sum of its movements, with a reconciliation that proves it and a rebuild that repairs a drifted row FROM the ledger; a negative-stock policy per tenant and location; low-stock thresholds with a projection on the reporting engine. Item references are an OPAQUE (itemType, itemRef) supplied by the consumer — never a foreign key to any catalogue. Every posting carries an idempotent source identity (type, id, line) and an Idempotency-Key; replaying either returns the ORIGINAL movement. A transfer is always a balanced out/in pair posted in one transaction. A client can NEVER assert a balance: no operation accepts one, and a body that names onHand/balanceAfter is a 400. adjust, transfer and rebuild are high-risk, separately grantable, and audited."
+  - name: Procurement
+    description: "Suppliers, receiving, supplier returns, stock requisitions and location transfers (procurement module, Issue #888, ADR-0128) on top of the inventory ledger. A supplier is a business role that may reference the canonical profile_identity party, with vendor code, status, categories/tags and SENSITIVE tax/business identifiers and payment/contact references that are masked in every response and revealed only by one audited, separately permissioned operation. A document (receive, supplier_return, requisition, transfer) has line snapshots of SKU, name, unit and exact-decimal cost and a lifecycle draft -> submitted -> finalised | cancelled, finalised -> reversed enforced by a database trigger; finalised documents are immutable and nothing is deleted. Finalise posts inventory movements THROUGH THE LEDGER'S PORT (never a balance), all lines or none and idempotently; reversal posts compensating movements; a requisition or transfer is a paired ledger transfer. Optional threshold approval through workflow_approval (fail closed). finalise, reverse, cancel and reveal are high-risk, separately grantable, and audited."
+  - name: HR Workforce
+    description: "The employment context (hr_workforce module, Issues #945 and #946, ADR-0132, phase 1 of the hr_* family). An employment REFERENCES a profile_identity party and never copies its name, contact or national id; no photo, biometric or device field exists (owner decision O6). Terms (office, manager, job title, type, status) are effective-dated and append-only, the manager chain is acyclic and bounded, terminated is terminal, and the database enforces one active employment per profile and per login. An employee reads their own employment through an ownership grant on the persisted login link; the link itself (assign), delete, restore and settings configure are high-risk, idempotency-keyed and audited. Shift templates are patterns (local start, elapsed duration, optional break, IANA zone); a shift assignment is one UTC half-open interval per employment, drafted, published (high-risk) and cancelled, with no overlap among non-cancelled rows per employment enforced by the database and no free-text or reason field (time off carries a coarse category only). An employee reads their own published schedule through an ownership grant. Attendance, commission and payroll are later phases."
+  - name: Booking
+    description: "Availability and schedules of the generic booking module (booking module, Issues #937 and #938, ADR-0131, ADR-0135): schedules written in local wall-clock time in an IANA zone, closures and override-hours exceptions, and a read-only availability search for slot resources (UTC half-open intervals, RFC 5545 gap and fold rules, setup and cleanup buffers, lead time and horizon) and stay resources (local date intervals, nights by date arithmetic, same-day turnover allowed, blocked nights as a hard exclusion, closures as a soft one). Availability persists and claims nothing and may be stale when read; the allocator's database exclusion constraints, not this surface, prevent a double booking. Rate limited per principal. No price, payment or customer name exists in the module."
+  - name: WhatsApp Delivery
+    description: "Operator surface of the generic WhatsApp delivery capability (whatsapp_delivery module, ADR-0133, Issue #963): the tenant's queue diagnostics, cancelling a waiting message, the registered templates, the suppression list and the per-recipient marketing consent store. There is NO enqueue or send endpoint: queueing is a capability-port call (WhatsappDeliveryPort) made in the consuming module's own transaction, and the provider is called only by the dispatcher job, outside any transaction (ADR-0006). A channel queue table, the repo's third after email and push — what ADR-0133 refuses is a second WhatsApp queue, one per consuming domain. Recipients are masked in every response and message bodies and variables are never returned. Consent is independent of segment membership: a marketing message needs an explicit recorded opt-in, checked at enqueue and again at dispatch. Credentials are per deployment from the environment, never per tenant. Ships inert behind WHATSAPP_ENABLED."
+  - name: HR Commission
+    description: "Versioned commission rules (hr_commission module, Issue #950, ADR-0132, phase 2 of the hr_* family). A rule is jurisdiction-neutral, tenant-authored configuration: a percent of a base amount or a fixed amount per unit, in one currency, rounded under one explicit mode and scale, with an optional floor and ceiling; it references no person or employment. A rule changes only by a new version; a draft is editable, a published version is immutable (also by database trigger) and may only become retired, and no two published windows of one rule overlap. Rates and amounts are decimal strings. publish and retire are high-risk, separately grantable, idempotency-keyed and audited; a back-dated publish needs a reason. Issue #951 adds the accrual LEDGER: one commission per (source, employment), exactly once (a redelivery returns the original), its amount computed from the published rule in force on the event's own date and never asserted by a client, an advancing status (pending, approved, payable, paid, or voided) with an append-only transition log, a beneficiary who cannot approve their own accrual, and high-risk idempotency-keyed approve, release, void and pay audited without any amount. Employee commission only. Reversal and payroll are later phases."
+  - name: Telegram Delivery
+    description: "Operator and self-service surface of the optional Telegram delivery adapter (telegram_delivery module, ADR-0140, Issue #965), which carries OPERATIONAL AND STAFF ALERTS ONLY to staff who bound their own private chat. There is NO enqueue or send endpoint: queueing is a capability-port call (TelegramDeliveryPort) made in the consuming module's own transaction, and the provider is called only by the dispatcher job, outside any transaction (ADR-0006). A chat is bound by an audited, revocable handshake: a staff member requests a one-time code for themselves, opens it in a PRIVATE Telegram chat (the unauthenticated bot webhook, secret-verified before any work), and must then confirm the displayed Telegram name from their own authenticated session. The Telegram chat id is stored only as ciphertext plus a keyed hash and is never returned by any endpoint: chats are masked in every response and message bodies and variables are never returned. One queue per deployment, never a fallback for another channel (ADR-0139). Credentials are per deployment from the environment, never per tenant. Ships inert behind TELEGRAM_ENABLED and a per-tenant switch."
+  - name: Channel Accounts
+    description: "Account and credential CONTROL PLANE of the omnichannel foundation (channel_accounts module, Issue #1140, ADR-0148 capability C1): a tenant's connected external accounts (WhatsApp WABA phone numbers and StarSender devices, Pages, profiles, channels, bots, Mailketing ESP logins), the provider connections (OAuth 2.0 grants with single-use state and PKCE, API tokens, bot tokens, device keys) behind them, FAIL-CLOSED per-account capability evaluated against the provider matrix v1, write-only envelope-encrypted credentials, health and per-account assignments. There is NO send or publish endpoint and NO provider call: dispatch belongs to later issues. No operation ever returns a credential, an OAuth token, an authorisation code, a PKCE verifier, an OAuth state or the reference to any of them. A live external account belongs to ONE tenant. Ships inert behind CHANNEL_ACCOUNTS_ENABLED."
+  - name: Website Engagement
+    description: "Tenant-scoped website lead/contact capture and inbound website interaction events (website_engagement module, Issue #1153, ADR-0155). INTAKE ONLY: one PUBLIC, unauthenticated-by-design submission endpoint authenticated by an opaque per-source token (keyed hash at rest, shown once, rotatable, revocable; the tenant is opened FROM it and a tenant id anywhere else is never believed) and by the verified Origin host against the domains registered for that source, with per-address and per-source rate limits, an optional Turnstile challenge, a closed versioned field set, idempotency on (source, eventId) and explicit consent provenance; plus default-deny administrator operations for sources, masked submissions, an audited reveal and the controller's withdrawal. It creates, matches and merges no person; a CRM adapter consumes the outbox events in the AsyncAPI contract."
+  - name: Omnichannel Inbox
+    description: "Tenant-scoped staff work queue over verified inbound envelopes (omnichannel_inbox module, Issue #1164, ADR-0160, Accepted). A projection of the Telegram and website inbound events into body-free conversation rows (opaque references, states, the channel account's business scope), plus authored staff work state: status, assignment with history, tags and first/next-response SLA in business minutes on a working calendar. Visibility follows the channel_accounts confinement rule: only a caller who is not scope-confined and holds the route's permission on a tenant-wide grant sees everything; anyone else sees only the business scopes they cover and never a tenant-wide conversation. The inbox SENDS NOTHING to a customer and has no send facade: a reply goes through the arrival channel's own route. Ships inert behind OMNICHANNEL_INBOX_ENABLED."
+  - name: Social Publishing
+    description: "Account-scoped social publishing (social_publishing module, Issue #1145, ADR-0157, ADR-0148 capability C3) behind the existing SocialPublishingPort that blog_content calls when an article is published. One PUBLICATION (an immutable content snapshot: text, link and a media object verified for type, size and rights) fans out to ONE JOB PER TARGET channel account, idempotent per article, trigger and account; a job names the account and holds no token and no secret reference, because the dispatcher resolves the credential for that account at dispatch time. Approval (required by default; a creator cannot approve their own publication), a schedule, per-account retry and cancel. Provider adapters are plug-ins whose capability map is a CEILING and never a grant: content a provider cannot carry is REFUSED, never downgraded, and an account still needs a granted publish capability with evidence, re-checked at enqueue and at dispatch. A job that was published is terminal, so a partial failure never replays a sibling and never alters the source article. No operation accepts or returns a token, a secret reference, a provider-side id or an account label. One connector ships, Facebook Pages (Issue #1146, Graph API v27.0), behind its own switch SOCIAL_PUBLISHING_FACEBOOK_ENABLED (default off); the other providers are separate issues, and until a connector is on, enabling the module publishes nothing. Ships inert behind SOCIAL_PUBLISHING_ENABLED and a per-tenant switch."
+  - name: CRM Leads
+    description: "The reusable lead/prospect pipeline (crm_leads module, Issue #1166, ADR-0153): a PRE-CUSTOMER context that never owns the customer, the identity or the consent. Tenant-defined pipelines with a VERSIONED, immutable stage catalog (closed stage categories, edges with closed declarative guards), idempotent intake on the source key, an immutable first source touch, masked contact points (ciphertext plus per-tenant keyed hash), append-only transition history decided under a row lock with optimistic concurrency, identity candidates by exact hash inside one tenant, human-verified undoable merges, conversions recorded from the customer authority (an opaque external reference) or a flagged manual path and reversed by event, soft delete and anonymising erasure that keeps funnel counts. Ships inert behind CRM_LEADS_ENABLED, Module Management and a per-tenant switch."
+  - name: Telegram Engagement
+    description: "Customer Telegram conversations through a tenant's own bots (telegram_engagement module, Issue #1156, ADR-0152), a context SEPARATE from the staff-only Telegram Delivery operations (unchanged; nothing shared). Many bots per tenant, each an existing channel account whose token is a write-only channel secret; one verified webhook per bot (an opaque per-bot callback token proven against a stored hash and a constant-time X-Telegram-Bot-Api-Secret-Token check before the body is read, one generic 401 for every failure, idempotent on (bot, update_id)); contacts exist only after the person sent /start, keyed per bot by a keyed hash with the chat id encrypted and never returned; /start grants support only, marketing and transactional need the explicit opt-in button with a notice version, /stop, a block and a provider 403 withdraw at once; replies and opted-in notices are queued and sent by a pinned-Bun dispatcher with per-bot pacing, 429 retry_after, a breaker and a daily ceiling. No operation accepts or returns a Telegram id, a chat id, a username, a token, a secret or a callback URL. Ships inert behind TELEGRAM_ENGAGEMENT_ENABLED."
+  - name: CRM Follow-up
+    description: "Rule-versioned follow-up tasks for STAFF keyed by crm_leads events (crm_follow_up module, Issue #1165, ADR-0159): tenant rules with IMMUTABLE revisions (a closed trigger, offsets in working minutes over the revision's own calendar, an assignee mode, staff notices, a per-lead cap; no expression language), a read-only simulation of a draft revision, the task queue (worklist, overdue, per lead) with optimistic-concurrency completion and cancellation, and stop signals that cancel a lead's open tasks and pending notices and win every race. Nothing is ever sent to the lead; staff notices go through the existing e-mail workflow_notification port after a dispatch-time re-check. Ships inert behind CRM_FOLLOW_UP_ENABLED, Module Management and a per-tenant switch."
+security:
+  - bearerAuth: []
+    tenantHeader: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque session token issued by POST /auth/login.
+    tenantHeader:
+      type: apiKey
+      in: header
+      name: X-AWCMS-Tenant-ID
+      description: Active tenant context for tenant-scoped API.
+    syncHmac:
+      type: apiKey
+      in: header
+      name: X-AWCMS-Signature
+      description: HMAC-SHA256 signature over "<timestamp>.<body>" for machine-to-machine sync endpoints (with X-AWCMS-Node-ID and X-AWCMS-Timestamp).
+    customerBearer:
+      type: http
+      scheme: bearer
+      description: "Issue #86 (ADR-0016, epic #32 wave 0) — CONTRACT ONLY, no route file yet. Opaque customer-session token (`cs_` + 32 random bytes base64url) minted by `POST /api/v1/commerce/storefront/account/otp/verify`; only its `sha256:` digest is ever stored (D3). Deliberately a SEPARATE scheme from `bearerAuth`: this token authenticates a `commerce` customer, never a staff principal, and is refused outright wherever `bearerAuth` is required (and vice versa)."
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: "Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129)."
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: "^[!-~]{1,255}$"
+    IdempotencyKeyOptional:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: "Deduplicates a retried HTTP request on an operation that applies the key only in some cases (the operation's description says which; where the key is not applied the header is ignored). Same bound as `IdempotencyKey`: 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs. When the operation needs the key and it is absent the refusal is `400 IDEMPOTENCY_REQUIRED` (ADR-0129 §2)."
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: "^[!-~]{1,255}$"
+    SyncNodeId:
+      name: X-AWCMS-Node-ID
+      in: header
+      required: true
+      description: Node code identifying the calling sync node (auto-registers on first contact).
+      schema:
+        type: string
+    SyncTimestamp:
+      name: X-AWCMS-Timestamp
+      in: header
+      required: true
+      description: ISO-8601 timestamp of the request, validated against the allowed skew (anti-replay).
+      schema:
+        type: string
+    SyncSignature:
+      name: X-AWCMS-Signature
+      in: header
+      required: true
+      description: HMAC-SHA256 signature over "<timestamp>.<body>".
+      schema:
+        type: string
+  headers:
+    RetryAfter:
+      description: "Whole seconds until the request is worth retrying (RFC 9110 delay-seconds). Sent on rate-limit refusals. An account-lockout `429` on the same operation does not always carry it, so a client falls back to its own backoff when it is absent."
+      schema:
+        type: integer
+        minimum: 0
+  responses:
+    BadRequest:
+      description: Validation error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Unauthorized:
+      description: Missing or invalid session.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Forbidden:
+      description: Access denied by RBAC/ABAC.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    RateLimited:
+      description: RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    RateLimitedNoRetryAfter:
+      description: RATE_LIMITED. The caller exceeded this operation's budget. This operation's handler does not send `Retry-After`; use your own backoff.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    ApiError:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          enum:
+            - false
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details: {}
+        meta:
+          $ref: "#/components/schemas/ApiMeta"
+    ApiMeta:
+      type: object
+      properties:
+        correlationId:
+          type: string
+        requestId:
+          type: string

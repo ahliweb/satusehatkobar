@@ -1,0 +1,154 @@
+# Templat issue: fitur atau tugas atomik (ukuran S atau M).
+name: Fitur atau tugas
+description: Satu unit kerja atomik berukuran S atau M, bisa dikerjakan tanpa membaca epik penuh.
+title: "[Fase/SEQ] jenis: ringkasan"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Satu issue, satu tujuan, satu PR. Pekerjaan berukuran L dipecah lebih dulu lewat form **Epik**.
+        **Repo ini publik.** Jangan menulis rahasia, token, data pribadi, atau nama repo privat di issue ini.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Satu sampai tiga kalimat, mengapa issue ini ada. Sebut dokumen atau keputusan asalnya.
+    validations:
+      required: true
+  - type: input
+    id: goal
+    attributes:
+      label: Goal
+      description: Satu kalimat hasil akhir.
+    validations:
+      required: true
+  - type: input
+    id: induk
+    attributes:
+      label: ID induk
+      description: "ID kebutuhan induk di traceability (`REQ-nnn`, `UI-nnn`, `THR-nnn`, `TBL-nnn`, `PERM-nnn`, `API-nnn`), dipisah koma. Tanpa induk, tulis `N/A (jalur ringkas)` atau `N/A (bukan produk: alasan)`."
+      placeholder: REQ-042, API-017
+    validations:
+      required: true
+  - type: textarea
+    id: scope-in
+    attributes:
+      label: Scope - In
+      description: Yang dikerjakan di issue ini.
+      placeholder: "- ..."
+    validations:
+      required: true
+  - type: textarea
+    id: scope-out
+    attributes:
+      label: Scope - Out
+      description: Yang sengaja tidak dikerjakan. Temuan di luar scope menjadi issue lain.
+      placeholder: "- ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Langkah berurutan.
+      placeholder: |
+        1. ...
+        2. ...
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Dapat diverifikasi dan tidak ambigu. Tiap butir ditulis sebagai skenario Given/When/Then. Selesai berarti semuanya tercentang.
+      value: |
+        - [ ] Given ... When ... Then ...
+        - [ ] Given ... When ... Then ...
+    validations:
+      required: true
+  - type: textarea
+    id: nfr
+    attributes:
+      label: Persyaratan non-fungsional (NFR)
+      description: "Empat dimensi wajib diisi. Tiap dimensi berisi kriteria terukur, atau `tidak relevan: alasan`. Jalur ringkas boleh menulis `N/A (jalur ringkas)`."
+      value: |
+        - Keamanan:
+        - Privasi:
+        - Performa:
+        - Aksesibilitas:
+    validations:
+      required: true
+  - type: textarea
+    id: risiko_rollback
+    attributes:
+      label: Risiko dan rencana rollback
+      description: Dampak bila gagal, cara mendeteksi, dan cara mundur. Bila tidak menyentuh produksi, tulis `Tidak menyentuh produksi` dan alasannya.
+      placeholder: |
+        Dampak:
+        Deteksi:
+        Cara mundur:
+    validations:
+      required: true
+  - type: textarea
+    id: rencana_uji
+    attributes:
+      label: Rencana uji
+      description: Uji apa yang membuktikan setiap acceptance criteria (jenis uji, berkas atau perintah). Bila tanpa uji otomatis, tulis alasannya dan bukti pengganti.
+      placeholder: |
+        - Given ... : uji unit/kontrak/integrasi/E2E, perintah ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Definition of Done
+      description: "Inti DOD-U. Set lengkap per jenis pekerjaan (kode, dokumen, ops, riset) ada di standar issue §7."
+      options:
+        - label: Semua acceptance criteria terpenuhi
+          required: true
+        - label: Uji dan check wajib repo berstatus SUCCESS
+          required: true
+        - label: Dokumentasi yang terdampak diperbarui di PR yang sama
+          required: true
+        - label: PR memuat `Closes #<nomor issue ini>`
+          required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependensi
+      description: Issue atau PR yang harus selesai lebih dulu (`#nomor`), atau tulis "tidak ada".
+      value: Tidak ada
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Path berkas, dokumen, keputusan (ADR/DL), dan ID kebutuhan induk bila ada.
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: Ukuran L tidak diterima. Pecah menjadi sub-issue S atau M.
+      options:
+        - S
+        - M
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioritas yang diusulkan
+      description: Triase menetapkan label akhir.
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Pemeriksaan keamanan isi
+      options:
+        - label: Issue ini tidak memuat rahasia, data pribadi, atau nama repo privat
+          required: true
+        - label: Dampak keamanan, privasi, dan aksesibilitas sudah dinilai (hasilnya ada di isian NFR)
+          required: true

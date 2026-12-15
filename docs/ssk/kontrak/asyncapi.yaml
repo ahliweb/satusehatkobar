@@ -1,0 +1,268 @@
+# Kontrak peristiwa Satu Sehat Kobar, slice S1 dan E2 (langkah 8). Sumber; disunting tangan.
+asyncapi: 3.0.0
+info:
+  title: Satu Sehat Kobar Domain Events (slice S1 dan E2)
+  version: 0.1.0-draft.1
+  description: "DRAF langkah 8. Amplop, outbox, urutan, dan pengulangan mengikuti modul domain_event_runtime awcms.\nPayload hanya berisi ID dan kode: tidak ada nama, NIP, alasan, atau biaya. Alasan berada di buku keputusan."
+defaultContentType: application/json
+channels:
+  awcms.ssk.duty-order.step-opened:
+    address: awcms.ssk.duty-order.step-opened
+    messages:
+      DutyOrderStepOpened:
+        $ref: "#/components/messages/DutyOrderStepOpened"
+    description: Sebuah langkah persetujuan menjadi aktif.
+    x-producer:
+      - sskDutyOrderSubmit
+      - sskApprovalDecide
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pemegang jabatan langkah itu"
+  awcms.ssk.duty-order.returned:
+    address: awcms.ssk.duty-order.returned
+    messages:
+      DutyOrderReturned:
+        $ref: "#/components/messages/DutyOrderReturned"
+    description: ST dikembalikan untuk diperbaiki.
+    x-producer:
+      - sskApprovalDecide
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat"
+  awcms.ssk.duty-order.rejected:
+    address: awcms.ssk.duty-order.rejected
+    messages:
+      DutyOrderRejected:
+        $ref: "#/components/messages/DutyOrderRejected"
+    description: ST ditolak; status akhir.
+    x-producer:
+      - sskApprovalDecide
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat"
+  awcms.ssk.duty-order.approved:
+    address: awcms.ssk.duty-order.approved
+    messages:
+      DutyOrderApproved:
+        $ref: "#/components/messages/DutyOrderApproved"
+    description: ST disetujui pejabat akhir.
+    x-producer:
+      - sskApprovalDecide
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: operator surat lembaga"
+  awcms.ssk.document.issued:
+    address: awcms.ssk.document.issued
+    messages:
+      DocumentIssued:
+        $ref: "#/components/messages/DocumentIssued"
+    description: Dokumen terbit dan bernomor.
+    x-producer:
+      - sskDocumentIssue
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana"
+  awcms.ssk.document.electronically-signed:
+    address: awcms.ssk.document.electronically-signed
+    messages:
+      DocumentElectronicallySigned:
+        $ref: "#/components/messages/DocumentElectronicallySigned"
+    description: TTE dokumen sudah diverifikasi.
+    x-producer:
+      - sskSignatureCreate
+    x-consumer: "ssk.archive_registrar: membuat satu baris antrean arsip SRIKANDI per dokumen"
+  awcms.ssk.document.revoked:
+    address: awcms.ssk.document.revoked
+    messages:
+      DocumentRevoked:
+        $ref: "#/components/messages/DocumentRevoked"
+    description: Dokumen dicabut; nomornya batal.
+    x-producer:
+      - sskDocumentRevoke
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana"
+operations:
+  publishDutyOrderStepOpened:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.step-opened"
+  publishDutyOrderReturned:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.returned"
+  publishDutyOrderRejected:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.rejected"
+  publishDutyOrderApproved:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.duty-order.approved"
+  publishDocumentIssued:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.issued"
+  publishDocumentElectronicallySigned:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.electronically-signed"
+  publishDocumentRevoked:
+    action: send
+    channel:
+      $ref: "#/channels/awcms.ssk.document.revoked"
+components:
+  messages:
+    DutyOrderStepOpened:
+      name: DutyOrderStepOpened
+      payload:
+        $ref: "#/components/schemas/DutyOrderStepOpened"
+      x-schema-version: 1
+    DutyOrderReturned:
+      name: DutyOrderReturned
+      payload:
+        $ref: "#/components/schemas/DutyOrderReturned"
+      x-schema-version: 1
+    DutyOrderRejected:
+      name: DutyOrderRejected
+      payload:
+        $ref: "#/components/schemas/DutyOrderRejected"
+      x-schema-version: 1
+    DutyOrderApproved:
+      name: DutyOrderApproved
+      payload:
+        $ref: "#/components/schemas/DutyOrderApproved"
+      x-schema-version: 1
+    DocumentIssued:
+      name: DocumentIssued
+      payload:
+        $ref: "#/components/schemas/DocumentIssued"
+      x-schema-version: 1
+    DocumentElectronicallySigned:
+      name: DocumentElectronicallySigned
+      payload:
+        $ref: "#/components/schemas/DocumentElectronicallySigned"
+      x-schema-version: 1
+    DocumentRevoked:
+      name: DocumentRevoked
+      payload:
+        $ref: "#/components/schemas/DocumentRevoked"
+      x-schema-version: 1
+  schemas:
+    DutyOrderStepOpened:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+        - stepNo
+        - roleKey
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          &round
+          type: integer
+          minimum: 1
+        stepNo:
+          &stepNo
+          type: integer
+          minimum: 1
+        roleKey:
+          type: string
+    DutyOrderReturned:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+        - stepNo
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+        stepNo:
+          *stepNo
+    DutyOrderRejected:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+        - stepNo
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+        stepNo:
+          *stepNo
+    DutyOrderApproved:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - unitId
+        - round
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        round:
+          *round
+    DocumentIssued:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+        - documentType
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        documentType:
+          &documentType
+          type: string
+          enum:
+            - st
+            - spd
+    DocumentElectronicallySigned:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+        - documentType
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        documentType:
+          *documentType
+    DocumentRevoked:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderId
+        - documentId
+      properties:
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid

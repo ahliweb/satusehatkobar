@@ -1,0 +1,242 @@
+# Algoritma domain
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki, wilayah, bentuk cetak, TTE, dan SRIKANDI.`
+
+Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
+
+### ALG-001 Status agenda
+
+| Dari | Peristiwa | Syarat | Ke |
+| --- | --- | --- | --- |
+| - | buat | pembuat anggota unit | draft |
+| draft | ajukan | isian wajib lengkap | proposed |
+| proposed | konfirmasi | pejabat unit yang berlaku (pejabat langkah pertama ALG-003 untuk unit itu), bukan pembuat | confirmed |
+| proposed | kembalikan | pejabat unit, alasan diisi | draft |
+| draft, proposed, confirmed | batalkan | tidak ada ST aktif, alasan diisi | cancelled |
+| confirmed | selesai | waktu selesai sudah lewat | completed |
+
+**Invarian:** agenda `cancelled` dan `completed` tidak berubah lagi. ST hanya dapat dibuat dari `confirmed`. ST aktif berarti status selain `rejected`, `cancelled`, dan `revoked`.
+
+### ALG-002 Status Surat Tugas
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> in_review: ajukan
+    in_review --> returned: kembalikan
+    returned --> in_review: ajukan ulang, putaran + 1
+    in_review --> approved: langkah akhir disetujui
+    in_review --> rejected: tolak
+    draft --> cancelled: batalkan
+    in_review --> cancelled: batalkan
+    returned --> cancelled: batalkan
+    approved --> cancelled: batalkan
+    approved --> issued: terbitkan
+    issued --> signed: pindaian ST lolos pemindaian
+    issued --> revoked: cabut
+    signed --> revoked: cabut
+```
+
+Diagram menunjukkan bahwa ST yang sudah terbit tidak dapat dibatalkan, hanya dicabut oleh pejabat akhir.
+
+**Invarian**
+
+1. Isi hanya dapat diubah pada `draft` dan `returned`.
+2. Setiap pengajuan membuat tepat satu putaran dengan SHA-256 dari JSON kanonis isinya.
+3. ST tidak dapat mencapai `approved` tanpa keputusan setuju pada langkah `is_final` di putaran berjalan.
+4. ST tidak dapat mencapai `issued` tanpa nomor.
+5. Mencabut dokumen ST mencabut semua SPD-nya dalam transaksi yang sama.
+
+**Sidik jari:** kunci JSON diurutkan, angka uang berupa string, tanpa spasi, UTF-8 NFC. Uji memakai vektor tetap supaya dua implementasi tidak menyimpang.
+
+**Transaksi:** baris ST dikunci `FOR UPDATE`, versi dibandingkan, lalu putaran, langkah, peristiwa, dan audit ditulis bersama. Salah satu gagal berarti semua batal.
+
+### ALG-003 Menyusun dan menjalankan langkah
+
+Masukan: kebijakan terbit untuk tingkat organisasi dengan `effective_from` terbesar yang tidak melewati hari ini, unit pembuat, dan ada tidaknya biaya.
+
+1. Salin langkah kebijakan menjadi langkah putaran, sesuai urutan.
+2. Tentukan unit tiap langkah: `own_unit`, `parent_unit`, atau `institution`.
+3. Langkah `has_cost` pada ST tanpa biaya menjadi `skipped` dengan alasan `no_cost`. Langkah `from_subunit` menjadi `skipped` dengan alasan `not_subunit` bila unit pembuat adalah unit puncak lembaganya.
+4. Untuk setiap langkah lain, cari pejabat yang berlaku. Plt dan Plh mendahului definitif. Bila pejabat langkah `unit_head` juga pejabat langkah berikutnya yang akan berjalan, langkah `unit_head` menjadi `skipped` dengan alasan `same_officer`: ia tetap memutuskan, satu kali, di langkah yang lebih tinggi. Aturan ini **tidak** berlaku untuk langkah keuangan.
+5. Keluarkan pembuat dan semua pelaksana. Bila tidak ada yang tersisa, tolak dengan `NO_ELIGIBLE_APPROVER`.
+6. Buka langkah pertama yang tidak dilewati.
+
+Pada setiap keputusan, pemegang jabatan diperiksa **lagi**, karena pejabat dapat berganti di antara pengajuan dan keputusan.
+
+| Kasus | Biaya | Pelaksana | Hasil |
+| --- | --- | --- | --- |
+| Dinas, biasa | ya | staf | kepala bidang, sekretaris, keuangan, kepala dinas |
+| Dinas, tanpa biaya | tidak | staf | kepala bidang, sekretaris, keuangan dilewati, kepala dinas |
+| Kepala bidang bertugas | ya | kepala bidang | langkah 1 butuh Plh; tanpa Plh pengajuan ditolak |
+| Puskesmas | ya | staf | pimpinan subunit dilewati, kepala TU, keuangan, kepala puskesmas |
+| Tata usaha puskesmas | tidak | staf | pimpinan subunit dilewati karena orangnya sama, kepala TU, keuangan dilewati, kepala puskesmas |
+| Pustu atau poskesdes | tidak | staf | penanggung jawab pustu, kepala TU, keuangan dilewati, kepala puskesmas |
+| Seksi rumah sakit | ya | staf | kepala seksi, kepala subbagian TU, direktur |
+| UPTD farmasi atau laboratorium | ya | staf | kepala subbagian TU, kepala UPTD |
+| Kepala UPTD bertugas | ya | kepala puskesmas, direktur, atau kepala UPTD | usulan: kepala dinas, atasan langsungnya (OD-06) |
+
+Susunan langkah di tabel adalah data awal usulan, bukan aturan kode (OD-02). Bentuk lengkapnya ada di [katalog organisasi](katalog/organisasi.md).
+
+Di rumah sakit, kepala subbagian TU sekaligus pejabat keuangan. Ia karena itu hanya muncul **sekali** dan selalu memutuskan. Dua langkah untuk orang yang sama akan selalu tertahan SOD-03.
+
+**Invarian:** paling banyak satu langkah `open` per putaran; satu keputusan per langkah; satu orang paling banyak satu keputusan per putaran. Dua keputusan bersamaan diselesaikan kunci baris langkah: yang kedua mendapat 409.
+
+### ALG-004 Nomor surat
+
+Dalam transaksi penerbitan:
+
+1. Pastikan ST `approved`, templat terbit tersedia, dan untuk ST berbiaya pejabat penerbit SPD terdaftar (ALG-009).
+2. Kunci baris pencacah `(unit, jenis, tahun)`; buat bila belum ada.
+3. Naikkan `last_value`, susun nomor menurut pola, dan catat di buku nomor.
+4. Untuk SPD, ulangi per pelaksana menurut `sort_no`.
+5. Bekukan cuplikan, hitung sidik jari, dan simpan dokumen.
+
+Bila transaksi gagal, pencacah ikut batal sehingga tidak ada nomor yang hilang. Pencabutan mengubah status nomor menjadi `void` dan tidak menurunkan pencacah. Tahun mengikuti tanggal WIB saat terbit.
+
+Perbup 7/2025 Pasal 22 menyerahkan penomoran ke aturan lain, sehingga pola resmi belum diketahui (OD-03). Contoh di dokumen dan prototipe berawalan `CONTOH/` supaya tidak disangka nomor sah.
+
+### ALG-005 Bentrok penugasan
+
+Dua rentang tanggal tertutup bentrok bila `a.mulai <= b.selesai` dan `b.mulai <= a.selesai`, untuk pegawai yang sama dan dua ST yang berbeda. Yang dihitung hanya ST yang sudah pernah diajukan dan belum ditolak, dibatalkan, atau dicabut. Draf yang belum diajukan tidak memblokir siapa pun.
+
+| ST pertama | ST kedua | Akibat |
+| --- | --- | --- |
+| berbiaya | berbiaya | tolak, `MEMBER_CONFLICT` |
+| berbiaya | tidak | peringatan di tinjauan |
+| tidak | berbiaya | peringatan di tinjauan |
+| tidak | tidak | peringatan di tinjauan |
+
+Tanggal yang bersentuhan dihitung bentrok: ST tanggal 12 sampai 14 bentrok dengan ST yang mulai tanggal 14. Kebijakan daerah mungkin membolehkan rangkaian seperti itu (OD-08).
+
+**Konkurensi:** pengajuan mengambil kunci advisori per pegawai secara berurutan menurut ID sebelum memeriksa, sehingga dua ST yang diajukan bersamaan tidak sama-sama lolos.
+
+### ALG-006 Biaya
+
+- `jumlah = round(volume x harga satuan, 2)`, dihitung kolom `GENERATED` di database.
+- Total adalah penjumlahan jumlah baris. Tidak ada pembulatan kedua.
+- Nilai yang tidak sesuai pola `^\d{1,12}\.\d{2}$` ditolak. Angka pecahan biner tidak pernah dipakai.
+- `has_cost` benar bila ada baris dengan jumlah lebih dari nol.
+
+| Volume | Harga satuan | Jumlah |
+| --- | --- | --- |
+| 3.00 | 100000.00 | 300000.00 |
+| 1.00 | 250000.00 | 250000.00 |
+| 0.33 | 100.01 | 33.00 |
+
+Baris ketiga memastikan pembulatan: 33,0033 menjadi 33,00.
+
+### ALG-007 Hierarki unit dan wilayah kerja
+
+1. Jenis induk harus termasuk daftar `parents` untuk jenis unit itu di [katalog organisasi](katalog/organisasi.md). Selain itu `PARENT_NOT_ALLOWED`.
+2. `org_level` dan lembaga puncak diturunkan dari hierarki, bukan diisi pengguna. Lembaga puncak adalah leluhur terdekat dengan `is_institution`, termasuk unit itu sendiri.
+3. Unit yang sudah memiliki ST tidak dapat dipindah ke lembaga lain. Nonaktifkan, lalu daftarkan unit baru.
+4. Satu desa atau kelurahan hanya milik satu puskesmas (`AREA_TAKEN`).
+5. Wilayah pustu dan poskesdes harus bagian dari wilayah puskesmas induknya (`OUTSIDE_PARENT_AREA`). Menghapus desa dari puskesmas ditolak selama pustu di bawahnya masih memakainya.
+
+| Unit | Induk | Hasil |
+| --- | --- | --- |
+| Pustu | puskesmas | diterima, tingkat puskesmas |
+| Pustu | UPTD laboratorium | ditolak |
+| Puskesmas | dinas | diterima |
+| Puskesmas | puskesmas lain | ditolak |
+
+Desa tanpa puskesmas bukan galat, tetapi ditampilkan sebagai daftar yang perlu dilengkapi.
+
+### ALG-008 Siapa melihat jadwal yang dibagikan
+
+Setiap wilayah punya **jalur**: `62.01.01.2005.RW001.RT002` berarti RT 002 di RW 001, satu desa, satu kecamatan, satu kabupaten, satu provinsi. Jalur nasional kosong.
+
+Sebuah jadwal tampil bagi satu akun bila **semua** syarat terpenuhi:
+
+1. Akses mitra berlaku hari ini: sudah mulai, belum berakhir, tidak dicabut.
+2. Jenjangnya berhak atas jadwal. Pusat dan provinsi hanya berhak atas rekap.
+3. Ada target yang jalurnya sama dengan jalur akun, di atasnya, atau di bawahnya. Perbandingan dilakukan per ruas, sehingga `RT01` tidak cocok dengan `RT010`.
+4. Jadwal `published`, atau `withdrawn` dan tanggal kegiatannya belum lewat.
+
+| Dibagikan ke | RT 02 (RW 01) | RT 04 (RW 02) | RW 01 | Desa itu | Desa lain | Kecamatan | Provinsi |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Seluruh desa | ya | ya | ya | ya | tidak | ya | rekap |
+| RT 02 saja | ya | tidak | ya | ya | tidak | ya | rekap |
+| Seluruh kecamatan | ya | ya | ya | ya | ya | ya | rekap |
+
+Aturan tambahan:
+
+- Penerima hanya melihat nama wilayah tujuan yang juga memenuhi syarat 3. Ketua RT 02 tidak diberi tahu bahwa RT 05 ikut menerima.
+- Jadwal di luar hak dijawab 404, sama dengan jadwal yang tidak ada.
+- Rekap menghitung jadwal `published` per unit, dan per wilayah satu tingkat di bawah pembacanya: kecamatan untuk pusat, provinsi, dan kabupaten; desa untuk kecamatan. Judul dan tempat tidak ikut.
+- Puskesmas hanya dapat membagikan ke wilayah kerjanya. Dinas dan UPTD lain dapat membagikan ke seluruh kabupaten.
+- Agenda yang dibatalkan menarik jadwalnya dalam transaksi yang sama.
+
+### ALG-009 Bentuk cetak dan penanda tangan
+
+1. **Kop** berasal dari lembaga puncak unit pembuat, bukan dari bidang atau pustu. Dinas: nama pemerintah kabupaten, lalu nama dinas yang ditebalkan. UPTD: nama pemerintah kabupaten, nama dinas, lalu nama UPTD yang ditebalkan. Perbandingan ukuran hurufnya 3 banding 4.
+2. **ST** ditandatangani pemegang langkah akhir. Sebutannya jabatan dan lembaganya, misalnya "Kepala Dinas Kesehatan Contoh". Pejabat sementara didahului "Plt." atau "Plh." di depan jabatan yang digantikan, **bukan** di depan jabatan aslinya.
+3. **SPD** ditandatangani pemegang jabatan `commitment_officer` di lembaga itu. Bila kosong, seluruh penerbitan ditolak dengan `NO_SPD_ISSUER` sebelum nomor diambil. Sebutannya berasal dari templat.
+4. **Blok tanda tangan** memuat nama, pangkat dan golongan, serta NIP. Pada SPD pangkat tidak dicetak, mengikuti contoh lampirannya.
+5. **Paraf hierarki** berisi jabatan yang menyetujui di bawah penanda tangan, dari yang tertinggi, paling banyak tiga. Langkah yang dilewati tidak dicetak. Letaknya di lembar terakhir ST dan lembar pertama SPD.
+6. **Halaman belakang SPD** mencetak nama tempat berurutan: kedudukan, setiap tujuan, lalu kembali ke kedudukan. Tanggal, nama, dan NIP pejabat setempat dibiarkan kosong karena merekalah yang mengesahkannya.
+7. Rincian biaya **tidak** dicetak pada SPD, karena formulirnya tidak memuatnya.
+
+| Keadaan | Kop | Penanda tangan ST | Penanda tangan SPD |
+| --- | --- | --- | --- |
+| ST bidang, kepala dinas definitif | Dinas | Kepala Dinas Kesehatan Contoh | penerbit SPD dinas |
+| ST bidang, sekretaris menjadi Plh. | Dinas | Plh. Kepala Dinas Kesehatan Contoh | penerbit SPD dinas |
+| ST pustu | Puskesmas | Kepala Puskesmas Contoh 1 | penerbit SPD puskesmas |
+| ST seksi rumah sakit | RSUD | Direktur RSUD Pratama Contoh | penerbit SPD RSUD |
+
+Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan lembar tambahan, yang belum dirancang.
+
+### ALG-010 Jalur naskah dan tanda tangan elektronik
+
+**Jalur.** Saat terbit, jalur yang berlaku bagi lembaga dan jenis naskah dibekukan pada dokumen. Tanpa jalur terbit, yang dipakai `paper`. SPD selalu `paper` (usulan, OD-18).
+
+| Jalur | Nomor diambil saat | Dokumen `signed` setelah |
+| --- | --- | --- |
+| `paper` | terbit | pindaian lolos pemeriksaan |
+| `ssk_sign` | terbit, karena nomor harus ada di berkas | TTE diverifikasi |
+| `srikandi` | nomor SRIKANDI dicatat operator | nomor dicatat, karena naskah sudah ditandatangani di sana |
+
+**Permintaan tanda tangan.**
+
+| Dari | Peristiwa | Syarat | Ke |
+| --- | --- | --- | --- |
+| - | PDF dibuat | dokumen terbit di jalur `ssk_sign` | ready |
+| ready | minta OTP | penanda tangan hari ini; sertifikat ISSUE | otp_sent |
+| otp_sent | kirim kode | sidik jari sama dengan berkas tersimpan | signing |
+| signing | berkas diterima | - | verifying |
+| verifying | utuh, dipercaya, nama cocok | - | signed |
+| verifying | tidak cocok | - | failed |
+| signing | kode ditolak | - | ready |
+| signing | tidak ada jawaban dalam 60 detik | - | unknown |
+| unknown, failed | coba lagi | berkas belum dicabut | ready |
+| ready, otp_sent, unknown, failed | alihkan ke kertas | operator, alasan diisi | cancelled |
+
+**Penanda tangan hari ini** adalah pemegang jabatan akhir pada tanggal tanda tangan, Plt atau Plh mendahului definitif. Bila pejabatnya berganti setelah terbit, berkas dibuat ulang dengan nama baru dan nomor yang sama, karena nama tercetak di berkas.
+
+**Invarian:** paling banyak satu permintaan aktif per dokumen; satu berkas bertanda tangan per dokumen; OTP dan passphrase tidak pernah ditulis ke mana pun; dokumen yang sudah `signed` tidak dapat dialihkan ke kertas.
+
+### ALG-011 Antrean SRIKANDI
+
+1. Baris antrean dibuat pada dua keadaan: ST disetujui di jalur `srikandi` (tujuan `issue`), atau TTE selesai di jalur `ssk_sign` (tujuan `file`).
+2. Adaptor `manual`: operator mencatat nomor dan tanggal. Nomor yang sudah dipakai naskah lain ditolak dengan `NUMBER_TAKEN`.
+3. Pada tujuan `issue`, nomor itu masuk buku nomor dengan penanda asal SRIKANDI. Pencacah ST di SSK tidak bergerak. SPD untuk ST berbiaya terbit di SSK pada saat yang sama, dengan nomor SSK dan tanda tangan basah.
+4. Adaptor `api`: pekerja mengirim satu kali dengan `correlation_key` yang tetap. Bila jawaban hilang, keadaannya `unknown`, dan percobaan berikutnya **mencari** dengan kunci itu sebelum mengirim lagi. Bila antarmukanya tidak menyediakan pencarian, baris `unknown` hanya boleh diselesaikan manusia.
+5. Percobaan diulang paling banyak tujuh kali dengan jeda yang membesar, lalu menjadi `failed` dan masuk Beranda operator.
+
+| Keadaan | Yang dilihat operator |
+| --- | --- |
+| menunggu kurang dari 7 hari | baris di antrean |
+| menunggu lebih dari 7 hari | tugas di Beranda |
+| ST dicabut sebelum terdaftar | baris dibatalkan |
+| ST dicabut setelah terdaftar | tugas untuk mencabutnya juga di SRIKANDI |
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal.

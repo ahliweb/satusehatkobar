@@ -1,0 +1,75 @@
+# Sumber tunggal struktur organisasi dan jenjang wilayah. Disunting tangan.
+# Hanya jenis unit dan jabatan. Nama unit dan pejabat nyata dimasukkan admin, bukan di repo ini.
+# basis: dasar aturan. status: terverifikasi = naskah aturannya sudah dibaca; usulan = menunggu keputusan OD.
+
+org_levels:
+  - { id: dinas, name: Dinas }
+  - { id: puskesmas, name: Puskesmas }
+  - { id: rumah_sakit, name: Rumah sakit }
+  - { id: uptd, name: UPTD lain }
+
+# parents: jenis induk yang sah. is_institution: unit puncak dengan pejabat akhir sendiri.
+# service_area: jenjang wilayah kerja yang wajib diisi; none = tidak berwilayah.
+unit_kinds:
+  - { id: dinas, name: Dinas Kesehatan, org_level: dinas, parents: [], is_institution: true, service_area: none, head: Kepala Dinas, status: terverifikasi, basis: "Perbup Kotawaringin Barat 79/2022 Pasal 5" }
+  - { id: sekretariat, name: Sekretariat, org_level: dinas, parents: [dinas], is_institution: false, service_area: none, head: Sekretaris, status: terverifikasi, basis: "Perbup 79/2022 Pasal 8" }
+  - { id: subbagian, name: Subbagian, org_level: dinas, parents: [sekretariat], is_institution: false, service_area: none, head: Kepala Subbagian, status: terverifikasi, basis: "Perbup 79/2022 Pasal 11 sampai 13: Tata Usaha; Verifikasi dan Akuntansi" }
+  - { id: bidang, name: Bidang, org_level: dinas, parents: [dinas], is_institution: false, service_area: none, head: Kepala Bidang, status: terverifikasi, basis: "Perbup 79/2022 Pasal 14 sampai 21: empat bidang" }
+  - { id: puskesmas, name: UPTD Puskesmas, org_level: puskesmas, parents: [dinas], is_institution: true, service_area: desa, head: Kepala Puskesmas, status: terverifikasi, basis: "Perbup 79/2022 Pasal 22; Permenkes 19/2024 Pasal 49 ayat (2), 51, dan 52" }
+  - { id: tata_usaha_puskesmas, name: Tata usaha puskesmas, org_level: puskesmas, parents: [puskesmas], is_institution: false, service_area: none, head: Kepala Tata Usaha, status: usulan, basis: "Permintaan pemilik; tidak ada dalam susunan Permenkes 19/2024 Pasal 52 (OD-15)" }
+  - { id: klaster, name: Klaster puskesmas, org_level: puskesmas, parents: [puskesmas], is_institution: false, service_area: none, head: Penanggung jawab klaster, status: terverifikasi, basis: "Permenkes 19/2024 Pasal 54: lima klaster" }
+  - { id: pustu, name: Puskesmas Pembantu, org_level: puskesmas, parents: [puskesmas], is_institution: false, service_area: desa, head: Penanggung jawab pustu, status: terverifikasi, basis: "Permenkes 19/2024 Pasal 61" }
+  - { id: poskesdes, name: Pos Kesehatan Desa, org_level: puskesmas, parents: [puskesmas], is_institution: false, service_area: desa, head: Penanggung jawab poskesdes, status: usulan, basis: "Permintaan pemilik; Permenkes 19/2024 Pasal 61 menyebut pustu atau bentuk lainnya (OD-15)" }
+  - { id: rumah_sakit, name: UPTD Rumah Sakit, org_level: rumah_sakit, parents: [dinas], is_institution: true, service_area: none, head: Direktur, status: terverifikasi, basis: "Perbup 41/2025 Pasal 4 untuk RSUD Kutaringin; kelasnya tidak disebut di sana" }
+  - { id: subbagian_tu_rs, name: Subbagian Tata Usaha rumah sakit, org_level: rumah_sakit, parents: [rumah_sakit], is_institution: false, service_area: none, head: Kepala Subbagian Tata Usaha, status: terverifikasi, basis: "Perbup 41/2025 Pasal 9 ayat (3): sekaligus pejabat keuangan BLUD" }
+  - { id: seksi_rs, name: Seksi rumah sakit, org_level: rumah_sakit, parents: [rumah_sakit], is_institution: false, service_area: none, head: Kepala Seksi, status: terverifikasi, basis: "Perbup 41/2025 Pasal 9 ayat (2); nama seksinya belum ditemukan" }
+  - { id: instalasi_farmasi, name: UPTD Instalasi Farmasi Kabupaten, org_level: uptd, parents: [dinas], is_institution: true, service_area: none, head: Kepala UPTD, status: usulan, basis: "Perbup 79/2022 Pasal 22; perbup pembentukannya belum ditemukan (OD-02)" }
+  - { id: laboratorium_kesehatan, name: UPTD Laboratorium Kesehatan, org_level: uptd, parents: [dinas], is_institution: true, service_area: none, head: Kepala UPTD, status: usulan, basis: "Perbup 79/2022 Pasal 22; Perbup 47/2025 mengakuinya sebagai BLUD; perbup pembentukannya belum ditemukan (OD-02)" }
+  - { id: subbagian_tu_uptd, name: Subbagian Tata Usaha UPTD, org_level: uptd, parents: [instalasi_farmasi, laboratorium_kesehatan], is_institution: false, service_area: none, head: Kepala Subbagian Tata Usaha, status: usulan, basis: "Pola UPTD lain di kabupaten ini, misalnya Perbup 5/2021" }
+
+# Sebutan jabatan penyetuju menurut tingkat organisasi.
+offices:
+  - { org_level: dinas, role_key: unit_head, name: Kepala bidang atau kepala subbagian }
+  - { org_level: dinas, role_key: secretary, name: Sekretaris dinas }
+  - { org_level: dinas, role_key: finance_verifier, name: Kepala Subbagian Verifikasi dan Akuntansi }
+  - { org_level: dinas, role_key: final_approver, name: Kepala Dinas }
+  - { org_level: puskesmas, role_key: unit_head, name: "Penanggung jawab klaster, pustu, atau poskesdes" }
+  - { org_level: puskesmas, role_key: admin_head, name: Kepala tata usaha atau penanggung jawab klaster manajemen }
+  - { org_level: puskesmas, role_key: finance_verifier, name: Pejabat keuangan puskesmas }
+  - { org_level: puskesmas, role_key: final_approver, name: Kepala Puskesmas }
+  - { org_level: rumah_sakit, role_key: unit_head, name: Kepala seksi }
+  - { org_level: rumah_sakit, role_key: finance_verifier, name: Kepala Subbagian Tata Usaha selaku pejabat keuangan }
+  - { org_level: rumah_sakit, role_key: final_approver, name: Direktur }
+  - { org_level: uptd, role_key: admin_head, name: Kepala Subbagian Tata Usaha }
+  - { org_level: uptd, role_key: final_approver, name: Kepala UPTD }
+
+# Data awal usulan, bukan aturan kode (OD-02). Langkah terakhir selalu pejabat akhir tanpa syarat.
+default_policies:
+  - org_level: dinas
+    steps: [{ role_key: unit_head, unit_source: own_unit, condition: always }, { role_key: secretary, unit_source: institution, condition: always }, { role_key: finance_verifier, unit_source: institution, condition: has_cost }, { role_key: final_approver, unit_source: institution, condition: always }]
+  - org_level: puskesmas
+    steps: [{ role_key: unit_head, unit_source: own_unit, condition: from_subunit }, { role_key: admin_head, unit_source: institution, condition: always }, { role_key: finance_verifier, unit_source: institution, condition: has_cost }, { role_key: final_approver, unit_source: institution, condition: always }]
+  - org_level: rumah_sakit
+    steps: [{ role_key: unit_head, unit_source: own_unit, condition: from_subunit }, { role_key: finance_verifier, unit_source: institution, condition: always }, { role_key: final_approver, unit_source: institution, condition: always }]
+  - org_level: uptd
+    steps: [{ role_key: admin_head, unit_source: institution, condition: always }, { role_key: final_approver, unit_source: institution, condition: always }]
+
+# Siapa menandatangani naskah apa. role_key commitment_officer dipegang pejabat penerbit SPD; ia bukan langkah persetujuan.
+signatories:
+  - { document: st, signer: "Kepala Dinas", role_key: final_approver, applies: "ST dinas", status: terverifikasi, basis: "Perbup 7/2025 Lampiran II; Perbup 2/2024 Pasal 6 ayat (2) huruf c" }
+  - { document: st, signer: "Kepala UPTD atau Direktur", role_key: final_approver, applies: "ST puskesmas, rumah sakit, dan UPTD lain", status: usulan, basis: "Perbup 7/2025 Lampiran II memberi wewenang; Perbup 2/2024 Pasal 6 menyebut kepala perangkat daerah untuk perjalanan dinas (OD-16)" }
+  - { document: st, signer: "Bupati", role_key: "-", applies: "Perjalanan dinas kepala dinas sendiri; di luar SSK", status: terverifikasi, basis: "Perbup 2/2024 Pasal 6 ayat (2) huruf a" }
+  - { document: spd, signer: "Pejabat Pembuat Komitmen", role_key: commitment_officer, applies: "SPD, bentuk yang berlaku sekarang", status: usulan, basis: "Perbup 7/2025 Pasal 7 ayat (4) (OD-04)" }
+  - { document: spd, signer: "Pengguna Anggaran atau Kuasa Pengguna Anggaran", role_key: commitment_officer, applies: "SPD, bentuk pengganti bila diputuskan", status: usulan, basis: "Perbup 2/2024 Pasal 1 angka 29 dan Lampiran I (OD-04)" }
+
+# Jenjang pemangku kepentingan di luar dinas. depth = jumlah ruas kode wilayah.
+# sees: schedule = jadwal kegiatan yang dibagikan; summary = rekap tanpa rincian.
+# acknowledge: boleh menandai sudah menerima jadwal.
+stakeholder_levels:
+  - { id: nasional, name: Pusat, depth: 0, example: "kementerian", sees: [summary], acknowledge: false }
+  - { id: provinsi, name: Provinsi, depth: 1, example: "dinas kesehatan provinsi", sees: [summary], acknowledge: false }
+  - { id: kabupaten, name: Kabupaten, depth: 2, example: "sekretariat daerah, perencanaan, inspektorat", sees: [summary, schedule], acknowledge: false }
+  - { id: kecamatan, name: Kecamatan, depth: 3, example: "camat", sees: [summary, schedule], acknowledge: true }
+  - { id: desa, name: Desa atau kelurahan, depth: 4, example: "kepala desa, lurah", sees: [summary, schedule], acknowledge: true }
+  - { id: rw, name: RW, depth: 5, example: "ketua RW; melihat semua RT di bawahnya", sees: [schedule], acknowledge: true }
+  - { id: rt, name: RT, depth: 6, example: "ketua RT", sees: [schedule], acknowledge: true }

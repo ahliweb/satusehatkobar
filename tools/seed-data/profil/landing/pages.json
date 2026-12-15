@@ -1,0 +1,42 @@
+[
+  {
+    "slug": "beranda-tentang",
+    "title": "Tentang Satu Sehat Kobar",
+    "pageType": "landing",
+    "excerpt": "Aplikasi kerja internal untuk agenda, surat tugas, dan persetujuannya.",
+    "bodyParagraphs": [
+      "Satu Sehat Kobar membantu pegawai merencanakan kegiatan dan mengurus surat tugas tanpa mengetik ulang data yang sama.",
+      "CONTOH ISI. Ganti dengan keterangan resmi sebelum situs dipublikasikan."
+    ]
+  },
+  {
+    "slug": "layanan",
+    "title": "Yang dikerjakan aplikasi",
+    "pageType": "standard",
+    "excerpt": "Agenda, surat tugas, persetujuan bertingkat, dan dokumen bernomor.",
+    "bodyParagraphs": [
+      "Aplikasi ini dipakai pegawai. Situs ini tidak menerima pengaduan, pendaftaran pasien, atau permohonan layanan kesehatan.",
+      "CONTOH ISI. Fitur di halaman ini masih dirancang dan belum tersedia."
+    ]
+  },
+  {
+    "slug": "kontak",
+    "title": "Kontak",
+    "pageType": "standard",
+    "excerpt": "Kontak contoh yang belum aktif.",
+    "bodyParagraphs": [
+      "Alamat surel kontak@example.com dan telepon +62 800 0000 0000 adalah contoh dan tidak aktif.",
+      "CONTOH ISI. Ganti dengan kontak resmi sebelum situs dipublikasikan."
+    ]
+  },
+  {
+    "slug": "kebijakan-privasi",
+    "title": "Kebijakan Privasi",
+    "pageType": "legal",
+    "excerpt": "Kebijakan contoh untuk pengunjung situs publik.",
+    "bodyParagraphs": [
+      "Situs publik ini tidak meminta data pribadi pengunjung dan tidak memuat data pasien.",
+      "CONTOH ISI. Kebijakan resmi ditetapkan pengendali data sebelum situs dipublikasikan."
+    ]
+  }
+]

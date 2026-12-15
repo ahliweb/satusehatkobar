@@ -1,72 +1,44 @@
-# Documentation Index
+🇬🇧 English (source) · 🇮🇩 [Bahasa Indonesia](README.id.md)
 
-This folder contains the root-level technical documentation for the AWCMS-Micro parent repository.
+# Documentation
 
-## Documents
+**Looking for Satu Sehat Kobar itself?** Its product documents are in [`ssk/`](ssk/README.md) (Indonesian): blueprint, requirements, threat model, data, access, API contract, decisions and roadmap.
 
-- `prd/`: Satu Sehat Kobar product specification package (26 Markdown documents: 1 PRD induk + 25 supporting docs). Entry point: `prd/20.Master Document Index and Implementation Guide.docx.md`; PRD-to-workspace bridge: `prd/24.TECHNICAL_IMPLEMENTATION_REFERENCES.md`; AI-ready issue playbook + backlog coverage index: `prd/25.AI_READY_ISSUE_PLAYBOOK_AND_INDEX.md`
-- `repository-structure.md`: root folder contract, responsibilities, and boundaries
-- `synchronization-workflow.md`: operational workflow for updating `emdash-latest/` and rebuilding `awcmsmicro-dev/`
-- `implementation-instructions.md`: implementation mandate, constraints, and task-splitting guidance
-- `awcms-micro-implementation-boundaries.md`: approved AWCMS-Micro implementation boundaries and preservation rules
-- `repository-assessment.md`: current repository assessment and prioritized development/documentation recommendations
-- `decision-records.md`: lightweight index of major AWCMS-Micro repository decisions
-- `awcms-micro-product-readme-draft.md`: sync-safe draft README for the future independent `awcms-micro` repository
-- `awcms-micro-product-readme-final.md`: final product-facing README source for the independent `awcms-micro` repository
-- `awcms-micro-prd.md`: detailed PRD for the future independent `awcms-micro` repository, including architecture, schema, and Mermaid diagrams
-- `awcms-micro-repository-promotion-checklist.md`: repository promotion steps and verification checklist for the independent `awcms-micro` repository
-- `awcms-micro-release-readiness-checklist.md`: release-readiness checks for promoting `awcmsmicro-dev/` into an independent repository state
-- `awcms-micro-root-versioning.md`: root-level AWCMS maintenance versioning and changelog flow, including the workspace snapshot for every plugin and template in `awcmsmicro-dev/`
-- `awcms-micro-versioning.md`: AWCMS-Micro-only downstream versioning and changelog flow for `@awcms-micro/*`, plus the workspace package-release boundary that keeps `awcmsmicro-dev/.changeset/` separate
-- `awcms-micro-versioning-rollout-summary.md`: concise summary of the AWCMS-Micro versioning automation rollout and local proof runs
-- `awcms-micro-licensing.md`: root MIT license plus package-level AW Non-Commercial License guidance
-- `awcms-micro-d1-mirror-sync.md`: limited two-way D1 mirror workflow for DBeaver on a local SQLite file
-- `operator-workflow.md`: concise end-to-end operator workflow for sync, validation, and promotion
-- `environment-configuration.md`: canonical environment model, the intentional split between `awcms-sskobar-cloudflare` (template path/package) and `awcms-sskkobar-*` (deployment/resource values), plus local/prod sync rules and GitHub/Cloudflare mapping
-- `backup/gitlab-mirror-setup.md`: GitLab PAT-based mirror setup and recovery notes
-- `security/backup-restore.md`: backup and restore baseline expectations
-- `awcmsmicro-dev-protected-paths.md`: exact allowlist consumed during `awcmsmicro-dev` rebuilds
-- `nested-navigation-public-and-plugin-header.md`: nested public menu and plugin header submenu guidance; see the separate upstream-sync sidebar-ordering note for plugin-first admin navigation
-- `upstream-sync/README.md`: upstream sync status, divergence tracking, and validation records
-- `upstream-sync/LAST_UPSTREAM_FETCH.md`: exact upstream revision copied into `emdash-latest/`
-- `upstream-sync/LAST_AWCMS_MICRO_FETCH.md`: exact upstream AWCMS-Micro revision copied into `awcms-latest/`
-- `upstream-sync/ISSUE_CLASSIFICATION_DOWNSTREAM_VS_UPSTREAM.md`: triage guide for deciding whether a discovered issue belongs in downstream boundaries or upstream EmDash core
-- `upstream-sync/UPSTREAM_PR_PLAN_ADMIN_SIDEBAR_ORDERING.md`: narrow upstream PR plan for global admin sidebar ordering support
-- `deployment/`: deployment runbooks for Cloudflare, D1, R2, Workers/Pages, and the deployment checklist
-- `security/`: security, privacy, audit, backup/restore, ISO, and Indonesia compliance baseline documentation
+The rest of this directory is the reference for the **inherited platform**. It came with the `awcms-one` template, still says `awcms-one` and BjekMart, and is kept as it is so that template merges stay readable. Issue numbers in it belong to `ahliweb/awcms-one`.
 
-## Reading Order
+The template's plans, research and design drops for its store, booking and CRM products are **not kept here**, because they describe neither this product nor the platform it runs on. Documents that still cite one link to the template at the commit this repository started from. The decision records stay, because the code they explain is still in the tree.
 
-1. Read `repository-structure.md` to understand the parent repository layout.
-2. Read `synchronization-workflow.md` before refreshing either working tree.
-3. Read `awcms-micro-implementation-boundaries.md` before changing AWCMS-Micro custom boundaries.
-4. Read `awcmsmicro-dev-protected-paths.md` before changing the sync-safe allowlist.
-5. Read `implementation-instructions.md` before making AWCMS-Micro-specific changes.
-6. Read `repository-assessment.md` before planning new AWCMS-Micro development or documentation work.
-7. Read `decision-records.md` before changing a repository-shaping rule or boundary model.
-8. Read `awcms-micro-product-readme-draft.md` before preparing product-facing repository onboarding content.
-9. Read `awcms-micro-product-readme-final.md` before replacing the independent repository README.
-10. Read `awcms-micro-prd.md` before changing product requirements, architecture, database, or user-flow assumptions.
-11. Read `awcms-micro-repository-promotion-checklist.md` before promoting the maintained workspace into an independent repository state.
-12. Read `awcms-micro-release-readiness-checklist.md` before declaring the maintained workspace promotion-ready.
-13. Read `awcms-micro-root-versioning.md` before updating the workspace snapshot or the root maintenance changelog.
-14. Read `awcms-micro-versioning.md` before preparing AWCMS-Micro plugin or template releases.
-15. Read `awcms-micro-versioning-rollout-summary.md` to review the implemented AWCMS versioning rollout and proof runs.
-16. Read `awcms-micro-licensing.md` before changing package or manifest license metadata.
-17. Read `awcms-micro-d1-mirror-sync.md` before connecting DBeaver to the local mirror or syncing D1 changes.
-18. Read `operator-workflow.md` for the shortest end-to-end maintenance and promotion path.
-19. Read `environment-configuration.md` before changing root `.env`, local runtime files, or deployment-related operator config.
-20. Read `backup/gitlab-mirror-setup.md` and `security/backup-restore.md` before changing backup, mirror, or recovery flows.
-21. Read `nested-navigation-public-and-plugin-header.md` before implementing public dropdown menus or plugin-owned header navigation.
-22. Read `upstream-sync/README.md` before reviewing sync state or divergence.
-23. Read `upstream-sync/ISSUE_CLASSIFICATION_DOWNSTREAM_VS_UPSTREAM.md` before triaging whether a defect should be fixed downstream or escalated upstream.
-24. Read `upstream-sync/UPSTREAM_PR_PLAN_ADMIN_SIDEBAR_ORDERING.md` before preparing upstream admin-sidebar ordering work.
-25. Read `deployment/cloudflare.md` and `security/security-baseline.md` before infrastructure or governance changes.
+## Inherited platform reference
 
-## Language Policy
+Architecture, schema, API, CMS workflow, storefront behaviour, testing, deployment, and process documentation for `awcms-one` — describing the repository **as it actually is in the tree today**, never as it was originally planned. Where the tree and an issue's original text disagree, these documents follow the tree, and say so. [`status.md`](status.md) is the single current-state summary these documents' own detail backs up; history — which issue or epic built which piece — lives in [`CHANGELOG.md`](../CHANGELOG.md) and the [ADR index](adr/README.md).
 
-English (US) is the official language for this root documentation set.
+| Document                                                                           | Contents                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`status.md`](status.md)                                                           | The current-state reference: what exists by surface, what does not yet, each item linking to its own detail                                                                                                                                                |
+| [`arsitektur.md`](arsitektur.md)                                                   | The two-deployable topology, the one-way import direction, the subtree embed, the anonymous runtime seam (ADR-0007), the third (authenticated-customer) trust tier (ADR-0016), external provider ports/outboxes/webhook intake (ADR-0017), the derived CSP |
+| [`adr/`](adr/README.md)                                                            | Architecture Decision Records — the trade-off behind each structural decision above                                                                                                                                                                 |
+| [`skema-basis-data.md`](skema-basis-data.md)                                       | The `awcms_commerce_*` tables: columns, types, constraints, indexes, RLS                                                                                                                                                                                   |
+| [`kamus-data.md`](kamus-data.md)                                                   | Data dictionary: every column, its meaning, and its legacy `commerce_bj_mart` source column                                                                                                                                                                |
+| [`api.md`](api.md)                                                                 | The `/api/v1/commerce/*` endpoints, envelope, pagination, permissions, domain events                                                                                                                                                                       |
+| [`cms.md`](cms.md)                                                                 | Authoring, the product state machine, permissions, audit logging, media, taxonomy                                                                                                                                                                          |
+| [`routing.md`](routing.md)                                                         | Every storefront route and how `getStaticPaths()` derives it                                                                                                                                                                                               |
+| [`seo.md`](seo.md)                                                                 | Metadata, `Product` JSON-LD, and the XSS defence around it                                                                                                                                                                                                 |
+| [`aksesibilitas.md`](aksesibilitas.md)                                             | What is in place, and how it is verified — a real axe-core run in CI, not only by reading code                                                                                                                                                             |
+| [`responsif.md`](responsif.md)                                                     | The mostly-fluid grid, and how it is verified — a real browser checking for overflow in CI, not only by reading code                                                                                                                                       |
+| [`ui-ux.md`](ui-ux.md)                                                             | The design system: tokens, product imagery, computed badge contrast, price/stock presentation                                                                                                                                                              |
+| [`pengujian.md`](pengujian.md)                                                     | The four test tiers — which need PostgreSQL, which drive a real browser, and which do not                                                                                                                                                                  |
+| [`deployment.md`](deployment.md)                                                   | Build vs. serve, environment variables, the production topology, published images, what the container may and may not reach                                                                                                                                |
+| [`alur-kerja-pengembangan.md`](alur-kerja-pengembangan.md)                         | Branching, real branch protection settings, changesets, the release cut                                                                                                                                                                                    |
+| [`rilis.md`](rilis.md)                                                             | The end-to-end release runbook: changesets to tag, `release:images`, `release:publish`, evidence, consumer verification                                                                                                                                    |
+| [`subtree-sync-log.md`](subtree-sync-log.md) | The history of the `apps/cms` subtree syncs and of the local divergences, newest first, moved out of `AGENTS.md` (issue #627) |
+| [`template.md`](template.md)                                                       | Using awcms-one as a template: `template:init`, the build-profile matrix, per-profile seeds, BjekMart as the reference example                                                                                                                             |
+| [`dokumen-formal.md`](dokumen-formal.md) | Formal-document generator (issue #538): user guide and SOP PDFs from one content source and an organisation profile, versions and approval, the manifest and `check`, determinism |
 
-Exception:
+## What this directory does not duplicate
 
-- content preserved from upstream EmDash may retain upstream wording and spelling
+[`knowledge/curated/`](../knowledge/curated/) already states five facts not inferable from code — the monorepo's structural map, subtree ownership boundaries, the backend/storefront contract seam, security/tenant-isolation pointers, and re-platform rationale — and this directory links to each rather than restating it. `apps/cms/src/modules/commerce/README.md` is the commerce module's own, code-adjacent documentation; [`cms.md`](cms.md) here links to it for field-by-field detail rather than repeating it. `apps/cms`'s own architecture, threat model, and ADR corpus (a separate numbering space from [`adr/`](adr/README.md) here) live under `apps/cms/docs/` as `ahliweb/awcms`'s own documentation, carried by the subtree embed — this repository does not govern or duplicate it.
+
+## Language
+
+English at the bare path is the authoritative source; Indonesian at `<name>.id.md` is the mirror, stamped by `bun run docs:i18n:stamp` after translation and checked by `bun run audit:translation`. Every document in this directory, including every file under `adr/`, is in scope for that gate — see `packages/gerbang/lib/docs-i18n-checks.mjs`'s `isInScope`, which covers everything under `docs/**`.
+

@@ -1,0 +1,1059 @@
+# Sumber tunggal kebutuhan Satu Sehat Kobar (langkah 2).
+# Disunting tangan. docs/ssk/katalog/ dihasilkan dari sini: `bun tools/ssk/spec.ts`.
+# ID stabil: tidak dinomori ulang dan tidak dipakai ulang. TST-nnn-k = skenario ke-k dari REQ-nnn.
+# ui, tbl, perm, api, thr, alg harus menunjuk ID yang ada; `bun tools/ssk/spec.ts --check` gagal bila tidak.
+
+capabilities:
+  - { id: CAP-01, name: Perencanaan agenda, slice: S1 }
+  - { id: CAP-02, name: Penugasan (ST dan SPD), slice: S1 }
+  - { id: CAP-03, name: Persetujuan bertingkat, slice: S1 }
+  - { id: CAP-04, name: Dokumen resmi dan penomoran, slice: S1 }
+  - { id: CAP-05, name: Data induk organisasi dan pejabat, slice: S1 }
+  - { id: CAP-06, name: "Akses, audit, dan privasi", slice: S1 }
+  - { id: CAP-07, name: "Laporan, bukti, dan jurnal pegawai", slice: S2 }
+  - { id: CAP-08, name: Arsip digital dan retensi, slice: S3 }
+  - { id: CAP-09, name: Dasbor dan capaian SPM, slice: S4 }
+  - { id: CAP-10, name: Draf publikasi kegiatan, slice: S5 }
+  - { id: CAP-11, name: "Integrasi lain (SIMPEG, SIPD, SATUSEHAT)", slice: S6 }
+  - { id: CAP-12, name: Akses pemangku kepentingan wilayah, slice: E1 }
+  - { id: CAP-13, name: Tanda tangan elektronik tersertifikasi (BSrE), slice: E2 }
+  - { id: CAP-14, name: Naskah dan arsip lewat SRIKANDI, slice: E2 }
+
+requirements:
+  # ---------------------------------------------------------------- CAP-01
+  - id: REQ-001
+    cap: CAP-01
+    title: Membuat agenda
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menyimpan agenda kegiatan sebagai draf milik pembuatnya.
+    measure: jumlah agenda dibuat per minggu (jejak audit)
+    scenarios:
+      - Given pegawai unit A mengisi judul, waktu mulai, waktu selesai, dan unit penyelenggara, When ia menyimpan, Then agenda berstatus draf tampil di daftarnya.
+      - Given waktu selesai mendahului waktu mulai, When ia menyimpan, Then penyimpanan ditolak dan isian waktu selesai ditandai.
+    ui: [UI-02, UI-03]
+    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events]
+    perm: [ssk.agendas.create, ssk.agendas.update]
+    api: [sskAgendaCreate, sskAgendaUpdate]
+    thr: []
+    alg: [ALG-001]
+  - id: REQ-002
+    cap: CAP-01
+    title: Konfirmasi agenda oleh atasan
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS mensyaratkan konfirmasi pejabat unit sebelum sebuah agenda dapat menjadi dasar Surat Tugas.
+    measure: lama dari diajukan sampai dikonfirmasi
+    scenarios:
+      - Given agenda diajukan pegawai unit A, When pejabat unit A mengonfirmasi, Then status menjadi dikonfirmasi dan tombol Buat ST tersedia.
+      - Given agenda dibuat oleh pejabat unit A sendiri, When ia mencoba mengonfirmasinya, Then sistem menolak dan menyebut pejabat lain yang berwenang.
+    ui: [UI-03]
+    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_office_holders]
+    perm: [ssk.agendas.approve, ssk.agendas.update]
+    api: [sskAgendaPropose, sskAgendaConfirm, sskAgendaReturn]
+    thr: [THR-004]
+    alg: [ALG-001]
+  - id: REQ-003
+    cap: CAP-01
+    title: Mencari agenda
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menampilkan agenda dalam cakupan unit pengguna sebagai daftar yang dapat dicari dan sebagai kalender bulanan.
+    measure: persentase agenda yang ditemukan tanpa bantuan pada uji usabilitas
+    scenarios:
+      - Given 3 agenda unit A dan 2 agenda unit B pada bulan yang sama, When pegawai unit A membuka daftar, Then hanya 3 agenda tampil.
+      - Given kata kunci yang tidak cocok dengan agenda mana pun, When ia mencari, Then tampil keadaan tanpa hasil dengan tombol Hapus pencarian.
+    ui: [UI-02]
+    tbl: [awcms_ssk_agendas]
+    perm: [ssk.agendas.read]
+    api: [sskAgendaList, sskAgendaGet]
+    thr: [THR-001]
+    alg: []
+  - id: REQ-004
+    cap: CAP-01
+    title: Membatalkan agenda
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menolak pembatalan agenda yang masih memiliki Surat Tugas aktif.
+    measure: jumlah pembatalan yang ditolak karena ST aktif
+    scenarios:
+      - Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
+      - Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
+    ui: [UI-03]
+    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_duty_orders]
+    perm: [ssk.agendas.cancel]
+    api: [sskAgendaCancel]
+    thr: []
+    alg: [ALG-001]
+
+  # ---------------------------------------------------------------- CAP-02
+  - id: REQ-005
+    cap: CAP-02
+    title: Membuat ST dari agenda
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menyalin judul, waktu, dan lokasi agenda ke draf ST sehingga perubahan agenda sesudahnya tidak mengubah ST.
+    measure: persentase ST yang lahir dari agenda
+    scenarios:
+      - Given agenda dikonfirmasi berjudul Supervisi Imunisasi, When pegawai menekan Buat ST, Then draf ST berisi judul, waktu, dan lokasi yang sama.
+      - Given ST sudah dibuat dari agenda, When judul agenda diubah, Then judul ST tidak berubah.
+    ui: [UI-03, UI-05]
+    tbl: [awcms_ssk_duty_orders, awcms_ssk_agendas]
+    perm: [ssk.duty_orders.create]
+    api: [sskDutyOrderCreate]
+    thr: []
+    alg: [ALG-002]
+  - id: REQ-006
+    cap: CAP-02
+    title: Membuat ST tanpa agenda
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS mewajibkan dasar penugasan pada ST yang dibuat tanpa agenda.
+    measure: persentase ST tanpa agenda
+    scenarios:
+      - Given pegawai membuat ST tanpa agenda dan mengisi dasar penugasan, When ia menyimpan, Then draf ST tersimpan.
+      - Given dasar penugasan kosong, When ia mengajukan ST tanpa agenda, Then pengajuan ditolak dan isian dasar ditandai.
+    ui: [UI-05]
+    tbl: [awcms_ssk_duty_orders]
+    perm: [ssk.duty_orders.create, ssk.duty_orders.update]
+    api: [sskDutyOrderCreate, sskDutyOrderUpdate]
+    thr: []
+    alg: [ALG-002]
+  - id: REQ-007
+    cap: CAP-02
+    title: Pelaksana dari data pegawai
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS mengambil nama, NIP, pangkat, dan jabatan pelaksana dari data pegawai pada saat ST diajukan.
+    measure: jumlah ST dikembalikan karena salah data pelaksana
+    scenarios:
+      - Given pegawai dipilih sebagai pelaksana, When ST diajukan, Then jabatan yang berlaku hari itu tersimpan dalam cuplikan ST.
+      - Given pelaksana naik jabatan setelah ST diajukan, When ST dicetak, Then jabatan pada cuplikan yang tampil.
+    ui: [UI-05]
+    tbl: [awcms_ssk_duty_order_members, awcms_ssk_staff_positions, awcms_ssk_duty_order_rounds]
+    perm: [ssk.duty_orders.update, ssk.units.read]
+    api: [sskDutyOrderUpdate, sskStaffSearch]
+    thr: [THR-002]
+    alg: [ALG-002]
+  - id: REQ-008
+    cap: CAP-02
+    title: Tujuan dan tanggal
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menerima satu atau lebih tujuan berurutan yang tanggalnya berada di dalam rentang ST.
+    measure: jumlah galat validasi tanggal per ST
+    scenarios:
+      - Given ST tanggal 12 sampai 14, When dua tujuan diisi pada tanggal 12 dan 13, Then keduanya tersimpan berurutan.
+      - Given ST tanggal 12 sampai 14, When tujuan diisi tanggal 15, Then penyimpanan ditolak dan baris tujuan ditandai.
+    ui: [UI-05]
+    tbl: [awcms_ssk_duty_order_destinations]
+    perm: [ssk.duty_orders.update]
+    api: [sskDutyOrderUpdate]
+    thr: []
+    alg: [ALG-005]
+  - id: REQ-009
+    cap: CAP-02
+    title: Rincian biaya dihitung server
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menghitung jumlah setiap baris biaya dan totalnya di server dari volume dan harga satuan.
+    measure: selisih total antara ST dan SPJ (diukur mulai slice S2)
+    scenarios:
+      - Given baris 3 hari x Rp 100.000 dan 1 kali x Rp 250.000, When biaya disimpan, Then total yang dikembalikan adalah 550000.00.
+      - Given klien mengirim jumlah baris yang tidak sama dengan volume x harga satuan, When biaya disimpan, Then nilai klien diabaikan dan jumlah server yang tersimpan.
+    ui: [UI-05]
+    tbl: [awcms_ssk_duty_order_cost_lines]
+    perm: [ssk.duty_costs.read, ssk.duty_costs.update]
+    api: [sskDutyCostsGet, sskDutyCostsReplace]
+    thr: [THR-006]
+    alg: [ALG-006]
+  - id: REQ-010
+    cap: CAP-02
+    title: Mencegah penugasan bentrok
+    persona: PSN-03
+    moscow: Must
+    statement: Sistem HARUS menolak pengajuan ST berbiaya bila seorang pelaksana sudah tercantum pada ST berbiaya aktif lain di tanggal yang sama.
+    measure: jumlah bentrok yang dicegah per bulan
+    scenarios:
+      - Given pegawai P tercantum pada ST berbiaya aktif tanggal 12 sampai 14, When ST berbiaya lain untuk P tanggal 14 diajukan, Then pengajuan ditolak dan ST yang bentrok disebut.
+      - Given salah satu dari dua ST tidak berbiaya, When ST kedua diajukan, Then pengajuan diterima dengan peringatan bentrok yang terlihat penyetuju.
+    ui: [UI-05, UI-07]
+    tbl: [awcms_ssk_duty_order_members, awcms_ssk_duty_orders]
+    perm: [ssk.duty_orders.read, ssk.duty_submissions.create]
+    api: [sskDutyConflictCheck, sskDutyOrderSubmit]
+    thr: [THR-006]
+    alg: [ALG-005]
+  - id: REQ-011
+    cap: CAP-02
+    title: Pengajuan mengunci isi
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS mengunci isi ST dan menyimpan sidik jarinya (SHA-256) pada setiap pengajuan.
+    measure: nol keputusan yang merujuk sidik jari usang
+    scenarios:
+      - Given draf ST lengkap, When diajukan, Then status menjadi ditinjau dan isi tidak dapat diubah.
+      - Given penyetuju membuka tinjauan putaran 1, When ST sudah diajukan ulang sebagai putaran 2, Then keputusan atas putaran 1 ditolak sebagai usang.
+    ui: [UI-05, UI-06]
+    tbl: [awcms_ssk_duty_order_rounds, awcms_ssk_duty_orders]
+    perm: [ssk.duty_submissions.create]
+    api: [sskDutyOrderSubmit]
+    thr: [THR-005]
+    alg: [ALG-002]
+  - id: REQ-012
+    cap: CAP-02
+    title: Membatalkan ST
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menyimpan alasan setiap pembatalan ST.
+    measure: jumlah pembatalan per alasan
+    scenarios:
+      - Given draf ST milik sendiri, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan ST tetap dapat dibaca.
+      - Given ST yang sudah diterbitkan, When pembuatnya mencoba membatalkan, Then sistem menolak dan mengarahkan ke pencabutan oleh pejabat.
+    ui: [UI-06]
+    tbl: [awcms_ssk_duty_orders]
+    perm: [ssk.duty_orders.cancel]
+    api: [sskDutyOrderCancel]
+    thr: []
+    alg: [ALG-002]
+  - id: REQ-013
+    cap: CAP-02
+    title: Garis waktu ST
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menampilkan setiap perubahan status ST beserta waktu, pelaku, dan alasannya kepada pembuat dan pelaksana.
+    measure: jumlah pertanyaan status lewat jalur lain (survei pilot)
+    scenarios:
+      - Given ST dikembalikan Sekretaris dengan alasan, When pelaksana membuka ST, Then nama jabatan, waktu, dan alasan tampil.
+      - Given pegawai yang bukan pembuat, pelaksana, atau penyetuju, When ia membuka tautan ST itu, Then sistem menjawab tidak ditemukan.
+    ui: [UI-04, UI-06]
+    tbl: [awcms_ssk_approval_decisions, awcms_ssk_duty_orders, awcms_ssk_duty_order_rounds]
+    perm: [ssk.duty_orders.read]
+    api: [sskDutyOrderList, sskDutyOrderGet, sskDutyOrderTimeline]
+    thr: [THR-001]
+    alg: []
+
+  # ---------------------------------------------------------------- CAP-03
+  - id: REQ-014
+    cap: CAP-03
+    title: Alur persetujuan menurut kebijakan
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menyusun langkah persetujuan dari kebijakan yang berlaku untuk tingkat organisasi pembuat ST pada tanggal pengajuan.
+    measure: jumlah perubahan alur tanpa rilis kode
+    scenarios:
+      - Given kebijakan dinas versi 2 berlaku mulai 1 Februari, When ST dinas diajukan 31 Januari, Then langkah versi 1 yang dipakai sampai ST selesai.
+      - Given tingkat organisasi tanpa kebijakan terbit, When ST diajukan, Then pengajuan ditolak dengan pesan bahwa alur belum ditetapkan.
+    ui: [UI-05, UI-11]
+    tbl: [awcms_ssk_approval_policies, awcms_ssk_approval_policy_steps, awcms_ssk_approval_steps]
+    perm: [ssk.duty_submissions.create, ssk.approval_policies.read, ssk.duty_orders.read]
+    api: [sskApprovalPreview, sskDutyOrderSubmit]
+    thr: [THR-007]
+    alg: [ALG-003]
+  - id: REQ-015
+    cap: CAP-03
+    title: Langkah keuangan bersyarat
+    persona: PSN-03
+    moscow: Must
+    statement: Sistem HARUS menandai langkah keuangan sebagai dilewati bila ST tidak berbiaya.
+    measure: persentase ST tidak berbiaya yang melewati langkah keuangan
+    scenarios:
+      - Given ST tanpa baris biaya, When diajukan, Then langkah keuangan tercatat dilewati beserta alasannya dan tidak masuk antrean keuangan.
+      - Given ST tanpa baris biaya, When langkah sebelum pejabat akhir selesai, Then ST tetap menunggu persetujuan pejabat akhir.
+    ui: [UI-06, UI-07]
+    tbl: [awcms_ssk_approval_steps]
+    perm: [ssk.duty_submissions.create, ssk.duty_orders.read]
+    api: [sskDutyOrderSubmit, sskApprovalPreview]
+    thr: [THR-007]
+    alg: [ALG-003]
+  - id: REQ-016
+    cap: CAP-03
+    title: Persetujuan akhir tidak dapat dilewati
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS mewajibkan persetujuan pejabat akhir pada setiap ST.
+    measure: nol ST terbit tanpa keputusan pejabat akhir
+    scenarios:
+      - Given kebijakan yang langkah akhirnya diberi syarat, When admin menerbitkannya, Then penerbitan kebijakan ditolak.
+      - Given semua langkah sebelum pejabat akhir disetujui, When operator mencoba menerbitkan dokumen, Then sistem menolak karena ST belum disetujui.
+    ui: [UI-07, UI-11]
+    tbl: [awcms_ssk_approval_policy_steps, awcms_ssk_approval_steps]
+    perm: [ssk.approval_policies.publish, ssk.duty_decisions.approve]
+    api: [sskApprovalPolicyPublish, sskApprovalDecide]
+    thr: [THR-007]
+    alg: [ALG-003]
+  - id: REQ-017
+    cap: CAP-03
+    title: Hanya pejabat yang sedang menjabat
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS menerima keputusan hanya dari orang yang memegang jabatan langkah aktif pada saat keputusan dibuat.
+    measure: jumlah percobaan keputusan yang ditolak
+    scenarios:
+      - Given Plt Kepala Bidang berlaku 10 sampai 20 Maret, When ia memutuskan pada 15 Maret, Then keputusan tercatat dengan kapasitas Plt.
+      - Given masa Plt berakhir 20 Maret, When ia memutuskan pada 21 Maret, Then sistem menolak keputusan.
+    ui: [UI-07, UI-10]
+    tbl: [awcms_ssk_office_holders, awcms_ssk_approval_steps, awcms_ssk_approval_decisions]
+    perm: [ssk.duty_decisions.approve]
+    api: [sskApprovalDecide]
+    thr: [THR-003]
+    alg: [ALG-003]
+  - id: REQ-018
+    cap: CAP-03
+    title: Pemisahan tugas
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS menolak keputusan dari pembuat ST, dari pelaksana ST itu, dan dari orang yang sudah memutuskan langkah lain pada putaran yang sama.
+    measure: nol pelanggaran pada pemeriksaan jejak audit
+    scenarios:
+      - Given Kepala Bidang tercantum sebagai pelaksana, When langkah Kepala Bidang aktif, Then ia tidak dapat memutuskan dan sistem meminta pejabat pengganti.
+      - Given satu orang memegang dua jabatan dalam alur, When ia sudah memutuskan langkah 1, Then langkah kedua menolak keputusannya.
+    ui: [UI-05, UI-07]
+    tbl: [awcms_ssk_approval_decisions, awcms_ssk_duty_order_members]
+    perm: [ssk.duty_decisions.approve, ssk.duty_orders.read]
+    api: [sskApprovalDecide, sskApprovalPreview]
+    thr: [THR-004]
+    alg: [ALG-003]
+  - id: REQ-019
+    cap: CAP-03
+    title: "Setujui, kembalikan, atau tolak"
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS mewajibkan alasan pada setiap keputusan mengembalikan atau menolak.
+    measure: sebaran alasan pengembalian
+    scenarios:
+      - Given penyetuju memilih Kembalikan tanpa alasan, When ia mengirim, Then keputusan ditolak dan isian alasan ditandai.
+      - Given penyetuju memilih Tolak dengan alasan, When ia mengirim, Then ST berakhir sebagai ditolak dan pembuatnya diberi tahu.
+    ui: [UI-07]
+    tbl: [awcms_ssk_approval_decisions, awcms_ssk_duty_orders]
+    perm: [ssk.duty_decisions.approve, ssk.duty_decisions.reject]
+    api: [sskApprovalDecide]
+    thr: [THR-008]
+    alg: [ALG-002, ALG-003]
+  - id: REQ-020
+    cap: CAP-03
+    title: Putaran baru setelah dikembalikan
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS memulai putaran persetujuan baru dari langkah pertama ketika ST yang dikembalikan diajukan ulang.
+    measure: rata-rata putaran per ST
+    scenarios:
+      - Given ST dikembalikan di langkah 3, When diajukan ulang, Then putaran 2 dimulai dari langkah 1 dan keputusan putaran 1 tetap terbaca.
+      - Given putaran 2 berjalan, When penyetuju membuka tinjauan, Then bagian yang berubah sejak putaran 1 ditandai.
+    ui: [UI-06, UI-07]
+    tbl: [awcms_ssk_duty_order_rounds, awcms_ssk_approval_steps]
+    perm: [ssk.duty_submissions.create, ssk.duty_orders.read]
+    api: [sskDutyOrderSubmit, sskDutyOrderTimeline]
+    thr: [THR-005]
+    alg: [ALG-002, ALG-003]
+  - id: REQ-021
+    cap: CAP-03
+    title: Antrean persetujuan
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, terurut dari yang paling lama menunggu.
+    measure: median lama tunggu per langkah
+    scenarios:
+      - Given 4 ST menunggu Sekretaris dan 2 menunggu keuangan, When Sekretaris membuka antrean, Then 4 ST tampil dengan yang terlama di atas.
+      - Given antrean kosong, When dibuka, Then tampil keterangan bahwa tidak ada ST yang menunggu.
+    ui: [UI-01, UI-07]
+    tbl: [awcms_ssk_approval_steps]
+    perm: [ssk.duty_decisions.approve]
+    api: [sskApprovalTaskList]
+    thr: [THR-001]
+    alg: []
+  - id: REQ-022
+    cap: CAP-03
+    title: Penanda tugas dalam aplikasi
+    persona: PSN-04
+    moscow: Should
+    statement: When sebuah langkah persetujuan menjadi aktif, sistem HARUS menampilkannya sebagai tugas di Beranda pemegang jabatannya beserta jumlah yang menunggu.
+    measure: lama dari langkah aktif sampai dibuka
+    scenarios:
+      - Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu tugas berisi kode pelacakan dan tautan tampil di Beranda.
+      - Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak melihat tugas untuk ST itu.
+    ui: [UI-01]
+    tbl: [awcms_ssk_approval_steps]
+    perm: [ssk.duty_decisions.approve]
+    api: [sskApprovalTaskList]
+    thr: [THR-009]
+    alg: []
+
+  # ---------------------------------------------------------------- CAP-04
+  - id: REQ-023
+    cap: CAP-04
+    title: Nomor surat saat terbit
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS memberi nomor surat unik per unit, jenis dokumen, dan tahun pada saat dokumen diterbitkan.
+    measure: nol nomor ganda
+    scenarios:
+      - Given dua operator menerbitkan dua ST unit yang sama secara bersamaan, When keduanya selesai, Then keduanya mendapat nomor urut berbeda.
+      - Given ST yang belum disetujui, When operator mencoba menerbitkan, Then tidak ada nomor yang terpakai.
+    ui: [UI-08]
+    tbl: [awcms_ssk_number_sequences, awcms_ssk_document_numbers, awcms_ssk_documents]
+    perm: [ssk.documents.publish]
+    api: [sskDocumentIssue]
+    thr: [THR-010]
+    alg: [ALG-004]
+  - id: REQ-024
+    cap: CAP-04
+    title: Nomor tidak dipakai ulang
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS mempertahankan nomor dokumen yang dicabut dalam buku nomor dengan status batal.
+    measure: kesesuaian buku nomor dengan dokumen (pemeriksaan bulanan)
+    scenarios:
+      - Given ST nomor 014 dicabut, When ST berikutnya terbit, Then ia bernomor 015.
+      - Given buku nomor tahun berjalan, When auditor membukanya, Then nomor 014 tampil sebagai batal beserta alasannya.
+    ui: [UI-08]
+    tbl: [awcms_ssk_document_numbers]
+    perm: [ssk.documents.read, ssk.documents.revoke]
+    api: [sskDocumentRevoke, sskNumberLedger]
+    thr: [THR-010]
+    alg: [ALG-004]
+  - id: REQ-025
+    cap: CAP-04
+    title: Dokumen tidak berubah setelah terbit
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menyimpan isi dokumen terbit beserta versi templatnya sebagai cuplikan yang tidak dapat diubah.
+    measure: nol selisih sidik jari pada pemeriksaan berkala
+    scenarios:
+      - Given ST terbit dengan templat versi 3, When templat versi 4 diterbitkan, Then ST itu tetap tercetak dengan versi 3.
+      - Given dokumen sudah terbit, When peran aplikasi mencoba mengubah isinya di database, Then database menolak.
+    ui: [UI-08, UI-09]
+    tbl: [awcms_ssk_documents, awcms_ssk_document_templates]
+    perm: [ssk.documents.publish, ssk.documents.read]
+    api: [sskDocumentIssue, sskDocumentGet]
+    thr: [THR-005]
+    alg: [ALG-002]
+  - id: REQ-026
+    cap: CAP-04
+    title: Mencetak ST dan SPD
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menyediakan tampilan cetak ST, dan SPD per pelaksana bila ST berbiaya, dari cuplikan dokumen terbit.
+    measure: jumlah cetak ulang per dokumen
+    scenarios:
+      - Given ST berbiaya dengan 3 pelaksana, When operator menerbitkan, Then tersedia 1 ST dan 3 SPD.
+      - Given ST tidak berbiaya, When operator menerbitkan, Then hanya ST yang tersedia.
+    ui: [UI-08, UI-09]
+    tbl: [awcms_ssk_documents]
+    perm: [ssk.documents.read]
+    api: [sskDocumentPrint, sskDocumentList]
+    thr: [THR-002]
+    alg: []
+  - id: REQ-027
+    cap: CAP-04
+    title: Mengunggah dokumen bertanda tangan
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menyimpan pindaian dokumen bertanda tangan sebagai berkas privat beserta sidik jari SHA-256.
+    measure: persentase dokumen terbit yang sudah diunggah
+    scenarios:
+      - Given dokumen terbit, When operator mengunggah PDF 2 MB dan pemindaian menyatakannya bersih, Then status menjadi ditandatangani dan sidik jarinya tampil.
+      - Given berkas bukan PDF walaupun namanya berakhiran pdf, When diunggah, Then sistem menolak dan tidak menyimpan berkas.
+    ui: [UI-08]
+    tbl: [awcms_ssk_document_files, awcms_ssk_documents]
+    perm: [ssk.documents.update, ssk.documents.read]
+    api: [sskSignedFileUpload, sskSignedFileDownload]
+    thr: [THR-011, THR-012]
+    alg: [ALG-002]
+  - id: REQ-028
+    cap: CAP-04
+    title: Mencabut dokumen terbit
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS mengizinkan pencabutan dokumen terbit hanya oleh pejabat akhir dengan alasan.
+    measure: jumlah pencabutan per alasan
+    scenarios:
+      - Given ST terbit salah tanggal, When pejabat akhir mencabut dengan alasan, Then ST berstatus dicabut dan cetakannya bertanda DICABUT.
+      - Given operator surat tanpa jabatan akhir, When ia mencoba mencabut, Then sistem menolak.
+    ui: [UI-08]
+    tbl: [awcms_ssk_documents, awcms_ssk_document_numbers, awcms_ssk_duty_orders]
+    perm: [ssk.documents.revoke]
+    api: [sskDocumentRevoke]
+    thr: [THR-008]
+    alg: [ALG-002, ALG-004]
+  - id: REQ-029
+    cap: CAP-04
+    title: Mengelola templat naskah
+    persona: PSN-06
+    moscow: Should
+    statement: Sistem HARUS menerbitkan perubahan templat naskah sebagai versi baru yang disetujui orang selain penyusunnya.
+    measure: jumlah versi templat per tahun
+    scenarios:
+      - Given draf templat disusun admin A, When admin B menerbitkannya, Then versi baru berlaku untuk dokumen berikutnya.
+      - Given draf templat disusun admin A, When admin A mencoba menerbitkannya, Then sistem menolak.
+    ui: [UI-12]
+    tbl: [awcms_ssk_document_templates]
+    perm: [ssk.document_templates.read, ssk.document_templates.configure, ssk.document_templates.publish]
+    api: [sskTemplateList, sskTemplateCreate, sskTemplatePublish]
+    thr: [THR-013]
+    alg: []
+
+  - id: REQ-049
+    cap: CAP-04
+    title: Bentuk cetak menurut tata naskah daerah
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mencetak ST dan SPD dengan susunan Lampiran I Peraturan Bupati Kotawaringin Barat Nomor 7 Tahun 2025.
+    measure: jumlah surat yang dikembalikan karena bentuknya salah
+    scenarios:
+      - Given ST puskesmas sudah terbit, When operator membuka pratinjau cetak, Then kop memuat pemerintah kabupaten, dinas kesehatan, dan nama puskesmas yang ditebalkan.
+      - Given SPD untuk satu pelaksana, When operator mencetaknya, Then keluar dua halaman A4 dengan halaman belakang berisi kolom tiba dan berangkat.
+    ui: [UI-09, UI-12]
+    tbl: [awcms_ssk_document_templates, awcms_ssk_documents, awcms_ssk_units]
+    perm: [ssk.documents.read, ssk.document_templates.read]
+    api: [sskDocumentPrint, sskTemplateList]
+    thr: []
+    alg: [ALG-009]
+  - id: REQ-050
+    cap: CAP-04
+    title: Penanda tangan SPD terpisah
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menolak penerbitan SPD selama pejabat penerbit SPD lembaga itu belum ditetapkan.
+    measure: nol SPD tanpa penerbit yang berwenang
+    scenarios:
+      - Given ST berbiaya disetujui dan pejabat penerbit SPD terdaftar, When operator menerbitkan, Then SPD memuat nama pejabat itu dan ST memuat kepala lembaga.
+      - Given ST berbiaya dan jabatan penerbit SPD kosong, When operator menerbitkan, Then penerbitan ditolak dan tidak ada nomor yang terpakai.
+    ui: [UI-08, UI-10]
+    tbl: [awcms_ssk_office_holders, awcms_ssk_documents]
+    perm: [ssk.documents.publish, ssk.office_holders.read]
+    api: [sskDocumentIssue, sskOfficeHolderList]
+    thr: [THR-003]
+    alg: [ALG-004, ALG-009]
+  - id: REQ-051
+    cap: CAP-03
+    title: Isian SPD
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS mewajibkan tempat berangkat dan alat angkut pada ST berbiaya.
+    measure: persentase SPD yang dilengkapi tulisan tangan sebelum ditandatangani
+    scenarios:
+      - Given ST berbiaya tanpa tempat berangkat, When pegawai melanjutkan ke pemeriksaan, Then langkah itu ditolak dan isiannya ditandai.
+      - Given ST tanpa biaya, When pegawai mengisinya, Then tempat berangkat dan alat angkut tidak ditanyakan.
+    ui: [UI-05]
+    tbl: [awcms_ssk_duty_orders, awcms_ssk_staff_positions]
+    perm: [ssk.duty_costs.update]
+    api: [sskDutyCostsReplace]
+    thr: []
+    alg: [ALG-009]
+
+  # ---------------------------------------------------------------- CAP-05
+  - id: REQ-030
+    cap: CAP-05
+    title: Unit organisasi
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menyimpan setiap unit dengan tingkat organisasi, unit induk, dan kode surat yang unik.
+    measure: kelengkapan unit terhadap struktur organisasi resmi
+    scenarios:
+      - Given puskesmas baru didaftarkan di bawah dinas dengan kode surat PKM-X, When disimpan, Then ia dapat dipilih sebagai unit pembuat ST.
+      - Given kode surat PKM-X sudah dipakai, When unit lain memakai kode yang sama, Then penyimpanan ditolak.
+    ui: [UI-10]
+    tbl: [awcms_ssk_units]
+    perm: [ssk.units.read, ssk.units.manage]
+    api: [sskUnitList, sskUnitCreate, sskUnitUpdate]
+    thr: []
+    alg: []
+  - id: REQ-031
+    cap: CAP-05
+    title: Register pejabat bertanggal
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menyimpan pemegang jabatan dengan kapasitas (definitif, Plt, atau Plh), nomor keputusan, dan masa berlaku.
+    measure: jumlah langkah persetujuan tanpa pejabat
+    scenarios:
+      - Given Kepala Bidang cuti, When admin menetapkan Plh tanggal 3 sampai 7, Then Plh menerima antrean selama tanggal itu.
+      - Given jabatan sudah punya pemegang definitif yang berlaku, When admin menambah pemegang definitif kedua pada tanggal yang sama, Then sistem menolak.
+    ui: [UI-10]
+    tbl: [awcms_ssk_office_holders]
+    perm: [ssk.office_holders.read, ssk.office_holders.assign, ssk.office_holders.revoke]
+    api: [sskOfficeHolderList, sskOfficeHolderAssign, sskOfficeHolderRevoke]
+    thr: [THR-003]
+    alg: [ALG-003]
+  - id: REQ-032
+    cap: CAP-05
+    title: Kebijakan alur berversi
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menerbitkan perubahan alur persetujuan sebagai versi baru yang tidak memengaruhi ST yang sedang berjalan.
+    measure: jumlah versi kebijakan
+    scenarios:
+      - Given ST sedang di langkah 2 versi 1, When versi 2 diterbitkan, Then ST itu tetap memakai versi 1.
+      - Given versi 1 sudah terbit, When admin mencoba mengubah langkahnya, Then sistem menolak dan menawarkan versi baru.
+    ui: [UI-11]
+    tbl: [awcms_ssk_approval_policies, awcms_ssk_approval_policy_steps]
+    perm: [ssk.approval_policies.read, ssk.approval_policies.configure, ssk.approval_policies.publish]
+    api: [sskApprovalPolicyList, sskApprovalPolicyCreate, sskApprovalPolicyPublish]
+    thr: [THR-007]
+    alg: [ALG-003]
+
+  - id: REQ-038
+    cap: CAP-05
+    title: Hierarki unit yang sah
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menolak unit yang jenis induknya tidak diizinkan oleh struktur organisasi.
+    measure: nol unit tanpa induk yang sah
+    scenarios:
+      - Given Puskesmas Contoh 1 terdaftar, When admin menambah Pustu Desa Contoh di bawahnya, Then pustu tersimpan dengan tingkat organisasi puskesmas.
+      - Given UPTD Laboratorium Kesehatan terdaftar, When admin menambah pustu di bawahnya, Then penyimpanan ditolak dan jenis induk yang sah disebut.
+    ui: [UI-10]
+    tbl: [awcms_ssk_units]
+    perm: [ssk.units.manage]
+    api: [sskUnitCreate, sskUnitUpdate]
+    thr: []
+    alg: [ALG-007]
+  - id: REQ-039
+    cap: CAP-05
+    title: Wilayah kerja unit
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menolak desa atau kelurahan yang sudah menjadi wilayah kerja puskesmas lain.
+    measure: jumlah desa dan kelurahan tanpa puskesmas
+    scenarios:
+      - Given Puskesmas Contoh 1 membawahi tiga desa, When admin menetapkan Pustu Desa Contoh untuk satu desa di antaranya, Then wilayah pustu tersimpan.
+      - Given Desa Contoh milik Puskesmas Contoh 1, When admin menambahkannya ke Puskesmas Contoh 2, Then penyimpanan ditolak dan puskesmas pemiliknya disebut.
+    ui: [UI-10]
+    tbl: [awcms_ssk_unit_service_areas]
+    perm: [ssk.units.read, ssk.units.manage]
+    api: [sskServiceAreasGet, sskServiceAreasReplace]
+    thr: []
+    alg: [ALG-007]
+  - id: REQ-040
+    cap: CAP-03
+    title: ST dari unit di bawah lembaga
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS meminta persetujuan pimpinan subunit hanya bila ST dibuat dari subunit.
+    measure: persentase ST subunit yang melewati pimpinannya
+    scenarios:
+      - Given ST dibuat dari Pustu Desa Contoh, When diajukan, Then langkah pertama menunggu penanggung jawab pustu.
+      - Given ST dibuat langsung atas nama puskesmas, When diajukan, Then langkah pimpinan subunit tercatat dilewati dan langkah tata usaha menjadi yang pertama.
+      - Given ST dibuat staf tata usaha puskesmas, When diajukan, Then kepala tata usaha hanya diminta memutuskan satu kali.
+    ui: [UI-05, UI-11]
+    tbl: [awcms_ssk_approval_policy_steps, awcms_ssk_approval_steps]
+    perm: [ssk.duty_submissions.create, ssk.duty_orders.read]
+    api: [sskApprovalPreview, sskDutyOrderSubmit]
+    thr: [THR-007]
+    alg: [ALG-003]
+
+  # ---------------------------------------------------------------- CAP-06
+  - id: REQ-033
+    cap: CAP-06
+    title: Akses bercakupan unit
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS menolak setiap baca dan tulis di luar cakupan pengguna, baik di API maupun di database.
+    measure: hasil uji akses silang unit dan tenant
+    scenarios:
+      - Given pegawai Puskesmas A, When ia meminta ST Puskesmas B lewat ID-nya, Then jawabannya tidak ditemukan dan percobaan tercatat.
+      - Given koneksi database tanpa konteks pengguna, When tabel SSK dibaca, Then hasilnya nol baris.
+    ui: [UI-04]
+    tbl: [awcms_ssk_duty_orders, awcms_ssk_agendas, awcms_ssk_documents]
+    perm: [ssk.duty_orders.read]
+    api: [sskDutyOrderGet, sskDutyOrderList]
+    thr: [THR-001]
+    alg: []
+  - id: REQ-034
+    cap: CAP-06
+    title: Biaya hanya bagi yang berkepentingan
+    persona: PSN-03
+    moscow: Must
+    statement: Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor.
+    measure: jumlah akses biaya yang ditolak
+    scenarios:
+      - Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
+      - Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
+    ui: [UI-06, UI-07]
+    tbl: [awcms_ssk_duty_order_cost_lines]
+    perm: [ssk.duty_costs.read]
+    api: [sskDutyCostsGet]
+    thr: [THR-002]
+    alg: []
+  - id: REQ-035
+    cap: CAP-06
+    title: NIP tersamar
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya menampilkannya penuh pada cetakan dokumen dan layar penerbitan.
+    measure: nol NIP penuh pada respons daftar (uji otomatis)
+    scenarios:
+      - Given daftar pelaksana, When ditampilkan, Then NIP tampil dengan hanya 4 digit terakhir.
+      - Given cetakan ST terbit, When dibuka operator surat, Then NIP tampil penuh dan pembukaannya tercatat.
+    ui: [UI-05, UI-09]
+    tbl: [awcms_ssk_staff_positions, awcms_ssk_documents]
+    perm: [ssk.units.read, ssk.documents.read]
+    api: [sskStaffSearch, sskDocumentPrint]
+    thr: [THR-002]
+    alg: []
+  - id: REQ-036
+    cap: CAP-06
+    title: Jejak audit
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS mencatat pelaku, waktu, objek, dan hasil setiap tulis dan setiap penolakan akses tanpa menyalin data pribadi ke dalam catatan.
+    measure: cakupan rute yang tercatat (uji otomatis)
+    scenarios:
+      - Given sebuah keputusan persetujuan, When auditor mencari kode pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
+      - Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
+    ui: [UI-06]
+    tbl: [awcms_ssk_agenda_events, awcms_ssk_approval_decisions]
+    perm: [ssk.duty_orders.read]
+    api: [sskDutyOrderTimeline]
+    thr: [THR-008]
+    alg: []
+  - id: REQ-037
+    cap: CAP-06
+    title: Dapat dipakai di ponsel
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS dapat dipakai untuk meninjau dan memutuskan ST pada lebar layar 360 piksel tanpa gulir mendatar.
+    measure: keberhasilan tugas pada uji usabilitas di ponsel
+    scenarios:
+      - Given layar 360 piksel, When penyetuju membuka tinjauan, Then ringkasan, alasan, dan tombol keputusan terjangkau tanpa gulir mendatar.
+      - Given pengguna hanya memakai papan ketik, When ia memutuskan ST, Then setiap kontrol terjangkau dan fokusnya terlihat.
+    ui: [UI-01, UI-07]
+    tbl: [awcms_ssk_approval_steps]
+    perm: [ssk.duty_decisions.approve]
+    api: [sskApprovalTaskList, sskApprovalDecide]
+    thr: []
+    alg: []
+
+  # ---------------------------------------------------------------- CAP-12
+  - id: REQ-041
+    cap: CAP-12
+    title: Membagikan agenda ke wilayah
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS menyembunyikan agenda dari pihak luar sampai pejabat unit membagikan ringkasannya ke wilayah tertentu.
+    measure: nol agenda terlihat pihak luar tanpa catatan pembagian
+    scenarios:
+      - Given agenda dikonfirmasi dan belum dibagikan, When kepala desa membuka jadwal, Then agenda itu tidak tampil.
+      - Given pejabat unit membagikan ringkasan ke dua RT, When ia menyimpan tanpa mencentang pernyataan bahwa ringkasan tidak mengungkap kondisi kesehatan warga, Then pembagian ditolak.
+    ui: [UI-03]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agenda_share_targets]
+    perm: [ssk.agenda_shares.read, ssk.agenda_shares.publish]
+    api: [sskAgendaShareGet, sskAgendaSharePublish]
+    thr: [THR-015, THR-017]
+    alg: [ALG-008]
+  - id: REQ-042
+    cap: CAP-12
+    title: Jadwal kegiatan wilayah
+    persona: PSN-08
+    moscow: Must
+    statement: Sistem HARUS menampilkan kepada pemangku kepentingan hanya jadwal yang dibagikan ke wilayahnya, wilayah di atasnya, atau wilayah di bawahnya.
+    measure: hasil uji akses silang wilayah
+    scenarios:
+      - Given jadwal dibagikan ke seluruh Desa Contoh, When ketua RT 02 desa itu membuka jadwal, Then jadwal tampil.
+      - Given jadwal dibagikan hanya ke RT 05, When ketua RT 02 membuka jadwal atau tautannya, Then jadwal tidak tampil dan tautannya dijawab tidak ditemukan.
+    ui: [UI-13]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agenda_share_targets, awcms_ssk_stakeholders]
+    perm: [ssk.regional_schedules.read]
+    api: [sskExternalScheduleList, sskExternalScheduleGet]
+    thr: [THR-014, THR-018]
+    alg: [ALG-008]
+  - id: REQ-043
+    cap: CAP-12
+    title: RW membawahi beberapa RT
+    persona: PSN-08
+    moscow: Must
+    statement: Sistem HARUS memberi akun RW jadwal semua RT yang terdaftar di bawahnya.
+    measure: kesesuaian daftar RT per RW dengan data desa
+    scenarios:
+      - Given RW 01 membawahi RT 01, RT 02, dan RT 03, When jadwal dibagikan ke RT 02, Then ketua RW 01 melihatnya.
+      - Given RT 04 berada di bawah RW 02, When jadwal dibagikan ke RT 04, Then ketua RW 01 tidak melihatnya.
+    ui: [UI-13, UI-15]
+    tbl: [awcms_ssk_neighborhoods, awcms_ssk_agenda_share_targets]
+    perm: [ssk.regional_schedules.read, ssk.neighborhoods.read, ssk.neighborhoods.manage]
+    api: [sskExternalScheduleList, sskNeighborhoodList, sskNeighborhoodCreate]
+    thr: [THR-014]
+    alg: [ALG-008]
+  - id: REQ-044
+    cap: CAP-12
+    title: Rekap kegiatan per jenjang
+    persona: PSN-09
+    moscow: Must
+    statement: Sistem HARUS menyajikan rekap kegiatan yang dibagikan hanya sebagai jumlah per unit dan wilayah.
+    measure: jumlah pemantau yang membuka rekap per bulan
+    scenarios:
+      - Given akun provinsi, When membuka rekap Februari, Then tampil jumlah kegiatan per unit dan per kecamatan tanpa judul kegiatan.
+      - Given akun RT, When membuka rekap, Then sistem menolak karena jenjangnya hanya berhak atas jadwal.
+    ui: [UI-14]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agenda_share_targets]
+    perm: [ssk.regional_summaries.read]
+    api: [sskExternalSummaryGet]
+    thr: [THR-014]
+    alg: [ALG-008]
+  - id: REQ-045
+    cap: CAP-12
+    title: Menandai jadwal sudah diterima
+    persona: PSN-08
+    moscow: Should
+    statement: Sistem HARUS mencatat siapa yang menandai sebuah jadwal sudah diterima dan kapan.
+    measure: persentase jadwal yang ditandai sebelum hari kegiatan
+    scenarios:
+      - Given kepala desa melihat jadwal baru, When ia menekan Sudah saya terima, Then unit penyelenggara melihat nama jabatan, wilayah, dan waktunya.
+      - Given akun provinsi, When mencoba menandai, Then sistem menolak karena jenjangnya hanya memantau.
+    ui: [UI-03, UI-13]
+    tbl: [awcms_ssk_share_acknowledgements]
+    perm: [ssk.share_acknowledgements.create, ssk.agenda_shares.read]
+    api: [sskExternalScheduleAcknowledge, sskAgendaShareGet]
+    thr: [THR-014]
+    alg: [ALG-008]
+  - id: REQ-046
+    cap: CAP-12
+    title: Akun pemangku kepentingan bertanggal akhir
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS mewajibkan jenjang, wilayah, dasar penunjukan, dan tanggal akhir pada setiap akun pemangku kepentingan.
+    measure: nol akun aktif melewati tanggal akhir
+    scenarios:
+      - Given ketua RT menjabat sampai 31 Desember 2028, When tanggal itu lewat, Then akunnya tidak dapat membuka jadwal apa pun.
+      - Given admin mengisi akun tanpa tanggal akhir, When ia menyimpan, Then penyimpanan ditolak dan isian tanggal ditandai.
+    ui: [UI-15]
+    tbl: [awcms_ssk_stakeholders]
+    perm: [ssk.stakeholders.read, ssk.stakeholders.assign, ssk.stakeholders.revoke]
+    api: [sskStakeholderList, sskStakeholderAssign, sskStakeholderRevoke]
+    thr: [THR-016]
+    alg: [ALG-008]
+  - id: REQ-047
+    cap: CAP-12
+    title: Data internal tidak keluar
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS menolak akun pemangku kepentingan pada setiap operasi dan layar internal.
+    measure: hasil uji semua rute internal dengan akun luar
+    scenarios:
+      - Given akun kepala desa, When meminta daftar ST lewat API, Then sistem menolak dan mencatat percobaannya.
+      - Given jadwal yang dibagikan, When kepala desa membukanya, Then nama pegawai, NIP, biaya, nomor surat, dan status persetujuan tidak ada dalam jawaban.
+    ui: [UI-13]
+    tbl: [awcms_ssk_stakeholders, awcms_ssk_agenda_shares]
+    perm: [ssk.regional_schedules.read]
+    api: [sskExternalScheduleGet, sskExternalScheduleList]
+    thr: [THR-015]
+    alg: [ALG-008]
+  - id: REQ-048
+    cap: CAP-12
+    title: Menarik jadwal yang dibagikan
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS menampilkan jadwal yang ditarik sebagai batal kepada penerimanya sampai tanggal kegiatan lewat.
+    measure: jumlah penarikan per alasan
+    scenarios:
+      - Given jadwal sudah ditandai diterima, When pejabat unit menariknya dengan alasan, Then penerima melihat tanda Batal dan alasannya.
+      - Given agenda dibatalkan, When jadwalnya masih aktif, Then jadwal itu ikut ditarik dalam transaksi yang sama.
+    ui: [UI-03, UI-13]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agendas]
+    perm: [ssk.agenda_shares.revoke, ssk.agendas.cancel, ssk.regional_schedules.read]
+    api: [sskAgendaShareWithdraw, sskAgendaCancel, sskExternalScheduleGet]
+    thr: []
+    alg: [ALG-001]
+
+  # ---------------------------------------------------------------- CAP-13 dan CAP-14
+  - id: REQ-052
+    cap: CAP-14
+    title: Jalur naskah per lembaga
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menerbitkan setiap naskah lewat satu jalur yang berlaku bagi lembaganya, yaitu kertas, TTE lewat SSK, atau SRIKANDI.
+    measure: jumlah naskah menurut jalur
+    scenarios:
+      - Given puskesmas memakai jalur TTE dan dinas memakai jalur kertas, When ST puskesmas disetujui, Then yang diminta adalah tanda tangan elektronik kepala puskesmas.
+      - Given jalur diganti saat sebuah ST sudah bernomor, When ST itu diselesaikan, Then ia tetap memakai jalur lamanya.
+    ui: [UI-18]
+    tbl: [awcms_ssk_issuance_modes, awcms_ssk_documents]
+    perm: [ssk.issuance_modes.read, ssk.issuance_modes.configure, ssk.issuance_modes.publish]
+    api: [sskIssuanceModeList, sskIssuanceModeCreate, sskIssuanceModePublish]
+    thr: [THR-007]
+    alg: [ALG-010]
+  - id: REQ-053
+    cap: CAP-13
+    title: Berkas PDF siap tanda tangan
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS membuat satu berkas PDF dari cuplikan dokumen yang isinya tidak berubah di antara pratinjau dan tanda tangan.
+    measure: nol selisih sidik jari antara pratinjau dan berkas yang ditandatangani
+    scenarios:
+      - Given ST terbit di jalur TTE, When kepala puskesmas membuka berkasnya, Then sidik jari yang tampil sama dengan berkas yang akan ditandatangani.
+      - Given berkas di penyimpanan berubah setelah dibuat, When tanda tangan diminta, Then sistem menolak dan mencatat kejadian keamanan.
+    ui: [UI-16]
+    tbl: [awcms_ssk_document_files, awcms_ssk_documents]
+    perm: [ssk.signatures.read]
+    api: [sskSignatureGet, sskUnsignedFileDownload]
+    thr: [THR-020]
+    alg: [ALG-010]
+  - id: REQ-054
+    cap: CAP-13
+    title: Menandatangani dengan TTE
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS membubuhkan TTE tersertifikasi hanya atas tindakan pejabat yang memegang jabatan penanda tangan pada hari itu.
+    measure: median lama dari terbit sampai ditandatangani
+    scenarios:
+      - Given kepala puskesmas memegang jabatannya dan sertifikatnya aktif, When ia memasukkan kode OTP, Then ST berstatus ditandatangani.
+      - Given kepala tata usaha membuka tautan yang sama, When ia mencoba menandatangani, Then sistem menolak karena ia bukan penanda tangannya.
+    ui: [UI-16]
+    tbl: [awcms_ssk_signature_requests, awcms_ssk_office_holders]
+    perm: [ssk.signatures.create, ssk.signatures.read]
+    api: [sskSignatureOtpRequest, sskSignatureCreate, sskSignatureGet]
+    thr: [THR-003, THR-020]
+    alg: [ALG-010]
+  - id: REQ-055
+    cap: CAP-13
+    title: Keadaan sertifikat diperiksa dulu
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS menolak permintaan tanda tangan bila keadaan sertifikat pejabat di BSrE bukan ISSUE.
+    measure: jumlah penolakan per keadaan sertifikat
+    scenarios:
+      - Given sertifikat pejabat berstatus EXPIRED, When ia membuka halaman tanda tangan, Then tampil bahwa masa berlakunya habis dan cara memperbaruinya.
+      - Given sertifikat berstatus ISSUE, When ia membuka halaman itu, Then tombol Minta kode OTP tersedia.
+    ui: [UI-16]
+    tbl: [awcms_ssk_signature_requests]
+    perm: [ssk.signatures.create]
+    api: [sskSignerCertificateGet]
+    thr: []
+    alg: [ALG-010]
+  - id: REQ-056
+    cap: CAP-13
+    title: Rahasia penanda tangan tidak disimpan
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS meneruskan OTP atau passphrase ke layanan tanda tangan tanpa menyimpannya di database, log, jejak audit, atau antrean.
+    measure: hasil pemeriksaan log dan cadangan
+    scenarios:
+      - Given pejabat menandatangani dengan OTP, When log dan jejak audit diperiksa, Then kodenya tidak ditemukan di mana pun.
+      - Given layanan tanda tangan tidak menjawab, When sistem mencatat kegagalannya, Then catatan itu tidak memuat isi permintaan.
+    ui: [UI-16]
+    tbl: [awcms_ssk_signature_requests]
+    perm: [ssk.signatures.create]
+    api: [sskSignatureCreate]
+    thr: [THR-019]
+    alg: [ALG-010]
+  - id: REQ-057
+    cap: CAP-13
+    title: Hasil tanda tangan diverifikasi
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menandai dokumen ditandatangani hanya setelah verifikasi menyatakan berkasnya utuh dan penanda tangannya sesuai.
+    measure: nol dokumen bertanda tangan yang gagal diverifikasi ulang
+    scenarios:
+      - Given layanan mengembalikan berkas bertanda tangan, When verifikasi menyatakan utuh dan nama penanda tangan sesuai, Then dokumen berstatus ditandatangani.
+      - Given verifikasi menyatakan penanda tangannya orang lain, When hasilnya diterima, Then dokumen tetap menunggu dan operator diberi tahu.
+    ui: [UI-16, UI-08]
+    tbl: [awcms_ssk_signature_requests, awcms_ssk_document_files]
+    perm: [ssk.signatures.create, ssk.signatures.read]
+    api: [sskSignatureCreate, sskSignatureGet]
+    thr: [THR-020]
+    alg: [ALG-010]
+  - id: REQ-058
+    cap: CAP-13
+    title: Memeriksa keaslian lewat kode QR
+    persona: PSN-08
+    moscow: Must
+    statement: Sistem HARUS menampilkan kepada pemindai kode QR hanya jenis, nomor, tanggal, jabatan penanda tangan, dan keadaan dokumen.
+    measure: jumlah pemeriksaan per bulan
+    scenarios:
+      - Given ST elektronik sah, When petugas di tempat tujuan memindai kodenya, Then tampil Sah beserta nomor dan jabatan penanda tangannya tanpa nama pelaksana.
+      - Given ST sudah dicabut, When kodenya dipindai, Then tampil Dicabut.
+    ui: [UI-19]
+    tbl: [awcms_ssk_documents]
+    perm: [ssk.signatures.read]
+    api: [sskDocumentVerifyPublic]
+    thr: [THR-021]
+    alg: [ALG-010]
+  - id: REQ-059
+    cap: CAP-13
+    title: Kembali ke kertas
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mengizinkan operator mengalihkan dokumen yang belum ditandatangani ke jalur kertas dengan alasan.
+    measure: persentase dokumen yang dialihkan
+    scenarios:
+      - Given layanan BSrE tidak dapat dihubungi dan petugas harus berangkat, When operator mengalihkan ST ke kertas dengan alasan, Then bentuk cetaknya tersedia dengan nomor yang sama.
+      - Given ST sudah ditandatangani elektronik, When operator mencoba mengalihkannya, Then sistem menolak.
+    ui: [UI-08]
+    tbl: [awcms_ssk_documents, awcms_ssk_signature_requests]
+    perm: [ssk.documents.update]
+    api: [sskDocumentSwitchToPaper]
+    thr: []
+    alg: [ALG-010]
+  - id: REQ-060
+    cap: CAP-14
+    title: Naskah diterbitkan di SRIKANDI
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mencatat nomor dan tanggal naskah dari SRIKANDI ke buku nomor tanpa mengambil nomor sendiri.
+    measure: nol nomor ganda antara kedua sistem
+    scenarios:
+      - Given lembaga memakai jalur SRIKANDI dan ST disetujui, When operator memasukkan nomor yang diberikan SRIKANDI, Then nomor itu tercatat dan pencacah SSK tidak bergerak.
+      - Given nomor itu sudah tercatat untuk ST lain, When operator menyimpannya, Then sistem menolak dan menyebut ST pemiliknya.
+    ui: [UI-17]
+    tbl: [awcms_ssk_archive_registrations, awcms_ssk_document_numbers]
+    perm: [ssk.archive_registrations.read, ssk.archive_registrations.update]
+    api: [sskArchiveRegistrationList, sskArchiveRegistrationConfirm]
+    thr: [THR-010, THR-022]
+    alg: [ALG-011]
+  - id: REQ-061
+    cap: CAP-14
+    title: Paket naskah untuk SRIKANDI
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS menyediakan paket berisi isian naskah dan berkasnya agar operator tidak mengetik ulang di SRIKANDI.
+    measure: median lama memasukkan satu naskah
+    scenarios:
+      - Given ST menunggu di antrean SRIKANDI, When operator membuka paketnya, Then perihal, klasifikasi, tujuan, dan isi dapat disalin satu per satu.
+      - Given kode klasifikasi lembaga belum diisi, When paket dibuka, Then kekurangannya disebut sebelum operator mulai menyalin.
+    ui: [UI-17]
+    tbl: [awcms_ssk_archive_registrations]
+    perm: [ssk.archive_registrations.read]
+    api: [sskArchivePackageGet]
+    thr: []
+    alg: [ALG-011]
+  - id: REQ-062
+    cap: CAP-14
+    title: Naskah SSK didaftarkan sebagai arsip
+    persona: PSN-05
+    moscow: Must
+    statement: Sistem HARUS mempertahankan setiap naskah bertanda tangan elektronik di antrean arsip sampai nomor registrasi SRIKANDI-nya tercatat.
+    measure: umur antrean terlama
+    scenarios:
+      - Given ST ditandatangani lewat SSK, When tanda tangannya diverifikasi, Then ia muncul di antrean arsip.
+      - Given tiga naskah belum terdaftar lebih dari tujuh hari, When operator membuka Beranda, Then ketiganya tampil sebagai tugas.
+    ui: [UI-17, UI-01]
+    tbl: [awcms_ssk_archive_registrations]
+    perm: [ssk.archive_registrations.read, ssk.archive_registrations.update]
+    api: [sskArchiveRegistrationList, sskArchiveRegistrationConfirm]
+    thr: [THR-022]
+    alg: [ALG-011]
+  - id: REQ-063
+    cap: CAP-14
+    title: Pengiriman otomatis tanpa ganda
+    persona: PSN-05
+    moscow: Should
+    statement: Sistem HARUS mengirim satu naskah paling banyak satu kali ke antarmuka SRIKANDI walaupun pengirimannya diulang.
+    measure: nol naskah ganda di SRIKANDI
+    scenarios:
+      - Given pengiriman terputus sebelum jawaban diterima, When pekerja mengulangnya, Then ia mencari kiriman sebelumnya lebih dulu dan tidak membuat naskah kedua.
+      - Given antarmuka SRIKANDI belum disediakan untuk daerah, When lembaga memilih pengiriman otomatis, Then pilihan itu ditolak dan jalur manual tetap berlaku.
+    ui: [UI-17, UI-18]
+    tbl: [awcms_ssk_archive_registrations, awcms_ssk_issuance_modes]
+    perm: [ssk.archive_registrations.create, ssk.issuance_modes.publish]
+    api: [sskArchiveRegistrationRetry, sskIssuanceModePublish]
+    thr: [THR-022, THR-023]
+    alg: [ALG-011]
+
+personas:
+  - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }
+  - { id: PSN-02, name: "Pejabat unit (Kepala Bidang, Kepala TU)", goal: Memastikan kegiatan unit perlu dan tidak bentrok }
+  - { id: PSN-03, name: Petugas keuangan, goal: Memastikan biaya tersedia dan tidak ganda }
+  - { id: PSN-04, name: "Pejabat akhir (Kepala Dinas, Kepala Puskesmas)", goal: "Memutuskan cepat, termasuk dari ponsel" }
+  - { id: PSN-05, name: Operator surat, goal: "Menerbitkan naskah dengan nomor dan format yang benar" }
+  - { id: PSN-06, name: Admin organisasi, goal: "Menjaga unit, pejabat, alur, dan templat tetap mutakhir" }
+  - { id: PSN-07, name: Auditor, goal: Menelusuri siapa memutuskan apa dan kapan tanpa bisa mengubahnya }
+  - { id: PSN-08, name: "Perangkat wilayah (camat, kepala desa, lurah, ketua RW, ketua RT)", goal: "Tahu kegiatan kesehatan di wilayahnya sebelum petugas datang" }
+  - { id: PSN-09, name: "Pemantau (pusat, provinsi, kabupaten)", goal: "Melihat sebaran kegiatan tanpa meminta laporan manual" }

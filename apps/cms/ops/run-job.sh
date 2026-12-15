@@ -1,0 +1,429 @@
+#!/usr/bin/env bash
+#
+# AWCMS job runner (host side) — the thing every line of `awcms-jobs.crontab`
+# calls.
+#
+# WHY IT EXISTS
+#
+# The production runtime image (`Dockerfile.production`, stage `runtime`) ships
+# only `dist/`, `node_modules/` and `package.json`. None of the 32 job targets in
+# the module registry can execute there — `bun run logs:audit:purge` answers
+# `Module not found "scripts/audit-log-purge.ts"`. The `jobs` stage of the same
+# Dockerfile is the same commit WITH `scripts/` and `src/`, and this script runs
+# jobs in that image.
+#
+# WHY IT IS IN THE REPO
+#
+# It used to live only on the host, beside a hand-copied snapshot of the source
+# used as a docker build context. That worked and it did not follow releases: a
+# deploy changed the app while the snapshot stayed put, so the cron ran the
+# PREVIOUS release's code against the NEW schema until somebody remembered to
+# refresh it, and nothing reported that. Versioning the runner here means the
+# scheduler and the app are updated by the same act.
+#
+# IMAGE RESOLUTION, in order:
+#
+#   1. `$AWCMS_JOBS_IMAGE` — an explicit pin, for a rollback or a test.
+#   2. `ghcr.io/ahliweb/awcms-jobs:<tag>` — published by `release.yml` from the
+#      same commit as the app image. Pulled if absent locally.
+#   3. A local build from `$AWCMS_JOBS_CONTEXT` — the legacy path, kept because
+#      Coolify prunes unreferenced images after every deploy and `awcms-jobs` is
+#      never referenced by a running container, so it IS deleted every time.
+#      Observed 2026-08-14: the first run after a redeploy failed with
+#      `pull access denied for awcms-jobs`.
+#
+# IMAGE vs HOST DRIFT (Issue #1131, L5)
+#
+# This script and its two generated env files are copied to the host by hand,
+# while the jobs image is pulled (`:latest` by default) on its own schedule. A
+# newer image can add a reader of a scoped secret to a job that an older host
+# `awcms-jobs.env-scoped` does not grant: the job then runs without the secret
+# and the push / telegram resolvers answer a non-retryable "misconfigured".
+# So `Dockerfile.production` (stage `jobs`) ships `run-job.sh` and both env
+# files under `$CONTAINER_WORKDIR/ops/`, and before any job starts this runner
+# compares the SHA-256 of its three host files with the image's and REFUSES on
+# any difference, a missing image copy included. The files list variable NAMES
+# only, never values, so shipping them in the image bakes in no secret.
+# There is no bypass switch: the fix is to install the image's copy.
+#
+# Usage:
+#   run-job.sh <bun-run-target> [extra args...]
+#   run-job.sh logs:audit:purge --dry-run
+set -euo pipefail
+
+JOB="${1:?usage: run-job.sh <bun-run-target> [args...]   e.g. run-job.sh email:dispatch --dry-run}"
+shift
+
+IMAGE="${AWCMS_JOBS_IMAGE:-}"
+REGISTRY_IMAGE="${AWCMS_JOBS_REGISTRY:-ghcr.io/ahliweb/awcms-jobs}"
+TAG="${AWCMS_JOBS_TAG:-latest}"
+CONTEXT="${AWCMS_JOBS_CONTEXT:-${HOME}/awcms-jobs}"
+APP_FILTER="${AWCMS_APP_FILTER:-n3gg3qudm91kqdy62znmyxuq}"
+NETWORK="${AWCMS_DOCKER_NETWORK:-coolify}"
+
+# The container's WORKDIR (`Dockerfile.production`) and the directory the two
+# artefact-writing jobs default to underneath it. `data-lifecycle:archive-purge`
+# writes `./var/data-lifecycle-archive` and `reporting:exports:dispatch` writes
+# `./var/reporting-exports`, both relative to the working directory — so ONE
+# mount at `var/` covers both without either job needing to be told anything.
+CONTAINER_WORKDIR="${AWCMS_JOBS_WORKDIR:-/home/bun/app}"
+DATA_DIR="${AWCMS_JOBS_DATA_DIR:-/var/lib/awcms-jobs}"
+
+# The generated companions to this script. Kept beside it deliberately: a runner
+# deployed without them must fail loudly rather than fall back to a partial
+# environment, because a job missing a variable takes the code's default, does
+# the inert thing, and reports success.
+#
+# `awcms-jobs.env-global` is what EVERY job gets. It is NOT called
+# `awcms-jobs.env-allowlist` (Issue #1120): that older name held every variable,
+# the job-specific secrets included, and was read by the previous runner. An old
+# runner that finds only its old file keeps working with the old, complete list;
+# this runner finds only the new names and refuses without them. Reusing the old
+# name would have let a half-deployed host hand every job every secret.
+GLOBAL="${AWCMS_JOBS_ENV_GLOBAL:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/awcms-jobs.env-global}"
+
+# The job-scoped secrets (Issue #1120): `<job-target> <VAR>` lines. A secret in
+# here is NOT in the global file, so it reaches only the job named on its line.
+# Same fail-closed rule as the global file: without it a job that reads one of
+# these would see it as unset, take the inert default, and report success — so a
+# runner deployed without it refuses to run anything.
+SCOPED="${AWCMS_JOBS_ENV_SCOPED:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/awcms-jobs.env-scoped}"
+
+log() { echo "$(date -Is) run-job.sh: $*"; }
+
+# The target must be a package script NAME, nothing else (Issue #1131, L4).
+# `bun run <path>` runs a file, so `run-job.sh ./scripts/security-readiness.ts`
+# would walk straight past the by-name refusal below. Real targets are
+# lower-case words joined by `:` and `-`.
+case "$JOB" in
+  -* | *[!A-Za-z0-9:_-]*)
+    log "job target must be a package script name (letters, digits, ':', '-', '_'); refusing" >&2
+    exit 1
+    ;;
+esac
+
+# Operator-only commands never run in a job container (Issue #1131, L4).
+# GENERATED from OPERATOR_ONLY_TARGETS: run `bun run jobs:env-allowlist:generate`
+# after changing that list; `bun run jobs:env-allowlist:check` fails when this
+# block is stale. It is before every docker call on purpose.
+# BEGIN GENERATED: operator-only targets (bun run jobs:env-allowlist:generate)
+# Source: OPERATOR_ONLY_TARGETS in scripts/jobs-env-allowlist.ts, where each
+# entry carries its reason. Do not edit between the markers; regenerate.
+case "$JOB" in
+  bench:booking | bench:commerce-load | commerce:deploy:preflight | config:validate | database:capacity:check | database:pgbouncer:verify | jobs:env-allowlist:check | jobs:env-allowlist:generate | security:readiness | subject-data:coverage:check | telegram:webhook:register)
+    log "$JOB is an operator-only command and does not run in a job container; refusing" >&2
+    log "  It needs variables the runner never copies (or is a CI/developer gate), so" >&2
+    log "  it would run against a partial environment and print a misleading report." >&2
+    log "  Run it with the full deployment environment instead (docs/awcms/deploy-coolify.md)." >&2
+    exit 1
+    ;;
+esac
+# END GENERATED: operator-only targets
+
+# Compare the host copies of this script and the two env files with the ones
+# baked into $IMAGE (Issue #1131, L5). One `docker run` prints the image's
+# SHA-256 for all three; nothing from the image is executed or copied, and the
+# container has no network. Any difference, an unreadable host file or an image
+# that does not carry the files (built before L5, or the legacy local build)
+# refuses the run: a skewed pair is how a job ends up without its secret and
+# still reports success.
+verify_image_ops() {
+  local image_ops="$CONTAINER_WORKDIR/ops" self sums pair name host image_sum host_sum
+  local drift=0
+  self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+  if ! sums=$(docker run --rm --network none --entrypoint sha256sum "$IMAGE" \
+    "$image_ops/run-job.sh" "$image_ops/awcms-jobs.env-global" "$image_ops/awcms-jobs.env-scoped" 2>/dev/null); then
+    log "cannot read run-job.sh and the env files from $IMAGE (expected under $image_ops) — refusing to run $JOB" >&2
+    log "  The image predates Issue #1131 L5 or is a legacy local build. Use an image" >&2
+    log "  built from the same release as this runner (AWCMS_JOBS_IMAGE / AWCMS_JOBS_TAG)." >&2
+    exit 1
+  fi
+
+  for pair in "run-job.sh|$self" "awcms-jobs.env-global|$GLOBAL" "awcms-jobs.env-scoped|$SCOPED"; do
+    name="${pair%%|*}"
+    host="${pair#*|}"
+    image_sum=$(printf '%s\n' "$sums" | awk -v p="$image_ops/$name" '$2 == p { print $1 }')
+    host_sum=$(sha256sum "$host" 2>/dev/null | awk '{ print $1 }') || host_sum=""
+    case "$image_sum" in
+      *[!0-9a-f]* | "") image_sum="" ;;
+    esac
+    if [ -z "$image_sum" ] || [ "${#image_sum}" -ne 64 ]; then
+      log "image $IMAGE reported no usable checksum for $name — refusing to run $JOB" >&2
+      drift=1
+    elif [ -z "$host_sum" ]; then
+      log "host file $host is not readable — refusing to run $JOB" >&2
+      drift=1
+    elif [ "$host_sum" != "$image_sum" ]; then
+      log "host $name differs from the copy in $IMAGE — refusing to run $JOB" >&2
+      log "  host $host_sum  $host" >&2
+      log "  image $image_sum  $image_ops/$name" >&2
+      drift=1
+    fi
+  done
+
+  if [ "$drift" -ne 0 ]; then
+    log "  Host files and image come from different releases. Install the image's" >&2
+    log "  copies next to run-job.sh (write each to a temp file, then mv it into place):" >&2
+    log "    docker run --rm --entrypoint cat $IMAGE $image_ops/<file> > <tmp>" >&2
+    log "  or pin AWCMS_JOBS_IMAGE to the image that matches the host files (rollback)." >&2
+    exit 1
+  fi
+}
+
+if [ -z "$IMAGE" ]; then
+  IMAGE="${REGISTRY_IMAGE}:${TAG}"
+  if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    if docker pull -q "$IMAGE" >/dev/null 2>&1; then
+      log "pulled $IMAGE"
+    else
+      # The registry image does not exist yet (it ships from `release.yml`).
+      # Fall back to a local build — but CHECK FIRST whether we already built
+      # one. The original version of this branch did not, so with 23 jobs on
+      # timers it ran `docker build` every couple of minutes, forever. It was
+      # invisible in the job's own output (each run still succeeded) and showed
+      # up only as `local build complete` on every single tick.
+      IMAGE="awcms-jobs:local"
+      if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+        log "$REGISTRY_IMAGE:$TAG unavailable — building $IMAGE from $CONTEXT"
+        docker build -q -t "$IMAGE" "$CONTEXT" >/dev/null
+        log "local build complete"
+      fi
+    fi
+  fi
+fi
+
+APP=$(docker ps --filter "name=${APP_FILTER}" --format '{{.Names}}' | head -1)
+if [ -z "$APP" ]; then
+  log "app container not running — skipping $JOB" >&2
+  exit 1
+fi
+
+# Refuse before anything is copied or started if the host files and the image
+# disagree (Issue #1131, L5). After the app-container check so a host with no
+# app running does not pay a docker run for nothing.
+verify_image_ops
+
+ENVFILE=$(mktemp /tmp/awcms-job-env.XXXXXX)
+chmod 600 "$ENVFILE"
+trap 'rm -f "$ENVFILE"' EXIT
+
+if [ ! -r "$GLOBAL" ]; then
+  log "global env file not readable at $GLOBAL — refusing to run $JOB" >&2
+  log "  Deploy ops/awcms-jobs.env-global beside this script, or point" >&2
+  log "  AWCMS_JOBS_ENV_GLOBAL at it. Running with a partial environment" >&2
+  log "  makes a job take code defaults and report success." >&2
+  exit 1
+fi
+
+if [ ! -r "$SCOPED" ]; then
+  log "job-scoped env file not readable at $SCOPED — refusing to run $JOB" >&2
+  log "  Deploy ops/awcms-jobs.env-scoped beside this script (BOTH generated" >&2
+  log "  files go next to run-job.sh), or point AWCMS_JOBS_ENV_SCOPED at it." >&2
+  log "  Without it a job that reads a scoped secret takes the code default" >&2
+  log "  and reports success." >&2
+  exit 1
+fi
+
+# Env is read from the RUNNING app container each tick, so a Coolify env change
+# takes effect on the next run. The container name changes on every deploy, so it
+# is resolved above and never hardcoded.
+#
+# Selected by exact NAME from the generated global file, not by prefix. The prefix
+# pattern this replaced dropped 81 of the 171 variables the code reads —
+# including both artefact-root paths, every `TENANT_DOMAIN_CLOUDFLARE_*` (because
+# `^CLOUDFLARE_` is anchored and those do not start with it), and every
+# `VISITOR_ANALYTICS_*` retention window that `analytics:purge` exists to
+# enforce. `-F -x` on the name half is what makes a partial match impossible.
+NAMES=$(grep -vE '^\s*(#|$)' "$GLOBAL" || true)
+
+# A comments-only or blank global file makes grep exit 1, which `set -e` would
+# turn into a silent exit before any message. Say why instead: a runner with no
+# global names would start every job without DATABASE_URL.
+if [ -z "$NAMES" ]; then
+  log "global env file $GLOBAL lists no variables — refusing to run $JOB" >&2
+  log "  It is empty or only comments (truncated or mis-generated). Replace it" >&2
+  log "  with the awcms-jobs.env-global from the same release as run-job.sh." >&2
+  exit 1
+fi
+
+# Add the secrets scoped to THIS job, after checking BOTH files, in one pass.
+# Every check below refuses the run, because each one is a way for a job to end
+# up with the wrong environment and still report success:
+#
+# - a carriage return (a CRLF checkout): `PUSH_VAPID_PRIVATE_KEY\r` is a name
+#   that matches nothing, so the grant would silently not happen;
+# - a line that is not exactly two fields: a skipped grant is a job missing its
+#   secret;
+# - a scoped VAR that is ALSO in the global file: the global file reaches every
+#   job, so the scoping would be void. This is the signature of a version skew —
+#   the new scoped file beside an old, complete global list;
+# - no grant lines at all: an empty or truncated file would scope nothing;
+# - the two files carry different fingerprints, or one has none: the generator
+#   writes the SAME digest into both, so a pair that disagrees comes from
+#   different releases (an old scoped file beside a new global file runs, exits
+#   0, and leaves jobs without their provider secrets).
+#
+# The job is compared as a whole STRING (`($1 "") == (ENVIRON["JOB"] "")`, never a
+# regex or prefix, and never numerically even when a target looks like a number),
+# so `push:dispatch` does not match `push:dispatch:dry` or `xpush:dispatch`. It is
+# passed through the environment, not `awk -v`, so a backslash in a target is not
+# interpreted.
+SCOPED_NAMES=$(JOB="$JOB" awk '
+  /\r/ { printf "%s line %d has a carriage return (CRLF)\n", FILENAME, FNR > "/dev/stderr"; bad = 1; next }
+  /^# awcms-jobs-env-fingerprint: / {
+    if ((FILENAME in fp) || NF != 3 || length($3) != 64 || $3 !~ /^[0-9a-f]+$/) {
+      printf "%s has a duplicate or malformed fingerprint line\n", FILENAME > "/dev/stderr"; bad = 1
+    } else { fp[FILENAME] = $3 }
+    next
+  }
+  /^[[:space:]]*(#|$)/ { next }
+  FILENAME == ARGV[1] { gl[$0] = 1; next }
+  NF != 2 { printf "malformed line %d: %s\n", FNR, $0 > "/dev/stderr"; bad = 1; next }
+  { grants++ }
+  ($2 in gl) { printf "%s is in BOTH the global file and the scoped file (stale global file?)\n", $2 > "/dev/stderr"; bad = 1 }
+  ($1 "") == (ENVIRON["JOB"] "") { print $2 }
+  END {
+    if (grants == 0) { print "the scoped file has no grant lines" > "/dev/stderr"; bad = 1 }
+    g = (ARGV[1] in fp) ? fp[ARGV[1]] : "none"
+    c = (ARGV[2] in fp) ? fp[ARGV[2]] : "none"
+    if (g == "none" || c == "none" || g != c) {
+      printf "fingerprint mismatch: %s=%s, %s=%s (the files come from different releases, or one has no fingerprint)\n", ARGV[1], g, ARGV[2], c > "/dev/stderr"
+      bad = 1
+    }
+    exit bad
+  }
+' "$GLOBAL" "$SCOPED") || {
+  log "env files $GLOBAL / $SCOPED are inconsistent — refusing to run $JOB" >&2
+  log "  Replace awcms-jobs.env-global, awcms-jobs.env-scoped and run-job.sh" >&2
+  log "  together from the same release." >&2
+  exit 1
+}
+if [ -n "$SCOPED_NAMES" ]; then
+  NAMES=$(printf '%s\n%s\n' "$NAMES" "$SCOPED_NAMES")
+fi
+
+# DATABASE_URL is the `awcms_app` credential. A job on the worker client prefers
+# WORKER_DATABASE_URL and uses DATABASE_URL only when the first is blank, so once
+# the host has configured the worker role the broader login is withheld from every
+# job whose code cannot reach the app client (Issue #1132). A job that can reach it
+# (the one-off backfills, `telegram:chat:rekey`, a script that opens its own
+# connection) keeps it. Which is which is derived from the import closure.
+# BEGIN GENERATED: targets that need DATABASE_URL (bun run jobs:env-allowlist:generate)
+# Source: appConnectionTargets() in scripts/jobs-env-allowlist.ts, derived from each
+# target's import closure. Do not edit between the markers; regenerate.
+case "$JOB" in
+  blog:legacy:article-paths | blog:legacy:cutover:verify | blog:legacy:import | blog:legacy:redirects:import | changesets:policy:check | channel-accounts:secrets:rekey | check:astro-frontmatter:check | check:astro-scripts:check | check:docs | check:docs:translation | ci:local | commerce:booking:reconcile | commerce:inventory:cutover | commerce:tax:cutover | commerce:whatsapp:cutover | data-lifecycle:registry:check | db:commerce:renumber | db:migrate | deps:audit:check | deps:freshness | deps:issues:sync | deps:license:check | deps:provider-changelog:check | docs:i18n:stamp | docs:i18n:stamp:check | email:senders:verify | email:templates:seed-defaults | entitlements:backfill | family:conformance:check | graph:artifacts:check | hr-commission:intents:post | identity-access:permissions:backfill | identity:mfa-collisions:preflight | identity:principals:preflight | modules:table-writes:check | omnichannel-inbox:sla | ops:restore-drill | payroll:catalog-boundary:check | payroll:sql-boundary:check | release:verify | telegram:chat:rekey | version:check)
+    WITHHOLD_DATABASE_URL=0
+    ;;
+  *)
+    WITHHOLD_DATABASE_URL=1
+    ;;
+esac
+# END GENERATED: targets that need DATABASE_URL
+
+# A job that runs as its OWN database role (Issue #1156, audit H-A of PR #1260)
+# receives none of the shared logins, whatever the host configured: next to its
+# key ring, `DATABASE_URL` (awcms_app) or `WORKER_DATABASE_URL` (awcms_worker)
+# would be a broader credential than the role it was given.
+# BEGIN GENERATED: dedicated-role jobs (bun run jobs:env-allowlist:generate)
+# Source: dedicatedRoleTargets() in scripts/jobs-env-allowlist.ts, derived from each
+# target's import closure. Do not edit between the markers; regenerate.
+case "$JOB" in
+  payroll:catalog-boundary:job | social-publishing:dispatch | telegram-engagement:dispatch)
+    WITHHOLD_ALL_DATABASE_URLS=1
+    ;;
+  *)
+    WITHHOLD_ALL_DATABASE_URLS=0
+    ;;
+esac
+# END GENERATED: dedicated-role jobs
+
+# An app-role job whose code never opens the worker connection (audit L-5 of
+# PR #1301) holds the app login and, for the senders job, the secret key ring;
+# a third credential it never uses would only widen what a compromised job holds.
+# BEGIN GENERATED: app-role jobs that never open the worker connection (bun run jobs:env-allowlist:generate)
+# Source: appRoleTargetsWithoutWorkerClient() in scripts/jobs-env-allowlist.ts, derived
+# from each app-role exception's import closure. Do not edit between the markers; regenerate.
+case "$JOB" in
+  email:senders:verify | omnichannel-inbox:sla)
+    WITHHOLD_WORKER_DATABASE_URL=1
+    ;;
+  *)
+    WITHHOLD_WORKER_DATABASE_URL=0
+    ;;
+esac
+# END GENERATED: app-role jobs that never open the worker connection
+
+# `WORKER_DATABASE_URL` counts as configured only when it is not blank after
+# trimming, exactly as `readConfiguredUrl` in `src/lib/database/client.ts` reads
+# it: a blank value falls back to DATABASE_URL, so the credential stays.
+docker exec "$APP" printenv \
+  | WITHHOLD="$WITHHOLD_DATABASE_URL" DEDICATED="$WITHHOLD_ALL_DATABASE_URLS" NOWORKER="$WITHHOLD_WORKER_DATABASE_URL" awk -F= '
+      NR==FNR { want[$0]=1; next }
+      ($1 in want) {
+        if (ENVIRON["DEDICATED"] == "1" && ($1 == "DATABASE_URL" || $1 == "WORKER_DATABASE_URL" || $1 == "SETUP_DATABASE_URL")) next
+        if (ENVIRON["NOWORKER"] == "1" && $1 == "WORKER_DATABASE_URL") next
+        kept[++n] = $0
+        if ($1 == "DATABASE_URL") db = n
+        if ($1 == "WORKER_DATABASE_URL") {
+          value = substr($0, length($1) + 2)
+          gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+          worker = (value != "")
+        }
+      }
+      END {
+        for (i = 1; i <= n; i++) {
+          if (i == db && ENVIRON["WITHHOLD"] == "1" && worker) continue
+          print kept[i]
+        }
+      }
+    ' <(printf '%s\n' "$NAMES") - \
+  > "$ENVFILE"
+
+if [ "$WITHHOLD_ALL_DATABASE_URLS" = "1" ]; then
+  log "DATABASE_URL, WORKER_DATABASE_URL and SETUP_DATABASE_URL withheld from $JOB (it runs as its own database role)"
+elif [ "$WITHHOLD_WORKER_DATABASE_URL" = "1" ]; then
+  log "WORKER_DATABASE_URL withheld from $JOB (it runs as awcms_app and never opens the worker connection)"
+elif [ "$WITHHOLD_DATABASE_URL" = "1" ] && ! grep -q '^DATABASE_URL=' "$ENVFILE"; then
+  log "DATABASE_URL withheld from $JOB (WORKER_DATABASE_URL is configured; this job never opens the app connection)"
+fi
+
+COPIED=$(wc -l < "$ENVFILE" | tr -d ' ')
+if [ "$COPIED" -eq 0 ]; then
+  log "copied 0 environment variables from $APP — refusing to run $JOB" >&2
+  log "  Every job would run with no DATABASE_URL and most would still exit 0." >&2
+  exit 1
+fi
+
+# The volume the finding was really about. Without `-v`, `docker run --rm` gave
+# `data-lifecycle:archive-purge` and `reporting:exports:dispatch` a filesystem
+# that was deleted seconds later, while `awcms_data_lifecycle_archive_manifests`
+# and `awcms_report_export_runs` recorded the artefacts as PRESENT. The README's
+# restore procedure could not be executed and a scheduled export 404'd on
+# download — and nothing reported either, because writing the file really did
+# succeed.
+mkdir -p "$DATA_DIR"
+
+# A path the operator has overridden to somewhere OUTSIDE the mount is the same
+# defect wearing a configuration. Named rather than silently tolerated, because
+# the symptom is identical to success.
+while IFS='=' read -r name value; do
+  case "$name" in
+    DATA_LIFECYCLE_ARCHIVE_ROOT_PATH | REPORTING_EXPORT_ROOT_PATH)
+      case "$value" in
+        ./var/* | var/* | "$CONTAINER_WORKDIR"/var/*) ;;
+        *)
+          log "WARNING: $name=$value is outside the mounted $CONTAINER_WORKDIR/var" >&2
+          log "  Artefacts written there vanish with the container while the" >&2
+          log "  database keeps recording them as present." >&2
+          ;;
+      esac
+      ;;
+  esac
+done < "$ENVFILE"
+
+log "$JOB $* (image=$IMAGE app=$APP env=$COPIED vars data=$DATA_DIR)"
+docker run --rm --network "$NETWORK" --env-file "$ENVFILE" \
+  -v "$DATA_DIR:$CONTAINER_WORKDIR/var" \
+  "$IMAGE" bun run "$JOB" "$@"

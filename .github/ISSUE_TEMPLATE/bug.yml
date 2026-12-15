@@ -1,0 +1,153 @@
+# Templat issue: bug.
+name: Laporan bug
+description: Perilaku yang salah dibanding yang seharusnya.
+title: "[Fase/SEQ] fix: ringkasan"
+labels: ["jenis:fix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Repo ini publik.** Jangan menempelkan rahasia, token, data pribadi, atau log yang memuatnya. Samarkan dulu.
+        Kerentanan keamanan dilaporkan lewat kanal privat repo, bukan lewat issue.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Di mana bug terlihat, versi atau commit, dan dampaknya.
+    validations:
+      required: true
+  - type: input
+    id: induk
+    attributes:
+      label: ID induk
+      description: "ID kebutuhan atau spesifikasi yang dilanggar (`REQ-nnn`, `UI-nnn`, `THR-nnn`, `TBL-nnn`, `PERM-nnn`, `API-nnn`), dipisah koma. Tanpa induk, tulis `N/A (jalur ringkas)` atau `N/A (bukan produk: alasan)`."
+      placeholder: REQ-042
+    validations:
+      required: true
+  - type: dropdown
+    id: keparahan
+    attributes:
+      label: Keparahan
+      description: Penilaian dampak ke pengguna dan data, bukan urgensi jadwal (urgensi ada di prioritas).
+      options:
+        - Kritis - kehilangan atau kebocoran data, produksi mati, atau pelanggaran keamanan
+        - Tinggi - fungsi inti gagal tanpa jalan memutar
+        - Sedang - fungsi gagal tetapi ada jalan memutar
+        - Rendah - kosmetik atau gangguan kecil
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Langkah mereproduksi
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Hasil yang diharapkan
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Hasil yang terjadi
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Tiap butir ditulis sebagai skenario Given/When/Then dan termasuk uji regresi yang membuktikan bug tidak kembali.
+      value: |
+        - [ ] Given ... When ... Then bug tidak lagi terjadi
+        - [ ] Ada uji yang gagal sebelum perbaikan dan lolos sesudahnya
+    validations:
+      required: true
+  - type: textarea
+    id: nfr
+    attributes:
+      label: Persyaratan non-fungsional (NFR)
+      description: "Empat dimensi wajib diisi. Tiap dimensi berisi kriteria terukur atau dampak perbaikan, atau `tidak relevan: alasan`."
+      value: |
+        - Keamanan:
+        - Privasi:
+        - Performa:
+        - Aksesibilitas:
+    validations:
+      required: true
+  - type: textarea
+    id: risiko_rollback
+    attributes:
+      label: Risiko dan rencana rollback
+      description: Risiko perbaikan, cara mendeteksi bila perbaikan salah, dan cara mundur. Bila tidak menyentuh produksi, tulis `Tidak menyentuh produksi` dan alasannya.
+      placeholder: |
+        Dampak:
+        Deteksi:
+        Cara mundur:
+    validations:
+      required: true
+  - type: textarea
+    id: rencana_uji
+    attributes:
+      label: Rencana uji
+      description: Wajib memuat uji regresi (jenis uji, berkas atau perintah) yang gagal sebelum perbaikan dan lolos sesudahnya, ditambah uji lain yang perlu.
+      placeholder: |
+        - Regresi: ...
+    validations:
+      required: true
+  - type: textarea
+    id: scope-out
+    attributes:
+      label: Scope - Out
+      description: Temuan lain di sekitar bug ini dicatat sebagai issue terpisah.
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options:
+        - S
+        - M
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioritas yang diusulkan
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+    validations:
+      required: true
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Definition of Done
+      description: "Inti DOD-U. Set lengkap per jenis pekerjaan (kode, dokumen, ops, riset) ada di standar issue §7."
+      options:
+        - label: Semua acceptance criteria terpenuhi, termasuk uji regresi
+          required: true
+        - label: Uji dan check wajib repo berstatus SUCCESS
+          required: true
+        - label: Dokumentasi yang terdampak diperbarui di PR yang sama
+          required: true
+        - label: PR memuat `Closes #<nomor issue ini>`
+          required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Pemeriksaan keamanan isi
+      options:
+        - label: Issue ini tidak memuat rahasia, data pribadi, atau nama repo privat
+          required: true
+        - label: Dampak keamanan, privasi, dan aksesibilitas sudah dinilai (hasilnya ada di isian NFR)
+          required: true

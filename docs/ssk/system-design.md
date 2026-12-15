@@ -1,0 +1,342 @@
+# Rancangan sistem
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-15`
+- Changeset: `Versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+
+Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
+
+## 1. Ringkasan
+
+| Keputusan | Pilihan | Alasan singkat |
+| --- | --- | --- |
+| Bentuk | Satu aplikasi, satu modul `ssk`, satu PostgreSQL | Agenda, ST, nomor, dan keputusan berubah bersama dalam satu transaksi |
+| Kebenaran | Baris di PostgreSQL | Tidak ada cache untuk data ST |
+| Pekerjaan lambat | Pekerja terjadwal, di luar permintaan | Pemindaian dan notifikasi tidak menahan pengguna |
+| Berkas | Objek privat, hanya lewat aplikasi | Setiap unduhan diperiksa izinnya |
+| Skala | Satu server cukup pada asumsi sekarang | Lihat §6 |
+
+Yang sulit di sistem ini bukan jumlah pengguna. Yang sulit adalah dua orang bertindak pada saat yang sama atas nomor, isi, atau pegawai yang sama.
+
+## 2. Komponen
+
+```mermaid
+flowchart TB
+    U[Peramban pegawai] -->|HTTPS| P[Proksi TLS<br/>milik server]
+    M[Ponsel mitra wilayah<br/>slice E1] -->|HTTPS| P
+    P --> C
+    subgraph Host[Server aplikasi]
+        C[cms<br/>Astro SSR di Bun<br/>admin dan API]
+        J[jobs<br/>pekerja terjadwal]
+        S[storefront<br/>situs publik statis]
+        V[clamd<br/>pemindai, BARU]
+        DB[(PostgreSQL 18)]
+    end
+    P --> S
+    C -->|awcms_app| DB
+    J -->|awcms_worker| DB
+    C -->|unggah, unduh| O[(Objek privat)]
+    J -->|baca berkas| O
+    J --> V
+    J -.->|opsional| W[Web Push]
+    C -.->|slice E2| X[Esign Client Service<br/>milik Diskominfo]
+    J -.->|slice E2, bila ada antarmukanya| Y[SRIKANDI]
+    B[backup, offsite-copy,<br/>restore-drill] --> DB
+    B --> R[(Cadangan terenkripsi<br/>di luar server)]
+```
+
+Diagram menunjukkan bahwa hanya proksi yang terbuka ke jaringan; database, pemindai, dan objek tidak dapat dicapai dari peramban.
+
+| Komponen | Tugas | Status |
+| --- | --- | --- |
+| `cms` | Layar admin, API, pemeriksaan izin, transaksi | Platform |
+| `jobs` | Pekerjaan terjadwal, satu instans per nama lewat kunci advisori | Platform |
+| PostgreSQL | Data, RLS, batasan, trigger, outbox | Platform |
+| Penyimpanan objek privat | Pindaian PDF | Platform untuk gambar; PDF **perlu ditambah** |
+| `clamd` | Memindai pindaian | **Baru**, [ADR-SSK-0008](adr/0008-pemindaian-pindaian.md) |
+| `backup`, `offsite-copy`, `restore-drill` | Cadangan terenkripsi dan latihannya | Platform |
+| Proksi TLS | Sertifikat, pengalihan ke HTTPS | Disediakan server; belum dipilih |
+
+## 3. Isi modul `ssk`
+
+```mermaid
+flowchart LR
+    R[Rute API dan layar admin] --> A[application<br/>satu berkas per operasi]
+    A --> D[domain<br/>aturan murni, tanpa I/O]
+    A --> I[infrastructure<br/>SQL dan objek]
+    A --> X[port modul lain]
+    X --> IA[identity_access]
+    X --> HR[hr_workforce]
+    X --> TA[tenant_admin]
+    X --> LG[logging]
+    A --> OB[domain_event_runtime<br/>outbox]
+```
+
+Diagram menunjukkan arah ketergantungan: aturan domain tidak mengenal database, dan modul lain hanya dicapai lewat port-nya.
+
+- **domain** berisi ALG-001 sampai ALG-011 sebagai fungsi murni. Ujinya tidak memerlukan database.
+- **application** membuka transaksi, memeriksa izin dan cakupan, memanggil domain, menulis, lalu mencatat audit.
+- **infrastructure** berisi kueri. Tidak ada kueri di rute atau layar.
+
+## 4. Alur yang menentukan
+
+### 4.1 Mengajukan ST
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Peramban
+    participant C as cms
+    participant D as PostgreSQL
+    B->>C: POST submit, Idempotency-Key, rowVersion
+    C->>D: BEGIN, konteks tenant, klaim kunci idempotensi
+    C->>D: kunci baris ST FOR UPDATE, cocokkan versi
+    C->>D: kunci advisori tiap pelaksana, urut ID
+    C->>D: periksa bentrok tanggal
+    C->>D: baca kebijakan dan pejabat yang berlaku
+    C->>D: tulis putaran, langkah, status, outbox, audit
+    C->>D: COMMIT
+    C-->>B: 200 putaran dan langkah
+```
+
+Diagram menunjukkan bahwa pemeriksaan bentrok terjadi setelah semua pelaksana dikunci, sehingga dua ST yang diajukan bersamaan tidak sama-sama lolos.
+
+### 4.2 Memutuskan
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Pejabat
+    participant C as cms
+    participant D as PostgreSQL
+    B->>C: POST decision, sidik jari isi yang dilihat
+    C->>D: BEGIN, kunci baris ST lalu langkah
+    alt putaran sudah berganti
+        C-->>B: 409 STALE_ROUND
+    else bukan pejabat, pembuat, atau pelaksana
+        C-->>B: 403 dengan alasan
+    else sah
+        C->>D: sisipkan keputusan (unik per langkah dan per orang)
+        C->>D: buka langkah berikutnya atau setujui ST
+        C->>D: outbox, audit, COMMIT
+        C-->>B: 200 jabatan berikutnya
+    end
+```
+
+Diagram menunjukkan bahwa keputusan ditolak bila isi yang dilihat pejabat bukan lagi isi yang berlaku.
+
+### 4.3 Menerbitkan
+
+Satu transaksi: kunci ST, pastikan penerbit SPD terdaftar, kunci pencacah nomor, naikkan nilainya, tulis nomor, cuplikan, sidik jari, dan dokumen. Gagal di titik mana pun membatalkan semuanya, termasuk nomornya. Karena itu tidak ada nomor yang hilang dan tidak ada dokumen tanpa nomor.
+
+### 4.4 Mengunggah pindaian
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Operator
+    participant C as cms
+    participant O as Objek privat
+    participant D as PostgreSQL
+    participant J as jobs
+    participant V as clamd
+    B->>C: POST PDF
+    C->>D: periksa izin dan status (transaksi pendek)
+    C->>O: alirkan sambil menghitung SHA-256, batas 10 MB
+    C->>D: catat berkas, scan_status pending
+    C-->>B: 201, sedang diperiksa
+    J->>D: klaim pending, FOR UPDATE SKIP LOCKED
+    J->>O: baca berkas, cocokkan SHA-256
+    J->>V: pindai
+    alt bersih
+        J->>D: clean, dokumen menjadi signed, audit
+    else terinfeksi atau bukan PDF
+        J->>D: rejected, dokumen tetap issued, audit
+        J->>O: hapus berkas
+    end
+```
+
+Diagram menunjukkan bahwa dokumen baru dianggap ditandatangani setelah pindaiannya lolos, dan tidak ada panggilan ke luar yang terjadi di dalam transaksi database.
+
+Berkas yang terlanjur tersimpan tanpa catatan, misalnya karena koneksi putus di langkah 4, dibersihkan pekerjaan harian setelah berumur lebih dari 24 jam.
+
+### 4.5 Memberi tahu
+
+Penanda tugas di Beranda **bukan** pesan tersimpan. Ia kueri atas langkah yang sedang aktif, jadi selalu benar dan tidak memerlukan pengiriman. Notifikasi perangkat bersifat tambahan: peristiwa di outbox diproses setiap menit, menulis satu baris ke antrean `push_delivery`, dan dikirim di luar transaksi. Keterlambatannya sampai sekitar dua menit tidak memengaruhi siapa pun yang membuka aplikasi.
+
+### 4.6 Mitra membaca jadwal (slice E1)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Ketua RT
+    participant C as cms, rute external
+    participant D as PostgreSQL
+    B->>C: GET external/schedules
+    C->>D: konteks tenant, baca akses mitra milik sesi
+    alt akses tidak berlaku hari ini
+        C-->>B: 403
+    else berlaku
+        C->>D: jadwal yang jalurnya cocok (ALG-008)
+        D-->>C: kolom ringkasan saja
+        C-->>B: 200, tanpa data internal
+    end
+```
+
+Diagram menunjukkan bahwa wilayah pembaca berasal dari database, bukan dari permintaannya.
+
+- Pencocokan memakai indeks `(tenant_id, scope_path text_pattern_ops)`. Leluhur paling banyak enam nilai dan dicari sebagai daftar; turunan dicari sebagai awalan `jalur + "."`. Titik di akhir mencegah `RT01` cocok dengan `RT010`.
+- Kueri rute external hanya menyentuh lima tabel E1 dan nama unit. Modul menolak impor repositori ST dari direktori external; uji arsitektur memeriksanya.
+- Membatalkan agenda menarik jadwalnya dalam transaksi yang sama. Urutan kuncinya agenda, lalu pembagian.
+- Jawaban memakai `no-store`. Ponsel yang dipinjamkan tidak menyimpan jadwal setelah keluar.
+
+### 4.7 Tanda tangan elektronik dan SRIKANDI (slice E2)
+
+Alurnya ada di [integrasi.md](integrasi.md) bagian 3. Yang menentukan bagi rancangan sistem:
+
+- Panggilan ke Esign Client Service terjadi **di antara** dua transaksi pendek. Transaksi pertama mencatat `signing`, transaksi kedua mencatat hasilnya. Batas tunggunya 60 detik.
+- Panggilan itu dilakukan `cms`, bukan pekerja, karena OTP hanya berlaku sebentar dan tidak boleh masuk antrean.
+- Paling banyak empat tanda tangan serentak per server, dengan pemutus arus yang terbuka setelah lima kegagalan berturut-turut. Layanan yang lambat tidak boleh menghabiskan koneksi.
+- SRIKANDI `api` sebaliknya dikerjakan pekerja dari outbox, karena tidak ada orang yang menunggu dan tidak ada rahasia pribadi di dalamnya.
+- Alamat kedua layanan berasal dari konfigurasi server yang diperiksa saat mulai: hanya HTTPS, dan host-nya harus ada di daftar izin.
+
+## 5. Transaksi, kunci, dan pengulangan
+
+Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan oleh tingkat isolasi yang lebih tinggi.
+
+| Operasi | Kunci, menurut urutan | Penjaga terakhir | Kelas kerja |
+| --- | --- | --- | --- |
+| Ubah draf | baris ST | `row_version` | `interactive` |
+| Ajukan | ST, advisori pelaksana urut ID | unik `(duty_order_id, round_no)` | `critical_transaction` |
+| Putuskan | ST, langkah | unik per langkah; unik per orang per putaran | `critical_transaction` |
+| Terbitkan | ST, pencacah nomor | unik `(sequence_id, value)` | `critical_transaction` |
+| Cabut | ST, dokumen, nomor | transisi satu arah | `critical_transaction` |
+| Tetapkan pejabat | advisori per jabatan | batasan `EXCLUDE` rentang waktu | `interactive` |
+| Pindai | baris berkas, `SKIP LOCKED` | status satu arah | `background_sync` |
+| Tandatangani | dokumen, permintaan tanda tangan; dua transaksi pendek | unik satu permintaan aktif per dokumen | `critical_transaction` |
+| Catat nomor SRIKANDI | antrean, dokumen | unik `external_number` dan buku nomor | `critical_transaction` |
+| Bagikan atau tarik jadwal | agenda, pembagian | unik satu pembagian aktif per agenda | `interactive` |
+| Beri akses mitra | advisori per akun | batasan `EXCLUDE`; trigger SOD-08 | `interactive` |
+
+**Urutan kunci selalu ST lebih dulu.** Dua operasi yang mengunci sumber sama dengan urutan sama tidak dapat saling menunggu tanpa akhir. Kunci advisori pelaksana diurutkan menurut ID dengan alasan yang sama.
+
+**Pengulangan aman.** Setiap tulis membawa `Idempotency-Key`. Permintaan ulang dengan isi sama menerima jawaban pertama; isi berbeda menerima 409. Pengguna yang menekan tombol dua kali karena jaringan lambat tidak membuat dua ST atau dua nomor.
+
+## 6. Kapasitas
+
+Beban di bawah berasal dari asumsi konsep lama (OD-12), **bukan pengukuran**.
+
+| Besaran | Hitungan | Hasil |
+| --- | --- | --- |
+| Dokumen per hari kerja | 10.000 : 240 | sekitar 42 |
+| ST per hari | 2,5 dokumen per ST | sekitar 17 |
+| Permintaan per hari | 200 pengguna x 100, ditambah 17 ST x 60 | sekitar 21.000 |
+| Jam tersibuk | 25% dari sehari | 1,5 per detik |
+| Lonjakan sesaat | 10 kali jam tersibuk | 15 per detik |
+| Koneksi database saat lonjakan | 15 x 0,05 detik | kurang dari 1 |
+| Pindaian per tahun | 10.000 x 1,5 MB | 15 GB |
+| Baris database per tahun | 4.000 ST x 56 baris | 224.000, kurang dari 1 GB |
+
+Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk transaksi penting. Pada lonjakan di atas, yang terpakai kurang dari satu. Satu server dengan 4 vCPU, RAM 12 GB, dan disk 200 GB cukup sebagai titik awal; 4 GB di antaranya untuk pemindai. Angka ini diuji di staging sebelum dipakai.
+
+**Tambahan E1.** Jumlah RT di kabupaten belum diketahui. Dengan andaian 1.000 akun yang masing-masing membuka jadwal dua kali seminggu dan lima permintaan per kunjungan, tambahannya sekitar 1.400 permintaan per hari, atau kurang dari 10% beban di atas. Yang bertambah berarti adalah pekerjaan admin mengelola akun, bukan beban server.
+
+### Yang lebih dulu habis bila beban naik
+
+1. **Penyimpanan pindaian**, terutama bila operator memindai berwarna. Tindakan: panduan 200 dpi hitam putih, batas 10 MB.
+2. **Memori pemindai.** Tindakan: pindahkan ke server lain; hanya `jobs` yang memanggilnya.
+3. **Antrean kerja interaktif**, pada sekitar 160 permintaan per detik dengan asumsi waktu database 50 milidetik. Itu sekitar 10 kali lonjakan di atas.
+
+Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari ketiganya.
+
+## 7. Kegagalan
+
+| Yang gagal | Yang dilihat pengguna | Yang terjadi pada data | Pemulihan |
+| --- | --- | --- | --- |
+| Jaringan putus setelah Ajukan | Tidak tahu berhasil atau tidak | Utuh; satu ST | Tekan ulang, jawaban pertama dikembalikan |
+| Database penuh atau macet | 503 dan waktu coba lagi | Tidak ada tulis sebagian | Pemutus arus platform membuka diri |
+| `cms` mati | Tidak dapat dibuka | Transaksi yang berjalan batal | Docker menyalakan ulang |
+| Penyimpanan objek mati | Unggah gagal dengan pesan jelas | ST dan nomor tidak terpengaruh | Unggah ulang nanti |
+| `clamd` mati | "Berkas masih diperiksa" | `pending` menumpuk, tidak ada yang lolos | Pekerja mencoba lagi tiap menit |
+| Pekerja mati | Aplikasi tetap jalan; notifikasi dan pemindaian tertunda | Outbox menunggu | Peringatan umur antrean |
+| Konsumen peristiwa galat | Tidak terlihat | Diulang 7 kali selama sekitar 64 menit, lalu ditahan | Diputar ulang oleh admin |
+| Esign Client Service mati | "Dokumen Anda tidak berubah" dan pilihan kertas | Permintaan kembali `ready` atau `unknown` | Coba lagi, atau alihkan ke kertas |
+| SRIKANDI mati | Antrean bertambah | Naskah SSK tetap sah dan tersimpan | Pekerja atau operator melanjutkan |
+| Server hilang | Tidak dapat dibuka | Hilang sampai 24 jam | Pulihkan dari cadangan luar |
+| Templat belum terbit | 409 saat menerbitkan | Tidak ada nomor terpakai | Admin menerbitkan templat |
+
+Prinsipnya: yang belum pasti aman dianggap belum aman. Berkas yang belum dipindai tidak dapat diunduh, dan langkah tanpa pejabat tidak dilewati.
+
+## 8. Penerapan
+
+| Lingkungan | Guna | Data |
+| --- | --- | --- |
+| Lokal | Pengembangan | Sintetis |
+| Staging | UAT, uji beban, latihan pemulihan | Sintetis |
+| Produksi | Pilot lalu pemakaian penuh | Nyata |
+
+Urutan rilis memakai skrip platform: cadangkan, migrasi dengan peran pemilik, ganti `cms` dan `jobs` ke versi yang sama, periksa kesehatan, catat. Bila gagal **tanpa** migrasi, skrip kembali ke versi sebelumnya. Bila migrasi sudah berjalan, skrip berhenti dan manusia memutuskan. Karena itu migrasi SSK harus menambah saja: kolom dihapus satu rilis setelah tidak dipakai.
+
+**Jam cadangan perlu diubah.** Jadwal bawaan pukul 02.00 UTC, yaitu 09.00 WIB, jam kantor. Usulan: 18.00 UTC (01.00 WIB), diikuti salinan luar 18.15 dan latihan pemulihan mingguan. Jadwal pekerja platform juga tidak menetapkan zona waktu, sehingga mengikuti zona waktu server dan harus ditetapkan saat pemasangan.
+
+## 9. Pengamatan
+
+Setiap permintaan membawa correlation ID ke log dan audit. Metrik berikut belum ada dan menjadi bagian issue kesiapan.
+
+| Metrik | Peringatan bila | Artinya |
+| --- | --- | --- |
+| Umur langkah `open` terlama | melewati batas tunggu (OD-07) | Antrean tidak dibuka |
+| Umur `scan_status` pending terlama | 15 menit | Pemindai atau pekerja mati |
+| Umur outbox terlama | 10 menit | Pekerja mati |
+| Penolakan `MEMBER_CONFLICT` per minggu | tidak ada peringatan | Manfaat REQ-010 |
+| Penolakan `ACCESS_DENIED` per pengguna | 20 dalam 10 menit | Coba-coba akses |
+| Selisih buku nomor dan dokumen | lebih dari 0 | Cacat serius |
+| Umur antrean SRIKANDI terlama (E2) | 7 hari | Naskah belum diarsipkan |
+| Tanda tangan `unknown` (E2) | lebih dari 0 selama 1 jam | Layanan bermasalah |
+| p95 waktu jawab baca | NFR-01 | Perlu dilihat |
+| Umur cadangan berhasil terakhir | 26 jam | RPO terancam |
+
+Metrik tidak memuat nama, NIP, atau ID pegawai.
+
+## 10. Celah platform yang harus ditutup
+
+Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir hanya menyangkut slice E1 dan E2.
+
+| Celah | Akibat bila dibiarkan | Ditutup di |
+| --- | --- | --- |
+| Tidak ada pemindai berkas | THR-011 tidak termitigasi | S1/21, ADR-SSK-0008 |
+| `media_library` hanya menerima gambar | Pindaian PDF tidak tersimpan | S1/20 |
+| Tidak ada notifikasi dalam aplikasi | Pejabat tidak tahu ada tugas | Penanda tugas dari kueri, §4.5 |
+| `/api/v1/health` tidak memeriksa database | Server tampak sehat saat database mati | S1/25, bersama `/api/v1/database/pool/health` |
+| Metrik dikumpulkan tetapi bawaannya tidak dikirim ke mana pun | Tidak ada peringatan | S1/25 |
+| Batas memori kontainer tidak ditetapkan | Satu kontainer dapat menghabiskan server | S1/26 |
+| Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26 |
+| Undangan akun mensyaratkan e-mail | Ketua RT tanpa e-mail tidak dapat masuk | OD-13, lalu E1/04 |
+| Setelah masuk, semua akun tiba di kerangka admin | Mitra melihat menu yang bukan untuknya | E1/05 |
+| Tidak ada pembuat PDF di server | ST tidak dapat ditandatangani elektronik | E2/04, ADR-SSK-0013 |
+| Tidak ada adaptor tanda tangan elektronik | Sama | E2/06, ADR-SSK-0011 |
+
+## 11. Pilihan yang ditolak
+
+| Pilihan | Mengapa tidak |
+| --- | --- |
+| Layanan mikro untuk agenda, ST, dan dokumen | Nomor dan persetujuan perlu satu transaksi; bebannya kecil |
+| Redis atau broker pesan | Outbox PostgreSQL sudah cukup dan ikut tercadangkan |
+| Isolasi `SERIALIZABLE` | Pengguna akan melihat galat coba lagi; kunci eksplisit lebih mudah diuji |
+| Unggah langsung dari peramban ke penyimpanan | Lebih cepat, tetapi batas ukuran, tipe, dan sidik jari tidak lagi diperiksa server |
+| Cache daftar ST | Data usang di layar persetujuan lebih merugikan daripada 100 milidetik |
+| Replika baca | Tidak dibutuhkan sampai beban jauh di atas asumsi |
+
+## 12. Yang membuat rancangan ini berubah
+
+- **OD-01.** Bila semua lembaga memakai SRIKANDI, pencacah SSK hanya dipakai untuk SPD. Jalurnya sudah dirancang di §4.7.
+- **OD-12.** Bila pengguna nyata jauh di atas 200, §6 dihitung ulang dari pengukuran.
+- **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
+
+## Changelog
+
+### 2026-12-15 - v0.1.0
+
+- Versi awal, disusun setelah memeriksa kode platform.

@@ -1,0 +1,18 @@
+{
+  "current": {
+    "tagline": "Agenda, surat tugas, dan persetujuan dalam satu alur.",
+    "copyrightNotice": "© 2026 Satu Sehat Kobar. Isi contoh.",
+    "logoMediaId": null,
+    "faviconMediaId": null,
+    "editorialAddress": "Jalan Contoh Nomor 1, Kota Contoh",
+    "contactEmail": "kontak@example.com",
+    "contactPhone": "+62 800 0000 0000",
+    "whatsappNumber": "+62 800 0000 0000",
+    "socialLinks": []
+  },
+  "future": {
+    "note": "Example data. /api/v1/site-profile accepts no organisation name or asset path for a logo, so these fields are informational.",
+    "companyName": "Dinas Kesehatan Contoh",
+    "logoAsset": "tools/seed-assets/profil/landing/logo-contoh.svg"
+  }
+}
