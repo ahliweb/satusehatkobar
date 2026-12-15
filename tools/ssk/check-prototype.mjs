@@ -4,7 +4,7 @@
  *
  *   bun run ssk:prototype:check [--shots <directory>]
  *
- * Walks the six usability tasks of docs/ssk/ux.md, then scans every screen
+ * Walks the eight usability tasks of docs/ssk/ux.md, then scans every screen
  * with axe (WCAG 2.2 AA tags) in both themes at 1280 and 360 pixels, and
  * looks for horizontal overflow and a missing or second h1. A pass says the
  * page works; it says nothing about whether staff understand it.
@@ -72,14 +72,34 @@ await step("the reviewer sees that the order outlasts its agenda", async () => {
 await step("revoke by final approver voids numbers", async () => { await as(p, "J4"); await nav(p, "/dokumen/ST-6VJKM"); await p.getByRole("button", { name: "Cabut dokumen" }).click(); await p.locator("dialog").getByRole("button", { name: "Cabut dokumen" }).click(); await p.locator("dialog #reason").fill("Tanggal pelaksanaan salah cetak"); await p.locator("dialog").getByRole("button", { name: "Cabut dokumen" }).click(); await nav(p, "/buku-nomor"); await has(p, "Batal"); });
 await step("policy draft without a secretary still needs the final step", async () => { await as(p, "P7"); await nav(p, "/alur"); await p.getByRole("button", { name: "Terbitkan versi ini" }).click(); await p.locator("dialog").getByRole("button", { name: "Terbitkan" }).click(); await has(p, "diterbitkan"); });
 
+await step("TST-040-1 an order from a pustu waits for its leader first", async () => { await as(p, "P10"); await nav(p, "/st/ST-5XPRA"); await has(p, "Menunggu penanggung jawab pustu"); await has(p, "Dilewati, tidak berbiaya"); await as(p, "J9"); await nav(p, "/persetujuan/ST-5XPRA"); await p.getByRole("button", { name: "Setujui" }).click(); await as(p, "J6"); await has(p, "Imunisasi dan timbang balita"); });
+await step("UXT-007 tell two RT, name who else sees it", async () => {
+  await as(p, "J9"); await nav(p, "/bagikan/A10"); await p.getByRole("button", { name: "Bagikan", exact: true }).click(); await has(p, "Periksa 4 isian");
+  await p.getByLabel("Judul untuk warga").fill("Kunjungan petugas kesehatan"); await p.getByLabel("Tempat").fill("Balai RW 001");
+  await p.locator('[value="99.01.01.2001.RW001.RT002"]').check(); await p.locator('[value="99.01.01.2001.RW001.RT003"]').check(); await has(p, "Wilayahnya sempit"); await has(p, "Ketua RW 001"); await shoot(p, "share-form");
+  await p.getByLabel(/tidak mengungkap/).check(); await p.getByRole("button", { name: "Bagikan", exact: true }).click(); await has(p, "Sudah diterima oleh 0"); await shoot(p, "share-panel");
+});
+await step("TST-047 a partner reaches no internal screen", async () => {
+  await as(p, "M5"); for (const path of ["beranda", "st", "st/ST-7K3QF", "agenda/A7", "dokumen", "mitra", "persetujuan"]) { await nav(p, "/" + path); await has(p, "Data tidak ditemukan"); }
+  await nav(p, "/jadwal"); const t = await p.locator("#app main").innerText(); if (/Penyelidikan kasus|Bidan|Rp /.test(t)) throw new Error("internal data visible");
+});
+await step("partner without the right level or after its end date", async () => { await as(p, "M2"); await has(p, "Rekap kegiatan"); await nav(p, "/jadwal"); await has(p, "Data tidak ditemukan"); await as(p, "M8"); await has(p, "sudah berakhir"); });
+await step("TST-046-2 an access without an end date is refused", async () => {
+  await as(p, "P7"); await nav(p, "/mitra-baru"); await p.getByLabel("Nama", { exact: true }).fill("Mitra Contoh 09"); await p.getByLabel("Jabatan").fill("Ketua RT 003"); await p.getByLabel("Jenjang").selectOption("rt"); await p.getByLabel("Wilayah").selectOption("99.01.01.2001.RW001.RT003"); await p.getByLabel("Nomor surat").fill("CONTOH-SURAT-09");
+  await p.getByRole("button", { name: "Beri akses" }).click(); await has(p, "Tanggal akhir wajib diisi."); await p.getByLabel("Sampai").fill("2029-12-31"); await p.getByRole("button", { name: "Beri akses" }).click(); await has(p, "Ketua RT 003");
+});
+
 const m = await open(360, 740); m.setDefaultTimeout(3000);
+await step("UXT-008 an RT head reads and acknowledges from a phone", async () => {
+  await as(m, "M7"); await shoot(m, "m-partner"); await m.getByRole("link", { name: "Buka Timbang balita dan imunisasi" }).click(); await has(m, "10 Februari 2027"); await m.getByRole("button", { name: "Sudah saya terima" }).click(); await has(m, "Sudah Anda terima"); await shoot(m, "m-partner-detail");
+});
 await step("UXT-003 return from a phone", async () => {
   await as(m, "J1"); await nav(m, "/persetujuan"); await shoot(m, "m-queue", false); await m.getByRole("link", { name: /surveilans/ }).click(); await shoot(m, "m-review", false);
   await m.getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog #reason").fill("Agenda hanya satu hari, perbaiki tanggal selesai."); await shoot(m, "m-dialog", false); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await has(m, "ST-2M9XA: Dikembalikan");
 });
 
 // every screen, every persona that can see it: axe in both themes, overflow at 360 px, one h1
-const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "templat"]], ["P7", ["alur", "pejabat-baru"]], ["P8", ["st", "tidak-ada"]]];
+const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada"]]];
 let scans = 0;
 for (const [width, theme] of [[1280, "light"], [360, "light"], [1280, "dark"], [360, "dark"]]) {
   const q = await open(width); if (theme === "dark") await q.locator("[data-do=theme]").click();

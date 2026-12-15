@@ -4,10 +4,11 @@
 
 scopes:
   - { id: milik, name: Milik sendiri, rule: "pembuat atau pelaksana catatan itu" }
-  - { id: unit, name: Unit, rule: "unit penugasan pengguna dan unit di bawahnya" }
+  - { id: unit, name: Unit, rule: "unit penugasan pengguna dan unit di bawahnya dalam lembaga yang sama" }
   - { id: langkah, name: Langkah aktif, rule: "pengguna memegang jabatan langkah yang sedang aktif atau pernah memutuskannya" }
   - { id: lembaga, name: Lembaga, rule: "seluruh unit dalam lembaga pengguna: dinas, atau satu UPTD/puskesmas" }
   - { id: semua, name: Semua unit, rule: "seluruh unit dalam tenant" }
+  - { id: wilayah, name: Wilayah, rule: "hanya ringkasan yang dibagikan ke wilayah akun, wilayah di atasnya, atau di bawahnya; dibatasi lagi oleh jenjang di spec/organization.yaml" }
 
 roles:
   - { id: pegawai, name: Pegawai, note: "Peran dasar setiap akun pegawai." }
@@ -16,6 +17,7 @@ roles:
   - { id: operator_surat, name: Operator surat, note: "Menerbitkan dan mengunggah dokumen. Tidak melihat angka biaya di layar ST." }
   - { id: admin_lembaga, name: Admin lembaga, note: "Unit, pejabat, alur, dan templat lembaganya. Tidak memutuskan ST." }
   - { id: auditor, name: Auditor, note: "Hanya baca, wajib bertanggal akhir." }
+  - { id: mitra, name: Mitra wilayah, note: "Pihak luar dari pusat sampai RT. Tidak pernah digabung dengan peran lain dan hanya mengenal layar mitra. Wajib bertanggal akhir." }
 
 permissions:
   - { key: ssk.agendas.read, purpose: Membaca agenda, grants: { pegawai: unit, pejabat: unit, keuangan: unit, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
@@ -47,6 +49,17 @@ permissions:
   - { key: ssk.document_templates.read, purpose: Membaca templat naskah, grants: { operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.document_templates.configure, purpose: Menyusun draf templat, grants: { admin_lembaga: lembaga } }
   - { key: ssk.document_templates.publish, purpose: Menerbitkan versi templat, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.agenda_shares.read, purpose: Melihat pembagian dan penerimaannya, grants: { pegawai: unit, pejabat: unit, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.agenda_shares.publish, purpose: Membagikan ringkasan agenda ke wilayah, grants: { pejabat: unit } }
+  - { key: ssk.agenda_shares.revoke, purpose: Menarik ringkasan yang dibagikan, grants: { pejabat: unit } }
+  - { key: ssk.neighborhoods.read, purpose: Membaca daftar RW dan RT, grants: { pegawai: lembaga, pejabat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.neighborhoods.manage, purpose: Mengelola daftar RW dan RT, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.stakeholders.read, purpose: Membaca daftar akun mitra, grants: { admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.stakeholders.assign, purpose: Memberi akses mitra, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.stakeholders.revoke, purpose: Mengakhiri akses mitra, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.regional_schedules.read, purpose: Membaca jadwal yang dibagikan, grants: { mitra: wilayah } }
+  - { key: ssk.regional_summaries.read, purpose: Membaca rekap kegiatan, grants: { mitra: wilayah } }
+  - { key: ssk.share_acknowledgements.create, purpose: Menandai jadwal sudah diterima, grants: { mitra: wilayah } }
 
 # Pasangan izin yang tidak boleh dipakai satu orang pada satu catatan. Ditegakkan di database.
 separation:
@@ -57,3 +70,4 @@ separation:
   - { id: SOD-05, a: ssk.approval_policies.configure, b: ssk.approval_policies.publish, rule: "Penyusun draf alur tidak menerbitkannya." }
   - { id: SOD-06, a: ssk.document_templates.configure, b: ssk.document_templates.publish, rule: "Penyusun draf templat tidak menerbitkannya." }
   - { id: SOD-07, a: ssk.agendas.create, b: ssk.agendas.approve, rule: "Pembuat agenda tidak mengonfirmasinya." }
+  - { id: SOD-08, a: ssk.regional_schedules.read, b: ssk.duty_orders.read, rule: "Akun mitra tidak boleh memiliki peran internal apa pun." }

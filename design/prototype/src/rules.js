@@ -13,6 +13,22 @@ export const STEP_ROLES = {
   unit_head: "Kepala bidang", secretary: "Sekretaris dinas", admin_head: "Kepala tata usaha",
   finance_verifier: "Verifikator keuangan", final_approver: "Pejabat akhir"
 };
+export const LEVELS = { dinas: "Dinas", puskesmas: "Puskesmas", rumah_sakit: "Rumah sakit", uptd: "UPTD lain" };
+/** Who may stand above whom (docs/ssk/spec/organization.yaml). `head` titles the unit's own leader. */
+export const KINDS = {
+  dinas: { name: "Dinas", parents: [], head: "Kepala dinas" }, sekretariat: { name: "Sekretariat", parents: ["dinas"], head: "Sekretaris dinas" }, bidang: { name: "Bidang", parents: ["dinas"], head: "Kepala bidang" },
+  puskesmas: { name: "UPTD Puskesmas", parents: ["dinas"], head: "Kepala puskesmas" }, pustu: { name: "Puskesmas Pembantu", parents: ["puskesmas"], head: "Penanggung jawab pustu" }, poskesdes: { name: "Pos Kesehatan Desa", parents: ["puskesmas"], head: "Penanggung jawab poskesdes" },
+  rumah_sakit: { name: "UPTD Rumah Sakit", parents: ["dinas"], head: "Direktur" }, seksi_rs: { name: "Seksi", parents: ["rumah_sakit"], head: "Kepala seksi" },
+  instalasi_farmasi: { name: "UPTD Instalasi Farmasi", parents: ["dinas"], head: "Kepala UPTD" }, laboratorium_kesehatan: { name: "UPTD Laboratorium Kesehatan", parents: ["dinas"], head: "Kepala UPTD" }
+};
+/** The office as staff call it: a step role, seen from the unit that holds it. */
+export function officeName(state, unitId, roleKey) {
+  const own = unit(state, unitId);
+  if (roleKey === "final_approver" || (roleKey === "unit_head" && own.kind !== "bidang")) return KINDS[own.kind].head;
+  if (roleKey === "admin_head" && own.orgLevel === "uptd") return "Kepala subbagian tata usaha";
+  if (roleKey === "finance_verifier" && own.orgLevel === "rumah_sakit") return "Kepala subbagian tata usaha";
+  return STEP_ROLES[roleKey];
+}
 export const CAPACITIES = { definitive: "Definitif", acting_vacant: "Plt", acting_absent: "Plh" };
 
 export class RuleError extends Error {
@@ -64,12 +80,23 @@ export function previewSteps(state, order) {
   if (!policy) fail("POLICY_NOT_PUBLISHED", "Alur persetujuan untuk tingkat ini belum ditetapkan.");
   const steps = policy.steps.map((step, index) => {
     const unitId = step.unitSource === "own_unit" ? order.unitId : institutionOf(state, order.unitId);
-    const skipped = step.condition === "has_cost" && !hasCost(order);
+    const skipped = step.condition === "has_cost" && !hasCost(order) ? "no_cost" : step.condition === "from_subunit" && order.unitId === institutionOf(state, order.unitId) ? "not_subunit" : null;
     const holder = skipped ? undefined : holdersOn(state, unitId, step.roleKey, TODAY).find((h) => !isParty(order, h.personId));
-    return { stepNo: index + 1, roleKey: step.roleKey, isFinal: step.isFinal, unitId, state: skipped ? "skipped" : "waiting", holderId: holder?.personId ?? null, capacity: holder?.capacity ?? null };
+    return { stepNo: index + 1, roleKey: step.roleKey, isFinal: step.isFinal, unitId, state: skipped ? "skipped" : "waiting", skipReason: skipped, holderId: holder?.personId ?? null, capacity: holder?.capacity ?? null };
   });
+  // One officer never decides twice: the unit head's step yields to a later step of the same person.
+  for (const step of steps) if (step.roleKey === "unit_head" && step.holderId && steps.some((later) => later.stepNo > step.stepNo && later.holderId === step.holderId))
+    Object.assign(step, { state: "skipped", skipReason: "same_officer", holderId: null, capacity: null });
   return { policy, steps };
 }
+
+/** The officer who answers for a unit: the first step that an order without cost would meet. */
+export function unitOfficer(state, unitId) {
+  const top = institutionOf(state, unitId);
+  const step = policyFor(state, unit(state, unitId).orgLevel, TODAY).steps.find((s) => s.condition !== "has_cost" && (s.condition !== "from_subunit" || unitId !== top));
+  return { unitId: step.unitSource === "own_unit" ? unitId : top, roleKey: step.roleKey };
+}
+export const answersFor = (state, unitId, personId) => { const o = unitOfficer(state, unitId); return holdersOn(state, o.unitId, o.roleKey, TODAY).some((h) => h.personId === personId); };
 
 const overlaps = (a, b) => a.startsOn <= b.endsOn && b.startsOn <= a.endsOn;
 
@@ -110,7 +137,7 @@ export function submitOrder(state, order, actorId) {
   if (blocked.length) fail("MEMBER_CONFLICT", `${person(state, blocked[0].personId).name} sudah tercantum pada ${blocked[0].other.code} yang juga berbiaya di tanggal yang sama.`);
   const { policy, steps } = previewSteps(state, order);
   const stuck = steps.find((s) => s.state === "waiting" && !s.holderId);
-  if (stuck) fail("NO_ELIGIBLE_APPROVER", `Langkah ${stuck.stepNo} (${STEP_ROLES[stuck.roleKey]}) tidak punya pejabat yang boleh memutuskan. Minta admin menetapkan Plh.`);
+  if (stuck) fail("NO_ELIGIBLE_APPROVER", `Langkah ${stuck.stepNo} (${officeName(state, stuck.unitId, stuck.roleKey)}) tidak punya pejabat yang boleh memutuskan. Minta admin menetapkan Plh.`);
   const round = { no: order.rounds.length + 1, policyVersion: policy.version, digest: fingerprint(order), steps, decisions: [], snapshot: structuredClone({ title: order.title, taskText: order.taskText, startsOn: order.startsOn, endsOn: order.endsOn, members: order.members, destinations: order.destinations, costs: order.costs }) };
   order.rounds.push(round);
   order.status = "in_review";
@@ -232,9 +259,7 @@ export const activeOrdersOf = (state, agenda) => state.orders.filter((o) => o.ag
 
 export function agendaDecisionBlock(state, agenda, personId) {
   if (agenda.status !== "proposed") return "Agenda ini tidak sedang menunggu konfirmasi.";
-  const own = unit(state, agenda.unitId);
-  const roleKey = own.orgLevel === "dinas" ? "unit_head" : "admin_head";
-  if (!holdersOn(state, agenda.unitId, roleKey, TODAY).some((h) => h.personId === personId)) return "Hanya pejabat unit ini yang dapat mengonfirmasi.";
+  if (!answersFor(state, agenda.unitId, personId)) return "Hanya pejabat unit ini yang dapat mengonfirmasi.";
   if (agenda.createdBy === personId) return "Anda tidak dapat mengonfirmasi agenda buatan sendiri.";
   return null;
 }
@@ -245,6 +270,89 @@ export function cancelAgenda(state, agenda, reason) {
   if (reason.trim().length < 10) fail("VALIDATION_ERROR", "Tulis alasan, paling sedikit 10 karakter.");
   agenda.status = "cancelled";
   agenda.note = reason.trim();
+  if (agenda.share?.status === "published") Object.assign(agenda.share, { status: "withdrawn", reason: reason.trim() });
+}
+
+// ------------------------------------------- slice E1: stakeholders (ALG-008)
+
+/** `sees` and `acknowledge` follow stakeholder_levels in docs/ssk/spec/organization.yaml. */
+export const STAKEHOLDER_LEVELS = {
+  nasional: { name: "Pusat", depth: 0, schedule: false, summary: true, acknowledge: false }, provinsi: { name: "Provinsi", depth: 1, schedule: false, summary: true, acknowledge: false },
+  kabupaten: { name: "Kabupaten", depth: 2, schedule: true, summary: true, acknowledge: false }, kecamatan: { name: "Kecamatan", depth: 3, schedule: true, summary: true, acknowledge: true },
+  desa: { name: "Desa atau kelurahan", depth: 4, schedule: true, summary: true, acknowledge: true }, rw: { name: "RW", depth: 5, schedule: true, summary: false, acknowledge: true }, rt: { name: "RT", depth: 6, schedule: true, summary: false, acknowledge: true }
+};
+export const stakeholder = (state, id) => byId(state.stakeholders, id);
+/** True when region path `a` is `b` or stands above it. Compared per segment, so RT001 never covers RT0010. */
+export const covers = (a, b) => a === "" || a === b || b.startsWith(`${a}.`);
+const related = (a, b) => covers(a, b) || covers(b, a);
+export const accessBlock = (s, day = TODAY) => s.revoked || s.to < day ? "Akses Anda sudah berakhir. Hubungi admin dinas kesehatan." : s.from > day ? "Akses Anda belum mulai berlaku." : null;
+
+export function schedulesFor(state, stakeholderId) {
+  const s = stakeholder(state, stakeholderId);
+  if (accessBlock(s) || !STAKEHOLDER_LEVELS[s.level].schedule) return [];
+  return state.agendas.filter((a) => a.share && a.share.targets.some((t) => related(s.path, t)) && (a.share.status === "published" || a.endsOn >= TODAY))
+    .map((a) => ({ id: a.id, title: a.share.title, note: a.share.note, place: a.share.place, startsOn: a.startsOn, endsOn: a.endsOn, time: a.time, contact: unit(state, institutionOf(state, a.unitId)).name, targets: a.share.targets.filter((t) => related(s.path, t)), status: a.share.status, reason: a.share.reason, acknowledgedAt: a.share.acks.find((k) => k.stakeholderId === stakeholderId)?.at ?? null }))
+    .sort((x, y) => (x.startsOn < y.startsOn ? -1 : 1));
+}
+
+/** Counts only: no title and no place leaves through here. */
+export function summaryFor(state, stakeholderId) {
+  const s = stakeholder(state, stakeholderId);
+  if (accessBlock(s) || !STAKEHOLDER_LEVELS[s.level].summary) return null;
+  const shared = state.agendas.filter((a) => a.share?.status === "published" && a.share.targets.some((t) => related(s.path, t)));
+  const depth = s.level === "kecamatan" || s.level === "desa" ? 4 : 3, count = (keys) => Object.entries(keys.reduce((all, k) => ({ ...all, [k]: (all[k] ?? 0) + 1 }), {}));
+  const cut = (t) => t.split(".").slice(0, depth).join(".");
+  return { total: shared.length, byUnit: count(shared.map((a) => unit(state, institutionOf(state, a.unitId)).name)), byRegion: count(shared.flatMap((a) => [...new Set(a.share.targets.filter((t) => related(s.path, t)).map(cut))])) };
+}
+
+export const shareBlock = (state, agenda, personId) => agenda.status !== "confirmed" ? "Hanya agenda yang dikonfirmasi yang dapat dibagikan." : !answersFor(state, agenda.unitId, personId) ? "Hanya pejabat unit ini yang dapat membagikan." : agenda.share?.status === "published" ? "Agenda ini sudah dibagikan." : null;
+/** A puskesmas and its sub-units share inside their service area; others inside the whole regency. */
+export function shareRegions(state, unitId) {
+  const areas = unit(state, institutionOf(state, unitId)).areas;
+  return areas ? state.regions.filter((r) => areas.some((a) => covers(a, r.path))) : state.regions.filter((r) => r.path.split(".").length >= 2);
+}
+/** Who would see a share, by level; the sharer reads this before publishing. */
+export const audienceOf = (state, targets) => state.stakeholders.filter((s) => !accessBlock(s) && STAKEHOLDER_LEVELS[s.level].schedule && targets.some((t) => related(s.path, t)));
+
+export function shareAgenda(state, agenda, personId, { title, note, place, targets, confirmed }) {
+  const blocked = shareBlock(state, agenda, personId);
+  if (blocked) fail("ACCESS_DENIED", blocked);
+  const errors = {};
+  if (title.trim().length < 3) errors.shareTitle = "Isi judul untuk warga, paling sedikit 3 karakter.";
+  if (place.trim().length < 2) errors.sharePlace = "Isi tempat yang boleh diketahui warga.";
+  if (!targets.length) errors.targets = "Pilih paling sedikit satu wilayah.";
+  else if (!targets.every((t) => shareRegions(state, agenda.unitId).some((r) => r.path === t))) errors.targets = "Ada wilayah di luar wilayah kerja lembaga Anda.";
+  if (!confirmed) errors.confirmed = "Pastikan ringkasan tidak mengungkap kondisi kesehatan warga.";
+  if (Object.keys(errors).length) return errors;
+  agenda.share = { title: title.trim(), note: note.trim(), place: place.trim(), targets, status: "published", reason: null, acks: [] };
+  return {};
+}
+export function withdrawShare(state, agenda, personId, reason) {
+  if (!answersFor(state, agenda.unitId, personId)) fail("ACCESS_DENIED", "Hanya pejabat unit ini yang dapat menarik jadwal.");
+  if (agenda.share?.status !== "published") fail("STATE_CONFLICT", "Jadwal ini sudah ditarik.");
+  if (reason.trim().length < 10) fail("VALIDATION_ERROR", "Tulis alasan, paling sedikit 10 karakter.");
+  Object.assign(agenda.share, { status: "withdrawn", reason: reason.trim() });
+}
+export function acknowledge(state, agendaId, stakeholderId) {
+  const item = schedulesFor(state, stakeholderId).find((x) => x.id === agendaId);
+  if (!item) fail("NOT_FOUND", "Jadwal tidak ditemukan.");
+  if (!STAKEHOLDER_LEVELS[stakeholder(state, stakeholderId).level].acknowledge) fail("ACCESS_DENIED", "Jenjang akun Anda hanya memantau.");
+  if (item.status !== "published") fail("STATE_CONFLICT", "Jadwal ini sudah ditarik.");
+  if (!item.acknowledgedAt) byId(state.agendas, agendaId).share.acks.push({ stakeholderId, at: tick(state) });
+}
+
+export function assignStakeholder(state, f) {
+  const errors = {}, region = state.regions.find((r) => r.path === f.path);
+  if (f.name.trim().length < 3) errors.name = "Isi nama pemegang akun.";
+  if (f.position.trim().length < 2) errors.position = "Isi jabatannya.";
+  if (!STAKEHOLDER_LEVELS[f.level]) errors.level = "Pilih jenjang.";
+  else if (f.level !== "nasional" && (!region || region.level !== f.level)) errors.path = `Pilih wilayah pada jenjang ${STAKEHOLDER_LEVELS[f.level].name}.`;
+  if (f.decree.trim().length < 3) errors.decree = "Isi nomor surat penunjukan atau permohonan.";
+  if (!f.to) errors.to = "Tanggal akhir wajib diisi.";
+  else if (f.to < f.from) errors.to = "Tanggal akhir tidak boleh mendahului tanggal mulai.";
+  if (Object.keys(errors).length) return errors;
+  state.stakeholders.push({ id: `M${state.stakeholders.length + 1}`, name: f.name.trim(), position: f.position.trim(), level: f.level, path: f.level === "nasional" ? "" : f.path, decree: f.decree.trim(), from: f.from, to: f.to, revoked: false });
+  return {};
 }
 
 // -------------------------------------------------------------- master data

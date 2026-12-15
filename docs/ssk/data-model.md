@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 5: ERD dan aturan integritas slice S1.`
+- Changeset: `Langkah 5: ERD dan aturan integritas slice S1 dan E1.`
 
 Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Belum ada satu pun tabel ini di database.
 
@@ -15,6 +15,8 @@ erDiagram
     UNITS ||--o{ AGENDAS : menyelenggarakan
     UNITS ||--o{ OFFICE_HOLDERS : memiliki
     UNITS ||--o{ STAFF_POSITIONS : menempatkan
+    UNITS |o--o{ UNITS : membawahi
+    UNITS ||--o{ UNIT_SERVICE_AREAS : melayani
     AGENDAS ||--o{ AGENDA_EVENTS : mencatat
     AGENDAS |o--o{ DUTY_ORDERS : mendasari
     UNITS ||--o{ DUTY_ORDERS : membuat
@@ -34,7 +36,23 @@ erDiagram
     DOCUMENTS ||--o{ DOCUMENT_FILES : dipindai
 ```
 
-Diagram menunjukkan 19 tabel dengan ST sebagai pusat; putaran memisahkan isi yang diajukan dari draf yang masih dapat berubah.
+Diagram menunjukkan 20 tabel slice S1 dengan ST sebagai pusat; putaran memisahkan isi yang diajukan dari draf yang masih dapat berubah.
+
+### Slice E1: akses mitra
+
+```mermaid
+erDiagram
+    AGENDAS ||--o{ AGENDA_SHARES : diringkas
+    AGENDA_SHARES ||--|{ AGENDA_SHARE_TARGETS : ditujukan
+    AGENDA_SHARES ||--o{ SHARE_ACKNOWLEDGEMENTS : diterima
+    STAKEHOLDERS ||--o{ SHARE_ACKNOWLEDGEMENTS : menandai
+    NEIGHBORHOODS |o--o{ NEIGHBORHOODS : membawahi
+    UNITS ||--o{ AGENDA_SHARES : dihubungi
+```
+
+Diagram menunjukkan lima tabel E1; satu-satunya penghubung ke data internal adalah agenda yang diringkas.
+
+Target dan akun tidak memiliki kunci asing satu sama lain. Keduanya dipertemukan lewat jalur wilayah (ALG-008), sehingga akun baru langsung melihat jadwal lama yang masih berlaku dan target tidak perlu ditulis ulang saat ketua RT berganti.
 
 ## 2. Aturan untuk semua tabel
 
@@ -49,6 +67,10 @@ Diagram menunjukkan 19 tabel dengan ST sebagai pusat; putaran memisahkan isi yan
 
 Pegawai pindah, jabatan berubah, dan templat diperbarui. Pejabat menyetujui keadaan pada saat itu, sehingga isi lengkapnya disimpan bersama sidik jarinya. Biayanya: NIP tersalin ke cuplikan. Karena itu tabel putaran dan dokumen berkelas S2 dan mengikuti retensi ST.
 
+### Wilayah
+
+Provinsi sampai desa atau kelurahan memakai data wilayah nasional di platform (`awcms_idn_admin_regions`), yang memuat 94 desa dan kelurahan Kotawaringin Barat. RW dan RT tidak ada di sana, sehingga SSK menyimpannya sendiri per desa. Nomor RW dan RT hanya unik di dalam desanya. Desa dapat memekarkan RT; barisnya dinonaktifkan, bukan diganti nomornya, supaya jadwal lama tetap terbaca benar.
+
 ## 4. Tabel yang ditolak
 
 | Usulan lama | Alasan tidak dibuat |
@@ -56,6 +78,8 @@ Pegawai pindah, jabatan berubah, dan templat diperbarui. Pejabat menyetujui kead
 | Tabel pegawai SSK | Sudah ada `awcms_hr_employments`; salinan akan menyimpang |
 | Tabel log SSK | Audit memakai `recordAuditEvent` |
 | Tabel notifikasi SSK | Penanda tugas dihitung langsung dari antrean, jadi tidak dapat basi. Notifikasi perangkat memakai antrean `push_delivery` |
+| Tabel khusus untuk setiap jenjang mitra | Tujuh jenjang berbagi aturan yang sama; bedanya hanya panjang jalur |
+| Kolom "terlihat mitra" di agenda | Satu centang yang salah membuka seluruh agenda; lihat [ADR-SSK-0009](adr/0009-ringkasan-terpisah-untuk-mitra.md) |
 | Kolom total biaya di ST | Dapat dihitung; dua sumber angka berarti dua kebenaran |
 
 ## 5. Data awal

@@ -15,6 +15,7 @@ capabilities:
   - { id: CAP-09, name: Dasbor dan capaian SPM, slice: S4 }
   - { id: CAP-10, name: Draf publikasi kegiatan, slice: S5 }
   - { id: CAP-11, name: "Integrasi (TTE, SRIKANDI, SIMPEG, SIPD, SATUSEHAT)", slice: S6 }
+  - { id: CAP-12, name: Akses pemangku kepentingan wilayah, slice: E1 }
 
 requirements:
   # ---------------------------------------------------------------- CAP-01
@@ -498,7 +499,7 @@ requirements:
     statement: Sistem HARUS menyimpan setiap unit dengan tingkat organisasi, unit induk, dan kode surat yang unik.
     measure: kelengkapan unit terhadap struktur organisasi resmi
     scenarios:
-      - Given puskesmas baru didaftarkan dengan kode surat PKM-X, When disimpan, Then ia dapat dipilih sebagai unit pembuat ST.
+      - Given puskesmas baru didaftarkan di bawah dinas dengan kode surat PKM-X, When disimpan, Then ia dapat dipilih sebagai unit pembuat ST.
       - Given kode surat PKM-X sudah dipakai, When unit lain memakai kode yang sama, Then penyimpanan ditolak.
     ui: [UI-10]
     tbl: [awcms_ssk_units]
@@ -536,6 +537,56 @@ requirements:
     tbl: [awcms_ssk_approval_policies, awcms_ssk_approval_policy_steps]
     perm: [ssk.approval_policies.read, ssk.approval_policies.configure, ssk.approval_policies.publish]
     api: [sskApprovalPolicyList, sskApprovalPolicyCreate, sskApprovalPolicyPublish]
+    thr: [THR-007]
+    alg: [ALG-003]
+
+  - id: REQ-038
+    cap: CAP-05
+    title: Hierarki unit yang sah
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menolak unit yang jenis induknya tidak diizinkan oleh struktur organisasi.
+    measure: nol unit tanpa induk yang sah
+    scenarios:
+      - Given Puskesmas Contoh 1 terdaftar, When admin menambah Pustu Desa Contoh di bawahnya, Then pustu tersimpan dengan tingkat organisasi puskesmas.
+      - Given UPTD Laboratorium Kesehatan terdaftar, When admin menambah pustu di bawahnya, Then penyimpanan ditolak dan jenis induk yang sah disebut.
+    ui: [UI-10]
+    tbl: [awcms_ssk_units]
+    perm: [ssk.units.manage]
+    api: [sskUnitCreate, sskUnitUpdate]
+    thr: []
+    alg: [ALG-007]
+  - id: REQ-039
+    cap: CAP-05
+    title: Wilayah kerja unit
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menolak desa atau kelurahan yang sudah menjadi wilayah kerja puskesmas lain.
+    measure: jumlah desa dan kelurahan tanpa puskesmas
+    scenarios:
+      - Given Puskesmas Contoh 1 membawahi tiga desa, When admin menetapkan Pustu Desa Contoh untuk satu desa di antaranya, Then wilayah pustu tersimpan.
+      - Given Desa Contoh milik Puskesmas Contoh 1, When admin menambahkannya ke Puskesmas Contoh 2, Then penyimpanan ditolak dan puskesmas pemiliknya disebut.
+    ui: [UI-10]
+    tbl: [awcms_ssk_unit_service_areas]
+    perm: [ssk.units.read, ssk.units.manage]
+    api: [sskServiceAreasGet, sskServiceAreasReplace]
+    thr: []
+    alg: [ALG-007]
+  - id: REQ-040
+    cap: CAP-03
+    title: ST dari unit di bawah lembaga
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS meminta persetujuan pimpinan subunit hanya bila ST dibuat dari subunit.
+    measure: persentase ST subunit yang melewati pimpinannya
+    scenarios:
+      - Given ST dibuat dari Pustu Desa Contoh, When diajukan, Then langkah pertama menunggu penanggung jawab pustu.
+      - Given ST dibuat langsung atas nama puskesmas, When diajukan, Then langkah pimpinan subunit tercatat dilewati dan langkah tata usaha menjadi yang pertama.
+      - Given ST dibuat staf tata usaha puskesmas, When diajukan, Then kepala tata usaha hanya diminta memutuskan satu kali.
+    ui: [UI-05, UI-11]
+    tbl: [awcms_ssk_approval_policy_steps, awcms_ssk_approval_steps]
+    perm: [ssk.duty_submissions.create, ssk.duty_orders.read]
+    api: [sskApprovalPreview, sskDutyOrderSubmit]
     thr: [THR-007]
     alg: [ALG-003]
 
@@ -621,6 +672,136 @@ requirements:
     thr: []
     alg: []
 
+  # ---------------------------------------------------------------- CAP-12
+  - id: REQ-041
+    cap: CAP-12
+    title: Membagikan agenda ke wilayah
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS menyembunyikan agenda dari pihak luar sampai pejabat unit membagikan ringkasannya ke wilayah tertentu.
+    measure: nol agenda terlihat pihak luar tanpa catatan pembagian
+    scenarios:
+      - Given agenda dikonfirmasi dan belum dibagikan, When kepala desa membuka jadwal, Then agenda itu tidak tampil.
+      - Given pejabat unit membagikan ringkasan ke dua RT, When ia menyimpan tanpa mencentang pernyataan bahwa ringkasan tidak mengungkap kondisi kesehatan warga, Then pembagian ditolak.
+    ui: [UI-03]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agenda_share_targets]
+    perm: [ssk.agenda_shares.read, ssk.agenda_shares.publish]
+    api: [sskAgendaShareGet, sskAgendaSharePublish]
+    thr: [THR-015, THR-017]
+    alg: [ALG-008]
+  - id: REQ-042
+    cap: CAP-12
+    title: Jadwal kegiatan wilayah
+    persona: PSN-08
+    moscow: Must
+    statement: Sistem HARUS menampilkan kepada pemangku kepentingan hanya jadwal yang dibagikan ke wilayahnya, wilayah di atasnya, atau wilayah di bawahnya.
+    measure: hasil uji akses silang wilayah
+    scenarios:
+      - Given jadwal dibagikan ke seluruh Desa Contoh, When ketua RT 02 desa itu membuka jadwal, Then jadwal tampil.
+      - Given jadwal dibagikan hanya ke RT 05, When ketua RT 02 membuka jadwal atau tautannya, Then jadwal tidak tampil dan tautannya dijawab tidak ditemukan.
+    ui: [UI-13]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agenda_share_targets, awcms_ssk_stakeholders]
+    perm: [ssk.regional_schedules.read]
+    api: [sskExternalScheduleList, sskExternalScheduleGet]
+    thr: [THR-014, THR-018]
+    alg: [ALG-008]
+  - id: REQ-043
+    cap: CAP-12
+    title: RW membawahi beberapa RT
+    persona: PSN-08
+    moscow: Must
+    statement: Sistem HARUS memberi akun RW jadwal semua RT yang terdaftar di bawahnya.
+    measure: kesesuaian daftar RT per RW dengan data desa
+    scenarios:
+      - Given RW 01 membawahi RT 01, RT 02, dan RT 03, When jadwal dibagikan ke RT 02, Then ketua RW 01 melihatnya.
+      - Given RT 04 berada di bawah RW 02, When jadwal dibagikan ke RT 04, Then ketua RW 01 tidak melihatnya.
+    ui: [UI-13, UI-15]
+    tbl: [awcms_ssk_neighborhoods, awcms_ssk_agenda_share_targets]
+    perm: [ssk.regional_schedules.read, ssk.neighborhoods.read, ssk.neighborhoods.manage]
+    api: [sskExternalScheduleList, sskNeighborhoodList, sskNeighborhoodCreate]
+    thr: [THR-014]
+    alg: [ALG-008]
+  - id: REQ-044
+    cap: CAP-12
+    title: Rekap kegiatan per jenjang
+    persona: PSN-09
+    moscow: Must
+    statement: Sistem HARUS menyajikan rekap kegiatan yang dibagikan hanya sebagai jumlah per unit dan wilayah.
+    measure: jumlah pemantau yang membuka rekap per bulan
+    scenarios:
+      - Given akun provinsi, When membuka rekap Februari, Then tampil jumlah kegiatan per unit dan per kecamatan tanpa judul kegiatan.
+      - Given akun RT, When membuka rekap, Then sistem menolak karena jenjangnya hanya berhak atas jadwal.
+    ui: [UI-14]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agenda_share_targets]
+    perm: [ssk.regional_summaries.read]
+    api: [sskExternalSummaryGet]
+    thr: [THR-014]
+    alg: [ALG-008]
+  - id: REQ-045
+    cap: CAP-12
+    title: Menandai jadwal sudah diterima
+    persona: PSN-08
+    moscow: Should
+    statement: Sistem HARUS mencatat siapa yang menandai sebuah jadwal sudah diterima dan kapan.
+    measure: persentase jadwal yang ditandai sebelum hari kegiatan
+    scenarios:
+      - Given kepala desa melihat jadwal baru, When ia menekan Sudah saya terima, Then unit penyelenggara melihat nama jabatan, wilayah, dan waktunya.
+      - Given akun provinsi, When mencoba menandai, Then sistem menolak karena jenjangnya hanya memantau.
+    ui: [UI-03, UI-13]
+    tbl: [awcms_ssk_share_acknowledgements]
+    perm: [ssk.share_acknowledgements.create, ssk.agenda_shares.read]
+    api: [sskExternalScheduleAcknowledge, sskAgendaShareGet]
+    thr: [THR-014]
+    alg: [ALG-008]
+  - id: REQ-046
+    cap: CAP-12
+    title: Akun pemangku kepentingan bertanggal akhir
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS mewajibkan jenjang, wilayah, dasar penunjukan, dan tanggal akhir pada setiap akun pemangku kepentingan.
+    measure: nol akun aktif melewati tanggal akhir
+    scenarios:
+      - Given ketua RT menjabat sampai 31 Desember 2028, When tanggal itu lewat, Then akunnya tidak dapat membuka jadwal apa pun.
+      - Given admin mengisi akun tanpa tanggal akhir, When ia menyimpan, Then penyimpanan ditolak dan isian tanggal ditandai.
+    ui: [UI-15]
+    tbl: [awcms_ssk_stakeholders]
+    perm: [ssk.stakeholders.read, ssk.stakeholders.assign, ssk.stakeholders.revoke]
+    api: [sskStakeholderList, sskStakeholderAssign, sskStakeholderRevoke]
+    thr: [THR-016]
+    alg: [ALG-008]
+  - id: REQ-047
+    cap: CAP-12
+    title: Data internal tidak keluar
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS menolak akun pemangku kepentingan pada setiap operasi dan layar internal.
+    measure: hasil uji semua rute internal dengan akun luar
+    scenarios:
+      - Given akun kepala desa, When meminta daftar ST lewat API, Then sistem menolak dan mencatat percobaannya.
+      - Given jadwal yang dibagikan, When kepala desa membukanya, Then nama pegawai, NIP, biaya, nomor surat, dan status persetujuan tidak ada dalam jawaban.
+    ui: [UI-13]
+    tbl: [awcms_ssk_stakeholders, awcms_ssk_agenda_shares]
+    perm: [ssk.regional_schedules.read]
+    api: [sskExternalScheduleGet, sskExternalScheduleList]
+    thr: [THR-015]
+    alg: [ALG-008]
+  - id: REQ-048
+    cap: CAP-12
+    title: Menarik jadwal yang dibagikan
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS menampilkan jadwal yang ditarik sebagai batal kepada penerimanya sampai tanggal kegiatan lewat.
+    measure: jumlah penarikan per alasan
+    scenarios:
+      - Given jadwal sudah ditandai diterima, When pejabat unit menariknya dengan alasan, Then penerima melihat tanda Batal dan alasannya.
+      - Given agenda dibatalkan, When jadwalnya masih aktif, Then jadwal itu ikut ditarik dalam transaksi yang sama.
+    ui: [UI-03, UI-13]
+    tbl: [awcms_ssk_agenda_shares, awcms_ssk_agendas]
+    perm: [ssk.agenda_shares.revoke, ssk.agendas.cancel, ssk.regional_schedules.read]
+    api: [sskAgendaShareWithdraw, sskAgendaCancel, sskExternalScheduleGet]
+    thr: []
+    alg: [ALG-001]
+
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }
   - { id: PSN-02, name: "Pejabat unit (Kepala Bidang, Kepala TU)", goal: Memastikan kegiatan unit perlu dan tidak bentrok }
@@ -629,3 +810,5 @@ personas:
   - { id: PSN-05, name: Operator surat, goal: "Menerbitkan naskah dengan nomor dan format yang benar" }
   - { id: PSN-06, name: Admin organisasi, goal: "Menjaga unit, pejabat, alur, dan templat tetap mutakhir" }
   - { id: PSN-07, name: Auditor, goal: Menelusuri siapa memutuskan apa dan kapan tanpa bisa mengubahnya }
+  - { id: PSN-08, name: "Perangkat wilayah (camat, kepala desa, lurah, ketua RW, ketua RT)", goal: "Tahu kegiatan kesehatan di wilayahnya sebelum petugas datang" }
+  - { id: PSN-09, name: "Pemantau (pusat, provinsi, kabupaten)", goal: "Melihat sebaran kegiatan tanpa meminta laporan manual" }

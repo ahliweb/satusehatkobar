@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 3: model ancaman awal slice S1, diperiksa ulang setelah kontrak API tersedia.`
+- Changeset: `Langkah 3: model ancaman slice S1 dan E1, diperiksa ulang setelah kontrak API tersedia.`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -17,9 +17,10 @@ flowchart LR
     B -->|5 RLS| F[(Database)]
     B -->|6 berkas| G[(Objek privat)]
     B -->|7 peristiwa| H[Pemberitahuan]
+    K[Mitra wilayah<br/>pusat sampai RT] -->|8 baca jadwal dan rekap| B
 ```
 
-Diagram menunjukkan tujuh aliran yang diperiksa; setiap ancaman di bawah menyebut aliran tempatnya muncul.
+Diagram menunjukkan delapan aliran yang diperiksa; setiap ancaman di bawah menyebut aliran tempatnya muncul.
 
 ## Ancaman
 
@@ -112,6 +113,41 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Cara:** admin memasukkan HTML ke templat yang dibuka pejabat.
 - **Mitigasi:** templat berupa blok terstruktur dengan placeholder tertutup; semua nilai di-escape; penerbit berbeda dari penyusun.
 
+### THR-014 Mitra membaca wilayah lain
+
+- **Aliran:** 8. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
+- **Cara:** mengganti ID jadwal, mengirim jalur wilayah sendiri, atau memanfaatkan pencocokan awalan yang salah.
+- **Mitigasi:** jalur dibaca dari akses mitra di server, tidak pernah dari permintaan; pencocokan per ruas (ALG-008); di luar hak dijawab 404.
+- **Bukti yang dituntut:** TST-042-2, TST-043-2, TST-044-2, uji matriks semua jenjang terhadap semua jenis target.
+
+### THR-015 Data internal ikut keluar
+
+- **Aliran:** 8. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
+- **Cara:** kolom baru di tabel agenda ikut terkirim ke mitra, atau akun mitra memanggil rute internal.
+- **Mitigasi:** ringkasan luar ditulis di tabel sendiri dan dijawab rute sendiri ([ADR-SSK-0009](adr/0009-ringkasan-terpisah-untuk-mitra.md)); peran `mitra` tidak punya izin internal dan tidak dapat digabung (SOD-08, trigger).
+- **Bukti yang dituntut:** TST-047-1, TST-047-2, dan uji bahwa bentuk `ExternalSchedule` tidak bertambah tanpa tinjauan.
+
+### THR-016 Akun orang yang tidak menjabat lagi
+
+- **Aliran:** 4, 8. **Jenis:** pemalsuan identitas. **Risiko:** sedang.
+- **Cara:** ketua RT berganti tetapi akunnya tetap dipakai, atau satu akun dipakai bersama satu kantor desa.
+- **Mitigasi:** tanggal akhir wajib dan diperiksa pada setiap permintaan; daftar yang akan berakhir dalam 30 hari; satu akun untuk satu orang.
+- **Sisa risiko:** pergantian di tengah masa jabatan baru diketahui bila desa memberi tahu. SOP-005 meminta konfirmasi berkala.
+
+### THR-017 Ringkasan mengungkap warga yang sakit
+
+- **Aliran:** 1, 8. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
+- **Cara:** jadwal seperti penyelidikan kasus penyakit dibagikan ke satu RT, sehingga tetangga menebak siapa yang sakit.
+- **Mitigasi:** judul luar tidak disalin dari judul internal; pejabat menyatakan ringkasan aman sebelum membagikan; layar memperingatkan saat targetnya hanya satu RT.
+- **Sisa risiko:** penilaian tetap pada manusia. Panduan jenis kegiatan yang tidak boleh dibagikan ada di SOP-005 dan perlu disahkan (OD-13).
+
+### THR-018 Jadwal diteruskan ke luar penerima
+
+- **Aliran:** 8. **Jenis:** pengungkapan informasi. **Risiko:** rendah.
+- **Cara:** tangkapan layar jadwal diteruskan ke grup percakapan warga.
+- **Mitigasi:** isi ringkasan dirancang seolah akan dibaca umum: tanpa nama petugas, nomor telepon pribadi, atau rute kendaraan.
+- **Sisa risiko:** diterima. Penerusan justru sering menjadi tujuan pemberitahuan.
+
 ## Ditangani fondasi
 
 Pencurian sesi, percobaan kata sandi, CSRF, pembatasan laju, dan rahasia di log ditangani modul `identity_access` dan `logging`. SSK wajib memakai lapisan itu dan tidak membuat sendiri. Buktinya mengikuti gerbang `apps/cms`.
@@ -128,6 +164,7 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 | Angka biaya di luar operasi biaya | Tidak ada |
 | NIP penuh di jawaban JSON | Tidak ada; hanya pada cetakan |
 | Data di peristiwa | Hanya ID dan kode |
+| Izin mitra hanya pada rute `/external`, dan sebaliknya | Ya, diperiksa otomatis |
 
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
@@ -135,4 +172,4 @@ Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ### 2026-12-15 - v0.1.0
 
-- Versi awal dengan 13 ancaman.
+- Versi awal dengan 18 ancaman.

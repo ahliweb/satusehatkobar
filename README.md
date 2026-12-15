@@ -4,7 +4,7 @@
 
 # Satu Sehat Kobar
 
-Satu Sehat Kobar (SSK) is an internal work application for a district health office and its health facilities. Staff plan activities, request a duty letter (Surat Tugas), have it approved step by step, and receive an official numbered document.
+Satu Sehat Kobar (SSK) is an internal work application for a district health office and its health facilities. Staff plan activities, request a duty letter (Surat Tugas), have it approved step by step, and receive an official numbered document. A later slice (E1) lets stakeholders outside the office, from national level down to neighbourhood heads (RW and RT), see the schedules shared with their region through a named account.
 
 It holds **no patient data** and does not replace the national records application.
 

@@ -50,6 +50,26 @@ describe("specification", () => {
     expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.documents.revoke").grants.auditor = "semua"))).toContain("read-only");
   });
 
+  test("a broken organisation is a finding", () => {
+    const org = (change) => broken((s) => change(s.organization));
+    expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").parents = ["nothing"]))).toContain("unknown parent nothing");
+    expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").parents = ["rumah_sakit"]))).toContain("on another level");
+    expect(org((o) => (o.unit_kinds[0].parents = ["bidang"]))).toContain("exactly one root");
+    expect(org((o) => (o.default_policies[1].steps.at(-1).condition = "has_cost"))).toContain("unconditional final approver");
+    expect(org((o) => o.unit_kinds.pop())).toContain("UnitKind differs");
+  });
+
+  test("an outside permission never reaches an internal route or an internal role, nor the reverse", () => {
+    expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.regional_schedules.read").grants.pegawai = "unit"))).toContain("shares it with an internal role");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskDutyOrderList").op["x-permission"] = "ssk.regional_schedules.read"))).toContain("belong to /external routes");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskExternalScheduleList").op["x-permission"] = "ssk.agendas.read"))).toContain("belong to /external routes");
+  });
+
+  test("the shape that leaves for partners is reviewed, field by field", () => {
+    expect(Object.keys(spec.openapi.components.schemas.ExternalSchedule.properties).sort()).toEqual(
+      ["acknowledgedAt", "contactUnitName", "endsAt", "id", "note", "placeText", "startsAt", "status", "targets", "title", "withdrawReason"]);
+  });
+
   test("an example that breaks its schema is a finding", () => {
     expect(broken((s) => delete s.openapi.paths["/api/v1/ssk/agendas"].post.requestBody.content["application/json"].example.title)).toContain("title: missing");
   });

@@ -1,10 +1,14 @@
-# DPIA-001: Penugasan dan perjalanan dinas pegawai
+# Penilaian dampak pelindungan data
 
 ## Metadata
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 3: penilaian dampak awal slice S1, menunggu penetapan dasar hukum oleh pejabat berwenang.`
+- Changeset: `Langkah 3: DPIA-001 penugasan pegawai dan DPIA-002 akses mitra, menunggu dasar hukum.`
+
+Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
+
+**DPIA-001: penugasan dan perjalanan dinas pegawai**
 
 | Isian | Nilai |
 | --- | --- |
@@ -12,7 +16,7 @@
 | Pengendali | (ditetapkan pemilik; belum ditetapkan) |
 | Prosesor | Pengelola infrastruktur dan penyimpanan (belum ditetapkan) |
 | Pejabat Pelindungan Data Pribadi | (ditetapkan pemilik; belum ditetapkan) |
-| Terkait | REQ-033 sampai REQ-036, THR-001, THR-002, THR-012 |
+| Terkait | REQ-033 sampai REQ-036, THR-001, THR-002, THR-012, PRC-001 |
 | Keadaan | Draf. Belum disetujui siapa pun |
 
 ## 1. Tujuan
@@ -106,6 +110,49 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 ## 10. Bila terjadi kebocoran
 
 Pengendali wajib memberi tahu subjek data dan lembaga berwenang paling lambat 3 x 24 jam menurut UU 27/2022. Prosedur fondasi ada di runbook insiden `apps/cms`; daftar kontak daerah belum ditetapkan (OD-10).
+
+## 11. DPIA-002: akses mitra wilayah (slice E1)
+
+| Isian | Nilai |
+| --- | --- |
+| Pemrosesan | Memberi jadwal dan rekap kegiatan kepada pemangku kepentingan dari pusat sampai RT |
+| Terkait | REQ-041 sampai REQ-048, THR-014 sampai THR-018, PRC-002 |
+| Keadaan | Draf. Belum disetujui siapa pun |
+
+### Subjek dan datanya
+
+| Subjek | Data | Kelas | Alasan |
+| --- | --- | --- | --- |
+| Pemegang akun mitra | Nama, e-mail, jabatan, wilayah, masa jabatan, dasar penunjukan | Pribadi umum (S2) | Memastikan yang membaca memang berwenang |
+| Pemegang akun mitra | Waktu tanda terima | Pribadi umum (S2) | Memastikan jadwal sampai |
+| Warga wilayah tujuan | **Tidak ada data yang dirancang** | - | Ringkasan tidak boleh menunjuk warga |
+| Pegawai dinas | **Tidak ada yang keluar** | - | Penerima menghubungi unit, bukan orang |
+
+Ketua RT dan RW adalah warga, bukan pegawai. Nomor induk kependudukan, alamat, dan telepon pribadinya **tidak** dikumpulkan.
+
+### Risiko
+
+| ID | Risiko | Kemungkinan | Dampak | Mitigasi | Sisa |
+| --- | --- | --- | --- | --- | --- |
+| R6 | Warga tertebak sakit dari jadwal di satu RT | Sedang | Tinggi | Judul luar ditulis terpisah, pernyataan wajib, peringatan target sempit | Sedang |
+| R7 | Akun dipakai setelah masa jabatan | Sedang | Rendah | Tanggal akhir wajib, konfirmasi berkala | Rendah |
+| R8 | Ketua RT merasa wajib memakai aplikasi | Sedang | Rendah | Surat dan telepon tetap berlaku; akun bersifat pilihan | Rendah |
+| R9 | Tanda terima dipakai menilai kinerja ketua RT | Rendah | Sedang | Tidak ada peringkat; tujuan dibatasi di sini | Rendah |
+
+### Pokok lain
+
+- **Dasar pemrosesan, usulan:** pelaksanaan kewenangan pengendali untuk akun perangkat pemerintah. Untuk ketua RT dan RW perlu pendapat bagian hukum, karena mereka bukan bawahan dinas (OD-13).
+- **Retensi, usulan:** selama masa akses, lalu dua tahun untuk kebutuhan audit (OD-09).
+- **Hak subjek:** jalur yang sama dengan bagian 6. Menghentikan akun atas permintaan pemiliknya tidak memerlukan alasan.
+- **Akses pusat dan provinsi:** hanya jumlah, sehingga tidak ada data pribadi yang berpindah.
+
+| Register | Nilai |
+| --- | --- |
+| ID | PRC-002 |
+| Kegiatan | Akses mitra wilayah |
+| Kategori subjek | Perangkat pemerintah luar dinas, ketua RW, ketua RT |
+| Penerima | Admin lembaga, auditor, unit yang membagikan (jabatan dan wilayah saja) |
+| Transfer luar negeri | Tidak ada menurut rancangan |
 
 ## Changelog
 

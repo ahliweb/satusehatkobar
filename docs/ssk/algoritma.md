@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, dan biaya slice S1.`
+- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki unit, dan wilayah.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -14,7 +14,7 @@ Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 men
 | --- | --- | --- | --- |
 | - | buat | pembuat anggota unit | draft |
 | draft | ajukan | isian wajib lengkap | proposed |
-| proposed | konfirmasi | pejabat unit yang berlaku, bukan pembuat | confirmed |
+| proposed | konfirmasi | pejabat unit yang berlaku (pejabat langkah pertama ALG-003 untuk unit itu), bukan pembuat | confirmed |
 | proposed | kembalikan | pejabat unit, alasan diisi | draft |
 | draft, proposed, confirmed | batalkan | tidak ada ST aktif, alasan diisi | cancelled |
 | confirmed | selesai | waktu selesai sudah lewat | completed |
@@ -61,8 +61,8 @@ Masukan: kebijakan terbit untuk tingkat organisasi dengan `effective_from` terbe
 
 1. Salin langkah kebijakan menjadi langkah putaran, sesuai urutan.
 2. Tentukan unit tiap langkah: `own_unit`, `parent_unit`, atau `institution`.
-3. Langkah `has_cost` pada ST tanpa biaya menjadi `skipped` dengan alasan `no_cost`.
-4. Untuk setiap langkah lain, cari pejabat yang berlaku. Plt dan Plh mendahului definitif.
+3. Langkah `has_cost` pada ST tanpa biaya menjadi `skipped` dengan alasan `no_cost`. Langkah `from_subunit` menjadi `skipped` dengan alasan `not_subunit` bila unit pembuat adalah unit puncak lembaganya.
+4. Untuk setiap langkah lain, cari pejabat yang berlaku. Plt dan Plh mendahului definitif. Bila pejabat langkah `unit_head` juga pejabat langkah berikutnya yang akan berjalan, langkah `unit_head` menjadi `skipped` dengan alasan `same_officer`: ia tetap memutuskan, satu kali, di langkah yang lebih tinggi. Aturan ini **tidak** berlaku untuk langkah keuangan.
 5. Keluarkan pembuat dan semua pelaksana. Bila tidak ada yang tersisa, tolak dengan `NO_ELIGIBLE_APPROVER`.
 6. Buka langkah pertama yang tidak dilewati.
 
@@ -73,10 +73,16 @@ Pada setiap keputusan, pemegang jabatan diperiksa **lagi**, karena pejabat dapat
 | Dinas, biasa | ya | staf | kepala bidang, sekretaris, keuangan, kepala dinas |
 | Dinas, tanpa biaya | tidak | staf | kepala bidang, sekretaris, keuangan dilewati, kepala dinas |
 | Kepala bidang bertugas | ya | kepala bidang | langkah 1 butuh Plh; tanpa Plh pengajuan ditolak |
-| Puskesmas | ya | staf | kepala TU, keuangan, kepala puskesmas |
-| Kepala puskesmas bertugas | ya | kepala puskesmas | belum diputuskan (OD-06) |
+| Puskesmas | ya | staf | pimpinan subunit dilewati, kepala TU, keuangan, kepala puskesmas |
+| Tata usaha puskesmas | tidak | staf | pimpinan subunit dilewati karena orangnya sama, kepala TU, keuangan dilewati, kepala puskesmas |
+| Pustu atau poskesdes | tidak | staf | penanggung jawab pustu, kepala TU, keuangan dilewati, kepala puskesmas |
+| Seksi rumah sakit | ya | staf | kepala seksi, kepala subbagian TU, direktur |
+| UPTD farmasi atau laboratorium | ya | staf | kepala subbagian TU, kepala UPTD |
+| Kepala UPTD bertugas | ya | kepala puskesmas, direktur, atau kepala UPTD | usulan: kepala dinas, atasan langsungnya (OD-06) |
 
-Susunan langkah di tabel adalah data awal usulan, bukan aturan kode (OD-02).
+Susunan langkah di tabel adalah data awal usulan, bukan aturan kode (OD-02). Bentuk lengkapnya ada di [katalog organisasi](katalog/organisasi.md).
+
+Di rumah sakit, kepala subbagian TU sekaligus pejabat keuangan. Ia karena itu hanya muncul **sekali** dan selalu memutuskan. Dua langkah untuk orang yang sama akan selalu tertahan SOD-03.
 
 **Invarian:** paling banyak satu langkah `open` per putaran; satu keputusan per langkah; satu orang paling banyak satu keputusan per putaran. Dua keputusan bersamaan diselesaikan kunci baris langkah: yang kedua mendapat 409.
 
@@ -123,6 +129,48 @@ Tanggal yang bersentuhan dihitung bentrok: ST tanggal 12 sampai 14 bentrok denga
 | 0.33 | 100.01 | 33.00 |
 
 Baris ketiga memastikan pembulatan: 33,0033 menjadi 33,00.
+
+### ALG-007 Hierarki unit dan wilayah kerja
+
+1. Jenis induk harus termasuk daftar `parents` untuk jenis unit itu di [katalog organisasi](katalog/organisasi.md). Selain itu `PARENT_NOT_ALLOWED`.
+2. `org_level` dan lembaga puncak diturunkan dari hierarki, bukan diisi pengguna. Lembaga puncak adalah leluhur terdekat dengan `is_institution`, termasuk unit itu sendiri.
+3. Unit yang sudah memiliki ST tidak dapat dipindah ke lembaga lain. Nonaktifkan, lalu daftarkan unit baru.
+4. Satu desa atau kelurahan hanya milik satu puskesmas (`AREA_TAKEN`).
+5. Wilayah pustu dan poskesdes harus bagian dari wilayah puskesmas induknya (`OUTSIDE_PARENT_AREA`). Menghapus desa dari puskesmas ditolak selama pustu di bawahnya masih memakainya.
+
+| Unit | Induk | Hasil |
+| --- | --- | --- |
+| Pustu | puskesmas | diterima, tingkat puskesmas |
+| Pustu | UPTD laboratorium | ditolak |
+| Puskesmas | dinas | diterima |
+| Puskesmas | puskesmas lain | ditolak |
+
+Desa tanpa puskesmas bukan galat, tetapi ditampilkan sebagai daftar yang perlu dilengkapi.
+
+### ALG-008 Siapa melihat jadwal yang dibagikan
+
+Setiap wilayah punya **jalur**: `62.01.01.2005.RW001.RT002` berarti RT 002 di RW 001, satu desa, satu kecamatan, satu kabupaten, satu provinsi. Jalur nasional kosong.
+
+Sebuah jadwal tampil bagi satu akun bila **semua** syarat terpenuhi:
+
+1. Akses mitra berlaku hari ini: sudah mulai, belum berakhir, tidak dicabut.
+2. Jenjangnya berhak atas jadwal. Pusat dan provinsi hanya berhak atas rekap.
+3. Ada target yang jalurnya sama dengan jalur akun, di atasnya, atau di bawahnya. Perbandingan dilakukan per ruas, sehingga `RT01` tidak cocok dengan `RT010`.
+4. Jadwal `published`, atau `withdrawn` dan tanggal kegiatannya belum lewat.
+
+| Dibagikan ke | RT 02 (RW 01) | RT 04 (RW 02) | RW 01 | Desa itu | Desa lain | Kecamatan | Provinsi |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Seluruh desa | ya | ya | ya | ya | tidak | ya | rekap |
+| RT 02 saja | ya | tidak | ya | ya | tidak | ya | rekap |
+| Seluruh kecamatan | ya | ya | ya | ya | ya | ya | rekap |
+
+Aturan tambahan:
+
+- Penerima hanya melihat nama wilayah tujuan yang juga memenuhi syarat 3. Ketua RT 02 tidak diberi tahu bahwa RT 05 ikut menerima.
+- Jadwal di luar hak dijawab 404, sama dengan jadwal yang tidak ada.
+- Rekap menghitung jadwal `published` per unit, dan per wilayah satu tingkat di bawah pembacanya: kecamatan untuk pusat, provinsi, dan kabupaten; desa untuk kecamatan. Judul dan tempat tidak ikut.
+- Puskesmas hanya dapat membagikan ke wilayah kerjanya. Dinas dan UPTD lain dapat membagikan ke seluruh kabupaten.
+- Agenda yang dibatalkan menarik jadwalnya dalam transaksi yang sama.
 
 ## Changelog
 

@@ -12,12 +12,13 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | --- | --- | --- |
 | Fondasi AWCMS (admin, tenant, identitas, audit) | Ada dan berjalan di lokal | 437 migrasi terpasang di PostgreSQL 18.7 kosong |
 | Situs publik profil `landing` | Ada, isi netral | `bun run check` tanpa galat |
-| Spesifikasi slice S1 | Draf lengkap | `bun run ssk:spec:check` |
+| Spesifikasi slice S1, termasuk hierarki puskesmas, rumah sakit, farmasi, dan laboratorium | Draf lengkap | `bun run ssk:spec:check` |
+| Spesifikasi slice E1, akses mitra dari pusat sampai RT | Draf lengkap | `bun run ssk:spec:check` |
 | Rancangan sistem | Draf, diperiksa terhadap kode platform | [system-design.md](system-design.md) |
 | Kontrak API dan mock | Draf | `bun run ssk:mock` |
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |
-| Gerbang 9 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
+| Gerbang 9, S1 dan E1 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
 | Modul `ssk` (tabel, API, layar) | **Belum ada** | menunggu Gerbang 9 |
 | Staging dan produksi | **Belum ada** | menunggu slice S1 |
 
@@ -25,6 +26,8 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 - Tabel `awcms_ssk_*`, izin `ssk.*`, dan rute `/api/v1/ssk` hanya ada di dokumen.
 - Modul lain dari template (commerce, booking, news, dan seterusnya) ikut terbawa, tetapi bukan bagian SSK. Penonaktifannya per tenant ada di [backlog.md](backlog.md).
+- Struktur rumah sakit, instalasi farmasi, dan laboratorium sebagian masih usulan; kolom Status di [katalog organisasi](katalog/organisasi.md) menandainya.
+- Data RW dan RT belum ada. Data wilayah nasional berhenti di desa dan kelurahan.
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog

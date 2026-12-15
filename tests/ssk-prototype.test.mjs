@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as R from "../design/prototype/src/rules.js";
 import { createState } from "../design/prototype/src/data.js";
+import { loadSpec } from "../tools/ssk/lib.ts";
 import { buildPrototype } from "../tools/ssk/build-prototype.ts";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -93,6 +94,114 @@ describe("prototype rules", () => {
     R.issueDocuments(state, o, "P6", R.TODAY);
     expect(codeOf(() => R.attachSigned(state, o, o.documents[0].id, "P6", { name: "a.pdf", size: 10, isPdf: false }))).toBe("UNSUPPORTED_FILE");
     expect(o.documents[0].file).toBe(null);
+  });
+});
+
+describe("organisation in the prototype", () => {
+  const org = loadSpec(root).organization;
+  const draft = (state, createdBy, unitId, costs = []) => ({ id: "X", code: "X", createdBy, unitId, agendaId: null, title: "Tugas contoh", taskText: "Uraian", basisText: "Dasar", startsOn: "2027-03-10", endsOn: "2027-03-10", members: [{ personId: createdBy, isLead: true }], destinations: [{ place: "Desa Contoh 9", arriveOn: "2027-03-10", leaveOn: "2027-03-10" }], costs, status: "draft", rounds: [], documents: [], events: [] });
+  const cost = [{ memberId: null, component: "transport", fund: "CONTOH-A", quantity: "1.00", unitLabel: "kali", unitPrice: "100000.00" }];
+
+  test("kinds, levels and chains are those of organization.yaml", () => {
+    for (const [id, kind] of Object.entries(R.KINDS)) expect(kind.parents).toEqual(org.unit_kinds.find((k) => k.id === id).parents);
+    const state = createState();
+    for (const u of state.units) if (u.parentId) expect(R.KINDS[u.kind].parents).toContain(R.unit(state, u.parentId).kind);
+    for (const { org_level, steps } of org.default_policies)
+      expect(R.policyFor(state, org_level, R.TODAY).steps.map((s) => [s.roleKey, s.unitSource, s.condition])).toEqual(steps.map((s) => [s.role_key, s.unit_source, s.condition]));
+    expect(Object.entries(R.STAKEHOLDER_LEVELS).map(([id, l]) => [id, l.depth, l.schedule, l.summary, l.acknowledge]))
+      .toEqual(org.stakeholder_levels.map((l) => [l.id, l.depth, l.sees.includes("schedule"), l.sees.includes("summary"), l.acknowledge]));
+  });
+
+  test("TST-040-1: an order from a pustu starts with its own leader and ends with the head of the puskesmas", () => {
+    const state = createState(), { steps } = R.previewSteps(state, draft(state, "P10", "PT"));
+    expect(steps.map((s) => s.holderId)).toEqual(["J9", "J6", null, "J8"]);
+  });
+
+  test("TST-040-2: an order in the name of the puskesmas skips the sub-unit step", () => {
+    const state = createState(), { steps } = R.previewSteps(state, draft(state, "P10", "PK", cost));
+    expect(steps.map((s) => s.skipReason)).toEqual(["not_subunit", null, null, null]);
+  });
+
+  test("TST-040-3: a leader who also holds the next step decides once", () => {
+    const state = createState();
+    R.assignHolder(state, { unitId: "PT", roleKey: "unit_head", personId: "J6", capacity: "acting_absent", decree: "CONTOH-SPT", from: R.TODAY, to: R.TODAY });
+    const { steps } = R.previewSteps(state, draft(state, "P10", "PT"));
+    expect([steps[0].skipReason, steps[1].holderId]).toEqual(["same_officer", "J6"]);
+  });
+
+  test("the hospital's head of administration decides once, as its financial officer", () => {
+    const state = createState(), o = draft(state, "P11", "RSA", cost);
+    state.orders.push(o);
+    R.submitOrder(state, o, "P11");
+    for (const id of ["J11", "J12", "J13"]) R.decide(state, o, id, "approve", "", digest(o));
+    expect(o.status).toBe("approved");
+  });
+});
+
+describe("regional access in the prototype (ALG-008)", () => {
+  const seen = (state, id) => R.schedulesFor(state, id).map((x) => x.id);
+
+  test("TST-041-1: an agenda nobody shared is invisible at every level", () => {
+    const state = createState();
+    for (const { id } of state.stakeholders) expect(seen(state, id)).not.toContain("A10");
+  });
+
+  test("TST-041-2: sharing without the privacy statement is refused", () => {
+    const state = createState(), agenda = R.byId(state.agendas, "A10"), share = { title: "Kunjungan", note: "", place: "Balai desa", targets: ["99.01.01.2001"], confirmed: false };
+    expect(Object.keys(R.shareAgenda(state, agenda, "J9", share))).toEqual(["confirmed"]);
+    expect(agenda.share).toBe(null);
+    expect(Object.keys(R.shareAgenda(state, agenda, "J9", { ...share, confirmed: true, targets: ["99.01"] }))).toEqual(["targets"]);
+  });
+
+  test("TST-042 and TST-043: the village, its RW and its RT, and nobody beside them", () => {
+    const state = createState();
+    expect(seen(state, "M7")).toEqual(["A7", "A8"]);
+    expect(seen(state, "M6")).toEqual(["A7", "A8"]);
+    expect(seen(state, "M5")).toEqual(["A7", "A8", "A9"]);
+    expect(seen(state, "M4")).toEqual(["A7", "A8", "A9", "A11"]);
+    expect(codeOf(() => R.acknowledge(state, "A11", "M5"))).toBe("NOT_FOUND");
+  });
+
+  test("a region path is compared per segment", () => {
+    expect(R.covers("99.01.01.2001.RW001", "99.01.01.2001.RW0010")).toBe(false);
+    expect(R.covers("", "99")).toBe(true);
+  });
+
+  test("a recipient is not told which other regions were notified", () => {
+    const state = createState();
+    R.byId(state.agendas, "A8").share.targets.push("99.01.01.2001.RW002.RT005");
+    expect(R.schedulesFor(state, "M7").find((x) => x.id === "A8").targets).toEqual(["99.01.01.2001.RW001.RT002"]);
+  });
+
+  test("TST-044-1 and TST-044-2: the province counts, the RT has no summary, and a count carries no title", () => {
+    const state = createState(), summary = R.summaryFor(state, "M2");
+    expect(summary.total).toBe(3);
+    expect(summary.byRegion).toEqual([["99.01.01", 3]]);
+    expect(JSON.stringify(summary)).not.toContain("jentik");
+    expect(seen(state, "M2")).toEqual([]);
+    expect(R.summaryFor(state, "M7")).toBe(null);
+  });
+
+  test("TST-045-2: a monitoring level cannot acknowledge", () => {
+    expect(codeOf(() => R.acknowledge(createState(), "A7", "M3"))).toBe("ACCESS_DENIED");
+  });
+
+  test("TST-046-1: an access past its end date opens nothing", () => {
+    const state = createState();
+    expect(seen(state, "M8")).toEqual([]);
+    expect(R.accessBlock(R.stakeholder(state, "M8"))).toContain("berakhir");
+  });
+
+  test("TST-047-2: what leaves carries no staff, no cost and no internal title", () => {
+    const out = JSON.stringify(R.schedulesFor(createState(), "M4"));
+    for (const internal of ["P10", "Bidan", "Pegawai", "Imunisasi dan timbang", "ST-", "Rp"]) expect(out).not.toContain(internal);
+    expect(Object.keys(JSON.parse(out)[0]).sort()).toEqual(["acknowledgedAt", "contact", "endsOn", "id", "note", "place", "reason", "startsOn", "status", "targets", "time", "title"]);
+  });
+
+  test("TST-048-2: cancelling the agenda withdraws what was shared, with the reason", () => {
+    const state = createState();
+    R.cancelAgenda(state, R.byId(state.agendas, "A8"), "Cuaca buruk sepanjang hari.");
+    expect(R.schedulesFor(state, "M7").find((x) => x.id === "A8")).toMatchObject({ status: "withdrawn", reason: "Cuaca buruk sepanjang hari." });
   });
 });
 

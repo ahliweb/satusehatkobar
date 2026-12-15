@@ -14,13 +14,15 @@ flowchart LR
     S1 --> Pilot[Pilot satu dinas<br/>dan satu puskesmas]
     Pilot --> G15{Gerbang 15}
     G15 --> S2[S2 Laporan dan bukti]
+    S1 --> E9{Gerbang 9<br/>slice E1}
+    E9 --> E1[E1 Akses mitra<br/>pusat sampai RT]
     S2 --> S3[S3 Arsip]
     S2 --> S4[S4 Dasbor dan SPM]
     S2 --> S5[S5 Publikasi]
     S3 --> S6[S6 Integrasi]
 ```
 
-Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia: menguji prototipe dan mengambil keputusan.
+Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bahwa akses mitra menyusul S1 tanpa menahannya.
 
 | Urutan | Pekerjaan | Pelaku utama | Selesai bila |
 | --- | --- | --- | --- |
@@ -30,6 +32,8 @@ Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia: menguji
 | 4 | Tinjauan Gerbang 9 oleh orang lain | Pemilik | Berita acara |
 | 5 | Bangun S1 per irisan vertikal | Pengembang | Backlog S1 selesai |
 | 6 | Staging, UAT, pilot | Dinas | Berita acara Gerbang 15 |
+| 7 | OD-13, uji UXT-007 dan UXT-008, Gerbang 9 slice E1 | Pemilik, dinas, satu kecamatan | Berita acara |
+| 8 | Bangun E1 dan coba di satu kecamatan | Pengembang, dinas | Berita acara Gerbang 15 |
 
 Tanggal (ditetapkan pemilik; belum ditetapkan).
 

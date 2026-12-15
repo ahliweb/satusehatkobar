@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Pemeriksaan awal slice S1. Hasil: belum lolos.`
+- Changeset: `Pemeriksaan awal slice S1 dan E1. Hasil: keduanya belum lolos.`
 
 **Hasil 15 Desember 2026: belum lolos.** Halaman ini persiapan, bukan berita acara. Berita acara dibuat orang yang berwenang setelah semua butir terbukti.
 
@@ -21,18 +21,29 @@ Jalankan `bun run ssk:spec:check`.
 | Setiap contoh kontrak sesuai skemanya | Lolos |
 | Mock dihasilkan dari kontrak | Lolos |
 | Setiap peristiwa punya produsen, konsumen, dan versi skema | Lolos |
+| Setiap jenis unit punya induk yang sah dan setiap tingkat berakhir pada pejabat akhir | Lolos, sebagian barisnya usulan |
+| Izin mitra hanya ada di rute mitra | Lolos |
 
-Rancangan sistem menemukan tujuh celah platform ([system-design.md](system-design.md) §10). Masing-masing punya issue, tetapi ADR-SSK-0002 sampai 0008 masih menunggu persetujuan pemilik.
+Rancangan sistem menemukan sembilan celah platform ([system-design.md](system-design.md) §10). Masing-masing punya issue, tetapi ADR-SSK-0002 sampai 0010 masih menunggu persetujuan pemilik.
 
 ## 2. Butir yang memerlukan orang
 
 | Butir | Keadaan | Yang dibutuhkan |
 | --- | --- | --- |
 | Uji usabilitas dengan pegawai | **Belum** | Pemilik menunjuk moderator dan peserta |
-| Keputusan OD-01 sampai OD-06, OD-08, OD-10 | **Belum** | Keputusan pemilik dan dinas |
+| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15 | **Belum** | Keputusan pemilik dan dinas |
 | Tinjauan ancaman oleh orang selain penyusun | **Belum** | Peninjau |
 | DPIA disetujui | **Belum** | Pengendali data dan bagian hukum |
 | Definisi selesai tingkat issue disepakati | **Belum** | Pemilik |
+
+Tambahan untuk slice E1, yang punya gerbang sendiri:
+
+| Butir | Keadaan | Yang dibutuhkan |
+| --- | --- | --- |
+| OD-13: penerima akun, dasar, dan cara masuk | **Belum** | Keputusan dinas bersama bagian hukum |
+| Daftar kegiatan yang tidak boleh dibagikan | **Belum** | Dinas, dari usulan SOP-005 |
+| Uji UXT-007 dan UXT-008 dengan perangkat desa | **Belum** | Satu kecamatan yang bersedia |
+| DPIA-002 disetujui | **Belum** | Pengendali data dan bagian hukum |
 
 ## 3. Artefak bersyarat
 
@@ -40,7 +51,7 @@ Rancangan sistem menemukan tujuh celah platform ([system-design.md](system-desig
 | --- | --- | --- |
 | Algoritma lengkap | Ya: uang, status, konkurensi | Ada, [algoritma.md](algoritma.md) |
 | Model proses | Ya: lima pelaku | Ada, BPM-001 |
-| SOP | Ya: dijalankan manusia | Draf, belum disahkan |
+| SOP | Ya: dijalankan manusia | SOP-001 sampai SOP-006 draf, belum disahkan |
 | Validasi konsumen tanpa layar | Tidak: semua operasi dipakai layar | N/A |
 
 ## 4. Aturan setelah lolos

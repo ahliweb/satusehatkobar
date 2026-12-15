@@ -11,7 +11,7 @@
 | `sskAgendaPropose` | POST /api/v1/ssk/agendas/{agendaId}/propose | `ssk.agendas.update` | REQ-002 |
 | `sskAgendaConfirm` | POST /api/v1/ssk/agendas/{agendaId}/confirm | `ssk.agendas.approve` | REQ-002 |
 | `sskAgendaReturn` | POST /api/v1/ssk/agendas/{agendaId}/return | `ssk.agendas.approve` | REQ-002 |
-| `sskAgendaCancel` | POST /api/v1/ssk/agendas/{agendaId}/cancel | `ssk.agendas.cancel` | REQ-004 |
+| `sskAgendaCancel` | POST /api/v1/ssk/agendas/{agendaId}/cancel | `ssk.agendas.cancel` | REQ-004, REQ-048 |
 | `sskDutyOrderList` | GET /api/v1/ssk/duty-orders | `ssk.duty_orders.read` | REQ-013, REQ-033 |
 | `sskDutyOrderCreate` | POST /api/v1/ssk/duty-orders | `ssk.duty_orders.create` | REQ-005, REQ-006 |
 | `sskDutyOrderGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.read` | REQ-013, REQ-033 |
@@ -19,8 +19,8 @@
 | `sskDutyCostsGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.read` | REQ-009, REQ-034 |
 | `sskDutyCostsReplace` | PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.update` | REQ-009 |
 | `sskDutyConflictCheck` | POST /api/v1/ssk/duty-conflicts | `ssk.duty_orders.read` | REQ-010 |
-| `sskApprovalPreview` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview | `ssk.duty_orders.read` | REQ-014, REQ-015, REQ-018 |
-| `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020 |
+| `sskApprovalPreview` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview | `ssk.duty_orders.read` | REQ-014, REQ-015, REQ-018, REQ-040 |
+| `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020, REQ-040 |
 | `sskDutyOrderCancel` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel | `ssk.duty_orders.cancel` | REQ-012 |
 | `sskDutyOrderTimeline` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline | `ssk.duty_orders.read` | REQ-013, REQ-020, REQ-036 |
 | `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037 |
@@ -34,8 +34,8 @@
 | `sskDocumentRevoke` | POST /api/v1/ssk/documents/{documentId}/revoke | `ssk.documents.revoke` | REQ-024, REQ-028 |
 | `sskNumberLedger` | GET /api/v1/ssk/document-numbers | `ssk.documents.read` | REQ-024 |
 | `sskUnitList` | GET /api/v1/ssk/units | `ssk.units.read` | REQ-030 |
-| `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030 |
-| `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030 |
+| `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038 |
+| `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030, REQ-038 |
 | `sskStaffSearch` | GET /api/v1/ssk/staff | `ssk.units.read` | REQ-007, REQ-035 |
 | `sskOfficeHolderList` | GET /api/v1/ssk/office-holders | `ssk.office_holders.read` | REQ-031 |
 | `sskOfficeHolderAssign` | POST /api/v1/ssk/office-holders | `ssk.office_holders.assign` | REQ-031 |
@@ -46,6 +46,20 @@
 | `sskTemplateList` | GET /api/v1/ssk/document-templates | `ssk.document_templates.read` | REQ-029 |
 | `sskTemplateCreate` | POST /api/v1/ssk/document-templates | `ssk.document_templates.configure` | REQ-029 |
 | `sskTemplatePublish` | POST /api/v1/ssk/document-templates/{templateId}/publish | `ssk.document_templates.publish` | REQ-029 |
+| `sskServiceAreasGet` | GET /api/v1/ssk/units/{unitId}/service-areas | `ssk.units.read` | REQ-039 |
+| `sskServiceAreasReplace` | PUT /api/v1/ssk/units/{unitId}/service-areas | `ssk.units.manage` | REQ-039 |
+| `sskNeighborhoodList` | GET /api/v1/ssk/neighborhoods | `ssk.neighborhoods.read` | REQ-043 |
+| `sskNeighborhoodCreate` | POST /api/v1/ssk/neighborhoods | `ssk.neighborhoods.manage` | REQ-043 |
+| `sskStakeholderList` | GET /api/v1/ssk/stakeholders | `ssk.stakeholders.read` | REQ-046 |
+| `sskStakeholderAssign` | POST /api/v1/ssk/stakeholders | `ssk.stakeholders.assign` | REQ-046 |
+| `sskStakeholderRevoke` | POST /api/v1/ssk/stakeholders/{stakeholderId}/revoke | `ssk.stakeholders.revoke` | REQ-046 |
+| `sskAgendaShareGet` | GET /api/v1/ssk/agendas/{agendaId}/share | `ssk.agenda_shares.read` | REQ-041, REQ-045 |
+| `sskAgendaSharePublish` | POST /api/v1/ssk/agendas/{agendaId}/share | `ssk.agenda_shares.publish` | REQ-041 |
+| `sskAgendaShareWithdraw` | POST /api/v1/ssk/agendas/{agendaId}/share/withdraw | `ssk.agenda_shares.revoke` | REQ-048 |
+| `sskExternalScheduleList` | GET /api/v1/ssk/external/schedules | `ssk.regional_schedules.read` | REQ-042, REQ-043, REQ-047 |
+| `sskExternalScheduleGet` | GET /api/v1/ssk/external/schedules/{shareId} | `ssk.regional_schedules.read` | REQ-042, REQ-047, REQ-048 |
+| `sskExternalScheduleAcknowledge` | POST /api/v1/ssk/external/schedules/{shareId}/acknowledgement | `ssk.share_acknowledgements.create` | REQ-045 |
+| `sskExternalSummaryGet` | GET /api/v1/ssk/external/summary | `ssk.regional_summaries.read` | REQ-044 |
 
 ## Peristiwa
 

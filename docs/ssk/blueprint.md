@@ -20,6 +20,7 @@ Tujuan slice pertama (S1): satu ST dapat berjalan dari agenda sampai pindaian be
 | Rencana biaya perjalanan | Pembayaran, penatausahaan, dan pertanggungjawaban anggaran (sistem keuangan daerah) |
 | Register pejabat untuk kebutuhan alur | Data induk kepegawaian resmi |
 | Salinan kerja dokumen terbit | Pengelolaan arsip resmi nasional |
+| Jadwal dan rekap untuk mitra wilayah yang punya akun (slice E1) | Informasi kegiatan untuk umum (slice S5) |
 
 **Hubungan dengan SRIKANDI.** SRIKANDI ditetapkan sebagai aplikasi umum kearsipan dinamis yang berlaku nasional lewat Keputusan Menteri PANRB 679/2020, dan pemerintah daerah diminta menerapkannya. SSK karena itu **tidak** memosisikan diri sebagai pengganti tata naskah atau arsip resmi. Pembagian tugas keduanya, terutama sistem mana yang memberi nomor surat, adalah keputusan terbuka OD-01 dan harus selesai sebelum Gerbang 9.
 
@@ -29,15 +30,19 @@ Tujuan slice pertama (S1): satu ST dapat berjalan dari agenda sampai pindaian be
 flowchart TB
     P[Pegawai, pejabat, keuangan,<br/>operator surat, admin, auditor]
     SSK[Satu Sehat Kobar]
+    Mitra[Mitra wilayah<br/>pusat, provinsi, kabupaten,<br/>kecamatan, desa, RW, RT]
     Pub[Masyarakat]
     Site[Situs publik SSK]
     Ext[SRIKANDI, penyedia TTE,<br/>SIMPEG, SIPD]
     P -->|agenda, ST, keputusan| SSK
+    Mitra -.->|slice E1: jadwal dan rekap| SSK
     Pub --> Site
     SSK -.->|slice S6, belum dirancang| Ext
 ```
 
-Diagram menunjukkan bahwa slice S1 hanya melayani pegawai dan tidak terhubung ke sistem luar mana pun.
+Diagram menunjukkan bahwa slice S1 hanya melayani pegawai; mitra wilayah masuk di slice E1 dengan akun, dan masyarakat umum hanya mencapai situs publik.
+
+**Lembaga yang dilayani.** Dinas (sekretariat dan empat bidang) beserta unit teknisnya: puskesmas dengan klaster, pustu, dan poskesdes; rumah sakit kelas D pratama; instalasi farmasi kabupaten; dan laboratorium kesehatan. Hierarki, dasar aturan, dan alur persetujuannya ada di [katalog organisasi](katalog/organisasi.md).
 
 ## 4. Wadah dan batas kepercayaan (C4 tingkat 2)
 

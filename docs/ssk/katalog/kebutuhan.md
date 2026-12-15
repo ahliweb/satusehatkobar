@@ -13,8 +13,12 @@
 | PSN-05 | Operator surat | Menerbitkan naskah dengan nomor dan format yang benar |
 | PSN-06 | Admin organisasi | Menjaga unit, pejabat, alur, dan templat tetap mutakhir |
 | PSN-07 | Auditor | Menelusuri siapa memutuskan apa dan kapan tanpa bisa mengubahnya |
+| PSN-08 | Perangkat wilayah (camat, kepala desa, lurah, ketua RW, ketua RT) | Tahu kegiatan kesehatan di wilayahnya sebelum petugas datang |
+| PSN-09 | Pemantau (pusat, provinsi, kabupaten) | Melihat sebaran kegiatan tanpa meminta laporan manual |
 
 ## CAP-01 Perencanaan agenda
+
+Slice S1.
 
 ### REQ-001 Membuat agenda
 
@@ -61,6 +65,8 @@ Sistem HARUS menolak pembatalan agenda yang masih memiliki Surat Tugas aktif.
 - **TST-004-2:** Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
 
 ## CAP-02 Penugasan (ST dan SPD)
+
+Slice S1.
 
 ### REQ-005 Membuat ST dari agenda
 
@@ -163,6 +169,8 @@ Sistem HARUS menampilkan setiap perubahan status ST beserta waktu, pelaku, dan a
 
 ## CAP-03 Persetujuan bertingkat
 
+Slice S1.
+
 ### REQ-014 Alur persetujuan menurut kebijakan
 
 Sistem HARUS menyusun langkah persetujuan dari kebijakan yang berlaku untuk tingkat organisasi pembuat ST pada tanggal pengajuan.
@@ -262,7 +270,21 @@ When sebuah langkah persetujuan menjadi aktif, sistem HARUS menampilkannya sebag
 - **TST-022-1:** Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu tugas berisi kode pelacakan dan tautan tampil di Beranda.
 - **TST-022-2:** Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak melihat tugas untuk ST itu.
 
+### REQ-040 ST dari unit di bawah lembaga
+
+Sistem HARUS meminta persetujuan pimpinan subunit hanya bila ST dibuat dari subunit.
+
+- **Persona:** PSN-02
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase ST subunit yang melewati pimpinannya
+
+- **TST-040-1:** Given ST dibuat dari Pustu Desa Contoh, When diajukan, Then langkah pertama menunggu penanggung jawab pustu.
+- **TST-040-2:** Given ST dibuat langsung atas nama puskesmas, When diajukan, Then langkah pimpinan subunit tercatat dilewati dan langkah tata usaha menjadi yang pertama.
+- **TST-040-3:** Given ST dibuat staf tata usaha puskesmas, When diajukan, Then kepala tata usaha hanya diminta memutuskan satu kali.
+
 ## CAP-04 Dokumen resmi dan penomoran
+
+Slice S1.
 
 ### REQ-023 Nomor surat saat terbit
 
@@ -343,6 +365,8 @@ Sistem HARUS menerbitkan perubahan templat naskah sebagai versi baru yang disetu
 
 ## CAP-05 Data induk organisasi dan pejabat
 
+Slice S1.
+
 ### REQ-030 Unit organisasi
 
 Sistem HARUS menyimpan setiap unit dengan tingkat organisasi, unit induk, dan kode surat yang unik.
@@ -351,7 +375,7 @@ Sistem HARUS menyimpan setiap unit dengan tingkat organisasi, unit induk, dan ko
 - **Prioritas:** Must
 - **Ukuran keberhasilan:** kelengkapan unit terhadap struktur organisasi resmi
 
-- **TST-030-1:** Given puskesmas baru didaftarkan dengan kode surat PKM-X, When disimpan, Then ia dapat dipilih sebagai unit pembuat ST.
+- **TST-030-1:** Given puskesmas baru didaftarkan di bawah dinas dengan kode surat PKM-X, When disimpan, Then ia dapat dipilih sebagai unit pembuat ST.
 - **TST-030-2:** Given kode surat PKM-X sudah dipakai, When unit lain memakai kode yang sama, Then penyimpanan ditolak.
 
 ### REQ-031 Register pejabat bertanggal
@@ -376,7 +400,31 @@ Sistem HARUS menerbitkan perubahan alur persetujuan sebagai versi baru yang tida
 - **TST-032-1:** Given ST sedang di langkah 2 versi 1, When versi 2 diterbitkan, Then ST itu tetap memakai versi 1.
 - **TST-032-2:** Given versi 1 sudah terbit, When admin mencoba mengubah langkahnya, Then sistem menolak dan menawarkan versi baru.
 
+### REQ-038 Hierarki unit yang sah
+
+Sistem HARUS menolak unit yang jenis induknya tidak diizinkan oleh struktur organisasi.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol unit tanpa induk yang sah
+
+- **TST-038-1:** Given Puskesmas Contoh 1 terdaftar, When admin menambah Pustu Desa Contoh di bawahnya, Then pustu tersimpan dengan tingkat organisasi puskesmas.
+- **TST-038-2:** Given UPTD Laboratorium Kesehatan terdaftar, When admin menambah pustu di bawahnya, Then penyimpanan ditolak dan jenis induk yang sah disebut.
+
+### REQ-039 Wilayah kerja unit
+
+Sistem HARUS menolak desa atau kelurahan yang sudah menjadi wilayah kerja puskesmas lain.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah desa dan kelurahan tanpa puskesmas
+
+- **TST-039-1:** Given Puskesmas Contoh 1 membawahi tiga desa, When admin menetapkan Pustu Desa Contoh untuk satu desa di antaranya, Then wilayah pustu tersimpan.
+- **TST-039-2:** Given Desa Contoh milik Puskesmas Contoh 1, When admin menambahkannya ke Puskesmas Contoh 2, Then penyimpanan ditolak dan puskesmas pemiliknya disebut.
+
 ## CAP-06 Akses, audit, dan privasi
+
+Slice S1.
 
 ### REQ-033 Akses bercakupan unit
 
@@ -432,3 +480,95 @@ Sistem HARUS dapat dipakai untuk meninjau dan memutuskan ST pada lebar layar 360
 
 - **TST-037-1:** Given layar 360 piksel, When penyetuju membuka tinjauan, Then ringkasan, alasan, dan tombol keputusan terjangkau tanpa gulir mendatar.
 - **TST-037-2:** Given pengguna hanya memakai papan ketik, When ia memutuskan ST, Then setiap kontrol terjangkau dan fokusnya terlihat.
+
+## CAP-12 Akses pemangku kepentingan wilayah
+
+Slice E1.
+
+### REQ-041 Membagikan agenda ke wilayah
+
+Sistem HARUS menyembunyikan agenda dari pihak luar sampai pejabat unit membagikan ringkasannya ke wilayah tertentu.
+
+- **Persona:** PSN-02
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol agenda terlihat pihak luar tanpa catatan pembagian
+
+- **TST-041-1:** Given agenda dikonfirmasi dan belum dibagikan, When kepala desa membuka jadwal, Then agenda itu tidak tampil.
+- **TST-041-2:** Given pejabat unit membagikan ringkasan ke dua RT, When ia menyimpan tanpa mencentang pernyataan bahwa ringkasan tidak mengungkap kondisi kesehatan warga, Then pembagian ditolak.
+
+### REQ-042 Jadwal kegiatan wilayah
+
+Sistem HARUS menampilkan kepada pemangku kepentingan hanya jadwal yang dibagikan ke wilayahnya, wilayah di atasnya, atau wilayah di bawahnya.
+
+- **Persona:** PSN-08
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** hasil uji akses silang wilayah
+
+- **TST-042-1:** Given jadwal dibagikan ke seluruh Desa Contoh, When ketua RT 02 desa itu membuka jadwal, Then jadwal tampil.
+- **TST-042-2:** Given jadwal dibagikan hanya ke RT 05, When ketua RT 02 membuka jadwal atau tautannya, Then jadwal tidak tampil dan tautannya dijawab tidak ditemukan.
+
+### REQ-043 RW membawahi beberapa RT
+
+Sistem HARUS memberi akun RW jadwal semua RT yang terdaftar di bawahnya.
+
+- **Persona:** PSN-08
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** kesesuaian daftar RT per RW dengan data desa
+
+- **TST-043-1:** Given RW 01 membawahi RT 01, RT 02, dan RT 03, When jadwal dibagikan ke RT 02, Then ketua RW 01 melihatnya.
+- **TST-043-2:** Given RT 04 berada di bawah RW 02, When jadwal dibagikan ke RT 04, Then ketua RW 01 tidak melihatnya.
+
+### REQ-044 Rekap kegiatan per jenjang
+
+Sistem HARUS menyajikan rekap kegiatan yang dibagikan hanya sebagai jumlah per unit dan wilayah.
+
+- **Persona:** PSN-09
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pemantau yang membuka rekap per bulan
+
+- **TST-044-1:** Given akun provinsi, When membuka rekap Februari, Then tampil jumlah kegiatan per unit dan per kecamatan tanpa judul kegiatan.
+- **TST-044-2:** Given akun RT, When membuka rekap, Then sistem menolak karena jenjangnya hanya berhak atas jadwal.
+
+### REQ-045 Menandai jadwal sudah diterima
+
+Sistem HARUS mencatat siapa yang menandai sebuah jadwal sudah diterima dan kapan.
+
+- **Persona:** PSN-08
+- **Prioritas:** Should
+- **Ukuran keberhasilan:** persentase jadwal yang ditandai sebelum hari kegiatan
+
+- **TST-045-1:** Given kepala desa melihat jadwal baru, When ia menekan Sudah saya terima, Then unit penyelenggara melihat nama jabatan, wilayah, dan waktunya.
+- **TST-045-2:** Given akun provinsi, When mencoba menandai, Then sistem menolak karena jenjangnya hanya memantau.
+
+### REQ-046 Akun pemangku kepentingan bertanggal akhir
+
+Sistem HARUS mewajibkan jenjang, wilayah, dasar penunjukan, dan tanggal akhir pada setiap akun pemangku kepentingan.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol akun aktif melewati tanggal akhir
+
+- **TST-046-1:** Given ketua RT menjabat sampai 31 Desember 2028, When tanggal itu lewat, Then akunnya tidak dapat membuka jadwal apa pun.
+- **TST-046-2:** Given admin mengisi akun tanpa tanggal akhir, When ia menyimpan, Then penyimpanan ditolak dan isian tanggal ditandai.
+
+### REQ-047 Data internal tidak keluar
+
+Sistem HARUS menolak akun pemangku kepentingan pada setiap operasi dan layar internal.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** hasil uji semua rute internal dengan akun luar
+
+- **TST-047-1:** Given akun kepala desa, When meminta daftar ST lewat API, Then sistem menolak dan mencatat percobaannya.
+- **TST-047-2:** Given jadwal yang dibagikan, When kepala desa membukanya, Then nama pegawai, NIP, biaya, nomor surat, dan status persetujuan tidak ada dalam jawaban.
+
+### REQ-048 Menarik jadwal yang dibagikan
+
+Sistem HARUS menampilkan jadwal yang ditarik sebagai batal kepada penerimanya sampai tanggal kegiatan lewat.
+
+- **Persona:** PSN-02
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah penarikan per alasan
+
+- **TST-048-1:** Given jadwal sudah ditandai diterima, When pejabat unit menariknya dengan alasan, Then penerima melihat tanda Batal dan alasannya.
+- **TST-048-2:** Given agenda dibatalkan, When jadwalnya masih aktif, Then jadwal itu ikut ditarik dalam transaksi yang sama.

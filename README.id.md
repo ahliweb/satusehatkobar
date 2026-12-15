@@ -1,12 +1,12 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:d488092c5960a0222e54d4ba9372f22c7289702f60fa8284cb5e55a7167fe6ea -->
+<!-- i18n-source-hash: sha256:5ee46611573b6350f26be1d3c7401332321de251d5a7abe063574b2d4a9f16c4 -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
 # Satu Sehat Kobar
 
-Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya. Pegawai merencanakan kegiatan, mengajukan Surat Tugas, menunggu persetujuan bertingkat, lalu menerima dokumen resmi bernomor.
+Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya. Pegawai merencanakan kegiatan, mengajukan Surat Tugas, menunggu persetujuan bertingkat, lalu menerima dokumen resmi bernomor. Slice berikutnya (E1) memungkinkan pemangku kepentingan di luar dinas, dari pusat sampai ketua RW dan RT, melihat jadwal yang dibagikan ke wilayahnya lewat akun bernama.
 
 SSK **tidak memuat data pasien** dan tidak menggantikan aplikasi kearsipan nasional.
 

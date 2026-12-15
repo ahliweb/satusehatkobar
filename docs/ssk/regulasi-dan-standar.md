@@ -29,6 +29,22 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 
 Peraturan Bupati Kotawaringin Barat tentang tata naskah, perjalanan dinas, standar harga satuan, dan jadwal retensi **belum ditemukan atau diverifikasi**. Semuanya menentukan isi templat, alur, dan nomor. SSK tidak menebaknya; pemilik perlu menyerahkan naskahnya.
 
+### Struktur organisasi
+
+| Lembaga | Dasar yang dibaca | Yang diambil | Yang belum pasti |
+| --- | --- | --- | --- |
+| Dinas Kesehatan | [Perbup 79/2022](https://peraturan.bpk.go.id/Download/329529/Perbup%20Kobar%20No.%2079%20Tahun%202022.pdf) Pasal 5, 8 sampai 22 | Sekretariat dengan dua subbagian, empat bidang, dan UPTD yang kepalanya bertanggung jawab kepada kepala dinas | Pasal 23, yang menyerahkan struktur UPTD ke peraturan bupati, menyebut dinas lain. Tampaknya salah ketik dan perlu dikonfirmasi |
+| Puskesmas | [Permenkes 19/2024](https://jdih.kemkes.go.id/storage/documents/pdfs/2024permenkes019.pdf) Pasal 49 sampai 54, 61, 92 | Kepala dan lima klaster; unit tingkat desa berupa pustu atau bentuk lain | Kepala tata usaha dan poskesdes tidak disebut pada bagian yang terbaca (OD-15) |
+| Rumah sakit | [Perbup 41/2025](https://pasal.id/peraturan/perbup/perbup-kab-kotawaringin-barat-41-2025) Pasal 4 dan 9 | Direktur bertanggung jawab kepada kepala dinas; kepala seksi; kepala subbagian TU sebagai pejabat keuangan | Nama seksi. Kelas D pratama berasal dari [data rumah sakit Kemenkes](https://sirs.kemkes.go.id/fo/home/profile_rs/6201027), bukan perbup |
+| Instalasi farmasi | Perbup 79/2022 Pasal 22 | UPTD di bawah dinas | Naskah pembentukannya **belum ditemukan** (OD-02) |
+| Laboratorium kesehatan | Perbup 79/2022 Pasal 22; Perbup 47/2025 | UPTD berstatus BLUD | Naskah pembentukannya **belum ditemukan** (OD-02) |
+
+Untuk dua UPTD terakhir, SSK memakai susunan kepala, subbagian tata usaha, dan jabatan fungsional. Susunan itu dipakai UPTD lain di kabupaten ini, misalnya [Perbup 5/2021](https://peraturan.bpk.go.id/Download/175036/PERBUP%20KOBAR%20NOMOR%205%20TAHUN%202021%20TENTANNG%20PEMBENTUKAN,%20KEDUDUKAN,%20SUSUNAN%20ORGANISASI,%20TUGAS,%20FUNGSI%20DAN%20TATA%20KERJA%20UNIT%20PELAKSANA%20TEKNIS%20PENGUJIAN%20KENDARAAN%20BERMOTOR%20PADA%20DINAS%20PERHUBUNGAN.pdf), tetapi bukan bukti untuk keduanya. Peraturan umumnya Permendagri 12/2017.
+
+### Perangkat wilayah
+
+RT dan RW adalah lembaga kemasyarakatan desa menurut [Permendagri 18/2018](https://peraturan.go.id/files/bn569-2018.pdf), dengan masa jabatan pengurus lima tahun. Pengurusnya warga, bukan pegawai. Akibatnya bagi SSK: akunnya wajib bertanggal akhir, datanya dinilai tersendiri (DPIA-002), dan pemakaiannya tidak dapat diwajibkan dinas.
+
 ## 3. Standar internasional
 
 SSK **tidak** mengklaim sertifikasi atau kesesuaian. Tabel ini menunjukkan standar mana yang memengaruhi rancangan dan di mana buktinya.
@@ -36,9 +52,10 @@ SSK **tidak** mengklaim sertifikasi atau kesesuaian. Tabel ini menunjukkan stand
 | Standar | Dipakai untuk | Bukti di rancangan |
 | --- | --- | --- |
 | ISO/IEC 27001:2022 | Kerangka pengelolaan keamanan informasi | Risiko dan pemiliknya di [threat-model.md](threat-model.md) |
-| ISO/IEC 27002:2022 | Kendali 5.3 pemisahan tugas | SOD-01 sampai SOD-07 |
+| ISO/IEC 27002:2022 | Kendali 5.3 pemisahan tugas | SOD-01 sampai SOD-08 |
 | ISO/IEC 27002:2022 | Kendali 5.33 pelindungan rekaman | Buku keputusan dan buku nomor hanya tambah |
 | ISO/IEC 27002:2022 | Kendali 8.3, 8.11, 8.15 akses, samaran, pencatatan | REQ-033, REQ-035, REQ-036 |
+| ISO/IEC 27002:2022 | Kendali 5.14 dan 5.18 pertukaran informasi, hak akses | Akses mitra bertanggal akhir, ringkasan terpisah, SOP-006 |
 | ISO/IEC 27005:2022 | Cara menilai risiko | Penilaian kualitatif THR |
 | ISO/IEC 27701 | Pengelolaan privasi | [dpia.md](dpia.md) dan register PRC-001 |
 | ISO/IEC 27017 dan 27018 | Layanan awan dan data pribadi di dalamnya | Pemilihan penyimpanan objek; belum dilakukan |

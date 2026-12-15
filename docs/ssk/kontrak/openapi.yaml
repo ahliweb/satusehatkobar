@@ -1,8 +1,8 @@
-# Kontrak API Satu Sehat Kobar, slice S1 (langkah 8). Sumber; disunting tangan.
+# Kontrak API Satu Sehat Kobar, slice S1 dan E1 (langkah 8). Sumber; disunting tangan.
 # Periksa: bun tools/ssk/spec.ts --check   Mock: bun run ssk:mock
 openapi: 3.1.0
 info:
-  title: Satu Sehat Kobar API (slice S1)
+  title: Satu Sehat Kobar API (slice S1 dan E1)
   version: 0.1.0-draft.1
   description: "DRAF langkah 8, sebelum Gerbang 9. Belum ada handler yang mengimplementasikannya.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
 servers:
@@ -14,6 +14,8 @@ tags:
   - name: Persetujuan
   - name: Dokumen
   - name: Data induk
+  - name: Wilayah
+  - name: Mitra
 security:
   - sessionCookie: []
 paths:
@@ -1099,6 +1101,7 @@ paths:
       x-permission: ssk.agendas.cancel
       x-requirements:
         - REQ-004
+        - REQ-048
       parameters:
         - name: agendaId
           in: path
@@ -2364,6 +2367,7 @@ paths:
         - REQ-014
         - REQ-015
         - REQ-018
+        - REQ-040
       parameters:
         - name: dutyOrderId
           in: path
@@ -2525,6 +2529,7 @@ paths:
         - REQ-014
         - REQ-015
         - REQ-020
+        - REQ-040
       parameters:
         - name: dutyOrderId
           in: path
@@ -4537,7 +4542,7 @@ paths:
                       rowVersion: 1
                     - id: 00000000-0000-4000-8000-000000000102
                       name: Puskesmas Contoh 1
-                      orgLevel: faskes
+                      orgLevel: puskesmas
                       letterCode: PKM-1
                       officeId: 00000000-0000-4000-8000-000000000111
                       parentUnitId: 00000000-0000-4000-8000-000000000100
@@ -4585,6 +4590,7 @@ paths:
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-030
+        - REQ-038
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -4682,7 +4688,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "409":
-          description: "DUPLICATE_CODE, IDEMPOTENCY_CONFLICT"
+          description: "DUPLICATE_CODE, PARENT_NOT_ALLOWED, IDEMPOTENCY_CONFLICT"
           content:
             application/json:
               schema:
@@ -4694,6 +4700,17 @@ paths:
                     error:
                       code: DUPLICATE_CODE
                       message: Kode surat sudah dipakai unit lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+                PARENT_NOT_ALLOWED:
+                  value:
+                    success: false
+                    error:
+                      code: PARENT_NOT_ALLOWED
+                      message: Jenis unit ini tidak dapat berada di bawah induk tersebut.
+                      details:
+                        allowedParents:
+                          - puskesmas
                     meta:
                       correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:
@@ -4733,6 +4750,7 @@ paths:
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-030
+        - REQ-038
       parameters:
         - name: unitId
           in: path
@@ -6401,6 +6419,1974 @@ paths:
                       message: Terlalu banyak permintaan. Coba lagi sebentar.
                     meta:
                       correlationId: corr-contoh-0001
+  "/api/v1/ssk/units/{unitId}/service-areas":
+    get:
+      tags:
+        - Data induk
+      operationId: sskServiceAreasGet
+      summary: Wilayah kerja unit
+      x-permission: ssk.units.read
+      x-requirements:
+        - REQ-039
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Wilayah kerja
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ServiceAreas"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  unitId: 00000000-0000-4000-8000-000000000102
+                  villages:
+                    - code: 99.01.01.2001
+                      name: Desa Contoh 1
+                    - code: 99.01.01.2002
+                      name: Desa Contoh 2
+                  rowVersion: 1
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+    put:
+      tags:
+        - Data induk
+      operationId: sskServiceAreasReplace
+      summary: Mengganti wilayah kerja unit
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-039
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceAreasWrite"
+            example:
+              villageCodes:
+                - 99.01.01.2001
+                - 99.01.01.2002
+              rowVersion: 1
+      responses:
+        "200":
+          description: Wilayah kerja tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ServiceAreas"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  unitId: 00000000-0000-4000-8000-000000000102
+                  villages:
+                    - code: 99.01.01.2001
+                      name: Desa Contoh 1
+                    - code: 99.01.01.2002
+                      name: Desa Contoh 2
+                  rowVersion: 2
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: villageCodes.0
+                            message: Kode desa tidak dikenal.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STALE_VERSION, AREA_TAKEN, OUTSIDE_PARENT_AREA, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah berubah. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                AREA_TAKEN:
+                  value:
+                    success: false
+                    error:
+                      code: AREA_TAKEN
+                      message: Desa ini sudah menjadi wilayah kerja puskesmas lain.
+                      details:
+                        villageCode: 99.01.01.2002
+                        unitName: Puskesmas Contoh 2
+                    meta:
+                      correlationId: corr-contoh-0001
+                OUTSIDE_PARENT_AREA:
+                  value:
+                    success: false
+                    error:
+                      code: OUTSIDE_PARENT_AREA
+                      message: Desa ini di luar wilayah kerja puskesmas induk.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/neighborhoods:
+    get:
+      tags:
+        - Wilayah
+      operationId: sskNeighborhoodList
+      summary: Daftar RW dan RT satu desa
+      x-permission: ssk.neighborhoods.read
+      x-requirements:
+        - REQ-043
+      parameters:
+        - name: villageCode
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kode desa atau kelurahan.
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Kata kunci.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: RW dan RT
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Neighborhood"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000001001
+                      villageCode: 99.01.01.2001
+                      level: rw
+                      number: "001"
+                      parentId: null
+                      scopePath: 99.01.01.2001.RW001
+                      status: active
+                    - id: 00000000-0000-4000-8000-000000001002
+                      villageCode: 99.01.01.2001
+                      level: rt
+                      number: "002"
+                      parentId: 00000000-0000-4000-8000-000000001001
+                      scopePath: 99.01.01.2001.RW001.RT002
+                      status: active
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Wilayah
+      operationId: sskNeighborhoodCreate
+      summary: Menambah RW atau RT
+      x-permission: ssk.neighborhoods.manage
+      x-requirements:
+        - REQ-043
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeighborhoodWrite"
+            example:
+              villageCode: 99.01.01.2001
+              level: rt
+              number: "002"
+              parentId: 00000000-0000-4000-8000-000000001001
+      responses:
+        "201":
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Neighborhood"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001002
+                  villageCode: 99.01.01.2001
+                  level: rt
+                  number: "002"
+                  parentId: 00000000-0000-4000-8000-000000001001
+                  scopePath: 99.01.01.2001.RW001.RT002
+                  status: active
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: parentId
+                            message: RW induk harus berada di desa yang sama.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "DUPLICATE_CODE, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                DUPLICATE_CODE:
+                  value:
+                    success: false
+                    error:
+                      code: DUPLICATE_CODE
+                      message: Nomor ini sudah terdaftar di desa tersebut.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/stakeholders:
+    get:
+      tags:
+        - Wilayah
+      operationId: sskStakeholderList
+      summary: Daftar akses mitra
+      x-permission: ssk.stakeholders.read
+      x-requirements:
+        - REQ-046
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Kata kunci.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - name: level
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/StakeholderLevel"
+          description: Saring jenjang.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Mitra
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Stakeholder"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000001101
+                      tenantUserId: 00000000-0000-4000-8000-000000000951
+                      name: Mitra Contoh 01
+                      level: desa
+                      scopePath: 99.01.01.2001
+                      scopeName: Desa Contoh 1
+                      institutionName: Pemerintah Desa Contoh 1
+                      positionTitle: Kepala desa
+                      basisRef: CONTOH-SURAT-01
+                      effectiveFrom: 2027-01-01
+                      effectiveTo: 2028-12-31
+                      revokedAt: null
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Wilayah
+      operationId: sskStakeholderAssign
+      summary: Memberi akses mitra ke satu jenjang dan wilayah
+      x-permission: ssk.stakeholders.assign
+      x-requirements:
+        - REQ-046
+      x-step-up: true
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StakeholderWrite"
+            example:
+              tenantUserId: 00000000-0000-4000-8000-000000000951
+              level: desa
+              scopePath: 99.01.01.2001
+              institutionName: Pemerintah Desa Contoh 1
+              positionTitle: Kepala desa
+              basisRef: CONTOH-SURAT-01
+              effectiveFrom: 2027-01-01
+              effectiveTo: 2028-12-31
+      responses:
+        "201":
+          description: Akses diberikan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Stakeholder"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001101
+                  tenantUserId: 00000000-0000-4000-8000-000000000951
+                  name: Mitra Contoh 01
+                  level: desa
+                  scopePath: 99.01.01.2001
+                  scopeName: Desa Contoh 1
+                  institutionName: Pemerintah Desa Contoh 1
+                  positionTitle: Kepala desa
+                  basisRef: CONTOH-SURAT-01
+                  effectiveFrom: 2027-01-01
+                  effectiveTo: 2028-12-31
+                  revokedAt: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: effectiveTo
+                            message: Tanggal akhir wajib diisi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, STEP_UP_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STEP_UP_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: STEP_UP_REQUIRED
+                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "INTERNAL_ACCOUNT, HOLDER_OVERLAP, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                INTERNAL_ACCOUNT:
+                  value:
+                    success: false
+                    error:
+                      code: INTERNAL_ACCOUNT
+                      message: Akun ini memiliki peran internal dan tidak dapat menjadi mitra.
+                    meta:
+                      correlationId: corr-contoh-0001
+                HOLDER_OVERLAP:
+                  value:
+                    success: false
+                    error:
+                      code: HOLDER_OVERLAP
+                      message: Akun ini sudah memiliki akses mitra pada masa itu.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/stakeholders/{stakeholderId}/revoke":
+    post:
+      tags:
+        - Wilayah
+      operationId: sskStakeholderRevoke
+      summary: Mengakhiri akses mitra
+      x-permission: ssk.stakeholders.revoke
+      x-requirements:
+        - REQ-046
+      parameters:
+        - name: stakeholderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reason"
+            example:
+              reason: Masa jabatan berakhir lebih awal.
+      responses:
+        "200":
+          description: Akses diakhiri
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/Stakeholder"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001101
+                  tenantUserId: 00000000-0000-4000-8000-000000000951
+                  name: Mitra Contoh 01
+                  level: desa
+                  scopePath: 99.01.01.2001
+                  scopeName: Desa Contoh 1
+                  institutionName: Pemerintah Desa Contoh 1
+                  positionTitle: Kepala desa
+                  basisRef: CONTOH-SURAT-01
+                  effectiveFrom: 2027-01-01
+                  effectiveTo: 2028-12-31
+                  revokedAt: 2027-06-01T01:00:00Z
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: "Alasan wajib diisi, paling sedikit 10 karakter."
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Akses sudah berakhir.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/agendas/{agendaId}/share":
+    get:
+      tags:
+        - Wilayah
+      operationId: sskAgendaShareGet
+      summary: Pembagian agenda dan tanda terimanya
+      x-permission: ssk.agenda_shares.read
+      x-requirements:
+        - REQ-041
+        - REQ-045
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Pembagian
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/AgendaShare"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001201
+                  agendaId: 00000000-0000-4000-8000-000000000201
+                  publicTitle: Kunjungan tim imunisasi
+                  publicNote: Siapkan satu meja dan kursi di balai desa.
+                  startsAt: 2027-02-08T01:00:00Z
+                  endsAt: 2027-02-09T08:00:00Z
+                  placeText: Balai Desa Contoh 1
+                  contactUnitName: Puskesmas Contoh 1
+                  targets:
+                    - scopePath: 99.01.01.2001
+                      name: Desa Contoh 1
+                  status: published
+                  withdrawReason: null
+                  acknowledgements:
+                    - positionTitle: Kepala desa
+                      scopeName: Desa Contoh 1
+                      at: 2027-02-02T02:00:00Z
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Wilayah
+      operationId: sskAgendaSharePublish
+      summary: Membagikan ringkasan agenda ke wilayah
+      x-permission: ssk.agenda_shares.publish
+      x-requirements:
+        - REQ-041
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgendaShareWrite"
+            example:
+              publicTitle: Kunjungan tim imunisasi
+              publicNote: Siapkan satu meja dan kursi di balai desa.
+              placeText: Balai Desa Contoh 1
+              contactUnitId: 00000000-0000-4000-8000-000000000102
+              targets:
+                - 99.01.01.2001
+              privacyConfirmed: true
+      responses:
+        "201":
+          description: Dibagikan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/AgendaShare"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001201
+                  agendaId: 00000000-0000-4000-8000-000000000201
+                  publicTitle: Kunjungan tim imunisasi
+                  publicNote: Siapkan satu meja dan kursi di balai desa.
+                  startsAt: 2027-02-08T01:00:00Z
+                  endsAt: 2027-02-09T08:00:00Z
+                  placeText: Balai Desa Contoh 1
+                  contactUnitName: Puskesmas Contoh 1
+                  targets:
+                    - scopePath: 99.01.01.2001
+                      name: Desa Contoh 1
+                  status: published
+                  withdrawReason: null
+                  acknowledgements: []
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: privacyConfirmed
+                            message: Pastikan ringkasan tidak mengungkap kondisi kesehatan warga.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, OUTSIDE_SERVICE_AREA, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Hanya agenda yang dikonfirmasi yang dapat dibagikan.
+                    meta:
+                      correlationId: corr-contoh-0001
+                OUTSIDE_SERVICE_AREA:
+                  value:
+                    success: false
+                    error:
+                      code: OUTSIDE_SERVICE_AREA
+                      message: Wilayah tujuan di luar wilayah kerja lembaga Anda.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/agendas/{agendaId}/share/withdraw":
+    post:
+      tags:
+        - Wilayah
+      operationId: sskAgendaShareWithdraw
+      summary: Menarik ringkasan yang dibagikan
+      x-permission: ssk.agenda_shares.revoke
+      x-requirements:
+        - REQ-048
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reason"
+            example:
+              reason: Kegiatan ditunda karena cuaca.
+      responses:
+        "200":
+          description: Ditarik; penerima melihat tanda batal
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/AgendaShare"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001201
+                  agendaId: 00000000-0000-4000-8000-000000000201
+                  publicTitle: Kunjungan tim imunisasi
+                  publicNote: Siapkan satu meja dan kursi di balai desa.
+                  startsAt: 2027-02-08T01:00:00Z
+                  endsAt: 2027-02-09T08:00:00Z
+                  placeText: Balai Desa Contoh 1
+                  contactUnitName: Puskesmas Contoh 1
+                  targets:
+                    - scopePath: 99.01.01.2001
+                      name: Desa Contoh 1
+                  status: withdrawn
+                  withdrawReason: Kegiatan ditunda karena cuaca.
+                  acknowledgements:
+                    - positionTitle: Kepala desa
+                      scopeName: Desa Contoh 1
+                      at: 2027-02-02T02:00:00Z
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: "Alasan wajib diisi, paling sedikit 10 karakter."
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Ringkasan sudah ditarik.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/external/schedules:
+    get:
+      tags:
+        - Mitra
+      operationId: sskExternalScheduleList
+      summary: Jadwal yang dibagikan ke wilayah saya
+      x-permission: ssk.regional_schedules.read
+      x-requirements:
+        - REQ-042
+        - REQ-043
+        - REQ-047
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal awal.
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal akhir.
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Kata kunci.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Jadwal
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ExternalSchedule"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000001201
+                      title: Kunjungan tim imunisasi
+                      note: Siapkan satu meja dan kursi di balai desa.
+                      startsAt: 2027-02-08T01:00:00Z
+                      endsAt: 2027-02-09T08:00:00Z
+                      placeText: Balai Desa Contoh 1
+                      contactUnitName: Puskesmas Contoh 1
+                      targets:
+                        - Desa Contoh 1
+                      status: published
+                      withdrawReason: null
+                      acknowledgedAt: null
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, LEVEL_NOT_ALLOWED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                LEVEL_NOT_ALLOWED:
+                  value:
+                    success: false
+                    error:
+                      code: LEVEL_NOT_ALLOWED
+                      message: Jenjang akun Anda tidak berhak atas data ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/external/schedules/{shareId}":
+    get:
+      tags:
+        - Mitra
+      operationId: sskExternalScheduleGet
+      summary: Rincian satu jadwal
+      x-permission: ssk.regional_schedules.read
+      x-requirements:
+        - REQ-042
+        - REQ-047
+        - REQ-048
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Jadwal
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ExternalSchedule"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001201
+                  title: Kunjungan tim imunisasi
+                  note: Siapkan satu meja dan kursi di balai desa.
+                  startsAt: 2027-02-08T01:00:00Z
+                  endsAt: 2027-02-09T08:00:00Z
+                  placeText: Balai Desa Contoh 1
+                  contactUnitName: Puskesmas Contoh 1
+                  targets:
+                    - Desa Contoh 1
+                  status: published
+                  withdrawReason: null
+                  acknowledgedAt: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, LEVEL_NOT_ALLOWED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                LEVEL_NOT_ALLOWED:
+                  value:
+                    success: false
+                    error:
+                      code: LEVEL_NOT_ALLOWED
+                      message: Jenjang akun Anda tidak berhak atas data ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/external/schedules/{shareId}/acknowledgement":
+    post:
+      tags:
+        - Mitra
+      operationId: sskExternalScheduleAcknowledge
+      summary: Menandai jadwal sudah diterima
+      x-permission: ssk.share_acknowledgements.create
+      x-requirements:
+        - REQ-045
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ExternalSchedule"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000001201
+                  title: Kunjungan tim imunisasi
+                  note: Siapkan satu meja dan kursi di balai desa.
+                  startsAt: 2027-02-08T01:00:00Z
+                  endsAt: 2027-02-09T08:00:00Z
+                  placeText: Balai Desa Contoh 1
+                  contactUnitName: Puskesmas Contoh 1
+                  targets:
+                    - Desa Contoh 1
+                  status: published
+                  withdrawReason: null
+                  acknowledgedAt: 2027-02-02T02:00:00Z
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, LEVEL_NOT_ALLOWED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                LEVEL_NOT_ALLOWED:
+                  value:
+                    success: false
+                    error:
+                      code: LEVEL_NOT_ALLOWED
+                      message: Jenjang akun Anda tidak berhak atas data ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Jadwal ini sudah ditarik.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/external/summary:
+    get:
+      tags:
+        - Mitra
+      operationId: sskExternalSummaryGet
+      summary: Rekap jumlah kegiatan
+      x-permission: ssk.regional_summaries.read
+      x-requirements:
+        - REQ-044
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal awal.
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal akhir.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Rekap
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/ExternalSummary"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  from: 2027-02-01
+                  to: 2027-02-28
+                  scopeName: Kecamatan Contoh
+                  total: 12
+                  byUnit:
+                    - unitName: Puskesmas Contoh 1
+                      count: 12
+                  byRegion:
+                    - regionName: Desa Contoh 1
+                      count: 7
+                    - regionName: Desa Contoh 2
+                      count: 5
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, LEVEL_NOT_ALLOWED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                LEVEL_NOT_ALLOWED:
+                  value:
+                    success: false
+                    error:
+                      code: LEVEL_NOT_ALLOWED
+                      message: Jenjang akun Anda tidak berhak atas data ini.
+                    meta:
+                      correlationId: corr-contoh-0001
 components:
   securitySchemes:
     sessionCookie:
@@ -6479,7 +8465,9 @@ components:
           type: string
           enum:
             - dinas
-            - faskes
+            - puskesmas
+            - rumah_sakit
+            - uptd
         letterCode:
           type: string
     Unit:
@@ -6514,17 +8502,26 @@ components:
           enum:
             - dinas
             - sekretariat
-            - bidang
             - subbagian
-            - seksi
+            - bidang
             - puskesmas
-            - labkesda
-            - lainnya
+            - tata_usaha_puskesmas
+            - klaster
+            - pustu
+            - poskesdes
+            - rumah_sakit
+            - subbagian_tu_rs
+            - seksi_rs
+            - instalasi_farmasi
+            - laboratorium_kesehatan
+            - subbagian_tu_uptd
         orgLevel:
           type: string
           enum:
             - dinas
-            - faskes
+            - puskesmas
+            - rumah_sakit
+            - uptd
         letterCode:
           type: string
         status:
@@ -6552,7 +8549,9 @@ components:
           type: string
           enum:
             - dinas
-            - faskes
+            - puskesmas
+            - rumah_sakit
+            - uptd
         letterCode:
           type: string
           pattern: "^[A-Z0-9-]{2,20}$"
@@ -6568,12 +8567,19 @@ components:
       enum:
         - dinas
         - sekretariat
-        - bidang
         - subbagian
-        - seksi
+        - bidang
         - puskesmas
-        - labkesda
-        - lainnya
+        - tata_usaha_puskesmas
+        - klaster
+        - pustu
+        - poskesdes
+        - rumah_sakit
+        - subbagian_tu_rs
+        - seksi_rs
+        - instalasi_farmasi
+        - laboratorium_kesehatan
+        - subbagian_tu_uptd
     Staff:
       type: object
       additionalProperties: false
@@ -7195,6 +9201,8 @@ components:
             - "null"
           enum:
             - no_cost
+            - not_subunit
+            - same_officer
             - null
         isFinal:
           type: boolean
@@ -7618,6 +9626,7 @@ components:
           enum:
             - always
             - has_cost
+            - from_subunit
         isFinal:
           type: boolean
         maxWaitHours:
@@ -7643,7 +9652,9 @@ components:
           type: string
           enum:
             - dinas
-            - faskes
+            - puskesmas
+            - rumah_sakit
+            - uptd
         version:
           type: integer
         status:
@@ -7672,7 +9683,9 @@ components:
           type: string
           enum:
             - dinas
-            - faskes
+            - puskesmas
+            - rumah_sakit
+            - uptd
         steps:
           type: array
           items:
@@ -7736,6 +9749,442 @@ components:
           maxLength: 2000
         placeholder:
           type: string
+    ServiceAreas:
+      type: object
+      additionalProperties: false
+      required:
+        - unitId
+        - villages
+        - rowVersion
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        villages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - name
+            properties:
+              code:
+                type: string
+                pattern: "^\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d{4}$"
+              name:
+                type: string
+        rowVersion:
+          type: integer
+    ServiceAreasWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - villageCodes
+        - rowVersion
+      properties:
+        villageCodes:
+          type: array
+          items:
+            type: string
+            pattern: "^\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d{4}$"
+          maxItems: 100
+        rowVersion:
+          type: integer
+    ScopePath:
+      type: string
+      pattern: "^\\d{2}(\\.\\d{2}(\\.\\d{2}(\\.\\d{4}(\\.RW\\d{3})?(\\.RT\\d{3})?)?)?)?$"
+      description: "Jalur wilayah: provinsi, kabupaten, kecamatan, desa, RW, RT."
+    Neighborhood:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - villageCode
+        - level
+        - number
+        - parentId
+        - scopePath
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        villageCode:
+          type: string
+        level:
+          type: string
+          enum:
+            - rw
+            - rt
+        number:
+          type: string
+          pattern: "^\\d{3}$"
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        scopePath:
+          $ref: "#/components/schemas/ScopePath"
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+    NeighborhoodWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - villageCode
+        - level
+        - number
+      properties:
+        villageCode:
+          type: string
+        level:
+          type: string
+          enum:
+            - rw
+            - rt
+        number:
+          type: string
+          pattern: "^\\d{3}$"
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+    StakeholderLevel:
+      type: string
+      enum:
+        - nasional
+        - provinsi
+        - kabupaten
+        - kecamatan
+        - desa
+        - rw
+        - rt
+    Stakeholder:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - tenantUserId
+        - name
+        - level
+        - scopePath
+        - scopeName
+        - institutionName
+        - positionTitle
+        - basisRef
+        - effectiveFrom
+        - effectiveTo
+        - revokedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantUserId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        level:
+          $ref: "#/components/schemas/StakeholderLevel"
+        scopePath:
+          oneOf:
+            - $ref: "#/components/schemas/ScopePath"
+            - type: "null"
+        scopeName:
+          type: string
+        institutionName:
+          type: string
+        positionTitle:
+          type: string
+        basisRef:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        revokedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    StakeholderWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - tenantUserId
+        - level
+        - institutionName
+        - positionTitle
+        - basisRef
+        - effectiveFrom
+        - effectiveTo
+      properties:
+        tenantUserId:
+          type: string
+          format: uuid
+        level:
+          $ref: "#/components/schemas/StakeholderLevel"
+        scopePath:
+          oneOf:
+            - $ref: "#/components/schemas/ScopePath"
+            - type: "null"
+        institutionName:
+          type: string
+          minLength: 3
+          maxLength: 160
+        positionTitle:
+          type: string
+          minLength: 2
+          maxLength: 120
+        basisRef:
+          type: string
+          minLength: 3
+          maxLength: 120
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+      if:
+        properties:
+          level:
+            enum:
+              - provinsi
+              - kabupaten
+              - kecamatan
+              - desa
+              - rw
+              - rt
+      then:
+        required:
+          - scopePath
+    ShareTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - scopePath
+        - name
+      properties:
+        scopePath:
+          $ref: "#/components/schemas/ScopePath"
+        name:
+          type: string
+    Acknowledgement:
+      type: object
+      additionalProperties: false
+      required:
+        - positionTitle
+        - scopeName
+        - at
+      properties:
+        positionTitle:
+          type: string
+        scopeName:
+          type: string
+        at:
+          type: string
+          format: date-time
+    AgendaShare:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - agendaId
+        - publicTitle
+        - publicNote
+        - startsAt
+        - endsAt
+        - placeText
+        - contactUnitName
+        - targets
+        - status
+        - withdrawReason
+        - acknowledgements
+      properties:
+        id:
+          type: string
+          format: uuid
+        agendaId:
+          type: string
+          format: uuid
+        publicTitle:
+          type: string
+        publicNote:
+          type:
+            - string
+            - "null"
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        placeText:
+          type: string
+        contactUnitName:
+          type: string
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShareTarget"
+        status:
+          type: string
+          enum:
+            - published
+            - withdrawn
+        withdrawReason:
+          type:
+            - string
+            - "null"
+        acknowledgements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Acknowledgement"
+    AgendaShareWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - publicTitle
+        - placeText
+        - contactUnitId
+        - targets
+        - privacyConfirmed
+      properties:
+        publicTitle:
+          type: string
+          minLength: 3
+          maxLength: 160
+        publicNote:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        placeText:
+          type: string
+          minLength: 2
+          maxLength: 200
+        contactUnitId:
+          type: string
+          format: uuid
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScopePath"
+          minItems: 1
+          maxItems: 200
+        privacyConfirmed:
+          const: true
+          description: Pernyataan bahwa ringkasan tidak mengungkap kondisi kesehatan warga.
+    ExternalSchedule:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - note
+        - startsAt
+        - endsAt
+        - placeText
+        - contactUnitName
+        - targets
+        - status
+        - withdrawReason
+        - acknowledgedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        note:
+          type:
+            - string
+            - "null"
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        placeText:
+          type: string
+        contactUnitName:
+          type: string
+        targets:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+            - published
+            - withdrawn
+        withdrawReason:
+          type:
+            - string
+            - "null"
+        acknowledgedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      description: Satu-satunya bentuk data kegiatan yang keluar ke mitra. Menambah kolom di sini berarti membukanya ke luar.
+    ExternalSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - scopeName
+        - total
+        - byUnit
+        - byRegion
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        scopeName:
+          type: string
+        total:
+          type: integer
+        byUnit:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - unitName
+              - count
+            properties:
+              unitName:
+                type: string
+              count:
+                type: integer
+        byRegion:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - regionName
+              - count
+            properties:
+              regionName:
+                type: string
+              count:
+                type: integer
     TemplateWrite:
       type: object
       additionalProperties: false

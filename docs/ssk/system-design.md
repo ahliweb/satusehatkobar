@@ -4,9 +4,9 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Versi awal: komponen, alur, transaksi, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Versi awal: komponen, alur, transaksi, akses mitra, kapasitas, kegagalan, dan celah platform.`
 
-Dokumen ini menjelaskan bagaimana slice S1 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
+Dokumen ini menjelaskan bagaimana slice S1 dan E1 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
 ## 1. Ringkasan
 
@@ -25,6 +25,7 @@ Yang sulit di sistem ini bukan jumlah pengguna. Yang sulit adalah dua orang bert
 ```mermaid
 flowchart TB
     U[Peramban pegawai] -->|HTTPS| P[Proksi TLS<br/>milik server]
+    M[Ponsel mitra wilayah<br/>slice E1] -->|HTTPS| P
     P --> C
     subgraph Host[Server aplikasi]
         C[cms<br/>Astro SSR di Bun<br/>admin dan API]
@@ -73,7 +74,7 @@ flowchart LR
 
 Diagram menunjukkan arah ketergantungan: aturan domain tidak mengenal database, dan modul lain hanya dicapai lewat port-nya.
 
-- **domain** berisi ALG-001 sampai ALG-006 sebagai fungsi murni. Ujinya tidak memerlukan database.
+- **domain** berisi ALG-001 sampai ALG-008 sebagai fungsi murni. Ujinya tidak memerlukan database.
 - **application** membuka transaksi, memeriksa izin dan cakupan, memanggil domain, menulis, lalu mencatat audit.
 - **infrastructure** berisi kueri. Tidak ada kueri di rute atau layar.
 
@@ -163,6 +164,32 @@ Berkas yang terlanjur tersimpan tanpa catatan, misalnya karena koneksi putus di 
 
 Penanda tugas di Beranda **bukan** pesan tersimpan. Ia kueri atas langkah yang sedang aktif, jadi selalu benar dan tidak memerlukan pengiriman. Notifikasi perangkat bersifat tambahan: peristiwa di outbox diproses setiap menit, menulis satu baris ke antrean `push_delivery`, dan dikirim di luar transaksi. Keterlambatannya sampai sekitar dua menit tidak memengaruhi siapa pun yang membuka aplikasi.
 
+### 4.6 Mitra membaca jadwal (slice E1)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Ketua RT
+    participant C as cms, rute external
+    participant D as PostgreSQL
+    B->>C: GET external/schedules
+    C->>D: konteks tenant, baca akses mitra milik sesi
+    alt akses tidak berlaku hari ini
+        C-->>B: 403
+    else berlaku
+        C->>D: jadwal yang jalurnya cocok (ALG-008)
+        D-->>C: kolom ringkasan saja
+        C-->>B: 200, tanpa data internal
+    end
+```
+
+Diagram menunjukkan bahwa wilayah pembaca berasal dari database, bukan dari permintaannya.
+
+- Pencocokan memakai indeks `(tenant_id, scope_path text_pattern_ops)`. Leluhur paling banyak enam nilai dan dicari sebagai daftar; turunan dicari sebagai awalan `jalur + "."`. Titik di akhir mencegah `RT01` cocok dengan `RT010`.
+- Kueri rute external hanya menyentuh lima tabel E1 dan nama unit. Modul menolak impor repositori ST dari direktori external; uji arsitektur memeriksanya.
+- Membatalkan agenda menarik jadwalnya dalam transaksi yang sama. Urutan kuncinya agenda, lalu pembagian.
+- Jawaban memakai `no-store`. Ponsel yang dipinjamkan tidak menyimpan jadwal setelah keluar.
+
 ## 5. Transaksi, kunci, dan pengulangan
 
 Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan oleh tingkat isolasi yang lebih tinggi.
@@ -176,6 +203,8 @@ Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan
 | Cabut | ST, dokumen, nomor | transisi satu arah | `critical_transaction` |
 | Tetapkan pejabat | advisori per jabatan | batasan `EXCLUDE` rentang waktu | `interactive` |
 | Pindai | baris berkas, `SKIP LOCKED` | status satu arah | `background_sync` |
+| Bagikan atau tarik jadwal | agenda, pembagian | unik satu pembagian aktif per agenda | `interactive` |
+| Beri akses mitra | advisori per akun | batasan `EXCLUDE`; trigger SOD-08 | `interactive` |
 
 **Urutan kunci selalu ST lebih dulu.** Dua operasi yang mengunci sumber sama dengan urutan sama tidak dapat saling menunggu tanpa akhir. Kunci advisori pelaksana diurutkan menurut ID dengan alasan yang sama.
 
@@ -197,6 +226,8 @@ Beban di bawah berasal dari asumsi konsep lama (OD-12), **bukan pengukuran**.
 | Baris database per tahun | 4.000 ST x 56 baris | 224.000, kurang dari 1 GB |
 
 Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk transaksi penting. Pada lonjakan di atas, yang terpakai kurang dari satu. Satu server dengan 4 vCPU, RAM 12 GB, dan disk 200 GB cukup sebagai titik awal; 4 GB di antaranya untuk pemindai. Angka ini diuji di staging sebelum dipakai.
+
+**Tambahan E1.** Jumlah RT di kabupaten belum diketahui. Dengan andaian 1.000 akun yang masing-masing membuka jadwal dua kali seminggu dan lima permintaan per kunjungan, tambahannya sekitar 1.400 permintaan per hari, atau kurang dari 10% beban di atas. Yang bertambah berarti adalah pekerjaan admin mengelola akun, bukan beban server.
 
 ### Yang lebih dulu habis bila beban naik
 
@@ -253,7 +284,7 @@ Metrik tidak memuat nama, NIP, atau ID pegawai.
 
 ## 10. Celah platform yang harus ditutup
 
-Ditemukan dengan memeriksa kode platform, bukan dokumennya.
+Ditemukan dengan memeriksa kode platform, bukan dokumennya. Dua baris terakhir hanya menyangkut slice E1.
 
 | Celah | Akibat bila dibiarkan | Ditutup di |
 | --- | --- | --- |
@@ -264,6 +295,8 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya.
 | Metrik dikumpulkan tetapi bawaannya tidak dikirim ke mana pun | Tidak ada peringatan | S1/25 |
 | Batas memori kontainer tidak ditetapkan | Satu kontainer dapat menghabiskan server | S1/26 |
 | Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26 |
+| Undangan akun mensyaratkan e-mail | Ketua RT tanpa e-mail tidak dapat masuk | OD-13, lalu E1/04 |
+| Setelah masuk, semua akun tiba di kerangka admin | Mitra melihat menu yang bukan untuknya | E1/05 |
 
 ## 11. Pilihan yang ditolak
 

@@ -29,14 +29,14 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
-- **Kebutuhan:** REQ-030
+- **Kebutuhan:** REQ-030, REQ-038
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `office_id` | uuid | wajib | S1 | FK awcms_offices; hierarki dibaca dari parent_office_id |
 | `institution_office_id` | uuid | wajib | S1 | unit puncak lembaga (dinas atau UPTD); dasar cakupan lembaga |
-| `unit_kind` | text | wajib | S1 | dinas, sekretariat, bidang, subbagian, seksi, puskesmas, labkesda, lainnya |
-| `org_level` | text | wajib | S1 | dinas atau faskes; menentukan kebijakan alur |
+| `unit_kind` | text | wajib | S1 | salah satu unit_kinds di spec/organization.yaml; jenis induk diperiksa trigger |
+| `org_level` | text | wajib | S1 | dinas, puskesmas, rumah_sakit, uptd; diturunkan dari unit_kind dan menentukan kebijakan alur |
 | `letter_code` | text | wajib | S1 | kode unit pada nomor surat |
 | `status` | text | wajib | S1 | active, inactive |
 
@@ -90,7 +90,7 @@ Versi kebijakan alur persetujuan per tingkat organisasi.
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
-| `org_level` | text | wajib | S1 | dinas atau faskes |
+| `org_level` | text | wajib | S1 | dinas, puskesmas, rumah_sakit, uptd |
 | `version` | integer | wajib | S1 | naik satu per terbit |
 | `status` | text | wajib | S1 | draft, published, retired |
 | `effective_from` | date | opsional | S1 | wajib saat terbit |
@@ -103,7 +103,7 @@ Langkah-langkah satu versi kebijakan.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (policy_id, step_no). Tepat satu is_final per kebijakan, berada paling akhir, dan condition-nya always (CHECK dan trigger terbit).
-- **Kebutuhan:** REQ-014, REQ-016, REQ-032
+- **Kebutuhan:** REQ-014, REQ-016, REQ-032, REQ-040
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ Langkah-langkah satu versi kebijakan.
 | `step_no` | smallint | wajib | S1 | urutan mulai 1 |
 | `role_key` | text | wajib | S1 | jabatan yang memutuskan |
 | `unit_source` | text | wajib | S1 | own_unit, parent_unit, institution |
-| `condition` | text | wajib | S1 | always atau has_cost |
+| `condition` | text | wajib | S1 | always, has_cost, atau from_subunit |
 | `is_final` | boolean | wajib | S1 | langkah pejabat akhir |
 | `max_wait_hours` | integer | opsional | S1 | batas tunggu untuk penanda terlambat; nilai ditetapkan pemilik (OD-07) |
 
@@ -122,7 +122,7 @@ Kegiatan yang direncanakan unit.
 - **Kelas:** S1
 - **Retensi:** RET-AGENDA
 - **Aturan:** CHECK (ends_at > starts_at). Tidak ada DELETE untuk awcms_app; pembatalan adalah status.
-- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033
+- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033, REQ-048
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -257,7 +257,7 @@ Langkah nyata satu putaran.
 - **Kelas:** S1
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial).
-- **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-037
+- **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-040, REQ-037
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -266,7 +266,7 @@ Langkah nyata satu putaran.
 | `role_key` | text | wajib | S1 | jabatan |
 | `unit_id` | uuid | wajib | S1 | unit tempat jabatan dicari |
 | `state` | text | wajib | S1 | waiting, open, approved, returned, rejected, skipped, closed |
-| `skip_reason` | text | opsional | S1 | no_cost; hanya untuk skipped |
+| `skip_reason` | text | opsional | S1 | no_cost, not_subunit, atau same_officer; hanya untuk skipped |
 | `opened_at` | timestamptz | opsional | S1 | dasar hitung lama tunggu |
 
 ## awcms_ssk_approval_decisions
@@ -379,3 +379,109 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 | `byte_size` | integer | wajib | S1 | paling besar 10485760 |
 | `scan_status` | text | wajib | S1 | pending, clean, rejected |
 | `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru |
+
+## awcms_ssk_unit_service_areas
+
+Desa atau kelurahan yang menjadi wilayah kerja puskesmas, pustu, atau poskesdes.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, village_code) untuk puskesmas (indeks parsial). Wilayah pustu dan poskesdes harus termasuk wilayah puskesmas induknya (trigger).
+- **Kebutuhan:** REQ-039
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
+| `unit_kind` | text | wajib | S1 | salinan jenis unit untuk batasan unik parsial |
+| `village_code` | text | wajib | S0 | kode desa atau kelurahan dari idn_admin_regions, misalnya 62.01.01.2005 |
+| `region_dataset_id` | uuid | wajib | S0 | versi dataset saat divalidasi |
+
+## awcms_ssk_neighborhoods
+
+RW dan RT, yang tidak ada dalam data wilayah nasional.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, scope_path). RT wajib berinduk RW di desa yang sama, kecuali desa tanpa RW (parent_id kosong).
+- **Kebutuhan:** REQ-043
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `village_code` | text | wajib | S0 | kode desa atau kelurahan |
+| `level` | text | wajib | S1 | rw atau rt |
+| `number` | text | wajib | S1 | nomor tiga digit |
+| `parent_id` | uuid | opsional | S1 | FK awcms_ssk_neighborhoods, RW induk |
+| `scope_path` | text | wajib | S1 | jalur wilayah, misalnya 62.01.01.2005.RW001.RT002; dihitung server |
+| `status` | text | wajib | S1 | active, inactive |
+
+## awcms_ssk_stakeholders
+
+Akses satu akun luar ke satu jenjang dan wilayah, selama masa tertentu.
+
+- **Kelas:** S2
+- **Retensi:** RET-MASTER
+- **Aturan:** effective_to wajib. Satu akses berlaku per akun pada satu waktu (EXCLUDE). Trigger menolak akun yang memiliki peran internal (SOD-08).
+- **Kebutuhan:** REQ-042, REQ-046, REQ-047
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `tenant_user_id` | uuid | wajib | S2 | FK awcms_tenant_users; akun dibuat lewat undangan |
+| `level` | text | wajib | S1 | salah satu stakeholder_levels di spec/organization.yaml |
+| `scope_path` | text | opsional | S1 | jalur wilayah; kosong hanya untuk jenjang nasional |
+| `institution_name` | text | wajib | S1 | nama lembaga, misalnya Pemerintah Desa Contoh |
+| `position_title` | text | wajib | S2 | jabatan orangnya |
+| `basis_ref` | text | wajib | S1 | nomor surat penunjukan atau permohonan |
+| `effective_from` | date | wajib | S1 | mulai berlaku |
+| `effective_to` | date | wajib | S1 | akhir masa jabatan atau penunjukan |
+| `revoked_at` | timestamptz | opsional | S1 | diakhiri lebih awal |
+| `revoke_reason` | text | opsional | S1 | wajib bila revoked_at terisi |
+
+## awcms_ssk_agenda_shares
+
+Ringkasan agenda yang ditulis khusus untuk pihak luar; bukan salinan agenda internal.
+
+- **Kelas:** S1
+- **Retensi:** RET-AGENDA
+- **Aturan:** Satu pembagian aktif per agenda. Pernyataan privasi wajib benar (CHECK). Isi terbit tidak diubah; perbaikan = tarik lalu bagikan ulang.
+- **Kebutuhan:** REQ-041, REQ-042, REQ-044, REQ-047, REQ-048
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `agenda_id` | uuid | wajib | S1 | FK awcms_ssk_agendas berstatus confirmed |
+| `public_title` | text | wajib | S1 | judul untuk pihak luar; tidak terisi otomatis dari judul internal |
+| `public_note` | text | opsional | S1 | yang perlu disiapkan warga atau perangkat desa |
+| `starts_at` | timestamptz | wajib | S1 | disalin dari agenda saat dibagikan |
+| `ends_at` | timestamptz | wajib | S1 | disalin dari agenda saat dibagikan |
+| `place_text` | text | wajib | S1 | tempat yang boleh diketahui pihak luar |
+| `contact_unit_id` | uuid | wajib | S1 | unit yang dapat dihubungi; bukan nama orang |
+| `privacy_confirmed` | boolean | wajib | S1 | pernyataan bahwa ringkasan tidak mengungkap kondisi kesehatan warga |
+| `status` | text | wajib | S1 | published atau withdrawn |
+| `withdraw_reason` | text | opsional | S1 | wajib bila withdrawn; terlihat penerima |
+
+## awcms_ssk_agenda_share_targets
+
+Wilayah tujuan sebuah pembagian.
+
+- **Kelas:** S1
+- **Retensi:** RET-AGENDA
+- **Aturan:** UNIQUE (share_id, scope_path). Target berada di dalam wilayah kerja lembaga pembuat (trigger).
+- **Kebutuhan:** REQ-041, REQ-042, REQ-043, REQ-044
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `share_id` | uuid | wajib | S1 | FK awcms_ssk_agenda_shares |
+| `scope_path` | text | wajib | S1 | kabupaten, kecamatan, desa, RW, atau RT |
+
+## awcms_ssk_share_acknowledgements
+
+Tanda terima jadwal oleh perangkat wilayah; hanya tambah.
+
+- **Kelas:** S2
+- **Retensi:** RET-AGENDA
+- **Aturan:** UNIQUE (share_id, stakeholder_id). UPDATE dan DELETE ditolak.
+- **Kebutuhan:** REQ-045
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `share_id` | uuid | wajib | S1 | FK awcms_ssk_agenda_shares |
+| `stakeholder_id` | uuid | wajib | S2 | FK awcms_ssk_stakeholders; jabatan dan wilayah dibaca dari sana |

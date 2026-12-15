@@ -11,34 +11,51 @@ export function createState() {
   const state = {
     minutes: 0, sequences: {}, numbers: [],
     units: [
-      { id: "DIN", name: "Dinas Kesehatan Contoh", kind: "Dinas", orgLevel: "dinas", code: "DINKES", institutionId: "DIN", parentId: null },
-      { id: "SEK", name: "Sekretariat", kind: "Sekretariat", orgLevel: "dinas", code: "SEK", institutionId: "DIN", parentId: "DIN" },
-      { id: "BA", name: "Bidang Contoh A", kind: "Bidang", orgLevel: "dinas", code: "BID-A", institutionId: "DIN", parentId: "DIN" },
-      { id: "BB", name: "Bidang Contoh B", kind: "Bidang", orgLevel: "dinas", code: "BID-B", institutionId: "DIN", parentId: "DIN" },
-      { id: "PK", name: "Puskesmas Contoh 1", kind: "Puskesmas", orgLevel: "faskes", code: "PKM-1", institutionId: "PK", parentId: "DIN" }
+      { id: "DIN", name: "Dinas Kesehatan Contoh", kind: "dinas", orgLevel: "dinas", code: "DINKES", institutionId: "DIN", parentId: null },
+      { id: "SEK", name: "Sekretariat", kind: "sekretariat", orgLevel: "dinas", code: "SEK", institutionId: "DIN", parentId: "DIN" },
+      { id: "BA", name: "Bidang Contoh A", kind: "bidang", orgLevel: "dinas", code: "BID-A", institutionId: "DIN", parentId: "DIN" },
+      { id: "BB", name: "Bidang Contoh B", kind: "bidang", orgLevel: "dinas", code: "BID-B", institutionId: "DIN", parentId: "DIN" },
+      { id: "PK", name: "Puskesmas Contoh 1", kind: "puskesmas", orgLevel: "puskesmas", code: "PKM-1", institutionId: "PK", parentId: "DIN", areas: ["99.01.01.2001", "99.01.01.2002"] },
+      { id: "PT", name: "Pustu Desa Contoh 1", kind: "pustu", orgLevel: "puskesmas", code: "PKM-1-PT", institutionId: "PK", parentId: "PK", areas: ["99.01.01.2001"] },
+      { id: "PD", name: "Poskesdes Desa Contoh 2", kind: "poskesdes", orgLevel: "puskesmas", code: "PKM-1-PD", institutionId: "PK", parentId: "PK", areas: ["99.01.01.2002"] },
+      { id: "RS", name: "RSUD Pratama Contoh", kind: "rumah_sakit", orgLevel: "rumah_sakit", code: "RSUD", institutionId: "RS", parentId: "DIN" },
+      { id: "RSA", name: "Seksi Pelayanan Contoh", kind: "seksi_rs", orgLevel: "rumah_sakit", code: "RSUD-A", institutionId: "RS", parentId: "RS" },
+      { id: "IF", name: "UPTD Instalasi Farmasi Contoh", kind: "instalasi_farmasi", orgLevel: "uptd", code: "IFK", institutionId: "IF", parentId: "DIN" },
+      { id: "LK", name: "UPTD Laboratorium Kesehatan Contoh", kind: "laboratorium_kesehatan", orgLevel: "uptd", code: "LABKES", institutionId: "LK", parentId: "DIN" }
     ],
     people: [
       staff(1, "Pengelola Program Contoh", "BA"), staff(2, "Pelaksana Contoh", "BA"),
       staff(3, "Analis Contoh", "BA", ["pegawai"], "Penata Muda, III/a"), staff(4, "Pengemudi Contoh", "SEK", ["pegawai"], ""),
       staff(5, "Pranata Contoh", "BB"), staff(6, "Operator Surat Contoh", "SEK", ["operator", "pegawai"]),
       staff(7, "Admin Organisasi Contoh", "SEK", ["admin", "pegawai"]), staff(8, "Auditor Contoh", "SEK", ["auditor"]),
-      staff(9, "Analis Kepegawaian Contoh", "SEK", ["admin", "pegawai"]),
+      staff(9, "Analis Kepegawaian Contoh", "SEK", ["admin", "pegawai"]), staff(10, "Bidan Contoh", "PT", ["pegawai"], "Pengatur, II/c"), staff(11, "Pelaksana Seksi Contoh", "RSA"), staff(12, "Pelaksana Farmasi Contoh", "IF"),
       official(1, "Kepala Bidang Contoh A", "BA"), official(2, "Sekretaris Dinas Contoh", "SEK"),
       official(3, "Verifikator Keuangan Contoh", "SEK"), official(4, "Kepala Dinas Contoh", "DIN"),
       official(5, "Kepala Bidang Contoh B", "BB"), official(6, "Kepala Tata Usaha Contoh", "PK"),
-      official(7, "Verifikator Keuangan Puskesmas Contoh", "PK"), official(8, "Kepala Puskesmas Contoh", "PK")
+      official(7, "Verifikator Keuangan Puskesmas Contoh", "PK"), official(8, "Kepala Puskesmas Contoh", "PK"),
+      official(9, "Penanggung Jawab Pustu Contoh", "PT"), official(10, "Penanggung Jawab Poskesdes Contoh", "PD"),
+      official(11, "Kepala Seksi Pelayanan Contoh", "RSA"), official(12, "Kepala Subbagian Tata Usaha RSUD Contoh", "RS"), official(13, "Direktur RSUD Contoh", "RS"),
+      official(14, "Kepala Subbagian Tata Usaha Farmasi Contoh", "IF"), official(15, "Kepala UPTD Instalasi Farmasi Contoh", "IF"),
+      official(16, "Kepala Subbagian Tata Usaha Laboratorium Contoh", "LK"), official(17, "Kepala UPTD Laboratorium Contoh", "LK")
     ],
     holders: [
       ["BA", "unit_head", "J1"], ["BB", "unit_head", "J5"], ["DIN", "secretary", "J2"], ["DIN", "finance_verifier", "J3"], ["DIN", "final_approver", "J4"],
-      ["PK", "admin_head", "J6"], ["PK", "finance_verifier", "J7"], ["PK", "final_approver", "J8"]
+      ["PK", "admin_head", "J6"], ["PK", "finance_verifier", "J7"], ["PK", "final_approver", "J8"],
+      ["PT", "unit_head", "J9"], ["PD", "unit_head", "J10"], ["RSA", "unit_head", "J11"], ["RS", "finance_verifier", "J12"], ["RS", "final_approver", "J13"],
+      ["IF", "admin_head", "J14"], ["IF", "final_approver", "J15"], ["LK", "admin_head", "J16"], ["LK", "final_approver", "J17"]
     ].map(([unitId, roleKey, personId], i) => ({ id: `H${i + 1}`, unitId, roleKey, personId, capacity: "definitive", decree: `CONTOH-SK-${String(i + 1).padStart(2, "0")}`, from: "2027-01-01", to: null, revoked: false })),
     policies: [
       { id: "PL1", orgLevel: "dinas", version: 1, status: "published", effectiveFrom: "2027-01-01", createdBy: "P9", steps: [
         { roleKey: "unit_head", unitSource: "own_unit", condition: "always", isFinal: false }, { roleKey: "secretary", unitSource: "institution", condition: "always", isFinal: false },
         { roleKey: "finance_verifier", unitSource: "institution", condition: "has_cost", isFinal: false }, { roleKey: "final_approver", unitSource: "institution", condition: "always", isFinal: true }] },
-      { id: "PL2", orgLevel: "faskes", version: 1, status: "published", effectiveFrom: "2027-01-01", createdBy: "P9", steps: [
-        { roleKey: "admin_head", unitSource: "own_unit", condition: "always", isFinal: false }, { roleKey: "finance_verifier", unitSource: "institution", condition: "has_cost", isFinal: false },
+      { id: "PL2", orgLevel: "puskesmas", version: 1, status: "published", effectiveFrom: "2027-01-01", createdBy: "P9", steps: [
+        { roleKey: "unit_head", unitSource: "own_unit", condition: "from_subunit", isFinal: false }, { roleKey: "admin_head", unitSource: "institution", condition: "always", isFinal: false }, { roleKey: "finance_verifier", unitSource: "institution", condition: "has_cost", isFinal: false },
         { roleKey: "final_approver", unitSource: "institution", condition: "always", isFinal: true }] },
+      { id: "PL4", orgLevel: "rumah_sakit", version: 1, status: "published", effectiveFrom: "2027-01-01", createdBy: "P9", steps: [
+        { roleKey: "unit_head", unitSource: "own_unit", condition: "from_subunit", isFinal: false }, { roleKey: "finance_verifier", unitSource: "institution", condition: "always", isFinal: false },
+        { roleKey: "final_approver", unitSource: "institution", condition: "always", isFinal: true }] },
+      { id: "PL5", orgLevel: "uptd", version: 1, status: "published", effectiveFrom: "2027-01-01", createdBy: "P9", steps: [
+        { roleKey: "admin_head", unitSource: "institution", condition: "always", isFinal: false }, { roleKey: "final_approver", unitSource: "institution", condition: "always", isFinal: true }] },
       { id: "PL3", orgLevel: "dinas", version: 2, status: "draft", effectiveFrom: "2027-04-01", createdBy: "P9", steps: [
         { roleKey: "unit_head", unitSource: "own_unit", condition: "always", isFinal: false }, { roleKey: "finance_verifier", unitSource: "institution", condition: "has_cost", isFinal: false },
         { roleKey: "final_approver", unitSource: "institution", condition: "always", isFinal: true }] }
@@ -54,8 +71,24 @@ export function createState() {
       { id: "A3", title: "Pemeriksaan kualitas air di Desa Contoh", startsOn: "2027-02-16", endsOn: "2027-02-16", time: "08.00", place: "Desa Contoh", unitId: "BA", status: "draft", createdBy: "P1" },
       { id: "A4", title: "Pelatihan kader posyandu", startsOn: "2027-02-23", endsOn: "2027-02-24", time: "08.30", place: "Balai Desa Contoh 2", unitId: "BA", status: "confirmed", createdBy: "P1" },
       { id: "A5", title: "Kunjungan lapangan surveilans", startsOn: "2027-02-18", endsOn: "2027-02-18", time: "08.00", place: "Kecamatan Contoh", unitId: "BA", status: "confirmed", createdBy: "P2" },
-      { id: "A6", title: "Rapat evaluasi Bidang B", startsOn: "2027-02-10", endsOn: "2027-02-10", time: "13.00", place: "Ruang Rapat Contoh", unitId: "BB", status: "confirmed", createdBy: "P5" }
-    ].map((a) => ({ description: "", note: null, ...a })),
+      { id: "A6", title: "Rapat evaluasi Bidang B", startsOn: "2027-02-10", endsOn: "2027-02-10", time: "13.00", place: "Ruang Rapat Contoh", unitId: "BB", status: "confirmed", createdBy: "P5" },
+      { id: "A7", title: "Imunisasi dan timbang balita", startsOn: "2027-02-10", endsOn: "2027-02-10", time: "08.00", place: "Balai Desa Contoh 1", unitId: "PT", status: "confirmed", createdBy: "P10", share: { title: "Timbang balita dan imunisasi", note: "Bawa buku KIA. Mohon siapkan dua meja di balai desa.", place: "Balai Desa Contoh 1", targets: ["99.01.01.2001"], status: "published", reason: null, acks: [{ stakeholderId: "M5", at: 5 }] } },
+      { id: "A8", title: "Pemeriksaan jentik berkala", startsOn: "2027-02-12", endsOn: "2027-02-12", time: "07.30", place: "RT 002 Desa Contoh 1", unitId: "PT", status: "confirmed", createdBy: "P10", share: { title: "Pemeriksaan jentik di rumah warga", note: "Petugas berkeliling dan memakai tanda pengenal.", place: "Wilayah RT 002", targets: ["99.01.01.2001.RW001.RT002"], status: "published", reason: null, acks: [] } },
+      { id: "A9", title: "Penyuluhan gizi ibu hamil", startsOn: "2027-02-17", endsOn: "2027-02-17", time: "09.00", place: "Balai RW 002", unitId: "PK", status: "confirmed", createdBy: "P10", share: { title: "Penyuluhan gizi", note: "", place: "Balai RW 002", targets: ["99.01.01.2001.RW002"], status: "withdrawn", reason: "Narasumber berhalangan, jadwal baru menyusul.", acks: [] } },
+      { id: "A10", title: "Penyelidikan kasus di RT 003", startsOn: "2027-02-05", endsOn: "2027-02-05", time: "08.00", place: "RT 003 Desa Contoh 1", unitId: "PT", status: "confirmed", createdBy: "P10" },
+      { id: "A11", title: "Posyandu lansia", startsOn: "2027-02-19", endsOn: "2027-02-19", time: "08.00", place: "Balai Desa Contoh 2", unitId: "PD", status: "confirmed", createdBy: "P10", share: { title: "Posyandu lansia", note: "", place: "Balai Desa Contoh 2", targets: ["99.01.01.2002"], status: "published", reason: null, acks: [] } }
+    ].map((a) => ({ description: "", note: null, share: null, ...a })),
+    // Region paths use the invented province 99. RW and RT numbers are unique inside a village only.
+    regions: [
+      ["99", "provinsi", "Provinsi Contoh"], ["99.01", "kabupaten", "Kabupaten Contoh"], ["99.01.01", "kecamatan", "Kecamatan Contoh"],
+      ["99.01.01.2001", "desa", "Desa Contoh 1"], ["99.01.01.2001.RW001", "rw", "RW 001"], ["99.01.01.2001.RW001.RT001", "rt", "RT 001"], ["99.01.01.2001.RW001.RT002", "rt", "RT 002"], ["99.01.01.2001.RW001.RT003", "rt", "RT 003"],
+      ["99.01.01.2001.RW002", "rw", "RW 002"], ["99.01.01.2001.RW002.RT004", "rt", "RT 004"], ["99.01.01.2001.RW002.RT005", "rt", "RT 005"],
+      ["99.01.01.2002", "desa", "Desa Contoh 2"], ["99.01.01.2002.RW001", "rw", "RW 001"], ["99.01.01.2002.RW001.RT001", "rt", "RT 001"]
+    ].map(([path, level, name]) => ({ path, level, name })),
+    stakeholders: [
+      ["Pemantau Program Contoh", "nasional", "", "2027-12-31"], ["Pemantau Provinsi Contoh", "provinsi", "99", "2027-12-31"], ["Perencana Kabupaten Contoh", "kabupaten", "99.01", "2027-12-31"], ["Camat Contoh", "kecamatan", "99.01.01", "2028-12-31"],
+      ["Kepala Desa Contoh 1", "desa", "99.01.01.2001", "2028-12-31"], ["Ketua RW 001", "rw", "99.01.01.2001.RW001", "2028-12-31"], ["Ketua RT 002", "rt", "99.01.01.2001.RW001.RT002", "2028-12-31"], ["Ketua RT 005", "rt", "99.01.01.2001.RW002.RT005", "2027-01-15"]
+    ].map(([position, level, path, to], i) => ({ id: `M${i + 1}`, name: `Mitra Contoh ${String(i + 1).padStart(2, "0")}`, position, level, path, decree: `CONTOH-SURAT-${String(i + 1).padStart(2, "0")}`, from: "2027-01-01", to, revoked: false })),
     orders: []
   };
 
@@ -98,6 +131,8 @@ export function createState() {
   run(add("ST-8HDPL", "P3", null, { title: "Rapat koordinasi lintas sektor", basisText: "Undangan rapat, contoh 05", taskText: "Mewakili bidang pada rapat koordinasi.", startsOn: "2027-02-12", endsOn: "2027-02-12", members: members("P3"), destinations: [{ place: "Kantor Kecamatan Contoh", arriveOn: "2027-02-12", leaveOn: "2027-02-12" }] }), ["J1", "J2"]);
 
   run(add("ST-2M9XA", "P2", "A5", { endsOn: "2027-02-22", taskText: "Melakukan surveilans di satu kecamatan selama satu hari.", members: members("P2"), destinations: [{ place: "Kecamatan Contoh", arriveOn: "2027-02-18", leaveOn: "2027-02-18" }], costs: [daily("P2", 5)] }), []);
+
+  run(add("ST-5XPRA", "P10", "A7", { unitId: "PT", taskText: "Menimbang balita dan memberi imunisasi sesuai jadwal.", members: members("P10") }), []);
 
   return state;
 }

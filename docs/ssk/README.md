@@ -6,9 +6,9 @@
 - Last updated: `2026-12-15`
 - Changeset: `Versi awal setelah produk dibangun ulang dari template awcms-one.`
 
-Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor.
+Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
-**Keadaan sekarang:** fondasi berjalan, spesifikasi slice pertama lengkap sebagai draf, prototipe dapat diklik. Fitur SSK **belum ada kodenya**. Penulisan kode fitur menunggu [Gerbang 9](gerbang-9.md), yang belum lolos.
+**Keadaan sekarang:** fondasi berjalan, spesifikasi dua slice pertama (S1 dan E1) lengkap sebagai draf, prototipe dapat diklik. Fitur SSK **belum ada kodenya**. Penulisan kode fitur menunggu [Gerbang 9](gerbang-9.md), yang belum lolos.
 
 ## Baca menurut kebutuhan
 
@@ -21,6 +21,8 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Menguji prototipe dengan pegawai | [ux.md](ux.md) |
 | Menilai keamanan dan data pribadi | [threat-model.md](threat-model.md), [dpia.md](dpia.md) |
 | Memeriksa rancangan data dan akses | [data-model.md](data-model.md), [access-control.md](access-control.md) |
+| Melihat hierarki dinas, puskesmas, rumah sakit, dan UPTD lain | [katalog organisasi](katalog/organisasi.md) |
+| Tahu siapa di luar dinas yang dapat melihat apa | [access-control.md](access-control.md) bagian 8 |
 | Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
 | Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
 | Memeriksa dasar aturan dan standar | [regulasi-dan-standar.md](regulasi-dan-standar.md) |
@@ -33,7 +35,7 @@ Prototipe mempersingkat satu hal: pindaian langsung dianggap bersih. Di produk, 
 
 ```mermaid
 flowchart LR
-    Spec["spec/*.yaml<br/>kebutuhan, data, akses"] --> Check["bun run ssk:spec"]
+    Spec["spec/*.yaml<br/>kebutuhan, data, akses, organisasi"] --> Check["bun run ssk:spec"]
     API["kontrak/openapi.yaml<br/>kontrak/asyncapi.yaml"] --> Check
     Check --> Cat["katalog/*.md<br/>dihasilkan"]
     API --> Mock["bun run ssk:mock"]
@@ -44,7 +46,7 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 
 - Sunting `spec/` dan `kontrak/`, lalu jalankan `bun run ssk:spec`.
 - `bun run ssk:spec:check` gagal bila ada kebutuhan tanpa layar, tabel, izin, operasi, atau tes, dan bila katalog basi.
-- Katalog: [kebutuhan](katalog/kebutuhan.md), [telusur](katalog/telusur.md), [model data](katalog/model-data.md), [akses](katalog/akses.md), [API](katalog/api.md).
+- Katalog: [organisasi](katalog/organisasi.md), [kebutuhan](katalog/kebutuhan.md), [telusur](katalog/telusur.md), [model data](katalog/model-data.md), [akses](katalog/akses.md), [API](katalog/api.md).
 
 ## Bahasa
 

@@ -10,6 +10,8 @@ The earlier AWCMS-Micro tree is retired and the product starts again from its co
 
 - The AWCMS foundation runs on PostgreSQL 18 with the `landing` public site.
 - Slice S1, from agenda to issued letter, is specified in `docs/ssk/`: requirements, threats, data, access, algorithms and an OpenAPI contract with a generated mock.
+- The organisation below the health office (community health centres and their village units, the primary-class hospital, the pharmacy unit and the laboratory) is data that the checker validates, with an approval chain per level.
+- Slice E1, non-public access for stakeholders from national level down to RW and RT, is specified. It reads a separate summary, never the internal agenda.
 - `bun run ssk:spec:check` proves that the specification agrees with itself.
 - A clickable prototype is ready for usability tests.
 - No SSK feature code exists. It waits for Gate 9.

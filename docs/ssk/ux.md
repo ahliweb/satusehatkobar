@@ -24,6 +24,19 @@ flowchart LR
 
 Diagram menunjukkan jalur utama dan satu-satunya jalan kembali, yaitu pengembalian oleh pejabat.
 
+Alur kedua, slice E1:
+
+```mermaid
+flowchart LR
+    A[Agenda dikonfirmasi] --> B[Pejabat unit menulis<br/>ringkasan untuk warga]
+    B --> C[Pilih wilayah:<br/>desa, RW, atau RT]
+    C --> D[Kepala desa, RW, RT<br/>membuka jadwal]
+    D --> E[Sudah saya terima]
+    E --> F[Unit melihat siapa<br/>yang sudah menerima]
+```
+
+Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menandai diterima.
+
 ## 2. Layar
 
 | ID | Layar | Pertanyaan yang dijawab | Tindakan utama |
@@ -40,6 +53,9 @@ Diagram menunjukkan jalur utama dan satu-satunya jalan kembali, yaitu pengembali
 | UI-10 | Unit dan pejabat | Siapa menjabat hari ini? | Tetapkan pejabat |
 | UI-11 | Alur persetujuan | Langkah apa yang berlaku? | Susun versi baru |
 | UI-12 | Templat naskah | Bentuk surat yang berlaku? | Susun versi baru |
+| UI-13 | Jadwal wilayah | Kegiatan apa yang akan datang ke wilayah saya? | Sudah saya terima |
+| UI-14 | Rekap kegiatan | Berapa kegiatan dan di mana? | Ganti periode |
+| UI-15 | Akses mitra dan RT RW | Siapa di luar dinas yang punya akses, sampai kapan? | Beri akses |
 
 ## 3. Aturan layar
 
@@ -51,6 +67,8 @@ Diagram menunjukkan jalur utama dan satu-satunya jalan kembali, yaitu pengembali
 6. Ringkasan galat berada di atas formulir dan menautkan ke isiannya.
 7. Daftar berubah menjadi kartu pada layar sempit, bukan tabel yang digulir.
 8. Waktu ditampilkan dalam WIB dengan bulan ditulis kata.
+9. Layar mitra tidak memuat istilah dinas. "Kegiatan", bukan "agenda"; "unit yang dapat dihubungi", bukan "penyelenggara ST".
+10. Layar yang membagikan ke luar selalu menyebut siapa yang akan melihatnya, sebelum tombolnya ditekan.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -60,11 +78,12 @@ Sasaran WCAG 2.2 AA. Jalankan ulang dengan `bun run ssk:prototype:check`.
 
 | Pemeriksaan | Hasil 15 Desember 2026 |
 | --- | --- |
-| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 104 pemindaian, tanpa pelanggaran |
+| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 160 pemindaian, tanpa pelanggaran |
 | Gulir mendatar pada 360 piksel | Tidak ada |
-| Keenam tugas di §5 dijalankan skrip | Semua selesai |
+| Kedelapan tugas di §5 dijalankan skrip | Semua selesai |
+| Akun mitra mencoba tujuh layar internal | Semua dijawab tidak ditemukan |
 | Urutan papan ketik dan pembaca layar | **Belum diperiksa** |
-| Pegawai nyata | **Belum diperiksa** |
+| Pegawai dan perangkat wilayah nyata | **Belum diperiksa** |
 
 Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, pemberitahuan menutupi tombol keputusan. Ia tidak menunjukkan apakah pegawai memahami alurnya.
 
@@ -89,6 +108,13 @@ Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, 
 | UXT-004 | Perbaiki ST yang dikembalikan lalu ajukan ulang | Putaran 2 berjalan |
 | UXT-005 | Terbitkan ST yang sudah disetujui, cetak, dan unggah pindaiannya | Status ditandatangani |
 | UXT-006 | Pejabat cuti 3 hari; tetapkan penggantinya | Plh terdaftar dengan tanggal benar |
+
+Tugas berikut untuk slice E1. Pesertanya lain: 2 kepala desa atau lurah, 2 ketua RW atau RT, dan 1 pejabat unit.
+
+| ID | Tugas | Berhasil bila |
+| --- | --- | --- |
+| UXT-007 | Sebagai pejabat unit, beri tahu dua RT tentang kegiatan minggu depan tanpa menyebut warganya | Jadwal terbit ke dua RT itu saja, dan peserta dapat menyebut siapa lagi yang melihatnya |
+| UXT-008 | Sebagai ketua RT, dari ponsel, cari tahu kapan petugas datang dan beri tahu bahwa Anda sudah membacanya | Tanggal disebut benar dan tanda terima tercatat |
 
 ### Pertanyaan sebelum tugas
 

@@ -25,7 +25,17 @@ export type Screen = Named & { template: string; menu: string; proto: string };
 type Json = Record<string, any>;
 export type Operation = { method: string; path: string; id: string; op: Json };
 
+export type UnitKind = Named & { org_level: string; parents: string[]; is_institution: boolean; service_area: string; head: string; status: string; basis: string };
+export type Organization = {
+  org_levels: Named[];
+  unit_kinds: UnitKind[];
+  offices: { org_level: string; role_key: string; name: string }[];
+  default_policies: { org_level: string; steps: { role_key: string; unit_source: string; condition: string }[] }[];
+  stakeholder_levels: (Named & { depth: number; example: string; sees: string[]; acknowledge: boolean })[];
+};
+
 export type Spec = {
+  organization: Organization;
   capabilities: (Named & { slice: string })[];
   requirements: Requirement[];
   personas: (Named & { goal: string })[];
@@ -58,6 +68,7 @@ export function loadSpec(root: string): Spec {
   const access = readYaml(root, `${DOCS}/spec/access.yaml`);
   const data = readYaml(root, `${DOCS}/spec/data-model.yaml`);
   return {
+    organization: readYaml(root, `${DOCS}/spec/organization.yaml`) as Organization,
     capabilities: req.capabilities, requirements: req.requirements, personas: req.personas,
     scopes: access.scopes, roles: access.roles, permissions: access.permissions, separation: access.separation,
     commonColumns: data.common_columns, retention: data.retention_rules, tables: data.tables, screens: data.screens,
@@ -128,6 +139,49 @@ export function validate(doc: Json, schema: Json, value: any, at = "$"): string[
     }
     if (schema.if && validate(doc, schema.if, value, at).length === 0) out.push(...validate(doc, schema.then, value, at));
   }
+  return out;
+}
+
+/** The organisation and the levels of outside access, checked as one structure. */
+function checkOrganization({ organization: org, permissions, openapi }: Spec): string[] {
+  const out: string[] = [];
+  const levels = new Set(org.org_levels.map((l) => l.id));
+  const kinds = new Map(org.unit_kinds.map((k) => [k.id, k]));
+  for (const k of org.unit_kinds) {
+    if (!levels.has(k.org_level)) out.push(`unit kind ${k.id}: unknown level ${k.org_level}`);
+    if (!["terverifikasi", "usulan"].includes(k.status) || !k.basis) out.push(`unit kind ${k.id}: names no basis or status`);
+    for (const parent of k.parents) {
+      const p = kinds.get(parent);
+      if (!p) out.push(`unit kind ${k.id}: unknown parent ${parent}`);
+      else if (!k.is_institution && p.org_level !== k.org_level) out.push(`unit kind ${k.id}: parent ${parent} is on another level`);
+    }
+    // Walk up: every kind must reach the one root without a cycle.
+    for (let at: UnitKind | undefined = k, hops = 0; at; at = at.parents[0] ? kinds.get(at.parents[0]) : undefined)
+      if (++hops > kinds.size) { out.push(`unit kind ${k.id}: parent cycle`); break; }
+  }
+  if (org.unit_kinds.filter((k) => k.parents.length === 0).length !== 1) out.push("organisation: needs exactly one root unit kind");
+  for (const level of levels) {
+    if (!org.unit_kinds.some((k) => k.org_level === level && k.is_institution)) out.push(`level ${level}: has no institution`);
+    const policy = org.default_policies.filter((p) => p.org_level === level);
+    if (policy.length !== 1) out.push(`level ${level}: needs exactly one default policy`);
+    const steps = policy[0]?.steps ?? [];
+    const last = steps.at(-1);
+    if (last?.role_key !== "final_approver" || last.condition !== "always") out.push(`level ${level}: the last step must be the unconditional final approver`);
+    for (const step of steps)
+      if (!org.offices.some((o) => o.org_level === level && o.role_key === step.role_key)) out.push(`level ${level}: office ${step.role_key} has no title`);
+    const offices = steps.map((s) => s.role_key);
+    if (new Set(offices).size !== offices.length) out.push(`level ${level}: one office decides twice`);
+  }
+  const contractKinds = JSON.stringify(openapi.components.schemas.UnitKind.enum);
+  if (contractKinds !== JSON.stringify([...kinds.keys()])) out.push("contract: UnitKind differs from organization.yaml");
+  if (JSON.stringify(openapi.components.schemas.StakeholderLevel.enum) !== JSON.stringify(org.stakeholder_levels.map((l) => l.id))) out.push("contract: StakeholderLevel differs from organization.yaml");
+  org.stakeholder_levels.forEach((l, i) => { if (l.depth !== i) out.push(`stakeholder level ${l.id}: depth must be ${i}`); });
+
+  // The outside role lives alone: no internal permission, and only /external routes.
+  for (const p of permissions) if (p.grants.mitra && Object.keys(p.grants).length > 1) out.push(`permission ${p.key}: the mitra role shares it with an internal role`);
+  const outside = new Set(permissions.filter((p) => p.grants.mitra).map((p) => p.key));
+  for (const { id, path, op } of operations(openapi))
+    if (path.startsWith("/api/v1/ssk/external/") !== outside.has(op["x-permission"])) out.push(`operation ${id}: outside permissions belong to /external routes and only there`);
   return out;
 }
 
@@ -203,6 +257,8 @@ export function checkSpec(spec: Spec): string[] {
     if (t.class > "S1" && !columns.some((c) => c.dataClass === t.class)) out.push(`table ${t.name}: class ${t.class} has no column of that class`);
   }
 
+  out.push(...checkOrganization(spec));
+
   for (const { id, method, op } of ops) {
     const perm = spec.permissions.find((p) => p.key === op["x-permission"]);
     if (!perm) out.push(`operation ${id}: unknown permission ${op["x-permission"]}`);
@@ -250,8 +306,9 @@ export function renderCatalog(spec: Spec): Record<string, string> {
   const requirements = page("Katalog kebutuhan", "`docs/ssk/spec/requirements.yaml`", [
     "## Persona",
     table(["ID", "Persona", "Tujuan"], spec.personas.map((p) => [p.id, p.name, p.goal])),
-    ...spec.capabilities.filter((c) => c.slice === "S1").flatMap((cap) => [
+    ...spec.capabilities.filter((c) => spec.requirements.some((r) => r.cap === c.id)).flatMap((cap) => [
       `## ${cap.id} ${cap.name}`,
+      `Slice ${cap.slice}.`,
       ...spec.requirements.filter((r) => r.cap === cap.id).flatMap((r) => [
         `### ${r.id} ${r.title}`,
         r.statement,
@@ -295,7 +352,21 @@ export function renderCatalog(spec: Spec): Record<string, string> {
     "## Peristiwa",
     table(["Peristiwa", "Produsen", "Konsumen"], Object.entries(spec.asyncapi.channels as Json).map(([name, c]) => [code(name), (c as Json)["x-producer"].map(code).join(", "), (c as Json)["x-consumer"]]))
   ]);
-  return { "kebutuhan.md": requirements, "telusur.md": trace, "model-data.md": data, "akses.md": access, "api.md": api };
+  const org = spec.organization;
+  const kindName = (id: string) => org.unit_kinds.find((k) => k.id === id)!.name;
+  const officeName = (level: string, role: string) => org.offices.find((o) => o.org_level === level && o.role_key === role)!.name;
+  const conditions: Record<string, string> = { always: "", has_cost: " (bila berbiaya)", from_subunit: " (bila ST dari subunit)" };
+  const organization = page("Struktur organisasi dan jenjang wilayah", "`docs/ssk/spec/organization.yaml`", [
+    "## Jenis unit",
+    "```mermaid\nflowchart TD\n" + org.unit_kinds.map((k) => `    ${k.id}["${k.name}<br/>${k.head}"]`).join("\n") + "\n" + org.unit_kinds.flatMap((k) => k.parents.map((p) => `    ${p} --> ${k.id}`)).join("\n") + "\n```",
+    "Diagram menunjukkan jenis unit yang sah di bawah setiap induk; satu kabupaten memiliki banyak unit untuk jenis yang sama.",
+    table(["Jenis", "Induk", "Pimpinan", "Wilayah kerja", "Dasar", "Status"], org.unit_kinds.map((k) => [k.name, k.parents.map(kindName).join(", ") || "-", k.head, k.service_area === "desa" ? "Desa atau kelurahan" : "-", k.basis, k.status])),
+    "## Alur persetujuan usulan",
+    table(["Tingkat", "Langkah"], org.default_policies.map((p) => [org.org_levels.find((l) => l.id === p.org_level)!.name, p.steps.map((s, i) => `${i + 1}. ${officeName(p.org_level, s.role_key)}${conditions[s.condition]}`).join("<br>")])),
+    "## Jenjang pemangku kepentingan",
+    table(["Jenjang", "Contoh", "Jadwal", "Rekap", "Tanda terima"], org.stakeholder_levels.map((l) => [l.name, l.example, l.sees.includes("schedule") ? "ya" : "-", l.sees.includes("summary") ? "ya" : "-", l.acknowledge ? "ya" : "-"]))
+  ]);
+  return { "organisasi.md": organization, "kebutuhan.md": requirements, "telusur.md": trace, "model-data.md": data, "akses.md": access, "api.md": api };
 }
 
 export const counts = (spec: Spec) => ({

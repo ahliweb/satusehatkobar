@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 2: ruang lingkup, persona, dan ukuran keberhasilan.`
+- Changeset: `Langkah 2: ruang lingkup S1 dan E1, persona, dan ukuran keberhasilan.`
 
 Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuhan](katalog/kebutuhan.md). Halaman ini menjelaskan mengapa lingkupnya demikian.
 
@@ -19,6 +19,8 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 | Operator surat | Nomor dan format benar | Nomor bentrok dengan buku manual |
 | Admin organisasi | Pejabat dan alur tetap mutakhir | Perubahan membutuhkan pengembang |
 | Auditor | Menelusuri keputusan | Catatan dapat diubah |
+| Perangkat wilayah (camat, kepala desa, lurah, ketua RW, ketua RT) | Tahu kegiatan sebelum petugas datang | Harus mengingat kata sandi untuk hal yang jarang |
+| Pemantau (pusat, provinsi, kabupaten) | Melihat sebaran kegiatan | Angkanya tidak dapat dijelaskan asalnya |
 
 ## 2. Lingkup per slice
 
@@ -30,6 +32,9 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 | S4 | Dasbor dan capaian SPM | CAP-09 | Konsep |
 | S5 | Draf publikasi kegiatan | CAP-10 | Konsep |
 | S6 | Integrasi | CAP-11 | Konsep |
+| E1 | Akses non-publik bagi pemangku kepentingan dari pusat sampai RT | CAP-12 | Spesifikasi draf |
+
+E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia punya Gerbang 9 sendiri supaya keputusan OD-13 tidak menahan S1.
 
 ## 3. Di luar slice S1
 
@@ -37,6 +42,7 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 - Pengiriman WhatsApp dan e-mail. Tugas tampil di Beranda; notifikasi perangkat lewat Web Push bersifat opsional.
 - Pertanggungjawaban biaya (SPJ) dan pembayaran.
 - Impor data pegawai massal dari sistem lain.
+- Keluhan, usulan, atau pesan dari mitra wilayah. Itu kanal lain dengan kewajiban lain.
 - Perbandingan biaya dengan standar harga satuan. Aturan dan tabelnya menunggu OD-05.
 
 ## 4. Ukuran keberhasilan
@@ -48,6 +54,7 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 | Rata-rata putaran per ST | putaran | belum diukur | (ditetapkan pemilik; belum ditetapkan) |
 | Nomor ganda | buku nomor | belum diukur | 0 |
 | Pelanggaran pemisahan tugas | buku keputusan | belum diukur | 0 |
+| Jadwal yang ditandai diterima sebelum hari kegiatan (E1) | tanda terima | belum diukur | (ditetapkan pemilik; belum ditetapkan) |
 
 Nilai awal perlu diambil dari proses manual **sebelum** pilot. Tanpa itu, dampak SSK tidak dapat dibuktikan.
 

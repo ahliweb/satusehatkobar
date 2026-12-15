@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 7: model proses dan prosedur kerja slice S1, belum disahkan.`
+- Changeset: `Langkah 7: model proses dan prosedur kerja slice S1 dan E1, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -90,6 +90,26 @@ Register ditinjau auditor setiap (ditetapkan pemilik; belum ditetapkan) untuk me
 4. Untuk koreksi, perbaiki di data kepegawaian; dokumen terbit tidak diubah.
 5. Untuk penghapusan, mintakan pendapat unit kearsipan.
 6. Jawab tertulis dalam batas waktu yang ditetapkan (OD-10).
+
+## SOP-005 Membagikan jadwal ke wilayah (slice E1)
+
+1. Pejabat unit membuka agenda yang sudah dikonfirmasi dan memilih Bagikan ke wilayah.
+2. Tulis judul yang dapat dibaca warga. Jangan menyalin judul internal tanpa membacanya lagi.
+3. Pilih wilayah. Pilih wilayah terkecil yang benar-benar perlu tahu.
+4. Periksa daftar yang akan melihat, lalu nyatakan bahwa ringkasan tidak mengungkap kondisi kesehatan warga.
+5. Sehari sebelum kegiatan, lihat siapa yang belum menandai diterima dan hubungi dengan cara biasa.
+
+**Jangan dibagikan, usulan:** penyelidikan kasus, pelacakan kontak, kunjungan rumah ke satu keluarga, dan kegiatan yang namanya sendiri menyebut penyakit menular tertentu di wilayah sempit. Untuk kegiatan itu petugas berbicara langsung dengan keluarga atau perangkat yang berwenang. Daftar resminya ditetapkan dinas (OD-13).
+
+## SOP-006 Memberi dan mengakhiri akses mitra (slice E1)
+
+1. Terima permohonan tertulis dari kecamatan atau desa, memuat nama, jabatan, wilayah, dan masa jabatan.
+2. Pastikan orangnya tidak punya akun pegawai.
+3. Kirim undangan, lalu isi jenjang, wilayah, dasar penunjukan, dan tanggal akhir.
+4. Setiap tiga bulan, minta desa memastikan daftar ketua RW dan RT masih benar.
+5. Akhiri akses pada hari yang sama saat pergantian diberitahukan.
+
+Menurut Permendagri 18/2018 masa jabatan pengurus RT dan RW lima tahun. Tanggal akhir diisi menurut keputusannya, bukan dihitung sistem.
 
 ## Changelog
 

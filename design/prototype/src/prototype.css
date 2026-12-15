@@ -69,3 +69,7 @@ dialog { width: min(480px, calc(100vw - 32px)); padding: 24px; border: 1px solid
 }
 @media print { .no-print, .toast { display: none !important; } html, body { background: #fff; } .shell, main { display: block; padding: 0; max-width: none; } .paper { border: 0; max-width: none; padding: 0; } @page { size: A4; margin: 20mm; } }
 @media (prefers-reduced-motion: no-preference) { .sidebar { transition: transform 160ms ease-out, visibility 160ms; } }
+.org { list-style: none; display: grid; gap: 8px; } .org .org { margin: 8px 0 0 10px; padding-left: 14px; border-left: 2px solid var(--color-border); }
+.tree { list-style: none; display: grid; } .tree label, .check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-weight: 400; } .tree input, .check input { width: 20px; height: 20px; min-height: 0; flex: none; } .level-5 { padding-left: 24px; } .level-6 { padding-left: 48px; } .level-2, .level-3 { font-weight: 600; }
+.columns.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figure strong { font-size: 40px; line-height: 1.1; }
+@media (max-width: 900px) { .columns.even { grid-template-columns: minmax(0, 1fr); } }
