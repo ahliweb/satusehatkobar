@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Penonaktifan modul template per tenant dicatat (issue #151).`
+- Changeset: `Spesifikasi dan prototipe buku tamu (slice T1) dicatat.`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -18,10 +18,11 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Sambungan ke BSrE dan SRIKANDI | **Belum ada**; baru simulasi | `bun run ssk:mock:esign` |
 | Rancangan sistem | Draf, diperiksa terhadap kode platform | [system-design.md](system-design.md) |
 | Bentuk cetak ST dan SPD menurut Perbup 7/2025 | Ada di prototipe; belum diperiksa operator surat | [naskah-cetak.md](naskah-cetak.md) |
+| Spesifikasi slice T1, buku tamu dengan QR dan kata sandi titik | Draf lengkap | [buku-tamu.md](buku-tamu.md), `bun run ssk:spec:check` |
 | Kontrak API dan mock | Draf | `bun run ssk:mock` |
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |
-| Gerbang 9, S1, E1, dan E2 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
+| Gerbang 9, S1, E1, E2, dan T1 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
 | Modul template yang tidak dipakai SSK, per tenant | Prosedur dan daftar 41 modul ada; 23 modul nonaktif terbukti di tenant lokal sintetis. Modul nonaktif dijawab 403, bukan 404. **Belum diterapkan** di staging atau produksi, karena belum ada | [modul-tenant.md](modul-tenant.md) |
 | Modul `ssk` (tabel, API, layar) | **Belum ada** | menunggu Gerbang 9 |
 | Staging dan produksi | **Belum ada** | menunggu slice S1 |
@@ -35,6 +36,10 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- Baris spesifikasi slice T1 buku tamu.
 
 ### 2026-12-15 - v0.1.1
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Issue fase K dibuat di GitHub (#146 sampai #157); K/06 selesai lewat PR #158.`
+- Changeset: `Menambah fase T1 buku tamu sebagai usulan; issue-nya belum dibuat.`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -62,11 +62,27 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 
 Irisan N tidak bergantung pada BSrE, sehingga dapat dirilis lebih dulu.
 
+## Fase T1: buku tamu, setelah Gerbang 9 slice T1
+
+Usulan; issue dibuat setelah pemilik menyetujuinya. Rancangan: [buku-tamu.md](buku-tamu.md).
+
+| Irisan | Kebutuhan | Issue | Ukuran | Bergantung pada |
+| --- | --- | --- | --- | --- |
+| S. Keputusan dan uji | - | T1/01 OD-21 sampai OD-24, T1/02 uji UXT-011 dan UXT-012 | S, M | - |
+| T. Titik dan pengaturan | REQ-064, REQ-068 | T1/03 layar titik, QR, dan kata sandi; T1/04 server; T1/05 penyatuan | M, M, S | A, B, S |
+| U. Mencatat tamu | REQ-065, REQ-066, REQ-069, REQ-072, REQ-073 | T1/06 layar petugas, T1/07 server, T1/08 berkas tanda tangan, T1/09 penyatuan | M, M, S, S | T |
+| V. Pengisian lewat QR | REQ-067, REQ-068 | T1/10 formulir tamu, T1/11 sesi tamu dan batas laju, T1/12 uji akses silang rute tamu | M, M, S | U |
+| W. Yang dituju dan rekap | REQ-070, REQ-071 | T1/13 Beranda pegawai dan pemberitahuan, T1/14 rekap dan cetak, T1/15 ekspor | S, M, S | U |
+
 ## Setiap issue memuat
 
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- Fase T1 buku tamu sebagai usulan.
 
 ### 2026-12-15 - v0.1.1
 

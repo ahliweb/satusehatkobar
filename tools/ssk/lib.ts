@@ -211,6 +211,12 @@ function checkOrganization({ organization: org, permissions, openapi }: Spec): s
   const outside = new Set(permissions.filter((p) => p.grants.mitra).map((p) => p.key));
   for (const { id, path, op } of operations(openapi))
     if (path.startsWith("/api/v1/ssk/external/") !== outside.has(op["x-permission"])) out.push(`operation ${id}: outside permissions belong to /external routes and only there`);
+
+  // The QR guest is not an account either: its permissions belong to that role alone, and only on /guest/ routes.
+  for (const p of permissions) if (p.grants.tamu && Object.keys(p.grants).length > 1) out.push(`permission ${p.key}: the tamu role shares it with another role`);
+  const guest = new Set(permissions.filter((p) => p.grants.tamu).map((p) => p.key));
+  for (const { id, path, op } of operations(openapi))
+    if (path.startsWith("/api/v1/ssk/guest/") !== guest.has(op["x-permission"])) out.push(`operation ${id}: guest permissions belong to /guest/ routes and only there`);
   return out;
 }
 

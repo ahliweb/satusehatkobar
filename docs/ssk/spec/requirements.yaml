@@ -18,6 +18,7 @@ capabilities:
   - { id: CAP-12, name: Akses pemangku kepentingan wilayah, slice: E1 }
   - { id: CAP-13, name: Tanda tangan elektronik tersertifikasi (BSrE), slice: E2 }
   - { id: CAP-14, name: Naskah dan arsip lewat SRIKANDI, slice: E2 }
+  - { id: CAP-15, name: Buku tamu di setiap unit, slice: T1 }
 
 requirements:
   # ---------------------------------------------------------------- CAP-01
@@ -1047,6 +1048,168 @@ requirements:
     thr: [THR-022, THR-023]
     alg: [ALG-011]
 
+  # ---------------------------------------------------------------- CAP-15
+  - id: REQ-064
+    cap: CAP-15
+    title: Titik buku tamu di setiap unit
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS mengizinkan admin lembaga membuat titik buku tamu pada unit mana pun dalam lembaganya, dari dinas sampai pustu.
+    measure: jumlah unit yang memiliki titik buku tamu aktif
+    scenarios:
+      - Given admin puskesmas memilih Pustu Desa Contoh 1, When ia menyimpan titik Ruang tunggu pustu, Then titik itu tampil di daftar titik puskesmasnya dengan kode QR versi 1.
+      - Given admin puskesmas memilih unit milik dinas, When ia menyimpan titik, Then sistem menolak karena unit itu di luar lembaganya.
+    ui: [UI-22]
+    tbl: [awcms_ssk_guestbook_points, awcms_ssk_units]
+    perm: [ssk.guestbook_points.read, ssk.guestbook_points.configure]
+    api: [sskGuestbookPointList, sskGuestbookPointCreate, sskGuestbookPointUpdate]
+    thr: [THR-001]
+    alg: [ALG-012]
+  - id: REQ-065
+    cap: CAP-15
+    title: Petugas mencatat tamu
+    persona: PSN-10
+    moscow: Must
+    statement: Sistem HARUS menyimpan setiap kunjungan dengan nama tamu, instansi atau asal, jabatan bila ada, nomor HP atau WA, keperluan, pejabat atau pegawai yang dituju, dan waktu datang, lalu memberinya nomor urut harian per titik.
+    measure: median lama mencatat satu tamu
+    scenarios:
+      - Given petugas lobi dinas mengisi semua isian wajib untuk Tamu Contoh 01, When ia menyimpan, Then kunjungan berstatus di lokasi tampil dengan nomor urut berikutnya dan waktu datang dari jam server.
+      - Given isian pejabat atau pegawai yang dituju kosong, When ia menyimpan, Then penyimpanan ditolak dan isian itu ditandai.
+    ui: [UI-20, UI-21]
+    tbl: [awcms_ssk_guest_visits, awcms_ssk_guestbook_points]
+    perm: [ssk.guest_visits.create, ssk.guest_visits.read]
+    api: [sskGuestVisitCreate, sskGuestVisitList, sskGuestVisitGet]
+    thr: [THR-026]
+    alg: [ALG-012]
+  - id: REQ-066
+    cap: CAP-15
+    title: Waktu pulang
+    persona: PSN-10
+    moscow: Must
+    statement: Sistem HARUS mencatat waktu pulang sekali per kunjungan dan menandai kunjungan yang belum pulang saat titik ditutup sebagai pulang tidak tercatat.
+    measure: persentase kunjungan dengan waktu pulang tercatat
+    scenarios:
+      - Given Tamu Contoh 01 masih di lokasi, When petugas menekan Pulang, Then waktu pulang terisi dan status menjadi selesai.
+      - Given kunjungan sudah selesai, When tamu menekan Saya sudah pulang dari tanda terimanya, Then sistem menolak dan waktu pulang pertama tidak berubah.
+    ui: [UI-20, UI-23]
+    tbl: [awcms_ssk_guest_visits]
+    perm: [ssk.guest_visits.update, ssk.guest_self_visits.update]
+    api: [sskGuestVisitCheckOut, sskGuestSelfCheckOut]
+    thr: []
+    alg: [ALG-012]
+  - id: REQ-067
+    cap: CAP-15
+    title: Mengisi sendiri lewat kode QR
+    persona: PSN-11
+    moscow: Must
+    statement: Sistem HARUS menyediakan formulir tamu tanpa akun dari kode QR titik selama pengisian mandiri titik itu aktif dan berada dalam jam pengisiannya.
+    measure: persentase kunjungan yang diisi lewat QR
+    scenarios:
+      - Given titik Ruang Bidang Contoh A mengaktifkan QR tanpa kata sandi, When tamu memindai kodenya dan mengisi formulir, Then tamu menerima tanda terima bernomor dan petugas melihat kunjungan itu dengan saluran QR.
+      - Given admin mematikan pengisian mandiri titik itu atau mengganti kodenya, When tamu memindai kode lama, Then tampil Pengisian mandiri sedang ditutup atau kode tidak dikenal, tanpa formulir.
+    ui: [UI-22, UI-23]
+    tbl: [awcms_ssk_guestbook_points, awcms_ssk_guest_visits]
+    perm: [ssk.guest_forms.read, ssk.guest_sessions.create, ssk.guest_self_visits.create, ssk.guestbook_points.read, ssk.guestbook_points.configure]
+    api: [sskGuestFormGet, sskGuestSessionStart, sskGuestSelfVisitCreate, sskGuestbookPointQrGet, sskGuestbookPointRotateQr, sskGuestbookPointUpdate]
+    thr: [THR-024, THR-027]
+    alg: [ALG-012]
+  - id: REQ-068
+    cap: CAP-15
+    title: Kata sandi titik dapat diaktifkan atau dimatikan
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS meminta kata sandi titik sebelum formulir tamu tampil bila admin mengaktifkannya, dan tidak memintanya bila admin mematikannya.
+    measure: jumlah percobaan kata sandi yang ditolak per titik per minggu
+    scenarios:
+      - Given kata sandi titik lobi dinas aktif, When tamu memasukkan kata sandi yang salah, Then formulir tidak tampil dan sisa percobaan tidak disebutkan.
+      - Given admin mematikan kata sandi titik itu, When tamu memindai kode QR yang sama, Then formulir langsung tampil tanpa langkah kata sandi.
+    ui: [UI-22, UI-23]
+    tbl: [awcms_ssk_guestbook_points]
+    perm: [ssk.guestbook_points.configure, ssk.guest_forms.read, ssk.guest_sessions.create]
+    api: [sskGuestbookPointCreate, sskGuestbookPointUpdate, sskGuestFormGet, sskGuestSessionStart]
+    thr: [THR-025]
+    alg: [ALG-012]
+  - id: REQ-069
+    cap: CAP-15
+    title: Tanda tangan tamu
+    persona: PSN-11
+    moscow: Must
+    statement: Sistem HARUS menyimpan tanda tangan tamu sebagai berkas privat terpisah dari baris kunjungan dan mewajibkannya bila titik mengaturnya wajib.
+    measure: persentase kunjungan bertanda tangan
+    scenarios:
+      - Given titik mewajibkan tanda tangan, When tamu menggoreskan tanda tangan dan menyimpan, Then kunjungan bertanda Ada tanda tangan dan berkasnya tidak terbuka lewat alamat publik.
+      - Given titik mewajibkan tanda tangan dan kotak tanda tangan kosong, When tamu menyimpan, Then penyimpanan ditolak dan kotak tanda tangan ditandai.
+    ui: [UI-21, UI-23]
+    tbl: [awcms_ssk_guest_signatures, awcms_ssk_guest_visits]
+    perm: [ssk.guest_visits.create, ssk.guest_self_visits.create, ssk.guest_contacts.read]
+    api: [sskGuestVisitCreate, sskGuestSelfVisitCreate, sskGuestVisitContactGet]
+    thr: [THR-026]
+    alg: [ALG-012]
+  - id: REQ-070
+    cap: CAP-15
+    title: Pegawai yang dituju mengetahui tamunya
+    persona: PSN-01
+    moscow: Should
+    statement: Sistem HARUS menampilkan kepada pegawai yang dituju hanya kunjungan yang menyebut dirinya, tanpa nomor HP dan tanda tangan.
+    measure: lama dari tamu datang sampai dibuka pegawai yang dituju
+    scenarios:
+      - Given Tamu Contoh 01 menuju Pejabat Contoh 01, When Pejabat Contoh 01 membuka Beranda, Then kunjungan itu tampil dengan nama, instansi, dan keperluan, tanpa nomor HP.
+      - Given kunjungan lain menuju Pegawai Contoh 03, When Pejabat Contoh 01 yang tidak memegang peran petugas membuka alamat kunjungan itu, Then sistem menjawab Data tidak ditemukan.
+    ui: [UI-20]
+    tbl: [awcms_ssk_guest_visits]
+    perm: [ssk.guest_visits.read]
+    api: [sskGuestVisitList]
+    thr: [THR-026]
+    alg: [ALG-012]
+  - id: REQ-071
+    cap: CAP-15
+    title: Rekap dan cetak buku tamu
+    persona: PSN-02
+    moscow: Must
+    statement: Sistem HARUS mencetak buku tamu dengan kolom No., Hari/Tanggal, Waktu Datang, Nama Tamu, Instansi/Asal, Jabatan, Nomor HP/WA, Keperluan/Kegiatan, Pejabat/Pegawai yang Dituju, Waktu Pulang, dan Tanda Tangan menurut urutan itu.
+    measure: jumlah buku tamu kertas yang masih dipakai
+    scenarios:
+      - Given 42 kunjungan pada 1 sampai 5 Februari 2027, When kepala bidang membuka rekap, Then tampil jumlah per hari, per unit, dan per jenis keperluan tanpa nama tamu.
+      - Given pengekspor tidak memegang izin kontak tamu, When ia meminta ekspor dengan nomor HP utuh, Then permintaan ditolak dan ekspor dengan nomor disamarkan tetap tersedia.
+    ui: [UI-24]
+    tbl: [awcms_ssk_guest_visits]
+    perm: [ssk.guest_reports.read, ssk.guest_reports.export]
+    api: [sskGuestReportGet, sskGuestExportCreate]
+    thr: [THR-026]
+    alg: [ALG-012]
+  - id: REQ-072
+    cap: CAP-15
+    title: Data pribadi tamu seperlunya
+    persona: PSN-07
+    moscow: Must
+    statement: Sistem HARUS mensyaratkan persetujuan atas pemberitahuan privasi sebelum kunjungan tersimpan dan menyamarkan nomor HP di setiap daftar, rekap, dan pemberitahuan.
+    measure: nol nomor HP utuh di log, peristiwa, dan daftar
+    scenarios:
+      - Given tamu tidak mencentang pemberitahuan privasi, When ia menyimpan formulir, Then penyimpanan ditolak dan pemberitahuan itu ditandai.
+      - Given petugas membuka daftar hari ini, When ia membaca kolom nomor HP, Then tampil empat angka depan dan empat angka belakang saja, dan nomor utuh hanya tampil di rincian dengan izin kontak yang tercatat di jejak audit.
+    ui: [UI-20, UI-21, UI-23]
+    tbl: [awcms_ssk_guest_visits]
+    perm: [ssk.guest_visits.read, ssk.guest_visits.create, ssk.guest_self_visits.create, ssk.guest_contacts.read, ssk.guest_reports.export]
+    api: [sskGuestVisitList, sskGuestVisitGet, sskGuestVisitCreate, sskGuestSelfVisitCreate, sskGuestVisitContactGet, sskGuestExportCreate]
+    thr: [THR-026]
+    alg: [ALG-012]
+  - id: REQ-073
+    cap: CAP-15
+    title: Koreksi dan pembatalan beralasan
+    persona: PSN-10
+    moscow: Must
+    statement: Sistem HARUS menyimpan alasan dan nilai lama setiap koreksi atau pembatalan kunjungan tanpa menghapus baris dan tanpa memakai ulang nomor urutnya.
+    measure: jumlah koreksi per 100 kunjungan
+    scenarios:
+      - Given nama instansi salah ketik, When petugas mengoreksinya dengan alasan, Then nilai baru tampil dan riwayat menyebut nilai lama, alasan, petugas, dan waktunya.
+      - Given isian ganda dari QR, When petugas membatalkannya tanpa alasan, Then sistem menolak; dengan alasan, kunjungan berstatus dibatalkan dan nomornya tetap terpakai.
+    ui: [UI-21]
+    tbl: [awcms_ssk_guest_visits, awcms_ssk_guest_visit_events]
+    perm: [ssk.guest_visits.update, ssk.guest_visits.cancel, ssk.guest_visits.read]
+    api: [sskGuestVisitCorrect, sskGuestVisitCancel, sskGuestVisitGet]
+    thr: [THR-024]
+    alg: [ALG-012]
+
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }
   - { id: PSN-02, name: "Pejabat unit (Kepala Bidang, Kepala TU)", goal: Memastikan kegiatan unit perlu dan tidak bentrok }
@@ -1057,3 +1220,5 @@ personas:
   - { id: PSN-07, name: Auditor, goal: Menelusuri siapa memutuskan apa dan kapan tanpa bisa mengubahnya }
   - { id: PSN-08, name: "Perangkat wilayah (camat, kepala desa, lurah, ketua RW, ketua RT)", goal: "Tahu kegiatan kesehatan di wilayahnya sebelum petugas datang" }
   - { id: PSN-09, name: "Pemantau (pusat, provinsi, kabupaten)", goal: "Melihat sebaran kegiatan tanpa meminta laporan manual" }
+  - { id: PSN-10, name: "Petugas penerima tamu (resepsionis, satpam, tata usaha)", goal: "Mencatat tamu cepat tanpa buku kertas dan tahu siapa yang masih di dalam" }
+  - { id: PSN-11, name: Tamu dari luar unit, goal: "Mengisi buku tamu dari ponselnya sendiri tanpa antre dan tanpa membuat akun" }

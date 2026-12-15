@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 7: aturan status, alur, nomor, bentrok, biaya, hierarki, wilayah, bentuk cetak, TTE, dan SRIKANDI.`
+- Changeset: `Menambah ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -235,7 +235,52 @@ Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan
 | ST dicabut sebelum terdaftar | baris dibatalkan |
 | ST dicabut setelah terdaftar | tugas untuk mencabutnya juga di SRIKANDI |
 
+### ALG-012 Buku tamu, kode QR, dan kata sandi titik
+
+**Titik.** Sebuah titik buku tamu menempel pada satu unit berjenis apa pun di [katalog organisasi](katalog/organisasi.md): dinas, sekretariat, bidang, puskesmas, pustu, poskesdes, rumah sakit, atau UPTD lain. Lembaga titik diturunkan dari unitnya (ALG-007), sehingga admin hanya mengatur titik dalam lembaganya. Satu unit boleh punya beberapa titik, misalnya lobi dan ruang bidang.
+
+**Status kunjungan.**
+
+```mermaid
+stateDiagram-v2
+    [*] --> on_site: dicatat petugas atau diisi lewat QR
+    on_site --> completed: Pulang oleh petugas, atau Saya sudah pulang oleh tamu
+    on_site --> departure_unrecorded: jam tutup titik, atau pergantian hari
+    on_site --> cancelled: batal dengan alasan
+    completed --> cancelled: batal dengan alasan
+    departure_unrecorded --> completed: petugas mengisi waktu pulang dengan alasan
+```
+
+Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak tercatat, atau dibatalkan, dan tidak pernah dihapus.
+
+1. **Nomor urut.** `daily_number` diambil dari pencacah per titik per `visit_date` dengan `SELECT ... FOR UPDATE` dalam transaksi penyimpanan. Nomor kunjungan yang dibatalkan tidak dipakai ulang.
+2. **Waktu.** Waktu datang dan pulang memakai jam server, bukan jam ponsel tamu. Hari/Tanggal mengikuti zona waktu tenant.
+3. **Isian wajib.** Nama tamu, instansi atau asal, nomor HP atau WA, jenis dan uraian keperluan, unit yang dikunjungi, dan yang dituju (pegawai terpilih atau teks). Tanda tangan wajib bila `signature_required`. Persetujuan pemberitahuan privasi selalu wajib. Jabatan diisi bila ada, karena warga umum tidak selalu memilikinya.
+4. **Nomor HP.** Dinormalkan ke bentuk +62. Ditolak bila bukan nomor seluler Indonesia. Di setiap daftar, rekap, pemberitahuan, dan cetakan tanpa izin kontak, nomor disamarkan menjadi empat angka depan, bintang, dan empat angka belakang.
+5. **Kode QR.** Isinya alamat `https://<domain>/tamu/<token>`, dengan token acak 128 bit yang hanya disimpan sebagai hash. Ganti QR membuat token baru, menaikkan `qr_version`, dan mengakhiri semua sesi tamu titik itu. Token salah, token lama, dan titik nonaktif dijawab sama (404), kecuali titik yang sah tetapi ditutup, yang menjawab `open: false` agar tamu diarahkan ke petugas.
+6. **Pengisian mandiri terbuka** bila semua benar: titik `active`, `self_service_enabled`, dan jam sekarang di antara `self_service_opens_at` dan `self_service_closes_at` bila keduanya diisi.
+7. **Kata sandi titik.** Bila `password_enabled`, sesi tamu hanya dibuka setelah kata sandi cocok. Bila dimatikan, sesi dibuka tanpa kata sandi dan hash lama dihapus. Batas percobaan per titik dan per alamat jaringan serta masa sesi (ditetapkan pemilik; belum ditetapkan, OD-23); prototipe memakai lima percobaan sebagai nilai simulasi. Pesan salah tidak menyebut sisa percobaan.
+8. **Sesi tamu** adalah cookie `ssk_guest` yang terikat pada titik, `qr_version`, dan masa berlaku singkat. Ia hanya dapat membuat satu kunjungan dan menandai pulang kunjungan itu pada hari yang sama. Ia tidak pernah membaca kunjungan lain atau daftar pegawai.
+9. **Yang dituju.** Petugas memilih pegawai dari unit yang dikunjungi atau menulis teks. Tamu hanya menulis teks dan memilih unit; petugas dapat menautkannya ke pegawai sesudahnya lewat koreksi.
+10. **Tutup hari.** Pada `self_service_closes_at`, atau pukul 00.00 bila tidak diisi, kunjungan `on_site` menjadi `departure_unrecorded` oleh pekerja terjadwal. Petugas masih dapat mengisi waktu pulang dengan alasan.
+11. **Koreksi** menyimpan nama kolom dan nilai lama di `awcms_ssk_guest_visit_events`. Waktu datang, saluran, dan tanda tangan tidak dapat dikoreksi.
+12. **Siapa melihat apa.**
+
+| Peran | Daftar kunjungan | Nomor HP utuh dan tanda tangan | Rekap | Cetak atau ekspor |
+| --- | --- | --- | --- | --- |
+| Petugas buku tamu | titik di unitnya | ya, tercatat di jejak audit | ya | ya, nomor utuh hanya bila diminta |
+| Pegawai yang dituju | hanya yang menyebut dirinya | tidak | tidak | tidak |
+| Pejabat unit | unitnya | tidak | ya | tidak |
+| Admin lembaga | lembaganya | tidak | ya | ya, tanpa kontak |
+| Auditor | semua | ya, tercatat di jejak audit | ya | tidak |
+| Tamu lewat QR | hanya tanda terimanya | tidak | tidak | tidak |
+| Mitra wilayah | tidak | tidak | tidak | tidak |
+
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- ALG-012 buku tamu, kode QR, dan kata sandi titik.
 
 ### 2026-12-15 - v0.1.0
 

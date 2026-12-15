@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 3: DPIA-001 penugasan pegawai dan DPIA-002 akses mitra, menunggu dasar hukum.`
+- Changeset: `Menambah DPIA-003 buku tamu (slice T1) dan register PRC-002.`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -168,7 +168,57 @@ Ketua RT dan RW adalah warga, bukan pegawai. Nomor induk kependudukan, alamat, d
 - **SRIKANDI menerima data pribadi pegawai.** Ini pengungkapan antar lembaga pemerintah yang perlu dasar dan dicatat di PRC-001 sebelum jalurnya dinyalakan (OD-10).
 - **Lokasi** Esign Client Service dan SRIKANDI dicatat di sini setelah dipastikan.
 
+## 13. DPIA-003: buku tamu (slice T1)
+
+Berlaku untuk [buku tamu](buku-tamu.md). Subjeknya orang di luar dinas, jadi risikonya lain dari DPIA-001.
+
+### Subjek dan datanya
+
+| Data | Kelas | Untuk apa | Siapa melihat |
+| --- | --- | --- | --- |
+| Nama tamu, jabatan | S2 | Catatan siapa yang datang | Petugas, pejabat unit, admin, auditor, pegawai yang dituju |
+| Instansi atau asal | S1 | Catatan dan rekap | Sama dengan di atas |
+| Nomor HP atau WA | S2 | Menghubungi tamu bila perlu tentang kunjungan itu | Utuh: petugas dan auditor, tercatat di jejak audit. Lainnya: disamarkan |
+| Keperluan | S2 | Catatan dan rekap per jenis | Petugas, pejabat unit, admin, auditor, pegawai yang dituju |
+| Tanda tangan | S2 | Bukti kehadiran, pengganti tanda tangan di buku kertas | Petugas dan auditor |
+| Jenis identitas | S1 | Hanya bila titik menanyakannya; nomornya tidak pernah | Petugas |
+
+Tidak dikumpulkan: NIK atau nomor identitas lain, foto, lokasi ponsel, dan alamat rumah.
+
+### Dasar dan pemberitahuan
+
+- **Dasar pemrosesan** diusulkan pelaksanaan tugas dan kewenangan dinas menurut UU 27/2022 Pasal 20 ayat (2), dengan pemberitahuan privasi yang wajib dibaca dan disetujui di formulir. Usulan ini belum diperiksa bagian hukum (OD-21).
+- **Pemberitahuan privasi** menyebut pengendali, tujuan, apa yang dicatat, siapa yang melihat, lama penyimpanan, dan cara meminta perbaikan atau penghapusan. Versinya disimpan bersama setiap kunjungan.
+
+### Risiko
+
+| Risiko | Kemungkinan | Dampak | Pengendalian |
+| --- | --- | --- | --- |
+| Nomor HP tamu disalin dari daftar untuk keperluan lain | Sedang | Sedang | Samaran di server; nomor utuh hanya lewat operasi kontak yang tercatat; ekspor dengan kontak perlu izin dan verifikasi ulang |
+| Foto poster QR disebar, lalu isian palsu masuk | Sedang | Rendah | Kata sandi titik, jam pengisian, Ganti QR, batal beralasan (THR-024) |
+| Tanda tangan dipakai untuk memalsukan dokumen | Rendah | Tinggi | Bucket privat, alamat berumur singkat, tidak ada di cetakan tanpa izin kontak (THR-026) |
+| Tamu yang tidak mau mencantumkan nomor HP tidak dapat masuk | Sedang | Rendah | Petugas tetap dapat mencatat; apakah nomor HP wajib diputuskan di OD-21 |
+
+### Hak subjek data
+
+Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di pemberitahuan privasi. Koreksi dicatat dengan nilai lama (REQ-073). Penghapusan sebelum masa retensi ditangani manual oleh admin dengan alasan, sampai OD-22 diputuskan.
+
+### Register
+
+| Isian | Nilai |
+| --- | --- |
+| ID | PRC-002 |
+| Kegiatan | Pencatatan tamu di unit dinas kesehatan |
+| Kategori subjek | Tamu dari instansi lain, mitra, dan masyarakat |
+| Penerima | Petugas buku tamu, pegawai yang dituju, pejabat unit, admin lembaga, auditor |
+| Transfer luar negeri | Tidak ada menurut rancangan |
+| Pengamanan | RLS, samaran nomor HP, berkas tanda tangan privat, audit pembukaan kontak, batas laju di rute tamu |
+
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- DPIA-003 buku tamu dan register PRC-002.
 
 ### 2026-12-15 - v0.1.0
 

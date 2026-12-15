@@ -1,11 +1,14 @@
 /** Synthetic starting data. Every person, unit, number and amount is invented. */
-import { decide, currentRound, issueDocuments, attachSigned, submitOrder } from "./rules.js";
+import { decide, currentRound, issueDocuments, attachSigned, submitOrder, TODAY, digestPhrase } from "./rules.js";
 
 const nip = (n) => "99".padEnd(14, "0") + String(n).padStart(4, "0");
 const staff = (n, position, unitId, roles = ["pegawai"], rank = "Penata, III/c") =>
   ({ id: `P${n}`, name: `Pegawai Contoh ${String(n).padStart(2, "0")}`, nip: nip(n), rank, position, unitId, roles });
 const official = (n, position, unitId) =>
   ({ id: `J${n}`, name: `Pejabat Contoh ${String(n).padStart(2, "0")}`, nip: nip(100 + n), rank: "Pembina, IV/a", position, unitId, roles: ["pejabat", "pegawai"] });
+
+/** Front-desk staff: a regular employee who also keeps the guest book of the listed points. */
+const guestStaff = (id, n, name, unitId, points) => ({ ...staff(n, "Petugas Tamu Contoh", unitId, ["petugas_tamu", "pegawai"]), id, name, points });
 
 export function createState() {
   const state = {
@@ -37,7 +40,8 @@ export function createState() {
       official(11, "Kepala Seksi Pelayanan Contoh", "RSA"), official(12, "Kepala Subbagian Tata Usaha RSUD Contoh", "RS"), official(13, "Direktur RSUD Contoh", "RS"),
       official(14, "Kepala Subbagian Tata Usaha Farmasi Contoh", "IF"), official(15, "Kepala UPTD Instalasi Farmasi Contoh", "IF"),
       official(16, "Kepala Subbagian Tata Usaha Laboratorium Contoh", "LK"), official(17, "Kepala UPTD Laboratorium Contoh", "LK"),
-      official(18, "Kepala Bidang Contoh C", "DIN"), official(19, "Pengelola Keuangan Contoh", "PK")
+      official(18, "Kepala Bidang Contoh C", "DIN"), official(19, "Pengelola Keuangan Contoh", "PK"),
+      guestStaff("T1", 13, "Petugas Tamu Contoh 01", "SEK", ["TT1", "TT2"]), guestStaff("T2", 14, "Petugas Tamu Contoh 02", "PK", ["TT3"])
     ],
     holders: [
       ["BA", "unit_head", "J1"], ["BB", "unit_head", "J5"], ["DIN", "secretary", "J2"], ["DIN", "finance_verifier", "J3"], ["DIN", "final_approver", "J4"],
@@ -96,9 +100,12 @@ export function createState() {
       ["Pemantau Program Contoh", "nasional", "", "2027-12-31"], ["Pemantau Provinsi Contoh", "provinsi", "99", "2027-12-31"], ["Perencana Kabupaten Contoh", "kabupaten", "99.01", "2027-12-31"], ["Camat Contoh", "kecamatan", "99.01.01", "2028-12-31"],
       ["Kepala Desa Contoh 1", "desa", "99.01.01.2001", "2028-12-31"], ["Ketua RW 001", "rw", "99.01.01.2001.RW001", "2028-12-31"], ["Ketua RT 002", "rt", "99.01.01.2001.RW001.RT002", "2028-12-31"], ["Ketua RT 005", "rt", "99.01.01.2001.RW002.RT005", "2027-01-15"]
     ].map(([position, level, path, to], i) => ({ id: `M${i + 1}`, name: `Mitra Contoh ${String(i + 1).padStart(2, "0")}`, position, level, path, decree: `CONTOH-SURAT-${String(i + 1).padStart(2, "0")}`, from: "2027-01-01", to, revoked: false })),
-    orders: []
+    orders: [],
+    // Guest book. `desk` is its own clock (09.00); `visitSeq` holds each point's daily sequence.
+    desk: { minutes: 60 }, tokenCounter: 0, guestTries: {}, visitSeq: {}, points: [], visits: []
   };
 
+  seedGuestBook(state);
   for (const id of ["J4", "J8", "J13", "J15"]) state.people.find((p) => p.id === id).certificate = "ISSUE";
   state.people.find((p) => p.id === "J17").certificate = "EXPIRED";
 
@@ -151,4 +158,32 @@ export function createState() {
   run(add("ST-2HNVE", "P12", null, { unitId: "IF", title: "Penghitungan stok obat di puskesmas", basisText: "Jadwal pemeriksaan stok, contoh 07", taskText: "Mencocokkan stok fisik dan catatan.", startsOn: "2027-02-09", endsOn: "2027-02-09", members: members("P12"), destinations: [{ place: "Puskesmas Contoh 1", arriveOn: "2027-02-09", leaveOn: "2027-02-09" }] }), ["J14", "J15"]);
 
   return state;
+}
+
+/** Three points on three levels. The tokens are invented. Only a digest of a point's password is kept, as in the product. */
+const DESK_PHRASE_FOR_TESTS = "contoh123"; // synthetic test value for the DIN lobby; documented in design/prototype/README.md
+function seedGuestBook(state) {
+  const point = (fields) => state.points.push({ qrVersion: 1, active: true, qrOn: true, passwordOn: false, passwordDigest: null, passwordSetAt: null, signatureRequired: false, askIdType: false, askHeadcount: false, notifyHost: true, hoursFrom: "", hoursTo: "", ...fields });
+  point({ id: "TT1", token: "k7m3q9", name: "Lobi Dinas Kesehatan Contoh", unitId: "DIN", location: "Lobi lantai 1, Jalan Contoh Nomor 1", passwordOn: true, passwordDigest: digestPhrase(DESK_PHRASE_FOR_TESTS), passwordSetAt: "2027-01-25", signatureRequired: true, askIdType: true, askHeadcount: true, hoursFrom: "07:30", hoursTo: "16:00" });
+  point({ id: "TT2", token: "b4x8t2", name: "Ruang Bidang Contoh A", unitId: "BA", location: "Ruang tamu Bidang Contoh A, lantai 2" });
+  point({ id: "TT3", token: "p6z1w5", name: "Pendaftaran tamu Puskesmas Contoh 1", unitId: "PK", location: "Meja depan Puskesmas Contoh 1", qrOn: false, signatureRequired: true, notifyHost: false });
+  // A 1x1 PNG stands in for the canvas data URL of a real signature; the page draws the strokes.
+  const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const scribble = [[[40, 150], [110, 40], [180, 160], [260, 50], [340, 150], [430, 60]]];
+  const visit = (pointId, no, fields) => {
+    const key = `${pointId}/${fields.date ?? TODAY}`;
+    state.visitSeq[key] = Math.max(state.visitSeq[key] ?? 0, no);
+    state.visits.push({
+      id: `V${state.visits.length + 1}`, pointId, no, date: TODAY, position: "", hostId: null, hostText: "", leftAt: null, headcount: null, idType: null, strokes: [], signature: null, delegated: false, consent: true, channel: "staff", status: "onsite", reason: null, ...fields,
+      history: fields.history ?? [{ at: fields.arrivedAt, who: fields.channel === "qr" ? "Tamu (QR)" : "Petugas Tamu Contoh 01", summary: fields.channel === "qr" ? "Diisi sendiri lewat QR" : "Dicatat petugas" }]
+    });
+  };
+  visit("TT1", 1, { arrivedAt: "08.10", name: "Tamu Contoh 01", org: "Instansi Contoh A", position: "Staf", phone: "089900000001", kind: "Koordinasi atau rapat", purpose: "Koordinasi jadwal supervisi", unitId: "DIN", hostId: "J4", leftAt: "08.50", status: "done", headcount: 1, idType: "KTP", strokes: scribble, signature: PIXEL });
+  visit("TT1", 2, { arrivedAt: "08.20", name: "Tamu Contoh 02", org: "Instansi Contoh B", position: "Pengurus", phone: "089900000002", kind: "Antar surat atau barang", purpose: "Mengantar surat undangan", unitId: "DIN", hostText: "Bagian umum", status: "unrecorded", headcount: 1, idType: "Tidak ada", strokes: scribble, signature: PIXEL, history: [{ at: "08.20", who: "Petugas Tamu Contoh 01", summary: "Dicatat petugas" }, { at: "17.00", who: "Sistem (simulasi)", summary: "Pulang tidak tercatat" }] });
+  visit("TT1", 3, { arrivedAt: "08.35", name: "Tamu Contoh 03", org: "Instansi Contoh A", position: "Kepala seksi", phone: "089900000003", kind: "Konsultasi", purpose: "Konsultasi penyusunan laporan", unitId: "DIN", hostId: "J2", channel: "qr", headcount: 2, idType: "KTP", strokes: scribble, signature: PIXEL });
+  visit("TT1", 4, { arrivedAt: "08.40", name: "Tamu Contoh 04", org: "Instansi Contoh C", phone: "089900000004", kind: "Layanan administrasi", purpose: "Mengurus surat keterangan", unitId: "DIN", hostText: "Belum tahu", status: "cancelled", reason: "Salah catat, tamu yang sama sudah tercatat nomor 3.", headcount: 1, idType: "Tidak ada", delegated: true, history: [{ at: "08.40", who: "Petugas Tamu Contoh 01", summary: "Dicatat petugas" }, { at: "08.45", who: "Petugas Tamu Contoh 01", summary: "Dibatalkan", reason: "Salah catat, tamu yang sama sudah tercatat nomor 3." }] });
+  visit("TT2", 1, { arrivedAt: "08.15", name: "Tamu Contoh 05", org: "Instansi Contoh C", position: "Analis", phone: "089900000005", kind: "Kunjungan kerja atau monitoring", purpose: "Monitoring program imunisasi", unitId: "BA", hostId: "P1", channel: "qr" });
+  visit("TT2", 2, { date: "2027-01-29", arrivedAt: "10.30", name: "Tamu Contoh 06", org: "Instansi Contoh D", phone: "089900000006", kind: "Koordinasi atau rapat", purpose: "Rapat koordinasi bidang", unitId: "BA", hostId: "J1", leftAt: "11.45", status: "done" });
+  visit("TT3", 1, { arrivedAt: "08.05", name: "Tamu Contoh 07", org: "Instansi Contoh E", position: "Pengawas", phone: "089900000007", kind: "Kunjungan kerja atau monitoring", purpose: "Pemeriksaan mutu layanan", unitId: "PK", hostId: "J8", strokes: scribble, signature: PIXEL });
+  visit("TT3", 2, { date: "2027-01-29", arrivedAt: "09.25", name: "Tamu Contoh 08", org: "Instansi Contoh F", phone: "089900000008", kind: "Lainnya", purpose: "Mengambil formulir", unitId: "PK", hostText: "Petugas pendaftaran", leftAt: "09.40", status: "done", delegated: true });
 }

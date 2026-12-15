@@ -1,8 +1,8 @@
-# Kontrak API Satu Sehat Kobar, slice S1, E1, dan E2 (langkah 8). Sumber; disunting tangan.
+# Kontrak API Satu Sehat Kobar, slice S1, E1, E2, dan T1 (langkah 8). Sumber; disunting tangan.
 # Periksa: bun tools/ssk/spec.ts --check   Mock: bun run ssk:mock
 openapi: 3.1.0
 info:
-  title: "Satu Sehat Kobar API (slice S1, E1, dan E2)"
+  title: "Satu Sehat Kobar API (slice S1, E1, E2, dan T1)"
   version: 0.1.0-draft.1
   description: "DRAF langkah 8, sebelum Gerbang 9. Belum ada handler yang mengimplementasikannya.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
 servers:
@@ -17,6 +17,7 @@ tags:
   - name: Wilayah
   - name: Mitra
   - name: Naskah elektronik
+  - name: Buku tamu
 security:
   - sessionCookie: []
 paths:
@@ -10269,6 +10270,2456 @@ paths:
                       correlationId: corr-contoh-0001
       x-public: true
       security: []
+  /api/v1/ssk/guestbook-points:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestbookPointList
+      summary: Daftar titik buku tamu dalam cakupan
+      x-permission: ssk.guestbook_points.read
+      x-requirements:
+        - REQ-064
+      parameters:
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Hanya titik milik unit ini dan unit di bawahnya.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Titik buku tamu
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/GuestbookPoint"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000002001
+                      unitId: 00000000-0000-4000-8000-000000000101
+                      unitName: Dinas Kesehatan Contoh
+                      name: Lobi Dinas Kesehatan Contoh
+                      locationText: Lobi lantai 1
+                      status: active
+                      selfServiceEnabled: true
+                      selfServiceOpensAt: 07:30
+                      selfServiceClosesAt: "16:00"
+                      passwordEnabled: true
+                      passwordSetAt: "2027-01-04T01:00:00Z"
+                      qrVersion: 2
+                      signatureRequired: true
+                      askIdentityType: false
+                      askGroupSize: true
+                      notifyHost: true
+                      rowVersion: 3
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestbookPointCreate
+      summary: Menambah titik buku tamu pada unit mana pun
+      description: Kata sandi disimpan sebagai hash dan tidak pernah dikembalikan. Unit boleh berjenis apa pun di spec/organization.yaml.
+      x-permission: ssk.guestbook_points.configure
+      x-step-up: true
+      x-requirements:
+        - REQ-064
+        - REQ-068
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestbookPointWrite"
+            example:
+              unitId: 00000000-0000-4000-8000-000000000101
+              name: Lobi Dinas Kesehatan Contoh
+              locationText: Lobi lantai 1
+              selfServiceEnabled: true
+              selfServiceOpensAt: 07:30
+              selfServiceClosesAt: "16:00"
+              passwordEnabled: true
+              newPassword: contoh-sandi-uji-01
+              signatureRequired: true
+              askIdentityType: false
+              askGroupSize: true
+              notifyHost: true
+      responses:
+        "201":
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestbookPoint"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002001
+                  unitId: 00000000-0000-4000-8000-000000000101
+                  unitName: Dinas Kesehatan Contoh
+                  name: Lobi Dinas Kesehatan Contoh
+                  locationText: Lobi lantai 1
+                  status: active
+                  selfServiceEnabled: true
+                  selfServiceOpensAt: 07:30
+                  selfServiceClosesAt: "16:00"
+                  passwordEnabled: true
+                  passwordSetAt: "2027-01-04T01:00:00Z"
+                  qrVersion: 1
+                  signatureRequired: true
+                  askIdentityType: false
+                  askGroupSize: true
+                  notifyHost: true
+                  rowVersion: 1
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: newPassword
+                            message: Kata sandi wajib diisi bila kata sandi diaktifkan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STEP_UP_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: STEP_UP_REQUIRED
+                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guestbook-points/{pointId}:
+    patch:
+      tags:
+        - Buku tamu
+      operationId: sskGuestbookPointUpdate
+      summary: Mengubah pengaturan titik, termasuk QR dan kata sandi aktif atau tidak
+      description: Mematikan kata sandi menghapus hash-nya. Mengaktifkannya lagi mewajibkan kata sandi baru. Setiap perubahan mengakhiri sesi tamu yang sedang terbuka di titik itu.
+      x-permission: ssk.guestbook_points.configure
+      x-step-up: true
+      x-requirements:
+        - REQ-064
+        - REQ-067
+        - REQ-068
+      parameters:
+        - name: pointId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID titik buku tamu.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestbookPointUpdate"
+            example:
+              rowVersion: 3
+              passwordEnabled: false
+      responses:
+        "200":
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestbookPoint"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002001
+                  unitId: 00000000-0000-4000-8000-000000000101
+                  unitName: Dinas Kesehatan Contoh
+                  name: Lobi Dinas Kesehatan Contoh
+                  locationText: Lobi lantai 1
+                  status: active
+                  selfServiceEnabled: true
+                  selfServiceOpensAt: 07:30
+                  selfServiceClosesAt: "16:00"
+                  passwordEnabled: false
+                  passwordSetAt: null
+                  qrVersion: 2
+                  signatureRequired: true
+                  askIdentityType: false
+                  askGroupSize: true
+                  notifyHost: true
+                  rowVersion: 4
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: newPassword
+                            message: Kata sandi paling sedikit 8 karakter.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STEP_UP_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: STEP_UP_REQUIRED
+                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT, STALE_VERSION
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah diubah orang lain. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guestbook-points/{pointId}/qr:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestbookPointQrGet
+      summary: Alamat dan versi kode QR untuk dicetak
+      x-permission: ssk.guestbook_points.read
+      x-requirements:
+        - REQ-067
+      parameters:
+        - name: pointId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID titik buku tamu.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Kode QR
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestbookQr"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  qrVersion: 2
+                  url: https://ssk.contoh.test/tamu/Q7cT1xZ0bW9kLm3PaR5sUv
+                  selfServiceEnabled: true
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guestbook-points/{pointId}/qr-rotations:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestbookPointRotateQr
+      summary: Mengganti kode QR; kode lama langsung tidak berlaku
+      x-permission: ssk.guestbook_points.configure
+      x-step-up: true
+      x-requirements:
+        - REQ-067
+      parameters:
+        - name: pointId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID titik buku tamu.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequired"
+            example:
+              rowVersion: 3
+              reason: Poster QR lama difoto dan disebar di luar kantor.
+      responses:
+        "201":
+          description: QR baru
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestbookQr"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  qrVersion: 3
+                  url: https://ssk.contoh.test/tamu/Z1yX2wV3uT4sR5qP6oN7mL
+                  selfServiceEnabled: true
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: Tulis alasan paling sedikit 10 karakter.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STEP_UP_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: STEP_UP_REQUIRED
+                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT, STALE_VERSION
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah diubah orang lain. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-visits:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitList
+      summary: Daftar kunjungan dalam cakupan
+      description: Nomor HP selalu disamarkan di sini. Pegawai yang dituju hanya melihat kunjungan yang menyebut dirinya.
+      x-permission: ssk.guest_visits.read
+      x-requirements:
+        - REQ-065
+        - REQ-070
+        - REQ-072
+      parameters:
+        - name: pointId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Satu titik.
+        - name: visitDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal kunjungan; bawaan hari ini menurut zona waktu tenant.
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/GuestVisitStatus"
+          description: Keadaan kunjungan.
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Nama tamu atau instansi.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Kunjungan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/GuestVisit"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000002101
+                      pointId: 00000000-0000-4000-8000-000000002001
+                      dailyNumber: 7
+                      visitDate: "2027-02-03"
+                      arrivedAt: "2027-02-03T01:12:00Z"
+                      departedAt: null
+                      guestName: Tamu Contoh 01
+                      originInstitution: Instansi Contoh A
+                      positionTitle: Staf
+                      phoneMasked: 0899****0001
+                      purposeCategory: coordination
+                      purposeText: Koordinasi jadwal kegiatan contoh.
+                      visitedUnitId: 00000000-0000-4000-8000-000000000102
+                      visitedUnitName: Bidang Contoh A
+                      hostTenantUserId: 00000000-0000-4000-8000-000000000301
+                      hostText: Pejabat Contoh 01
+                      groupSize: 2
+                      identityType: null
+                      hasSignature: true
+                      channel: qr
+                      status: on_site
+                      privacyNoticeVersion: 1
+                      rowVersion: 1
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitCreate
+      summary: Petugas mencatat kedatangan tamu
+      x-permission: ssk.guest_visits.create
+      x-requirements:
+        - REQ-065
+        - REQ-069
+        - REQ-072
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestVisitWrite"
+            example:
+              pointId: 00000000-0000-4000-8000-000000002001
+              visitedUnitId: 00000000-0000-4000-8000-000000000102
+              guestName: Tamu Contoh 01
+              originInstitution: Instansi Contoh A
+              positionTitle: Staf
+              phone: "+6289900000001"
+              purposeCategory: coordination
+              purposeText: Koordinasi jadwal kegiatan contoh.
+              hostTenantUserId: 00000000-0000-4000-8000-000000000301
+              hostText: null
+              groupSize: 2
+              signature:
+                mediaType: image/png
+                dataBase64: iVBORw0KGgo=
+              signedByStaff: false
+              privacyAcknowledged: true
+      responses:
+        "201":
+          description: Tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestVisit"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002101
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  dailyNumber: 7
+                  visitDate: "2027-02-03"
+                  arrivedAt: "2027-02-03T01:12:00Z"
+                  departedAt: null
+                  guestName: Tamu Contoh 01
+                  originInstitution: Instansi Contoh A
+                  positionTitle: Staf
+                  phoneMasked: 0899****0001
+                  purposeCategory: coordination
+                  purposeText: Koordinasi jadwal kegiatan contoh.
+                  visitedUnitId: 00000000-0000-4000-8000-000000000102
+                  visitedUnitName: Bidang Contoh A
+                  hostTenantUserId: 00000000-0000-4000-8000-000000000301
+                  hostText: Pejabat Contoh 01
+                  groupSize: 2
+                  identityType: null
+                  hasSignature: true
+                  channel: staff
+                  status: on_site
+                  privacyNoticeVersion: 1
+                  rowVersion: 1
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: phone
+                            message: "Nomor HP atau WA tidak dikenali. Contoh: 0812xxxxxxxx."
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-visits/{visitId}:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitGet
+      summary: Rincian satu kunjungan beserta riwayat koreksinya
+      x-permission: ssk.guest_visits.read
+      x-requirements:
+        - REQ-065
+        - REQ-072
+        - REQ-073
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Kunjungan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestVisit"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002101
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  dailyNumber: 7
+                  visitDate: "2027-02-03"
+                  arrivedAt: "2027-02-03T01:12:00Z"
+                  departedAt: null
+                  guestName: Tamu Contoh 01
+                  originInstitution: Instansi Contoh A
+                  positionTitle: Staf
+                  phoneMasked: 0899****0001
+                  purposeCategory: coordination
+                  purposeText: Koordinasi jadwal kegiatan contoh.
+                  visitedUnitId: 00000000-0000-4000-8000-000000000102
+                  visitedUnitName: Bidang Contoh A
+                  hostTenantUserId: 00000000-0000-4000-8000-000000000301
+                  hostText: Pejabat Contoh 01
+                  groupSize: 2
+                  identityType: null
+                  hasSignature: true
+                  channel: qr
+                  status: on_site
+                  privacyNoticeVersion: 1
+                  rowVersion: 1
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+    patch:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitCorrect
+      summary: Mengoreksi isian dengan alasan
+      description: Tanda tangan, saluran, dan waktu datang tidak dapat dikoreksi. Nilai lama disimpan di riwayat koreksi.
+      x-permission: ssk.guest_visits.update
+      x-requirements:
+        - REQ-073
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestVisitCorrection"
+            example:
+              rowVersion: 1
+              reason: Nama instansi salah ketik oleh tamu.
+              originInstitution: Instansi Contoh B
+      responses:
+        "200":
+          description: Terkoreksi
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestVisit"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002101
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  dailyNumber: 7
+                  visitDate: "2027-02-03"
+                  arrivedAt: "2027-02-03T01:12:00Z"
+                  departedAt: null
+                  guestName: Tamu Contoh 01
+                  originInstitution: Instansi Contoh B
+                  positionTitle: Staf
+                  phoneMasked: 0899****0001
+                  purposeCategory: coordination
+                  purposeText: Koordinasi jadwal kegiatan contoh.
+                  visitedUnitId: 00000000-0000-4000-8000-000000000102
+                  visitedUnitName: Bidang Contoh A
+                  hostTenantUserId: 00000000-0000-4000-8000-000000000301
+                  hostText: Pejabat Contoh 01
+                  groupSize: 2
+                  identityType: null
+                  hasSignature: true
+                  channel: qr
+                  status: on_site
+                  privacyNoticeVersion: 1
+                  rowVersion: 2
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: Tulis alasan koreksi paling sedikit 10 karakter.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT, STALE_VERSION
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah diubah orang lain. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-visits/{visitId}/check-out:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitCheckOut
+      summary: Petugas mencatat waktu pulang
+      x-permission: ssk.guest_visits.update
+      x-requirements:
+        - REQ-066
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionOnly"
+            example:
+              rowVersion: 1
+      responses:
+        "200":
+          description: Pulang tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestVisit"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002101
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  dailyNumber: 7
+                  visitDate: "2027-02-03"
+                  arrivedAt: "2027-02-03T01:12:00Z"
+                  departedAt: "2027-02-03T02:40:00Z"
+                  guestName: Tamu Contoh 01
+                  originInstitution: Instansi Contoh A
+                  positionTitle: Staf
+                  phoneMasked: 0899****0001
+                  purposeCategory: coordination
+                  purposeText: Koordinasi jadwal kegiatan contoh.
+                  visitedUnitId: 00000000-0000-4000-8000-000000000102
+                  visitedUnitName: Bidang Contoh A
+                  hostTenantUserId: 00000000-0000-4000-8000-000000000301
+                  hostText: Pejabat Contoh 01
+                  groupSize: 2
+                  identityType: null
+                  hasSignature: true
+                  channel: qr
+                  status: completed
+                  privacyNoticeVersion: 1
+                  rowVersion: 2
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT, STALE_VERSION, STATE_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah diubah orang lain. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Kunjungan ini sudah selesai atau dibatalkan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-visits/{visitId}/cancel:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitCancel
+      summary: Membatalkan isian yang salah atau palsu
+      description: Baris tidak dihapus; nomor urut harian tidak dipakai ulang.
+      x-permission: ssk.guest_visits.cancel
+      x-requirements:
+        - REQ-073
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequired"
+            example:
+              rowVersion: 1
+              reason: Isian ganda dari QR oleh tamu yang sama.
+      responses:
+        "200":
+          description: Dibatalkan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestVisit"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000002101
+                  pointId: 00000000-0000-4000-8000-000000002001
+                  dailyNumber: 7
+                  visitDate: "2027-02-03"
+                  arrivedAt: "2027-02-03T01:12:00Z"
+                  departedAt: null
+                  guestName: Tamu Contoh 01
+                  originInstitution: Instansi Contoh A
+                  positionTitle: Staf
+                  phoneMasked: 0899****0001
+                  purposeCategory: coordination
+                  purposeText: Koordinasi jadwal kegiatan contoh.
+                  visitedUnitId: 00000000-0000-4000-8000-000000000102
+                  visitedUnitName: Bidang Contoh A
+                  hostTenantUserId: 00000000-0000-4000-8000-000000000301
+                  hostText: Pejabat Contoh 01
+                  groupSize: 2
+                  identityType: null
+                  hasSignature: true
+                  channel: qr
+                  status: cancelled
+                  privacyNoticeVersion: 1
+                  rowVersion: 2
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: Tulis alasan paling sedikit 10 karakter.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT, STALE_VERSION
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah diubah orang lain. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-visits/{visitId}/contact:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitContactGet
+      summary: Nomor HP utuh dan tanda tangan satu kunjungan
+      description: Setiap pembukaan dicatat di jejak audit. Alamat tanda tangan berlaku singkat dan hanya untuk peminta.
+      x-permission: ssk.guest_contacts.read
+      x-requirements:
+        - REQ-069
+        - REQ-072
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Kontak
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestContact"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  visitId: 00000000-0000-4000-8000-000000002101
+                  phone: "+6289900000001"
+                  signatureUrl: https://ssk.contoh.test/berkas/tt/contoh-sekali-pakai
+                  signatureUrlExpiresAt: "2027-02-03T01:17:00Z"
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-reports:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestReportGet
+      summary: Rekap kunjungan per hari, unit, dan jenis keperluan
+      description: Hanya angka; tidak memuat nama, nomor HP, atau tanda tangan.
+      x-permission: ssk.guest_reports.read
+      x-requirements:
+        - REQ-071
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal awal.
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal akhir, inklusif; paling jauh 366 hari dari awal.
+        - name: pointId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Satu titik.
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Unit yang dikunjungi dan unit di bawahnya.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Rekap
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestReport"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  from: "2027-02-01"
+                  to: "2027-02-05"
+                  totals:
+                    visits: 42
+                    onSite: 0
+                    completed: 38
+                    departureUnrecorded: 2
+                    cancelled: 2
+                    viaQr: 17
+                  byDay:
+                    - date: "2027-02-01"
+                      visits: 9
+                  byUnit:
+                    - unitId: 00000000-0000-4000-8000-000000000102
+                      unitName: Bidang Contoh A
+                      visits: 15
+                  byPurpose:
+                    - purposeCategory: coordination
+                      visits: 12
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: to
+                            message: Rentang paling panjang 366 hari.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-exports:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestExportCreate
+      summary: Mencetak atau mengunduh buku tamu
+      description: "Kolom berurutan: No., Hari/Tanggal, Waktu Datang, Nama Tamu, Instansi/Asal, Jabatan, Nomor HP/WA, Keperluan/Kegiatan, Pejabat/Pegawai yang Dituju, Waktu Pulang, Tanda Tangan. Tanpa includeContact, nomor HP disamarkan dan kolom tanda tangan berisi Ada atau Tidak ada."
+      x-permission: ssk.guest_reports.export
+      x-step-up: true
+      x-requirements:
+        - REQ-071
+        - REQ-072
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestExportWrite"
+            example:
+              from: "2027-02-01"
+              to: "2027-02-05"
+              pointId: 00000000-0000-4000-8000-000000002001
+              format: pdf
+              includeContact: false
+      responses:
+        "201":
+          description: Berkas siap
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestExport"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  format: pdf
+                  rowCount: 42
+                  includesContact: false
+                  downloadUrl: https://ssk.contoh.test/berkas/ekspor/contoh-sekali-pakai
+                  expiresAt: "2027-02-05T08:10:00Z"
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: includeContact
+                            message: Nomor HP utuh dan tanda tangan hanya dapat diekspor oleh pemegang izin kontak tamu.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STEP_UP_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: STEP_UP_REQUIRED
+                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/guest/{qrToken}:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestFormGet
+      summary: Bentuk formulir tamu dari kode QR
+      description: Tanpa akun. Tidak memuat nama pegawai. Bila titik ditutup, open bernilai false dan closedReason menyebut sebabnya.
+      x-permission: ssk.guest_forms.read
+      x-requirements:
+        - REQ-067
+        - REQ-068
+      parameters:
+        - name: qrToken
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          description: Token pada kode QR titik. Token yang salah, kedaluwarsa, dan yang tidak ada dijawab sama.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Formulir
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestForm"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  pointName: Lobi Dinas Kesehatan Contoh
+                  unitName: Dinas Kesehatan Contoh
+                  locationText: Lobi lantai 1
+                  open: true
+                  closedReason: null
+                  passwordRequired: true
+                  signatureRequired: true
+                  askIdentityType: false
+                  askGroupSize: true
+                  visitableUnits:
+                    - id: 00000000-0000-4000-8000-000000000101
+                      name: Dinas Kesehatan Contoh
+                    - id: 00000000-0000-4000-8000-000000000102
+                      name: Bidang Contoh A
+                  privacyNotice:
+                    version: 1
+                    text: Nama, asal, jabatan, nomor HP, dan tanda tangan Anda dicatat oleh Dinas Kesehatan Contoh hanya untuk buku tamu kunjungan ini.
+                meta:
+                  correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+      security: []
+  /api/v1/ssk/guest/{qrToken}/sessions:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestSessionStart
+      summary: Membuka sesi tamu, dengan kata sandi titik bila diaktifkan
+      description: Percobaan kata sandi dibatasi per titik dan per alamat jaringan (OD-23). Kata sandi tidak diperlukan bila titik mematikannya.
+      x-permission: ssk.guest_sessions.create
+      x-requirements:
+        - REQ-067
+        - REQ-068
+      parameters:
+        - name: qrToken
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          description: Token pada kode QR titik. Token yang salah, kedaluwarsa, dan yang tidak ada dijawab sama.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestSessionWrite"
+            example:
+              password: contoh-sandi-uji-01
+      responses:
+        "201":
+          description: Sesi tamu dibuka; cookie ssk_guest dipasang
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestSession"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  expiresAt: "2027-02-03T01:27:00Z"
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: PASSWORD_INCORRECT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                PASSWORD_INCORRECT:
+                  value:
+                    success: false
+                    error:
+                      code: PASSWORD_INCORRECT
+                      message: Kata sandi salah. Tanyakan kepada petugas.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: SELF_SERVICE_CLOSED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                SELF_SERVICE_CLOSED:
+                  value:
+                    success: false
+                    error:
+                      code: SELF_SERVICE_CLOSED
+                      message: Pengisian mandiri sedang ditutup. Silakan menemui petugas.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+      security: []
+  /api/v1/ssk/guest/{qrToken}/visits:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestSelfVisitCreate
+      summary: Tamu mengisi buku tamu sendiri
+      description: Jawaban hanya berisi tanda terima milik tamu itu, tidak pernah isian tamu lain.
+      x-permission: ssk.guest_self_visits.create
+      x-requirements:
+        - REQ-067
+        - REQ-069
+        - REQ-072
+      parameters:
+        - name: qrToken
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          description: Token pada kode QR titik. Token yang salah, kedaluwarsa, dan yang tidak ada dijawab sama.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestSelfVisitWrite"
+            example:
+              visitedUnitId: 00000000-0000-4000-8000-000000000102
+              guestName: Tamu Contoh 01
+              originInstitution: Instansi Contoh A
+              positionTitle: Staf
+              phone: "+6289900000001"
+              purposeCategory: coordination
+              purposeText: Koordinasi jadwal kegiatan contoh.
+              groupSize: 2
+              signature:
+                mediaType: image/png
+                dataBase64: iVBORw0KGgo=
+              privacyAcknowledged: true
+              hostText: Kepala Bidang Contoh A
+              identityType: null
+      responses:
+        "201":
+          description: Tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestReceipt"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  visitId: 00000000-0000-4000-8000-000000002102
+                  dailyNumber: 8
+                  guestName: Tamu Contoh 02
+                  arrivedAt: "2027-02-03T01:20:00Z"
+                  departedAt: null
+                  status: on_site
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: signature
+                            message: Tanda tangan wajib di titik ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: GUEST_SESSION_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                GUEST_SESSION_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: GUEST_SESSION_REQUIRED
+                      message: Sesi tamu berakhir. Pindai ulang kode QR.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: SELF_SERVICE_CLOSED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                SELF_SERVICE_CLOSED:
+                  value:
+                    success: false
+                    error:
+                      code: SELF_SERVICE_CLOSED
+                      message: Pengisian mandiri sedang ditutup. Silakan menemui petugas.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+      security:
+        - guestSession: []
+  /api/v1/ssk/guest/{qrToken}/visits/{visitId}/check-out:
+    post:
+      tags:
+        - Buku tamu
+      operationId: sskGuestSelfCheckOut
+      summary: Tamu menandai dirinya pulang dari perangkat yang sama
+      description: Hanya kunjungan yang dibuat oleh sesi tamu yang sama, pada hari yang sama.
+      x-permission: ssk.guest_self_visits.update
+      x-requirements:
+        - REQ-066
+      parameters:
+        - name: qrToken
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          description: Token pada kode QR titik. Token yang salah, kedaluwarsa, dan yang tidak ada dijawab sama.
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan dari tanda terima.
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: []
+              properties: {}
+            example: {}
+      responses:
+        "200":
+          description: Pulang tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestReceipt"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  visitId: 00000000-0000-4000-8000-000000002102
+                  dailyNumber: 8
+                  guestName: Tamu Contoh 02
+                  arrivedAt: "2027-02-03T01:20:00Z"
+                  departedAt: "2027-02-03T02:05:00Z"
+                  status: completed
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: GUEST_SESSION_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                GUEST_SESSION_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: GUEST_SESSION_REQUIRED
+                      message: Sesi tamu berakhir. Silakan lapor pulang kepada petugas.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: STATE_CONFLICT, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Kunjungan ini sudah selesai atau dibatalkan.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+      security:
+        - guestSession: []
 components:
   securitySchemes:
     sessionCookie:
@@ -10276,6 +12727,11 @@ components:
       in: cookie
       name: awcms_session
       description: Sesi petugas yang diterbitkan identity_access.
+    guestSession:
+      type: apiKey
+      in: cookie
+      name: ssk_guest
+      description: Sesi tamu singkat dari kode QR satu titik buku tamu; bukan akun dan tidak membawa peran lain.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -12458,3 +14914,821 @@ components:
             $ref: "#/components/schemas/TemplateBlock"
           minItems: 1
           maxItems: 60
+    GuestbookPoint:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - unitId
+        - unitName
+        - name
+        - locationText
+        - status
+        - selfServiceEnabled
+        - selfServiceOpensAt
+        - selfServiceClosesAt
+        - passwordEnabled
+        - passwordSetAt
+        - qrVersion
+        - signatureRequired
+        - askIdentityType
+        - askGroupSize
+        - notifyHost
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        unitName:
+          type: string
+        name:
+          type: string
+        locationText:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        selfServiceEnabled:
+          type: boolean
+          description: Pengisian mandiri lewat QR aktif atau tidak.
+        selfServiceOpensAt:
+          type:
+            - string
+            - "null"
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        selfServiceClosesAt:
+          type:
+            - string
+            - "null"
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        passwordEnabled:
+          type: boolean
+          description: Tamu wajib memasukkan kata sandi titik sebelum formulir tampil.
+        passwordSetAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        qrVersion:
+          type: integer
+          minimum: 1
+        signatureRequired:
+          type: boolean
+        askIdentityType:
+          type: boolean
+        askGroupSize:
+          type: boolean
+        notifyHost:
+          type: boolean
+        rowVersion:
+          type: integer
+      description: Kata sandi dan token QR tidak pernah dikembalikan.
+    GuestbookPointWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - unitId
+        - name
+        - selfServiceEnabled
+        - passwordEnabled
+        - signatureRequired
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 3
+          maxLength: 80
+        locationText:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        selfServiceEnabled:
+          type: boolean
+        selfServiceOpensAt:
+          type:
+            - string
+            - "null"
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        selfServiceClosesAt:
+          type:
+            - string
+            - "null"
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        passwordEnabled:
+          type: boolean
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 64
+          description: Hanya ditulis; disimpan sebagai hash.
+        signatureRequired:
+          type: boolean
+        askIdentityType:
+          type: boolean
+        askGroupSize:
+          type: boolean
+        notifyHost:
+          type: boolean
+      if:
+        properties:
+          passwordEnabled:
+            const: true
+      then:
+        required:
+          - newPassword
+    GuestbookPointUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+      properties:
+        rowVersion:
+          type: integer
+        name:
+          type: string
+          minLength: 3
+          maxLength: 80
+        locationText:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        selfServiceEnabled:
+          type: boolean
+        selfServiceOpensAt:
+          type:
+            - string
+            - "null"
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        selfServiceClosesAt:
+          type:
+            - string
+            - "null"
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        passwordEnabled:
+          type: boolean
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 64
+          description: Hanya ditulis; disimpan sebagai hash.
+        signatureRequired:
+          type: boolean
+        askIdentityType:
+          type: boolean
+        askGroupSize:
+          type: boolean
+        notifyHost:
+          type: boolean
+      description: Hanya isian yang dikirim yang berubah. passwordEnabled true tanpa kata sandi tersimpan mewajibkan newPassword (PASSWORD_REQUIRED).
+    GuestbookQr:
+      type: object
+      additionalProperties: false
+      required:
+        - pointId
+        - qrVersion
+        - url
+        - selfServiceEnabled
+      properties:
+        pointId:
+          type: string
+          format: uuid
+        qrVersion:
+          type: integer
+          minimum: 1
+        url:
+          type: string
+          pattern: ^https://
+        selfServiceEnabled:
+          type: boolean
+    GuestVisitStatus:
+      type: string
+      enum:
+        - on_site
+        - completed
+        - departure_unrecorded
+        - cancelled
+    GuestPurposeCategory:
+      type: string
+      enum:
+        - coordination
+        - administrative_service
+        - delivery
+        - monitoring_visit
+        - consultation
+        - other
+    IdentityType:
+      type:
+        - string
+        - "null"
+      enum:
+        - ktp
+        - employee_card
+        - other
+        - none
+        - null
+      description: Hanya jenisnya. Nomor identitas tidak pernah diminta atau disimpan.
+    GuestVisit:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - pointId
+        - dailyNumber
+        - visitDate
+        - arrivedAt
+        - departedAt
+        - guestName
+        - originInstitution
+        - positionTitle
+        - phoneMasked
+        - purposeCategory
+        - purposeText
+        - visitedUnitId
+        - visitedUnitName
+        - hostTenantUserId
+        - hostText
+        - groupSize
+        - identityType
+        - hasSignature
+        - channel
+        - status
+        - privacyNoticeVersion
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        pointId:
+          type: string
+          format: uuid
+        dailyNumber:
+          type: integer
+          minimum: 1
+          description: No. pada buku tamu; berurutan per titik per hari.
+        visitDate:
+          type: string
+          format: date
+        arrivedAt:
+          type: string
+          format: date-time
+        departedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        guestName:
+          type: string
+        originInstitution:
+          type: string
+        positionTitle:
+          type:
+            - string
+            - "null"
+        phoneMasked:
+          type: string
+          description: Empat angka depan dan empat angka belakang.
+        purposeCategory:
+          $ref: "#/components/schemas/GuestPurposeCategory"
+        purposeText:
+          type: string
+        visitedUnitId:
+          type: string
+          format: uuid
+        visitedUnitName:
+          type: string
+        hostTenantUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        hostText:
+          type:
+            - string
+            - "null"
+        groupSize:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+        identityType:
+          $ref: "#/components/schemas/IdentityType"
+        hasSignature:
+          type: boolean
+        channel:
+          type: string
+          enum:
+            - staff
+            - qr
+        status:
+          $ref: "#/components/schemas/GuestVisitStatus"
+        privacyNoticeVersion:
+          type: integer
+          minimum: 1
+        rowVersion:
+          type: integer
+    GuestVisitWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - pointId
+        - visitedUnitId
+        - guestName
+        - originInstitution
+        - phone
+        - purposeCategory
+        - purposeText
+        - privacyAcknowledged
+      properties:
+        pointId:
+          type: string
+          format: uuid
+        visitedUnitId:
+          type: string
+          format: uuid
+        guestName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        originInstitution:
+          type: string
+          minLength: 2
+          maxLength: 160
+        positionTitle:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          pattern: ^(\+62|62|0)8[1-9][0-9]{6,11}$
+        purposeCategory:
+          $ref: "#/components/schemas/GuestPurposeCategory"
+        purposeText:
+          type: string
+          minLength: 3
+          maxLength: 500
+        hostText:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        groupSize:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+        identityType:
+          $ref: "#/components/schemas/IdentityType"
+        signature:
+          type:
+            - object
+            - "null"
+          additionalProperties: false
+          required:
+            - mediaType
+            - dataBase64
+          properties:
+            mediaType:
+              const: image/png
+            dataBase64:
+              type: string
+              minLength: 8
+              maxLength: 200000
+        privacyAcknowledged:
+          const: true
+        hostTenantUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        signedByStaff:
+          type: boolean
+          description: Tamu tidak dapat menandatangani di layar; petugas mencatat alasannya di catatan.
+      description: Salah satu dari hostTenantUserId atau hostText wajib terisi.
+    GuestSelfVisitWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - visitedUnitId
+        - guestName
+        - originInstitution
+        - phone
+        - purposeCategory
+        - purposeText
+        - hostText
+        - privacyAcknowledged
+      properties:
+        visitedUnitId:
+          type: string
+          format: uuid
+        guestName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        originInstitution:
+          type: string
+          minLength: 2
+          maxLength: 160
+        positionTitle:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          pattern: ^(\+62|62|0)8[1-9][0-9]{6,11}$
+        purposeCategory:
+          $ref: "#/components/schemas/GuestPurposeCategory"
+        purposeText:
+          type: string
+          minLength: 3
+          maxLength: 500
+        hostText:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        groupSize:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+        identityType:
+          $ref: "#/components/schemas/IdentityType"
+        signature:
+          type:
+            - object
+            - "null"
+          additionalProperties: false
+          required:
+            - mediaType
+            - dataBase64
+          properties:
+            mediaType:
+              const: image/png
+            dataBase64:
+              type: string
+              minLength: 8
+              maxLength: 200000
+        privacyAcknowledged:
+          const: true
+      description: Tamu menulis nama atau jabatan yang dituju sebagai teks; daftar pegawai tidak dibuka untuk tamu. Petugas dapat menautkannya ke pegawai sesudahnya.
+    GuestVisitCorrection:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+        - reason
+      properties:
+        rowVersion:
+          type: integer
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        visitedUnitId:
+          type: string
+          format: uuid
+        hostTenantUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        guestName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        originInstitution:
+          type: string
+          minLength: 2
+          maxLength: 160
+        positionTitle:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          pattern: ^(\+62|62|0)8[1-9][0-9]{6,11}$
+        purposeCategory:
+          $ref: "#/components/schemas/GuestPurposeCategory"
+        purposeText:
+          type: string
+          minLength: 3
+          maxLength: 500
+        hostText:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        groupSize:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+        identityType:
+          $ref: "#/components/schemas/IdentityType"
+    GuestContact:
+      type: object
+      additionalProperties: false
+      required:
+        - visitId
+        - phone
+        - signatureUrl
+        - signatureUrlExpiresAt
+      properties:
+        visitId:
+          type: string
+          format: uuid
+        phone:
+          type: string
+        signatureUrl:
+          type:
+            - string
+            - "null"
+        signatureUrlExpiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    GuestReport:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - totals
+        - byDay
+        - byUnit
+        - byPurpose
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        totals:
+          type: object
+          additionalProperties: false
+          required:
+            - visits
+            - onSite
+            - completed
+            - departureUnrecorded
+            - cancelled
+            - viaQr
+          properties:
+            visits:
+              type: integer
+              minimum: 0
+            onSite:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            departureUnrecorded:
+              type: integer
+              minimum: 0
+            cancelled:
+              type: integer
+              minimum: 0
+            viaQr:
+              type: integer
+              minimum: 0
+        byDay:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - date
+              - visits
+            properties:
+              date:
+                type: string
+                format: date
+              visits:
+                type: integer
+                minimum: 0
+        byUnit:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - unitId
+              - unitName
+              - visits
+            properties:
+              unitId:
+                type: string
+                format: uuid
+              unitName:
+                type: string
+              visits:
+                type: integer
+                minimum: 0
+        byPurpose:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - purposeCategory
+              - visits
+            properties:
+              purposeCategory:
+                $ref: "#/components/schemas/GuestPurposeCategory"
+              visits:
+                type: integer
+                minimum: 0
+    GuestExportWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - format
+        - includeContact
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        pointId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        format:
+          type: string
+          enum:
+            - pdf
+            - csv
+        includeContact:
+          type: boolean
+    GuestExport:
+      type: object
+      additionalProperties: false
+      required:
+        - format
+        - rowCount
+        - includesContact
+        - downloadUrl
+        - expiresAt
+      properties:
+        format:
+          type: string
+          enum:
+            - pdf
+            - csv
+        rowCount:
+          type: integer
+          minimum: 0
+        includesContact:
+          type: boolean
+        downloadUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    GuestForm:
+      type: object
+      additionalProperties: false
+      required:
+        - pointName
+        - unitName
+        - locationText
+        - open
+        - closedReason
+        - passwordRequired
+        - signatureRequired
+        - askIdentityType
+        - askGroupSize
+        - visitableUnits
+        - privacyNotice
+      properties:
+        pointName:
+          type: string
+        unitName:
+          type: string
+        locationText:
+          type:
+            - string
+            - "null"
+        open:
+          type: boolean
+        closedReason:
+          type:
+            - string
+            - "null"
+          enum:
+            - inactive
+            - self_service_off
+            - outside_hours
+            - null
+        passwordRequired:
+          type: boolean
+        signatureRequired:
+          type: boolean
+        askIdentityType:
+          type: boolean
+        askGroupSize:
+          type: boolean
+        visitableUnits:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+        privacyNotice:
+          type: object
+          additionalProperties: false
+          required:
+            - version
+            - text
+          properties:
+            version:
+              type: integer
+              minimum: 1
+            text:
+              type: string
+      description: Terbuka bagi siapa pun yang memegang token QR. Tidak memuat nama pegawai, nomor HP, atau isian tamu lain.
+    GuestSessionWrite:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 64
+    GuestSession:
+      type: object
+      additionalProperties: false
+      required:
+        - expiresAt
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+    GuestReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - visitId
+        - dailyNumber
+        - guestName
+        - arrivedAt
+        - departedAt
+        - status
+      properties:
+        visitId:
+          type: string
+          format: uuid
+        dailyNumber:
+          type: integer
+          minimum: 1
+        guestName:
+          type: string
+        arrivedAt:
+          type: string
+          format: date-time
+        departedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        status:
+          $ref: "#/components/schemas/GuestVisitStatus"

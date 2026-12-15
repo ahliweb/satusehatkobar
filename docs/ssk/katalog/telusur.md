@@ -69,6 +69,16 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-061 | UI-17 | tidak ada | ALG-011 | TST-061-1, TST-061-2 | `sskArchivePackageGet` |
 | REQ-062 | UI-17, UI-01 | THR-022 | ALG-011 | TST-062-1, TST-062-2 | `sskArchiveRegistrationList`, `sskArchiveRegistrationConfirm` |
 | REQ-063 | UI-17, UI-18 | THR-022, THR-023 | ALG-011 | TST-063-1, TST-063-2 | `sskArchiveRegistrationRetry`, `sskIssuanceModePublish` |
+| REQ-064 | UI-22 | THR-001 | ALG-012 | TST-064-1, TST-064-2 | `sskGuestbookPointList`, `sskGuestbookPointCreate`, `sskGuestbookPointUpdate` |
+| REQ-065 | UI-20, UI-21 | THR-026 | ALG-012 | TST-065-1, TST-065-2 | `sskGuestVisitCreate`, `sskGuestVisitList`, `sskGuestVisitGet` |
+| REQ-066 | UI-20, UI-23 | tidak ada | ALG-012 | TST-066-1, TST-066-2 | `sskGuestVisitCheckOut`, `sskGuestSelfCheckOut` |
+| REQ-067 | UI-22, UI-23 | THR-024, THR-027 | ALG-012 | TST-067-1, TST-067-2 | `sskGuestFormGet`, `sskGuestSessionStart`, `sskGuestSelfVisitCreate`, `sskGuestbookPointQrGet`, `sskGuestbookPointRotateQr`, `sskGuestbookPointUpdate` |
+| REQ-068 | UI-22, UI-23 | THR-025 | ALG-012 | TST-068-1, TST-068-2 | `sskGuestbookPointCreate`, `sskGuestbookPointUpdate`, `sskGuestFormGet`, `sskGuestSessionStart` |
+| REQ-069 | UI-21, UI-23 | THR-026 | ALG-012 | TST-069-1, TST-069-2 | `sskGuestVisitCreate`, `sskGuestSelfVisitCreate`, `sskGuestVisitContactGet` |
+| REQ-070 | UI-20 | THR-026 | ALG-012 | TST-070-1, TST-070-2 | `sskGuestVisitList` |
+| REQ-071 | UI-24 | THR-026 | ALG-012 | TST-071-1, TST-071-2 | `sskGuestReportGet`, `sskGuestExportCreate` |
+| REQ-072 | UI-20, UI-21, UI-23 | THR-026 | ALG-012 | TST-072-1, TST-072-2 | `sskGuestVisitList`, `sskGuestVisitGet`, `sskGuestVisitCreate`, `sskGuestSelfVisitCreate`, `sskGuestVisitContactGet`, `sskGuestExportCreate` |
+| REQ-073 | UI-21 | THR-024 | ALG-012 | TST-073-1, TST-073-2 | `sskGuestVisitCorrect`, `sskGuestVisitCancel`, `sskGuestVisitGet` |
 
 ## Layar ke kebutuhan
 
@@ -93,3 +103,8 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-17 | Antrean SRIKANDI | T5 | Dokumen | REQ-060, REQ-061, REQ-062, REQ-063 |
 | UI-18 | Jalur naskah dan sambungan | T5 | Data induk | REQ-052, REQ-063 |
 | UI-19 | Keaslian dokumen | publik | Publik | REQ-058 |
+| UI-20 | Buku tamu harian | T1 | Buku tamu | REQ-065, REQ-066, REQ-070, REQ-072 |
+| UI-21 | Isian dan rincian kunjungan | T4 | Buku tamu | REQ-065, REQ-069, REQ-072, REQ-073 |
+| UI-22 | Titik buku tamu, QR, dan kata sandi | T5 | Data induk | REQ-064, REQ-067, REQ-068 |
+| UI-23 | Formulir tamu dari QR | publik | Tamu | REQ-066, REQ-067, REQ-068, REQ-069, REQ-072 |
+| UI-24 | Rekap dan cetak buku tamu | T6 | Buku tamu | REQ-071 |

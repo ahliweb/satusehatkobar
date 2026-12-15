@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Urutan slice tanpa tanggal yang dijanjikan.`
+- Changeset: `Menambah slice T1 buku tamu.`
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,8 @@ flowchart LR
     S1 --> T9{Gerbang 9<br/>slice E2}
     Izin[Izin dan kredensial<br/>BSrE, Diskominfo, ANRI] --> T9
     T9 --> E2[E2 TTE dan SRIKANDI]
+    S1 --> B9{Gerbang 9<br/>slice T1}
+    B9 --> T1[T1 Buku tamu<br/>dan QR]
     S1 --> E9{Gerbang 9<br/>slice E1}
     E9 --> E1[E1 Akses mitra<br/>pusat sampai RT]
     S2 --> S3[S3 Arsip]
@@ -25,7 +27,7 @@ flowchart LR
     S3 --> S6[S6 Integrasi]
 ```
 
-Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bahwa akses mitra serta naskah elektronik menyusul S1 tanpa menahannya.
+Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bahwa akses mitra, naskah elektronik, dan buku tamu menyusul S1 tanpa menahannya.
 
 | Urutan | Pekerjaan | Pelaku utama | Selesai bila |
 | --- | --- | --- | --- |
@@ -39,10 +41,16 @@ Diagram menunjukkan bahwa dua pekerjaan berikutnya adalah milik manusia, dan bah
 | 8 | Bangun E1 dan coba di satu kecamatan | Pengembang, dinas | Berita acara Gerbang 15 |
 | 9 | Urus lima kebutuhan di [integrasi.md](integrasi.md) bagian 7 | Pemilik, Diskominfo, dinas kearsipan | Kredensial pengembangan diterima dan OD-17 dijawab |
 | 10 | Bangun E2: SRIKANDI manual, lalu TTE | Pengembang | Berita acara Gerbang 15 |
+| 11 | OD-21 sampai OD-24, uji UXT-011 dan UXT-012, Gerbang 9 slice T1 | Pemilik, dinas, satu puskesmas | Berita acara |
+| 12 | Bangun T1 dan coba di lobi dinas dan satu puskesmas | Pengembang, dinas | Berita acara Gerbang 15 |
 
 Tanggal (ditetapkan pemilik; belum ditetapkan).
 
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- Slice T1 buku tamu.
 
 ### 2026-12-15 - v0.1.0
 

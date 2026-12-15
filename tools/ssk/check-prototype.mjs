@@ -104,13 +104,46 @@ await step("UXT-007 tell two RT, name who else sees it", async () => {
   await p.getByLabel(/tidak mengungkap/).check(); await p.getByRole("button", { name: "Bagikan", exact: true }).click(); await has(p, "Sudah diterima oleh 0"); await shoot(p, "share-panel");
 });
 await step("TST-047 a partner reaches no internal screen", async () => {
-  await as(p, "M5"); for (const path of ["beranda", "st", "st/ST-7K3QF", "agenda/A7", "dokumen", "mitra", "persetujuan"]) { await nav(p, "/" + path); await has(p, "Data tidak ditemukan"); }
+  await as(p, "M5"); for (const path of ["beranda", "st", "st/ST-7K3QF", "agenda/A7", "dokumen", "mitra", "persetujuan", "buku-tamu", "buku-tamu/V1", "rekap-tamu", "titik-tamu"]) { await nav(p, "/" + path); await has(p, "Data tidak ditemukan"); }
   await nav(p, "/jadwal"); const t = await p.locator("#app main").innerText(); if (/Penyelidikan kasus|Bidan|Rp /.test(t)) throw new Error("internal data visible");
 });
 await step("partner without the right level or after its end date", async () => { await as(p, "M2"); await has(p, "Rekap kegiatan"); await nav(p, "/jadwal"); await has(p, "Data tidak ditemukan"); await as(p, "M8"); await has(p, "sudah berakhir"); });
 await step("TST-046-2 an access without an end date is refused", async () => {
   await as(p, "P7"); await nav(p, "/mitra-baru"); await p.getByLabel("Nama", { exact: true }).fill("Mitra Contoh 09"); await p.getByLabel("Jabatan").fill("Ketua RT 003"); await p.getByLabel("Jenjang").selectOption("rt"); await p.getByLabel("Wilayah").selectOption("99.01.01.2001.RW001.RT003"); await p.getByLabel("Nomor surat").fill("CONTOH-SURAT-09");
   await p.getByRole("button", { name: "Beri akses" }).click(); await has(p, "Tanggal akhir wajib diisi."); await p.getByLabel("Sampai").fill("2029-12-31"); await p.getByRole("button", { name: "Beri akses" }).click(); await has(p, "Ketua RT 003");
+});
+
+const rowHas = async (page, name, text) => { for (let i = 0; i < 30; i++) { if ((await page.locator("tr", { hasText: name }).first().innerText()).includes(text)) return; await page.waitForTimeout(50); } throw new Error(`row ${name} lacks ${text}`); };
+const BOOK_COLUMNS = ["No.", "Hari/Tanggal", "Waktu Datang", "Nama Tamu", "Instansi/Asal", "Jabatan", "Nomor HP/WA", "Keperluan/Kegiatan", "Pejabat/Pegawai yang Dituju", "Waktu Pulang", "Tanda Tangan"];
+await step("UXT-011 front desk records a guest and checks them out", async () => {
+  await as(p, "T1"); await nav(p, "/buku-tamu-baru"); await p.getByRole("button", { name: "Simpan catatan tamu" }).click(); await has(p, "Periksa 9 isian");
+  await p.getByLabel("Nama tamu").fill("Tamu Contoh 09"); await p.getByLabel("Instansi atau asal").fill("Instansi Contoh G"); await p.getByLabel("Nomor HP atau WA").fill("0899-0000-0009");
+  await p.getByLabel("Jenis keperluan").selectOption("Konsultasi"); await p.getByLabel("Keperluan atau kegiatan").fill("Konsultasi program imunisasi"); await p.getByLabel("Nama yang dituju").fill("Belum tahu");
+  await p.getByLabel("Jenis identitas yang diperlihatkan").selectOption("KTP"); await p.getByLabel("Tanda tangan diwakili petugas").check(); await p.getByLabel("Tamu setuju datanya dicatat").check();
+  await p.getByRole("button", { name: "Simpan catatan tamu" }).click(); await has(p, "Tamu dicatat. Nomor kunjungan 5."); await rowHas(p, "Tamu Contoh 09", "Di lokasi"); await shoot(p, "buku-tamu");
+  const masked = await p.locator("tr", { hasText: "Tamu Contoh 09" }).innerText(); if (!masked.includes("0899****0009") || masked.includes("0899-0000-0009")) throw new Error("the list does not mask the phone number");
+  await p.getByRole("button", { name: "Catat pulang Tamu Contoh 09" }).click(); await rowHas(p, "Tamu Contoh 09", "Selesai");
+});
+await step("a visit is corrected and cancelled with a reason, and the history says who", async () => {
+  await p.locator("tr", { hasText: "Tamu Contoh 09" }).getByRole("link", { name: "Tamu Contoh 09" }).click(); await has(p, "0899-0000-0009"); await has(p, "Riwayat perubahan");
+  await p.getByRole("link", { name: "Koreksi" }).click(); await p.getByLabel("Alasan koreksi").fill("pendek"); await p.getByRole("button", { name: "Simpan koreksi" }).click(); await has(p, "Periksa");
+  await p.getByLabel("Jabatan").fill("Kepala seksi"); await p.getByLabel("Alasan koreksi").fill("Jabatan tamu tertulis salah."); await p.getByRole("button", { name: "Simpan koreksi" }).click(); await has(p, "Dikoreksi: jabatan");
+  await p.getByRole("button", { name: "Batalkan kunjungan" }).click(); await p.locator("dialog #reason").fill("Dobel"); await p.locator("dialog").getByRole("button", { name: "Batalkan kunjungan" }).click(); if (!(await p.locator("dialog #reason-error").innerText()).includes("Tulis alasan")) throw new Error("a short reason is accepted");
+  await p.locator("dialog #reason").fill("Tamu yang sama sudah tercatat."); await p.locator("dialog").getByRole("button", { name: "Batalkan kunjungan" }).click(); await has(p, "Dibatalkan");
+});
+await step("a pejabat sees the mask and no signature; the auditor reads without actions", async () => {
+  await as(p, "J1"); await nav(p, "/buku-tamu/V5"); await has(p, "0899****0005"); if (/0899-0000-0005/.test(await p.locator("main").innerText())) throw new Error("full phone shown to an official");
+  await nav(p, "/buku-tamu/V3"); await has(p, "Data tidak ditemukan"); await as(p, "J4"); await nav(p, "/buku-tamu/V1"); await has(p, "0899****0001"); await has(p, "Hanya terlihat oleh petugas tamu");
+  await as(p, "P8"); await nav(p, "/buku-tamu/V1"); await has(p, "0899-0000-0001"); if (await p.getByRole("button", { name: "Batalkan kunjungan" }).count()) throw new Error("the auditor can cancel");
+  await as(p, "P1"); await nav(p, "/buku-tamu"); await has(p, "Data tidak ditemukan"); await nav(p, "/beranda"); await has(p, "Tamu untuk Anda"); await has(p, "Tamu Contoh 05");
+  const home = await p.locator("main").innerText(); if (/0899/.test(home)) throw new Error("a phone number on the host's home page");
+});
+await step("the guest book prints on A4 landscape in the owner's column order", async () => {
+  await as(p, "T1"); await nav(p, "/rekap-tamu"); await has(p, "Menurut jenis keperluan"); await p.getByRole("button", { name: "Unduh CSV (simulasi)" }).click(); await has(p, "hanya simulasi");
+  await nav(p, "/rekap-tamu/cetak"); const head = await p.locator(".book-sheet thead th").allInnerTexts(); if (head.join("|") !== BOOK_COLUMNS.join("|")) throw new Error(`columns: ${head.join("|")}`);
+  await has(p, "0899-0000-0001");
+  const pdf = (await p.pdf({ preferCSSPageSize: true })).toString("latin1"), box = pdf.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/); if (!box || !(Number(box[1]) > Number(box[2]))) throw new Error(`not landscape: ${box?.slice(1)}`);
+  await as(p, "J4"); await nav(p, "/rekap-tamu/cetak"); await has(p, "0899****0001"); if (/0899-0000-0001/.test(await p.locator("main").innerText())) throw new Error("an official printed a full phone number");
 });
 
 const m = await open(360, 740); m.setDefaultTimeout(3000);
@@ -127,12 +160,46 @@ await step("UXT-003 return from a phone", async () => {
   await m.getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog #reason").fill("Agenda hanya satu hari, perbaiki tanggal selesai."); await shoot(m, "m-dialog", false); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await has(m, "ST-2M9XA: Dikembalikan");
 });
 
+const pad = async (page) => { const canvas = page.locator("canvas.sign-pad"); await canvas.scrollIntoViewIfNeeded(); const b = await canvas.boundingBox(); await page.mouse.move(b.x + 20, b.y + 30); await page.mouse.down(); await page.mouse.move(b.x + 100, b.y + 70, { steps: 5 }); await page.mouse.move(b.x + 200, b.y + 25, { steps: 5 }); await page.mouse.up(); };
+await step("UXT-012 a guest fills the book from the QR with a password", async () => {
+  await nav(m, "/tamu/k7m3q9"); await has(m, "Kata sandi buku tamu"); await shoot(m, "m-tamu-sandi", false);
+  await m.getByLabel("Kata sandi buku tamu").fill("salah"); await m.getByRole("button", { name: "Lanjut" }).click(); await has(m, "Kata sandi salah. Tanyakan kepada petugas."); if (/Sisa percobaan/.test(await m.locator("main").innerText())) throw new Error("the remaining tries are disclosed");
+  await m.getByLabel("Kata sandi buku tamu").fill("contoh123"); await m.getByRole("button", { name: "Lanjut" }).click(); await has(m, "Privasi"); if (/Pegawai Contoh|Pejabat Contoh/.test(await m.locator("main").innerText())) throw new Error("the guest form names staff"); await shoot(m, "m-tamu");
+  await m.getByRole("button", { name: "Kirim" }).click(); await has(m, "Periksa 9 isian");
+  await m.getByLabel("Nama tamu").fill("Tamu Contoh 10"); await m.getByLabel("Instansi atau asal").fill("Instansi Contoh H"); await m.getByLabel("Nomor HP atau WA").fill("+62 899 0000 0010");
+  await m.getByLabel("Jenis keperluan").selectOption("Antar surat atau barang"); await m.getByLabel("Keperluan atau kegiatan").fill("Mengantar surat"); await m.getByLabel("Pejabat atau pegawai yang dituju").fill("Belum tahu");
+  await m.getByLabel("Jenis identitas yang diperlihatkan").selectOption("Tidak ada"); await pad(m); await m.getByLabel("Saya setuju data saya dicatat").check();
+  await m.getByRole("button", { name: "Kirim" }).click(); await has(m, "Terima kasih, Tamu Contoh 10."); await has(m, "Nomor kunjungan 5"); await shoot(m, "m-tamu-terima");
+  await m.getByRole("button", { name: "Saya sudah pulang" }).click(); await has(m, "Waktu pulang tercatat");
+  await nav(m, "/tamu/b4x8t2"); await has(m, "Nama tamu"); if ((await m.locator("main").innerText()).includes("Kata sandi buku tamu")) throw new Error("the BA point asks for a password");
+  await nav(m, "/tamu/p6z1w5"); await has(m, "Pengisian mandiri sedang ditutup. Silakan menemui petugas."); await nav(m, "/tamu/salah"); await has(m, "tidak dikenal");
+  const t = await m.locator("#app").innerText(); if (/Pegawai Contoh|Pejabat Contoh/.test(t)) throw new Error("the closed page names a person");
+});
+await step("a guest is locked out after five wrong passwords (a simulation value)", async () => {
+  await nav(m, "/tamu/k7m3q9");
+  for (let i = 0; i < 5; i++) { await m.getByLabel("Kata sandi buku tamu").fill(`salah${i}`); await m.getByRole("button", { name: "Lanjut" }).click(); await m.waitForTimeout(40); }
+  await has(m, "Terlalu banyak percobaan. Coba lagi nanti atau temui petugas."); await has(m, "nilai simulasi");
+});
+await step("P7 turns the password off and the guest page skips the step", async () => {
+  await nav(m, "/beranda"); await as(m, "P7"); await nav(m, "/titik-tamu/TT1"); await has(m, "Kata sandi diatur pada");
+  if ((await m.locator("#app").innerHTML()).includes("contoh123") || (await m.locator("#newPassword").inputValue()) !== "") throw new Error("the password is shown back");
+  await m.locator("#passwordOn").uncheck(); await m.getByRole("button", { name: "Simpan pengaturan" }).click(); await has(m, "Pengaturan titik tersimpan");
+  await nav(m, "/tamu/k7m3q9"); await has(m, "Nama tamu"); if ((await m.locator("main").innerText()).includes("Kata sandi buku tamu")) throw new Error("the password step is still there");
+  await nav(m, "/beranda"); await as(m, "P7"); await nav(m, "/titik-tamu/TT1"); await m.locator("#passwordOn").check(); await m.getByRole("button", { name: "Simpan pengaturan" }).click(); await has(m, "Periksa 1 isian"); await has(m, "Atur kata sandi");
+});
+await step("P7 replaces a QR and the old one stops working", async () => {
+  await nav(m, "/titik-tamu/TT2"); await has(m, "Kode QR (simulasi)"); await has(m, "https://ssk.contoh.test/tamu/b4x8t2");
+  await m.getByRole("button", { name: "Ganti QR" }).click(); await m.locator("dialog").getByRole("button", { name: "Ganti QR" }).click(); await m.locator("dialog #reason").fill("Poster hilang dari ruang tamu."); await m.locator("dialog").getByRole("button", { name: "Ganti QR" }).click(); await has(m, "Versi QR 2");
+  if ((await m.locator("main").innerText()).includes("b4x8t2")) throw new Error("the old token is still shown"); await nav(m, "/tamu/b4x8t2"); await has(m, "tidak dikenal");
+  await nav(m, "/titik-tamu/TT2/poster"); await has(m, "Pindai kode ini untuk mengisi buku tamu");
+});
+
 // every screen, every persona that can see it: axe in both themes, overflow at 360 px, one h1
-const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "srikandi", "srikandi/issue-ST-2HNVE", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru", "jalur"]], ["J8", ["tandatangan", "tandatangan/ST-8CWMU", "cetak/ST-8CWMU/ST-8CWMU-st-all", "verifikasi/tidak-ada"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada"]]];
+const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "srikandi", "srikandi/issue-ST-2HNVE", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru", "jalur", "buku-tamu", "titik-tamu", "titik-tamu/TT1", "titik-tamu/TT3", "titik-tamu/baru", "titik-tamu/TT1/poster"]], ["J8", ["tandatangan", "tandatangan/ST-8CWMU", "cetak/ST-8CWMU/ST-8CWMU-st-all", "verifikasi/tidak-ada"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada", "buku-tamu", "buku-tamu/V1", "rekap-tamu", "titik-tamu", "titik-tamu/TT1"]], ["T1", ["beranda", "buku-tamu", "buku-tamu-baru", "buku-tamu/V1", "buku-tamu/V3", "buku-tamu/V4", "buku-tamu/V1/koreksi", "rekap-tamu", "rekap-tamu/cetak"]], ["T2", ["buku-tamu", "buku-tamu-baru", "buku-tamu/V7"]], ["J4", ["beranda", "buku-tamu", "buku-tamu/V1", "rekap-tamu/cetak"]], ["tamu", ["tamu/k7m3q9", "tamu/b4x8t2", "tamu/p6z1w5", "tamu/salah"]]];
 let scans = 0;
 for (const [width, theme] of [[1280, "light"], [360, "light"], [1280, "dark"], [360, "dark"]]) {
   const q = await open(width); if (theme === "dark") await q.locator("[data-do=theme]").click();
-  for (const [who, list] of screens) { await as(q, who); for (const s of list) {
+  for (const [who, list] of screens) { if (who !== "tamu") await as(q, who); for (const s of list) {
     await nav(q, "/" + s);
     for (const wstep of s.endsWith("/ubah") ? [1, 2, 3, 4, 5] : [0]) {
       if (wstep) await q.locator(`[data-do=goto-step][data-id="${wstep}"]`).click();
