@@ -43,12 +43,13 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-15 | Kepala tata usaha puskesmas dan poskesdes tetap didukung sebagai jenis unit opsional; tiap puskesmas boleh memakai atau tidak, dan tanpa kepala TU langkahnya diisi penanggung jawab klaster manajemen. Sama dengan usulan; status baris di katalog organisasi diperbarui di #152 | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-02 | Alur persetujuan usulan untuk dinas, puskesmas, dan RS Pratama Kutaringin diterima seperti di katalog organisasi. Alur UPTD Instalasi Farmasi dan UPTD Laboratorium Kesehatan tetap usulan sampai naskah pembentukannya ada (#154) | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-03 | SSK memberi nomor dari satu urutan per unit, jenis naskah, dan tahun; buku manual ditutup saat SSK mulai dipakai; nomor darurat diambil dari urutan terpisah. Kode klasifikasi (Perbup 12/2020 atau Permendagri 83/2022) tetap pengaturan lembaga dan belum diputuskan; ALG-004 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-04 | SPD diterbitkan Pejabat Pembuat Komitmen menurut Perbup 7/2025; ST tanpa biaya tidak mendapat SPD. Templat PA/KPA (Perbup 2/2024) tetap disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian keuangan dinas | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
 
 ### 2026-12-15 - v0.1.1
 
-- OD-02, OD-03, OD-06, OD-08, OD-14, dan OD-15 diputuskan pemilik produk (#150).
+- OD-02, OD-03, OD-04, OD-06, OD-08, OD-14, dan OD-15 diputuskan pemilik produk (#150).
 
 ### 2026-12-15 - v0.1.0
 
