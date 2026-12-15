@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:0afdaf2f8213efa0f7b49636aa6f9091b792c3bef9c41423150c6203c61ba028 -->
+<!-- i18n-source-hash: sha256:a09e90d7c25fbdfebc063b636284d457bec839e41a67b2d7f75871deb0713dc6 -->
 
 # AGENTS.md — kontrak kerja Satu Sehat Kobar
 
@@ -63,7 +63,7 @@ git config remote.awcms-one.tagOpt --no-tags
 
 Dasar template: `4f1cdd8b118d1a7e020b379bf84e63fde189fee9` (v0.23.0). Selesaikan konflik di berkas ini dengan mempertahankan Bagian I dan mengambil Bagian II dari template.
 
-Sebagian dokumen template sengaja dihapus di sini ([`docs/README.id.md`](docs/README.id.md)). Bila penggabungan melaporkan salah satunya berubah di hulu dan terhapus di sini, pertahankan penghapusannya. Jangan memasukkan rencana atau riset baru dari template tentang toko, reservasi, atau CRM. Komentar kode yang masih menyebut dokumen yang dihapus merujuk ke template pada commit dasar di atas.
+Sebagian dokumen template sengaja dihapus di sini ([`docs/README.id.md`](docs/README.id.md)). Bila penggabungan melaporkan salah satunya berubah di hulu dan terhapus di sini, pertahankan penghapusannya. Jangan memasukkan rencana atau riset baru dari template tentang toko, reservasi, atau CRM. Komentar kode yang masih menyebut dokumen yang dihapus merujuk ke template pada commit dasar di atas. Satu-satunya perbedaan dari template di dalam `apps/cms` adalah tautan ke dokumen itu di `src/modules/commerce/README.md` dan cerminannya.
 
 ## Definition of Done, di samping milik Bagian II
 
