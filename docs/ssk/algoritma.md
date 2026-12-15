@@ -96,7 +96,7 @@ Pola resmi belum diketahui (OD-03). Contoh di dokumen dan prototipe berawalan `C
 
 ### ALG-005 Bentrok penugasan
 
-Dua rentang tanggal tertutup bentrok bila `a.mulai <= b.selesai` dan `b.mulai <= a.selesai`, untuk pegawai yang sama dan ST aktif yang berbeda.
+Dua rentang tanggal tertutup bentrok bila `a.mulai <= b.selesai` dan `b.mulai <= a.selesai`, untuk pegawai yang sama dan dua ST yang berbeda. Yang dihitung hanya ST yang sudah pernah diajukan dan belum ditolak, dibatalkan, atau dicabut. Draf yang belum diajukan tidak memblokir siapa pun.
 
 | ST pertama | ST kedua | Akibat |
 | --- | --- | --- |

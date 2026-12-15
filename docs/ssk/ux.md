@@ -56,7 +56,17 @@ Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, buk
 
 ## 4. Pemeriksaan aksesibilitas prototipe
 
-Sasaran WCAG 2.2 AA. Yang sudah diperiksa: kontras kedua tema, fokus terlihat, urutan papan ketik, label isian, ukuran sasaran 24 piksel, dan lebar 360 piksel. Yang **belum** diperiksa: pembaca layar dengan pengguna nyata.
+Sasaran WCAG 2.2 AA. Jalankan ulang dengan `bun run ssk:prototype:check`.
+
+| Pemeriksaan | Hasil 15 Desember 2026 |
+| --- | --- |
+| axe, semua layar, dua tema, lebar 1280 dan 360 piksel | 104 pemindaian, tanpa pelanggaran |
+| Gulir mendatar pada 360 piksel | Tidak ada |
+| Keenam tugas di §5 dijalankan skrip | Semua selesai |
+| Urutan papan ketik dan pembaca layar | **Belum diperiksa** |
+| Pegawai nyata | **Belum diperiksa** |
+
+Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, pemberitahuan menutupi tombol keputusan. Ia tidak menunjukkan apakah pegawai memahami alurnya.
 
 ## 5. Rencana uji usabilitas (UXT)
 

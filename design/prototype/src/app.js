@@ -1,0 +1,512 @@
+/** app.js — screens UI-01 to UI-12 of the clickable prototype. Prototype code; see rules.js. */
+import * as R from "./rules.js";
+import { createState } from "./data.js";
+
+// ------------------------------------------------------------------ helpers
+class Html { constructor(text) { this.text = text; } toString() { return this.text; } }
+const escapeText = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const flat = (value) => value instanceof Html ? value.text : Array.isArray(value) ? value.map(flat).join("") : value === null || value === undefined || value === false ? "" : escapeText(value);
+const h = (strings, ...values) => new Html(strings.reduce((out, s, i) => out + s + (i < values.length ? flat(values[i]) : ""), ""));
+
+const ICONS = {
+  home: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  inbox: "M4 13 6 5h12l2 8v6H4zM4 13h5l1 2h4l1-2h5", print: "M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7z", users: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .7 3 2.600 3 6",
+  flow: "M5 5h5v5H5zM14 14h5v5h-5zM10 7h4a2 2 0 0 1 2 2v5", template: "M4 4h16v16H4zM4 9h16M9 9v11", check: "M5 12l5 5 9-10", back: "M9 7 4 12l5 5M4 12h10a5 5 0 0 1 5 5v1",
+  x: "M6 6l12 12M18 6 6 18", clock: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v4l3 2", edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", skip: "M5 6l7 6-7 6zM16 6v12", alert: "M12 4 3 20h18zM12 10v4M12 17v.5",
+  plus: "M12 5v14M5 12h14", search: "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12M20 20l-4.500-4.500", menu: "M4 7h16M4 12h16M4 17h16", arrow: "M5 12h14M13 6l6 6-6 6", sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400", upload: "M12 16V5M7 10l5-5 5 5M4 19h16", trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"
+};
+const icon = (name) => new Html(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`);
+
+const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+const formatDate = (iso, year = true) => { if (!iso) return "-"; const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]}${year ? ` ${y}` : ""}`; };
+const formatRange = (a, b) => a === b ? formatDate(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} sampai ${formatDate(b)}` : `${formatDate(a)} sampai ${formatDate(b)}`;
+const dayCount = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+const formatClock = (minutes) => { const t = 8 * 60 + minutes; return `${formatDate(R.TODAY, false)} ${String(Math.floor(t / 60) % 24).padStart(2, "0")}.${String(t % 60).padStart(2, "0")} WIB`; };
+const formatMoney = (cents) => `Rp ${String(cents / 100n).replace(/\B(?=(\d{3})+$)/g, ".")},${String(cents % 100n).padStart(2, "0")}`;
+const maskNip = (nip) => `•••• ${nip.slice(-4)}`;
+
+const ORDER_STATUS = {
+  draft: ["Draf", "edit", "neutral"], in_review: ["Ditinjau", "clock", "info"], returned: ["Perlu diperbaiki", "back", "warning"], approved: ["Disetujui", "check", "success"],
+  issued: ["Terbit", "doc", "success"], signed: ["Ditandatangani", "check", "success"], rejected: ["Ditolak", "x", "danger"], cancelled: ["Dibatalkan", "x", "neutral"], revoked: ["Dicabut", "x", "danger"]
+};
+const AGENDA_STATUS = { draft: ["Draf", "edit", "neutral"], proposed: ["Menunggu konfirmasi", "clock", "info"], confirmed: ["Dikonfirmasi", "check", "success"], cancelled: ["Dibatalkan", "x", "neutral"] };
+const STEP_STATE = { approved: ["Disetujui", "check", "success"], open: ["Menunggu keputusan", "clock", "info"], waiting: ["Belum giliran", "clock", "neutral"], skipped: ["Dilewati, tidak berbiaya", "skip", "neutral"], returned: ["Dikembalikan", "back", "warning"], rejected: ["Ditolak", "x", "danger"], closed: ["Tidak dilanjutkan", "x", "neutral"] };
+const COMPONENTS = { daily_allowance: "Uang harian", transport: "Transportasi", lodging: "Penginapan", representation: "Representasi", other: "Lainnya" };
+const badge = ([label, name, tone]) => h`<span class="badge ${tone}">${icon(name)}${label}</span>`;
+
+// -------------------------------------------------------------------- state
+let state = createState();
+const ui = { me: "P1", view: "normal", theme: "light", query: {}, agendaTab: "list", step: 1, errors: {}, staffQuery: "", menu: false, showCosts: false };
+const PERSONAS = [["P1", "Pegawai pemohon"], ["J1", "Kepala bidang"], ["J2", "Sekretaris"], ["J3", "Keuangan"], ["J4", "Kepala dinas"], ["P6", "Operator surat"], ["P7", "Admin organisasi"], ["P8", "Auditor"]];
+const me = () => R.person(state, ui.me);
+const has = (role) => me().roles.includes(role);
+const nameOf = (id) => R.person(state, id)?.name ?? "-";
+const unitName = (id) => R.unit(state, id).name;
+const sees = (order) => has("auditor") || has("operator") || has("admin") || order.createdBy === ui.me || order.members.some((m) => m.personId === ui.me) || touches(order);
+/** True when this person decided, or may decide, a step of the order. */
+const touches = (order) => order.rounds.some((r) => r.decisions.some((d) => d.personId === ui.me)) || waitsFor(order) || (has("pejabat") && state.holders.some((x) => x.personId === ui.me && x.roleKey === "finance_verifier") && R.hasCost(order) && order.rounds.length > 0);
+const waitsFor = (order) => { const s = R.openStep(order); return Boolean(s) && R.holdersOn(state, s.unitId, s.roleKey, R.TODAY).some((x) => x.personId === ui.me); };
+const seesCost = (order) => has("auditor") || order.createdBy === ui.me || order.members.some((m) => m.personId === ui.me) || touches(order);
+const queue = () => state.orders.filter(waitsFor).sort((a, b) => R.openStep(a).openedAt - R.openStep(b).openedAt);
+const toIssue = () => state.orders.filter((o) => o.status === "approved");
+
+// --------------------------------------------------------------- components
+const button = (label, action, { tone = "", id, name, disabled, type = "button" } = {}) =>
+  h`<button type="${type}" class="btn ${tone}" data-do="${action}"${id ? h` data-id="${id}"` : ""}${disabled ? h` disabled` : ""}>${name ? icon(name) : ""}${label}</button>`;
+const link = (label, to, tone = "", name) => h`<a class="btn ${tone}" href="#/${to}">${name ? icon(name) : ""}${label}</a>`;
+const field = (id, label, control, { hint, optional } = {}) => {
+  const error = ui.errors[id];
+  return h`<div class="field ${error ? "invalid" : ""}"><label for="${id}">${label}${optional ? h` <span class="optional">(opsional)</span>` : ""}</label>${hint ? h`<p class="hint" id="${id}-hint">${hint}</p>` : ""}${control}${error ? h`<p class="error" id="${id}-error">${icon("alert")}${error}</p>` : ""}</div>`;
+};
+const described = (id, hint) => [hint && `${id}-hint`, ui.errors[id] && `${id}-error`].filter(Boolean).join(" ");
+const input = (id, label, value, { type = "text", hint, optional, attrs = "" } = {}) =>
+  field(id, label, h`<input id="${id}" name="${id}" type="${type}" value="${value ?? ""}" aria-describedby="${described(id, hint)}" ${ui.errors[id] ? new Html('aria-invalid="true"') : ""} ${new Html(attrs)}>`, { hint, optional });
+const textarea = (id, label, value, { hint, optional } = {}) => field(id, label, h`<textarea id="${id}" name="${id}" rows="3" aria-describedby="${described(id, hint)}">${value ?? ""}</textarea>`, { hint, optional });
+const select = (id, label, options, value, opts = {}) => field(id, label, h`<select id="${id}" name="${id}" ${new Html(opts.attrs ?? "")}>${options.map(([v, t]) => h`<option value="${v}"${v === value ? h` selected` : ""}>${t}</option>`)}</select>`, opts);
+const errorSummary = () => {
+  const entries = Object.entries(ui.errors);
+  return entries.length ? h`<div class="notice danger" role="alert" tabindex="-1" id="error-summary">${icon("alert")}<div><strong>Periksa ${entries.length} isian</strong><ul>${entries.map(([id, text]) => h`<li><a href="#${id}" data-do="focus" data-id="${id}">${text}</a></li>`)}</ul></div></div>` : "";
+};
+const notice = (tone, title, body, name = "alert") => h`<div class="notice ${tone}">${icon(name)}<div><strong>${title}</strong>${body ? h`<p>${body}</p>` : ""}</div></div>`;
+const header = (title, lead, actions = "") => h`<header class="page-head"><div><h1 tabindex="-1">${title}</h1>${lead ? h`<p>${lead}</p>` : ""}</div><div class="actions">${actions}</div></header>`;
+const facts = (rows) => h`<dl class="facts">${rows.filter(Boolean).map(([k, v]) => h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
+
+/** The four list states every list must have. */
+function listState(rows, { empty, emptyAction, render }) {
+  if (ui.view === "loading") return h`<div class="card" aria-busy="true"><p class="visually-hidden">Memuat data</p>${[1, 2, 3].map(() => h`<div class="skeleton"></div>`)}</div>`;
+  if (ui.view === "error") return h`<div class="card blank">${icon("alert")}<h2>Data gagal dimuat</h2><p>Sambungan terputus. Data Anda tidak berubah.</p>${button("Coba lagi", "retry", { tone: "primary" })}</div>`;
+  if (rows.length) return render(rows);
+  return ui.query[route().name] ? h`<div class="card blank">${icon("search")}<h2>Tidak ada yang cocok</h2><p>Tidak ada hasil untuk "${ui.query[route().name]}".</p>${button("Hapus pencarian", "clear-search")}</div>` : h`<div class="card blank">${icon("inbox")}<h2>${empty}</h2>${emptyAction ?? ""}</div>`;
+}
+const table = (columns, rows, caption) => h`<div class="card flush"><table><caption class="visually-hidden">${caption}</caption><thead><tr>${columns.map((c) => h`<th scope="col">${c}</th>`)}</tr></thead><tbody>${rows.map((cells) => h`<tr>${cells.map((cell, i) => i === 0 ? h`<th scope="row" data-label="${columns[i]}">${cell}</th>` : h`<td data-label="${columns[i]}">${cell}</td>`)}</tr>`)}</tbody></table></div>`;
+const searchBox = (label) => h`<form class="search" data-submit="search" role="search"><label for="q" class="visually-hidden">${label}</label><input id="q" name="q" type="search" value="${ui.query[route().name] ?? ""}" placeholder="${label}"><button class="btn" type="submit">${icon("search")}Cari</button></form>`;
+const matches = (...texts) => { const q = (ui.query[route().name] ?? "").toLowerCase(); return !q || texts.some((t) => t.toLowerCase().includes(q)); };
+
+const steps = (order, list) => h`<ol class="steps">${list.map((s) => {
+  const [label, name, tone] = STEP_STATE[s.state];
+  return h`<li class="${tone}"><span class="dot">${icon(name)}</span><div><strong>${R.STEP_ROLES[s.roleKey]}</strong><span>${s.state === "skipped" ? label : h`${s.holderId ? nameOf(s.holderId) : "Belum ada pejabat"}${s.capacity && s.capacity !== "definitive" ? ` (${R.CAPACITIES[s.capacity]})` : ""}`}</span>${s.state === "skipped" ? "" : h`<span class="state">${label}</span>`}</div></li>`;
+})}</ol>`;
+const memberList = (members) => h`<ul class="plain">${members.map((m) => { const p = R.person(state, m.personId); return h`<li><strong>${p.name}</strong>${m.isLead ? h` <span class="tag">Ketua</span>` : ""}<br><span class="muted">${p.position}, NIP ${maskNip(p.nip)}</span></li>`; })}</ul>`;
+const costTable = (costs) => h`<table class="inner"><thead><tr><th scope="col">Komponen</th><th scope="col" class="num">Jumlah</th></tr></thead><tbody>${costs.map((c) => h`<tr><td>${COMPONENTS[c.component]}${c.memberId ? `, ${nameOf(c.memberId)}` : ""}<br><span class="muted">${c.quantity.replace(".00", "")} ${c.unitLabel} x ${formatMoney(BigInt(c.unitPrice.replace(".", "")))}</span></td><td class="num">${formatMoney(R.lineAmount(c.quantity, c.unitPrice))}</td></tr>`)}</tbody></table>`;
+
+// ------------------------------------------------------------------ screens
+function homeScreen() {
+  const mine = state.orders.filter((o) => o.createdBy === ui.me || o.members.some((m) => m.personId === ui.me));
+  const fix = mine.filter((o) => o.status === "returned" && o.createdBy === ui.me);
+  const waiting = queue(), issue = has("operator") ? toIssue() : [], agendas = state.agendas.filter((a) => !R.agendaDecisionBlock(state, a, ui.me));
+  const todo = [
+    ...fix.map((o) => [o.title, `${o.code} dikembalikan: ${o.events.at(-1).reason}`, `st/${o.id}`, "Perbaiki", "warning", "back"]),
+    ...waiting.map((o) => [o.title, `${o.code}, menunggu Anda sejak ${formatClock(R.openStep(o).openedAt)}`, `persetujuan/${o.id}`, "Tinjau", "info", "clock"]),
+    ...agendas.map((a) => [a.title, `Agenda dari ${nameOf(a.createdBy)} menunggu konfirmasi`, `agenda/${a.id}`, "Periksa", "info", "calendar"]),
+    ...issue.map((o) => [o.title, `${o.code} sudah disetujui dan siap diterbitkan`, `dokumen/${o.id}`, "Terbitkan", "success", "doc"])
+  ];
+  const ongoing = mine.filter((o) => ["in_review", "approved", "issued"].includes(o.status));
+  return h`${header(`Selamat pagi, ${me().name}`, `${formatDate(R.TODAY)}. ${me().position}.`)}
+    <section aria-labelledby="todo"><h2 id="todo">Perlu tindakan Anda</h2>
+    ${todo.length ? h`<ul class="task-list">${todo.map(([title, text, to, label, tone, name], i) => h`<li class="card"><span class="dot ${tone}">${icon(name)}</span><div><strong>${title}</strong><p>${text}</p></div>${link(label, to, i === 0 ? "primary" : "")}</li>`)}</ul>` : h`<div class="card blank">${icon("check")}<h3>Tidak ada yang menunggu Anda</h3><p>Tugas baru akan muncul di sini.</p></div>`}</section>
+    ${ongoing.length ? h`<section aria-labelledby="ongoing"><h2 id="ongoing">Surat Tugas saya yang berjalan</h2>${orderTable(ongoing)}</section>` : ""}`;
+}
+
+const orderTable = (orders) => table(["Surat Tugas", "Tanggal", "Status", "Posisi"], orders.map((o) => {
+  const step = R.openStep(o);
+  return [h`<a href="#/st/${o.id}">${o.title || "Tanpa perihal"}</a><br><span class="muted">${o.code}, ${unitName(o.unitId)}</span>`, o.startsOn ? formatRange(o.startsOn, o.endsOn) : "Belum diisi", badge(ORDER_STATUS[o.status]),
+    step ? R.STEP_ROLES[step.roleKey] : o.status === "approved" ? "Operator surat" : ["draft", "returned"].includes(o.status) ? nameOf(o.createdBy) : "Selesai"];
+}), "Daftar Surat Tugas");
+
+function agendaScreen() {
+  const rows = state.agendas.filter((a) => (has("auditor") || has("operator") || has("admin") || ["J2", "J3", "J4"].includes(ui.me) || a.unitId === me().unitId) && matches(a.title, a.place));
+  const tabs = h`<div class="tabs" role="group" aria-label="Tampilan agenda">${[["list", "Daftar"], ["month", "Kalender"]].map(([id, label]) => h`<button type="button" data-do="agenda-tab" data-id="${id}" aria-pressed="${ui.agendaTab === id}">${label}</button>`)}</div>`;
+  const list = (items) => table(["Agenda", "Waktu", "Tempat", "Status"], items.map((a) => [h`<a href="#/agenda/${a.id}">${a.title}</a><br><span class="muted">${unitName(a.unitId)}</span>`, h`${formatRange(a.startsOn, a.endsOn)}<br><span class="muted">${a.time} WIB</span>`, a.place, badge(AGENDA_STATUS[a.status])]), "Daftar agenda");
+  return h`${header("Agenda", "Kegiatan dalam cakupan unit Anda.", has("pegawai") && !has("admin") ? link("Buat agenda", "agenda-baru", "primary", "plus") : "")}
+    <div class="toolbar">${searchBox("Cari judul atau tempat")}${tabs}</div>
+    ${listState(rows, { empty: "Belum ada agenda", render: ui.agendaTab === "list" ? list : monthView })}`;
+}
+
+function monthView(items) {
+  const month = "2027-02", first = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
+  const cells = [...Array(first).fill(null), ...Array.from({ length: 28 }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
+  return h`<div class="card"><h2>Februari 2027</h2><ol class="month">${DAYS.map((d) => h`<li class="dow" aria-hidden="true">${d.slice(0, 3)}</li>`)}${cells.map((day) => {
+    if (!day) return h`<li class="pad" aria-hidden="true"></li>`;
+    const on = items.filter((a) => a.startsOn <= day && day <= a.endsOn && a.status !== "cancelled");
+    return h`<li class="${day === R.TODAY ? "today" : ""} ${on.length ? "busy" : ""}"><span class="day">${Number(day.slice(8))}<span class="long"> Februari${day === R.TODAY ? ", hari ini" : ""}</span></span>${on.map((a) => h`<a href="#/agenda/${a.id}">${a.title}</a>`)}</li>`;
+  })}</ol></div>`;
+}
+
+function agendaDetail(id) {
+  const a = R.byId(state.agendas, id);
+  if (!a) return missing();
+  const orders = state.orders.filter((o) => o.agendaId === a.id), block = R.agendaDecisionBlock(state, a, ui.me), mine = a.createdBy === ui.me;
+  const primary = a.status === "confirmed" && has("pegawai") && me().unitId === a.unitId && !has("pejabat") ? button("Buat Surat Tugas", "order-from-agenda", { id: a.id, tone: "primary", name: "doc" })
+    : a.status === "draft" && mine ? button("Ajukan ke pejabat unit", "propose-agenda", { id: a.id, tone: "primary", name: "arrow" })
+    : !block ? button("Konfirmasi agenda", "confirm-agenda", { id: a.id, tone: "primary", name: "check" }) : "";
+  return h`${back("agenda", "Agenda")}${header(a.title, unitName(a.unitId), primary)}
+    ${a.status === "proposed" && block ? notice("info", "Menunggu konfirmasi", block, "clock") : ""}
+    ${a.status === "draft" && a.note ? notice("warning", "Dikembalikan", a.note, "back") : ""}
+    <div class="columns"><section class="card"><h2>Rincian</h2>${facts([["Status", badge(AGENDA_STATUS[a.status])], ["Tanggal", formatRange(a.startsOn, a.endsOn)], ["Pukul", `${a.time} WIB`], ["Tempat", a.place], ["Dibuat oleh", nameOf(a.createdBy)], a.description && ["Keterangan", a.description], a.status === "cancelled" && ["Alasan batal", a.note]])}
+      <div class="actions left">${!block ? button("Kembalikan", "return-agenda", { id: a.id }) : ""}${["draft", "proposed", "confirmed"].includes(a.status) && mine ? button("Batalkan agenda", "cancel-agenda", { id: a.id, tone: "quiet-danger" }) : ""}</div></section>
+    <section class="card"><h2>Surat Tugas dari agenda ini</h2>${orders.length ? h`<ul class="plain">${orders.map((o) => h`<li><a href="#/st/${o.id}">${o.code}</a> ${badge(ORDER_STATUS[o.status])}</li>`)}</ul>` : h`<p class="muted">Belum ada.</p>`}</section></div>`;
+}
+
+function agendaForm() {
+  const f = ui.form ?? {};
+  return h`${back("agenda", "Agenda")}${header("Buat agenda", "Agenda disimpan sebagai draf sampai Anda mengajukannya.")}${errorSummary()}
+    <form class="card form" data-submit="save-agenda" novalidate>${input("title", "Judul kegiatan", f.title)}
+      <div class="pair">${input("startsOn", "Tanggal mulai", f.startsOn, { type: "date" })}${input("endsOn", "Tanggal selesai", f.endsOn, { type: "date" })}</div>
+      ${input("time", "Pukul mulai", f.time ?? "08:00", { type: "time" })}${input("place", "Tempat", f.place)}
+      ${textarea("description", "Keterangan", f.description, { optional: true, hint: "Jangan menulis nama atau data pasien." })}
+      <div class="actions left"><button class="btn primary" type="submit">Simpan draf</button>${link("Batal", "agenda")}</div></form>`;
+}
+
+function ordersScreen() {
+  const rows = state.orders.filter((o) => sees(o) && matches(o.title, o.code, ...o.members.map((m) => nameOf(m.personId)))).reverse();
+  const canCreate = has("pegawai") && !has("admin");
+  return h`${header("Surat Tugas", has("pegawai") && !has("pejabat") ? "Yang Anda buat atau laksanakan." : "Dalam cakupan Anda.", canCreate ? button("Buat Surat Tugas", "new-order", { tone: "primary", name: "plus" }) : "")}
+    <div class="toolbar">${searchBox("Cari perihal, kode, atau pelaksana")}</div>${listState(rows, { empty: "Belum ada Surat Tugas", render: orderTable })}`;
+}
+
+const WIZARD = ["Tugas", "Pelaksana", "Tujuan", "Biaya", "Periksa"];
+const STEP_OF = (key) => key.startsWith("members") ? 2 : /^(destinations|place|arriveOn)/.test(key) ? 3 : /^cost/.test(key) ? 4 : 1;
+function wizard(id) {
+  const o = R.byId(state.orders, id);
+  if (!o || o.createdBy !== ui.me) return missing();
+  if (!["draft", "returned"].includes(o.status)) return orderDetail(id);
+  const last = o.status === "returned" ? o.events.findLast((e) => e.reason) : null;
+  const body = [stepTask, stepMembers, stepDestinations, stepCosts, stepReview][ui.step - 1](o);
+  return h`${back(`st/${o.id}`, "Surat Tugas")}${header(o.status === "returned" ? "Perbaiki Surat Tugas" : "Buat Surat Tugas", `${o.code}. Draf tersimpan setiap kali Anda pindah langkah.`)}
+    ${last ? notice("warning", `Dikembalikan ${R.STEP_ROLES[last.roleKey].toLowerCase()}`, last.reason, "back") : ""}
+    <nav aria-label="Langkah pengisian"><ol class="wizard">${WIZARD.map((label, i) => h`<li class="${i + 1 < ui.step ? "done" : ""}"><button type="button" data-do="goto-step" data-id="${i + 1}" ${ui.step === i + 1 ? new Html('aria-current="step"') : ""}><span>${i + 1}</span>${label}</button></li>`)}</ol></nav>
+    ${errorSummary()}${body}`;
+}
+const wizardActions = (label = "Lanjut") => h`<div class="actions left">${ui.step > 1 ? button("Kembali", "prev-step") : ""}<button class="btn primary" type="submit">${label}</button></div>`;
+const stepTask = (o) => h`<form class="card form" data-submit="step-task" novalidate><h2>Tugas apa, kapan?</h2>
+  ${o.agendaId ? notice("info", "Disalin dari agenda", `${R.byId(state.agendas, o.agendaId).title}, ${formatRange(...o.agendaDates)}. Perubahan agenda tidak mengubah Surat Tugas ini.`, "calendar") : ""}
+  ${input("title", "Perihal", o.title)}${textarea("taskText", "Uraian tugas", o.taskText, { hint: "Jangan menulis nama atau data pasien." })}
+  ${o.agendaId ? "" : input("basisText", "Dasar penugasan", o.basisText, { hint: "Misalnya nomor undangan atau hasil rapat." })}
+  <div class="pair">${input("startsOn", "Tanggal mulai", o.startsOn, { type: "date" })}${input("endsOn", "Tanggal selesai", o.endsOn, { type: "date" })}</div>${wizardActions()}</form>`;
+function stepMembers(o) {
+  const found = state.people.filter((p) => !o.members.some((m) => m.personId === p.id) && p.unitId !== "PK" && (!ui.staffQuery || `${p.name} ${p.position}`.toLowerCase().includes(ui.staffQuery.toLowerCase()))).slice(0, 5);
+  return h`<form class="card form" data-submit="step-members" novalidate><h2>Siapa yang bertugas?</h2>
+    <div id="members" tabindex="-1">${o.members.length ? h`<ul class="rows">${o.members.map((m) => { const p = R.person(state, m.personId); return h`<li><div><strong>${p.name}</strong>${m.isLead ? h` <span class="tag">Ketua</span>` : ""}<br><span class="muted">${p.position}, NIP ${maskNip(p.nip)}</span></div><div class="actions">${m.isLead ? "" : button("Jadikan ketua", "lead", { id: p.id })}<button type="button" class="btn icon-only" data-do="remove-member" data-id="${p.id}" aria-label="Hapus ${p.name}">${icon("trash")}</button></div></li>`; })}</ul>` : h`<p class="muted">Belum ada pelaksana.</p>`}</div>
+    ${input("staff", "Tambah pegawai", ui.staffQuery, { hint: "Cari nama atau jabatan. Pangkat dan jabatan diambil dari data pegawai.", type: "search", attrs: 'data-live="staff" autocomplete="off"' })}
+    <ul class="rows picker">${found.map((p) => h`<li><div><strong>${p.name}</strong><br><span class="muted">${p.position}, ${unitName(p.unitId)}</span></div><button type="button" class="btn" data-do="add-member" data-id="${p.id}" aria-label="Tambah ${p.name}">${icon("plus")}Tambah</button></li>`)}</ul>${wizardActions()}</form>`;
+}
+const stepDestinations = (o) => h`<form class="card form" data-submit="step-destinations" novalidate><h2>Ke mana?</h2><p class="muted">Surat Tugas berlaku ${o.startsOn && o.endsOn ? formatRange(o.startsOn, o.endsOn) : "pada tanggal yang belum diisi"}.</p>
+  ${o.destinations.map((d, i) => h`<fieldset><legend>Tujuan ${i + 1}</legend>${input(`place-${i}`, "Tempat", d.place)}<div class="pair">${input(`arriveOn-${i}`, "Tiba", d.arriveOn, { type: "date" })}${input(`leaveOn-${i}`, "Berangkat kembali", d.leaveOn, { type: "date" })}</div>${o.destinations.length > 1 ? button(`Hapus tujuan ${i + 1}`, "remove-destination", { id: i, name: "trash" }) : ""}</fieldset>`)}
+  ${button("Tambah tujuan", "add-destination", { name: "plus" })}${wizardActions()}</form>`;
+const stepCosts = (o) => h`<form class="card form" data-submit="step-costs" novalidate><h2>Berapa rencana biayanya?</h2>
+  ${o.costs.length === 0 ? h`<p>Tanpa biaya, SPD tidak diterbitkan dan langkah keuangan dilewati. Persetujuan pejabat akhir tetap diperlukan.</p>` : o.costs.map((c, i) => h`<fieldset><legend>Baris ${i + 1}</legend>
+    <div class="pair">${select(`component-${i}`, "Komponen", Object.entries(COMPONENTS), c.component)}${select(`member-${i}`, "Untuk", [["", "Bersama"], ...o.members.map((m) => [m.personId, nameOf(m.personId)])], c.memberId ?? "")}</div>
+    <div class="triple">${input(`cost-quantity-${i}`, "Volume", c.quantity.replace(".00", ""), { attrs: 'inputmode="decimal"' })}${select(`unit-${i}`, "Satuan", ["hari", "malam", "kali", "orang"].map((u) => [u, u]), c.unitLabel)}${input(`cost-price-${i}`, "Harga satuan (Rp)", c.unitPrice.replace(".00", ""), { attrs: 'inputmode="numeric"' })}</div>
+    <div class="line-foot">${button(`Hapus baris ${i + 1}`, "remove-cost", { id: i, name: "trash" })}<strong>${formatMoney(R.lineAmount(c.quantity, c.unitPrice))}</strong></div></fieldset>`)}
+  ${button("Tambah biaya", "add-cost", { name: "plus" })}${o.costs.length ? h`<p class="total"><span>Total, dihitung sistem</span><strong>${formatMoney(R.totalCents(o))}</strong></p>` : ""}${wizardActions()}</form>`;
+function stepReview(o) {
+  const conflicts = R.conflictsOf(state, o), blocked = conflicts.some((c) => c.severity === "block");
+  let chain, stuck, problem;
+  try { chain = R.previewSteps(state, o).steps; stuck = chain.find((s) => s.state === "waiting" && !s.holderId); } catch (error) { problem = error.message; }
+  const days = o.agendaDates && dayCount(o.startsOn, o.endsOn) > dayCount(...o.agendaDates);
+  return h`<form class="card form" data-submit="submit-order" novalidate><h2>Periksa sebelum mengajukan</h2>
+    ${conflicts.map((c) => notice(c.severity === "block" ? "danger" : "warning", c.severity === "block" ? "Tanggal bentrok" : "Tanggal bersamaan", `${nameOf(c.personId)} juga tercantum pada ${c.other.code}, ${formatRange(c.other.startsOn, c.other.endsOn)}. ${c.severity === "block" ? "Keduanya berbiaya, jadi tidak dapat diajukan." : "Penyetuju akan melihat peringatan ini."}`))}
+    ${days ? notice("warning", "Lebih lama dari agendanya", `Agenda berlangsung ${dayCount(...o.agendaDates)} hari, Surat Tugas ini ${dayCount(o.startsOn, o.endsOn)} hari.`) : ""}
+    ${problem ? notice("danger", "Alur belum tersedia", problem) : ""}${stuck ? notice("danger", "Tidak ada pejabat untuk satu langkah", `${R.STEP_ROLES[stuck.roleKey]} adalah pembuat atau pelaksana Surat Tugas ini. Minta admin menetapkan Plh.`) : ""}
+    ${summary(o)}<h3>Yang akan menyetujui</h3>${chain ? steps(o, chain) : ""}
+    <p class="muted">Setelah diajukan, isinya terkunci sampai dikembalikan atau selesai.</p><div class="actions left">${button("Kembali", "prev-step")}<button class="btn primary" type="submit"${blocked || stuck || problem ? h` disabled` : ""}>${o.rounds.length ? "Ajukan ulang" : "Ajukan"}</button></div></form>`;
+}
+const summary = (o, changed = new Set()) => {
+  const mark = (label, key, value) => [changed.has(key) ? h`${label} <span class="tag changed">Berubah</span>` : label, value];
+  return facts([mark("Perihal", "title", o.title), mark("Uraian tugas", "taskText", o.taskText), o.basisText && ["Dasar", o.basisText], o.agendaId && ["Agenda", R.byId(state.agendas, o.agendaId).title],
+    mark("Tanggal", "dates", `${formatRange(o.startsOn, o.endsOn)} (${dayCount(o.startsOn, o.endsOn)} hari)`), mark("Pelaksana", "members", memberList(o.members)),
+    mark("Tujuan", "destinations", h`<ul class="plain">${o.destinations.map((d) => h`<li>${d.place}<br><span class="muted">${formatRange(d.arriveOn, d.leaveOn)}</span></li>`)}</ul>`),
+    mark("Biaya", "costs", !R.hasCost(o) ? "Tidak berbiaya" : seesCost(o) ? h`<details><summary>${formatMoney(R.totalCents(o))}</summary>${costTable(o.costs)}</details>` : "Berbiaya. Rinciannya tidak ditampilkan untuk peran Anda.")]);
+};
+const timeline = (o) => h`<ol class="timeline">${[...o.events].reverse().map((e) => h`<li><time>${formatClock(e.at)}</time><div><strong>${e.summary}</strong> oleh ${nameOf(e.actorId)}${e.roleKey ? h`, ${R.STEP_ROLES[e.roleKey].toLowerCase()}${e.capacity !== "definitive" ? ` (${R.CAPACITIES[e.capacity]})` : ""}` : ""}${e.reason ? h`<blockquote>${e.reason}</blockquote>` : ""}${e.round > 1 || o.rounds.length > 1 ? h`<span class="muted">Putaran ${e.round}</span>` : ""}</div></li>`)}</ol>`;
+
+function orderDetail(id) {
+  const o = R.byId(state.orders, id);
+  if (!o || !sees(o)) return missing();
+  const mine = o.createdBy === ui.me, step = R.openStep(o), round = R.currentRound(o);
+  const primary = ["draft", "returned"].includes(o.status) && mine ? link(o.status === "returned" ? "Perbaiki" : "Lanjutkan mengisi", `st/${o.id}/ubah`, "primary", "edit")
+    : step && !R.decisionBlock(state, o, ui.me) ? link("Tinjau", `persetujuan/${o.id}`, "primary", "check")
+    : o.status === "approved" && has("operator") ? link("Terbitkan", `dokumen/${o.id}`, "primary", "doc")
+    : o.documents.length ? link("Lihat dokumen", `dokumen/${o.id}`, "primary", "doc") : "";
+  const where = step ? notice("info", `Menunggu ${R.STEP_ROLES[step.roleKey].toLowerCase()}`, `${step.holderId ? nameOf(step.holderId) : "Belum ada pejabat"}, sejak ${formatClock(step.openedAt)}.`, "clock")
+    : o.status === "returned" ? notice("warning", "Perlu diperbaiki", o.events.findLast((e) => e.reason).reason, "back") : o.status === "approved" ? notice("success", "Disetujui semua", "Operator surat akan menerbitkan dan memberi nomor.", "check")
+    : ["rejected", "cancelled", "revoked"].includes(o.status) ? notice("danger", ORDER_STATUS[o.status][0], o.events.findLast((e) => e.reason).reason, "x") : "";
+  return h`${back("st", "Surat Tugas")}${header(o.title || "Surat Tugas tanpa perihal", h`${o.code} ${badge(ORDER_STATUS[o.status])}`, primary)}${where}
+    <div class="columns"><section class="card"><h2>Isi</h2>${o.members.length && o.startsOn ? summary(o) : h`<p class="muted">Belum lengkap.</p>`}${mine && ["draft", "in_review", "returned", "approved"].includes(o.status) ? h`<div class="actions left">${button("Batalkan Surat Tugas", "cancel-order", { id: o.id, tone: "quiet-danger" })}</div>` : ""}</section>
+    <div class="stack">${round ? h`<section class="card"><h2>Persetujuan${round.no > 1 ? `, putaran ${round.no}` : ""}</h2>${steps(o, round.steps)}</section>` : ""}<section class="card"><h2>Riwayat</h2>${o.events.length ? timeline(o) : h`<p class="muted">Belum diajukan.</p>`}</section></div></div>`;
+}
+
+function queueScreen(id) {
+  const rows = queue(), o = id && R.byId(state.orders, id);
+  if (!has("pejabat")) return h`${header("Persetujuan")}${notice("info", "Khusus pejabat", "Peran Anda tidak membuka antrean persetujuan.")}`;
+  const list = listState(rows, { empty: "Tidak ada Surat Tugas yang menunggu Anda", render: (items) => h`<ol class="queue">${items.map((x) => h`<li><a class="card" href="#/persetujuan/${x.id}" ${x === o ? new Html('aria-current="true"') : ""}><strong>${x.title}</strong><span>${x.code}, ${formatRange(x.startsOn, x.endsOn)}</span><span class="muted">Menunggu sejak ${formatClock(R.openStep(x).openedAt)}</span></a></li>`)}</ol>` });
+  return h`${header("Persetujuan", "Yang paling lama menunggu berada di atas.")}<div class="review ${o ? "has-detail" : ""}"><div class="review-list">${list}</div>${o ? reviewPane(o) : rows.length ? h`<div class="card blank wide-only">${icon("inbox")}<h2>Pilih Surat Tugas untuk ditinjau</h2></div>` : ""}</div>`;
+}
+function reviewPane(o) {
+  if (!sees(o)) return missing();
+  const block = R.decisionBlock(state, o, ui.me), step = R.openStep(o), round = R.currentRound(o), prior = o.rounds.at(-2)?.snapshot, changed = new Set();
+  if (prior) {
+    for (const key of ["title", "taskText", "members", "destinations", "costs"]) if (JSON.stringify(prior[key]) !== JSON.stringify(o[key])) changed.add(key);
+    if (prior.startsOn !== o.startsOn || prior.endsOn !== o.endsOn) changed.add("dates");
+  }
+  const conflicts = R.conflictsOf(state, o), longer = o.agendaDates && dayCount(o.startsOn, o.endsOn) > dayCount(...o.agendaDates);
+  return h`<section class="card detail" aria-labelledby="review-title"><a class="back narrow-only" href="#/persetujuan">${icon("back")}Antrean</a><h2 id="review-title" tabindex="-1">${o.title}</h2><p class="muted">${o.code}, dibuat ${nameOf(o.createdBy)}, ${unitName(o.unitId)}${round.no > 1 ? `, putaran ${round.no}` : ""}</p>
+    ${longer ? notice("warning", "Lebih lama dari agendanya", `Agenda ${formatRange(...o.agendaDates)}, Surat Tugas ${formatRange(o.startsOn, o.endsOn)}.`) : ""}${conflicts.map((c) => notice("warning", "Tanggal bersamaan", `${nameOf(c.personId)} juga tercantum pada ${c.other.code}.`))}
+    ${summary(o, changed)}<h3>Langkah persetujuan</h3>${steps(o, round.steps)}
+    ${step && !block ? h`<div class="decision">${button("Setujui", "approve", { id: o.id, tone: "primary", name: "check" })}${button("Kembalikan", "return-order", { id: o.id, name: "back" })}${button("Tolak", "reject-order", { id: o.id, tone: "quiet-danger" })}</div>` : notice("info", "Tidak dapat diputuskan", block)}</section>`;
+}
+
+function documentsScreen() {
+  const rows = state.orders.filter((o) => (o.status === "approved" ? has("operator") : o.documents.length > 0) && sees(o) && matches(o.title, o.code, ...o.documents.map((d) => d.number.text)));
+  return h`${header("Dokumen", has("operator") ? "Terbitkan yang sudah disetujui, lalu unggah pindaiannya." : "Dokumen terbit dalam cakupan Anda.", link("Buku nomor", "buku-nomor"))}<div class="toolbar">${searchBox("Cari perihal, kode, atau nomor")}</div>
+    ${listState(rows, { empty: "Belum ada dokumen", render: (items) => table(["Surat Tugas", "Nomor ST", "Status"], items.map((o) => [h`<a href="#/dokumen/${o.id}">${o.title}</a><br><span class="muted">${o.code}</span>`, o.documents[0]?.number.text ?? "Belum bernomor", badge(ORDER_STATUS[o.status])]), "Daftar dokumen") })}`;
+}
+function documentDetail(id) {
+  const o = R.byId(state.orders, id);
+  if (!o || !sees(o)) return missing();
+  const issueBlocked = R.issueBlock(state, o, ui.me), revokeBlocked = R.revokeBlock(state, o, ui.me);
+  if (!o.documents.length) return h`${back("dokumen", "Dokumen")}${header("Terbitkan dokumen", `${o.title}, ${o.code}`)}${issueBlocked ? notice("info", "Belum dapat diterbitkan", issueBlocked) : h`${errorSummary()}<form class="card form" data-submit="issue" data-id="${o.id}" novalidate>
+      <p>Yang akan terbit: <strong>1 Surat Tugas${R.hasCost(o) ? ` dan ${o.members.length} SPD` : ""}</strong>. Nomor diberikan setelah Anda menekan Terbitkan dan tidak dapat dipakai ulang.</p>${input("datedOn", "Tanggal naskah", R.TODAY, { type: "date" })}${summary(o)}<div class="actions left"><button class="btn primary" type="submit">Terbitkan dan beri nomor</button></div></form>`}`;
+  return h`${back("dokumen", "Dokumen")}${header(o.title, h`${o.code} ${badge(ORDER_STATUS[o.status])}`, !revokeBlocked ? button("Cabut dokumen", "revoke", { id: o.id, tone: "quiet-danger" }) : "")}
+    ${o.status === "revoked" ? notice("danger", "Dicabut", o.events.at(-1).reason, "x") : o.status === "issued" && has("operator") ? notice("info", "Langkah berikutnya", "Cetak, mintakan tanda tangan, lalu unggah pindaiannya di bawah.", "print") : ""}
+    <ul class="doc-list">${o.documents.map((d) => h`<li class="card"><div><h2>${d.type === "st" ? "Surat Tugas" : `SPD ${nameOf(d.memberId)}`}</h2><p class="mono">${d.number.text}</p>${d.file ? h`<p class="muted">${d.file.name}, ${d.file.size < 1048576 ? `${Math.max(1, Math.round(d.file.size / 1024))} KB` : `${(d.file.size / 1048576).toFixed(1).replace(".", ",")} MB`}</p>` : h`<p class="muted">Pindaian belum diunggah</p>`}</div>
+      <div class="actions">${link("Pratinjau cetak", `cetak/${o.id}/${d.id}`, "", "print")}${has("operator") && d.status !== "revoked" ? h`<label class="btn file">${icon("upload")}${d.file ? "Ganti pindaian" : "Unggah pindaian"}<input type="file" class="visually-hidden" accept="application/pdf" data-upload="${d.id}" data-order="${o.id}" aria-label="Unggah pindaian ${d.number.text}"></label>` : ""}</div></li>`)}</ul>`;
+}
+const ledgerScreen = () => h`${back("dokumen", "Dokumen")}${header("Buku nomor", "Setiap nomor yang pernah diberikan. Nomor batal tetap tercatat dan tidak dipakai ulang.")}
+  ${table(["Nomor", "Jenis", "Status", "Alasan batal"], [...state.numbers].reverse().map((n) => [h`<span class="mono">${n.text}</span>`, n.type.toUpperCase(), badge(n.status === "issued" ? ["Terpakai", "check", "success"] : ["Batal", "x", "danger"]), n.voidReason ?? "-"]), "Buku nomor")}`;
+
+function printScreen(orderId, docId) {
+  const o = R.byId(state.orders, orderId), d = o && R.byId(o.documents, docId);
+  if (!d || !sees(o)) return missing();
+  const signer = R.person(state, d.signerId), prefix = d.signerCapacity === "definitive" ? "" : `${R.CAPACITIES[d.signerCapacity]} `, people = d.type === "st" ? o.members : o.members.filter((m) => m.personId === d.memberId);
+  const own = o.costs.filter((c) => c.memberId === d.memberId);
+  return h`<div class="no-print">${back(`dokumen/${o.id}`, "Dokumen")}${header("Pratinjau cetak", "Bentuk naskah ini contoh. Templat resmi belum ditetapkan.", button("Cetak", "print", { tone: "primary", name: "print" }))}</div>
+    <article class="paper ${d.status === "revoked" ? "revoked" : ""}"><div class="kop"><strong>PEMERINTAH KABUPATEN CONTOH</strong><strong>DINAS KESEHATAN CONTOH</strong><span>Jalan Contoh Nomor 1</span></div>
+      <h2>${d.type === "st" ? "SURAT TUGAS" : "SURAT PERJALANAN DINAS"}</h2><p class="center">Nomor ${d.number.text}</p>
+      ${d.type === "st" ? h`<table class="letter"><tbody><tr><th scope="row">Dasar</th><td>${o.agendaId ? `Agenda ${R.byId(state.agendas, o.agendaId).title}` : o.basisText}</td></tr></tbody></table><p class="center spaced">MENUGASKAN</p>` : ""}
+      <table class="letter"><tbody>${people.map((m, i) => { const p = R.person(state, m.personId); return h`<tr><th scope="row">${people.length > 1 ? `Kepada ${i + 1}` : "Kepada"}</th><td>${p.name}<br>NIP ${p.nip}<br>${p.rank ? h`${p.rank}<br>` : ""}${p.position}</td></tr>`; })}
+        <tr><th scope="row">Untuk</th><td>${o.title}. ${o.taskText}</td></tr><tr><th scope="row">Tujuan</th><td>${o.destinations.map((x) => x.place).join("; ")}</td></tr><tr><th scope="row">Tanggal</th><td>${formatRange(o.startsOn, o.endsOn)} (${dayCount(o.startsOn, o.endsOn)} hari)</td></tr>
+        ${d.type === "spd" && own.length ? h`<tr><th scope="row">Biaya</th><td>${own.map((c) => h`${COMPONENTS[c.component]} ${formatMoney(R.lineAmount(c.quantity, c.unitPrice))}<br>`)}</td></tr>` : ""}</tbody></table>
+      <div class="signature"><p>Kota Contoh, ${formatDate(d.datedOn)}<br>${prefix}${signer.position}</p><p class="space">(tanda tangan dan cap)</p><p>${signer.name}<br>NIP ${signer.nip}</p></div></article>`;
+}
+
+function officeScreen() {
+  const admin = has("admin");
+  return h`${header("Unit dan pejabat", "Wewenang menyetujui mengikuti daftar ini pada tanggal keputusan.", admin ? link("Tetapkan pejabat", "pejabat-baru", "primary", "plus") : "")}
+    ${state.units.filter((u) => state.holders.some((x) => x.unitId === u.id)).map((u) => h`<section class="group"><h2>${u.name} <span class="muted">${u.code}</span></h2>${table(["Jabatan", "Pejabat", "Masa berlaku", "Dasar"], state.holders.filter((x) => x.unitId === u.id).map((x) => [R.STEP_ROLES[x.roleKey], h`${nameOf(x.personId)}<br><span class="muted">${R.CAPACITIES[x.capacity]}${x.revoked ? ", diakhiri" : x.from > R.TODAY ? ", belum mulai" : ""}</span>`, `${formatDate(x.from)} sampai ${x.to ? formatDate(x.to) : "seterusnya"}`, x.decree]), `Pejabat ${u.name}`)}</section>`)}`;
+}
+function holderForm() {
+  const f = ui.form ?? { slot: "BA/unit_head", capacity: "acting_absent", from: R.TODAY };
+  const slots = state.holders.filter((x, i, all) => all.findIndex((y) => y.unitId === x.unitId && y.roleKey === x.roleKey) === i).map((x) => [`${x.unitId}/${x.roleKey}`, `${R.STEP_ROLES[x.roleKey]}, ${unitName(x.unitId)}`]);
+  if (!has("admin")) return missing();
+  return h`${back("pejabat", "Unit dan pejabat")}${header("Tetapkan pejabat", "Plt untuk jabatan kosong, Plh untuk pejabat yang berhalangan sementara.")}${errorSummary()}
+    <form class="card form" data-submit="assign-holder" novalidate>${select("slot", "Jabatan", slots, f.slot)}${select("capacity", "Kapasitas", [["acting_absent", "Plh, pejabat berhalangan"], ["acting_vacant", "Plt, jabatan kosong"], ["definitive", "Definitif"]], f.capacity)}
+      ${select("personId", "Pegawai yang ditunjuk", [["", "Pilih pegawai"], ...state.people.filter((p) => !p.roles.includes("auditor")).map((p) => [p.id, `${p.name}, ${p.position}`])], f.personId ?? "")}${input("decree", "Nomor keputusan atau surat perintah", f.decree)}
+      <div class="pair">${input("from", "Mulai", f.from, { type: "date" })}${input("to", "Sampai", f.to, { type: "date", hint: "Wajib untuk Plt dan Plh." })}</div><div class="actions left"><button class="btn primary" type="submit">Tetapkan</button>${link("Batal", "pejabat")}</div></form>`;
+}
+function policyScreen() {
+  return h`${header("Alur persetujuan", "Surat Tugas yang sedang berjalan tetap memakai versi saat diajukan.")}<div class="cards">${state.policies.map((p) => h`<section class="card"><h2>${p.orgLevel === "dinas" ? "Dinas" : "Puskesmas dan UPTD"}, versi ${p.version}</h2><p>${badge(p.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"])} <span class="muted">mulai ${formatDate(p.effectiveFrom)}</span></p>
+    <ol class="numbered">${p.steps.map((s) => h`<li>${R.STEP_ROLES[s.roleKey]}${s.condition === "has_cost" ? h` <span class="muted">hanya bila berbiaya</span>` : ""}${s.isFinal ? h` <span class="tag">Wajib, langkah akhir</span>` : ""}</li>`)}</ol>${p.status === "draft" && has("admin") ? h`<p class="muted">Disusun ${nameOf(p.createdBy)}. Penyusun tidak dapat menerbitkannya sendiri.</p><div class="actions left">${button("Terbitkan versi ini", "publish-policy", { id: p.id, tone: "primary" })}</div>` : ""}</section>`)}</div>`;
+}
+const templateScreen = () => h`${header("Templat naskah", "Dokumen yang sudah terbit tetap memakai versinya.")}${notice("warning", "Menunggu templat resmi", "Susunan kop, dasar, dan tanda tangan harus mengikuti tata naskah dinas daerah.")}
+  ${table(["Templat", "Versi", "Status", "Penyusun"], state.templates.map((t) => [t.type === "st" ? "Surat Tugas" : "Surat Perjalanan Dinas", String(t.version), badge(t.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"]), nameOf(t.createdBy)]), "Templat naskah")}`;
+const missing = () => h`<div class="card blank">${icon("search")}<h1 tabindex="-1">Data tidak ditemukan</h1><p>Mungkin sudah dihapus, atau berada di luar cakupan Anda.</p>${link("Ke beranda", "beranda")}</div>`;
+const back = (to, label) => h`<a class="back" href="#/${to}">${icon("back")}${label}</a>`;
+
+// -------------------------------------------------------------------- shell
+const MENU = [["beranda", "Beranda", "home", () => true], ["agenda", "Agenda", "calendar", () => true], ["st", "Surat Tugas", "doc", () => true], ["persetujuan", "Persetujuan", "inbox", () => has("pejabat")], ["dokumen", "Dokumen", "print", () => true],
+  ["pejabat", "Unit dan pejabat", "users", () => has("admin") || has("auditor") || has("pejabat")], ["alur", "Alur persetujuan", "flow", () => has("admin") || has("auditor") || has("pejabat")], ["templat", "Templat naskah", "template", () => has("admin") || has("auditor") || has("operator")]];
+const route = () => { const [name = "beranda", ...args] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean); return { name, args }; };
+const ACTIVE_MENU = { "agenda-baru": "agenda", cetak: "dokumen", "buku-nomor": "dokumen", "pejabat-baru": "pejabat" };
+function screen() {
+  const { name, args } = route();
+  switch (name) {
+    case "beranda": return homeScreen();
+    case "agenda": return args[0] ? agendaDetail(args[0]) : agendaScreen();
+    case "agenda-baru": return agendaForm();
+    case "st": return args[1] === "ubah" ? wizard(args[0]) : args[0] ? orderDetail(args[0]) : ordersScreen();
+    case "persetujuan": return queueScreen(args[0]);
+    case "dokumen": return args[0] ? documentDetail(args[0]) : documentsScreen();
+    case "buku-nomor": return ledgerScreen();
+    case "cetak": return printScreen(args[0], args[1]);
+    case "pejabat": return officeScreen();
+    case "pejabat-baru": return holderForm();
+    case "alur": return policyScreen();
+    case "templat": return templateScreen();
+    default: return missing();
+  }
+}
+function render({ focus } = {}) {
+  const current = ACTIVE_MENU[route().name] ?? route().name, count = queue().length;
+  document.documentElement.dataset.theme = ui.theme;
+  document.getElementById("app").innerHTML = h`<a class="skip" href="#main" data-do="focus" data-id="main">Langsung ke isi</a>
+    <div class="proto no-print" role="region" aria-label="Kendali prototipe"><strong>Prototipe</strong><span class="wide-only">Data contoh. Hilang saat halaman dimuat ulang.</span>
+      <label>Lihat sebagai <select data-change="persona">${PERSONAS.map(([id, label]) => h`<option value="${id}"${id === ui.me ? h` selected` : ""}>${label}</option>`)}</select></label>
+      <label>Keadaan <select data-change="view">${[["normal", "Normal"], ["loading", "Memuat"], ["error", "Gagal"]].map(([v, t]) => h`<option value="${v}"${v === ui.view ? h` selected` : ""}>${t}</option>`)}</select></label>${button("Ulangi dari awal", "reset")}</div>
+    <div class="shell ${ui.menu ? "menu-open" : ""}"><button type="button" class="scrim no-print" data-do="menu" tabindex="-1" aria-label="Tutup menu"></button>
+      <aside class="sidebar no-print" id="sidebar"><div class="brand"><span class="mark" aria-hidden="true">S</span><div>Satu Sehat Kobar<small>Dinas Kesehatan Contoh</small></div></div><nav aria-label="Menu utama"><ul>${MENU.filter((m) => m[3]()).map(([id, label, name]) => h`<li><a href="#/${id}" ${id === current ? new Html('aria-current="page"') : ""}>${icon(name)}${label}${id === "persetujuan" && count ? h`<span class="count">${count}<span class="visually-hidden"> menunggu</span></span>` : ""}</a></li>`)}</ul></nav></aside>
+      <div class="body"><div class="topbar no-print"><button type="button" class="btn icon-only narrow-only" data-do="menu" aria-expanded="${ui.menu}" aria-controls="sidebar" aria-label="Menu">${icon("menu")}</button><span class="who">${me().name}<small>${me().position}</small></span><button type="button" class="btn icon-only" data-do="theme" aria-label="${ui.theme === "light" ? "Pakai tema gelap" : "Pakai tema terang"}">${icon("sun")}</button></div>
+      <main id="main" tabindex="-1">${screen()}</main></div></div>`.text;
+  document.title = `${document.querySelector("main h1")?.textContent ?? "Prototipe"} - Satu Sehat Kobar`;
+  if (focus) (document.getElementById(focus) ?? document.querySelector(focus))?.focus();
+}
+const say = (text, tone = "success") => { const box = document.getElementById("toast"); box.className = `toast ${tone}`; box.textContent = text; clearTimeout(say.timer); say.timer = setTimeout(() => (box.className = "toast hidden"), 6000); };
+const go = (to) => { ui.errors = {}; ui.form = null; if (location.hash === `#/${to}`) render({ focus: "main h1" }); else location.hash = `/${to}`; };
+
+/** A reason or a second confirmation. Resolves with the reason, or null when cancelled. */
+function ask({ title, text, action, reason = true, danger = true }) {
+  const dialog = document.getElementById("dialog");
+  dialog.innerHTML = h`<form method="dialog" novalidate><h2 id="dialog-title">${title}</h2><p>${text}</p>${reason ? h`<div class="field"><label for="reason">Alasan</label><p class="hint" id="reason-hint">Paling sedikit 10 karakter. Terlihat oleh pembuat dan pelaksana.</p><textarea id="reason" rows="3" aria-describedby="reason-hint reason-error"></textarea><p class="error" id="reason-error" role="alert"></p></div>` : ""}<div class="actions"><button class="btn" value="cancel" formnovalidate>Batal</button><button class="btn ${danger ? "danger" : "primary"}" value="ok">${action}</button></div></form>`.text;
+  dialog.setAttribute("aria-labelledby", "dialog-title");
+  return new Promise((resolve) => {
+    dialog.querySelector("form").onsubmit = (event) => {
+      const value = dialog.querySelector("#reason")?.value.trim() ?? "";
+      if (event.submitter?.value === "ok" && reason && value.length < 10) {
+        event.preventDefault();
+        dialog.querySelector("#reason-error").textContent = "Tulis alasan, paling sedikit 10 karakter.";
+        dialog.querySelector("#reason").setAttribute("aria-invalid", "true");
+        dialog.querySelector("#reason").focus();
+      }
+    };
+    dialog.onclose = () => resolve(dialog.returnValue === "ok" ? dialog.querySelector("#reason")?.value.trim() ?? "" : null);
+    dialog.returnValue = "";
+    dialog.showModal();
+    const box = dialog.querySelector("#reason");
+    if (box) box.oninput = () => { if (box.value.trim().length >= 10) { box.removeAttribute("aria-invalid"); dialog.querySelector("#reason-error").textContent = ""; } };
+    (box ?? dialog.querySelector("button")).focus();
+  });
+}
+const attempt = (work, message, after) => { try { work(); say(message); after?.(); } catch (error) { if (!(error instanceof R.RuleError)) throw error; say(error.message, "danger"); render(); } };
+
+// ------------------------------------------------------------------ actions
+const draft = () => R.byId(state.orders, route().args[0]);
+const newOrder = (agenda) => {
+  const code = `ST-${["5XPRA", "8CWMU", "2HNVE", "7QDGY", "4KZJT", "9FBRS"][state.orders.length - 7] ?? `X${state.orders.length}`}`;
+  state.orders.push({ id: code, code, createdBy: ui.me, agendaId: agenda?.id ?? null, unitId: me().unitId, title: agenda?.title ?? "", basisText: "", taskText: "", startsOn: agenda?.startsOn ?? "", endsOn: agenda?.endsOn ?? "", agendaDates: agenda ? [agenda.startsOn, agenda.endsOn] : null,
+    members: [{ personId: ui.me, isLead: true }], destinations: [{ place: agenda?.place ?? "", arriveOn: agenda?.startsOn ?? "", leaveOn: agenda?.endsOn ?? "" }], costs: [], status: "draft", rounds: [], documents: [], events: [] });
+  ui.step = 1;
+  go(`st/${code}/ubah`);
+};
+const ACTIONS = {
+  focus: (id) => document.getElementById(id)?.focus(), menu: () => { ui.menu = !ui.menu; render({ focus: ui.menu ? "#sidebar a" : "main" }); }, theme: () => { ui.theme = ui.theme === "light" ? "dark" : "light"; render(); },
+  reset: () => { state = createState(); ui.query = {}; ui.view = "normal"; say("Data contoh dikembalikan."); go("beranda"); }, retry: () => { ui.view = "normal"; render({ focus: "main h1" }); }, "clear-search": () => { delete ui.query[route().name]; render({ focus: "q" }); }, print: () => window.print(),
+  "agenda-tab": (id) => { ui.agendaTab = id; render({ focus: `[data-id="${id}"]` }); },
+  "propose-agenda": (id) => { R.byId(state.agendas, id).status = "proposed"; R.byId(state.agendas, id).note = null; say("Agenda diajukan ke pejabat unit."); render({ focus: "main h1" }); },
+  "confirm-agenda": (id) => { R.byId(state.agendas, id).status = "confirmed"; say("Agenda dikonfirmasi."); render({ focus: "main h1" }); },
+  "return-agenda": async (id) => { const reason = await ask({ title: "Kembalikan agenda?", text: "Agenda kembali menjadi draf pembuatnya.", action: "Kembalikan", danger: false }); if (reason !== null) { Object.assign(R.byId(state.agendas, id), { status: "draft", note: reason }); say("Agenda dikembalikan."); render({ focus: "main h1" }); } },
+  "cancel-agenda": async (id) => {
+    const agenda = R.byId(state.agendas, id), active = R.activeOrdersOf(state, agenda);
+    if (active.length) return say(`Agenda masih memiliki Surat Tugas aktif: ${active.map((o) => o.code).join(", ")}. Selesaikan atau batalkan dulu.`, "danger");
+    const reason = await ask({ title: "Batalkan agenda?", text: "Agenda yang dibatalkan tidak dapat diaktifkan lagi.", action: "Batalkan agenda" });
+    if (reason !== null) attempt(() => R.cancelAgenda(state, agenda, reason), "Agenda dibatalkan.", () => render({ focus: "main h1" }));
+  },
+  "order-from-agenda": (id) => newOrder(R.byId(state.agendas, id)), "new-order": () => newOrder(),
+  "goto-step": (id) => { keep(); ui.errors = {}; ui.step = Number(id); render({ focus: "main form h2" }); }, "prev-step": () => { keep(); ui.errors = {}; ui.step -= 1; render({ focus: "main form h2" }); },
+  "add-member": (id) => { const o = draft(); o.members.push({ personId: id, isLead: o.members.length === 0 }); ui.errors = {}; ui.staffQuery = ""; render({ focus: "staff" }); },
+  "remove-member": (id) => { const o = draft(), lead = o.members.find((m) => m.personId === id).isLead; o.members = o.members.filter((m) => m.personId !== id); if (lead && o.members[0]) o.members[0].isLead = true; o.costs = o.costs.filter((c) => c.memberId !== id); render({ focus: "members" }); },
+  lead: (id) => { draft().members.forEach((m) => (m.isLead = m.personId === id)); render({ focus: "members" }); },
+  "add-destination": () => { keep(); const o = draft(); o.destinations.push({ place: "", arriveOn: o.startsOn, leaveOn: o.endsOn }); render({ focus: `place-${o.destinations.length - 1}` }); }, "remove-destination": (id) => { keep(); draft().destinations.splice(Number(id), 1); render({ focus: "place-0" }); },
+  "add-cost": () => { keep(); const o = draft(); o.costs.push({ memberId: null, component: "transport", fund: "CONTOH-A", quantity: "1.00", unitLabel: "kali", unitPrice: "0.00" }); render({ focus: `component-${o.costs.length - 1}` }); }, "remove-cost": (id) => { keep(); draft().costs.splice(Number(id), 1); render({ focus: "main form h2" }); },
+  "cancel-order": async (id) => { const reason = await ask({ title: "Batalkan Surat Tugas?", text: "Surat Tugas tetap dapat dibaca, tetapi tidak dapat dilanjutkan.", action: "Batalkan Surat Tugas" }); if (reason !== null) attempt(() => R.cancelOrder(state, R.byId(state.orders, id), ui.me, reason), "Surat Tugas dibatalkan.", () => render({ focus: "main h1" })); },
+  approve: (id) => decideWith(id, "approve", "", "Disetujui."),
+  "return-order": async (id) => { const reason = await ask({ title: "Kembalikan untuk diperbaiki?", text: "Setelah diperbaiki, persetujuan dimulai lagi dari langkah pertama.", action: "Kembalikan", danger: false }); if (reason !== null) decideWith(id, "return", reason, "Dikembalikan ke pembuatnya."); },
+  "reject-order": async (id) => { const reason = await ask({ title: "Tolak Surat Tugas?", text: "Penolakan bersifat akhir. Bila masih dapat diperbaiki, pilih Kembalikan.", action: "Tolak" }); if (reason !== null) decideWith(id, "reject", reason, "Surat Tugas ditolak."); },
+  revoke: async (id) => { const reason = await ask({ title: "Cabut dokumen?", text: "Surat Tugas dan semua SPD-nya dicabut. Nomornya menjadi batal dan tidak dipakai ulang.", action: "Cabut dokumen" }); if (reason !== null) attempt(() => R.revokeDocuments(state, R.byId(state.orders, id), ui.me, reason), "Dokumen dicabut.", () => render({ focus: "main h1" })); },
+  "publish-policy": async (id) => { const policy = R.byId(state.policies, id), ok = await ask({ title: "Terbitkan versi ini?", text: `Berlaku mulai ${formatDate(policy.effectiveFrom)} untuk pengajuan baru.`, action: "Terbitkan", reason: false, danger: false }); if (ok !== null) attempt(() => R.publishPolicy(policy, ui.me), "Versi alur diterbitkan.", () => render({ focus: "main h1" })); }
+};
+function decideWith(id, decision, reason, message) {
+  const order = R.byId(state.orders, id);
+  attempt(() => R.decide(state, order, ui.me, decision, reason, R.currentRound(order).digest), `${order.code}: ${message}`, () => go("persetujuan"));
+}
+
+/** Copy the visible wizard form into the draft, so moving between steps never loses typing. */
+function keep() {
+  const form = document.querySelector("main form[data-submit^='step-']");
+  if (!form) return;
+  const o = draft(), f = Object.fromEntries(new FormData(form));
+  if (ui.step === 1) Object.assign(o, { title: f.title, taskText: f.taskText, basisText: f.basisText ?? "", startsOn: f.startsOn, endsOn: f.endsOn });
+  if (ui.step === 3) o.destinations = o.destinations.map((_, i) => ({ place: f[`place-${i}`], arriveOn: f[`arriveOn-${i}`], leaveOn: f[`leaveOn-${i}`] }));
+  if (ui.step === 4) o.costs = o.costs.map((c, i) => ({ ...c, component: f[`component-${i}`], memberId: f[`member-${i}`] || null, unitLabel: f[`unit-${i}`], quantity: decimal(f[`cost-quantity-${i}`], c.quantity), unitPrice: decimal(f[`cost-price-${i}`], c.unitPrice) }));
+}
+/** "100.000" and "2,5" as Indonesians type them; null when it is not a number. */
+const parseDecimal = (text) => { const clean = text.trim().replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return /^\d{1,12}(\.\d{1,2})?$/.test(clean) ? `${clean.split(".")[0]}.${(clean.split(".")[1] ?? "").padEnd(2, "0")}` : null; };
+const decimal = (text, fallback) => parseDecimal(text) ?? fallback;
+function advance(order) {
+  const errors = Object.fromEntries(Object.entries(R.validateOrder(order)).filter(([key]) => STEP_OF(key) === ui.step));
+  ui.errors = errors;
+  if (!Object.keys(errors).length) ui.step += 1;
+  render({ focus: Object.keys(errors).length ? "error-summary" : "main form h2" });
+}
+const SUBMITS = {
+  search: (f) => { ui.query[route().name] = f.q.trim(); render({ focus: "q" }); },
+  "save-agenda": (f) => {
+    ui.errors = {}; ui.form = f;
+    if (f.title.trim().length < 3) ui.errors.title = "Isi judul, paling sedikit 3 karakter.";
+    if (!f.startsOn) ui.errors.startsOn = "Pilih tanggal mulai.";
+    if (!f.endsOn) ui.errors.endsOn = "Pilih tanggal selesai."; else if (f.endsOn < f.startsOn) ui.errors.endsOn = "Tanggal selesai tidak boleh mendahului tanggal mulai.";
+    if (f.place.trim().length < 2) ui.errors.place = "Isi tempat kegiatan.";
+    if (Object.keys(ui.errors).length) return render({ focus: "error-summary" });
+    const id = `A${state.agendas.length + 1}`;
+    state.agendas.push({ ...f, time: f.time.replace(":", "."), id, unitId: me().unitId, status: "draft", createdBy: ui.me, note: null });
+    say("Draf agenda tersimpan."); go(`agenda/${id}`);
+  },
+  "step-task": () => { keep(); const o = draft(); if (o.destinations.length === 1 && o.startsOn && o.endsOn) { const d = o.destinations[0]; if (!d.arriveOn || d.arriveOn < o.startsOn) d.arriveOn = o.startsOn; if (!d.leaveOn || d.leaveOn > o.endsOn) d.leaveOn = o.endsOn; } advance(o); },
+  "step-members": () => advance(draft()), "step-destinations": () => { keep(); advance(draft()); },
+  "step-costs": (f) => {
+    const errors = {};
+    draft().costs.forEach((_, i) => { if (!parseDecimal(f[`cost-quantity-${i}`])) errors[`cost-quantity-${i}`] = `Volume baris ${i + 1} harus berupa angka.`; const price = parseDecimal(f[`cost-price-${i}`]); if (!price || price === "0.00") errors[`cost-price-${i}`] = `Isi harga satuan baris ${i + 1}.`; });
+    keep();
+    ui.errors = errors;
+    if (!Object.keys(errors).length) ui.step = 5;
+    render({ focus: Object.keys(errors).length ? "error-summary" : "main form h2" });
+  },
+  "submit-order": () => {
+    const o = draft(), errors = R.validateOrder(o), keys = Object.keys(errors);
+    if (keys.length) { ui.errors = errors; ui.step = STEP_OF(keys[0]); return render({ focus: "error-summary" }); }
+    attempt(() => R.submitOrder(state, o, ui.me), `${o.code} diajukan.`, () => go(`st/${o.id}`));
+  },
+  issue: (f, form) => { const o = R.byId(state.orders, form.dataset.id); if (!f.datedOn) { ui.errors = { datedOn: "Pilih tanggal naskah." }; return render({ focus: "error-summary" }); } attempt(() => R.issueDocuments(state, o, ui.me, f.datedOn), "Dokumen terbit dan bernomor.", () => go(`dokumen/${o.id}`)); },
+  "assign-holder": (f) => { const [unitId, roleKey] = f.slot.split("/"); ui.form = f; ui.errors = R.assignHolder(state, { unitId, roleKey, personId: f.personId, capacity: f.capacity, decree: f.decree, from: f.from, to: f.to || null }); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" }); say("Pejabat ditetapkan."); go("pejabat"); }
+};
+
+// ------------------------------------------------------------------- events
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-do]");
+  if (!target) return;
+  if (target.tagName === "A") event.preventDefault();
+  ACTIONS[target.dataset.do](target.dataset.id);
+});
+document.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-submit]");
+  if (!form) return;
+  event.preventDefault();
+  SUBMITS[form.dataset.submit](Object.fromEntries(new FormData(form)), form);
+});
+document.addEventListener("input", (event) => {
+  if (event.target.dataset.live !== "staff") return;
+  ui.staffQuery = event.target.value;
+  const at = event.target.selectionStart;
+  render({ focus: "staff" });
+  document.getElementById("staff").setSelectionRange(at, at);
+});
+document.addEventListener("change", async (event) => {
+  const { change, upload, order } = event.target.dataset;
+  if (change === "persona") { ui.me = event.target.value; ui.query = {}; go("beranda"); }
+  if (change === "view") { ui.view = event.target.value; render({ focus: "[data-change='view']" }); }
+  if (upload) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
+    attempt(() => R.attachSigned(state, R.byId(state.orders, order), upload, ui.me, { name: file.name, size: file.size, isPdf: head === "%PDF-" }), "Pindaian tersimpan di halaman ini saja.", () => render({ focus: "main h1" }));
+  }
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && ui.menu) { ui.menu = false; render({ focus: "[data-do='menu'][aria-expanded]" }); } });
+window.addEventListener("hashchange", () => {
+  if (location.hash && !location.hash.startsWith("#/")) return;
+  ui.errors = {}; ui.menu = false; ui.staffQuery = "";
+  if (!(route().args[1] === "ubah")) ui.step = 1;
+  render({ focus: route().name === "persetujuan" && route().args[0] ? "review-title" : "main h1" });
+  window.scrollTo(0, 0);
+});
+render();
