@@ -6,7 +6,7 @@
 - Last updated: `2026-12-15`
 - Changeset: `Draf 26 issue S1/01 sampai S1/26 dari backlog, dengan REQ, TST, dan artefak dari spesifikasi.`
 
-Draf ini menjabarkan Fase S1 di [backlog.md](../backlog.md) menjadi isi issue. **Issue-nya belum dibuat di GitHub.** Pembuatannya menunggu persetujuan pemilik atas daftar ini, dan pengerjaannya menunggu [Gerbang 9](../gerbang-9.md) lolos. Tidak ada kode yang boleh ditulis dari draf ini sebelum itu.
+Draf ini menjabarkan Fase S1 di [backlog.md](../backlog.md) menjadi isi issue. **Issue-nya belum dibuat di GitHub.** Pemilik produk memilih pada 15 Desember 2026 untuk membuatnya setelah [Gerbang 9](../gerbang-9.md) lolos, dari spesifikasi yang sudah diperbarui (#152). Tidak ada kode yang boleh ditulis dari draf ini sebelum itu.
 
 REQ, TST, layar, tabel, izin, operasi, algoritma, dan ancaman diambil dari `docs/ssk/spec/requirements.yaml` pada 15 Desember 2026. Bila spesifikasi berubah karena keputusan atau uji (#152), daftar ini disusun ulang dari spesifikasi, bukan disunting tangan.
 
