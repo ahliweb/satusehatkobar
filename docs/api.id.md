@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](api.md)
 
-<!-- i18n-source-hash: sha256:d3983689874894a3c6ec63e2c6e56e5468e4477bda755498029e221371c7d250 -->
+<!-- i18n-source-hash: sha256:250c9b5e90d64ce61b8372624e2ce3ead0eee17b7045b69fbb99af33388722be -->
 
 # API
 
@@ -654,7 +654,7 @@ Semua di sini milik `apps/cms` sendiri, dimiliki modul-modul yang dibawa subtree
 | `POST /api/v1/analytics/collect`                           | **peramban pembaca**      | anonim, terikat Origin ([ADR-0012](adr/0012-first-party-visitor-analytics-with-an-opt-in-ga4-switch.md))                                                                                                                                                                                                             |
 | `POST /api/v1/newsletter/{subscribe,confirm,unsubscribe}`  | **peramban pembaca**      | anonim, terikat Origin; path konfirmasi/berhenti adalah **kontrak CMS** (`NEWSLETTER_CONFIRM_PATH`/`NEWSLETTER_UNSUBSCRIBE_PATH` di `apps/cms/src/modules/newsletter/domain/newsletter-mail.ts`), itulah sebabnya aplikasi ini menyajikan `/newsletter/confirm` dan `/newsletter/unsubscribe` persis dengan nama itu |
 
-Himpunan permission kredensial build di-seed oleh `tools/seed-borneojek-mart.ts`; mengubahnya di sana **merotasi** kredensial pada seed run berikutnya, sehingga `AWCMS_API_TOKEN` yang masih memegang rahasia lama mulai gagal dengan 401 (langkah rekonsiliasi issue #57 mencetak penggantinya).
+Himpunan permission kredensial build di-seed oleh tools/seed-borneojek-mart.ts; mengubahnya di sana **merotasi** kredensial pada seed run berikutnya, sehingga `AWCMS_API_TOKEN` yang masih memegang rahasia lama mulai gagal dengan 401 (langkah rekonsiliasi issue #57 mencetak penggantinya).
 
 ## Belum dibangun
 

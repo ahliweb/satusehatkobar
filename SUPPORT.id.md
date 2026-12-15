@@ -1,12 +1,12 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](SUPPORT.md)
 
-<!-- i18n-source-hash: sha256:13bbb8ef0a69394ed787a3b7c66740f7991fd0f31a57bb443e25177f221fcf63 -->
+<!-- i18n-source-hash: sha256:bf851ead25920605e130787fab78c8afb192309ed153bdf2bb40e105a589db3a -->
 
 # Dukungan
 
 ## Yang BUKAN kanal ini
 
-**Repo ini menyimpan kode dan dokumentasi untuk me-re-platform borneojek-mart, bukan toko yang sudah tayang atau layanan pelanggannya.** Belum ada deployment produksi platform ini yang hidup — lihat [`docs/deployment.md`](docs/deployment.md) dan [`SECURITY.md`](SECURITY.md) untuk rincian persis apa yang sudah dan belum disediakan — dan sekalipun nanti sudah ada, masalah pesanan, pembayaran, atau akun pelanggan di toko yang berjalan bukan sesuatu yang ditangani oleh issue tracker repo ini.
+**Repo ini menyimpan kode dan dokumentasi untuk Satu Sehat Kobar, bukan toko yang sudah tayang atau layanan pelanggannya.** Belum ada deployment produksi platform ini yang hidup — lihat [`docs/deployment.md`](docs/deployment.md) dan [`SECURITY.md`](SECURITY.md) untuk rincian persis apa yang sudah dan belum disediakan — dan sekalipun nanti sudah ada, masalah pesanan, pembayaran, atau akun pelanggan di toko yang berjalan bukan sesuatu yang ditangani oleh issue tracker repo ini.
 
 Pertanyaan tentang kode, workspace, cakupan re-platform, atau integrasi dengan `apps/cms` dipersilakan lewat GitHub Issues.
 

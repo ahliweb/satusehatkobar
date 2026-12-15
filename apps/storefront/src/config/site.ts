@@ -23,8 +23,8 @@ const siteUrl = readEnvOr("SITE_URL", "http://localhost:4321").replace(
 );
 
 export const siteConfig = {
-  name: readEnvOr("SITE_NAME", "Borneojek Mart"),
-  description: readEnvOr("SITE_DESCRIPTION", "Katalog produk borneojek-mart."),
+  name: readEnvOr("SITE_NAME", "Satu Sehat Kobar"),
+  description: readEnvOr("SITE_DESCRIPTION", "Profil resmi Satu Sehat Kobar."),
   siteUrl,
   domain: new URL(siteUrl).host
 };
@@ -68,11 +68,11 @@ export type DefaultIdentity = {
 };
 
 export const DEFAULT_IDENTITY: DefaultIdentity = {
-  name: "BjekMart",
-  description: "Belanja online hemat, mudah, dan terpercaya di BjekMart",
-  contactEmail: "borneojekpangkalanbun@gmail.com",
-  contactPhone: "0851-2868-8885",
-  address: "Jl. Ahmad Wongso RT 19 Kelurahan Madurejo, Kotawaringin Barat"
+  name: "Satu Sehat Kobar",
+  description: "Solusi tepercaya dari Satu Sehat Kobar",
+  contactEmail: "kontak@satusehatkobar.test",
+  contactPhone: null,
+  address: null
 };
 
 /**
@@ -83,7 +83,7 @@ export const DEFAULT_IDENTITY: DefaultIdentity = {
  * `secondary` in particular has no CMS equivalent to override it with.
  */
 export const DEFAULT_THEME_COLORS = {
-  primary: "#10b981",
-  secondary: "#0f766e",
-  accent: "#f59e0b"
+  primary: "#0f766e",
+  secondary: "#134e4a",
+  accent: "#b45309"
 } as const;

@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](status.md)
 
-<!-- i18n-source-hash: sha256:7e5a0b03b7094991cda5d7c08fc19aea5ed111d89de22a573573c087610b9640 -->
+<!-- i18n-source-hash: sha256:41311f9de618bc3ec0e14ac192b9864b54e435ebbbac78803325fdce4a571474 -->
 
 # Status
 
@@ -221,7 +221,7 @@ Dibangun, di balik dua saklar yang keduanya mati secara bawaan: flag build store
 
 ## Mekanisme template
 
-`bun run template:init` (`tools/template-init.ts`) adalah CLI idempoten yang dijalankan repositori turunan sekali untuk menulis ulang permukaan brand-nya — nama, domain, warna, kontak, profil pilihan — tidak pernah menyentuh `apps/cms/**`. Keempat leg `local-ci/template-*` milik `bun run ci:template` (`tools/ci/runners/template.ts`, sebelumnya `.github/workflows/template-init-smoke.yml`) mematriks-kannya atas tiga profil (`toko`, `berita`, `landing`, `root`); keempatnya adalah status check wajib. Seed per profil hidup di `tools/seed-data/profil/{toko,berita,landing}/**`; konten referensi BjekMart sendiri (dipertahankan sebagai contoh kerja template) adalah `tools/seed-data/contoh/borneojek-mart/**`. Walkthrough lengkap: [`docs/template.md`](template.id.md) dan [ADR-0018](adr/0018-awcms-one-is-a-template-with-build-profiles-and-an-idempotent-init.md).
+`bun run template:init` (`tools/template-init.ts`) adalah CLI idempoten yang dijalankan repositori turunan sekali untuk menulis ulang permukaan brand-nya — nama, domain, warna, kontak, profil pilihan — tidak pernah menyentuh `apps/cms/**`. Keempat leg `local-ci/template-*` milik `bun run ci:template` (`tools/ci/runners/template.ts`, sebelumnya `.github/workflows/template-init-smoke.yml`) mematriks-kannya atas tiga profil (`toko`, `berita`, `landing`, `root`); keempatnya adalah status check wajib. Seed per profil hidup di `tools/seed-data/profil/{toko,berita,landing}/**`; konten referensi BjekMart sendiri (dipertahankan sebagai contoh kerja template) adalah tools/seed-data/contoh/borneojek-mart/**. Walkthrough lengkap: [`docs/template.md`](template.id.md) dan [ADR-0018](adr/0018-awcms-one-is-a-template-with-build-profiles-and-an-idempotent-init.md).
 
 ## Ops dan deployment
 

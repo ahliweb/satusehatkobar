@@ -13,11 +13,11 @@ description: "Gunakan SEBELUM membaca banyak berkas untuk menjawab pertanyaan ar
 - Last updated: `2026-11-09`
 - Changeset: `Menambahkan mode graf lokal-saja: graf melebihi batas ukuran tidak di-commit, dibangun lokal.`
 
-Repo ini punya knowledge graph di `graphify-out/`. Tujuannya satu: menjawab pertanyaan struktur dengan membaca peta kecil, bukan puluhan berkas, sehingga token AI lebih hemat.
+Repo ini punya knowledge graph di graphify-out/. Tujuannya satu: menjawab pertanyaan struktur dengan membaca peta kecil, bukan puluhan berkas, sehingga token AI lebih hemat.
 
 ## Urutan kerja
 
-1. Buka `graphify-out/GRAPH_REPORT.md` (god node, komunitas, pertanyaan yang disarankan).
+1. Buka graphify-out/GRAPH_REPORT.md (god node, komunitas, pertanyaan yang disarankan).
 2. Tanyakan ke graf:
    - `graphify query "<pertanyaan>"` untuk konteks luas (tambah `--dfs` untuk menelusuri satu jalur, `--budget N` untuk membatasi token).
    - `graphify path "A" "B"` untuk jalur terpendek antara dua konsep.
@@ -33,7 +33,7 @@ Repo ini punya knowledge graph di `graphify-out/`. Tujuannya satu: menjawab pert
 
 ## Status graf: kode saja atau penuh
 
-- Bila `graphify-out/STATUS.md` ada, graf baru berisi **kode (AST)**: dokumen (Markdown, PDF, gambar) belum diekstrak. Untuk pertanyaan tentang dokumen, jalankan dulu `/graphify . --update` lewat skill `graphify`, lalu hapus `graphify-out/STATUS.md` dan commit hasilnya bersama perubahan terkait. Ekstraksi dokumen memakai LLM (agent sendiri atau Gemini bila kunci tersedia) dan memakan token sekali di awal; hasilnya di-cache.
+- Bila graphify-out/STATUS.md ada, graf baru berisi **kode (AST)**: dokumen (Markdown, PDF, gambar) belum diekstrak. Untuk pertanyaan tentang dokumen, jalankan dulu `/graphify . --update` lewat skill `graphify`, lalu hapus graphify-out/STATUS.md dan commit hasilnya bersama perubahan terkait. Ekstraksi dokumen memakai LLM (agent sendiri atau Gemini bila kunci tersedia) dan memakan token sekali di awal; hasilnya di-cache.
 - Bila `STATUS.md` memuat `Mode: lokal-saja`, graf terlalu besar untuk di-commit: bangun lokal dengan `graphify update .` dan jangan di-commit (`graph.json` dan `GRAPH_REPORT.md` diabaikan git).
 - Tanpa `STATUS.md`, graf dianggap sudah memuat dokumen.
 - Graf kode murni tidak memerlukan API key dan tidak memakai LLM: `graphify update .`.
@@ -48,7 +48,7 @@ Repo ini punya knowledge graph di `graphify-out/`. Tujuannya satu: menjawab pert
 
 ## Larangan
 
-- Jangan mengedit isi `graphify-out/` dengan tangan.
+- Jangan mengedit isi graphify-out/ dengan tangan.
 - Jangan memasang `graphify hook install`: hook mengubah `graph.json` setelah commit sehingga working tree kotor, dan hanya menyegarkan kode.
 - Jangan memasukkan rahasia, token, atau data pribadi ke berkas yang masuk graf; graphify melewatkan berkas sensitif, tetapi tetap periksa.
 
@@ -56,18 +56,18 @@ Repo ini punya knowledge graph di `graphify-out/`. Tujuannya satu: menjawab pert
 
 | Berkas | Dilacak | Catatan |
 | --- | --- | --- |
-| `graphify-out/graph.json` | Ya | Dibaca `graphify query` dan agent lain tanpa membangun ulang; path relatif |
-| `graphify-out/GRAPH_REPORT.md` | Ya | Ringkasan god node dan komunitas |
-| `graphify-out/STATUS.md` | Ya | Penanda graf kode saja; dihapus setelah ekstraksi dokumen |
-| `graphify-out/.graphify_labels.json{,.sig}` | Ya | Nama komunitas hasil kurasi |
-| `graphify-out/cache/`, `manifest.json`, `cost.json`, `graph.html`, `.graphify_*` lain | Tidak | Berisi mtime/hash lokal atau dibuat ulang |
-| `graphify-out/obsidian/` | Tidak | Vault lokal |
+| graphify-out/graph.json | Ya | Dibaca `graphify query` dan agent lain tanpa membangun ulang; path relatif |
+| graphify-out/GRAPH_REPORT.md | Ya | Ringkasan god node dan komunitas |
+| graphify-out/STATUS.md | Ya | Penanda graf kode saja; dihapus setelah ekstraksi dokumen |
+| graphify-out/.graphify_labels.json{,.sig} | Ya | Nama komunitas hasil kurasi |
+| graphify-out/cache/, `manifest.json`, `cost.json`, `graph.html`, `.graphify_*` lain | Tidak | Berisi mtime/hash lokal atau dibuat ulang |
+| graphify-out/obsidian/ | Tidak | Vault lokal |
 
 `.graphifyignore` mengatur cakupan graf (sintaks gitignore). Tambahkan baris di sana bila ada folder besar yang bukan objek pertanyaan; jangan mengecualikan kode milik repo.
 
 ## Obsidian (opsional, lokal)
 
-- `graphify export obsidian` (atau `/graphify . --obsidian` di agent) membuat vault graf di `graphify-out/obsidian/`: satu catatan per node plus `graph.canvas`. Folder ini diabaikan Git dan ditimpa saat ekspor ulang; jangan diedit.
+- `graphify export obsidian` (atau `/graphify . --obsidian` di agent) membuat vault graf di graphify-out/obsidian/: satu catatan per node plus `graph.canvas`. Folder ini diabaikan Git dan ditimpa saat ekspor ulang; jangan diedit.
 - Buka folder itu dengan aplikasi Obsidian (Open folder as vault). Aplikasi harus dipasang pemilik mesin; skill ini tidak memasangnya.
 
 ## Bila CLI `graphify` tidak ada
