@@ -2,28 +2,28 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Rancangan issue slice S1, E1, dan E2. Belum ada issue yang dibuat di GitHub.`
+- Changeset: `Issue fase K dibuat di GitHub (#146 sampai #157); K/06 selesai lewat PR #158.`
 
-Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
+Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
 ## Fase K: sebelum Gerbang 9
 
-| Judul | Ukuran | Bergantung pada |
-| --- | --- | --- |
-| `[K/01] riset: ukur proses ST manual selama satu bulan` | M | - |
-| `[K/02] riset: uji prototipe dengan 5 sampai 8 pegawai` | M | - |
-| `[K/03] tugas: selesaikan OD-01 tentang SRIKANDI dan nomor surat` | S | - |
-| `[K/04] tugas: kumpulkan jadwal retensi dan baca perbup standar harga satuan` | S | - |
-| `[K/05] tugas: selesaikan OD-02 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16` | M | K/04 |
-| `[K/06] tugas: nonaktifkan modul template yang tidak dipakai per tenant` | M | - |
-| `[K/07] tugas: perbarui spesifikasi dari hasil uji dan keputusan` | M | K/02, K/05 |
-| `[K/08] tugas: tinjauan Gerbang 9 oleh orang selain penyusun` | S | K/07 |
-| `[K/09] tugas: minta naskah peraturan pembentukan UPTD farmasi dan laboratorium` | S | - |
-| `[K/10] tugas: kumpulkan daftar desa per puskesmas, pustu, dan poskesdes` | S | - |
-| `[K/11] tugas: minta pendapat tertulis tentang Perbup 7/2025 Pasal 17 (OD-17)` | S | - |
-| `[K/12] tugas: pastikan pemakaian SRIKANDI dan Esign Client Service di daerah` | S | - |
+| Judul | Issue | Ukuran | Bergantung pada |
+| --- | --- | --- | --- |
+| `[K/01] riset: ukur proses ST manual selama satu bulan` | #146 | M | - |
+| `[K/02] riset: uji prototipe dengan 5 sampai 8 pegawai` | #147 | M | - |
+| `[K/03] tugas: selesaikan OD-01 tentang SRIKANDI dan nomor surat` | #148 | S | - |
+| `[K/04] tugas: kumpulkan jadwal retensi dan baca perbup standar harga satuan` | #149 | S | - |
+| `[K/05] tugas: selesaikan OD-02 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16` | #150 | M | K/04 |
+| `[K/06] tugas: nonaktifkan modul template yang tidak dipakai per tenant` | #151, selesai lewat PR #158 | M | - |
+| `[K/07] tugas: perbarui spesifikasi dari hasil uji dan keputusan` | #152 | M | K/02, K/05 |
+| `[K/08] tugas: tinjauan Gerbang 9 oleh orang selain penyusun` | #153 | S | K/07 |
+| `[K/09] tugas: minta naskah peraturan pembentukan UPTD farmasi dan laboratorium` | #154 | S | - |
+| `[K/10] tugas: kumpulkan daftar desa per puskesmas, pustu, dan poskesdes` | #155 | S | - |
+| `[K/11] tugas: minta pendapat tertulis tentang Perbup 7/2025 Pasal 17 (OD-17)` | #156 | S | - |
+| `[K/12] tugas: pastikan pemakaian SRIKANDI dan Esign Client Service di daerah` | #157 | S | - |
 
 ## Fase S1: setelah Gerbang 9
 
@@ -67,6 +67,10 @@ Irisan N tidak bergantung pada BSrE, sehingga dapat dirilis lebih dulu.
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- Kolom Issue untuk fase K (#146 sampai #157); K/06 ditandai selesai lewat PR #158.
 
 ### 2026-12-15 - v0.1.0
 
