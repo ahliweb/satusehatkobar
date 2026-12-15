@@ -75,7 +75,7 @@ requirements:
     measure: jumlah pembatalan yang ditolak karena ST aktif
     scenarios:
       - Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
-      - Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan nomor pelacakan ST tersebut.
+      - Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
     ui: [UI-03]
     tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_duty_orders]
     perm: [ssk.agendas.cancel]
@@ -360,14 +360,14 @@ requirements:
     alg: []
   - id: REQ-022
     cap: CAP-03
-    title: Pemberitahuan dalam aplikasi
+    title: Penanda tugas dalam aplikasi
     persona: PSN-04
     moscow: Should
-    statement: When sebuah langkah persetujuan menjadi aktif, sistem HARUS membuat pemberitahuan dalam aplikasi bagi pemegang jabatannya tanpa memuat data pribadi pelaksana.
+    statement: When sebuah langkah persetujuan menjadi aktif, sistem HARUS menampilkannya sebagai tugas di Beranda pemegang jabatannya beserta jumlah yang menunggu.
     measure: lama dari langkah aktif sampai dibuka
     scenarios:
-      - Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu pemberitahuan berisi nomor pelacakan dan tautan tampil.
-      - Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak menerima pemberitahuan.
+      - Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu tugas berisi kode pelacakan dan tautan tampil di Beranda.
+      - Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak melihat tugas untuk ST itu.
     ui: [UI-01]
     tbl: [awcms_ssk_approval_steps]
     perm: [ssk.duty_decisions.approve]
@@ -448,7 +448,7 @@ requirements:
     statement: Sistem HARUS menyimpan pindaian dokumen bertanda tangan sebagai berkas privat beserta sidik jari SHA-256.
     measure: persentase dokumen terbit yang sudah diunggah
     scenarios:
-      - Given dokumen terbit, When operator mengunggah PDF 2 MB, Then status menjadi ditandatangani dan sidik jarinya tampil.
+      - Given dokumen terbit, When operator mengunggah PDF 2 MB dan pemindaian menyatakannya bersih, Then status menjadi ditandatangani dan sidik jarinya tampil.
       - Given berkas bukan PDF walaupun namanya berakhiran pdf, When diunggah, Then sistem menolak dan tidak menyimpan berkas.
     ui: [UI-08]
     tbl: [awcms_ssk_document_files, awcms_ssk_documents]
@@ -596,7 +596,7 @@ requirements:
     statement: Sistem HARUS mencatat pelaku, waktu, objek, dan hasil setiap tulis dan setiap penolakan akses tanpa menyalin data pribadi ke dalam catatan.
     measure: cakupan rute yang tercatat (uji otomatis)
     scenarios:
-      - Given sebuah keputusan persetujuan, When auditor mencari nomor pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
+      - Given sebuah keputusan persetujuan, When auditor mencari kode pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
       - Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
     ui: [UI-06]
     tbl: [awcms_ssk_agenda_events, awcms_ssk_approval_decisions]

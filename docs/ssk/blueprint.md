@@ -63,6 +63,8 @@ flowchart LR
 
 Diagram menunjukkan tiga zona: peramban tidak dipercaya, aplikasi menegakkan izin, dan database menegakkannya sekali lagi lewat RLS.
 
+Rancangan teknis lengkapnya, termasuk alur, transaksi, kapasitas, dan kegagalan, ada di [system-design.md](system-design.md).
+
 Peramban tidak pernah mendapat alamat langsung ke penyimpanan objek. Setiap unduhan melewati pemeriksaan izin aplikasi.
 
 ## 5. Pemetaan ke modul AWCMS
@@ -73,6 +75,7 @@ Peramban tidak pernah mendapat alamat langsung ke penyimpanan objek. Setiap undu
 | Tenant dan unit | `tenant_admin` | `awcms_offices`, dilapisi `awcms_ssk_units` |
 | Pegawai | `hr_workforce`, `profile_identity` | dibaca lewat port, tidak disalin |
 | Peristiwa dan pekerja | `domain_event_runtime` | outbox |
+| Notifikasi perangkat | `push_delivery` | Web Push, opsional, mati sejak awal |
 | Audit | `logging` | `recordAuditEvent` |
 | Retensi | `data_lifecycle` | deskriptor per tabel |
 | Agenda, ST, persetujuan, dokumen | modul baru `ssk` | satu modul aditif |

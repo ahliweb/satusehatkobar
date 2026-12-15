@@ -51,12 +51,9 @@
 
 | Peristiwa | Produsen | Konsumen |
 | --- | --- | --- |
-| `awcms.ssk.agenda.confirmed` | `sskAgendaConfirm` | belum ada; tercatat untuk dasbor slice S4 |
-| `awcms.ssk.duty-order.submitted` | `sskDutyOrderSubmit` | notifikasi dalam aplikasi untuk pemegang jabatan langkah pertama |
-| `awcms.ssk.duty-order.step-opened` | `sskApprovalDecide` | notifikasi dalam aplikasi untuk pemegang jabatan langkah itu |
-| `awcms.ssk.duty-order.returned` | `sskApprovalDecide` | notifikasi dalam aplikasi untuk pembuat |
-| `awcms.ssk.duty-order.rejected` | `sskApprovalDecide` | notifikasi dalam aplikasi untuk pembuat |
-| `awcms.ssk.duty-order.approved` | `sskApprovalDecide` | notifikasi dalam aplikasi untuk operator surat lembaga |
-| `awcms.ssk.document.issued` | `sskDocumentIssue` | notifikasi dalam aplikasi untuk pembuat dan pelaksana |
-| `awcms.ssk.document.signed` | `sskSignedFileUpload` | notifikasi dalam aplikasi untuk pelaksana |
-| `awcms.ssk.document.revoked` | `sskDocumentRevoke` | notifikasi dalam aplikasi untuk pembuat dan pelaksana |
+| `awcms.ssk.duty-order.step-opened` | `sskDutyOrderSubmit`, `sskApprovalDecide` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pemegang jabatan langkah itu |
+| `awcms.ssk.duty-order.returned` | `sskApprovalDecide` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat |
+| `awcms.ssk.duty-order.rejected` | `sskApprovalDecide` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat |
+| `awcms.ssk.duty-order.approved` | `sskApprovalDecide` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: operator surat lembaga |
+| `awcms.ssk.document.issued` | `sskDocumentIssue` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana |
+| `awcms.ssk.document.revoked` | `sskDocumentRevoke` | ssk.push_enqueuer: menulis satu baris ke antrean push_delivery; mati selama PUSH_ENABLED=false. Penerima: pembuat dan pelaksana |

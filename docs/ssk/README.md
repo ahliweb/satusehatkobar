@@ -21,10 +21,13 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Menguji prototipe dengan pegawai | [ux.md](ux.md) |
 | Menilai keamanan dan data pribadi | [threat-model.md](threat-model.md), [dpia.md](dpia.md) |
 | Memeriksa rancangan data dan akses | [data-model.md](data-model.md), [access-control.md](access-control.md) |
+| Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
 | Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
 | Memeriksa dasar aturan dan standar | [regulasi-dan-standar.md](regulasi-dan-standar.md) |
 | Tahu urutan pekerjaan berikutnya | [roadmap.md](roadmap.md), [backlog.md](backlog.md) |
 | Tahu alasan sebuah pilihan teknis | [adr/README.md](adr/README.md) |
+
+Prototipe mempersingkat satu hal: pindaian langsung dianggap bersih. Di produk, dokumen baru berstatus ditandatangani setelah pemindaian selesai.
 
 ## Sumber dan turunan
 

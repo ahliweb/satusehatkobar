@@ -13,6 +13,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Fondasi AWCMS (admin, tenant, identitas, audit) | Ada dan berjalan di lokal | 437 migrasi terpasang di PostgreSQL 18.7 kosong |
 | Situs publik profil `landing` | Ada, isi netral | `bun run check` tanpa galat |
 | Spesifikasi slice S1 | Draf lengkap | `bun run ssk:spec:check` |
+| Rancangan sistem | Draf, diperiksa terhadap kode platform | [system-design.md](system-design.md) |
 | Kontrak API dan mock | Draf | `bun run ssk:mock` |
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |

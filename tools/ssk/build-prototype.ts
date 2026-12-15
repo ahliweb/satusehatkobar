@@ -9,6 +9,7 @@
  * open it from a memory stick on an office computer without a network.
  */
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -24,17 +25,19 @@ export async function buildPrototype(): Promise<string> {
     .replace(/\/\*[\s\S]*?\*\//g, "").replace(/@font-face\s*\{[^}]*\}/g, "").replace(/\n\s*\n+/g, "\n");
   const font = readFileSync(join(root, "apps/cms/public/fonts/public-sans-latin.woff2")).toString("base64");
   const face = `@font-face{font-family:"Public Sans";font-weight:300 800;font-display:swap;src:url(data:font/woff2;base64,${font}) format("woff2")}`;
+  const style = `\n${face}\n${tokens}\n${readFileSync(join(source, "prototype.css"), "utf8")}`;
+  // Hashes rather than 'unsafe-inline': an injected handler or script cannot run.
+  const sha = (text: string) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+  const policy = `default-src 'none'; script-src ${sha(script)}; style-src ${sha(style)}; font-src data:; base-uri 'none'; form-action 'none'`;
   return `<!doctype html>
 <html lang="id" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="robots" content="noindex">
 <title>Prototipe Satu Sehat Kobar</title>
-<style>
-${face}
-${tokens}
-${readFileSync(join(source, "prototype.css"), "utf8")}</style>
+<style>${style}</style>
 </head>
 <body>
 <div id="app"></div>

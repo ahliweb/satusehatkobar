@@ -8,6 +8,18 @@ const escapeText = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "
 const flat = (value) => value instanceof Html ? value.text : Array.isArray(value) ? value.map(flat).join("") : value === null || value === undefined || value === false ? "" : escapeText(value);
 const h = (strings, ...values) => new Html(strings.reduce((out, s, i) => out + s + (i < values.length ? flat(values[i]) : ""), ""));
 
+/**
+ * Replace the children of `target`. `h` escapes every value; this parses the
+ * result inertly and drops scripts and inline handlers as a second barrier.
+ * The page's own CSP (build-prototype.ts) is the third.
+ */
+function mount(target, html) {
+  const parsed = new DOMParser().parseFromString(html.text, "text/html");
+  for (const node of parsed.querySelectorAll("script, iframe, object, embed")) node.remove();
+  for (const node of parsed.body.querySelectorAll("*")) for (const { name } of [...node.attributes]) if (name.startsWith("on")) node.removeAttribute(name);
+  target.replaceChildren(...parsed.body.childNodes);
+}
+
 const ICONS = {
   home: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
   inbox: "M4 13 6 5h12l2 8v6H4zM4 13h5l1 2h4l1-2h5", print: "M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7z", users: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .7 3 2.600 3 6",
@@ -340,14 +352,14 @@ function screen() {
 function render({ focus } = {}) {
   const current = ACTIVE_MENU[route().name] ?? route().name, count = queue().length;
   document.documentElement.dataset.theme = ui.theme;
-  document.getElementById("app").innerHTML = h`<a class="skip" href="#main" data-do="focus" data-id="main">Langsung ke isi</a>
+  mount(document.getElementById("app"), h`<a class="skip" href="#main" data-do="focus" data-id="main">Langsung ke isi</a>
     <div class="proto no-print" role="region" aria-label="Kendali prototipe"><strong>Prototipe</strong><span class="wide-only">Data contoh. Hilang saat halaman dimuat ulang.</span>
       <label>Lihat sebagai <select data-change="persona">${PERSONAS.map(([id, label]) => h`<option value="${id}"${id === ui.me ? h` selected` : ""}>${label}</option>`)}</select></label>
       <label>Keadaan <select data-change="view">${[["normal", "Normal"], ["loading", "Memuat"], ["error", "Gagal"]].map(([v, t]) => h`<option value="${v}"${v === ui.view ? h` selected` : ""}>${t}</option>`)}</select></label>${button("Ulangi dari awal", "reset")}</div>
     <div class="shell ${ui.menu ? "menu-open" : ""}"><button type="button" class="scrim no-print" data-do="menu" tabindex="-1" aria-label="Tutup menu"></button>
       <aside class="sidebar no-print" id="sidebar"><div class="brand"><span class="mark" aria-hidden="true">S</span><div>Satu Sehat Kobar<small>Dinas Kesehatan Contoh</small></div></div><nav aria-label="Menu utama"><ul>${MENU.filter((m) => m[3]()).map(([id, label, name]) => h`<li><a href="#/${id}" ${id === current ? new Html('aria-current="page"') : ""}>${icon(name)}${label}${id === "persetujuan" && count ? h`<span class="count">${count}<span class="visually-hidden"> menunggu</span></span>` : ""}</a></li>`)}</ul></nav></aside>
       <div class="body"><div class="topbar no-print"><button type="button" class="btn icon-only narrow-only" data-do="menu" aria-expanded="${ui.menu}" aria-controls="sidebar" aria-label="Menu">${icon("menu")}</button><span class="who">${me().name}<small>${me().position}</small></span><button type="button" class="btn icon-only" data-do="theme" aria-label="${ui.theme === "light" ? "Pakai tema gelap" : "Pakai tema terang"}">${icon("sun")}</button></div>
-      <main id="main" tabindex="-1">${screen()}</main></div></div>`.text;
+      <main id="main" tabindex="-1">${screen()}</main></div></div>`);
   document.title = `${document.querySelector("main h1")?.textContent ?? "Prototipe"} - Satu Sehat Kobar`;
   if (focus) (document.getElementById(focus) ?? document.querySelector(focus))?.focus();
 }
@@ -357,7 +369,7 @@ const go = (to) => { ui.errors = {}; ui.form = null; if (location.hash === `#/${
 /** A reason or a second confirmation. Resolves with the reason, or null when cancelled. */
 function ask({ title, text, action, reason = true, danger = true }) {
   const dialog = document.getElementById("dialog");
-  dialog.innerHTML = h`<form method="dialog" novalidate><h2 id="dialog-title">${title}</h2><p>${text}</p>${reason ? h`<div class="field"><label for="reason">Alasan</label><p class="hint" id="reason-hint">Paling sedikit 10 karakter. Terlihat oleh pembuat dan pelaksana.</p><textarea id="reason" rows="3" aria-describedby="reason-hint reason-error"></textarea><p class="error" id="reason-error" role="alert"></p></div>` : ""}<div class="actions"><button class="btn" value="cancel" formnovalidate>Batal</button><button class="btn ${danger ? "danger" : "primary"}" value="ok">${action}</button></div></form>`.text;
+  mount(dialog, h`<form method="dialog" novalidate><h2 id="dialog-title">${title}</h2><p>${text}</p>${reason ? h`<div class="field"><label for="reason">Alasan</label><p class="hint" id="reason-hint">Paling sedikit 10 karakter. Terlihat oleh pembuat dan pelaksana.</p><textarea id="reason" rows="3" aria-describedby="reason-hint reason-error"></textarea><p class="error" id="reason-error" role="alert"></p></div>` : ""}<div class="actions"><button class="btn" value="cancel" formnovalidate>Batal</button><button class="btn ${danger ? "danger" : "primary"}" value="ok">${action}</button></div></form>`);
   dialog.setAttribute("aria-labelledby", "dialog-title");
   return new Promise((resolve) => {
     dialog.querySelector("form").onsubmit = (event) => {

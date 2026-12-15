@@ -22,6 +22,8 @@ Jalankan `bun run ssk:spec:check`.
 | Mock dihasilkan dari kontrak | Lolos |
 | Setiap peristiwa punya produsen, konsumen, dan versi skema | Lolos |
 
+Rancangan sistem menemukan tujuh celah platform ([system-design.md](system-design.md) §10). Masing-masing punya issue, tetapi ADR-SSK-0002 sampai 0008 masih menunggu persetujuan pemilik.
+
 ## 2. Butir yang memerlukan orang
 
 | Butir | Keadaan | Yang dibutuhkan |

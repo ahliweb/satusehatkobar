@@ -34,7 +34,7 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 ## 3. Di luar slice S1
 
 - Tanda tangan elektronik. S1 memakai cetak, tanda tangan basah, lalu unggah pindaian ([ADR-SSK-0005](adr/0005-dokumen-cuplikan-dan-cetak.md)).
-- Pengiriman WhatsApp dan e-mail. Pemberitahuan hanya di dalam aplikasi.
+- Pengiriman WhatsApp dan e-mail. Tugas tampil di Beranda; notifikasi perangkat lewat Web Push bersifat opsional.
 - Pertanggungjawaban biaya (SPJ) dan pembayaran.
 - Impor data pegawai massal dari sistem lain.
 - Perbandingan biaya dengan standar harga satuan. Aturan dan tabelnya menunggu OD-05.

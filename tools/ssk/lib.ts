@@ -222,7 +222,8 @@ export function checkSpec(spec: Spec): string[] {
 
   for (const [name, channel] of Object.entries(spec.asyncapi.channels as Json)) {
     const c = channel as Json;
-    if (!known.api.has(c["x-producer"])) out.push(`event ${name}: unknown producer ${c["x-producer"]}`);
+    if (!c["x-producer"]?.length) out.push(`event ${name}: names no producer`);
+    for (const producer of c["x-producer"] ?? []) if (!known.api.has(producer)) out.push(`event ${name}: unknown producer ${producer}`);
     if (!c["x-consumer"]) out.push(`event ${name}: names no consumer`);
     for (const ref of Object.values(c.messages as Json)) {
       const message = resolveRef(spec.asyncapi, (ref as Json).$ref);
@@ -292,7 +293,7 @@ export function renderCatalog(spec: Spec): Record<string, string> {
   const api = page("Katalog operasi API", "`docs/ssk/kontrak/openapi.yaml` dan `docs/ssk/kontrak/asyncapi.yaml`", [
     table(["Operasi", "Rute", "Izin", "Kebutuhan"], ops.map((o) => [code(o.id), `${o.method.toUpperCase()} ${o.path}`, code(o.op["x-permission"]), o.op["x-requirements"].join(", ")])),
     "## Peristiwa",
-    table(["Peristiwa", "Produsen", "Konsumen"], Object.entries(spec.asyncapi.channels as Json).map(([name, c]) => [code(name), code((c as Json)["x-producer"]), (c as Json)["x-consumer"]]))
+    table(["Peristiwa", "Produsen", "Konsumen"], Object.entries(spec.asyncapi.channels as Json).map(([name, c]) => [code(name), (c as Json)["x-producer"].map(code).join(", "), (c as Json)["x-consumer"]]))
   ]);
   return { "kebutuhan.md": requirements, "telusur.md": trace, "model-data.md": data, "akses.md": access, "api.md": api };
 }

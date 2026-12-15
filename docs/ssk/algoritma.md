@@ -36,7 +36,7 @@ stateDiagram-v2
     returned --> cancelled: batalkan
     approved --> cancelled: batalkan
     approved --> issued: terbitkan
-    issued --> signed: unggah pindaian ST
+    issued --> signed: pindaian ST lolos pemindaian
     issued --> revoked: cabut
     signed --> revoked: cabut
 ```

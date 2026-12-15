@@ -33,8 +33,8 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | D. Agenda | REQ-001 sampai REQ-004 | S1/08 layar, S1/09 server, S1/10 penyatuan | M, M, S | B |
 | E. Draf ST dan biaya | REQ-005 sampai REQ-010, REQ-034, REQ-035 | S1/11 layar, S1/12 server, S1/13 penyatuan | M, M, S | D |
 | F. Pengajuan dan persetujuan | REQ-011 sampai REQ-022 | S1/14 layar, S1/15 pengajuan, S1/16 keputusan, S1/17 penyatuan | M, M, M, S | C, E |
-| G. Dokumen | REQ-023 sampai REQ-028 | S1/18 layar, S1/19 penerbitan, S1/20 unggahan, S1/21 penyatuan | M, M, M, S | F |
-| H. Kesiapan | REQ-037, NFR | S1/22 uji beban, S1/23 ekspor keluar, S1/24 runbook | M, M, S | G |
+| G. Dokumen | REQ-023 sampai REQ-028 | S1/18 layar, S1/19 penerbitan, S1/20 unggahan dan penyimpanan PDF, S1/21 pemindaian berkas, S1/22 penyatuan | M, M, M, M, S | F |
+| H. Kesiapan | REQ-037, NFR | S1/23 uji beban, S1/24 ekspor keluar, S1/25 metrik dan peringatan, S1/26 runbook | M, M, S, S | G |
 
 ## Setiap issue memuat
 

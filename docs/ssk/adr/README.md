@@ -4,7 +4,7 @@
 
 - Version: `v0.1.0`
 - Last updated: `2026-12-15`
-- Changeset: `Tujuh ADR produk; hanya 0001 yang sudah diterima.`
+- Changeset: `Delapan ADR produk; hanya 0001 yang sudah diterima.`
 
 ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan template di [docs/adr](../../adr/README.md). Status Diusulkan berubah menjadi Diterima hanya oleh pemilik, paling lambat di Gerbang 9.
 
@@ -17,6 +17,7 @@ ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan templa
 | [0005](0005-dokumen-cuplikan-dan-cetak.md) | Dokumen sebagai cuplikan, cetak, dan pindaian | Diusulkan |
 | [0006](0006-nomor-saat-terbit.md) | Nomor diberikan saat terbit | Diusulkan |
 | [0007](0007-leg-template-dimatikan.md) | Leg CI template dimatikan | Diusulkan |
+| [0008](0008-pemindaian-pindaian.md) | Pemindaian berkas unggahan | Diusulkan |
 
 ## Changelog
 

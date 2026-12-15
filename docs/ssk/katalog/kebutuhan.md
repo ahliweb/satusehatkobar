@@ -58,7 +58,7 @@ Sistem HARUS menolak pembatalan agenda yang masih memiliki Surat Tugas aktif.
 - **Ukuran keberhasilan:** jumlah pembatalan yang ditolak karena ST aktif
 
 - **TST-004-1:** Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
-- **TST-004-2:** Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan nomor pelacakan ST tersebut.
+- **TST-004-2:** Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
 
 ## CAP-02 Penugasan (ST dan SPD)
 
@@ -251,16 +251,16 @@ Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, t
 - **TST-021-1:** Given 4 ST menunggu Sekretaris dan 2 menunggu keuangan, When Sekretaris membuka antrean, Then 4 ST tampil dengan yang terlama di atas.
 - **TST-021-2:** Given antrean kosong, When dibuka, Then tampil keterangan bahwa tidak ada ST yang menunggu.
 
-### REQ-022 Pemberitahuan dalam aplikasi
+### REQ-022 Penanda tugas dalam aplikasi
 
-When sebuah langkah persetujuan menjadi aktif, sistem HARUS membuat pemberitahuan dalam aplikasi bagi pemegang jabatannya tanpa memuat data pribadi pelaksana.
+When sebuah langkah persetujuan menjadi aktif, sistem HARUS menampilkannya sebagai tugas di Beranda pemegang jabatannya beserta jumlah yang menunggu.
 
 - **Persona:** PSN-04
 - **Prioritas:** Should
 - **Ukuran keberhasilan:** lama dari langkah aktif sampai dibuka
 
-- **TST-022-1:** Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu pemberitahuan berisi nomor pelacakan dan tautan tampil.
-- **TST-022-2:** Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak menerima pemberitahuan.
+- **TST-022-1:** Given langkah keuangan menjadi aktif, When pejabat keuangan masuk, Then satu tugas berisi kode pelacakan dan tautan tampil di Beranda.
+- **TST-022-2:** Given langkah keuangan dilewati, When ST maju, Then pejabat keuangan tidak melihat tugas untuk ST itu.
 
 ## CAP-04 Dokumen resmi dan penomoran
 
@@ -316,7 +316,7 @@ Sistem HARUS menyimpan pindaian dokumen bertanda tangan sebagai berkas privat be
 - **Prioritas:** Must
 - **Ukuran keberhasilan:** persentase dokumen terbit yang sudah diunggah
 
-- **TST-027-1:** Given dokumen terbit, When operator mengunggah PDF 2 MB, Then status menjadi ditandatangani dan sidik jarinya tampil.
+- **TST-027-1:** Given dokumen terbit, When operator mengunggah PDF 2 MB dan pemindaian menyatakannya bersih, Then status menjadi ditandatangani dan sidik jarinya tampil.
 - **TST-027-2:** Given berkas bukan PDF walaupun namanya berakhiran pdf, When diunggah, Then sistem menolak dan tidak menyimpan berkas.
 
 ### REQ-028 Mencabut dokumen terbit
@@ -419,7 +419,7 @@ Sistem HARUS mencatat pelaku, waktu, objek, dan hasil setiap tulis dan setiap pe
 - **Prioritas:** Must
 - **Ukuran keberhasilan:** cakupan rute yang tercatat (uji otomatis)
 
-- **TST-036-1:** Given sebuah keputusan persetujuan, When auditor mencari nomor pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
+- **TST-036-1:** Given sebuah keputusan persetujuan, When auditor mencari kode pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
 - **TST-036-2:** Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
 
 ### REQ-037 Dapat dipakai di ponsel

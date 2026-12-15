@@ -55,7 +55,7 @@ Pegawai pindah, jabatan berubah, dan templat diperbarui. Pejabat menyetujui kead
 | --- | --- |
 | Tabel pegawai SSK | Sudah ada `awcms_hr_employments`; salinan akan menyimpang |
 | Tabel log SSK | Audit memakai `recordAuditEvent` |
-| Tabel notifikasi SSK | Memakai peristiwa domain dan pemberitahuan fondasi |
+| Tabel notifikasi SSK | Penanda tugas dihitung langsung dari antrean, jadi tidak dapat basi. Notifikasi perangkat memakai antrean `push_delivery` |
 | Kolom total biaya di ST | Dapat dihitung; dua sumber angka berarti dua kebenaran |
 
 ## 5. Data awal

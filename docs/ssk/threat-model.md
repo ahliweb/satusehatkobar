@@ -84,7 +84,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 7. **Jenis:** pengungkapan informasi. **Risiko:** sedang.
 - **Cara:** nama pelaksana atau tujuan tampil di pemberitahuan yang terlihat orang lain.
-- **Mitigasi:** hanya kode pelacakan dan tautan; isi dibuka setelah masuk.
+- **Mitigasi:** notifikasi perangkat hanya berisi kode pelacakan dan tautan; isi dibuka setelah masuk. Notifikasi perangkat mati sejak awal.
 
 ### THR-010 Nomor surat ganda atau dikarang
 
@@ -98,6 +98,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 3, 6. **Jenis:** pengubahan data, gangguan layanan. **Risiko:** sedang.
 - **Cara:** berkas berbahaya bernama PDF, atau berkas sangat besar.
 - **Mitigasi:** tipe diperiksa dari isi; batas 10 MB sebelum dibaca penuh; tidak dapat diunduh sebelum pemindaian bersih; disajikan sebagai lampiran.
+- **Celah:** platform belum memiliki pemindai. Rancangannya di [ADR-SSK-0008](adr/0008-pemindaian-pindaian.md).
 
 ### THR-012 Pindaian terbuka untuk umum
 
