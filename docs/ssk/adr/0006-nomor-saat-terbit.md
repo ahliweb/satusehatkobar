@@ -16,4 +16,4 @@ Nomor surat dialokasikan di dalam transaksi penerbitan, dari pencacah per unit, 
 ## Akibat
 
 - Penerbitan oleh unit dan jenis yang sama berjalan bergantian. Pada volume usulan hal ini tidak terasa.
-- Bila OD-01 memutuskan nomor berasal dari SRIKANDI, pencacah diganti isian nomor yang tetap melewati buku nomor dan batasan uniknya.
+- Lembaga di jalur SRIKANDI tidak memakai pencacah ST. Nomornya dicatat operator dan tetap melewati buku nomor serta batasan uniknya ([ADR-SSK-0012](0012-jalur-naskah-dan-adaptor-srikandi.md)).

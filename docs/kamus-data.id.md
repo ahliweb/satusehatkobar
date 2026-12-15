@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](kamus-data.md)
 
-<!-- i18n-source-hash: sha256:789714181c39a20ad9aa85d84ab68f5ad8a158666be6d2eefad297a373e6cb68 -->
+<!-- i18n-source-hash: sha256:7a2f7b61334494e5d7a0c025ec09521a3a794db4ec223e705dc32fa6310c575e -->
 
 # Kamus data
 
@@ -558,7 +558,7 @@ Rancangan platform ini sendiri — tidak ada yang diporting dari toko lama. Stat
 
 ## Kosakata adapter booking-commerce (issue #356 dan #378)
 
-Istilahnya didefinisikan, beserta tabel dan kolomnya, di [`booking-commerce-adapter-data-model.md`](booking-commerce-adapter-data-model.id.md). Tabelnya ada sejak issue #378 (`sql/1035`–`1040`); rute yang menulisnya tercantum di [`api.md`](api.id.md).
+Istilahnya didefinisikan, beserta tabel dan kolomnya, di [`booking-commerce-adapter-data-model.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/booking-commerce-adapter-data-model.id.md). Tabelnya ada sejak issue #378 (`sql/1035`–`1040`); rute yang menulisnya tercantum di [`api.md`](api.id.md).
 
 | Istilah                  | Di mana                                                        | Arti                                                                                                                                                                                                                   |
 | ------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

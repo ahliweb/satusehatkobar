@@ -1,13 +1,13 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](0046-commission-attribution-adapter-reports-paid-counter-sales-to-the-hr-commission-ledger.md)
 
-<!-- i18n-source-hash: sha256:fa1d56569e0542300785a1e6dc2bccc50dee99d9ede9a28ac6b88ee80bc1a09c -->
+<!-- i18n-source-hash: sha256:04e288bc23b308c08928733edb27c8703dd506efe992551dd1973699971288dc -->
 
 # ADR-0046 — Adaptor atribusi komisi melaporkan penjualan kasir yang sudah dibayar ke buku besar `hr_commission`
 
 - **Status:** Diusulkan
 - **Tanggal:** 14 Oktober 2026
 - **Pengambil keputusan:** diusulkan dalam pull request implementasi untuk ditinjau ahliweb, dalam batasan yang sudah ditetapkan oleh [ADR-0040](0040-aw-business-platform-capability-ownership-and-boundaries.md) D4 dan aturan khusus-templat [ADR-0024](0024-awcms-one-is-template-only-derived-apps-own-their-backend.md); menjadi Diterima saat pull request digabung
-- **Terkait:** isu [#391](https://github.com/ahliweb/awcms-one/issues/391) (ADR ini dan implementasinya; separuh accrue adalah D1-D8, separuh pembalikan adalah D9), epik [#280](https://github.com/ahliweb/awcms-one/issues/280), prasyarat [#409](https://github.com/ahliweb/awcms-one/issues/409) (sinkronisasi yang membawa `hr_commission` dan `hr_workforce`); [ADR-0040](0040-aw-business-platform-capability-ownership-and-boundaries.md) D4 dan D5 butir 4; [ADR-0037](0037-the-commerce-migration-band-is-allocated-gap-first-and-widened-upstream.md) (migrasi `1030` dan `1031`); [ADR-0016](0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md) tidak terlibat (tidak ada yang mengautentikasi pembeli di sini); model ancaman [alur F5](../aw-business-platform-threat-model.md) dan F7; `ahliweb/awcms` hulu ADR-0132 dan ADR-0011 (kontrak port) serta README modul `hr_commission` (`apps/cms/src/modules/hr-commission/README.md`, "Reversal is the next step of the ledger")
+- **Terkait:** isu [#391](https://github.com/ahliweb/awcms-one/issues/391) (ADR ini dan implementasinya; separuh accrue adalah D1-D8, separuh pembalikan adalah D9), epik [#280](https://github.com/ahliweb/awcms-one/issues/280), prasyarat [#409](https://github.com/ahliweb/awcms-one/issues/409) (sinkronisasi yang membawa `hr_commission` dan `hr_workforce`); [ADR-0040](0040-aw-business-platform-capability-ownership-and-boundaries.md) D4 dan D5 butir 4; [ADR-0037](0037-the-commerce-migration-band-is-allocated-gap-first-and-widened-upstream.md) (migrasi `1030` dan `1031`); [ADR-0016](0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md) tidak terlibat (tidak ada yang mengautentikasi pembeli di sini); model ancaman [alur F5](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/aw-business-platform-threat-model.md) dan F7; `ahliweb/awcms` hulu ADR-0132 dan ADR-0011 (kontrak port) serta README modul `hr_commission` (`apps/cms/src/modules/hr-commission/README.md`, "Reversal is the next step of the ledger")
 
 ## Konteks
 

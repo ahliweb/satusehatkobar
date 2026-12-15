@@ -1,12 +1,12 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:90e9614451f686796ed0a5adb8f5695e3a452dc41afcf30a586abfb070ca6cf4 -->
+<!-- i18n-source-hash: sha256:0f9a976ad41de5e7de51a2e384ecd0faed6d75ad21854448399c01f57e70cf60 -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
 # Satu Sehat Kobar
 
-Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya. Pegawai merencanakan kegiatan, mengajukan Surat Tugas, menunggu persetujuan bertingkat, lalu menerima dokumen resmi bernomor. Slice berikutnya (E1) memungkinkan pemangku kepentingan di luar dinas, dari pusat sampai ketua RW dan RT, melihat jadwal yang dibagikan ke wilayahnya lewat akun bernama.
+Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya. Pegawai merencanakan kegiatan, mengajukan Surat Tugas, menunggu persetujuan bertingkat, lalu menerima dokumen resmi bernomor. Slice berikutnya (E1) memungkinkan pemangku kepentingan di luar dinas, dari pusat sampai ketua RW dan RT, melihat jadwal yang dibagikan ke wilayahnya lewat akun bernama. Slice lain (E2) menambah tanda tangan elektronik tersertifikasi dan pencatatan di SRIKANDI, aplikasi kearsipan nasional.
 
 SSK **tidak memuat data pasien** dan tidak menggantikan aplikasi kearsipan nasional.
 
@@ -15,7 +15,8 @@ SSK **tidak memuat data pasien** dan tidak menggantikan aplikasi kearsipan nasio
 | Bagian | Keadaan |
 | --- | --- |
 | Fondasi AWCMS: admin, tenant, identitas, audit, situs publik | Berjalan di lokal |
-| Spesifikasi slice S1, agenda sampai surat terbit | Draf lengkap |
+| Spesifikasi slice S1 (agenda sampai surat terbit), E1 (akses wilayah), dan E2 (tanda tangan elektronik dan SRIKANDI) | Draf lengkap |
+| Sambungan ke BSrE dan SRIKANDI | **Belum ada.** Baru simulasi lokal |
 | Kontrak API dengan mock yang dihasilkan | Draf |
 | Prototipe yang dapat diklik | Siap diuji; belum ada pengujian |
 | Fitur SSK (modul `ssk`) | **Belum dibangun.** Menunggu Gerbang 9 |

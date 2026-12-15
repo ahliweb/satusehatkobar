@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](routing.md)
 
-<!-- i18n-source-hash: sha256:8d913c74f034d51a6b67d0e57a5ea7973c52192f7434bc93b05d6a52328af2d9 -->
+<!-- i18n-source-hash: sha256:505a3c76abe2b44d7232143c5ac795ac75509a8e3f2afc32e128d2c9e6852c37 -->
 
 # Routing
 
@@ -103,7 +103,7 @@ Keempatnya: `noindex, follow`, `aria-live="polite"` pada update quote/status, te
 
 ## Booking (issue #386, hanya grup `toko`)
 
-Halaman statis yang membaca endpoint booking anonim CMS dari browser, persis seperti halaman runtime commerce di atas. Build `berita` atau `landing` tidak menulis satu pun dan tidak menautkannya (`apps/storefront/tests/profil-routes.test.ts`); ketiga rute adalah `ROUTES.booking`, `ROUTES.bookingCheckout`, dan `ROUTES.accountReservations`, semuanya `toko`. Lihat [`booking-ux-flows.md`](booking-ux-flows.md) ("Status implementasi Permukaan A") untuk perilaku dan [ADR-0045](adr/0045-booking-commerce-adapter.md) untuk keputusannya.
+Halaman statis yang membaca endpoint booking anonim CMS dari browser, persis seperti halaman runtime commerce di atas. Build `berita` atau `landing` tidak menulis satu pun dan tidak menautkannya (`apps/storefront/tests/profil-routes.test.ts`); ketiga rute adalah `ROUTES.booking`, `ROUTES.bookingCheckout`, dan `ROUTES.accountReservations`, semuanya `toko`. Lihat [`booking-ux-flows.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/booking-ux-flows.md) ("Status implementasi Permukaan A") untuk perilaku dan [ADR-0045](adr/0045-booking-commerce-adapter.md) untuk keputusannya.
 
 | Path | Sumber | Catatan |
 | --- | --- | --- |

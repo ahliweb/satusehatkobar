@@ -557,7 +557,7 @@ This platform's own design — nothing here is ported from the legacy store. Sta
 
 ## Booking-commerce adapter vocabulary (issues #356 and #378)
 
-The terms are defined, with their tables and columns, in [`booking-commerce-adapter-data-model.md`](booking-commerce-adapter-data-model.md). The tables exist since issue #378 (`sql/1035`–`1040`); the routes that write them are listed in [`api.md`](api.md).
+The terms are defined, with their tables and columns, in [`booking-commerce-adapter-data-model.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/booking-commerce-adapter-data-model.md). The tables exist since issue #378 (`sql/1035`–`1040`); the routes that write them are listed in [`api.md`](api.md).
 
 | Term                   | Where                                                          | Meaning                                                                                                                                                                                                             |
 | ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -2,9 +2,9 @@
 
 Decisions recorded so they are not relitigated by someone who did not see the reasoning the first time — the specific failure this file exists to prevent in each case is stated, not just the conclusion.
 
-## Why re-platform rather than upgrade Laravel in place
+## Why Satu Sehat Kobar was rebuilt instead of continued
 
-`awcms-one` re-expresses borneojek-mart's commerce domain on Bun/Astro/PostgreSQL-RLS rather than modernising the existing PHP/Laravel/MySQL/React-Inertia stack incrementally. The commerce module needs `awcms` shared infrastructure — tenant-scoped row-level security, ABAC authorization, the transactional outbox — that has no equivalent to graft onto the Laravel app; building it there would mean re-inventing what `apps/cms` already gets for free by embedding `awcms` whole. Full framing: [issue #1](https://github.com/ahliweb/awcms-one/issues/1).
+Issuing numbered letters needs row locks, scoping enforced by the database, and scheduled workers. The earlier base (a Cloudflare Worker with D1) had none of them. The decision and its alternatives are in [ADR-SSK-0001](../../docs/ssk/adr/0001-bangun-ulang-dari-awcms-one.md).
 
 ## Why `git subtree`, not a package dependency or a fork
 

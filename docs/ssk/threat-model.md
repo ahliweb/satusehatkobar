@@ -135,7 +135,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 4, 8. **Jenis:** pemalsuan identitas. **Risiko:** sedang.
 - **Cara:** ketua RT berganti tetapi akunnya tetap dipakai, atau satu akun dipakai bersama satu kantor desa.
 - **Mitigasi:** tanggal akhir wajib dan diperiksa pada setiap permintaan; daftar yang akan berakhir dalam 30 hari; satu akun untuk satu orang.
-- **Sisa risiko:** pergantian di tengah masa jabatan baru diketahui bila desa memberi tahu. SOP-005 meminta konfirmasi berkala.
+- **Sisa risiko:** pergantian di tengah masa jabatan baru diketahui bila desa memberi tahu. SOP-006 meminta konfirmasi berkala.
 
 ### THR-017 Ringkasan mengungkap warga yang sakit
 

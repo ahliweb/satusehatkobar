@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](skema-basis-data.md)
 
-<!-- i18n-source-hash: sha256:879266135b7d54af66c0b8f5a901a40a4cf453a3f3f82dd22dbd9b89ad627d10 -->
+<!-- i18n-source-hash: sha256:fa274709ba9cb4da0c82712e4de3fb41f810b284f30e4a4d6302226d978361e6 -->
 
 # Skema basis data
 
@@ -596,7 +596,7 @@ Keempat tabel: RLS `ENABLE`+`FORCE` dengan kebijakan isolasi tenant standar. `sq
 
 ## Adapter booking-commerce: enam tabel dan satu kolom pengaturan (`sql/1035`–`1040`, issue #378, [ADR-0045](adr/0045-booking-commerce-adapter.id.md))
 
-Enam tabel FORCE-RLS (kebijakan isolasi tenant dengan `WITH CHECK`, foreign key komposit `(tenant_id, …)`, setiap kolom FK diindeks, primary key `id` yang dapat dipakai purge retensi untuk menghapus, `REVOKE DELETE` dari `awcms_app`). Ditentukan di [`booking-commerce-adapter-data-model.md`](booking-commerce-adapter-data-model.id.md), yang juga mencatat deviasi yang tercantum di sini. Satu aturan yang mengatur semuanya: **pelanggan sebuah reservasi diturunkan melalui pesanan yang tertaut dan tidak disimpan di tabel adapter mana pun** (temuan X7) — tidak ada kolom `customer_id`, nama, kontak, harga, atau saldo, dan sebuah tes membaca `information_schema` agar tetap begitu.
+Enam tabel FORCE-RLS (kebijakan isolasi tenant dengan `WITH CHECK`, foreign key komposit `(tenant_id, …)`, setiap kolom FK diindeks, primary key `id` yang dapat dipakai purge retensi untuk menghapus, `REVOKE DELETE` dari `awcms_app`). Ditentukan di [`booking-commerce-adapter-data-model.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/booking-commerce-adapter-data-model.id.md), yang juga mencatat deviasi yang tercantum di sini. Satu aturan yang mengatur semuanya: **pelanggan sebuah reservasi diturunkan melalui pesanan yang tertaut dan tidak disimpan di tabel adapter mana pun** (temuan X7) — tidak ada kolom `customer_id`, nama, kontak, harga, atau saldo, dan sebuah tes membaca `information_schema` agar tetap begitu.
 
 | Tabel (migrasi)                                               | Isinya                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

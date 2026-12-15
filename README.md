@@ -4,16 +4,17 @@
 
 # Satu Sehat Kobar
 
-Satu Sehat Kobar (SSK) is an internal work application for a district health office and its health facilities. Staff plan activities, request a duty letter (Surat Tugas), have it approved step by step, and receive an official numbered document. A later slice (E1) lets stakeholders outside the office, from national level down to neighbourhood heads (RW and RT), see the schedules shared with their region through a named account.
+Satu Sehat Kobar (SSK) is an internal work application for a district health office and its health facilities. Staff plan activities, request a duty letter (Surat Tugas), have it approved step by step, and receive an official numbered document. A later slice (E1) lets stakeholders outside the office, from national level down to neighbourhood heads (RW and RT), see the schedules shared with their region through a named account. Another (E2) adds certified electronic signatures and registration in SRIKANDI, the national records application.
 
-It holds **no patient data** and does not replace the national records application.
+It holds **no patient data** and does not replace SRIKANDI.
 
 ## Where it stands
 
 | Part | State |
 | --- | --- |
 | AWCMS foundation: admin, tenants, identity, audit, public site | Runs locally |
-| Specification of slice S1, agenda to issued letter | Complete draft |
+| Specification of slices S1 (agenda to issued letter), E1 (regional access) and E2 (electronic signature and SRIKANDI) | Complete draft |
+| Connection to BSrE and SRIKANDI | **None.** Only a local simulation |
 | API contract with a generated mock | Draft |
 | Clickable prototype | Ready for usability tests; none has been held |
 | SSK features (module `ssk`) | **Not built.** They wait for Gate 9 |

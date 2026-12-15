@@ -12,7 +12,7 @@ Repo ini pernah berisi rancangan SSK di atas AWCMS-Micro. Pemilik memutuskan pad
 
 | Konsep lama | Bentuk baru |
 | --- | --- |
-| Alur agenda, ST, SPPD, persetujuan, dokumen, bukti, SPM, arsip, publikasi | Kapabilitas CAP-01 sampai CAP-11 |
+| Alur agenda, ST, SPPD, persetujuan, dokumen, bukti, SPM, arsip, publikasi | Kapabilitas CAP-01 sampai CAP-11; CAP-12 sampai CAP-14 baru |
 | Persetujuan dapat dikonfigurasi | Kebijakan berversi per tingkat organisasi (REQ-014, REQ-032) |
 | Persetujuan akhir tidak dapat dilewati | REQ-016, ditegakkan saat kebijakan diterbitkan |
 | ST tidak berbiaya melewati keuangan | REQ-015, dengan arti yang diperjelas di bawah |
@@ -25,7 +25,7 @@ Repo ini pernah berisi rancangan SSK di atas AWCMS-Micro. Pemilik memutuskan pad
 | Rancangan lama | Masalah | Keputusan baru |
 | --- | --- | --- |
 | Penyetuju ditentukan oleh peran | Peran tidak tahu siapa yang sedang menjabat, Plt, atau Plh | Register pejabat bertanggal (REQ-017, REQ-031) |
-| 17 peran | Banyak yang berbeda nama saja | 6 peran; wewenang memutuskan berasal dari jabatan |
+| 17 peran | Banyak yang berbeda nama saja | 6 peran internal dan 1 peran mitra; wewenang memutuskan berasal dari jabatan |
 | Diagram status membuat ST tidak berbiaya melewati keuangan **dan** Kepala Dinas, sedangkan data awalnya tidak | Dua arti yang bertentangan | Hanya keuangan yang dilewati |
 | Istilah SPPD | Istilah yang umum dipakai sekarang SPD (Surat Perjalanan Dinas) | SPD di antarmuka; sama dengan Perbup 7/2025 |
 | Dokumen dirender dari data terkini | Mutasi pegawai mengubah surat lama | Cuplikan beku (REQ-025) |

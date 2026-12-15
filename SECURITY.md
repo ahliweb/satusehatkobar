@@ -126,7 +126,7 @@ Since increment 5 ([ADR-0017](docs/adr/0017-external-providers-are-commerce-owne
 
 ## What is NOT yet true, stated plainly
 
-**There is no live production deployment of this platform yet.** See [`docs/deployment.md`](docs/deployment.md) for exactly what is and is not provisioned; there is no running system at `mart.borneojek.com` for this repo's own code to expose. A reproducible production topology and a fail-closed preflight now exist ([ADR-0019](docs/adr/0019-production-topology-two-images-a-jobs-sidecar-and-a-fail-closed-preflight.md), `docs/deployment.md`'s "Production runbook") — the sentence above is about whether anything is actually running yet, not whether a documented path exists.
+**There is no live production deployment of this platform yet.** See [`docs/deployment.md`](docs/deployment.md) for exactly what is and is not provisioned; no system runs this repository's code yet. A reproducible production topology and a fail-closed preflight now exist ([ADR-0019](docs/adr/0019-production-topology-two-images-a-jobs-sidecar-and-a-fail-closed-preflight.md), `docs/deployment.md`'s "Production runbook") — the sentence above is about whether anything is actually running yet, not whether a documented path exists.
 
 **Customer accounts, OTP login, and bearer sessions DO exist** ([issue #32](https://github.com/ahliweb/awcms-one/issues/32), [ADR-0016](docs/adr/0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md)) — see "The storefront's authenticated customer surface" above for the surface itself and its controls. What ADR-0016's own D6 explicitly deferred, and is still not here: changing e-mail or phone on an existing account, and phone verification. A Xendit payment-gateway adapter and courier tracking are named as explicit follow-ups behind the existing provider ports in [ADR-0017](docs/adr/0017-external-providers-are-commerce-owned-ports-with-env-credentials-and-token-addressed-webhooks.md), and are not built yet.
 
@@ -135,4 +135,4 @@ Since increment 5 ([ADR-0017](docs/adr/0017-external-providers-are-commerce-owne
 The following matter, but are not security reports — use an ordinary issue, or the routes in [`SUPPORT.md`](SUPPORT.md):
 
 - A defect in `apps/cms` that is purely `ahliweb/awcms`'s own general-purpose behaviour, unrelated to this platform's commerce work.
-- A missing feature, or a gap between the borneojek-mart source schema and what has landed here so far — see [issue #21](https://github.com/ahliweb/awcms-one/issues/21) for what is in scope for the current increment.
+- A missing feature. What exists and what does not is in [`docs/ssk/status.md`](docs/ssk/status.md).

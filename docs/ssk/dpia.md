@@ -103,7 +103,7 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 | ID | PRC-001 |
 | Kegiatan | Penugasan dan perjalanan dinas pegawai |
 | Kategori subjek | Pegawai ASN dan non-ASN, pejabat |
-| Penerima | Pejabat penyetuju, keuangan, operator surat, auditor |
+| Penerima | Pejabat penyetuju, keuangan, penerbit SPD, operator surat, auditor. Pada slice E2 juga SRIKANDI (bagian 12) |
 | Transfer luar negeri | Tidak ada menurut rancangan; diperiksa lagi saat memilih penyimpanan |
 | Pengamanan | RLS, samaran, audit, MFA pejabat (usulan), enkripsi saat transit |
 

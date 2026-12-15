@@ -25,11 +25,11 @@ ST harus dapat ditandatangani sejak slice pertama. Tanda tangan elektronik terse
 | Implikasi UI/UX | Operator mencetak dan memindai | Unduh lalu cetak | Tanpa kertas |
 | Kompatibilitas | Setiap peramban | Setiap peramban | Perlu akun TTE |
 | Kompleksitas operasional | Rendah | Sedang | Tinggi |
-| Jangka panjang | Cuplikan tetap dipakai TTE | Tetap dapat ditambah | Tujuan slice S6 |
+| Jangka panjang | Cuplikan tetap dipakai TTE | Tetap dapat ditambah | Slice E2 |
 
 ## Keputusan
 
-Pilihan A. Cuplikan dan sidik jarinya menjadi sumber. PDF server dan TTE dapat ditambahkan di atasnya tanpa mengubah data.
+Pilihan A. Cuplikan dan sidik jarinya menjadi sumber. PDF server dan TTE ditambahkan di atasnya pada slice E2 tanpa mengubah data ([ADR-SSK-0011](0011-tte-lewat-esign-client-service.md), [ADR-SSK-0013](0013-pdf-tanpa-peramban-di-server.md)).
 
 ## Akibat
 

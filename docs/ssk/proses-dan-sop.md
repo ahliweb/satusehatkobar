@@ -43,6 +43,8 @@ flowchart TB
 
 Diagram menunjukkan lima pelaku dan menegaskan bahwa perbaikan selalu kembali ke pejabat unit.
 
+Langkah setelah persetujuan di atas berlaku untuk jalur kertas. Jalur TTE dan SRIKANDI ada di [integrasi.md](integrasi.md) bagian 1.
+
 ### Pengecualian
 
 | Keadaan | Yang dilakukan |

@@ -101,7 +101,7 @@ All four: `noindex, follow`, `aria-live="polite"` on quote/status updates, keybo
 
 ## Booking (issue #386, `toko` group only)
 
-Static pages that read the CMS's anonymous booking endpoints from the browser, exactly like the commerce runtime pages above. A `berita` or `landing` build writes none of them and links to none of them (`apps/storefront/tests/profil-routes.test.ts`); the three routes are `ROUTES.booking`, `ROUTES.bookingCheckout` and `ROUTES.accountReservations`, all `toko`. See [`booking-ux-flows.md`](booking-ux-flows.md) ("Implementation status of Surface A") for behaviour and [ADR-0045](adr/0045-booking-commerce-adapter.md) for the decisions.
+Static pages that read the CMS's anonymous booking endpoints from the browser, exactly like the commerce runtime pages above. A `berita` or `landing` build writes none of them and links to none of them (`apps/storefront/tests/profil-routes.test.ts`); the three routes are `ROUTES.booking`, `ROUTES.bookingCheckout` and `ROUTES.accountReservations`, all `toko`. See [`booking-ux-flows.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/booking-ux-flows.md) ("Implementation status of Surface A") for behaviour and [ADR-0045](adr/0045-booking-commerce-adapter.md) for the decisions.
 
 | Path | Source | Notes |
 | --- | --- | --- |

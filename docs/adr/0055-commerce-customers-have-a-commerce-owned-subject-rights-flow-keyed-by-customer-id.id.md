@@ -1,13 +1,13 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](0055-commerce-customers-have-a-commerce-owned-subject-rights-flow-keyed-by-customer-id.md)
 
-<!-- i18n-source-hash: sha256:b08e116f4cc761ee0a9ebc363d9817ae1420bedacd2d79b2a736c889d98cd8ce -->
+<!-- i18n-source-hash: sha256:b001128a782e8777d668cec6a46672d530cb299c0928d07b6e063661a2781e9c -->
 
 # ADR-0055 — Pelanggan commerce punya alur hak subjek data milik commerce, berkunci id pelanggan
 
 - **Status:** Diterima
 - **Tanggal:** 14 November 2026
 - **Pengambil keputusan:** ahliweb
-- **Terkait:** issue [#529](https://github.com/ahliweb/awcms-one/issues/529) (ADR ini dan implementasinya); [ADR-0016](0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md) (akun pelanggan, OTP, sesi bearer: D1 adalah alasan engine tidak bisa menjangkau pembeli; D3 adalah aturan tanpa cookie yang dijaga alur ini); [ADR-0024](0024-awcms-one-is-template-only-derived-apps-own-their-backend.md) (perubahan engine generik milik upstream); [ADR-0048](0048-customer-web-push-identity-subscription-and-cross-origin-contract.md) (data push pelanggan, yang fungsi penghapusan dan ekspornya akhirnya dipanggil alur ini); [ADR-0046](0046-commission-attribution-adapter-reports-paid-counter-sales-to-the-hr-commission-ledger.md) (catatan submisi komisi, disimpan); bagian 5.6 model ancaman dan celah G1 peta standar di [`aw-business-platform-threat-model.md`](../aw-business-platform-threat-model.md) dan [`aw-business-platform-standards-map.md`](../aw-business-platform-standards-map.md); `awcms` upstream ADR-0142 (deskriptor subjek yang menjangkau lewat satu lompatan harus menjawab `retain_under_obligation`)
+- **Terkait:** issue [#529](https://github.com/ahliweb/awcms-one/issues/529) (ADR ini dan implementasinya); [ADR-0016](0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md) (akun pelanggan, OTP, sesi bearer: D1 adalah alasan engine tidak bisa menjangkau pembeli; D3 adalah aturan tanpa cookie yang dijaga alur ini); [ADR-0024](0024-awcms-one-is-template-only-derived-apps-own-their-backend.md) (perubahan engine generik milik upstream); [ADR-0048](0048-customer-web-push-identity-subscription-and-cross-origin-contract.md) (data push pelanggan, yang fungsi penghapusan dan ekspornya akhirnya dipanggil alur ini); [ADR-0046](0046-commission-attribution-adapter-reports-paid-counter-sales-to-the-hr-commission-ledger.md) (catatan submisi komisi, disimpan); bagian 5.6 model ancaman dan celah G1 peta standar di [`aw-business-platform-threat-model.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/aw-business-platform-threat-model.md) dan [`aw-business-platform-standards-map.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/aw-business-platform-standards-map.md); `awcms` upstream ADR-0142 (deskriptor subjek yang menjangkau lewat satu lompatan harus menjawab `retain_under_obligation`)
 
 ## Konteks
 

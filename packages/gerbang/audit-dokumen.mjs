@@ -582,6 +582,71 @@ const EXCLUDED_PATHS = new Map([
   ]
 ]);
 
+/**
+ * Template documents this product removed (see docs/README.md). The decision
+ * records below still name them as history, next to a link to the template.
+ */
+const REMOVED_TEMPLATE_DOCS = new Map([
+  [
+    "docs/audit-paritas-kontrak-cms-storefront.md",
+    [
+      "docs/adr/0058-contract-parity-fixtures-with-schema-check-consumer-slice-at-the-root-and-generic-gaps-go-upstream.id.md",
+      "docs/adr/0058-contract-parity-fixtures-with-schema-check-consumer-slice-at-the-root-and-generic-gaps-go-upstream.md"
+    ]
+  ],
+  [
+    "docs/aw-business-platform-dor.md",
+    [
+      "docs/adr/0040-aw-business-platform-capability-ownership-and-boundaries.id.md",
+      "docs/adr/0040-aw-business-platform-capability-ownership-and-boundaries.md",
+      "docs/adr/0041-gateway-deposit-sessions-and-mixed-tenders-on-one-order.id.md",
+      "docs/adr/0041-gateway-deposit-sessions-and-mixed-tenders-on-one-order.md"
+    ]
+  ],
+  [
+    "docs/aw-business-platform-metrics.md",
+    [
+      "docs/adr/0044-customer-retention-is-a-per-customer-recompute-projection-on-the-reporting-engine.id.md",
+      "docs/adr/0044-customer-retention-is-a-per-customer-recompute-projection-on-the-reporting-engine.md"
+    ]
+  ],
+  [
+    "docs/aw-business-platform-prd.md",
+    [
+      "docs/adr/0043-loyalty-points-are-redeemed-as-a-server-priced-discount-line-written-with-the-ledger-debit.id.md",
+      "docs/adr/0043-loyalty-points-are-redeemed-as-a-server-priced-discount-line-written-with-the-ledger-debit.md"
+    ]
+  ],
+  [
+    "docs/aw-business-platform-threat-model.md",
+    [
+      "docs/adr/0041-gateway-deposit-sessions-and-mixed-tenders-on-one-order.id.md",
+      "docs/adr/0041-gateway-deposit-sessions-and-mixed-tenders-on-one-order.md",
+      "docs/adr/0043-loyalty-points-are-redeemed-as-a-server-priced-discount-line-written-with-the-ledger-debit.id.md",
+      "docs/adr/0043-loyalty-points-are-redeemed-as-a-server-priced-discount-line-written-with-the-ledger-debit.md"
+    ]
+  ],
+  [
+    "docs/booking-ux-flows.id.md",
+    [
+      "docs/adr/0045-booking-commerce-adapter.id.md"
+    ]
+  ],
+  [
+    "docs/booking-ux-flows.md",
+    [
+      "docs/adr/0045-booking-commerce-adapter.id.md",
+      "docs/adr/0045-booking-commerce-adapter.md"
+    ]
+  ]
+]);
+for (const [path, onlyIn] of REMOVED_TEMPLATE_DOCS) {
+  EXCLUDED_PATHS.set(path, {
+    reason: "removed from this product; the decision record keeps its name as history and links to the template.",
+    onlyIn
+  });
+}
+
 /** Prefixes that mark a code span as this repo's own file path. */
 const PATH_PREFIXES = [
   "src/",

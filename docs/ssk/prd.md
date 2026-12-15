@@ -15,7 +15,8 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 | Pegawai pemohon dan pelaksana | ST terbit sebelum berangkat | Harus mengisi data yang sudah diketahui sistem |
 | Pejabat unit | Yakin kegiatan perlu dan orangnya tersedia | Antrean tanpa konteks |
 | Petugas keuangan | Tidak ada biaya ganda | Angka berubah setelah diperiksa |
-| Pejabat akhir | Memutuskan cepat dari ponsel | Harus membuka banyak halaman |
+| Pejabat akhir | Memutuskan dan menandatangani cepat dari ponsel | Harus membuka banyak halaman |
+| Penerbit SPD | SPD benar sebelum ditandatangani | Namanya tercetak tanpa penetapan yang sah |
 | Operator surat | Nomor dan format benar | Nomor bentrok dengan buku manual |
 | Admin organisasi | Pejabat dan alur tetap mutakhir | Perubahan membutuhkan pengembang |
 | Auditor | Menelusuri keputusan | Catatan dapat diubah |
@@ -32,8 +33,8 @@ Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuh
 | S4 | Dasbor dan capaian SPM | CAP-09 | Konsep |
 | S5 | Draf publikasi kegiatan | CAP-10 | Konsep |
 | S6 | Integrasi | CAP-11 | Konsep |
-| E2 | Naskah elektronik: TTE BSrE dan SRIKANDI | CAP-13, CAP-14 | Spesifikasi draf |
 | E1 | Akses non-publik bagi pemangku kepentingan dari pusat sampai RT | CAP-12 | Spesifikasi draf |
+| E2 | Naskah elektronik: TTE BSrE dan SRIKANDI | CAP-13, CAP-14 | Spesifikasi draf |
 
 E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia punya Gerbang 9 sendiri supaya keputusan OD-13 tidak menahan S1. E2 juga punya gerbang sendiri, karena bergantung pada izin BSrE, Diskominfo, dan ANRI.
 

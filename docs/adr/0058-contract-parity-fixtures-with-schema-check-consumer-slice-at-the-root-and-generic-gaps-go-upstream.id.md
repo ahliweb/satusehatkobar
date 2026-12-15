@@ -1,13 +1,13 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](0058-contract-parity-fixtures-with-schema-check-consumer-slice-at-the-root-and-generic-gaps-go-upstream.md)
 
-<!-- i18n-source-hash: sha256:8016cd0e85483e8b6112a5310896831b1e654e4087296145cd4a9f427484d59c -->
+<!-- i18n-source-hash: sha256:cd75e9cf196e4adedeb9b3db87ef9dba5957b5af58b821b1b42a062b101e902d -->
 
 # ADR-0058 — Paritas kontrak: fixture plus pemeriksaan skema lebih dulu, irisan consumer-contract storefront di akar repositori, dan celah kontrak generik dilaporkan ke upstream
 
 - **Status:** Accepted
 - **Tanggal:** 20 November 2026
 - **Pengambil keputusan:** ahliweb (keputusan pemilik 20 November 2026, dipilih lewat dialog keputusan)
-- **Terkait:** [`docs/audit-paritas-kontrak-cms-storefront.md`](../audit-paritas-kontrak-cms-storefront.md) (issue #547, bagian 8.1: tiga keputusan yang menunggu pemilik); [ADR-0024](0024-awcms-one-is-template-only-derived-apps-own-their-backend.md) (kepemilikan: ini template); issue [#6](https://github.com/ahliweb/awcms-one/issues/6) (`packages/kontrak` hanya tipe); issue upstream [ahliweb/awcms#1385](https://github.com/ahliweb/awcms/issues/1385); issue backlog [#553](https://github.com/ahliweb/awcms-one/issues/553), [#554](https://github.com/ahliweb/awcms-one/issues/554), [#555](https://github.com/ahliweb/awcms-one/issues/555), [#556](https://github.com/ahliweb/awcms-one/issues/556), [#557](https://github.com/ahliweb/awcms-one/issues/557)
+- **Terkait:** [`docs/audit-paritas-kontrak-cms-storefront.md`](https://github.com/ahliweb/awcms-one/blob/4f1cdd8b118d1a7e020b379bf84e63fde189fee9/docs/audit-paritas-kontrak-cms-storefront.md) (issue #547, bagian 8.1: tiga keputusan yang menunggu pemilik); [ADR-0024](0024-awcms-one-is-template-only-derived-apps-own-their-backend.md) (kepemilikan: ini template); issue [#6](https://github.com/ahliweb/awcms-one/issues/6) (`packages/kontrak` hanya tipe); issue upstream [ahliweb/awcms#1385](https://github.com/ahliweb/awcms/issues/1385); issue backlog [#553](https://github.com/ahliweb/awcms-one/issues/553), [#554](https://github.com/ahliweb/awcms-one/issues/554), [#555](https://github.com/ahliweb/awcms-one/issues/555), [#556](https://github.com/ahliweb/awcms-one/issues/556), [#557](https://github.com/ahliweb/awcms-one/issues/557)
 
 ## Konteks
 

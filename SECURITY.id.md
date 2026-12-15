@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](SECURITY.md)
 
-<!-- i18n-source-hash: sha256:42add59b21f0a928c41c381ac7ad08aaf990ef18580d50363a6ab39b90842821 -->
+<!-- i18n-source-hash: sha256:a68816c0a5cb5d14b488a8cfc436349005f3ae1926e7c169afc94afe2cbbaf60 -->
 
 # Kebijakan Keamanan
 
@@ -128,7 +128,7 @@ Sejak increment 5 ([ADR-0017](docs/adr/0017-external-providers-are-commerce-owne
 
 ## Yang BELUM benar, dinyatakan terus terang
 
-**Belum ada deployment produksi platform ini yang hidup.** Lihat [`docs/deployment.md`](docs/deployment.id.md) untuk persisnya apa yang tersedia dan tidak; tidak ada sistem yang berjalan di `mart.borneojek.com` untuk diekspos kode repo ini sendiri. Topologi produksi reproducible dan preflight fail-closed kini sudah ada ([ADR-0019](docs/adr/0019-production-topology-two-images-a-jobs-sidecar-and-a-fail-closed-preflight.id.md), bagian "Production runbook" milik `docs/deployment.md`) — kalimat di atas soal apakah ada yang benar-benar berjalan, bukan soal apakah jalur terdokumentasi ada.
+**Belum ada deployment produksi platform ini yang hidup.** Lihat [`docs/deployment.md`](docs/deployment.id.md) untuk persisnya apa yang tersedia dan tidak; belum ada sistem yang menjalankan kode repo ini. Topologi produksi reproducible dan preflight fail-closed kini sudah ada ([ADR-0019](docs/adr/0019-production-topology-two-images-a-jobs-sidecar-and-a-fail-closed-preflight.id.md), bagian "Production runbook" milik `docs/deployment.md`) — kalimat di atas soal apakah ada yang benar-benar berjalan, bukan soal apakah jalur terdokumentasi ada.
 
 **Akun pelanggan, login OTP, dan sesi bearer SUDAH ADA** ([issue #32](https://github.com/ahliweb/awcms-one/issues/32), [ADR-0016](docs/adr/0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.md)) — lihat "Permukaan pelanggan terautentikasi storefront" di atas untuk permukaannya sendiri dan kontrolnya. Yang secara eksplisit ditangguhkan D6 milik ADR-0016 sendiri, dan masih belum ada di sini: mengubah e-mail atau telepon pada akun yang sudah ada, dan verifikasi telepon. Adapter payment-gateway Xendit dan pelacakan kurir disebut sebagai tindak lanjut eksplisit di belakang port provider yang sudah ada di [ADR-0017](docs/adr/0017-external-providers-are-commerce-owned-ports-with-env-credentials-and-token-addressed-webhooks.md), dan belum dibangun.
 
@@ -137,4 +137,4 @@ Sejak increment 5 ([ADR-0017](docs/adr/0017-external-providers-are-commerce-owne
 Yang berikut penting, tetapi bukan laporan keamanan — gunakan issue biasa, atau jalur di [`SUPPORT.md`](SUPPORT.md):
 
 - Cacat di `apps/cms` yang murni perilaku generik `ahliweb/awcms` sendiri, tidak berkaitan dengan pekerjaan komersial platform ini.
-- Fitur yang hilang, atau celah antara skema sumber borneojek-mart dan apa yang sudah mendarat di sini sejauh ini — lihat [issue #21](https://github.com/ahliweb/awcms-one/issues/21) untuk apa yang masuk cakupan increment saat ini.
+- Fitur yang belum ada. Yang sudah dan belum ada tercatat di [`docs/ssk/status.md`](docs/ssk/status.md).

@@ -31,7 +31,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Tahu urutan pekerjaan berikutnya | [roadmap.md](roadmap.md), [backlog.md](backlog.md) |
 | Tahu alasan sebuah pilihan teknis | [adr/README.md](adr/README.md) |
 
-Prototipe mempersingkat satu hal: pindaian langsung dianggap bersih. Di produk, dokumen baru berstatus ditandatangani setelah pemindaian selesai.
+Prototipe mempersingkat dua hal. Pindaian langsung dianggap bersih, sedangkan di produk dokumen baru berstatus ditandatangani setelah pemindaian selesai. BSrE dan SRIKANDI hanya ditirukan; tidak ada layanan yang dihubungi.
 
 ## Sumber dan turunan
 
