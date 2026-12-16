@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-16`
-- Changeset: `Menambah layar UI-20 sampai UI-24 dan tugas UXT-011 serta UXT-012 untuk buku tamu. Uji belum dilakukan.`
+- Version: `v0.3.0`
+- Last updated: `2026-12-17`
+- Changeset: `Keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -99,11 +99,11 @@ Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, 
 
 ## 5. Rencana uji usabilitas (UXT)
 
-Bahan moderator untuk UXT-001 sampai UXT-006 (naskah, lembar persetujuan, lembar pengamatan, aturan menilai berat temuan) ada di [riset/k02-bahan-uji-usabilitas.md](riset/k02-bahan-uji-usabilitas.md).
+Bahan moderator untuk UXT-001 sampai UXT-006 dan UXT-013 (naskah, lembar persetujuan, lembar pengamatan, aturan menilai berat temuan) ada di [riset/k02-bahan-uji-usabilitas.md](riset/k02-bahan-uji-usabilitas.md).
 
 | Isian | Nilai |
 | --- | --- |
-| Peserta | 5 sampai 8 orang: 2 atau 3 pemohon, 1 atau 2 pejabat, 1 keuangan, 1 atau 2 operator |
+| Peserta | 6 sampai 9 orang: 2 atau 3 pemohon, 1 atau 2 pejabat, 1 keuangan, 1 admin organisasi (misalnya staf kepegawaian atau tata usaha), 1 atau 2 operator |
 | Tempat | Satu kantor dinas dan satu puskesmas |
 | Perangkat | Laptop kantor dan ponsel peserta |
 | Lama | 45 menit per orang |
@@ -116,10 +116,11 @@ Bahan moderator untuk UXT-001 sampai UXT-006 (naskah, lembar persetujuan, lembar
 | --- | --- | --- |
 | UXT-001 | Buat ST dari agenda untuk 2 orang selama 2 hari, dengan biaya | Terkirim tanpa bantuan |
 | UXT-002 | Cari tahu ST Anda sedang di meja siapa | Menyebut jabatannya |
-| UXT-003 | Sebagai pejabat, kembalikan ST yang tanggalnya salah, dari ponsel | Alasan terkirim |
+| UXT-003 | Sebagai pejabat, kembalikan ST yang tanggalnya salah, dari ponsel | Pejabat memperhatikan peringatan "Lebih lama dari agendanya", lalu mengembalikan ST dengan alasan yang menyebut tanggal yang salah, dan alasan itu terkirim |
 | UXT-004 | Perbaiki ST yang dikembalikan lalu ajukan ulang | Putaran 2 berjalan |
-| UXT-005 | Terbitkan ST yang sudah disetujui, cetak, dan unggah pindaiannya | Status ditandatangani, dan peserta menyatakan bentuknya sama dengan surat resmi |
-| UXT-006 | Pejabat cuti 3 hari; tetapkan penggantinya | Plh terdaftar dengan tanggal benar |
+| UXT-005 | Terbitkan ST yang sudah disetujui, cetak, dan unggah pindaiannya. Khusus operator dinas, yang memakai jalur kertas | Status ditandatangani, dan peserta menyatakan bentuknya sama dengan surat resmi |
+| UXT-006 | Pejabat cuti 3 hari; tetapkan penggantinya | Plh terdaftar dengan tanggal benar, setelah peserta memasukkan kata sandi sekali lagi |
+| UXT-013 | Sebagai verifikator keuangan, periksa biaya ST dan kembalikan bila tidak sesuai | Verifikator menemukan biaya yang tidak sesuai (uang harian enam hari untuk tugas satu hari), mengembalikan ST dengan alasan yang menyebut biaya itu, dan pembuat dapat membaca alasannya |
 
 Tugas berikut untuk slice E1. Pesertanya lain: 2 kepala desa atau lurah, 2 ketua RW atau RT, dan 1 pejabat unit.
 
@@ -142,6 +143,12 @@ Tugas slice T1, buku tamu. Pesertanya 2 petugas penerima tamu (satu di dinas, sa
 | UXT-011 | Sebagai petugas, catat tamu yang datang lalu catat waktu pulangnya | Kunjungan tercatat dengan semua kolom buku tamu dan berstatus selesai |
 | UXT-012 | Sebagai tamu, dari ponsel sendiri, pindai kode QR, masukkan kata sandi dari petugas, isi buku tamu, lalu tandai pulang | Tanda terima bernomor tampil dan waktu pulang tercatat tanpa bantuan |
 
+Catatan untuk tugas S1:
+
+- UXT-005 hanya diberikan kepada operator dinas. Peserta puskesmas tidak diberi tugas ini sampai jalur tanda tangan elektronik diuji lewat UXT-009 (slice E2), karena puskesmas tidak memakai jalur kertas.
+- UXT-006 dan UXT-013 masing-masing hanya punya satu peserta yang perannya sesuai (admin organisasi dan keuangan). Aturan "4 dari 5" di bawah tidak dapat dihitung untuk keduanya. Keputusan pemilik (dialog pilihan baku, 17 Desember 2026): keduanya lolos bila satu-satunya peserta berhasil tanpa bantuan; bila gagal atau perlu bantuan, dicatat sebagai temuan berat, diperbaiki, lalu diuji ulang dengan peserta lain dari peran yang sama sebelum Gerbang 9.
+- UXT-003 menguji peringatan otomatis "Lebih lama dari agendanya". Peringatan itu fitur produk dan dipertahankan; yang diuji ialah apakah pejabat memperhatikannya dan menyebut tanggal yang salah dalam alasannya.
+
 ### Pertanyaan sebelum tugas
 
 1. Ceritakan ST terakhir yang Anda buat atau setujui, dari awal sampai akhir.
@@ -151,6 +158,7 @@ Tugas slice T1, buku tamu. Pesertanya 2 petugas penerima tamu (satu di dinas, sa
 ### Aturan lolos
 
 - Setiap tugas berhasil tanpa bantuan oleh sedikitnya 4 dari 5 peserta yang perannya sesuai.
+- Tugas yang hanya punya satu peserta sesuai (UXT-006, UXT-013) lolos bila peserta itu berhasil tanpa bantuan; bila tidak, temuannya berat dan diuji ulang dengan peserta lain dari peran yang sama (keputusan pemilik, 17 Desember 2026).
 - Temuan berat (tugas gagal atau hasil salah tanpa disadari) diperbaiki dan diuji ulang sebelum Gerbang 9.
 - Hasil dicatat apa adanya di tabel di bawah, termasuk yang gagal.
 
@@ -163,6 +171,11 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- Keputusan pemilik atas lima celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta (6 sampai 9 orang); tugas baru UXT-013 untuk verifikator keuangan (UXT-011 dan UXT-012 sudah dipakai buku tamu); UXT-005 khusus operator dinas; kriteria berhasil UXT-003 dipertegas; UXT-006 meminta kata sandi sekali lagi sesuai SOP-002 langkah 4.
+- Aturan lolos untuk tugas yang hanya punya satu peserta sesuai: lolos bila peserta itu berhasil tanpa bantuan, dan bila tidak, temuan berat yang diuji ulang dengan peserta lain (keputusan pemilik, 17 Desember 2026).
 
 ### 2026-12-16 - v0.2.0
 

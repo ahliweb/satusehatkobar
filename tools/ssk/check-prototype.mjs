@@ -4,7 +4,7 @@
  *
  *   bun run ssk:prototype:check [--shots <directory>]
  *
- * Walks the ten usability tasks of docs/ssk/ux.md, then scans every screen
+ * Walks the usability tasks of docs/ssk/ux.md, then scans every screen
  * with axe (WCAG 2.2 AA tags) in both themes at 1280 and 360 pixels, and
  * looks for horizontal overflow and a missing or second h1. A pass says the
  * page works; it says nothing about whether staff understand it.
@@ -85,7 +85,17 @@ await step("the print styles stay on the sheet", async () => { await as(p, "P1")
 await step("operator sees no amounts", async () => { await nav(p, "/st/ST-7K3QF"); const t = await p.locator("main").innerText(); if (/Rp \d/.test(t)) throw new Error("amount visible"); });
 await step("UXT-006 assign Plh", async () => {
   await as(p, "P7"); await nav(p, "/pejabat-baru"); await p.getByRole("button", { name: "Tetapkan", exact: true }).click(); await has(p, "Periksa 3 isian");
-  await p.getByLabel("Pegawai yang ditunjuk").selectOption("J5"); await p.getByLabel("Nomor keputusan").fill("CONTOH-SPT-07"); await p.getByLabel("Sampai").fill("2027-02-03"); await p.getByRole("button", { name: "Tetapkan", exact: true }).click(); await has(p, "Plh");
+  await p.getByLabel("Pegawai yang ditunjuk").selectOption("J5"); await p.getByLabel("Nomor keputusan").fill("CONTOH-SPT-07"); await p.getByLabel("Sampai").fill("2027-02-03"); await p.getByRole("button", { name: "Tetapkan", exact: true }).click();
+  // SOP-002 step 4: the password is asked again. Cancel assigns nothing, an empty password is refused, then the holder is registered.
+  if (!(await p.locator("dialog").innerText()).includes("Masukkan kata sandi sekali lagi")) throw new Error("no password prompt"); await p.locator("dialog").getByRole("button", { name: "Batal" }).click(); await nav(p, "/pejabat"); if ((await p.locator("main").innerText()).includes("CONTOH-SPT-07")) throw new Error("cancel assigned a holder");
+  await nav(p, "/pejabat-baru"); await p.getByLabel("Pegawai yang ditunjuk").selectOption("J5"); await p.getByLabel("Nomor keputusan").fill("CONTOH-SPT-07"); await p.getByLabel("Sampai").fill("2027-02-03"); await p.getByRole("button", { name: "Tetapkan", exact: true }).click();
+  await p.locator("dialog").getByRole("button", { name: "Tetapkan" }).click(); if (!(await p.locator("dialog #reauth-error").innerText()).includes("Masukkan kata sandi")) throw new Error("an empty password is accepted");
+  await p.locator("dialog #reauth").fill("kata-sandi-contoh"); await p.locator("dialog").getByRole("button", { name: "Tetapkan" }).click(); await has(p, "Plh"); await has(p, "CONTOH-SPT-07");
+});
+await step("UXT-013 the finance verifier returns a cost that does not fit", async () => {
+  await as(p, "J3"); await nav(p, "/persetujuan/ST-5MWQD"); await has(p, "Pendataan sarana posyandu"); await has(p, "Verifikator keuangan");
+  await p.getByRole("button", { name: "Kembalikan" }).click(); await p.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await p.locator("dialog #reason").fill("Uang harian enam hari untuk tugas satu hari. Sesuaikan volumenya."); await p.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await has(p, "ST-5MWQD: Dikembalikan");
+  await as(p, "P1"); await nav(p, "/st/ST-5MWQD/ubah"); await has(p, "Uang harian enam hari untuk tugas satu hari");
 });
 await step("the reviewer sees that the order outlasts its agenda", async () => { await as(p, "J1"); await nav(p, "/persetujuan/ST-2M9XA"); await has(p, "Lebih lama dari agendanya"); });
 await step("revoke by final approver voids numbers", async () => { await as(p, "J4"); await nav(p, "/dokumen/ST-6VJKM"); await p.getByRole("button", { name: "Cabut dokumen" }).click(); await p.locator("dialog").getByRole("button", { name: "Cabut dokumen" }).click(); await p.locator("dialog #reason").fill("Tanggal pelaksanaan salah cetak"); await p.locator("dialog").getByRole("button", { name: "Cabut dokumen" }).click(); await nav(p, "/buku-nomor"); await has(p, "Batal"); });
