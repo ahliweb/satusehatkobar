@@ -1,0 +1,82 @@
+# ops/ssk/traefik.override.yaml - Satu Sehat Kobar (SSK) deployment override.
+#
+# It is a fragment, not a standalone manifest: no service here defines an
+# image, a build or a command of its own, so it is deliberately not named
+# compose*.yaml. The Bun-only manifest gate checks compose.production.yaml,
+# which is what every service actually runs.
+#
+# Use it ON TOP of compose.production.yaml, never alone:
+#
+#   docker compose -p "$COMPOSE_PROJECT_NAME" \
+#     -f compose.production.yaml -f ops/ssk/traefik.override.yaml <command>
+#
+# What it adds, and nothing else:
+#   - publishes `cms` (and only `cms`) through the shared Traefik reverse
+#     proxy by joining its external `coolify` network and carrying labels;
+#   - gives every named resource a name derived from the project name, so a
+#     staging stack and a production stack on one Docker host cannot collide
+#     on container names, volume names or image tags.
+#
+# `postgres`, `migrate`, the jobs services and the backup services stay on
+# the stack's own default network. No service publishes a host port.
+#
+# Required variables (see ops/ssk/staging.env.example and
+# ops/ssk/production.env.example): SSK_HOST, SSK_ROUTER,
+# COMPOSE_PROJECT_NAME. Each fails fast when unset.
+
+# Pin the project name. The `-p` flag still wins over this, and every command
+# in docs/ssk/penerapan.md passes it explicitly.
+name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required (ssk-staging or ssk-prod)}
+
+services:
+  postgres:
+    # The template hard-codes a container name; two stacks on one host would
+    # collide on it.
+    container_name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}-postgres
+
+  cms:
+    container_name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}-cms
+    # Listing `networks` removes the implicit default network, so `default`
+    # is named again: `cms` must keep reaching `postgres` on it.
+    networks:
+      - default
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      # Traefik must reach the container on the shared network, not on the
+      # stack's private one.
+      - "traefik.docker.network=coolify"
+      # HTTPS router. The certificate comes from the `letsencrypt` resolver
+      # (DNS-01), so the origin certificate does not depend on port 80.
+      - "traefik.http.routers.${SSK_ROUTER:?SSK_ROUTER is required (ssk-staging or ssk-prod)}.rule=Host(`${SSK_HOST:?SSK_HOST is required}`)"
+      - "traefik.http.routers.${SSK_ROUTER}.entrypoints=https"
+      - "traefik.http.routers.${SSK_ROUTER}.tls=true"
+      - "traefik.http.routers.${SSK_ROUTER}.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.${SSK_ROUTER}.service=${SSK_ROUTER}"
+      # Plain HTTP router that only redirects to HTTPS.
+      - "traefik.http.routers.${SSK_ROUTER}-http.rule=Host(`${SSK_HOST}`)"
+      - "traefik.http.routers.${SSK_ROUTER}-http.entrypoints=http"
+      - "traefik.http.routers.${SSK_ROUTER}-http.middlewares=${SSK_ROUTER}-https"
+      - "traefik.http.middlewares.${SSK_ROUTER}-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.${SSK_ROUTER}-https.redirectscheme.permanent=true"
+      # The port `cms` listens on (ENV PORT=4321 in apps/cms/Dockerfile.production).
+      - "traefik.http.services.${SSK_ROUTER}.loadbalancer.server.port=4321"
+
+  storefront:
+    # SSK does not run the storefront (it is never started), but the template
+    # names its container; keep the name project-scoped anyway.
+    container_name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}-storefront
+
+networks:
+  # The Docker network Traefik is attached to. Created and owned by the host,
+  # never by this stack; `external` keeps `down` from touching it.
+  coolify:
+    external: true
+
+volumes:
+  # The template gives these fixed names; a second stack would share the
+  # database and the backups of the first. Derive them from the project.
+  awcms-one-production-pgdata:
+    name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}-pgdata
+  awcms-one-production-backups:
+    name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}-backups

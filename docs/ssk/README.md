@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-16`
-- Changeset: `Menambah tautan ke buku-tamu.md.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-17`
+- Changeset: `Menambah tautan ke penerapan.md.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
@@ -28,6 +28,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Memahami buku tamu, kode QR, dan kata sandi titik | [buku-tamu.md](buku-tamu.md) |
 | Tahu modul template mana yang dinonaktifkan untuk SSK dan caranya | [modul-tenant.md](modul-tenant.md) |
 | Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
+| Memasang staging atau produksi di server Docker bersama | [penerapan.md](penerapan.md) |
 | Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
 | Memeriksa bentuk cetak ST dan SPD terhadap tata naskah daerah | [naskah-cetak.md](naskah-cetak.md) |
 | Memeriksa dasar aturan dan standar | [regulasi-dan-standar.md](regulasi-dan-standar.md) |
@@ -58,6 +59,10 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 Dokumen di direktori ini hanya berbahasa Indonesia karena pembacanya pegawai dinas. Kode, skema, dan nama teknis berbahasa Inggris. Alasannya ada di [ADR-SSK-0002](adr/0002-satu-modul-dan-pita-migrasi.md).
 
 ## Changelog
+
+### 2026-12-17 - v0.2.1
+
+- Baris tautan ke [penerapan.md](penerapan.md).
 
 ### 2026-12-16 - v0.2.0
 

@@ -1,0 +1,228 @@
+# Penerapan SSK di server Docker bersama
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-17`
+- Changeset: `Dokumen awal: runbook memasang SSK sebagai stack docker compose mandiri di belakang Traefik, untuk staging dan produksi.`
+
+Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
+
+- **Staging**, `https://ssk-staging.dinkes.top`, data sintetis, dinyalakan lebih dulu.
+- **Produksi**, `https://ssk.dinkes.top`, disiapkan sama tetapi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host terbukti dapat dipulihkan.
+
+**Keadaan sekarang:** hanya berkas persiapan yang ada. Belum ada staging atau produksi yang berjalan, dan fitur SSK belum ada kodenya (lihat [status.md](status.md)). Yang bisa dipasang hari ini adalah platform dasar template, bukan SSK.
+
+## Berkas yang dipakai
+
+- `compose.production.yaml`: templat topologi (PostgreSQL, `migrate`, `cms`, `jobs`, layanan cadangan). Tidak diubah untuk SSK.
+- `ops/ssk/traefik.override.yaml`: override kecil. Memasang `cms` di jaringan Traefik, menambah label, dan memberi nama wadah, volume, dan proyek per lingkungan agar dua stack tidak bertabrakan.
+- `ops/ssk/staging.env.example` dan `ops/ssk/production.env.example`: contoh variabel tingkat compose. Rahasia hanya berupa penanda.
+- `apps/cms/.env.example`: contoh konfigurasi aplikasi. Tidak diubah.
+
+Uji `tests/ssk-deploy-compose.test.mjs` menjaga isi override dan kedua contoh env.
+
+## Aturan server bersama
+
+Server ini juga menjalankan stack lain. Aturan berikut berlaku untuk semua langkah:
+
+- Setiap perintah compose memakai `-p <nama-project>` (`ssk-staging` atau `ssk-prod`). Nama itu juga dipin lewat `name:` di override.
+- **Jangan pernah memakai `--remove-orphans`.** Opsi itu pernah menghapus container stack lain di server bersama.
+- Jangan menyentuh container, jaringan, atau volume milik stack lain. Jaringan `coolify` milik server, bukan milik SSK.
+- Tidak ada `ports:` di stack ini. Satu-satunya pintu masuk adalah Traefik.
+- Rahasia dibuat di server dan tidak pernah dicetak, disalin ke obrolan, atau di-commit.
+
+Di bawah ini `<direktori-stack>` adalah direktori terpisah per lingkungan, dan `<lingkungan>` adalah `staging` atau `production`. Variabel `P` memegang nama project:
+
+```bash
+P=ssk-staging   # atau ssk-prod
+F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml"
+# dipakai di bawah sebagai: docker compose -p "$P" $F <perintah>
+```
+
+## 0. Prasyarat
+
+- **Pelaku:** pemilik.
+- **Staging:** kapasitas server cukup untuk satu stack tambahan (PostgreSQL, `cms`, satu proses `jobs` sesekali). Ukur dulu: `df -h`, `free -h`, `docker system df`.
+- **Produksi, tambahan:** Gerbang 15 lolos dan dicatat pemilik; cadangan luar-host sudah dibuat dan satu latihan pemulihan berhasil (langkah 9); [Gerbang 9](gerbang-9.md) sudah lolos bila yang dipasang adalah fitur SSK.
+- **Cek:** `docker network ls` memuat jaringan `coolify`.
+- **Mundur:** tidak ada yang berubah pada langkah ini.
+
+## 1. DNS dan sertifikat
+
+- **Pelaku:** pemilik, di Cloudflare. Agen tidak membuat catatan DNS.
+- **Tindakan:** buat catatan A yang di-proxy untuk `ssk-staging` (dan, saat waktunya, `ssk`) di zona `dinkes.top`, mengarah ke origin yang sama dengan subdomain dinkes.top lain di server ini.
+- **Sertifikat:** dibuat Traefik otomatis lewat DNS-01, sehingga tidak bergantung pada catatan di atas yang sudah menyala.
+- **Cek:** `dig +short ssk-staging.dinkes.top` menjawab alamat Cloudflare. Mode SSL/TLS Cloudflare harus `Full (strict)`; mode `Flexible` membuat pengalihan HTTP ke HTTPS berputar tanpa henti.
+- **Mundur:** hapus catatan A.
+
+## 2. Direktori stack dan clone pada commit tertentu
+
+- **Pelaku:** operator server, atas instruksi pemilik.
+- **Tindakan:** satu direktori per lingkungan, masing-masing berisi clone sendiri pada commit yang dicatat.
+
+```bash
+git clone https://github.com/ahliweb/satusehatkobar.git <direktori-stack>
+cd <direktori-stack>
+git checkout --detach <commit-yang-dicatat>
+git rev-parse HEAD
+```
+
+- **Cek:** `git rev-parse HEAD` sama dengan commit yang dicatat di isu penerapan.
+- **Mundur:** `git checkout --detach <commit-sebelumnya>`.
+
+## 3. Rahasia
+
+- **Pelaku:** operator server. Nilai tidak pernah dicetak.
+- **Dua berkas, keduanya git-ignored, keduanya hanya ada di server:**
+  - `.env` di akar clone, dari contoh lingkungan: `cp ops/ssk/staging.env.example .env` (atau `production.env.example`). Berisi variabel tingkat compose.
+  - berkas `.env` di direktori `apps/cms`, dari `apps/cms/.env.example`. Berisi konfigurasi aplikasi.
+- **Membuat nilai tanpa mencetaknya.** Contoh satu nilai ke berkas dengan izin sempit; ulangi per rahasia, lalu tempel ke berkas env dengan penyunting yang tidak menggema (jangan `echo`, jangan `cat`):
+
+```bash
+umask 077
+openssl rand -base64 36 > /dev/shm/ssk-secret-1
+```
+
+Hapus berkas sementara itu setelah dipakai. Untuk membandingkan nilai, bandingkan hash dan lihat hanya "sama" atau "beda".
+
+- **Variabel tingkat compose wajib** (sumber: `${...:?}` di `compose.production.yaml` dan override): `COMPOSE_PROJECT_NAME`, `SSK_HOST`, `SSK_ROUTER`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `AWCMS_APP_PASSWORD`, `AWCMS_WORKER_PASSWORD`, `AWCMS_SETUP_PASSWORD`, `DATABASE_URL`, `WORKER_DATABASE_URL`, `SETUP_DATABASE_URL`, `SITE_URL`, `AWCMS_API_URL`, `PUBLIC_AWCMS_ORIGIN`, `OFFSITE_SSH_TARGET`. Compose memeriksa semuanya pada setiap perintah, termasuk yang tidak dipakai SSK (storefront dan salinan luar-host); isi dengan nilai yang berbentuk benar.
+- **Variabel aplikasi di berkas `.env` direktori `apps/cms`** (nama saja; sumber `apps/cms/.env.example` dan [deployment.md](../deployment.md)):
+  - `APP_ENV=production` dan `APP_URL` sama dengan `https://<SSK_HOST>`. `APP_URL` membentuk alamat balik login; yang salah merusak login.
+  - `DATABASE_URL` dengan peran `awcms_app`, **bukan** pemilik atau superuser. `WORKER_DATABASE_URL` dengan peran `awcms_worker`. Biarkan `SETUP_DATABASE_URL` kosong di berkas itu (celah yang dicatat di [deployment.md](../deployment.md), bagian "A known gap").
+  - `AUTH_IP_HASH_SECRET` dan `IDEMPOTENCY_HMAC_SECRET` (minimal 32 karakter; tanpa yang kedua mutasi idempoten ditolak).
+  - `AUTH_COOKIE_SECURE=true`.
+  - `TRUSTED_PROXY_ENABLED=true` karena aplikasi di belakang Traefik dan Cloudflare. Jumlah lompatan (`TRUSTED_PROXY_HOP_COUNT`) harus diukur (lihat "Yang belum pasti").
+- **Cek:** `ls -la .env apps/cms` menunjukkan kedua berkas `.env` berizin `-rw-------`; `git status --short` tidak memuat keduanya.
+- **Mundur:** hapus berkas. Rotasi rahasia adalah pekerjaan pemilik.
+
+## 4. Build image di server
+
+- **Pelaku:** operator server.
+- **Perintah:**
+
+```bash
+docker compose -p "$P" $F --profile migrate build cms migrate
+```
+
+`migrate`, `jobs`, `jobs-app`, `jobs-dedicated` memakai satu image `jobs` (nama dari `AWCMS_ONE_CMS_JOBS_IMAGE`), jadi membangun `migrate` sudah cukup. Nama image berbeda per lingkungan, sehingga build staging tidak menimpa image produksi.
+
+- **Cek:** `docker image ls | grep ssk/` memuat `ssk/cms:<lingkungan>` dan `ssk/cms-jobs:<lingkungan>`.
+- **Mundur:** `docker image rm ssk/cms:<lingkungan>` tanpa `-f`, dan hanya image buatan stack ini.
+- **Dilewati:** build `storefront`. SSK tidak memakainya.
+
+## 5. Migrasi
+
+- **Pelaku:** operator server.
+- **Urutan:** (a) nyalakan PostgreSQL; (b) jalankan `migrate`.
+
+```bash
+docker compose -p "$P" $F up -d postgres
+docker compose -p "$P" $F ps postgres      # tunggu healthy
+docker compose -p "$P" $F --profile migrate run --rm migrate
+```
+
+- **Model dua peran basis data:** skrip inisialisasi PostgreSQL mengaktifkan peran `awcms_app`, `awcms_worker`, dan `awcms_setup` hanya saat volume masih kosong. `migrate` memakai DSN pemilik (`SETUP_DATABASE_URL`); `cms` hanya memakai `awcms_app` (lihat [deployment.md](../deployment.md), "The two-role database model").
+- **Cek:** `migrate` keluar dengan status 0; `docker compose -p "$P" $F logs --no-color --tail 20 migrate` tidak memuat galat.
+- **Mundur:** migrasi SSK harus menambah saja ([system-design.md](system-design.md), bagian 8). Bila gagal di tengah, berhenti dan laporkan; pemulihan dari cadangan adalah keputusan pemilik.
+
+## 6. Menyalakan
+
+- **Pelaku:** operator server.
+
+```bash
+docker compose -p "$P" $F up -d postgres cms
+docker compose -p "$P" $F ps
+```
+
+- **`jobs` bukan layanan yang menyala terus.** Ia dijalankan terjadwal, satu target per jalan (langkah 9). SSK belum punya pekerjaan terjadwal sendiri.
+- **Jangan** memakai `--remove-orphans`, `down -v` di server bersama, atau `up` tanpa `-p`.
+- **Cek:** `cms` berstatus `healthy`.
+- **Mundur:** `docker compose -p "$P" $F stop cms`.
+
+## 7. Cek kesehatan
+
+- **Dari server.** `cms` tidak menerbitkan port, jadi periksa dari dalam wadahnya:
+
+```bash
+docker compose -p "$P" $F exec -T cms bun -e "fetch('http://localhost:4321/api/v1/health').then(r=>console.log(r.status)).catch(()=>process.exit(1))"
+```
+
+Hasil yang benar: `200`. Ini pertanyaan yang sama dengan pemeriksaan kesehatan wadah.
+
+- **Dari luar:**
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' https://ssk-staging.dinkes.top/api/v1/health
+curl -sSI http://ssk-staging.dinkes.top/ | head -n 3
+```
+
+Yang pertama `200`. Yang kedua menjawab `301` ke alamat `https://`.
+
+- **Mundur bila gagal:** `docker compose -p "$P" $F logs --no-color --tail 50 cms`. Periksa bahwa `docker network inspect coolify` memuat wadah `cms` stack ini.
+
+## 8. Data awal staging
+
+- Belum ada skrip data awal SSK; fitur SSK belum ada kodenya. **Dilewati:** `bun run db:seed:cms` adalah seed toko dan profil landing dari template dan tidak dipakai untuk SSK.
+- Tenant dan pemilik awal dibuat lewat `POST /api/v1/setup/initialize`, jalur yang sama dengan skrip seed template ([deployment.md](../deployment.md), "Local database"). Data staging selalu sintetis: "Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`, tanpa data pasien.
+- Modul template yang tidak dipakai SSK dinonaktifkan per tenant mengikuti [modul-tenant.md](modul-tenant.md).
+- **Mundur:** tenant staging dapat dibuang bersama volume stack staging (lihat langkah 10).
+
+## 9. Cadangan
+
+- **Pelaku:** operator server menjalankan; **pembuatan dan pengunggahan cadangan luar-host adalah pekerjaan pemilik**.
+- Skrip pembungkus `ops/run-backup-compose.sh` dan `ops/run-job-compose.sh` hanya menerima **satu** berkas compose lewat `COMPOSE_FILE`, sehingga tidak memuat override SSK. Padahal override itulah yang membuat nama volume cadangan berbeda per stack. Karena itu di SSK panggil compose langsung:
+
+```bash
+docker compose -p "$P" $F --profile backup run --rm backup
+docker compose -p "$P" $F --profile offsite-copy run --rm offsite-copy
+docker compose -p "$P" $F --profile restore-drill run --rm restore-drill
+```
+
+- Rahasia cadangan (`.secrets/backup-age-recipients.txt`, `.secrets/backup-hmac.key`, `.secrets/restore-age-identity.key`, `.secrets/offsite-ssh-key`) dibuat sesuai [deployment.md](../deployment.md), bagian "Backup assurance". Kunci identitas pemulihan (privat) tidak disimpan di server yang sama.
+- Contoh jadwal (crontab pengguna di server, jam UTC; jam bawaan template, 02.00 UTC, jatuh pada jam kerja WIB). Usulan di [system-design.md](system-design.md) bagian 8, 18.00 UTC dan seterusnya, menunggu keputusan pemilik:
+
+```cron
+0 18 * * *  cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/traefik.override.yaml --profile backup run --rm backup
+15 18 * * * cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/traefik.override.yaml --profile offsite-copy run --rm offsite-copy
+0 19 * * 0  cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/traefik.override.yaml --profile restore-drill run --rm restore-drill
+```
+
+Pola dasarnya ada di `ops/awcms-one-backup.crontab`. Untuk pekerjaan terjadwal modul, pilih layanan yang benar dengan `AWCMS_RUN_JOB_PRINT_SERVICE=1 ops/run-job-compose.sh <target>` (mencetak `jobs`, `jobs-app`, atau `jobs-dedicated`), lalu jalankan `docker compose -p "$P" $F --profile <layanan> run --rm <layanan> bun run <target>`.
+
+- **Cek:** `restore-drill` keluar dengan status 0 dan menambah bukti di volume cadangan. Untuk produksi, latihan itu harus berhasil sebelum Gerbang 15.
+- **Mundur:** tidak ada yang berubah pada data hidup; `restore-drill` tidak bisa menyentuh basis data hidup.
+
+## 10. Rollback dan pembongkaran
+
+- **Kembali ke versi sebelumnya (tanpa migrasi baru):** `git checkout --detach <commit-sebelumnya>`, ulangi langkah 4, lalu `docker compose -p "$P" $F up -d cms`. Bila migrasi sudah berjalan, berhenti dan pemilik memutuskan.
+- **Menghentikan stack ini saja:** `docker compose -p "$P" $F down`. Perintah itu hanya menyentuh project itu sendiri, dan volume tetap ada.
+- **`-v` hanya bila disengaja**, dan hanya untuk staging: `down -v` menghapus basis data dan cadangan lokal stack itu. Jangan untuk produksi tanpa keputusan pemilik dan cadangan luar-host yang teruji.
+- **Jangan** memakai `--remove-orphans`, dan jangan menghapus jaringan `coolify`.
+
+## Catatan produksi
+
+- Produksi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik).
+- Rahasia produksi berbeda dari staging. Data nyata tidak pernah masuk staging.
+- Langkah 1 untuk `ssk.dinkes.top` baru dikerjakan saat produksi akan dinyalakan.
+
+## Langkah template yang tidak berlaku untuk SSK
+
+- Build dan penyajian `storefront`, serta `db:seed:cms`: dilewati.
+- Menarik image dari GHCR: bukan jalur SSK sekarang; image dibangun di server dari commit yang dicatat.
+- `compose.yaml` (basis data lokal): hanya untuk pengembangan.
+
+## Yang belum pasti, harus dicek di server sebelum dijalankan
+
+- Versi Docker Compose di server mendukung `name:` tingkat atas, `external: true`, dan penggabungan dua berkas seperti yang diuji di sini (uji hanya mengurai YAML; compose tidak dijalankan di mesin pengembang).
+- Alamat entrypoint (`http`, `https`) dan resolver (`letsencrypt`) Traefik di server sama dengan yang diukur; label salah berarti rute tidak muncul, bukan galat.
+- Jumlah lompatan proxy (Cloudflare lalu Traefik) untuk `TRUSTED_PROXY_HOP_COUNT`; nilai yang salah merusak pembatasan laju dan log IP. `config:validate` menolak variabel itu bila `TRUSTED_PROXY_ENABLED` tidak `true`.
+- Kapasitas (memori, disk) untuk PostgreSQL 18 tambahan.
+- `docker compose ... run --rm jobs bun run config:validate` (skrip ada di `apps/cms/package.json`) belum dicoba; gunakan sebagai pemeriksaan tambahan, bukan syarat.
+- Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
+
+## Changelog
+
+### 2026-12-17 - v0.1.0
+
+- Versi awal.
