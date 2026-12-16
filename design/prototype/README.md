@@ -8,6 +8,12 @@ Buka `index.html` di peramban. Tidak perlu jaringan atau server. Semua nama, nom
 
 Setiap lembaga contoh memakai satu jalur naskah: kertas, TTE lewat SSK, atau SRIKANDI. Tanda tangan elektronik dan SRIKANDI adalah simulasi; tidak ada layanan yang dihubungi. Kode OTP simulasi tampil di layar.
 
+## Konfirmasi kata sandi
+
+Dua tindakan meminta konfirmasi tambahan: Ganti QR di titik buku tamu (alasan wajib) dan Tetapkan pejabat (Plh, Plt, atau Definitif; kata sandi sekali lagi, sesuai SOP-002 langkah 4). Kata sandi di prototipe hanya diminta terisi dan tidak diperiksa. Batal berarti tidak ada pejabat yang ditetapkan.
+
+Satu Surat Tugas contoh, ST-5MWQD, menunggu verifikator keuangan dengan uang harian enam hari untuk tugas satu hari. Ia dipakai untuk tugas UXT-013 di [rencana uji](../../docs/ssk/ux.md).
+
 ## Buku tamu
 
 Modul buku tamu memakai data contoh juga. Titik buku tamu bisa milik unit mana pun; ada tiga titik contoh: Lobi Dinas Kesehatan Contoh (QR hidup, kata sandi hidup), Ruang Bidang Contoh A (QR hidup, tanpa kata sandi), dan Pendaftaran tamu Puskesmas Contoh 1 (QR mati).

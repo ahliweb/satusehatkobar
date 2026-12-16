@@ -750,13 +750,20 @@ const say = (text, tone = "success") => { const box = document.getElementById("t
 const go = (to) => { ui.errors = {}; ui.form = null; ui.sign = []; if (location.hash === `#/${to}`) render({ focus: "main h1" }); else location.hash = `/${to}`; };
 
 /** A reason or a second confirmation. Resolves with the reason, or null when cancelled. */
-function ask({ title, text, action, hint = "Paling sedikit 10 karakter. Terlihat oleh pembuat dan pelaksana.", reason = true, danger = true }) {
+function ask({ title, text, action, hint = "Paling sedikit 10 karakter. Terlihat oleh pembuat dan pelaksana.", reason = true, danger = true, password = false }) {
   const dialog = document.getElementById("dialog");
-  mount(dialog, h`<form method="dialog" novalidate><h2 id="dialog-title">${title}</h2><p>${text}</p>${reason ? h`<div class="field"><label for="reason">Alasan</label><p class="hint" id="reason-hint">${hint}</p><textarea id="reason" rows="3" aria-describedby="reason-hint reason-error"></textarea><p class="error" id="reason-error" role="alert"></p></div>` : ""}<div class="actions"><button class="btn" value="cancel" formnovalidate>Batal</button><button class="btn ${danger ? "danger" : "primary"}" value="ok">${action}</button></div></form>`);
+  mount(dialog, h`<form method="dialog" novalidate><h2 id="dialog-title">${title}</h2><p>${text}</p>${reason ? h`<div class="field"><label for="reason">Alasan</label><p class="hint" id="reason-hint">${hint}</p><textarea id="reason" rows="3" aria-describedby="reason-hint reason-error"></textarea><p class="error" id="reason-error" role="alert"></p></div>` : ""}${password ? h`<div class="field"><label for="reauth">Kata sandi Anda</label><p class="hint" id="reauth-hint">${hint}</p><input id="reauth" type="password" autocomplete="current-password" aria-describedby="reauth-hint reauth-error"><p class="error" id="reauth-error" role="alert"></p></div>` : ""}<div class="actions"><button class="btn" value="cancel" formnovalidate>Batal</button><button class="btn ${danger ? "danger" : "primary"}" value="ok">${action}</button></div></form>`);
   dialog.setAttribute("aria-labelledby", "dialog-title");
   return new Promise((resolve) => {
     dialog.querySelector("form").onsubmit = (event) => {
       const value = dialog.querySelector("#reason")?.value.trim() ?? "";
+      if (event.submitter?.value === "ok" && password && !dialog.querySelector("#reauth").value) {
+        event.preventDefault();
+        dialog.querySelector("#reauth-error").textContent = "Masukkan kata sandi Anda.";
+        dialog.querySelector("#reauth").setAttribute("aria-invalid", "true");
+        dialog.querySelector("#reauth").focus();
+        return;
+      }
       if (event.submitter?.value === "ok" && reason && value.length < 10) {
         event.preventDefault();
         dialog.querySelector("#reason-error").textContent = "Tulis alasan, paling sedikit 10 karakter.";
@@ -769,7 +776,7 @@ function ask({ title, text, action, hint = "Paling sedikit 10 karakter. Terlihat
     dialog.showModal();
     const box = dialog.querySelector("#reason");
     if (box) box.oninput = () => { if (box.value.trim().length >= 10) { box.removeAttribute("aria-invalid"); dialog.querySelector("#reason-error").textContent = ""; } };
-    (box ?? dialog.querySelector("button")).focus();
+    (box ?? dialog.querySelector("#reauth") ?? dialog.querySelector("button")).focus();
   });
 }
 const attempt = (work, message, after) => { try { work(); say(message); after?.(); } catch (error) { if (!(error instanceof R.RuleError)) throw error; say(error.message, "danger"); render(); } };
@@ -917,7 +924,14 @@ const SUBMITS = {
     const saved = R.savePoint(state, point, values);
     say("Pengaturan titik tersimpan."); go(`titik-tamu/${saved.id}`);
   },
-  "assign-holder": (f) => { const [unitId, roleKey] = f.slot.split("/"); ui.form = f; ui.errors = R.assignHolder(state, { unitId, roleKey, personId: f.personId, capacity: f.capacity, decree: f.decree, from: f.from, to: f.to || null }); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" }); say("Pejabat ditetapkan."); go("pejabat"); }
+  "assign-holder": async (f) => {
+    const [unitId, roleKey] = f.slot.split("/"), holder = { unitId, roleKey, personId: f.personId, capacity: f.capacity, decree: f.decree, from: f.from, to: f.to || null };
+    ui.form = f; ui.errors = R.holderErrors(holder); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" });
+    // SOP-002 step 4 and the step_up flag of ssk.office_holders.assign: the password is asked again. The prototype checks only that something was typed.
+    const confirmed = await ask({ title: "Tetapkan pejabat?", text: `${R.CAPACITIES[f.capacity]}: ${nameOf(f.personId)}, ${formatDate(f.from)}${f.to ? ` sampai ${formatDate(f.to)}` : ""}. Konfirmasi tambahan diperlukan karena wewenang menyetujui berpindah.`, hint: "Masukkan kata sandi sekali lagi. Prototipe tidak memeriksa isinya.", action: "Tetapkan", reason: false, danger: false, password: true });
+    if (confirmed === null) return;
+    ui.errors = R.assignHolder(state, holder); if (Object.keys(ui.errors).length) return render({ focus: "error-summary" }); say("Pejabat ditetapkan."); go("pejabat");
+  }
 };
 
 // ------------------------------------------------------------------- events

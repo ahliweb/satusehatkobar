@@ -454,13 +454,19 @@ export function assignStakeholder(state, f) {
 
 // -------------------------------------------------------------- master data
 
-export function assignHolder(state, holder) {
+/** Field errors of a holder form, before anything is stored. */
+export function holderErrors(holder) {
   const errors = {};
   if (!holder.personId) errors.personId = "Pilih pegawai.";
   if (holder.decree.trim().length < 3) errors.decree = "Isi nomor keputusan atau surat perintah.";
   if (!holder.from) errors.from = "Pilih tanggal mulai.";
   if (holder.capacity !== "definitive" && !holder.to) errors.to = "Plt dan Plh wajib memiliki tanggal akhir.";
   else if (holder.to && holder.to < holder.from) errors.to = "Tanggal akhir tidak boleh mendahului tanggal mulai.";
+  return errors;
+}
+
+export function assignHolder(state, holder) {
+  const errors = holderErrors(holder);
   if (Object.keys(errors).length) return errors;
   const clash = holder.capacity === "definitive" && state.holders.some((h) => h.unitId === holder.unitId && h.roleKey === holder.roleKey && h.capacity === "definitive" && !h.revoked && (!h.to || h.to >= holder.from) && (!holder.to || h.from <= holder.to));
   if (clash) return { capacity: "Sudah ada pejabat definitif pada masa itu. Akhiri dulu masa jabatannya." };

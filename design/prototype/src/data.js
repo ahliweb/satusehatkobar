@@ -149,6 +149,9 @@ export function createState() {
 
   run(add("ST-2M9XA", "P2", "A5", { endsOn: "2027-02-22", taskText: "Melakukan surveilans di satu kecamatan selama satu hari.", members: members("P2"), destinations: [{ place: "Kecamatan Contoh", arriveOn: "2027-02-18", leaveOn: "2027-02-18" }], costs: [daily("P2", 5)] }), []);
 
+  // Waits for the finance verifier, with a cost line that does not fit the task: six days of daily allowance for a one-day task (UXT-013).
+  run(add("ST-5MWQD", "P1", null, { title: "Pendataan sarana posyandu", basisText: "Rencana kerja bidang, contoh 08", taskText: "Mendata sarana posyandu di satu desa selama satu hari.", startsOn: "2027-02-26", endsOn: "2027-02-26", members: members("P5"), destinations: [{ place: "Desa Contoh 6", arriveOn: "2027-02-26", leaveOn: "2027-02-26" }], costs: [daily("P5", 6), transport("150000.00")] }), ["J1", "J2"]);
+
   const village = add("ST-8CWMU", "P10", null, { unitId: "PT", title: "Pembinaan kader posyandu", basisText: "Rencana kerja puskesmas, contoh 06", taskText: "Membina kader posyandu di dua desa.", startsOn: "2027-01-26", endsOn: "2027-01-27", members: members("P10"), departFrom: "Puskesmas Contoh 1", destinations: [{ place: "Balai Desa Contoh 1", arriveOn: "2027-01-26", leaveOn: "2027-01-26" }, { place: "Balai Desa Contoh 2", arriveOn: "2027-01-27", leaveOn: "2027-01-27" }], costs: [daily("P10", 2)] });
   run(village, ["J9", "J6", "J7", "J8"]);
   issueDocuments(state, village, "P6", "2027-01-25");
