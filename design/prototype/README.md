@@ -12,6 +12,8 @@ Setiap lembaga contoh memakai satu jalur naskah: kertas, TTE lewat SSK, atau SRI
 
 Modul buku tamu memakai data contoh juga. Titik buku tamu bisa milik unit mana pun; ada tiga titik contoh: Lobi Dinas Kesehatan Contoh (QR hidup, kata sandi hidup), Ruang Bidang Contoh A (QR hidup, tanpa kata sandi), dan Pendaftaran tamu Puskesmas Contoh 1 (QR mati).
 
+Kode QR di detail titik dan di poster adalah kode asli yang dapat dipindai. Isinya alamat isian titik, misalnya `https://ssk.contoh.test/tamu/k7m3q9`. Alamat itu contoh dan tidak terhubung ke server, jadi memindainya tidak membuka halaman prototipe. Kode dibuat oleh pustaka `qrcode-generator` yang ikut dibundel ke `index.html`, sehingga prototipe tetap satu berkas tanpa jaringan.
+
 | Alamat | Untuk | Isi |
 | --- | --- | --- |
 | `#/buku-tamu` | Petugas tamu, pejabat, admin, auditor | Tamu hari ini menurut cakupan titik; saring titik dan status, cari nama atau instansi, tombol Pulang |
@@ -41,6 +43,7 @@ Keduanya dibuat dari prototipe dengan `bun run ssk:prototype:export`. Jalankan l
 | `design/prototype/src/rules.js` | Aturan bisnis menurut [algoritma.md](../../docs/ssk/algoritma.md) |
 | `design/prototype/src/data.js` | Data contoh |
 | `design/prototype/src/app.js` | Layar UI-01 sampai UI-19 dan buku tamu |
+| `design/prototype/src/qr.js` | Kode QR buku tamu: matriks dan gambar SVG |
 | `design/prototype/src/prototype.css` | Gaya di atas token admin `apps/cms` |
 
 Jalankan `bun run ssk:prototype`, lalu `bun run ssk:prototype:check`. Pemeriksaan kedua memerlukan peramban; setel `CHROME_PATH` bila Playwright tidak memilikinya.

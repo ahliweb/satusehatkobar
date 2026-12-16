@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Rancangan modul buku tamu (slice T1) untuk semua tingkat organisasi, dengan pengisian mandiri lewat kode QR dan kata sandi titik yang dapat diaktifkan atau dimatikan.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-17`
+- Changeset: `Kode QR titik buku tamu berisi alamat isian titik (/tamu/<token>) dan di prototipe dapat dipindai. Sebelumnya: rancangan modul buku tamu (slice T1) untuk semua tingkat organisasi, dengan pengisian mandiri lewat kode QR dan kata sandi titik yang dapat diaktifkan atau dimatikan.`
 
 Buku tamu menggantikan buku tamu kertas di setiap meja penerimaan dinas kesehatan, dari lobi dinas sampai pustu. Petugas mencatat tamu, atau tamu mengisi sendiri dari ponselnya dengan memindai kode QR di meja. Kata sandi titik dapat diaktifkan atau dimatikan oleh admin per titik.
 
@@ -83,6 +83,8 @@ flowchart TD
 
 Diagram menunjukkan bahwa tamu hanya sampai ke formulir bila kodenya berlaku, titiknya buka, dan, bila menyala, kata sandinya cocok.
 
+Kode QR berisi alamat isian titik itu, yaitu `/tamu/<token>` pada alamat produk. Token ikut berganti saat QR diganti, sehingga kode lama tidak lagi menuju buku tamu. Prototipe menampilkan kode QR yang dapat dipindai dan berisi alamat contoh (`ssk.contoh.test`); alamat itu tidak terhubung ke server.
+
 Pengaturan per titik, semuanya di layar UI-22:
 
 - **Pengisian mandiri lewat QR:** menyala atau mati. Saat mati, kode QR tetap dicetak tetapi tamu diarahkan ke petugas.
@@ -134,6 +136,10 @@ Nomor berikut dipesan untuk buku tamu dan akan dipindahkan ke [keputusan-terbuka
 Skenario uji ada di [katalog kebutuhan](katalog/kebutuhan.md) bagian CAP-15; operasi API di [katalog API](katalog/api.md), tag Buku tamu. Di prototipe, jalurnya `#/buku-tamu`, `#/titik-tamu`, `#/rekap-tamu`, dan `#/tamu/<token>` ([README prototipe](../../design/prototype/README.md)).
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Bagian 4 menyebut bahwa kode QR berisi alamat isian titik (`/tamu/<token>`); prototipe sekarang menampilkan kode QR yang dapat dipindai.
 
 ### 2026-12-15 - v0.1.0
 

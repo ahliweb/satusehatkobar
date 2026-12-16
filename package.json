@@ -82,7 +82,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.64.0",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4"
   },
   "overrides": {
     "css-what": ">=8.1.0",

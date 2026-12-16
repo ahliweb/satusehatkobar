@@ -1,6 +1,7 @@
 /** app.js — screens UI-01 to UI-19 of the clickable prototype, and the guest book. Prototype code; see rules.js. */
 import * as R from "./rules.js";
 import { createState } from "./data.js";
+import { qrMatrix, qrSvg } from "./qr.js";
 
 // ------------------------------------------------------------------ helpers
 class Html { constructor(text) { this.text = text; } toString() { return this.text; } }
@@ -521,8 +522,9 @@ const deskVisits = () => state.visits.filter((v) => deskScope(pointOf(v.pointId)
 const seesPrivate = () => has("petugas_tamu") || has("auditor");
 const signatureSvg = (strokes, label) => new Html(`<svg class="sign-img" viewBox="0 0 600 200" role="img" aria-label="${label}">${strokes.map((s) => s.length === 1 ? `<circle cx="${Number(s[0][0]) | 0}" cy="${Number(s[0][1]) | 0}" r="2" fill="currentColor"/>` : `<polyline points="${s.map((p) => `${Number(p[0]) | 0},${Number(p[1]) | 0}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</svg>`);
 const checkbox = (id, label, checked, { hint, attrs = "" } = {}) => h`<div class="field ${ui.errors[id] ? "invalid" : ""}"><label class="check"><input type="checkbox" id="${id}" name="${id}"${checked ? h` checked` : ""}${hint ? h` aria-describedby="${id}-hint"` : ""}${ui.errors[id] ? new Html(' aria-invalid="true"') : ""} ${new Html(attrs)}>${label}</label>${hint ? h`<p class="hint" id="${id}-hint">${hint}</p>` : ""}${ui.errors[id] ? h`<p class="error" id="${id}-error">${icon("alert")}${ui.errors[id]}</p>` : ""}</div>`;
-const qrBox = () => h`<div class="qr-sim">Kode QR (simulasi)</div>`;
 const guestUrl = (point) => `https://ssk.contoh.test/tamu/${point.token}`;
+/** A scannable QR code that holds the point's guest address. The SVG is built from numbers and an escaped label only. */
+const qrBox = (point) => h`<div class="qr-code">${new Html(qrSvg(qrMatrix(guestUrl(point)), `Kode QR menuju buku tamu ${point.name}`))}</div>`;
 const visitValues = (form) => { const data = new FormData(form); return { ...Object.fromEntries(data), consent: data.has("consent"), delegated: data.has("delegated") }; };
 const deskTime = () => R.deskClock(state).replace(".", ":");
 
@@ -651,7 +653,7 @@ function pointForm(id) {
       <fieldset><legend>Isian yang ditanyakan</legend>${checkbox("signatureRequired", "Tanda tangan wajib", f.signatureRequired)}${checkbox("askIdType", "Tanyakan jenis identitas", f.askIdType, { hint: "Hanya jenisnya yang dicatat, tidak pernah nomornya." })}${checkbox("askHeadcount", "Tanyakan jumlah orang", f.askHeadcount)}</fieldset>
       <fieldset><legend>Pemberitahuan</legend>${checkbox("notifyHost", "Beri tahu pegawai yang dituju", f.notifyHost, { hint: "Kunjungan tampil di Beranda pegawai itu, tanpa nomor telepon dan tanda tangan." })}</fieldset>
       <div class="actions left"><button class="btn primary" type="submit">Simpan pengaturan</button>${link("Batal", "titik-tamu")}</div></form>
-    ${point ? h`<section class="card"><h2>Kode QR</h2><div class="qr-row">${qrBox()}<div class="stack"><p>Alamat: <span class="mono">${guestUrl(point)}</span></p><p class="muted">Versi QR ${point.qrVersion}. Ini simulasi, bukan kode yang dapat dipindai.</p>
+    ${point ? h`<section class="card"><h2>Kode QR</h2><div class="qr-row">${qrBox(point)}<div class="stack"><p>Alamat: <span class="mono">${guestUrl(point)}</span></p><p class="muted">Versi QR ${point.qrVersion}. Kode ini berisi alamat di atas. Di prototipe, alamatnya contoh (ssk.contoh.test) dan tidak terhubung ke server.</p>
       <div class="actions left">${link("Cetak poster QR", `titik-tamu/${point.id}/poster`, "", "print")}${button("Ganti QR", "rotate-qr", { id: point.id, tone: "quiet-danger" })}</div></div></div></section>` : ""}`;
 }
 function posterScreen(id) {
@@ -659,7 +661,7 @@ function posterScreen(id) {
   if (!point || (!has("admin") && !has("auditor"))) return missing();
   return h`<div class="no-print">${back(`titik-tamu/${point.id}`, point.name)}${header("Poster QR", `${point.name}, versi QR ${point.qrVersion}.`, button("Cetak", "print", { tone: "primary", name: "print" }))}
     ${point.qrOn && point.active ? "" : notice("warning", "Pengisian mandiri sedang mati", "Poster ini belum berguna sampai titik aktif dan QR dihidupkan.")}</div>
-    <article class="paper poster" aria-label="Poster QR buku tamu"><h2>BUKU TAMU</h2><p class="poster-name">${point.name}</p><p>${unitName(point.unitId)}</p>${qrBox()}<p>Pindai kode ini untuk mengisi buku tamu.</p><p class="mono">${guestUrl(point)}</p><p class="small">Bila diminta kata sandi, tanyakan kepada petugas. Versi QR ${point.qrVersion}.</p></article>`;
+    <article class="paper poster" aria-label="Poster QR buku tamu"><h2>BUKU TAMU</h2><p class="poster-name">${point.name}</p><p>${unitName(point.unitId)}</p>${qrBox(point)}<p>Pindai kode ini untuk mengisi buku tamu.</p><p class="mono">${guestUrl(point)}</p><p class="small">Bila diminta kata sandi, tanyakan kepada petugas. Versi QR ${point.qrVersion}.</p></article>`;
 }
 
 /** The guest's page: no account, no navigation. It says only what the guest needs. */
