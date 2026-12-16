@@ -30,7 +30,7 @@ export type Organization = {
   org_levels: Named[];
   unit_kinds: UnitKind[];
   offices: { org_level: string; role_key: string; name: string }[];
-  default_policies: { org_level: string; steps: { role_key: string; unit_source: string; condition: string }[] }[];
+  default_policies: { org_level: string; status: string; steps: { role_key: string; unit_source: string; condition: string }[] }[];
   signatories: { document: string; signer: string; role_key: string; applies: string; status: string; basis: string }[];
   stakeholder_levels: (Named & { depth: number; example: string; sees: string[]; acknowledge: boolean })[];
 };
@@ -168,6 +168,9 @@ function checkEsign(esign: Json): string[] {
   return out;
 }
 
+/** terverifikasi: rule text read; diputuskan: owner decision recorded in keputusan-terbuka.md; usulan: awaiting a decision. */
+const STATUSES = ["terverifikasi", "diputuskan", "usulan"];
+
 /** The organisation and the levels of outside access, checked as one structure. */
 function checkOrganization({ organization: org, permissions, openapi }: Spec): string[] {
   const out: string[] = [];
@@ -175,7 +178,7 @@ function checkOrganization({ organization: org, permissions, openapi }: Spec): s
   const kinds = new Map(org.unit_kinds.map((k) => [k.id, k]));
   for (const k of org.unit_kinds) {
     if (!levels.has(k.org_level)) out.push(`unit kind ${k.id}: unknown level ${k.org_level}`);
-    if (!["terverifikasi", "usulan"].includes(k.status) || !k.basis) out.push(`unit kind ${k.id}: names no basis or status`);
+    if (!STATUSES.includes(k.status) || !k.basis) out.push(`unit kind ${k.id}: names no basis or status`);
     for (const parent of k.parents) {
       const p = kinds.get(parent);
       if (!p) out.push(`unit kind ${k.id}: unknown parent ${parent}`);
@@ -190,6 +193,7 @@ function checkOrganization({ organization: org, permissions, openapi }: Spec): s
     if (!org.unit_kinds.some((k) => k.org_level === level && k.is_institution)) out.push(`level ${level}: has no institution`);
     const policy = org.default_policies.filter((p) => p.org_level === level);
     if (policy.length !== 1) out.push(`level ${level}: needs exactly one default policy`);
+    if (policy[0] && !STATUSES.includes(policy[0].status)) out.push(`level ${level}: default policy has no valid status`);
     const steps = policy[0]?.steps ?? [];
     const last = steps.at(-1);
     if (last?.role_key !== "final_approver" || last.condition !== "always") out.push(`level ${level}: the last step must be the unconditional final approver`);
@@ -201,6 +205,7 @@ function checkOrganization({ organization: org, permissions, openapi }: Spec): s
   const contractKinds = JSON.stringify(openapi.components.schemas.UnitKind.enum);
   if (contractKinds !== JSON.stringify([...kinds.keys()])) out.push("contract: UnitKind differs from organization.yaml");
   const roles = new Set(openapi.components.schemas.RoleKey.enum);
+  for (const row of org.signatories) if (!STATUSES.includes(row.status) || !row.basis) out.push(`signatory ${row.signer}: names no basis or status`);
   for (const row of org.signatories) if (row.role_key !== "-" && !roles.has(row.role_key)) out.push(`signatory ${row.signer}: unknown role ${row.role_key}`);
   for (const document of ["st", "spd"]) if (!org.signatories.some((row) => row.document === document && row.role_key !== "-")) out.push(`document ${document}: has no signatory`);
   if (JSON.stringify(openapi.components.schemas.StakeholderLevel.enum) !== JSON.stringify(org.stakeholder_levels.map((l) => l.id))) out.push("contract: StakeholderLevel differs from organization.yaml");
@@ -387,8 +392,8 @@ export function renderCatalog(spec: Spec): Record<string, string> {
     "```mermaid\nflowchart TD\n" + org.unit_kinds.map((k) => `    ${k.id}["${k.name}<br/>${k.head}"]`).join("\n") + "\n" + org.unit_kinds.flatMap((k) => k.parents.map((p) => `    ${p} --> ${k.id}`)).join("\n") + "\n```",
     "Diagram menunjukkan jenis unit yang sah di bawah setiap induk; satu kabupaten memiliki banyak unit untuk jenis yang sama.",
     table(["Jenis", "Induk", "Pimpinan", "Wilayah kerja", "Dasar", "Status"], org.unit_kinds.map((k) => [k.name, k.parents.map(kindName).join(", ") || "-", k.head, k.service_area === "desa" ? "Desa atau kelurahan" : "-", k.basis, k.status])),
-    "## Alur persetujuan usulan",
-    table(["Tingkat", "Langkah"], org.default_policies.map((p) => [org.org_levels.find((l) => l.id === p.org_level)!.name, p.steps.map((s, i) => `${i + 1}. ${officeName(p.org_level, s.role_key)}${conditions[s.condition]}`).join("<br>")])),
+    "## Alur persetujuan",
+    table(["Tingkat", "Langkah", "Status"], org.default_policies.map((p) => [org.org_levels.find((l) => l.id === p.org_level)!.name, p.steps.map((s, i) => `${i + 1}. ${officeName(p.org_level, s.role_key)}${conditions[s.condition]}`).join("<br>"), p.status])),
     "## Penanda tangan naskah",
     table(["Naskah", "Penanda tangan", "Berlaku untuk", "Dasar", "Status"], org.signatories.map((row) => [row.document.toUpperCase(), row.signer, row.applies, row.basis, row.status])),
     "## Jenjang pemangku kepentingan",

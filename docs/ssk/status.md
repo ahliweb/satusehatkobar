@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-15`
-- Changeset: `Penonaktifan modul template per tenant dicatat (issue #151).`
+- Version: `v0.1.2`
+- Last updated: `2026-12-16`
+- Changeset: `Status organisasi menurut keputusan OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -30,11 +30,15 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 - Tabel `awcms_ssk_*`, izin `ssk.*`, dan rute `/api/v1/ssk` hanya ada di dokumen.
 - Modul lain dari template (commerce, booking, news, dan seterusnya) ikut terbawa, tetapi bukan bagian SSK. Daftar dan cara menonaktifkannya per tenant ada di [modul-tenant.md](modul-tenant.md); keputusan tentang modul situs publik masih di pemilik.
-- Struktur rumah sakit, instalasi farmasi, dan laboratorium sebagian masih usulan; kolom Status di [katalog organisasi](katalog/organisasi.md) menandainya.
+- Alur dinas, puskesmas, dan rumah sakit sudah diputuskan pemilik (OD-02); struktur dan alur instalasi farmasi dan laboratorium masih usulan sampai naskah pembentukannya ada (#154). Kolom Status di [katalog organisasi](katalog/organisasi.md) membedakan terverifikasi, diputuskan, dan usulan.
 - Data RW dan RT belum ada. Data wilayah nasional berhenti di desa dan kelurahan.
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-16 - v0.1.2
+
+- Menyesuaikan butir struktur organisasi: alur dinas, puskesmas, dan rumah sakit sudah diputuskan; hanya UPTD yang masih usulan (#152).
 
 ### 2026-12-15 - v0.1.1
 

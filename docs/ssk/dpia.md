@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Langkah 3: DPIA-001 penugasan pegawai dan DPIA-002 akses mitra, menunggu dasar hukum.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-16`
+- Changeset: `Pengendali dan PPDP diisi menurut keputusan OD-10 (#152); penunjukan dan persetujuan belum ada.`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -13,9 +13,9 @@ Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 samp
 | Isian | Nilai |
 | --- | --- |
 | Pemrosesan | Pengelolaan agenda, Surat Tugas, SPD, dan persetujuannya |
-| Pengendali | (ditetapkan pemilik; belum ditetapkan) |
+| Pengendali | Dinas Kesehatan (OD-10) |
 | Prosesor | Pengelola infrastruktur dan penyimpanan (belum ditetapkan) |
-| Pejabat Pelindungan Data Pribadi | (ditetapkan pemilik; belum ditetapkan) |
+| Pejabat Pelindungan Data Pribadi | Ditunjuk kepala dinas (OD-10); penunjukan belum dilakukan |
 | Terkait | REQ-033 sampai REQ-036, THR-001, THR-002, THR-012, PRC-001 |
 | Keadaan | Draf. Belum disetujui siapa pun |
 
@@ -169,6 +169,10 @@ Ketua RT dan RW adalah warga, bukan pegawai. Nomor induk kependudukan, alamat, d
 - **Lokasi** Esign Client Service dan SRIKANDI dicatat di sini setelah dipastikan.
 
 ## Changelog
+
+### 2026-12-16 - v0.1.1
+
+- Pengendali diisi Dinas Kesehatan dan PPDP "ditunjuk kepala dinas" menurut OD-10. Pejabatnya belum ditunjuk dan DPIA-001 belum disetujui (#152).
 
 ### 2026-12-15 - v0.1.0
 
