@@ -10419,7 +10419,7 @@ paths:
               selfServiceOpensAt: 07:30
               selfServiceClosesAt: "16:00"
               passwordEnabled: true
-              newPassword: contoh-sandi-uji-01
+              newPassword: contoh-sandi-contoh
               signatureRequired: true
               askIdentityType: false
               askGroupSize: true
@@ -12311,7 +12311,7 @@ paths:
             schema:
               $ref: "#/components/schemas/GuestSessionWrite"
             example:
-              password: contoh-sandi-uji-01
+              password: contoh-sandi-contoh
       responses:
         "201":
           description: Sesi tamu dibuka; cookie ssk_guest dipasang
