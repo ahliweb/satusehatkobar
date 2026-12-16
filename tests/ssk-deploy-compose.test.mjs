@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Checks the SSK deployment override (`ops/ssk/compose.traefik.yaml`) and the
+ * Checks the SSK deployment override (`ops/ssk/traefik.override.yaml`) and the
  * two per-environment example env files. The override is applied on top of
  * `compose.production.yaml`; these assertions pin what it promises: only `cms`
  * joins the shared proxy network, nothing publishes a host port, router names
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const read = (rel) => readFileSync(join(REPO_ROOT, rel), "utf8");
 
-const override = Bun.YAML.parse(read("ops/ssk/compose.traefik.yaml"));
+const override = Bun.YAML.parse(read("ops/ssk/traefik.override.yaml"));
 const base = Bun.YAML.parse(read("compose.production.yaml"));
 
 /** Minimal dotenv parser: KEY=value lines, comments and blanks skipped. */
@@ -35,7 +35,7 @@ const production = parseEnv(read("ops/ssk/production.env.example"));
 const SECRET_NAME = /(PASSWORD|SECRET|TOKEN|KEY)/;
 const PLACEHOLDER = /^<[a-z-]+>$/;
 
-describe("ops/ssk/compose.traefik.yaml", () => {
+describe("ops/ssk/traefik.override.yaml", () => {
   test("only the override's own services exist in the template", () => {
     for (const name of Object.keys(override.services)) {
       expect(Object.keys(base.services)).toContain(name);
@@ -58,7 +58,7 @@ describe("ops/ssk/compose.traefik.yaml", () => {
     for (const service of Object.values(override.services)) {
       expect(service.ports).toBeUndefined();
     }
-    expect(read("ops/ssk/compose.traefik.yaml")).not.toMatch(/^\s*ports:/m);
+    expect(read("ops/ssk/traefik.override.yaml")).not.toMatch(/^\s*ports:/m);
   });
 
   test("cms carries the required Traefik labels", () => {
@@ -109,7 +109,7 @@ describe("ops/ssk/compose.traefik.yaml", () => {
   });
 
   test("required variables fail fast", () => {
-    const raw = read("ops/ssk/compose.traefik.yaml");
+    const raw = read("ops/ssk/traefik.override.yaml");
     expect(raw).toContain("${SSK_HOST:?");
     expect(raw).toContain("${SSK_ROUTER:?");
     expect(raw).toContain("${COMPOSE_PROJECT_NAME:?");
@@ -173,7 +173,7 @@ describe("ops/ssk/*.env.example", () => {
 
   test("the files name no server, address or home path", () => {
     for (const file of [
-      "compose.traefik.yaml",
+      "traefik.override.yaml",
       "staging.env.example",
       "production.env.example",
     ]) {

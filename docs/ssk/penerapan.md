@@ -16,7 +16,7 @@ Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri
 ## Berkas yang dipakai
 
 - `compose.production.yaml`: templat topologi (PostgreSQL, `migrate`, `cms`, `jobs`, layanan cadangan). Tidak diubah untuk SSK.
-- `ops/ssk/compose.traefik.yaml`: override kecil. Memasang `cms` di jaringan Traefik, menambah label, dan memberi nama wadah, volume, dan proyek per lingkungan agar dua stack tidak bertabrakan.
+- `ops/ssk/traefik.override.yaml`: override kecil. Memasang `cms` di jaringan Traefik, menambah label, dan memberi nama wadah, volume, dan proyek per lingkungan agar dua stack tidak bertabrakan.
 - `ops/ssk/staging.env.example` dan `ops/ssk/production.env.example`: contoh variabel tingkat compose. Rahasia hanya berupa penanda.
 - `apps/cms/.env.example`: contoh konfigurasi aplikasi. Tidak diubah.
 
@@ -36,7 +36,7 @@ Di bawah ini `<direktori-stack>` adalah direktori terpisah per lingkungan, dan `
 
 ```bash
 P=ssk-staging   # atau ssk-prod
-F="-f compose.production.yaml -f ops/ssk/compose.traefik.yaml"
+F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml"
 # dipakai di bawah sebagai: docker compose -p "$P" $F <perintah>
 ```
 
@@ -183,9 +183,9 @@ docker compose -p "$P" $F --profile restore-drill run --rm restore-drill
 - Contoh jadwal (crontab pengguna di server, jam UTC; jam bawaan template, 02.00 UTC, jatuh pada jam kerja WIB). Usulan di [system-design.md](system-design.md) bagian 8, 18.00 UTC dan seterusnya, menunggu keputusan pemilik:
 
 ```cron
-0 18 * * *  cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/compose.traefik.yaml --profile backup run --rm backup
-15 18 * * * cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/compose.traefik.yaml --profile offsite-copy run --rm offsite-copy
-0 19 * * 0  cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/compose.traefik.yaml --profile restore-drill run --rm restore-drill
+0 18 * * *  cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/traefik.override.yaml --profile backup run --rm backup
+15 18 * * * cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/traefik.override.yaml --profile offsite-copy run --rm offsite-copy
+0 19 * * 0  cd <direktori-stack> && docker compose -p ssk-prod -f compose.production.yaml -f ops/ssk/traefik.override.yaml --profile restore-drill run --rm restore-drill
 ```
 
 Pola dasarnya ada di `ops/awcms-one-backup.crontab`. Untuk pekerjaan terjadwal modul, pilih layanan yang benar dengan `AWCMS_RUN_JOB_PRINT_SERVICE=1 ops/run-job-compose.sh <target>` (mencetak `jobs`, `jobs-app`, atau `jobs-dedicated`), lalu jalankan `docker compose -p "$P" $F --profile <layanan> run --rm <layanan> bun run <target>`.

@@ -1,9 +1,14 @@
-# ops/ssk/compose.traefik.yaml - Satu Sehat Kobar (SSK) deployment override.
+# ops/ssk/traefik.override.yaml - Satu Sehat Kobar (SSK) deployment override.
+#
+# It is a fragment, not a standalone manifest: no service here defines an
+# image, a build or a command of its own, so it is deliberately not named
+# compose*.yaml. The Bun-only manifest gate checks compose.production.yaml,
+# which is what every service actually runs.
 #
 # Use it ON TOP of compose.production.yaml, never alone:
 #
 #   docker compose -p "$COMPOSE_PROJECT_NAME" \
-#     -f compose.production.yaml -f ops/ssk/compose.traefik.yaml <command>
+#     -f compose.production.yaml -f ops/ssk/traefik.override.yaml <command>
 #
 # What it adds, and nothing else:
 #   - publishes `cms` (and only `cms`) through the shared Traefik reverse
