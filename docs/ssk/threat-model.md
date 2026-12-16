@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 3: model ancaman slice S1, E1, dan E2, diperiksa ulang setelah kontrak API tersedia.`
+- Changeset: `Menambah aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -21,9 +21,11 @@ flowchart LR
     B -->|9 PDF dan OTP| I[Esign Client Service<br/>jaringan daerah]
     L[Pemindai kode QR] -->|10 keaslian| B
     B -->|11 naskah dan nomor| J[SRIKANDI]
+    M[Petugas buku tamu] -->|12 catat tamu| B
+    N[Tamu dengan kode QR<br/>tanpa akun] -->|13 isi sendiri| B
 ```
 
-Diagram menunjukkan sebelas aliran yang diperiksa; setiap ancaman di bawah menyebut aliran tempatnya muncul.
+Diagram menunjukkan tiga belas aliran yang diperiksa; setiap ancaman di bawah menyebut aliran tempatnya muncul.
 
 ## Ancaman
 
@@ -185,6 +187,35 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Mitigasi:** disimpan sebagai secret server; layanan hanya dapat dicapai dari jaringan daerah; kredensial pengembangan dan produksi dipisah; pemindai rahasia di CI.
 - **Sisa risiko:** kredensial aplikasi saja tidak cukup untuk menandatangani, karena OTP atau passphrase pejabat tetap dibutuhkan.
 
+### THR-024 Isian palsu atau banjir lewat kode QR
+
+- **Aliran:** 13. **Jenis:** pemalsuan dan penolakan layanan. **Risiko:** sedang.
+- **Cara:** foto poster QR disebar, lalu orang di luar kantor mengisi buku tamu berulang atau dengan nama palsu.
+- **Mitigasi:** kata sandi titik yang dapat diaktifkan; jam pengisian mandiri; pembatasan laju per titik dan per alamat jaringan; tombol Ganti QR yang langsung mematikan kode lama; petugas dapat membatalkan isian beralasan; saluran QR selalu terlihat di daftar.
+- **Sisa risiko:** tanpa kata sandi, siapa pun yang memegang foto QR dapat mengisi selama jam buka. Admin memilih sendiri risiko itu per titik.
+- **Bukti yang dituntut:** TST-067-2, TST-073-2.
+
+### THR-025 Kata sandi titik ditebak atau bocor
+
+- **Aliran:** 4, 13. **Jenis:** pemalsuan identitas. **Risiko:** sedang.
+- **Cara:** kata sandi pendek ditebak berulang, atau dibaca dari log dan jawaban API.
+- **Mitigasi:** hash argon2id; tidak pernah dikembalikan API, ditulis ke log, atau ditampilkan ulang di layar; batas percobaan per titik dan per alamat jaringan; jawaban salah tidak menyebut sisa percobaan; mengganti atau mematikan kata sandi mengakhiri sesi tamu yang terbuka; pengaturannya perlu verifikasi ulang.
+- **Bukti yang dituntut:** TST-068-1, TST-068-2.
+
+### THR-026 Nomor HP dan tanda tangan tamu terbuka lebih dari perlu
+
+- **Aliran:** 1, 3, 7, 12. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
+- **Cara:** nomor HP utuh di daftar, cetakan, ekspor, atau pemberitahuan; gambar tanda tangan pada alamat publik; ekspor massal untuk keperluan lain.
+- **Mitigasi:** nomor disamarkan di server pada setiap daftar dan rekap; nomor utuh dan tanda tangan hanya lewat operasi kontak dengan izin sendiri dan dicatat di jejak audit; tanda tangan di bucket privat dengan alamat berumur singkat; ekspor perlu verifikasi ulang dan bawaannya tanpa kontak; peristiwa hanya berisi ID.
+- **Bukti yang dituntut:** TST-072-1, TST-072-2, TST-071-2, TST-069-1.
+
+### THR-027 Tamu membaca isian tamu lain atau daftar pegawai
+
+- **Aliran:** 13. **Jenis:** pengungkapan informasi. **Risiko:** sedang.
+- **Cara:** mengganti ID pada alamat pulang mandiri, atau membaca daftar pegawai dari formulir.
+- **Mitigasi:** sesi tamu terikat pada satu titik dan versi QR; pulang mandiri hanya untuk kunjungan yang dibuat sesi yang sama; ID lain dijawab 404; formulir hanya memuat nama unit, tidak memuat nama pegawai; peran tamu tidak pernah digabung dengan peran lain (SOD-10) dan hanya mengenal rute `/guest/`.
+- **Bukti yang dituntut:** TST-067-1, uji akses silang rute `/guest/`.
+
 ## Ditangani fondasi
 
 Pencurian sesi, percobaan kata sandi, CSRF, pembatasan laju, dan rahasia di log ditangani modul `identity_access` dan `logging`. SSK wajib memakai lapisan itu dan tidak membuat sendiri. Buktinya mengikuti gerbang `apps/cms`.
@@ -203,10 +234,15 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 | Data di peristiwa | Hanya ID dan kode |
 | Izin mitra hanya pada rute `/external`, dan sebaliknya | Ya, diperiksa otomatis |
 | Operasi tanpa akun | Satu, hanya baca, di bawah `/public/`; diperiksa otomatis |
+| Izin tamu hanya pada rute `/guest/`, dan sebaliknya | Ya, diperiksa otomatis; rute ini memakai sesi tamu, bukan sesi pegawai |
 
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- Aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu dan pengisian lewat kode QR.
 
 ### 2026-12-15 - v0.1.0
 

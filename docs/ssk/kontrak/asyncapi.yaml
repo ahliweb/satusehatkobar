@@ -1,7 +1,7 @@
-# Kontrak peristiwa Satu Sehat Kobar, slice S1 dan E2 (langkah 8). Sumber; disunting tangan.
+# Kontrak peristiwa Satu Sehat Kobar, slice S1, E2, dan T1 (langkah 8). Sumber; disunting tangan.
 asyncapi: 3.0.0
 info:
-  title: Satu Sehat Kobar Domain Events (slice S1 dan E2)
+  title: Satu Sehat Kobar Domain Events (slice S1, E2, dan T1)
   version: 0.1.0-draft.1
   description: "DRAF langkah 8. Amplop, outbox, urutan, dan pengulangan mengikuti modul domain_event_runtime awcms.\nPayload hanya berisi ID dan kode: tidak ada nama, NIP, alasan, atau biaya. Alasan berada di buku keputusan."
 defaultContentType: application/json
@@ -99,6 +99,16 @@ operations:
     action: send
     channel:
       $ref: "#/channels/awcms.ssk.document.revoked"
+  awcms.ssk.guest-visit.arrived:
+    address: awcms.ssk.guest-visit.arrived
+    messages:
+      GuestVisitArrived:
+        $ref: "#/components/messages/GuestVisitArrived"
+    description: Tamu tercatat datang dan titiknya memberi tahu pegawai yang dituju.
+    x-producer:
+      - sskGuestVisitCreate
+      - sskGuestSelfVisitCreate
+    x-consumer: "ssk.push_enqueuer: menulis satu baris ke antrean push_delivery bila notify_host benar dan yang dituju adalah akun; mati selama PUSH_ENABLED=false. Penerima: pegawai yang dituju. Isi pemberitahuan dibaca ulang lewat izin ssk.guest_visits.read, tanpa nomor HP"
 components:
   messages:
     DutyOrderStepOpened:
@@ -135,6 +145,11 @@ components:
       name: DocumentRevoked
       payload:
         $ref: "#/components/schemas/DocumentRevoked"
+      x-schema-version: 1
+    GuestVisitArrived:
+      name: GuestVisitArrived
+      payload:
+        $ref: "#/components/schemas/GuestVisitArrived"
       x-schema-version: 1
   schemas:
     DutyOrderStepOpened:
@@ -264,5 +279,22 @@ components:
           type: string
           format: uuid
         documentId:
+          type: string
+          format: uuid
+    GuestVisitArrived:
+      type: object
+      additionalProperties: false
+      required:
+        - visitId
+        - pointId
+        - visitedUnitId
+      properties:
+        visitId:
+          type: string
+          format: uuid
+        pointId:
+          type: string
+          format: uuid
+        visitedUnitId:
           type: string
           format: uuid

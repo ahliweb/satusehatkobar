@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 5: ERD dan aturan integritas slice S1, E1, dan E2.`
+- Changeset: `Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
 
 Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Belum ada satu pun tabel ini di database.
 
@@ -69,6 +69,21 @@ Diagram menunjukkan tiga tabel E2; semuanya menunjuk ke dokumen dan tidak mengub
 
 Tidak ada kolom untuk OTP, passphrase, atau NIK. Ketiadaannya disengaja dan diperiksa uji.
 
+### Slice T1: buku tamu
+
+```mermaid
+erDiagram
+    UNITS ||--o{ GUESTBOOK_POINTS : memiliki
+    GUESTBOOK_POINTS ||--o{ GUEST_VISITS : mencatat
+    UNITS ||--o{ GUEST_VISITS : dikunjungi
+    GUEST_VISITS ||--o| GUEST_SIGNATURES : ditandatangani
+    GUEST_VISITS ||--o{ GUEST_VISIT_EVENTS : riwayat
+```
+
+Diagram menunjukkan empat tabel buku tamu; semuanya berinduk unit SSK dan tidak mengubah tabel slice lain.
+
+Satu-satunya pengecualian dari aturan tanpa kolom rahasia adalah `password_hash` pada titik buku tamu: hash argon2id dari kata sandi bersama yang diucapkan petugas kepada tamu, bukan kata sandi seseorang. Uji memeriksa bahwa hanya tabel itu yang memilikinya.
+
 ## 2. Aturan untuk semua tabel
 
 1. Prefix `awcms_ssk_`, kunci `uuid`, dan kolom `tenant_id`.
@@ -102,6 +117,10 @@ Provinsi sampai desa atau kelurahan memakai data wilayah nasional di platform (`
 Tidak ada data nyata di repo. Unit, pejabat, dan templat daerah dimasukkan admin lewat layar, atau lewat impor yang dirancang bila jumlahnya membutuhkan. Uji memakai nama seperti "Pegawai Contoh 01".
 
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- ERD slice T1 buku tamu.
 
 ### 2026-12-15 - v0.1.0
 

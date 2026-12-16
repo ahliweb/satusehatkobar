@@ -20,6 +20,7 @@ Kelas: S0 publik, S1 internal, S2 pribadi, S3 pribadi spesifik. Tabel ini belum 
 | RET-ST | Usulan 5 tahun aktif + 5 tahun inaktif sejak ST selesai. Menunggu jadwal retensi arsip resmi (OD-09). |
 | RET-AGENDA | Usulan 2 tahun aktif + 3 tahun inaktif. Menunggu jadwal retensi arsip resmi (OD-09). |
 | RET-MASTER | Selama dirujuk dokumen yang masih disimpan; versi lama tidak dihapus lebih dulu. |
+| RET-TAMU | Belum ditetapkan pemilik (OD-22). Usulan: nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Penghapusan otomatis mati sampai diputuskan. |
 | RET-LEDGER | Sama dengan dokumen terlama di buku nomor; tidak pernah dihapus per baris. |
 
 ## awcms_ssk_units
@@ -29,7 +30,7 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
-- **Kebutuhan:** REQ-049, REQ-030, REQ-038
+- **Kebutuhan:** REQ-049, REQ-030, REQ-038, REQ-064
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -560,3 +561,99 @@ Keadaan satu naskah terhadap SRIKANDI.
 | `attempts` | smallint | wajib | S1 | jumlah pengiriman |
 | `recorded_by` | uuid | opsional | S1 | operator pada jalur manual |
 | `last_error` | text | opsional | S1 | kode galat tanpa isi naskah |
+
+## awcms_ssk_guestbook_points
+
+Satu tempat penerimaan tamu pada satu unit, dengan pengaturan QR dan kata sandinya.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, unit_id, name). password_hash wajib bila password_enabled (CHECK) dan dikosongkan saat dimatikan. qr_token_hash UNIQUE; mengganti QR menaikkan qr_version. Unit boleh berjenis apa pun dalam lembaga admin.
+- **Kebutuhan:** REQ-064, REQ-065, REQ-067, REQ-068
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units; tingkat dan lembaga diturunkan dari unit |
+| `name` | text | wajib | S1 | misalnya Lobi Dinas Kesehatan |
+| `location_text` | text | opsional | S1 | letak titik di gedung |
+| `status` | text | wajib | S1 | active, inactive |
+| `self_service_enabled` | boolean | wajib | S1 | pengisian mandiri lewat QR aktif atau tidak |
+| `self_service_opens_at` | time | opsional | S1 | jam mulai pengisian mandiri, zona waktu tenant |
+| `self_service_closes_at` | time | opsional | S1 | jam tutup pengisian mandiri; juga saat kunjungan terbuka ditandai pulang tidak tercatat |
+| `password_enabled` | boolean | wajib | S1 | kata sandi titik diminta sebelum formulir |
+| `password_hash` | text | opsional | S1 | argon2id; tidak pernah dikembalikan API atau ditulis ke log |
+| `password_set_at` | timestamptz | opsional | S1 | kapan kata sandi terakhir diganti |
+| `qr_token_hash` | text | wajib | S1 | SHA-256 dari token acak 128 bit; token utuh hanya ada di kode QR |
+| `qr_version` | integer | wajib | S1 | naik setiap QR diganti |
+| `signature_required` | boolean | wajib | S1 | tanda tangan wajib |
+| `ask_identity_type` | boolean | wajib | S1 | menanyakan jenis identitas, bukan nomornya |
+| `ask_group_size` | boolean | wajib | S1 | menanyakan jumlah orang |
+| `notify_host` | boolean | wajib | S1 | memberi tahu pegawai yang dituju |
+| `row_version` | integer | wajib | S1 | kunci optimistis |
+
+## awcms_ssk_guest_visits
+
+Satu baris buku tamu; kolom minimum mengikuti buku tamu kertas yang dipakai dinas.
+
+- **Kelas:** S2
+- **Retensi:** RET-TAMU
+- **Aturan:** UNIQUE (tenant_id, point_id, visit_date, daily_number); nomor diambil dari pencacah per titik per hari dalam transaksi yang sama dan tidak dipakai ulang. departed_at >= arrived_at (CHECK). Tidak dihapus per baris oleh pengguna; batal = status cancelled.
+- **Kebutuhan:** REQ-065, REQ-066, REQ-067, REQ-069, REQ-070, REQ-071, REQ-072, REQ-073
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `point_id` | uuid | wajib | S1 | FK awcms_ssk_guestbook_points |
+| `visit_date` | date | wajib | S1 | Hari/Tanggal; zona waktu tenant |
+| `daily_number` | integer | wajib | S1 | No. |
+| `arrived_at` | timestamptz | wajib | S1 | Waktu Datang; jam server |
+| `departed_at` | timestamptz | opsional | S1 | Waktu Pulang |
+| `guest_name` | text | wajib | S2 | Nama Tamu |
+| `origin_institution` | text | wajib | S1 | Instansi/Asal |
+| `position_title` | text | opsional | S2 | Jabatan; boleh kosong untuk warga tanpa jabatan |
+| `phone_e164` | text | wajib | S2 | Nomor HP/WA dinormalkan ke +62; disamarkan di setiap daftar |
+| `purpose_category` | text | wajib | S1 | coordination, administrative_service, delivery, monitoring_visit, consultation, other |
+| `purpose_text` | text | wajib | S2 | Keperluan/Kegiatan; dapat memuat hal pribadi, jadi S2 |
+| `visited_unit_id` | uuid | wajib | S1 | FK awcms_ssk_units; unit titik atau unit di bawahnya |
+| `host_tenant_user_id` | uuid | opsional | S2 | Pejabat/Pegawai yang Dituju bila dikenali |
+| `host_text` | text | opsional | S2 | yang dituju sebagai teks; wajib bila host_tenant_user_id kosong (CHECK) |
+| `group_size` | integer | opsional | S1 | jumlah orang |
+| `identity_type` | text | opsional | S1 | ktp, employee_card, other, none; nomor identitas tidak disimpan |
+| `channel` | text | wajib | S1 | staff atau qr |
+| `guest_session_hash` | text | opsional | S1 | hash sesi tamu pembuat; dasar pulang mandiri |
+| `privacy_notice_version` | integer | wajib | S1 | versi pemberitahuan privasi yang disetujui |
+| `status` | text | wajib | S1 | on_site, completed, departure_unrecorded, cancelled |
+| `cancel_reason` | text | opsional | S1 | wajib bila cancelled |
+| `row_version` | integer | wajib | S1 | kunci optimistis |
+
+## awcms_ssk_guest_signatures
+
+Tanda tangan tamu; hanya metadata, gambar di penyimpanan privat.
+
+- **Kelas:** S2
+- **Retensi:** RET-TAMU
+- **Aturan:** Satu baris per kunjungan. Unduhan hanya lewat alamat bertanda tangan berumur singkat untuk pemegang ssk.guest_contacts.read. PNG paling besar 200 KB setelah base64.
+- **Kebutuhan:** REQ-069
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `visit_id` | uuid | wajib | S1 | FK awcms_ssk_guest_visits, UNIQUE |
+| `storage_key` | text | wajib | S2 | kunci acak ke bucket privat |
+| `file_sha256` | text | wajib | S1 | sidik jari gambar |
+| `signed_by_staff` | boolean | wajib | S1 | tamu tidak dapat menggores layar; petugas mencatatnya |
+
+## awcms_ssk_guest_visit_events
+
+Riwayat koreksi, pembatalan, dan pulang satu kunjungan.
+
+- **Kelas:** S2
+- **Retensi:** RET-TAMU
+- **Aturan:** Hanya tambah. Koreksi menyimpan nama kolom dan nilai lamanya.
+- **Kebutuhan:** REQ-073
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `visit_id` | uuid | wajib | S1 | FK awcms_ssk_guest_visits |
+| `event_type` | text | wajib | S1 | corrected, cancelled, checked_out, departure_unrecorded |
+| `changed_fields` | jsonb | opsional | S2 | nama kolom dan nilai lama |
+| `reason` | text | opsional | S1 | wajib untuk corrected dan cancelled |
+| `actor_kind` | text | wajib | S1 | staff, guest, atau system |

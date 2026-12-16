@@ -78,6 +78,18 @@ describe("specification", () => {
     expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskExternalScheduleList").op["x-permission"] = "ssk.agendas.read"))).toContain("belong to /external routes");
   });
 
+  test("a QR guest permission never reaches another role or a non-guest route, nor the reverse", () => {
+    expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.guest_self_visits.create").grants.petugas_tamu = "unit"))).toContain("the tamu role shares it");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskGuestVisitList").op["x-permission"] = "ssk.guest_forms.read"))).toContain("belong to /guest/ routes");
+    expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskGuestFormGet").op["x-permission"] = "ssk.guest_visits.read"))).toContain("belong to /guest/ routes");
+  });
+
+  test("the guest form opened by a QR code names no member of staff, field by field", () => {
+    expect(Object.keys(spec.openapi.components.schemas.GuestForm.properties).sort()).toEqual(
+      ["askGroupSize", "askIdentityType", "closedReason", "locationText", "open", "passwordRequired", "pointName", "privacyNotice", "signatureRequired", "unitName", "visitableUnits"]);
+    expect(Object.keys(spec.openapi.components.schemas.GuestbookPoint.properties)).not.toContain("passwordHash");
+  });
+
   test("the shape that leaves for partners is reviewed, field by field", () => {
     expect(Object.keys(spec.openapi.components.schemas.ExternalSchedule.properties).sort()).toEqual(
       ["acknowledgedAt", "contactUnitName", "endsAt", "id", "note", "placeText", "startsAt", "status", "targets", "title", "withdrawReason"]);
@@ -90,8 +102,13 @@ describe("specification", () => {
   });
 
   test("no table and no event has a place for a code, a passphrase or a NIK", () => {
-    const names = spec.tables.flatMap((t) => t.columns.map((c) => c.split("|")[0].trim()));
+    // The one reviewed exception: a guest-book point keeps a hash of the shared password that guests type at the desk.
+    const point = "awcms_ssk_guestbook_points";
+    const names = spec.tables.filter((t) => t.name !== point).flatMap((t) => t.columns.map((c) => c.split("|")[0].trim()));
     expect(names.filter((n) => /otp|totp|passphrase|secret|password|^nik$|_nik/.test(n))).toEqual([]);
+    const pointColumns = spec.tables.find((t) => t.name === point).columns.map((c) => c.split("|").map((x) => x.trim()));
+    expect(pointColumns.filter(([n]) => /password|secret|otp/.test(n)).map(([n]) => n)).toEqual(["password_enabled", "password_hash", "password_set_at"]);
+    expect(pointColumns.find(([n]) => n === "password_hash")[4]).toMatch(/argon2id; tidak pernah dikembalikan/);
     expect(JSON.stringify(spec.asyncapi)).not.toMatch(/passphrase|totp/i);
   });
 
@@ -117,7 +134,7 @@ describe("specification", () => {
   });
 
   test("event payloads carry identifiers and codes only", () => {
-    const allowed = new Set(["agendaId", "unitId", "dutyOrderId", "documentId", "round", "stepNo", "roleKey", "documentType"]);
+    const allowed = new Set(["agendaId", "unitId", "dutyOrderId", "documentId", "round", "stepNo", "roleKey", "documentType", "visitId", "pointId", "visitedUnitId"]);
     for (const schema of Object.values(spec.asyncapi.components.schemas))
       for (const name of Object.keys(schema.properties)) expect(allowed.has(name)).toBe(true);
   });

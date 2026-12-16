@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.2.0`
 - Last updated: `2026-12-15`
-- Changeset: `Langkah 6: lapisan penegakan izin slice S1, akses mitra slice E1, dan tanda tangan slice E2.`
+- Changeset: `Menambah bagian 10: buku tamu, peran petugas buku tamu, dan sesi tamu dari kode QR.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -93,7 +93,20 @@ Menandatangani memerlukan empat hal sekaligus: peran `pejabat`, jabatan penanda 
 
 Satu operasi terbuka tanpa akun, yaitu halaman keaslian. Pemeriksa spesifikasi menolak operasi terbuka lain, operasi terbuka yang menulis, dan bentuk jawaban yang tidak ditinjau.
 
+## 10. Buku tamu
+
+Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
+
+- **Petugas buku tamu** bekerja dalam cakupan unit titiknya. Ia satu-satunya peran yang mencatat, mengoreksi, dan membatalkan kunjungan, dan bersama auditor satu-satunya yang melihat nomor HP utuh dan tanda tangan (`ssk.guest_contacts.read`). Peran ini boleh dirangkap dengan peran pegawai, misalnya oleh staf tata usaha.
+- **Tamu lewat QR** bukan akun. Sesinya dibuka dari token di kode QR, dan dari kata sandi titik bila admin menyalakannya. Sesi itu terikat pada satu titik dan satu versi QR, hanya dapat membuat satu kunjungan dan menandai pulang kunjungan itu, dan tidak pernah dapat membaca kunjungan lain atau daftar pegawai.
+
+Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
+
 ## Changelog
+
+### 2026-12-15 - v0.2.0
+
+- Bagian 10 tentang buku tamu.
 
 ### 2026-12-15 - v0.1.0
 

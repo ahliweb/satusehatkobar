@@ -8,6 +8,23 @@ Buka `index.html` di peramban. Tidak perlu jaringan atau server. Semua nama, nom
 
 Setiap lembaga contoh memakai satu jalur naskah: kertas, TTE lewat SSK, atau SRIKANDI. Tanda tangan elektronik dan SRIKANDI adalah simulasi; tidak ada layanan yang dihubungi. Kode OTP simulasi tampil di layar.
 
+## Buku tamu
+
+Modul buku tamu memakai data contoh juga. Titik buku tamu bisa milik unit mana pun; ada tiga titik contoh: Lobi Dinas Kesehatan Contoh (QR hidup, kata sandi hidup), Ruang Bidang Contoh A (QR hidup, tanpa kata sandi), dan Pendaftaran tamu Puskesmas Contoh 1 (QR mati).
+
+Kode QR di detail titik dan di poster adalah kode asli yang dapat dipindai. Isinya alamat isian titik, misalnya `https://ssk.contoh.test/tamu/k7m3q9`. Alamat itu contoh dan tidak terhubung ke server, jadi memindainya tidak membuka halaman prototipe. Kode dibuat oleh pustaka `qrcode-generator` yang ikut dibundel ke `index.html`, sehingga prototipe tetap satu berkas tanpa jaringan.
+
+| Alamat | Untuk | Isi |
+| --- | --- | --- |
+| `#/buku-tamu` | Petugas tamu, pejabat, admin, auditor | Tamu hari ini menurut cakupan titik; saring titik dan status, cari nama atau instansi, tombol Pulang |
+| `#/buku-tamu-baru` | Petugas tamu (T1, T2) | Catat tamu di loket, dengan "Periksa N isian" |
+| `#/buku-tamu/<id>` | Sama | Rincian, catat pulang, Koreksi dan Batalkan (alasan wajib), riwayat perubahan |
+| `#/rekap-tamu`, `#/rekap-tamu/cetak` | Sama | Rekap per hari, titik, dan jenis keperluan; cetak buku A4 mendatar; Unduh CSV hanya simulasi |
+| `#/titik-tamu`, `#/titik-tamu/<id>`, `#/titik-tamu/baru`, `#/titik-tamu/<id>/poster` | Admin (auditor hanya membaca) | Pengaturan titik, kata sandi aktif atau mati, Ganti QR, poster QR |
+| `#/tamu/<token>` | Tamu, tanpa akun | Halaman isi mandiri: kata sandi bila hidup, formulir, tanda terima, "Saya sudah pulang" |
+
+Token contoh: Lobi `k7m3q9` (kata sandi uji `contoh123`), Ruang Bidang `b4x8t2`, Puskesmas `p6z1w5`. Pilih "Petugas tamu dinas" atau "Petugas tamu puskesmas" di Lihat sebagai. Nomor HP disamarkan di daftar; lengkap hanya di rincian untuk petugas tamu dan auditor. Tanda tangan digambar di kanvas dan disimpan sebagai data URL, tetapi karena kebijakan keamanan halaman tidak mengizinkan gambar, tampilannya digambar ulang dari goresan. Batas 5 percobaan kata sandi adalah nilai simulasi.
+
 Tugas untuk peserta ada di [rencana uji usabilitas](../../docs/ssk/ux.md).
 
 ## Bahan yang siap dibagikan
@@ -25,7 +42,8 @@ Keduanya dibuat dari prototipe dengan `bun run ssk:prototype:export`. Jalankan l
 | --- | --- |
 | `design/prototype/src/rules.js` | Aturan bisnis menurut [algoritma.md](../../docs/ssk/algoritma.md) |
 | `design/prototype/src/data.js` | Data contoh |
-| `design/prototype/src/app.js` | Layar UI-01 sampai UI-19 |
+| `design/prototype/src/app.js` | Layar UI-01 sampai UI-19 dan buku tamu |
+| `design/prototype/src/qr.js` | Kode QR buku tamu: matriks dan gambar SVG |
 | `design/prototype/src/prototype.css` | Gaya di atas token admin `apps/cms` |
 
 Jalankan `bun run ssk:prototype`, lalu `bun run ssk:prototype:check`. Pemeriksaan kedua memerlukan peramban; setel `CHROME_PATH` bila Playwright tidak memilikinya.

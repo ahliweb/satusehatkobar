@@ -15,6 +15,8 @@
 | PSN-07 | Auditor | Menelusuri siapa memutuskan apa dan kapan tanpa bisa mengubahnya |
 | PSN-08 | Perangkat wilayah (camat, kepala desa, lurah, ketua RW, ketua RT) | Tahu kegiatan kesehatan di wilayahnya sebelum petugas datang |
 | PSN-09 | Pemantau (pusat, provinsi, kabupaten) | Melihat sebaran kegiatan tanpa meminta laporan manual |
+| PSN-10 | Petugas penerima tamu (resepsionis, satpam, tata usaha) | Mencatat tamu cepat tanpa buku kertas dan tahu siapa yang masih di dalam |
+| PSN-11 | Tamu dari luar unit | Mengisi buku tamu dari ponselnya sendiri tanpa antre dan tanpa membuat akun |
 
 ## CAP-01 Perencanaan agenda
 
@@ -745,3 +747,117 @@ Sistem HARUS mengirim satu naskah paling banyak satu kali ke antarmuka SRIKANDI 
 
 - **TST-063-1:** Given pengiriman terputus sebelum jawaban diterima, When pekerja mengulangnya, Then ia mencari kiriman sebelumnya lebih dulu dan tidak membuat naskah kedua.
 - **TST-063-2:** Given antarmuka SRIKANDI belum disediakan untuk daerah, When lembaga memilih pengiriman otomatis, Then pilihan itu ditolak dan jalur manual tetap berlaku.
+
+## CAP-15 Buku tamu di setiap unit
+
+Slice T1.
+
+### REQ-064 Titik buku tamu di setiap unit
+
+Sistem HARUS mengizinkan admin lembaga membuat titik buku tamu pada unit mana pun dalam lembaganya, dari dinas sampai pustu.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah unit yang memiliki titik buku tamu aktif
+
+- **TST-064-1:** Given admin puskesmas memilih Pustu Desa Contoh 1, When ia menyimpan titik Ruang tunggu pustu, Then titik itu tampil di daftar titik puskesmasnya dengan kode QR versi 1.
+- **TST-064-2:** Given admin puskesmas memilih unit milik dinas, When ia menyimpan titik, Then sistem menolak karena unit itu di luar lembaganya.
+
+### REQ-065 Petugas mencatat tamu
+
+Sistem HARUS menyimpan setiap kunjungan dengan nama tamu, instansi atau asal, jabatan bila ada, nomor HP atau WA, keperluan, pejabat atau pegawai yang dituju, dan waktu datang, lalu memberinya nomor urut harian per titik.
+
+- **Persona:** PSN-10
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** median lama mencatat satu tamu
+
+- **TST-065-1:** Given petugas lobi dinas mengisi semua isian wajib untuk Tamu Contoh 01, When ia menyimpan, Then kunjungan berstatus di lokasi tampil dengan nomor urut berikutnya dan waktu datang dari jam server.
+- **TST-065-2:** Given isian pejabat atau pegawai yang dituju kosong, When ia menyimpan, Then penyimpanan ditolak dan isian itu ditandai.
+
+### REQ-066 Waktu pulang
+
+Sistem HARUS mencatat waktu pulang sekali per kunjungan dan menandai kunjungan yang belum pulang saat titik ditutup sebagai pulang tidak tercatat.
+
+- **Persona:** PSN-10
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase kunjungan dengan waktu pulang tercatat
+
+- **TST-066-1:** Given Tamu Contoh 01 masih di lokasi, When petugas menekan Pulang, Then waktu pulang terisi dan status menjadi selesai.
+- **TST-066-2:** Given kunjungan sudah selesai, When tamu menekan Saya sudah pulang dari tanda terimanya, Then sistem menolak dan waktu pulang pertama tidak berubah.
+
+### REQ-067 Mengisi sendiri lewat kode QR
+
+Sistem HARUS menyediakan formulir tamu tanpa akun dari kode QR titik selama pengisian mandiri titik itu aktif dan berada dalam jam pengisiannya.
+
+- **Persona:** PSN-11
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase kunjungan yang diisi lewat QR
+
+- **TST-067-1:** Given titik Ruang Bidang Contoh A mengaktifkan QR tanpa kata sandi, When tamu memindai kodenya dan mengisi formulir, Then tamu menerima tanda terima bernomor dan petugas melihat kunjungan itu dengan saluran QR.
+- **TST-067-2:** Given admin mematikan pengisian mandiri titik itu atau mengganti kodenya, When tamu memindai kode lama, Then tampil Pengisian mandiri sedang ditutup atau kode tidak dikenal, tanpa formulir.
+
+### REQ-068 Kata sandi titik dapat diaktifkan atau dimatikan
+
+Sistem HARUS meminta kata sandi titik sebelum formulir tamu tampil bila admin mengaktifkannya, dan tidak memintanya bila admin mematikannya.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah percobaan kata sandi yang ditolak per titik per minggu
+
+- **TST-068-1:** Given kata sandi titik lobi dinas aktif, When tamu memasukkan kata sandi yang salah, Then formulir tidak tampil dan sisa percobaan tidak disebutkan.
+- **TST-068-2:** Given admin mematikan kata sandi titik itu, When tamu memindai kode QR yang sama, Then formulir langsung tampil tanpa langkah kata sandi.
+
+### REQ-069 Tanda tangan tamu
+
+Sistem HARUS menyimpan tanda tangan tamu sebagai berkas privat terpisah dari baris kunjungan dan mewajibkannya bila titik mengaturnya wajib.
+
+- **Persona:** PSN-11
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase kunjungan bertanda tangan
+
+- **TST-069-1:** Given titik mewajibkan tanda tangan, When tamu menggoreskan tanda tangan dan menyimpan, Then kunjungan bertanda Ada tanda tangan dan berkasnya tidak terbuka lewat alamat publik.
+- **TST-069-2:** Given titik mewajibkan tanda tangan dan kotak tanda tangan kosong, When tamu menyimpan, Then penyimpanan ditolak dan kotak tanda tangan ditandai.
+
+### REQ-070 Pegawai yang dituju mengetahui tamunya
+
+Sistem HARUS menampilkan kepada pegawai yang dituju hanya kunjungan yang menyebut dirinya, tanpa nomor HP dan tanda tangan.
+
+- **Persona:** PSN-01
+- **Prioritas:** Should
+- **Ukuran keberhasilan:** lama dari tamu datang sampai dibuka pegawai yang dituju
+
+- **TST-070-1:** Given Tamu Contoh 01 menuju Pejabat Contoh 01, When Pejabat Contoh 01 membuka Beranda, Then kunjungan itu tampil dengan nama, instansi, dan keperluan, tanpa nomor HP.
+- **TST-070-2:** Given kunjungan lain menuju Pegawai Contoh 03, When Pejabat Contoh 01 yang tidak memegang peran petugas membuka alamat kunjungan itu, Then sistem menjawab Data tidak ditemukan.
+
+### REQ-071 Rekap dan cetak buku tamu
+
+Sistem HARUS mencetak buku tamu dengan kolom No., Hari/Tanggal, Waktu Datang, Nama Tamu, Instansi/Asal, Jabatan, Nomor HP/WA, Keperluan/Kegiatan, Pejabat/Pegawai yang Dituju, Waktu Pulang, dan Tanda Tangan menurut urutan itu.
+
+- **Persona:** PSN-02
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah buku tamu kertas yang masih dipakai
+
+- **TST-071-1:** Given 42 kunjungan pada 1 sampai 5 Februari 2027, When kepala bidang membuka rekap, Then tampil jumlah per hari, per unit, dan per jenis keperluan tanpa nama tamu.
+- **TST-071-2:** Given pengekspor tidak memegang izin kontak tamu, When ia meminta ekspor dengan nomor HP utuh, Then permintaan ditolak dan ekspor dengan nomor disamarkan tetap tersedia.
+
+### REQ-072 Data pribadi tamu seperlunya
+
+Sistem HARUS mensyaratkan persetujuan atas pemberitahuan privasi sebelum kunjungan tersimpan dan menyamarkan nomor HP di setiap daftar, rekap, dan pemberitahuan.
+
+- **Persona:** PSN-07
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol nomor HP utuh di log, peristiwa, dan daftar
+
+- **TST-072-1:** Given tamu tidak mencentang pemberitahuan privasi, When ia menyimpan formulir, Then penyimpanan ditolak dan pemberitahuan itu ditandai.
+- **TST-072-2:** Given petugas membuka daftar hari ini, When ia membaca kolom nomor HP, Then tampil empat angka depan dan empat angka belakang saja, dan nomor utuh hanya tampil di rincian dengan izin kontak yang tercatat di jejak audit.
+
+### REQ-073 Koreksi dan pembatalan beralasan
+
+Sistem HARUS menyimpan alasan dan nilai lama setiap koreksi atau pembatalan kunjungan tanpa menghapus baris dan tanpa memakai ulang nomor urutnya.
+
+- **Persona:** PSN-10
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah koreksi per 100 kunjungan
+
+- **TST-073-1:** Given nama instansi salah ketik, When petugas mengoreksinya dengan alasan, Then nilai baru tampil dan riwayat menyebut nilai lama, alasan, petugas, dan waktunya.
+- **TST-073-2:** Given isian ganda dari QR, When petugas membatalkannya tanpa alasan, Then sistem menolak; dengan alasan, kunjungan berstatus dibatalkan dan nomornya tetap terpakai.

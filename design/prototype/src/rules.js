@@ -476,3 +476,159 @@ export function publishPolicy(policy, actorId) {
   if (finals.length !== 1 || !last.isFinal || last.condition !== "always") fail("FINAL_STEP_INVALID", "Langkah pejabat akhir harus ada, paling akhir, dan tanpa syarat.");
   policy.status = "published";
 }
+
+// ------------------------------------------------------------ guest book
+/** Guest book (buku tamu). Prototype rules only; the product's rules are not decided yet. */
+export const VISIT_KINDS = ["Koordinasi atau rapat", "Layanan administrasi", "Antar surat atau barang", "Kunjungan kerja atau monitoring", "Konsultasi", "Lainnya"];
+export const ID_TYPES = ["KTP", "Kartu pegawai", "Lainnya", "Tidak ada"];
+/** Simulation value: the product's limit is not decided. */
+export const GUEST_MAX_TRIES = 5;
+const SPARE_TOKENS = ["m2c9d6", "s8f4g3", "t5h7j1", "v3n6b8", "x9k2q4", "y7w5e2"];
+const PHONE = /^(08\d{8,11}|\+628\d{8,11})$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Guest-book clock, separate from the approval clock: it starts at 09.00 and moves seven minutes per record. */
+export const deskClock = (state) => { const t = 8 * 60 + state.desk.minutes; return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}.${String(t % 60).padStart(2, "0")}`; };
+const deskTick = (state) => { state.desk.minutes += 7; return deskClock(state); };
+export const normalizePhone = (text) => String(text ?? "").replace(/[\s-]/g, "");
+export const validPhone = (text) => PHONE.test(normalizePhone(text));
+/** 0899****0001: the first four and last four characters only. */
+export const maskPhone = (phone) => phone.length > 8 ? `${phone.slice(0, 4)}****${phone.slice(-4)}` : "****";
+export const formatPhone = (phone) => phone.startsWith("08") ? phone.replace(/(\d{4})(?=\d)/g, "$1-") : phone;
+export const pointOf = (state, id) => byId(state.points, id);
+export const pointByToken = (state, token) => state.points.find((p) => p.token === token);
+/** The point's own unit and every unit below it. */
+export function visitUnits(state, point) {
+  const below = (id) => { for (let u = unit(state, id); u; u = unit(state, u.parentId)) if (u.id === point.unitId) return true; return false; };
+  return state.units.filter((u) => below(u.id));
+}
+const minutesOf = (text) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
+/** Why the QR form is closed right now, or null. */
+export function guestBlock(state, point) {
+  if (!point.active || !point.qrOn) return "Pengisian mandiri sedang ditutup. Silakan menemui petugas.";
+  const now = 8 * 60 + state.desk.minutes;
+  if (point.hoursFrom && point.hoursTo && (now < minutesOf(point.hoursFrom) || now > minutesOf(point.hoursTo))) return "Pengisian mandiri sedang ditutup. Silakan menemui petugas.";
+  return null;
+}
+/** FNV-1a, enough for a prototype that must not keep the phrase itself. The product stores argon2id (ALG-012). */
+export const digestPhrase = (text) => { let h = 0x811c9dc5; for (const ch of String(text)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+
+/** Checks the point password. Five wrong tries lock the point's QR form until the prototype is reset. */
+export function checkGuestPassword(state, point, text) {
+  const tries = state.guestTries[point.id] ?? { n: 0, locked: false };
+  if (tries.locked) return { ok: false, locked: true, left: 0 };
+  if (point.passwordDigest && digestPhrase(text) === point.passwordDigest) { state.guestTries[point.id] = { n: 0, locked: false }; return { ok: true }; }
+  tries.n += 1; tries.locked = tries.n >= GUEST_MAX_TRIES; state.guestTries[point.id] = tries;
+  return { ok: false, locked: tries.locked, left: Math.max(0, GUEST_MAX_TRIES - tries.n) };
+}
+export const guestLocked = (state, point) => Boolean(state.guestTries[point.id]?.locked);
+
+/** Field errors for one visit. `staff` adds the arrival time and the "signed by staff" alternative. */
+export function validateVisit(state, point, f, { staff = false, strokes = [] } = {}) {
+  const errors = {};
+  if (staff && !TIME.test(f.arrivedAt ?? "")) errors.arrivedAt = "Isi waktu datang, misalnya 09:15.";
+  if ((f.name ?? "").trim().length < 3) errors.name = "Isi nama tamu, paling sedikit 3 karakter.";
+  if ((f.org ?? "").trim().length < 2) errors.org = "Isi instansi atau asal tamu.";
+  if (!validPhone(f.phone)) errors.phone = "Isi nomor HP/WA yang benar, dimulai 08 atau +628.";
+  if (!VISIT_KINDS.includes(f.kind)) errors.kind = "Pilih jenis keperluan.";
+  if ((f.purpose ?? "").trim().length < 3) errors.purpose = "Isi keperluan atau kegiatan.";
+  if (!visitUnits(state, point).some((u) => u.id === f.unitId)) errors.unitId = "Pilih unit yang dikunjungi.";
+  if (!f.hostId && (f.hostText ?? "").trim().length < 2) errors[f.hostId === undefined ? "hostText" : "hostId"] = "Pilih pegawai yang dituju, atau tulis namanya. Tulis \"Belum tahu\" bila tidak tahu.";
+  if (point.askHeadcount && !(Number(f.headcount) >= 1 && Number(f.headcount) <= 99 && Number.isInteger(Number(f.headcount)))) errors.headcount = "Isi jumlah orang, antara 1 dan 99.";
+  if (point.askIdType && !ID_TYPES.includes(f.idType)) errors.idType = "Pilih jenis identitas yang diperlihatkan.";
+  if (point.signatureRequired && !strokes.length && !(staff && f.delegated)) errors.signature = staff ? "Minta tamu menggambar tanda tangan, atau centang tanda tangan diwakili petugas." : "Gambar tanda tangan Anda di kotak yang tersedia.";
+  if (!f.consent) errors.consent = "Centang persetujuan privasi untuk melanjutkan.";
+  return errors;
+}
+
+/** Writes one visit. The number is the point's daily sequence. */
+export function recordVisit(state, point, f, { channel, actor, strokes = [], signatureData = null, delegated = false }) {
+  const date = TODAY, key = `${point.id}/${date}`;
+  state.visitSeq[key] = (state.visitSeq[key] ?? 0) + 1;
+  const now = deskTick(state);
+  const visit = {
+    id: `V${state.visits.length + 1}`, pointId: point.id, no: state.visitSeq[key], date, arrivedAt: f.arrivedAt ? f.arrivedAt.replace(":", ".") : now,
+    name: f.name.trim(), org: f.org.trim(), position: (f.position ?? "").trim(), phone: normalizePhone(f.phone), purpose: f.purpose.trim(), kind: f.kind,
+    unitId: f.unitId, hostId: f.hostId || null, hostText: f.hostId ? "" : f.hostText.trim(), leftAt: null,
+    headcount: point.askHeadcount ? Number(f.headcount) : null, idType: point.askIdType ? f.idType : null,
+    strokes, signature: signatureData, delegated: Boolean(delegated && !strokes.length), consent: true, channel, status: "onsite", reason: null,
+    history: [{ at: now, who: actor, summary: channel === "qr" ? "Diisi sendiri lewat QR" : "Dicatat petugas" }]
+  };
+  state.visits.push(visit);
+  return visit;
+}
+export function checkOut(state, visit, actor) {
+  if (visit.status !== "onsite") fail("STATE_CONFLICT", "Hanya tamu yang masih di lokasi yang dapat dicatat pulang.");
+  visit.leftAt = deskTick(state); visit.status = "done";
+  visit.history.push({ at: visit.leftAt, who: actor, summary: "Waktu pulang dicatat" });
+}
+export function cancelVisit(state, visit, actor, reason) {
+  if (visit.status === "cancelled") fail("STATE_CONFLICT", "Kunjungan ini sudah dibatalkan.");
+  if ((reason ?? "").trim().length < 10) fail("REASON_REQUIRED", "Tulis alasan, paling sedikit 10 karakter.");
+  visit.status = "cancelled"; visit.reason = reason.trim();
+  visit.history.push({ at: deskTick(state), who: actor, summary: "Dibatalkan", reason: reason.trim() });
+}
+const CORRECTABLE = { name: "nama", org: "instansi", position: "jabatan", phone: "nomor HP/WA", purpose: "keperluan", leftAt: "waktu pulang" };
+export function correctionErrors(f) {
+  const errors = {};
+  if ((f.name ?? "").trim().length < 3) errors.name = "Isi nama tamu, paling sedikit 3 karakter.";
+  if ((f.org ?? "").trim().length < 2) errors.org = "Isi instansi atau asal tamu.";
+  if (!validPhone(f.phone)) errors.phone = "Isi nomor HP/WA yang benar, dimulai 08 atau +628.";
+  if ((f.purpose ?? "").trim().length < 3) errors.purpose = "Isi keperluan atau kegiatan.";
+  if (f.leftAt && !TIME.test(f.leftAt)) errors.leftAt = "Isi waktu pulang, misalnya 15:30.";
+  if ((f.reason ?? "").trim().length < 10) errors.reason = "Tulis alasan koreksi, paling sedikit 10 karakter.";
+  return errors;
+}
+/** Applies a correction and names every changed field in the history; the old values are not kept. */
+export function correctVisit(state, visit, actor, f) {
+  if (visit.status === "cancelled") fail("STATE_CONFLICT", "Kunjungan yang dibatalkan tidak dapat dikoreksi.");
+  const next = { name: f.name.trim(), org: f.org.trim(), position: (f.position ?? "").trim(), phone: normalizePhone(f.phone), purpose: f.purpose.trim(), leftAt: f.leftAt ? f.leftAt.replace(":", ".") : null };
+  const changed = Object.keys(CORRECTABLE).filter((k) => (visit[k] ?? "") !== (next[k] ?? ""));
+  if (!changed.length) fail("NO_CHANGE", "Tidak ada yang berubah.");
+  Object.assign(visit, next);
+  if (next.leftAt && visit.status !== "done") visit.status = "done";
+  if (!next.leftAt && visit.status === "done") visit.status = "unrecorded";
+  visit.history.push({ at: deskTick(state), who: actor, summary: `Dikoreksi: ${changed.map((k) => CORRECTABLE[k]).join(", ")}`, reason: f.reason.trim() });
+}
+
+export function pointErrors(state, f, point) {
+  const errors = {};
+  if ((f.name ?? "").trim().length < 3) errors.name = "Isi nama titik, paling sedikit 3 karakter.";
+  if (!unit(state, f.unitId)) errors.unitId = "Pilih unit pemilik titik.";
+  if ((f.location ?? "").trim().length < 2) errors.location = "Isi lokasi titik.";
+  if (Boolean(f.hoursFrom) !== Boolean(f.hoursTo)) errors.hoursFrom = "Isi kedua jam, atau kosongkan keduanya.";
+  else if (f.hoursFrom && (!TIME.test(f.hoursFrom) || !TIME.test(f.hoursTo))) errors.hoursFrom = "Isi jam dengan benar, misalnya 07:30.";
+  else if (f.hoursFrom && f.hoursFrom >= f.hoursTo) errors.hoursTo = "Jam selesai harus setelah jam mulai.";
+  if (f.passwordOn && !point?.passwordDigest && !f.newPassword) errors.newPassword = "Atur kata sandi sebelum mengaktifkannya.";
+  if (f.newPassword && f.newPassword.length < 8) errors.newPassword = "Kata sandi paling sedikit 8 karakter.";
+  return errors;
+}
+const nextToken = (state) => { const n = state.tokenCounter++; return SPARE_TOKENS[n % SPARE_TOKENS.length] + (n >= SPARE_TOKENS.length ? String(n) : ""); };
+/** Saves a point. The password is write-only: it is stored, never shown again. Turning it off forgets it. */
+export function savePoint(state, point, f) {
+  const target = point ?? { id: `TT${state.points.length + 1}`, token: nextToken(state), qrVersion: 1, passwordDigest: null, passwordSetAt: null };
+  Object.assign(target, {
+    name: f.name.trim(), unitId: f.unitId, location: f.location.trim(), active: Boolean(f.active), qrOn: Boolean(f.qrOn), passwordOn: Boolean(f.passwordOn),
+    signatureRequired: Boolean(f.signatureRequired), askIdType: Boolean(f.askIdType), askHeadcount: Boolean(f.askHeadcount), notifyHost: Boolean(f.notifyHost), hoursFrom: f.hoursFrom || "", hoursTo: f.hoursTo || ""
+  });
+  if (f.passwordOn && f.newPassword) { target.passwordDigest = digestPhrase(f.newPassword); target.passwordSetAt = TODAY; }
+  if (!f.passwordOn) { target.passwordDigest = null; target.passwordSetAt = null; }
+  if (!point) state.points.push(target);
+  return target;
+}
+/** The old QR stops working at once: the token changes, so the old address no longer finds the point. */
+export function rotateQr(state, point, reason) {
+  if ((reason ?? "").trim().length < 10) fail("REASON_REQUIRED", "Tulis alasan, paling sedikit 10 karakter.");
+  point.qrVersion += 1; point.token = nextToken(state); state.guestTries[point.id] = { n: 0, locked: false };
+}
+
+/** Counts for the recap: per day, per point and unit, and per kind of errand. Cancelled visits are left out. */
+export function tally(state, visits) {
+  const live = visits.filter((v) => v.status !== "cancelled"), count = (key) => { const m = new Map(); for (const v of live) m.set(key(v), (m.get(key(v)) ?? 0) + 1); return [...m.entries()]; };
+  return {
+    total: live.length, cancelled: visits.length - live.length,
+    byDay: count((v) => v.date).sort(([a], [b]) => (a < b ? 1 : -1)),
+    byPoint: count((v) => `${pointOf(state, v.pointId).name} (${unit(state, v.unitId).name})`).sort(),
+    byKind: VISIT_KINDS.map((k) => [k, live.filter((v) => v.kind === k).length])
+  };
+}

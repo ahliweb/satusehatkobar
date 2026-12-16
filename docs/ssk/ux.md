@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.2.0`
 - Last updated: `2026-12-16`
-- Changeset: `Menautkan bahan uji K/02 di bagian 5. Rencana tidak berubah; uji belum dilakukan.`
+- Changeset: `Menambah layar UI-20 sampai UI-24 dan tugas UXT-011 serta UXT-012 untuk buku tamu. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -60,6 +60,11 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-17 | Antrean SRIKANDI | Naskah mana yang belum tercatat di SRIKANDI? | Catat nomor |
 | UI-18 | Jalur naskah dan sambungan | Lembaga mana memakai jalur apa, dan apakah sambungannya hidup? | Susun versi baru |
 | UI-19 | Keaslian dokumen | Surat ini asli? | Tidak ada |
+| UI-20 | Buku tamu harian | Siapa yang datang hari ini, dan siapa yang masih di dalam? | Catat tamu, Pulang |
+| UI-21 | Isian dan rincian kunjungan | Isian apa yang masih kurang? | Simpan catatan tamu |
+| UI-22 | Titik buku tamu, QR, dan kata sandi | Bagaimana tamu mengisi di titik ini? | Simpan, Ganti QR, Cetak poster QR |
+| UI-23 | Formulir tamu dari QR | Apa yang harus saya isi? | Kirim, Saya sudah pulang |
+| UI-24 | Rekap dan cetak buku tamu | Berapa tamu, ke mana, untuk apa? | Cetak buku tamu |
 
 ## 3. Aturan layar
 
@@ -130,6 +135,13 @@ Tugas slice E2. Pesertanya satu kepala lembaga dan satu operator.
 | UXT-009 | Sebagai kepala puskesmas, dari ponsel, tandatangani ST yang menunggu | Ditandatangani, dan peserta dapat menyebut apa yang ia tanda tangani sebelum memasukkan kode |
 | UXT-010 | Sebagai operator, catat nomor dari SRIKANDI untuk ST instalasi farmasi | Nomor tercatat pada ST yang benar |
 
+Tugas slice T1, buku tamu. Pesertanya 2 petugas penerima tamu (satu di dinas, satu di puskesmas) dan 3 tamu, sedikitnya satu memakai ponselnya sendiri.
+
+| ID | Tugas | Berhasil bila |
+| --- | --- | --- |
+| UXT-011 | Sebagai petugas, catat tamu yang datang lalu catat waktu pulangnya | Kunjungan tercatat dengan semua kolom buku tamu dan berstatus selesai |
+| UXT-012 | Sebagai tamu, dari ponsel sendiri, pindai kode QR, masukkan kata sandi dari petugas, isi buku tamu, lalu tandai pulang | Tanda terima bernomor tampil dan waktu pulang tercatat tanpa bantuan |
+
 ### Pertanyaan sebelum tugas
 
 1. Ceritakan ST terakhir yang Anda buat atau setujui, dari awal sampai akhir.
@@ -151,6 +163,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-16 - v0.2.0
+
+- Layar UI-20 sampai UI-24 serta tugas UXT-011 dan UXT-012 untuk buku tamu.
 
 ### 2026-12-16 - v0.1.1
 
