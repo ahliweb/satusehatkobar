@@ -198,7 +198,7 @@ await step("P7 turns the password off and the guest page skips the step", async 
   await nav(m, "/beranda"); await as(m, "P7"); await nav(m, "/titik-tamu/TT1"); await m.locator("#passwordOn").check(); await m.getByRole("button", { name: "Simpan pengaturan" }).click(); await has(m, "Periksa 1 isian"); await has(m, "Atur kata sandi");
 });
 await step("P7 replaces a QR and the old one stops working", async () => {
-  await nav(m, "/titik-tamu/TT2"); await has(m, "Kode QR"); await has(m, "https://ssk.contoh.test/tamu/b4x8t2");
+  await nav(m, "/titik-tamu/TT2"); await has(m, "Kode QR"); await has(m, "https://ssk.dinkes.top/tamu/b4x8t2");
   if ((await m.locator("main svg[role=img][aria-label^='Kode QR menuju buku tamu']").count()) !== 1) throw new Error("the point has no scannable QR image");
   const before = await m.locator("main svg[role=img]").innerHTML();
   await m.getByRole("button", { name: "Ganti QR" }).click(); await m.locator("dialog").getByRole("button", { name: "Ganti QR" }).click(); await m.locator("dialog #reason").fill("Poster hilang dari ruang tamu."); await m.locator("dialog").getByRole("button", { name: "Ganti QR" }).click(); await has(m, "Versi QR 2");

@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:e29125618740f480a1e3ddc1fb2bb4f0b1a9ec05fc1fc0faa88bc86c31316874 -->
+<!-- i18n-source-hash: sha256:9d26199e04247751fb0fe16024a18ecc026980739332a4d5365ff05ac9fd3a80 -->
 
 # AGENTS.md — kontrak kerja Satu Sehat Kobar
 
@@ -33,7 +33,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi internal untuk merencanakan kegiatan dan 
 ## Data dan kerahasiaan
 
 - Repo ini publik. Jangan meng-commit rahasia, kredensial, nama asli, NIP, nomor telepon, surat, atau pindaian. Jangan menyebut repo atau server privat.
-- Data uji dan contoh bersifat sintetis dan terlihat demikian: "Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`, domain di bawah `.test`.
+- Data uji dan contoh bersifat sintetis dan terlihat demikian: "Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`, domain di bawah `.test`. Alamat produk sendiri, `ssk.dinkes.top` dan `ssk-staging.dinkes.top`, boleh muncul dengan token atau path contoh.
 - Data pasien tidak pernah masuk SSK, termasuk sebagai contoh.
 
 ## Yang tidak boleh dilakukan agen

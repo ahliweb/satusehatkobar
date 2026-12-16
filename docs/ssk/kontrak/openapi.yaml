@@ -8,6 +8,10 @@ info:
 servers:
   - url: http://localhost:4323
     description: "Mock lokal: bun run ssk:mock"
+  - url: https://ssk.dinkes.top
+    description: Produksi
+  - url: https://ssk-staging.dinkes.top
+    description: Staging
 tags:
   - name: Agenda
   - name: Surat Tugas
@@ -10747,7 +10751,7 @@ paths:
                 data:
                   pointId: 00000000-0000-4000-8000-000000002001
                   qrVersion: 2
-                  url: https://ssk.contoh.test/tamu/Q7cT1xZ0bW9kLm3PaR5sUv
+                  url: https://ssk.dinkes.top/tamu/Q7cT1xZ0bW9kLm3PaR5sUv
                   selfServiceEnabled: true
                 meta:
                   correlationId: corr-contoh-0001
@@ -10849,7 +10853,7 @@ paths:
                 data:
                   pointId: 00000000-0000-4000-8000-000000002001
                   qrVersion: 3
-                  url: https://ssk.contoh.test/tamu/Z1yX2wV3uT4sR5qP6oN7mL
+                  url: https://ssk.dinkes.top/tamu/Z1yX2wV3uT4sR5qP6oN7mL
                   selfServiceEnabled: true
                 meta:
                   correlationId: corr-contoh-0001
@@ -11877,7 +11881,7 @@ paths:
                 data:
                   visitId: 00000000-0000-4000-8000-000000002101
                   phone: "+6289900000001"
-                  signatureUrl: https://ssk.contoh.test/berkas/tt/contoh-sekali-pakai
+                  signatureUrl: https://ssk.dinkes.top/berkas/tt/contoh-sekali-pakai
                   signatureUrlExpiresAt: "2027-02-03T01:17:00Z"
                 meta:
                   correlationId: corr-contoh-0001
@@ -12110,7 +12114,7 @@ paths:
                   format: pdf
                   rowCount: 42
                   includesContact: false
-                  downloadUrl: https://ssk.contoh.test/berkas/ekspor/contoh-sekali-pakai
+                  downloadUrl: https://ssk.dinkes.top/berkas/ekspor/contoh-sekali-pakai
                   expiresAt: "2027-02-05T08:10:00Z"
                 meta:
                   correlationId: corr-contoh-0001

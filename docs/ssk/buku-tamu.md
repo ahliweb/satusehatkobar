@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.2`
+- Version: `v0.1.3`
 - Last updated: `2026-12-17`
-- Changeset: `OD-21 sampai OD-24 dipindahkan ke keputusan-terbuka.md. Sebelumnya: kode QR titik berisi alamat isian titik dan dapat dipindai di prototipe.`
+- Changeset: `Alamat isian titik memakai domain produk ssk.dinkes.top (produksi) dan ssk-staging.dinkes.top (staging). Sebelumnya: OD-21 sampai OD-24 dipindahkan ke keputusan-terbuka.md; kode QR titik berisi alamat isian titik dan dapat dipindai di prototipe.`
 
 Buku tamu menggantikan buku tamu kertas di setiap meja penerimaan dinas kesehatan, dari lobi dinas sampai pustu. Petugas mencatat tamu, atau tamu mengisi sendiri dari ponselnya dengan memindai kode QR di meja. Kata sandi titik dapat diaktifkan atau dimatikan oleh admin per titik.
 
@@ -83,7 +83,7 @@ flowchart TD
 
 Diagram menunjukkan bahwa tamu hanya sampai ke formulir bila kodenya berlaku, titiknya buka, dan, bila menyala, kata sandinya cocok.
 
-Kode QR berisi alamat isian titik itu, yaitu `/tamu/<token>` pada alamat produk. Token ikut berganti saat QR diganti, sehingga kode lama tidak lagi menuju buku tamu. Prototipe menampilkan kode QR yang dapat dipindai dan berisi alamat contoh (`ssk.contoh.test`); alamat itu tidak terhubung ke server.
+Kode QR berisi alamat isian titik itu, yaitu `/tamu/<token>` pada alamat produk. Token ikut berganti saat QR diganti, sehingga kode lama tidak lagi menuju buku tamu. Alamat isian di produksi adalah `https://ssk.dinkes.top/tamu/<token>`, dan di staging `https://ssk-staging.dinkes.top/tamu/<token>` (instruksi pemilik, 17 Desember 2026). Prototipe menampilkan kode QR yang dapat dipindai dan berisi alamat produksi dengan token contoh; prototipe tidak terhubung ke server, jadi memindainya belum membuka buku tamu.
 
 Pengaturan per titik, semuanya di layar UI-22:
 
@@ -134,6 +134,10 @@ OD-21 sampai OD-24 untuk slice ini dicatat di [keputusan-terbuka.md](keputusan-t
 Skenario uji ada di [katalog kebutuhan](katalog/kebutuhan.md) bagian CAP-15; operasi API di [katalog API](katalog/api.md), tag Buku tamu. Di prototipe, jalurnya `#/buku-tamu`, `#/titik-tamu`, `#/rekap-tamu`, dan `#/tamu/<token>` ([README prototipe](../../design/prototype/README.md)).
 
 ## Changelog
+
+### 2026-12-17 - v0.1.3
+
+- Bagian 4: alamat isian titik memakai `ssk.dinkes.top` (produksi) dan `ssk-staging.dinkes.top` (staging), instruksi pemilik 17 Desember 2026. DNS dan deploy belum ada.
 
 ### 2026-12-17 - v0.1.2
 

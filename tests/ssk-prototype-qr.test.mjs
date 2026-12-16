@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import jsQR from "jsqr";
 import { qrMatrix, qrSvg } from "../design/prototype/src/qr.js";
 
-const url = (token) => `https://ssk.contoh.test/tamu/${token}`;
+const url = (token) => `https://ssk.dinkes.top/tamu/${token}`;
 
 /** Draw a matrix with a 4-module quiet zone, `scale` pixels per module, black on white. */
 function toPixels(matrix, scale = 6, quiet = 4) {

@@ -18,7 +18,7 @@ Satu Surat Tugas contoh, ST-5MWQD, menunggu verifikator keuangan dengan uang har
 
 Modul buku tamu memakai data contoh juga. Titik buku tamu bisa milik unit mana pun; ada tiga titik contoh: Lobi Dinas Kesehatan Contoh (QR hidup, kata sandi hidup), Ruang Bidang Contoh A (QR hidup, tanpa kata sandi), dan Pendaftaran tamu Puskesmas Contoh 1 (QR mati).
 
-Kode QR di detail titik dan di poster adalah kode asli yang dapat dipindai. Isinya alamat isian titik, misalnya `https://ssk.contoh.test/tamu/k7m3q9`. Alamat itu contoh dan tidak terhubung ke server, jadi memindainya tidak membuka halaman prototipe. Kode dibuat oleh pustaka `qrcode-generator` yang ikut dibundel ke `index.html`, sehingga prototipe tetap satu berkas tanpa jaringan.
+Kode QR di detail titik dan di poster adalah kode asli yang dapat dipindai. Isinya alamat isian titik, misalnya `https://ssk.dinkes.top/tamu/k7m3q9`. Tokennya contoh, sehingga memindainya belum membuka buku tamu: prototipe tidak terhubung ke server. Kode dibuat oleh pustaka `qrcode-generator` yang ikut dibundel ke `index.html`, sehingga prototipe tetap satu berkas tanpa jaringan.
 
 | Alamat | Untuk | Isi |
 | --- | --- | --- |
