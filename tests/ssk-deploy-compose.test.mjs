@@ -1,0 +1,185 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/**
+ * Checks the SSK deployment override (`ops/ssk/compose.traefik.yaml`) and the
+ * two per-environment example env files. The override is applied on top of
+ * `compose.production.yaml`; these assertions pin what it promises: only `cms`
+ * joins the shared proxy network, nothing publishes a host port, router names
+ * come from a variable, and no example file carries a secret.
+ */
+
+const REPO_ROOT = join(fileURLToPath(import.meta.url), "..", "..");
+const read = (rel) => readFileSync(join(REPO_ROOT, rel), "utf8");
+
+const override = Bun.YAML.parse(read("ops/ssk/compose.traefik.yaml"));
+const base = Bun.YAML.parse(read("compose.production.yaml"));
+
+/** Minimal dotenv parser: KEY=value lines, comments and blanks skipped. */
+function parseEnv(text) {
+  const out = {};
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    out[trimmed.slice(0, eq)] = trimmed.slice(eq + 1);
+  }
+  return out;
+}
+
+const staging = parseEnv(read("ops/ssk/staging.env.example"));
+const production = parseEnv(read("ops/ssk/production.env.example"));
+
+const SECRET_NAME = /(PASSWORD|SECRET|TOKEN|KEY)/;
+const PLACEHOLDER = /^<[a-z-]+>$/;
+
+describe("ops/ssk/compose.traefik.yaml", () => {
+  test("only the override's own services exist in the template", () => {
+    for (const name of Object.keys(override.services)) {
+      expect(Object.keys(base.services)).toContain(name);
+    }
+  });
+
+  test("only cms joins the coolify network, alongside the default one", () => {
+    const joined = Object.entries(override.services)
+      .filter(([, service]) => (service.networks ?? []).includes("coolify"))
+      .map(([name]) => name);
+    expect(joined).toEqual(["cms"]);
+    expect(override.services.cms.networks).toContain("default");
+  });
+
+  test("coolify is an external network", () => {
+    expect(override.networks.coolify.external).toBe(true);
+  });
+
+  test("the override publishes no host port", () => {
+    for (const service of Object.values(override.services)) {
+      expect(service.ports).toBeUndefined();
+    }
+    expect(read("ops/ssk/compose.traefik.yaml")).not.toMatch(/^\s*ports:/m);
+  });
+
+  test("cms carries the required Traefik labels", () => {
+    const labels = override.services.cms.labels;
+    expect(labels).toContain("traefik.enable=true");
+    expect(labels).toContain("traefik.docker.network=coolify");
+    expect(labels.some((l) => l.endsWith(".entrypoints=https"))).toBe(true);
+    expect(labels.some((l) => l.endsWith(".entrypoints=http"))).toBe(true);
+    expect(
+      labels.some((l) => l.endsWith(".tls.certresolver=letsencrypt")),
+    ).toBe(true);
+    expect(labels.some((l) => l.includes(".redirectscheme.scheme=https"))).toBe(
+      true,
+    );
+  });
+
+  test("the router rule matches the host from SSK_HOST", () => {
+    const rules = override.services.cms.labels.filter((l) => /\.rule=/.test(l));
+    expect(rules.length).toBe(2);
+    for (const rule of rules) expect(rule).toContain("Host(`${SSK_HOST");
+  });
+
+  test("router, service and middleware names come from SSK_ROUTER", () => {
+    const traefikNames = override.services.cms.labels
+      .filter((l) => /^traefik\.http\.(routers|services|middlewares)\./.test(l))
+      .map((l) => l.split(".")[3]);
+    expect(traefikNames.length).toBeGreaterThan(0);
+    for (const name of traefikNames) expect(name).toStartWith("${SSK_ROUTER");
+  });
+
+  test("the load balancer port is the one cms listens on", () => {
+    const port = override.services.cms.labels.find((l) =>
+      l.endsWith(".loadbalancer.server.port=4321"),
+    );
+    expect(port).toBeDefined();
+    const dockerfile = read("apps/cms/Dockerfile.production");
+    expect(dockerfile).toMatch(/^ENV PORT=4321$/m);
+  });
+
+  test("the project name is pinned and named resources derive from it", () => {
+    expect(override.name).toContain("COMPOSE_PROJECT_NAME");
+    for (const volume of Object.values(override.volumes)) {
+      expect(volume.name).toContain("COMPOSE_PROJECT_NAME");
+    }
+    for (const service of Object.values(override.services)) {
+      expect(service.container_name).toContain("COMPOSE_PROJECT_NAME");
+    }
+  });
+
+  test("required variables fail fast", () => {
+    const raw = read("ops/ssk/compose.traefik.yaml");
+    expect(raw).toContain("${SSK_HOST:?");
+    expect(raw).toContain("${SSK_ROUTER:?");
+    expect(raw).toContain("${COMPOSE_PROJECT_NAME:?");
+  });
+});
+
+describe("ops/ssk/*.env.example", () => {
+  test("each file sets the right host, and the two stacks differ", () => {
+    expect(staging.SSK_HOST).toBe("ssk-staging.dinkes.top");
+    expect(production.SSK_HOST).toBe("ssk.dinkes.top");
+    expect(staging.COMPOSE_PROJECT_NAME).toBe("ssk-staging");
+    expect(production.COMPOSE_PROJECT_NAME).toBe("ssk-prod");
+    expect(staging.SSK_ROUTER).not.toBe(production.SSK_ROUTER);
+    expect(staging.AWCMS_ONE_CMS_IMAGE).not.toBe(
+      production.AWCMS_ONE_CMS_IMAGE,
+    );
+    expect(staging.POSTGRES_DB).not.toBe(production.POSTGRES_DB);
+  });
+
+  test("the application URLs point at the stack's own host", () => {
+    for (const env of [staging, production]) {
+      expect(env.SITE_URL).toBe(`https://${env.SSK_HOST}`);
+      expect(env.PUBLIC_AWCMS_ORIGIN).toBe(`https://${env.SSK_HOST}`);
+    }
+  });
+
+  test("the runtime DSN uses awcms_app and the worker DSN uses awcms_worker", () => {
+    for (const env of [staging, production]) {
+      expect(env.DATABASE_URL).toStartWith("postgres://awcms_app:");
+      expect(env.WORKER_DATABASE_URL).toStartWith("postgres://awcms_worker:");
+      expect(env.SETUP_DATABASE_URL).toStartWith(
+        `postgres://${env.POSTGRES_USER}:`,
+      );
+    }
+  });
+
+  test("every secret-looking value is a placeholder", () => {
+    for (const env of [staging, production]) {
+      for (const [name, value] of Object.entries(env)) {
+        if (SECRET_NAME.test(name)) expect(value).toMatch(PLACEHOLDER);
+        if (/^postgres:\/\//.test(value))
+          expect(value).toContain(":<dibuat-di-server>@");
+        // Nothing long and high-entropy anywhere, whatever the variable is called.
+        expect(/^[A-Za-z0-9+/=_-]{24,}$/.test(value)).toBe(false);
+      }
+    }
+  });
+
+  test("every variable the template requires is covered", () => {
+    const raw = read("compose.production.yaml");
+    // `VAR` is the placeholder the template's own comments use.
+    const required = new Set(
+      [...raw.matchAll(/\$\{([A-Z_]+):\?/g)]
+        .map((m) => m[1])
+        .filter((name) => name !== "VAR"),
+    );
+    for (const env of [staging, production]) {
+      for (const name of required) expect(Object.keys(env)).toContain(name);
+    }
+  });
+
+  test("the files name no server, address or home path", () => {
+    for (const file of [
+      "compose.traefik.yaml",
+      "staging.env.example",
+      "production.env.example",
+    ]) {
+      expect(read(`ops/ssk/${file}`)).not.toMatch(
+        /\/home\/|\b\d{1,3}(\.\d{1,3}){3}\b/,
+      );
+    }
+  });
+});
