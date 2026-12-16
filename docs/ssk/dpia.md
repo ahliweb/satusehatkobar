@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah DPIA-003 buku tamu (slice T1) dan register PRC-002.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-17`
+- Changeset: `DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -13,9 +13,9 @@ Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 samp
 | Isian | Nilai |
 | --- | --- |
 | Pemrosesan | Pengelolaan agenda, Surat Tugas, SPD, dan persetujuannya |
-| Pengendali | (ditetapkan pemilik; belum ditetapkan) |
+| Pengendali | Dinas Kesehatan (OD-10) |
 | Prosesor | Pengelola infrastruktur dan penyimpanan (belum ditetapkan) |
-| Pejabat Pelindungan Data Pribadi | (ditetapkan pemilik; belum ditetapkan) |
+| Pejabat Pelindungan Data Pribadi | Ditunjuk kepala dinas (OD-10); penunjukan belum dilakukan |
 | Terkait | REQ-033 sampai REQ-036, THR-001, THR-002, THR-012, PRC-001 |
 | Keadaan | Draf. Belum disetujui siapa pun |
 
@@ -215,6 +215,10 @@ Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di 
 | Pengamanan | RLS, samaran nomor HP, berkas tanda tangan privat, audit pembukaan kontak, batas laju di rute tamu |
 
 ## Changelog
+
+### 2026-12-17 - v0.2.1
+
+- Menggabungkan perubahan `main` dari #165: Pengendali diisi Dinas Kesehatan dan PPDP "ditunjuk kepala dinas" menurut OD-10. Pejabatnya belum ditunjuk dan DPIA-001 belum disetujui (#152).
 
 ### 2026-12-15 - v0.2.0
 

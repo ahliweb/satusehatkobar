@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah fase T1 buku tamu sebagai usulan; issue-nya belum dibuat.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-17`
+- Changeset: `Fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -74,11 +74,23 @@ Usulan; issue dibuat setelah pemilik menyetujuinya. Rancangan: [buku-tamu.md](bu
 | V. Pengisian lewat QR | REQ-067, REQ-068 | T1/10 formulir tamu, T1/11 sesi tamu dan batas laju, T1/12 uji akses silang rute tamu | M, M, S | U |
 | W. Yang dituju dan rekap | REQ-070, REQ-071 | T1/13 Beranda pegawai dan pemberitahuan, T1/14 rekap dan cetak, T1/15 ekspor | S, M, S | U |
 
+## Pekerjaan setelah S1
+
+Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas memberi daftarnya.
+
+| Pekerjaan | Sumber keputusan | Catatan |
+| --- | --- | --- |
+| Tabel tarif bertanggal: batas Lampiran I dan pembanding Lampiran II Perbup 12/2025, beserta pemeriksaan biaya terhadapnya | OD-05 | Pada S1 sumber dana dan kode rekening hanya daftar pilihan yang diisi admin, tanpa pemeriksaan tarif otomatis |
+
 ## Setiap issue memuat
 
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-17 - v0.2.1
+
+- Menggabungkan perubahan `main` dari #165: bagian "Pekerjaan setelah S1" mencatat tabel tarif bertanggal menurut OD-05 (#152).
 
 ### 2026-12-15 - v0.2.0
 

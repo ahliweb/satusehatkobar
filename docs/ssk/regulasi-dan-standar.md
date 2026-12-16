@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Pembaruan rujukan konsep lama, peta standar ISO, dan pembanding.`
+- Changeset: `Perbup 12/2025 dibaca; draf surat permintaan untuk naskah yang belum ditemukan.`
 
 Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bertanda **belum diverifikasi** tidak boleh dijadikan dasar sebelum naskah resminya dibaca.
 
@@ -32,9 +32,9 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 | Tata naskah | [Perbup 7/2025](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_7_Tahun_2025.pdf) | Dibaca lengkap; penerapannya di [naskah-cetak.md](naskah-cetak.md) |
 | Perjalanan dinas | [Perbup 2/2024](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_2_Tahun_2024.pdf) | Dibaca bagian ST, SPD, tingkat, dan pertanggungjawaban |
 | Klasifikasi arsip | [Perbup 12/2020](https://ppid.kotawaringinbaratkab.go.id/storage/dokumen/Osf5FN4wGJOXpLHTi9AlBsdFdaq9YFebpeJtwDDo.pdf) | Ditemukan; kelanjutannya setelah Permendagri 83/2022 belum diketahui |
-| Tata kearsipan | Perbup 9/2020 | Ditemukan, **belum dibaca** |
-| Standar harga satuan | Perbup 12/2025 | Ditemukan, **belum dibaca lengkap** |
-| Jadwal retensi | - | **Belum ditemukan** (OD-09) |
+| Tata kearsipan | Perbup 9/2020 | Ditemukan, **belum dibaca**. Apakah memuat jadwal retensi ditanyakan lewat [draf surat](riset/surat-permintaan-fase-k.md) |
+| Standar harga satuan | [Perbup 12/2025](https://peraturan.bpk.go.id/Download/381755/Perbup%20Kobar%20No.%2012%20Tahun%202025.pdf) | Dibaca sampai awal Penjelasan Lampiran II; ringkasan di [K/04](riset/k04-standar-harga-satuan.md). Tidak menyebut kode rekening |
+| Jadwal retensi | - | **Belum ditemukan** (OD-09); diminta lewat [draf surat](riset/surat-permintaan-fase-k.md) |
 
 ### Struktur organisasi
 
@@ -120,6 +120,10 @@ Keduanya baru ketahuan setelah dibayar. REQ-010 memindahkan pemeriksaannya ke se
 **Pandangan yang berlawanan:** menambah aplikasi di samping SRIKANDI menambah beban operator, dan sebagian pemeriksaan dapat dilakukan dengan lembar kerja bersama. Pandangan ini wajar. Cara mengujinya: ukur proses manual selama satu bulan sebelum Gerbang 9 dan bandingkan dengan hasil pilot.
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- Perbup 12/2025 dibaca; baris tata kearsipan dan jadwal retensi menautkan draf surat permintaan (#149).
 
 ### 2026-12-15 - v0.1.0
 

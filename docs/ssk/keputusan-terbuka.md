@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.1.2`
 - Last updated: `2026-12-15`
-- Changeset: `Keputusan pemilik produk atas OD dari K/05 dicatat.`
+- Changeset: `OD-01 diputuskan; usulan OD-05 menautkan ringkasan Perbup 12/2025.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -14,7 +14,7 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-02 | Siapa saja penyetuju di dinas, puskesmas, rumah sakit, instalasi farmasi, dan laboratorium? | Alur per tingkat di [katalog organisasi](katalog/organisasi.md). Dua UPTD terakhir menunggu naskah peraturannya | Gerbang 9 |
 | OD-03 | Bagaimana pola nomor resmi, dan apakah buku manual tetap berjalan? | Satu urutan per unit, jenis, dan tahun; buku manual ditutup saat SSK mulai. Perbup 7/2025 tidak mengatur polanya. Kode klasifikasi: 094 menurut Perbup 12/2020, atau susunan Permendagri 83/2022 | Gerbang 9 |
 | OD-04 | SPD diterbitkan Pejabat Pembuat Komitmen (Perbup 7/2025) atau Pengguna Anggaran dan kuasanya (Perbup 2/2024)? Perlukah SPD untuk tugas tanpa biaya? | PPK, mengikuti peraturan yang lebih baru; tanpa biaya tanpa SPD. Istilah resminya sudah pasti: Surat Perjalanan Dinas (SPD) | Gerbang 9 |
-| OD-05 | Sumber dana, kode rekening, dan harga satuan apa yang berlaku? | Daftar pilihan yang diisi admin; belum dibandingkan otomatis. Perbup 12/2025 tentang standar harga satuan sudah ditemukan, tetapi belum dibaca lengkap | Gerbang 9 |
+| OD-05 | Sumber dana, kode rekening, dan harga satuan apa yang berlaku? | Daftar pilihan yang diisi admin; belum dibandingkan otomatis. Perbup 12/2025 sudah dibaca ([ringkasan](riset/k04-standar-harga-satuan.md)): Lampiran I batas tertinggi, Lampiran II estimasi, tanpa kode rekening | Gerbang 9 |
 | OD-06 | Siapa menyetujui bila kepala UPTD atau kepala dinas sendiri bertugas? | Kepala UPTD: kepala dinas, karena bertanggung jawab kepadanya (Perbup 79/2022 Pasal 22). Kepala dinas: ST perjalanan dinasnya ditandatangani Bupati (Perbup 2/2024 Pasal 6), jadi dibuat di luar SSK | Gerbang 9 |
 | OD-07 | Adakah jalur mendesak, dan berapa batas tunggu tiap langkah? | Tidak ada jalan pintas; hanya penanda terlambat | Gerbang 15 |
 | OD-08 | Bolehkah dua perjalanan berbiaya bersambung di tanggal yang sama? | Tidak. Perbup 2/2024 Pasal 42 membebankan kerugian akibat perjalanan rangkap kepada pelakunya | Gerbang 9 |
@@ -37,6 +37,7 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 
 | ID | Keputusan | Oleh | Tanggal | Bukti |
 | --- | --- | --- | --- | --- |
+| OD-01 | Per jalur lembaga: persetujuan selalu di SSK; nomor diberi SSK untuk jalur kertas dan TTE lewat SSK, dan diberi SRIKANDI bagi lembaga yang sudah memakainya. Sama dengan usulan; ADR-SSK-0012 dan [integrasi.md](integrasi.md) §1 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#148](https://github.com/ahliweb/satusehatkobar/issues/148) |
 | OD-06 | Kepala UPTD yang bertugas disetujui kepala dinas. ST perjalanan dinas kepala dinas ditandatangani Bupati dan dibuat di luar SSK. Sama dengan usulan; ALG-003 dan katalog organisasi tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-08 | Dua perjalanan berbiaya untuk pegawai yang sama tidak boleh bersentuhan tanggal; tanggal yang bersentuhan dihitung bentrok dan ditolak `MEMBER_CONFLICT`. Sama dengan usulan; ALG-005 tidak berubah | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-14 | RSUD Sultan Imanuddin di luar lingkup SSK sampai ada permintaan. Jenis unit rumah sakit tetap didukung sehingga dapat ditambahkan lewat data dan alur. Sama dengan usulan | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
@@ -49,6 +50,11 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-16 | ST perjalanan dinas pegawai UPTD ditandatangani kepala UPTD menurut Perbup 7/2025 Lampiran II. Templat dengan kepala dinas sebagai penanda tangan (Perbup 2/2024 Pasal 6) disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
+
+### 2026-12-15 - v0.1.2
+
+- OD-01 diputuskan pemilik: nomor per jalur lembaga (#148); ditegaskan ulang pada hari yang sama.
+- OD-05: usulan menautkan ringkasan Perbup 12/2025 (#149).
 
 ### 2026-12-15 - v0.1.1
 

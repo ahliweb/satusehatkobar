@@ -59,6 +59,19 @@ describe("specification", () => {
     expect(org((o) => o.unit_kinds.pop())).toContain("UnitKind differs");
   });
 
+  test("status accepts terverifikasi, diputuskan and usulan, and nothing else", () => {
+    const org = (change) => broken((s) => change(s.organization));
+    for (const status of ["terverifikasi", "diputuskan", "usulan"]) {
+      expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").status = status))).not.toContain("names no basis or status");
+      expect(org((o) => (o.default_policies[0].status = status))).not.toContain("no valid status");
+      expect(org((o) => (o.signatories[0].status = status))).not.toContain("names no basis or status");
+    }
+    expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").status = "disetujui"))).toContain("unit kind pustu: names no basis or status");
+    expect(org((o) => (o.default_policies[0].status = "disetujui"))).toContain("level dinas: default policy has no valid status");
+    expect(org((o) => delete o.default_policies[0].status)).toContain("level dinas: default policy has no valid status");
+    expect(org((o) => (o.signatories[0].status = "disetujui"))).toContain("names no basis or status");
+  });
+
   test("an outside permission never reaches an internal route or an internal role, nor the reverse", () => {
     expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.regional_schedules.read").grants.pegawai = "unit"))).toContain("shares it with an internal role");
     expect(broken((s) => (operations(s.openapi).find((o) => o.id === "sskDutyOrderList").op["x-permission"] = "ssk.regional_schedules.read"))).toContain("belong to /external routes");

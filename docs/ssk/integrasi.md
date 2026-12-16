@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-15`
-- Changeset: `Rancangan slice E2: tiga jalur naskah, tanda tangan BSrE, dan hubungan dengan SRIKANDI.`
+- Changeset: `OD-01 diputuskan: pemberi nomor mengikuti jalur lembaga.`
 
 **Keadaan: rancangan dan simulasi.** Belum ada sambungan ke BSrE maupun SRIKANDI, dan belum ada kode fiturnya. Tiga hal harus datang dari luar sebelum dapat disambungkan; daftarnya di bagian 7.
 
@@ -34,7 +34,7 @@ Diagram menunjukkan bahwa persetujuan selalu di SSK; yang berbeda hanya tempat n
 | Kelebihan | Berjalan hari ini | Pejabat cukup membuka satu aplikasi | Paling dekat dengan bunyi aturan |
 | Kekurangan | Harus bertemu kertas | Keabsahannya perlu dipastikan (OD-17) | Operator bekerja di dua aplikasi |
 
-**Usulan:** mulai dengan kertas, lalu SRIKANDI untuk lembaga yang sudah memakainya. TTE lewat SSK disiapkan penuh, tetapi baru dinyalakan setelah OD-17 dijawab.
+**Keputusan OD-01 (pemilik, 15 Desember 2026):** pemberi nomor mengikuti jalur lembaga seperti tabel di atas. **Usulan urutan:** mulai dengan kertas, lalu SRIKANDI untuk lembaga yang sudah memakainya. TTE lewat SSK disiapkan penuh, tetapi baru dinyalakan setelah OD-17 dijawab.
 
 ### Mengapa OD-17 menentukan
 
@@ -155,6 +155,10 @@ Kredensial tidak dikirim lewat percakapan, issue, atau repo. Operator memasukkan
 3. Sebelum pilot, uji yang sama dijalankan terhadap layanan pengembangan BSrE dengan sertifikat uji. Dokumen hasilnya bukan naskah dinas.
 
 ## Changelog
+
+### 2026-12-15 - v0.1.1
+
+- OD-01 diputuskan pemilik; §1 mencatat keputusannya (#148).
 
 ### 2026-12-15 - v0.1.0
 

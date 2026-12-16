@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Spesifikasi dan prototipe buku tamu (slice T1) dicatat.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-17`
+- Changeset: `Spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -31,11 +31,15 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 - Tabel `awcms_ssk_*`, izin `ssk.*`, dan rute `/api/v1/ssk` hanya ada di dokumen.
 - Modul lain dari template (commerce, booking, news, dan seterusnya) ikut terbawa, tetapi bukan bagian SSK. Daftar dan cara menonaktifkannya per tenant ada di [modul-tenant.md](modul-tenant.md); keputusan tentang modul situs publik masih di pemilik.
-- Struktur rumah sakit, instalasi farmasi, dan laboratorium sebagian masih usulan; kolom Status di [katalog organisasi](katalog/organisasi.md) menandainya.
+- Alur dinas, puskesmas, dan rumah sakit sudah diputuskan pemilik (OD-02); struktur dan alur instalasi farmasi dan laboratorium masih usulan sampai naskah pembentukannya ada (#154). Kolom Status di [katalog organisasi](katalog/organisasi.md) membedakan terverifikasi, diputuskan, dan usulan.
 - Data RW dan RT belum ada. Data wilayah nasional berhenti di desa dan kelurahan.
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.1
+
+- Menggabungkan perubahan `main` dari #165: alur dinas, puskesmas, dan rumah sakit sudah diputuskan; hanya UPTD yang masih usulan (#152).
 
 ### 2026-12-15 - v0.2.0
 

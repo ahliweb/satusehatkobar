@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.1.2`
 - Last updated: `2026-12-15`
-- Changeset: `Definisi selesai tingkat issue disepakati pemilik; gerbang tetap belum lolos.`
+- Changeset: `Semua OD yang menahan Gerbang 9 slice S1 sudah diputuskan; gerbang tetap belum lolos.`
 
 **Hasil 15 Desember 2026: belum lolos.** Halaman ini persiapan, bukan berita acara. Berita acara dibuat orang yang berwenang setelah semua butir terbukti.
 
@@ -33,7 +33,7 @@ Rancangan sistem menemukan sebelas celah platform ([system-design.md](system-des
 | Butir | Keadaan | Yang dibutuhkan |
 | --- | --- | --- |
 | Uji usabilitas dengan pegawai | **Belum** | Pemilik menunjuk moderator dan peserta |
-| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16 | **Belum**; OD-02, OD-03, OD-04, OD-05, OD-06, OD-08, OD-10, OD-14, OD-15, dan OD-16 sudah (2026-12-15) | Keputusan pemilik dan dinas |
+| Keputusan OD-01 sampai OD-06, OD-08, OD-10, OD-14, OD-15, OD-16 | **Sudah** (2026-12-15): lihat [keputusan-terbuka.md](keputusan-terbuka.md). OD-02 untuk dua UPTD dan konfirmasi OD-04, OD-16 ke bagian keuangan tetap dicatat di sana | - |
 | Tinjauan ancaman oleh orang selain penyusun | **Belum** | Peninjau |
 | DPIA disetujui | **Belum** | Pengendali data dan bagian hukum |
 | Definisi selesai tingkat issue disepakati | **Sudah** (2026-12-15): [paket tinjauan](riset/k08-paket-tinjauan.md) §1, dipilih pemilik produk | - |
@@ -70,6 +70,10 @@ Tambahan untuk slice E2, yang juga punya gerbang sendiri:
 Perubahan spesifikasi setelah Gerbang 9 kembali melewati gerbang ini untuk bagian yang berubah. Kode tidak boleh mendahului spesifikasinya.
 
 ## Changelog
+
+### 2026-12-15 - v0.1.2
+
+- Baris keputusan: OD-01 juga diputuskan (#148), sehingga kesebelas OD butir ini sudah diputuskan.
 
 ### 2026-12-15 - v0.1.1
 
