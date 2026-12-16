@@ -2,16 +2,16 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-17`
-- Changeset: `Dokumen awal: runbook memasang SSK sebagai stack docker compose mandiri di belakang Traefik, untuk staging dan produksi.`
+- Changeset: `Pelajaran pemasangan staging pertama: host DSN, izin skrip inisialisasi PostgreSQL, stdin pada compose run, dan inisialisasi tenant sebelum rute publik. Sebelumnya: dokumen awal.`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
 - **Staging**, `https://ssk-staging.dinkes.top`, data sintetis, dinyalakan lebih dulu.
 - **Produksi**, `https://ssk.dinkes.top`, disiapkan sama tetapi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host terbukti dapat dipulihkan.
 
-**Keadaan sekarang:** hanya berkas persiapan yang ada. Belum ada staging atau produksi yang berjalan, dan fitur SSK belum ada kodenya (lihat [status.md](status.md)). Yang bisa dipasang hari ini adalah platform dasar template, bukan SSK.
+**Keadaan sekarang:** staging berjalan sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top` dengan platform dasar template dan satu tenant sintetis. Produksi belum dipasang. Fitur SSK belum ada kodenya (lihat [status.md](status.md)).
 
 ## Berkas yang dipakai
 
@@ -68,6 +68,7 @@ git checkout --detach <commit-yang-dicatat>
 git rev-parse HEAD
 ```
 
+- **Izin skrip inisialisasi PostgreSQL.** Bila clone dibuat dengan `umask 077`, wadah PostgreSQL tidak dapat membaca `docker/postgres-init` yang di-bind-mount, sehingga peran basis data tidak dibuat. Buka izin baca untuk direktori itu saja: `chmod 755 docker docker/postgres-init && chmod 644 docker/postgres-init/*`. Skrip itu milik repo publik, bukan rahasia.
 - **Cek:** `git rev-parse HEAD` sama dengan commit yang dicatat di isu penerapan.
 - **Mundur:** `git checkout --detach <commit-sebelumnya>`.
 
@@ -89,6 +90,7 @@ Hapus berkas sementara itu setelah dipakai. Untuk membandingkan nilai, bandingka
 - **Variabel tingkat compose wajib** (sumber: `${...:?}` di `compose.production.yaml` dan override): `COMPOSE_PROJECT_NAME`, `SSK_HOST`, `SSK_ROUTER`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `AWCMS_APP_PASSWORD`, `AWCMS_WORKER_PASSWORD`, `AWCMS_SETUP_PASSWORD`, `DATABASE_URL`, `WORKER_DATABASE_URL`, `SETUP_DATABASE_URL`, `SITE_URL`, `AWCMS_API_URL`, `PUBLIC_AWCMS_ORIGIN`, `OFFSITE_SSH_TARGET`. Compose memeriksa semuanya pada setiap perintah, termasuk yang tidak dipakai SSK (storefront dan salinan luar-host); isi dengan nilai yang berbentuk benar.
 - **Variabel aplikasi di berkas `.env` direktori `apps/cms`** (nama saja; sumber `apps/cms/.env.example` dan [deployment.md](../deployment.md)):
   - `APP_ENV=production` dan `APP_URL` sama dengan `https://<SSK_HOST>`. `APP_URL` membentuk alamat balik login; yang salah merusak login.
+  - **Host setiap DSN adalah wadah basis data stack itu sendiri, `<nama-project>-postgres`** (mis. `ssk-staging-postgres`), bukan nama layanan `postgres`. `cms` juga tersambung ke jaringan Traefik bersama, dan di sana `postgres` menunjuk basis data layanan lain; dengan host yang salah, `cms` gagal masuk dan setiap rute yang memakai basis data menjawab 404.
   - `DATABASE_URL` dengan peran `awcms_app`, **bukan** pemilik atau superuser. `WORKER_DATABASE_URL` dengan peran `awcms_worker`. Biarkan `SETUP_DATABASE_URL` kosong di berkas itu (celah yang dicatat di [deployment.md](../deployment.md), bagian "A known gap").
   - `AUTH_IP_HASH_SECRET` dan `IDEMPOTENCY_HMAC_SECRET` (minimal 32 karakter; tanpa yang kedua mutasi idempoten ditolak).
   - `AUTH_COOKIE_SECURE=true`.
@@ -123,6 +125,7 @@ docker compose -p "$P" $F --profile migrate run --rm migrate
 ```
 
 - **Model dua peran basis data:** skrip inisialisasi PostgreSQL mengaktifkan peran `awcms_app`, `awcms_worker`, dan `awcms_setup` hanya saat volume masih kosong. `migrate` memakai DSN pemilik (`SETUP_DATABASE_URL`); `cms` hanya memakai `awcms_app` (lihat [deployment.md](../deployment.md), "The two-role database model").
+- **Bila langkah ini dijalankan dari skrip yang dikirim lewat stdin** (mis. `ssh host 'bash -s' < skrip.sh`), `docker compose run` ikut membaca stdin dan menelan sisa skrip. Simpan skrip sebagai berkas di server, atau tambahkan `</dev/null` pada perintah `run`.
 - **Cek:** `migrate` keluar dengan status 0; `docker compose -p "$P" $F logs --no-color --tail 20 migrate` tidak memuat galat.
 - **Mundur:** migrasi SSK harus menambah saja ([system-design.md](system-design.md), bagian 8). Bila gagal di tengah, berhenti dan laporkan; pemulihan dari cadangan adalah keputusan pemilik.
 
@@ -164,7 +167,12 @@ Yang pertama `200`. Yang kedua menjawab `301` ke alamat `https://`.
 ## 8. Data awal staging
 
 - Belum ada skrip data awal SSK; fitur SSK belum ada kodenya. **Dilewati:** `bun run db:seed:cms` adalah seed toko dan profil landing dari template dan tidak dipakai untuk SSK.
-- Tenant dan pemilik awal dibuat lewat `POST /api/v1/setup/initialize`, jalur yang sama dengan skrip seed template ([deployment.md](../deployment.md), "Local database"). Data staging selalu sintetis: "Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`, tanpa data pasien.
+- Tenant dan pemilik awal dibuat lewat `POST /api/v1/setup/initialize`, jalur yang sama dengan skrip seed template ([deployment.md](../deployment.md), "Local database"). **Endpoint itu terbuka tanpa login sampai dipakai sekali**, jadi jangan biarkan ia terjangkau publik sebelum tenant ada:
+  1. Nyalakan `cms` pertama kali dengan `SSK_HOST` berisi nama yang tidak punya catatan DNS (mis. `ssk-staging-init.dinkes.top`).
+  2. Panggil endpoint dari dalam server: `docker exec -i <nama-project>-cms bun -e '<skrip fetch ke http://localhost:4321/api/v1/setup/initialize>'`, dengan kata sandi pemilik dibaca dari berkas berizin 600 lewat stdin (tidak pernah di argumen atau keluaran).
+  3. Pastikan `GET /api/v1/setup/status` menjawab `locked: true`.
+  4. Baru ganti `SSK_HOST` ke alamat sebenarnya dan jalankan `docker compose -p "$P" $F up -d cms`.
+- Kata sandi pemilik staging disimpan di `.secrets/` direktori stack, berizin 600, dan diserahkan ke pemilik lewat jalur di luar repo. Data staging selalu sintetis: "Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`, tanpa data pasien.
 - Modul template yang tidak dipakai SSK dinonaktifkan per tenant mengikuti [modul-tenant.md](modul-tenant.md).
 - **Mundur:** tenant staging dapat dibuang bersama volume stack staging (lihat langkah 10).
 
@@ -214,14 +222,17 @@ Pola dasarnya ada di `ops/awcms-one-backup.crontab`. Untuk pekerjaan terjadwal m
 
 ## Yang belum pasti, harus dicek di server sebelum dijalankan
 
-- Versi Docker Compose di server mendukung `name:` tingkat atas, `external: true`, dan penggabungan dua berkas seperti yang diuji di sini (uji hanya mengurai YAML; compose tidak dijalankan di mesin pengembang).
-- Alamat entrypoint (`http`, `https`) dan resolver (`letsencrypt`) Traefik di server sama dengan yang diukur; label salah berarti rute tidak muncul, bukan galat.
+- Terbukti pada staging 17 Desember 2026: Docker Compose v5.8.1 menerima override ini (`config -q` lolos), entrypoint `http`/`https` dan resolver `letsencrypt` sesuai, `https://ssk-staging.dinkes.top/api/v1/health` menjawab 200, dan HTTP dialihkan ke HTTPS.
 - Jumlah lompatan proxy (Cloudflare lalu Traefik) untuk `TRUSTED_PROXY_HOP_COUNT`; nilai yang salah merusak pembatasan laju dan log IP. `config:validate` menolak variabel itu bila `TRUSTED_PROXY_ENABLED` tidak `true`.
 - Kapasitas (memori, disk) untuk PostgreSQL 18 tambahan.
 - `docker compose ... run --rm jobs bun run config:validate` (skrip ada di `apps/cms/package.json`) belum dicoba; gunakan sebagai pemeriksaan tambahan, bukan syarat.
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Pelajaran pemasangan staging pertama: host DSN `<nama-project>-postgres`, izin `docker/postgres-init`, stdin pada `compose run`, dan urutan inisialisasi tenant sebelum rute publik. Keadaan sekarang: staging berjalan.
 
 ### 2026-12-17 - v0.1.0
 

@@ -146,6 +146,22 @@ describe("ops/ssk/*.env.example", () => {
     }
   });
 
+  test("every DSN names the stack's own database container, never the bare service name", () => {
+    // cms also joins the shared Traefik network, where the bare name `postgres`
+    // resolves to another service's database (found on the first staging install).
+    for (const env of [staging, production]) {
+      for (const key of [
+        "DATABASE_URL",
+        "WORKER_DATABASE_URL",
+        "SETUP_DATABASE_URL",
+      ]) {
+        expect(new URL(env[key]).hostname).toBe(
+          `${env.COMPOSE_PROJECT_NAME}-postgres`,
+        );
+      }
+    }
+  });
+
   test("every secret-looking value is a placeholder", () => {
     for (const env of [staging, production]) {
       for (const [name, value] of Object.entries(env)) {
