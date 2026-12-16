@@ -47,10 +47,10 @@ Diagram menunjukkan jenis unit yang sah di bawah setiap induk; satu kabupaten me
 | Subbagian | Sekretariat | Kepala Subbagian | - | Perbup 79/2022 Pasal 11 sampai 13: Tata Usaha; Verifikasi dan Akuntansi | terverifikasi |
 | Bidang | Dinas Kesehatan | Kepala Bidang | - | Perbup 79/2022 Pasal 14 sampai 21: empat bidang | terverifikasi |
 | UPTD Puskesmas | Dinas Kesehatan | Kepala Puskesmas | Desa atau kelurahan | Perbup 79/2022 Pasal 22; Permenkes 19/2024 Pasal 49 ayat (2), 51, dan 52 | terverifikasi |
-| Tata usaha puskesmas | UPTD Puskesmas | Kepala Tata Usaha | - | Permintaan pemilik; tidak ada dalam susunan Permenkes 19/2024 Pasal 52 (OD-15) | usulan |
+| Tata usaha puskesmas | UPTD Puskesmas | Kepala Tata Usaha | - | Permintaan pemilik; tidak ada dalam susunan Permenkes 19/2024 Pasal 52; jenis unit opsional menurut keputusan OD-15 | diputuskan |
 | Klaster puskesmas | UPTD Puskesmas | Penanggung jawab klaster | - | Permenkes 19/2024 Pasal 54: lima klaster | terverifikasi |
 | Puskesmas Pembantu | UPTD Puskesmas | Penanggung jawab pustu | Desa atau kelurahan | Permenkes 19/2024 Pasal 61 | terverifikasi |
-| Pos Kesehatan Desa | UPTD Puskesmas | Penanggung jawab poskesdes | Desa atau kelurahan | Permintaan pemilik; Permenkes 19/2024 Pasal 61 menyebut pustu atau bentuk lainnya (OD-15) | usulan |
+| Pos Kesehatan Desa | UPTD Puskesmas | Penanggung jawab poskesdes | Desa atau kelurahan | Permintaan pemilik; Permenkes 19/2024 Pasal 61 menyebut pustu atau bentuk lainnya; jenis unit opsional menurut keputusan OD-15 | diputuskan |
 | UPTD Rumah Sakit | Dinas Kesehatan | Direktur | - | Perbup 41/2025 Pasal 4 untuk RSUD Kutaringin; kelasnya tidak disebut di sana | terverifikasi |
 | Subbagian Tata Usaha rumah sakit | UPTD Rumah Sakit | Kepala Subbagian Tata Usaha | - | Perbup 41/2025 Pasal 9 ayat (3): sekaligus pejabat keuangan BLUD | terverifikasi |
 | Seksi rumah sakit | UPTD Rumah Sakit | Kepala Seksi | - | Perbup 41/2025 Pasal 9 ayat (2); nama seksinya belum ditemukan | terverifikasi |
@@ -58,24 +58,25 @@ Diagram menunjukkan jenis unit yang sah di bawah setiap induk; satu kabupaten me
 | UPTD Laboratorium Kesehatan | Dinas Kesehatan | Kepala UPTD | - | Perbup 79/2022 Pasal 22; Perbup 47/2025 mengakuinya sebagai BLUD; perbup pembentukannya belum ditemukan (OD-02) | usulan |
 | Subbagian Tata Usaha UPTD | UPTD Instalasi Farmasi Kabupaten, UPTD Laboratorium Kesehatan | Kepala Subbagian Tata Usaha | - | Pola UPTD lain di kabupaten ini, misalnya Perbup 5/2021 | usulan |
 
-## Alur persetujuan usulan
+## Alur persetujuan
 
-| Tingkat | Langkah |
-| --- | --- |
-| Dinas | 1. Kepala bidang atau kepala subbagian<br>2. Sekretaris dinas<br>3. Kepala Subbagian Verifikasi dan Akuntansi (bila berbiaya)<br>4. Kepala Dinas |
-| Puskesmas | 1. Penanggung jawab klaster, pustu, atau poskesdes (bila ST dari subunit)<br>2. Kepala tata usaha atau penanggung jawab klaster manajemen<br>3. Pejabat keuangan puskesmas (bila berbiaya)<br>4. Kepala Puskesmas |
-| Rumah sakit | 1. Kepala seksi (bila ST dari subunit)<br>2. Kepala Subbagian Tata Usaha selaku pejabat keuangan<br>3. Direktur |
-| UPTD lain | 1. Kepala Subbagian Tata Usaha<br>2. Kepala UPTD |
+| Tingkat | Langkah | Status |
+| --- | --- | --- |
+| Dinas | 1. Kepala bidang atau kepala subbagian<br>2. Sekretaris dinas<br>3. Kepala Subbagian Verifikasi dan Akuntansi (bila berbiaya)<br>4. Kepala Dinas | diputuskan |
+| Puskesmas | 1. Penanggung jawab klaster, pustu, atau poskesdes (bila ST dari subunit)<br>2. Kepala tata usaha atau penanggung jawab klaster manajemen<br>3. Pejabat keuangan puskesmas (bila berbiaya)<br>4. Kepala Puskesmas | diputuskan |
+| Rumah sakit | 1. Kepala seksi (bila ST dari subunit)<br>2. Kepala Subbagian Tata Usaha selaku pejabat keuangan<br>3. Direktur | diputuskan |
+| UPTD lain | 1. Kepala Subbagian Tata Usaha<br>2. Kepala UPTD | usulan |
 
 ## Penanda tangan naskah
 
 | Naskah | Penanda tangan | Berlaku untuk | Dasar | Status |
 | --- | --- | --- | --- | --- |
 | ST | Kepala Dinas | ST dinas | Perbup 7/2025 Lampiran II; Perbup 2/2024 Pasal 6 ayat (2) huruf c | terverifikasi |
-| ST | Kepala UPTD atau Direktur | ST puskesmas, rumah sakit, dan UPTD lain | Perbup 7/2025 Lampiran II memberi wewenang; Perbup 2/2024 Pasal 6 menyebut kepala perangkat daerah untuk perjalanan dinas (OD-16) | usulan |
+| ST | Kepala UPTD atau Direktur | ST puskesmas, rumah sakit, dan UPTD lain | Perbup 7/2025 Lampiran II memberi wewenang; keputusan OD-16 | diputuskan |
+| ST | Kepala Dinas | ST pegawai UPTD, templat cadangan bila kepala dinas harus menandatangani | Perbup 2/2024 Pasal 6; keputusan OD-16 | diputuskan |
 | ST | Bupati | Perjalanan dinas kepala dinas sendiri; di luar SSK | Perbup 2/2024 Pasal 6 ayat (2) huruf a | terverifikasi |
-| SPD | Pejabat Pembuat Komitmen | SPD, bentuk yang berlaku sekarang | Perbup 7/2025 Pasal 7 ayat (4) (OD-04) | usulan |
-| SPD | Pengguna Anggaran atau Kuasa Pengguna Anggaran | SPD, bentuk pengganti bila diputuskan | Perbup 2/2024 Pasal 1 angka 29 dan Lampiran I (OD-04) | usulan |
+| SPD | Pejabat Pembuat Komitmen | SPD, bentuk yang berlaku sekarang | Perbup 7/2025 Pasal 7 ayat (4); keputusan OD-04 | diputuskan |
+| SPD | Pengguna Anggaran atau Kuasa Pengguna Anggaran | SPD, templat cadangan (bentuk Perbup 2/2024) | Perbup 2/2024 Pasal 1 angka 29 dan Lampiran I; keputusan OD-04 | diputuskan |
 
 ## Jenjang pemangku kepentingan
 

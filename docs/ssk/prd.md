@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Langkah 2: ruang lingkup S1, E1, dan E2, persona, dan ukuran keberhasilan.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-16`
+- Changeset: `Tabel tarif bertanggal dicatat sebagai pekerjaan setelah S1 (OD-05, #152).`
 
 Kebutuhan lengkap, kalimat normatif, dan skenario ujinya ada di [katalog kebutuhan](katalog/kebutuhan.md). Halaman ini menjelaskan mengapa lingkupnya demikian.
 
@@ -45,7 +45,7 @@ E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia
 - Pertanggungjawaban biaya (SPJ) dan pembayaran. Perbup 2/2024 Pasal 38 memberi batas lima hari kerja setelah pulang; laporannya masuk slice S2.
 - Impor data pegawai massal dari sistem lain.
 - Keluhan, usulan, atau pesan dari mitra wilayah. Itu kanal lain dengan kewajiban lain.
-- Perbandingan biaya dengan standar harga satuan. Aturan dan tabelnya menunggu OD-05.
+- Perbandingan biaya dengan standar harga satuan. Pada S1 sumber dana dan kode rekening berupa daftar pilihan yang diisi admin (OD-05). Tabel tarif bertanggal dengan batas Lampiran I dan pembanding Lampiran II Perbup 12/2025 menjadi pekerjaan setelah S1.
 
 ## 4. Ukuran keberhasilan
 
@@ -61,6 +61,10 @@ E1 dapat dibangun segera setelah S1, karena hanya memerlukan agenda dan unit. Ia
 Nilai awal perlu diambil dari proses manual **sebelum** pilot. Tanpa itu, dampak SSK tidak dapat dibuktikan.
 
 ## Changelog
+
+### 2026-12-16 - v0.1.1
+
+- Perbandingan biaya dengan standar harga satuan dicatat sebagai pekerjaan setelah S1 menurut OD-05 (#152).
 
 ### 2026-12-15 - v0.1.0
 

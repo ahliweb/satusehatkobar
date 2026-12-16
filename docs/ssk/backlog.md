@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-15`
-- Changeset: `Issue fase K dibuat di GitHub (#146 sampai #157); K/06 selesai lewat PR #158.`
+- Version: `v0.1.2`
+- Last updated: `2026-12-16`
+- Changeset: `Tabel tarif bertanggal dicatat sebagai pekerjaan setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -62,11 +62,23 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 
 Irisan N tidak bergantung pada BSrE, sehingga dapat dirilis lebih dulu.
 
+## Pekerjaan setelah S1
+
+Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas memberi daftarnya.
+
+| Pekerjaan | Sumber keputusan | Catatan |
+| --- | --- | --- |
+| Tabel tarif bertanggal: batas Lampiran I dan pembanding Lampiran II Perbup 12/2025, beserta pemeriksaan biaya terhadapnya | OD-05 | Pada S1 sumber dana dan kode rekening hanya daftar pilihan yang diisi admin, tanpa pemeriksaan tarif otomatis |
+
 ## Setiap issue memuat
 
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-16 - v0.1.2
+
+- Bagian "Pekerjaan setelah S1" mencatat tabel tarif bertanggal menurut OD-05 (#152).
 
 ### 2026-12-15 - v0.1.1
 
