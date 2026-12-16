@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.1`
+- Version: `v0.2.2`
 - Last updated: `2026-12-17`
-- Changeset: `Spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
+- Changeset: `Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -26,6 +26,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Modul template yang tidak dipakai SSK, per tenant | Prosedur dan daftar 41 modul ada; 23 modul nonaktif terbukti di tenant lokal sintetis. Modul nonaktif dijawab 403, bukan 404. **Belum diterapkan** di staging atau produksi, karena belum ada | [modul-tenant.md](modul-tenant.md) |
 | Modul `ssk` (tabel, API, layar) | **Belum ada** | menunggu Gerbang 9 |
 | Staging dan produksi | **Belum ada** | menunggu slice S1 |
+| Domain produk | Ditetapkan pemilik 17 Desember 2026: `ssk.dinkes.top` (produksi), `ssk-staging.dinkes.top` (staging). Catatan DNS, sertifikat, dan deploy **belum ada** | [system-design.md](system-design.md) §8 |
 
 ## Yang tidak boleh diasumsikan
 
@@ -36,6 +37,10 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.2
+
+- Domain produk ditetapkan pemilik (`ssk.dinkes.top`, `ssk-staging.dinkes.top`); DNS dan deploy belum ada.
 
 ### 2026-12-17 - v0.2.1
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-17`
+- Changeset: `Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -271,11 +271,13 @@ Prinsipnya: yang belum pasti aman dianggap belum aman. Berkas yang belum dipinda
 
 ## 8. Penerapan
 
-| Lingkungan | Guna | Data |
-| --- | --- | --- |
-| Lokal | Pengembangan | Sintetis |
-| Staging | UAT, uji beban, latihan pemulihan | Sintetis |
-| Produksi | Pilot lalu pemakaian penuh | Nyata |
+| Lingkungan | Alamat | Guna | Data |
+| --- | --- | --- | --- |
+| Lokal | `http://localhost:4321` | Pengembangan | Sintetis |
+| Staging | `https://ssk-staging.dinkes.top` | UAT, uji beban, latihan pemulihan | Sintetis |
+| Produksi | `https://ssk.dinkes.top` | Pilot lalu pemakaian penuh | Nyata |
+
+Alamat produksi dan staging ditetapkan pemilik pada 17 Desember 2026. **Per tanggal itu belum ada catatan DNS untuk keduanya dan belum ada yang dipasang**; DNS, sertifikat, dan pemasangan dikerjakan pemilik. Saat memasang, isi `APP_URL` di konfigurasi `apps/cms` (wajib dan tidak kosmetik: ia membentuk alamat panggil balik SSO, sehingga alamat yang salah merusak login) dengan alamat lingkungan itu, dan `AWCMS_BASE_URL` di konfigurasi root bila skrip bootstrap dijalankan terhadapnya. Bila Turnstile dinyalakan, `TURNSTILE_EXPECTED_HOSTNAME` diisi nama host yang sama tanpa skema. Setiap alamat butuh sertifikat TLS sendiri. Staging tidak boleh berisi data nyata.
 
 Urutan rilis memakai skrip platform: cadangkan, migrasi dengan peran pemilik, ganti `cms` dan `jobs` ke versi yang sama, periksa kesehatan, catat. Bila gagal **tanpa** migrasi, skrip kembali ke versi sebelumnya. Bila migrasi sudah berjalan, skrip berhenti dan manusia memutuskan. Karena itu migrasi SSK harus menambah saja: kolom dihapus satu rilis setelah tidak dipakai.
 
@@ -336,6 +338,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Bagian 8: kolom alamat per lingkungan (instruksi pemilik, 17 Desember 2026) dan paragraf pemasangan. DNS dan deploy belum ada.
 
 ### 2026-12-15 - v0.1.0
 

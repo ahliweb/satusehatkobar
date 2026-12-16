@@ -31,7 +31,7 @@ Satu Sehat Kobar (SSK) is an internal application for planning activities and is
 ## Data and confidentiality
 
 - This repository is public. Commit no secret, credential, real name, employee number, phone number, letter or scan. Do not name private repositories or servers.
-- Test and example data is synthetic and looks it: "Pegawai Contoh 01", numbers beginning with `99`, document numbers beginning with `CONTOH/`, domains under `.test`.
+- Test and example data is synthetic and looks it: "Pegawai Contoh 01", numbers beginning with `99`, document numbers beginning with `CONTOH/`, domains under `.test`. The product's own addresses, `ssk.dinkes.top` and `ssk-staging.dinkes.top`, may appear with example tokens or paths.
 - Patient data never enters SSK, not even as an example.
 
 ## What an agent must not do
