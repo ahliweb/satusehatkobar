@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.2`
-- Last updated: `2026-12-15`
-- Changeset: `OD-01 diputuskan; usulan OD-05 menautkan ringkasan Perbup 12/2025.`
+- Version: `v0.1.3`
+- Last updated: `2026-12-17`
+- Changeset: `OD-21 sampai OD-24 untuk buku tamu (slice T1) dipindahkan dari buku-tamu.md tanpa perubahan isi.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -30,6 +30,10 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-18 | Bagaimana pejabat di tempat tujuan mengesahkan SPD bila suratnya elektronik? | SPD tetap kertas; TTE hanya untuk ST | Gerbang 9 slice E2 |
 | OD-19 | Pejabat membuktikan kehendaknya dengan OTP lewat e-mail atau dengan passphrase? | OTP, dengan e-mail dinas | Gerbang 9 slice E2 |
 | OD-20 | Siapa memasang dan mengelola Esign Client Service, dan siapa mengurus izin BSrE serta ANRI? | Diskominfo; dinas kesehatan sebagai pemakai | Gerbang 9 slice E2 |
+| OD-21 | Apa dasar pemrosesan data tamu, siapa pengendalinya, dan apa isi pemberitahuan privasinya? Apakah nomor HP wajib? | Dinas sebagai pengendali, sama dengan OD-10; dasar pelaksanaan tugas dan kewenangan; nomor HP wajib karena kolom buku tamu yang berlaku memuatnya. Diperiksa bagian hukum | Gerbang 9 slice T1 |
+| OD-22 | Berapa lama baris kunjungan, nomor HP, dan tanda tangan disimpan? | Nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Angkanya mengikuti jadwal retensi daerah (OD-09) | Gerbang 15 slice T1 |
+| OD-23 | Berapa batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi? Apakah foto tamu dipakai? | Nilai ditetapkan pemilik setelah pilot; foto tidak dipakai | Gerbang 9 slice T1 |
+| OD-24 | Siapa memegang peran petugas buku tamu di setiap titik, termasuk satpam yang bukan ASN? | Ditunjuk admin lembaga per titik, bertanggal akhir seperti akun lain | Gerbang 9 slice T1 |
 
 ## Cara mencatat keputusan
 
@@ -50,6 +54,10 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-16 | ST perjalanan dinas pegawai UPTD ditandatangani kepala UPTD menurut Perbup 7/2025 Lampiran II. Templat dengan kepala dinas sebagai penanda tangan (Perbup 2/2024 Pasal 6) disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 
 ## Changelog
+
+### 2026-12-17 - v0.1.3
+
+- OD-21, OD-22, OD-23, dan OD-24 untuk buku tamu (slice T1) dipindahkan dari [buku-tamu.md](buku-tamu.md) §6; isinya tidak berubah.
 
 ### 2026-12-15 - v0.1.2
 

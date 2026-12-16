@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.1.2`
 - Last updated: `2026-12-17`
-- Changeset: `Kode QR titik buku tamu berisi alamat isian titik (/tamu/<token>) dan di prototipe dapat dipindai. Sebelumnya: rancangan modul buku tamu (slice T1) untuk semua tingkat organisasi, dengan pengisian mandiri lewat kode QR dan kata sandi titik yang dapat diaktifkan atau dimatikan.`
+- Changeset: `OD-21 sampai OD-24 dipindahkan ke keputusan-terbuka.md. Sebelumnya: kode QR titik berisi alamat isian titik dan dapat dipindai di prototipe.`
 
 Buku tamu menggantikan buku tamu kertas di setiap meja penerimaan dinas kesehatan, dari lobi dinas sampai pustu. Petugas mencatat tamu, atau tamu mengisi sendiri dari ponselnya dengan memindai kode QR di meja. Kata sandi titik dapat diaktifkan atau dimatikan oleh admin per titik.
 
@@ -109,14 +109,12 @@ Buku tamu memproses data pribadi orang di luar dinas: nama, jabatan, nomor HP, d
 
 ## 6. Keputusan terbuka untuk slice ini
 
-Nomor berikut dipesan untuk buku tamu dan akan dipindahkan ke [keputusan-terbuka.md](keputusan-terbuka.md) setelah perubahan yang sedang berjalan pada berkas itu selesai, agar tidak bertabrakan.
+OD-21 sampai OD-24 untuk slice ini dicatat di [keputusan-terbuka.md](keputusan-terbuka.md) bersama keputusan terbuka lain. Selama belum diputuskan, dokumen ini memakai usulannya:
 
-| ID | Pertanyaan | Usulan | Menahan |
-| --- | --- | --- | --- |
-| OD-21 | Apa dasar pemrosesan data tamu, siapa pengendalinya, dan apa isi pemberitahuan privasinya? Apakah nomor HP wajib? | Dinas sebagai pengendali, sama dengan OD-10; dasar pelaksanaan tugas dan kewenangan; nomor HP wajib karena kolom buku tamu yang berlaku memuatnya. Diperiksa bagian hukum | Gerbang 9 slice T1 |
-| OD-22 | Berapa lama baris kunjungan, nomor HP, dan tanda tangan disimpan? | Nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Angkanya mengikuti jadwal retensi daerah (OD-09) | Gerbang 15 slice T1 |
-| OD-23 | Berapa batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi? Apakah foto tamu dipakai? | Nilai ditetapkan pemilik setelah pilot; foto tidak dipakai | Gerbang 9 slice T1 |
-| OD-24 | Siapa memegang peran petugas buku tamu di setiap titik, termasuk satpam yang bukan ASN? | Ditunjuk admin lembaga per titik, bertanggal akhir seperti akun lain | Gerbang 9 slice T1 |
+- OD-21: dasar pemrosesan data tamu, pengendali, pemberitahuan privasi, dan wajib tidaknya nomor HP.
+- OD-22: masa simpan baris kunjungan, nomor HP, dan tanda tangan.
+- OD-23: batas percobaan kata sandi, masa sesi tamu, jadwal ganti kata sandi, dan foto tamu.
+- OD-24: siapa memegang peran petugas buku tamu di setiap titik.
 
 ## 7. Kebutuhan dan layar
 
@@ -136,6 +134,10 @@ Nomor berikut dipesan untuk buku tamu dan akan dipindahkan ke [keputusan-terbuka
 Skenario uji ada di [katalog kebutuhan](katalog/kebutuhan.md) bagian CAP-15; operasi API di [katalog API](katalog/api.md), tag Buku tamu. Di prototipe, jalurnya `#/buku-tamu`, `#/titik-tamu`, `#/rekap-tamu`, dan `#/tamu/<token>` ([README prototipe](../../design/prototype/README.md)).
 
 ## Changelog
+
+### 2026-12-17 - v0.1.2
+
+- Bagian 6: OD-21 sampai OD-24 dipindahkan ke [keputusan-terbuka.md](keputusan-terbuka.md); di sini tinggal ringkasannya.
 
 ### 2026-12-17 - v0.1.1
 
