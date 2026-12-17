@@ -35,7 +35,7 @@ const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 const formatDate = (iso, year = true) => { if (!iso) return "-"; const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]}${year ? ` ${y}` : ""}`; };
 const formatRange = (a, b) => a === b ? formatDate(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} sampai ${formatDate(b)}` : `${formatDate(a)} sampai ${formatDate(b)}`;
 const dayCount = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
-const formatClock = (minutes) => { const t = 8 * 60 + minutes; return `${formatDate(R.TODAY, false)} ${String(Math.floor(t / 60) % 24).padStart(2, "0")}.${String(t % 60).padStart(2, "0")} WIB`; };
+const formatClock = (minutes) => { const t = 8 * 60 + minutes, shift = Math.floor(t / 1440), m = t - shift * 1440, day = new Date(Date.parse(R.TODAY) + shift * 864e5).toISOString().slice(0, 10); return `${formatDate(day, false)} ${String(Math.floor(m / 60)).padStart(2, "0")}.${String(m % 60).padStart(2, "0")} WIB`; };
 const formatMoney = (cents) => `Rp ${String(cents / 100n).replace(/\B(?=(\d{3})+$)/g, ".")},${String(cents % 100n).padStart(2, "0")}`;
 const maskNip = (nip) => `•••• ${nip.slice(-4)}`;
 
@@ -48,6 +48,8 @@ const STEP_STATE = { approved: ["Disetujui", "check", "success"], open: ["Menung
 const COMPONENTS = { daily_allowance: "Uang harian", transport: "Transportasi", lodging: "Penginapan", representation: "Representasi", other: "Lainnya" };
 const SKIP_REASON = { no_cost: "tidak berbiaya", not_subunit: "dibuat atas nama lembaga", same_officer: "pejabatnya sama dengan langkah berikutnya" };
 const badge = ([label, name, tone]) => h`<span class="badge ${tone}">${icon(name)}${label}</span>`;
+const LATE = ["Terlambat", "alert", "warning"];
+const lateBadge = (order) => (R.stepIsLate(state, R.openStep(order)) ? h` ${badge(LATE)}` : "");
 
 // -------------------------------------------------------------------- state
 let state = createState();
@@ -124,7 +126,7 @@ function homeScreen() {
   const waiting = queue(), issue = has("operator") ? toIssue() : [], agendas = state.agendas.filter((a) => !R.agendaDecisionBlock(state, a, ui.me));
   const todo = [
     ...fix.map((o) => [o.title, `${o.code} dikembalikan: ${o.events.at(-1).reason}`, `st/${o.id}`, "Perbaiki", "warning", "back"]),
-    ...waiting.map((o) => [o.title, `${o.code}, menunggu Anda sejak ${formatClock(R.openStep(o).openedAt)}`, `persetujuan/${o.id}`, "Tinjau", "info", "clock"]),
+    ...waiting.map((o) => [o.title, h`${o.code}, menunggu Anda sejak ${formatClock(R.openStep(o).openedAt)}${lateBadge(o)}`, `persetujuan/${o.id}`, "Tinjau", R.stepIsLate(state, R.openStep(o)) ? "warning" : "info", "clock"]),
     ...agendas.map((a) => [a.title, `Agenda dari ${nameOf(a.createdBy)} menunggu konfirmasi`, `agenda/${a.id}`, "Periksa", "info", "calendar"]),
     ...issue.map((o) => [o.title, `${o.code} sudah disetujui dan siap diterbitkan`, `dokumen/${o.id}`, "Terbitkan", "success", "doc"])
   ];
@@ -338,7 +340,7 @@ function orderDetail(id) {
 function queueScreen(id) {
   const rows = queue(), o = id && R.byId(state.orders, id);
   if (!has("pejabat")) return h`${header("Persetujuan")}${notice("info", "Khusus pejabat", "Peran Anda tidak membuka antrean persetujuan.")}`;
-  const list = listState(rows, { empty: "Tidak ada Surat Tugas yang menunggu Anda", render: (items) => h`<ol class="queue">${items.map((x) => h`<li><a class="card" href="#/persetujuan/${x.id}" ${x === o ? new Html('aria-current="true"') : ""}><strong>${x.title}</strong><span>${x.code}, ${formatRange(x.startsOn, x.endsOn)}</span><span class="muted">Menunggu sejak ${formatClock(R.openStep(x).openedAt)}</span></a></li>`)}</ol>` });
+  const list = listState(rows, { empty: "Tidak ada Surat Tugas yang menunggu Anda", render: (items) => h`<ol class="queue">${items.map((x) => h`<li><a class="card" href="#/persetujuan/${x.id}" ${x === o ? new Html('aria-current="true"') : ""}><strong>${x.title}</strong><span>${x.code}, ${formatRange(x.startsOn, x.endsOn)}</span><span class="muted">Menunggu sejak ${formatClock(R.openStep(x).openedAt)}${lateBadge(x)}</span></a></li>`)}</ol>` });
   return h`${header("Persetujuan", "Yang paling lama menunggu berada di atas.")}<div class="review ${o ? "has-detail" : ""}"><div class="review-list">${list}</div>${o ? reviewPane(o) : rows.length ? h`<div class="card blank wide-only">${icon("inbox")}<h2>Pilih Surat Tugas untuk ditinjau</h2></div>` : ""}</div>`;
 }
 function reviewPane(o) {
@@ -499,7 +501,7 @@ function holderForm() {
 const POLICY_OFFICE = { dinas: { final_approver: "Kepala dinas" }, puskesmas: { unit_head: "Penanggung jawab klaster, pustu, atau poskesdes", final_approver: "Kepala puskesmas" }, rumah_sakit: { unit_head: "Kepala seksi", finance_verifier: "Kepala subbagian tata usaha, pejabat keuangan", final_approver: "Direktur" }, uptd: { admin_head: "Kepala subbagian tata usaha", final_approver: "Kepala UPTD" } };
 function policyScreen() {
   return h`${header("Alur persetujuan", "Surat Tugas yang sedang berjalan tetap memakai versi saat diajukan.")}<div class="cards">${state.policies.map((p) => h`<section class="card"><h2>${R.LEVELS[p.orgLevel]}, versi ${p.version}</h2><p>${badge(p.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"])} <span class="muted">mulai ${formatDate(p.effectiveFrom)}</span></p>
-    <ol class="numbered">${p.steps.map((s) => h`<li>${POLICY_OFFICE[p.orgLevel]?.[s.roleKey] ?? R.STEP_ROLES[s.roleKey]}${s.condition === "has_cost" ? h` <span class="muted">hanya bila berbiaya</span>` : s.condition === "from_subunit" ? h` <span class="muted">hanya bila dari subunit</span>` : ""}${s.isFinal ? h` <span class="tag">Wajib, langkah akhir</span>` : ""}</li>`)}</ol>${p.status === "draft" && has("admin") ? h`<p class="muted">Disusun ${nameOf(p.createdBy)}. Penyusun tidak dapat menerbitkannya sendiri.</p><div class="actions left">${button("Terbitkan versi ini", "publish-policy", { id: p.id, tone: "primary" })}</div>` : ""}</section>`)}</div>`;
+    <ol class="numbered">${p.steps.map((s) => h`<li>${POLICY_OFFICE[p.orgLevel]?.[s.roleKey] ?? R.STEP_ROLES[s.roleKey]}${s.condition === "has_cost" ? h` <span class="muted">hanya bila berbiaya</span>` : s.condition === "from_subunit" ? h` <span class="muted">hanya bila dari subunit</span>` : ""}${s.isFinal ? h` <span class="tag">Wajib, langkah akhir</span>` : ""} <span class="muted">Batas tunggu: ${s.maxWaitWorkDays ?? R.DEFAULT_WAIT_WORK_DAYS} hari kerja</span></li>`)}</ol>${p.status === "draft" && has("admin") ? h`<p class="muted">Disusun ${nameOf(p.createdBy)}. Penyusun tidak dapat menerbitkannya sendiri.</p><div class="actions left">${button("Terbitkan versi ini", "publish-policy", { id: p.id, tone: "primary" })}</div>` : ""}</section>`)}</div>`;
 }
 const templateScreen = () => h`${header("Templat naskah", "Dokumen yang sudah terbit tetap memakai versinya.")}${notice("info", "Dua bentuk SPD", "Perbup 7/2025 menyebut Pejabat Pembuat Komitmen sebagai penerbit SPD, sedangkan Perbup 2/2024 menyebut Pengguna Anggaran atau kuasanya. Yang berlaku sekarang mengikuti Perbup 7/2025 sampai dinas memutuskan.")}
   ${table(["Templat", "Versi", "Status", "Dasar", "Penanda tangan"], state.templates.map((t) => [LONG[t.type], String(t.version), badge(t.status === "published" ? ["Berlaku", "check", "success"] : ["Draf", "edit", "neutral"]), t.basis, t.signerTitle ?? "Kepala lembaga"]), "Templat naskah")}`;

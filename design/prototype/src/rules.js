@@ -96,7 +96,7 @@ export function previewSteps(state, order) {
     const unitId = step.unitSource === "own_unit" ? order.unitId : institutionOf(state, order.unitId);
     const skipped = step.condition === "has_cost" && !hasCost(order) ? "no_cost" : step.condition === "from_subunit" && order.unitId === institutionOf(state, order.unitId) ? "not_subunit" : null;
     const holder = skipped ? undefined : holdersOn(state, unitId, step.roleKey, TODAY).find((h) => !isParty(order, h.personId));
-    return { stepNo: index + 1, roleKey: step.roleKey, isFinal: step.isFinal, unitId, state: skipped ? "skipped" : "waiting", skipReason: skipped, holderId: holder?.personId ?? null, capacity: holder?.capacity ?? null };
+    return { stepNo: index + 1, roleKey: step.roleKey, isFinal: step.isFinal, unitId, state: skipped ? "skipped" : "waiting", skipReason: skipped, holderId: holder?.personId ?? null, capacity: holder?.capacity ?? null, maxWaitWorkDays: step.maxWaitWorkDays ?? null };
   });
   // One officer never decides twice: the unit head's step yields to a later step of the same person.
   for (const step of steps) if (step.roleKey === "unit_head" && step.holderId && steps.some((later) => later.stepNo > step.stepNo && later.holderId === step.holderId))
@@ -164,6 +164,29 @@ function openNext(state, round) {
   if (next) { next.state = "open"; next.openedAt = state.minutes; }
   return next;
 }
+
+/**
+ * OD-07: no urgent path; an approval step open longer than its wait limit is marked late.
+ * The limit is the step's maxWaitWorkDays, or 2 working days when empty. Working time is
+ * the time that falls on Monday to Friday; Saturday and Sunday do not count and national
+ * holidays are not known. A step is late when its elapsed working time is strictly greater
+ * than limit x 24 hours. Both times are epoch milliseconds read as local wall-clock time.
+ */
+export const DEFAULT_WAIT_WORK_DAYS = 2;
+const DAY_MS = 864e5;
+export function workingMs(fromMs, toMs) {
+  let total = 0;
+  for (let day = Math.floor(fromMs / DAY_MS) * DAY_MS; day < toMs; day += DAY_MS) {
+    const weekday = new Date(day).getUTCDay(); // 0 = Sunday, 6 = Saturday
+    if (weekday === 0 || weekday === 6) continue;
+    total += Math.min(toMs, day + DAY_MS) - Math.max(fromMs, day);
+  }
+  return total;
+}
+export const isLate = (openedAt, now, limitWorkDays = DEFAULT_WAIT_WORK_DAYS) => workingMs(openedAt, now) > (limitWorkDays ?? DEFAULT_WAIT_WORK_DAYS) * DAY_MS;
+/** Prototype minutes count from 08.00 on TODAY (a Monday); a negative value is earlier. */
+const clockMs = (minutes) => Date.parse(`${TODAY}T08:00:00Z`) + minutes * 6e4;
+export const stepIsLate = (state, step) => Boolean(step) && step.state === "open" && isLate(clockMs(step.openedAt), clockMs(state.minutes), step.maxWaitWorkDays);
 
 export const currentRound = (order) => order.rounds.at(-1);
 export const openStep = (order) => (order.status === "in_review" ? currentRound(order).steps.find((s) => s.state === "open") : undefined);

@@ -160,7 +160,16 @@ export function createState() {
 
   run(add("ST-2HNVE", "P12", null, { unitId: "IF", title: "Penghitungan stok obat di puskesmas", basisText: "Jadwal pemeriksaan stok, contoh 07", taskText: "Mencocokkan stok fisik dan catatan.", startsOn: "2027-02-09", endsOn: "2027-02-09", members: members("P12"), destinations: [{ place: "Puskesmas Contoh 1", arriveOn: "2027-02-09", leaveOn: "2027-02-09" }] }), ["J14", "J15"]);
 
+  // OD-07: this order has waited for its final approver since Wednesday 27 January, past the 2-working-day limit.
+  backdate(state.orders.find((o) => o.code === "ST-8HDPL"), 7157);
+
   return state;
+}
+
+/** Moves every recorded time of an order earlier by the given minutes, so a seeded wait can be old. */
+function backdate(order, minutes) {
+  for (const e of order.events) e.at -= minutes;
+  for (const r of order.rounds) for (const s of r.steps) if (s.openedAt !== undefined) s.openedAt -= minutes;
 }
 
 /** Three points on three levels. The tokens are invented. Only a digest of a point's password is kept, as in the product. */
