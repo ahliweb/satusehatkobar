@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 440   |
-| `awcms_*` tables                    | 395   |
-| Tables with `FORCE` RLS             | 374   |
+| Migrations                          | 443   |
+| `awcms_*` tables                    | 396   |
+| Tables with `FORCE` RLS             | 375   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1151  |
-| Route files                         | 983   |
+| Test files                          | 1160  |
+| Route files                         | 991   |
 | ADR                                 | 348   |
 
 ### Modules
@@ -507,6 +507,9 @@
 | 438 | `sql/9000_awcms_ssk_permissions.sql`                                        |
 | 439 | `sql/9001_awcms_ssk_schema.sql`                                             |
 | 440 | `sql/9002_awcms_ssk_policies_and_guards.sql`                                |
+| 441 | `sql/9003_awcms_ssk_master_data_permissions.sql`                            |
+| 442 | `sql/9004_awcms_ssk_master_data_schema.sql`                                 |
+| 443 | `sql/9005_awcms_ssk_master_data_policies_and_guards.sql`                    |
 
 ### Tables & Row-Level Security
 
@@ -854,6 +857,7 @@
 | `awcms_ssk_duty_order_rounds`                    | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_orders`                          | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_office_holders`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_unit_service_areas`                   | `sql/9004_awcms_ssk_master_data_schema.sql`                   | yes | yes   |
 | `awcms_ssk_units`                                | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_subject_requests`                         | `sql/125_awcms_subject_requests.sql`                          | yes | yes   |
 | `awcms_sync_aggregate_versions`                  | `sql/011_awcms_sync_storage_conflict_schema.sql`              | yes | yes   |
@@ -912,17 +916,18 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 811        |
-| `e2e`         | 35         |
-| `integration` | 303        |
+| `(root)`      | 816        |
+| `e2e`         | 36         |
+| `integration` | 305        |
+| `ssk-mock`    | 1          |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 824   |
-| `/admin/**`     | 128   |
+| `/api/v1/**`    | 831   |
+| `/admin/**`     | 129   |
 | publik / anonim | 31    |
 
 <!-- END GENERATED: repo-inventory -->

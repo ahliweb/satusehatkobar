@@ -17073,3 +17073,348 @@ msgstr "Tenant ini belum punya domain. Sumber tanpa host menolak setiap perminta
 
 msgid "Turn the anti-abuse challenge off for this source? Submissions will then rely on the access token, the host check, the honeypot, the fill time and the rate limits alone."
 msgstr "Matikan tantangan anti-penyalahgunaan untuk sumber ini? Kiriman akan hanya mengandalkan token akses, pemeriksaan host, honeypot, waktu pengisian dan batas laju."
+
+msgid "Office holders"
+msgstr "Pejabat"
+
+msgid "Work area"
+msgstr "Wilayah kerja"
+
+msgid "Unit kind"
+msgstr "Jenis unit"
+
+msgid "Organization level"
+msgstr "Tingkat organisasi"
+
+msgid "Letter code"
+msgstr "Kode surat"
+
+msgid "Parent unit"
+msgstr "Unit induk"
+
+msgid "Holder"
+msgstr "Pemegang"
+
+msgid "Capacity"
+msgstr "Kapasitas"
+
+msgid "Decree reference"
+msgstr "Nomor keputusan"
+
+msgid "Village code"
+msgstr "Kode desa"
+
+msgid "None (top unit)"
+msgstr "Tidak ada (unit teratas)"
+
+msgid "The data could not be loaded."
+msgstr "Data tidak dapat dimuat."
+
+msgid "Try again"
+msgstr "Coba lagi"
+
+msgid "You are not allowed to view this data."
+msgstr "Anda tidak berwenang melihat data ini."
+
+msgid "No units yet. Register the first unit below."
+msgstr "Belum ada unit. Daftarkan unit pertama di bawah."
+
+msgid "No office holders for this selection."
+msgstr "Belum ada pejabat untuk pilihan ini."
+
+msgid "Units and their hierarchy"
+msgstr "Unit dan hierarkinya"
+
+msgid "Office holders with effective dates"
+msgstr "Pejabat beserta masa berlakunya"
+
+msgid "Villages in the work area"
+msgstr "Desa dalam wilayah kerja"
+
+msgid "Register a unit"
+msgstr "Daftarkan unit"
+
+msgid "Change a unit"
+msgstr "Ubah unit"
+
+msgid "Capital letters, digits and hyphens, 2 to 20 characters."
+msgstr "Huruf besar, angka, dan tanda hubung, 2 sampai 20 karakter."
+
+msgid "Letterhead address (optional)"
+msgstr "Alamat kop surat (opsional)"
+
+msgid "Letterhead contact (optional)"
+msgstr "Kontak kop surat (opsional)"
+
+msgid "Save unit"
+msgstr "Simpan unit"
+
+msgid "Check the marked fields."
+msgstr "Periksa isian yang ditandai."
+
+msgid "Fill in this field."
+msgstr "Isi kolom ini."
+
+msgid "This value is not in the expected format."
+msgstr "Isian ini tidak sesuai format."
+
+msgid "This letter code is already used by another unit."
+msgstr "Kode surat ini sudah dipakai unit lain."
+
+msgid "This kind of unit cannot sit under that parent. Allowed parent kinds: {kinds}."
+msgstr "Jenis unit ini tidak dapat berada di bawah induk tersebut. Jenis induk yang sah: {kinds}."
+
+msgid "The data has changed. Reload and try again."
+msgstr "Data sudah berubah. Muat ulang lalu coba lagi."
+
+msgid "You are not allowed to do this."
+msgstr "Anda tidak berwenang melakukan tindakan ini."
+
+msgid "Too many requests. Try again shortly."
+msgstr "Terlalu banyak permintaan. Coba lagi sebentar."
+
+msgid "The change could not be saved. Try again."
+msgstr "Perubahan tidak dapat disimpan. Coba lagi."
+
+msgid "This record was not found."
+msgstr "Data tidak ditemukan."
+
+msgid "A definitive holder already serves in that period."
+msgstr "Sudah ada pejabat definitif pada masa itu."
+
+msgid "Village {village} is already the work area of {unit}."
+msgstr "Desa {village} sudah menjadi wilayah kerja {unit}."
+
+msgid "The unit was saved."
+msgstr "Unit tersimpan."
+
+msgid "The office holder was set."
+msgstr "Pejabat ditetapkan."
+
+msgid "The term was ended."
+msgstr "Masa jabatan diakhiri."
+
+msgid "The work area was saved."
+msgstr "Wilayah kerja tersimpan."
+
+msgid "Show office holders of"
+msgstr "Tampilkan pejabat unit"
+
+msgid "All units"
+msgstr "Semua unit"
+
+msgid "Set an office holder"
+msgstr "Tetapkan pejabat"
+
+msgid "From (date)"
+msgstr "Mulai (tanggal)"
+
+msgid "Until (date, last day)"
+msgstr "Sampai (tanggal, hari terakhir)"
+
+msgid "Required for Plt and Plh."
+msgstr "Wajib untuk Plt dan Plh."
+
+msgid "Set holder"
+msgstr "Tetapkan"
+
+msgid "End term"
+msgstr "Akhiri masa jabatan"
+
+msgid "End the term of {holder}?"
+msgstr "Akhiri masa jabatan {holder}?"
+
+msgid "Reason (at least 10 characters)"
+msgstr "Alasan (sedikitnya 10 karakter)"
+
+msgid "Definitive"
+msgstr "Definitif"
+
+msgid "Plt, post vacant"
+msgstr "Plt, jabatan kosong"
+
+msgid "Plh, holder absent"
+msgstr "Plh, pejabat berhalangan"
+
+msgid "Not started"
+msgstr "Belum mulai"
+
+msgid "Ended early"
+msgstr "Diakhiri lebih awal"
+
+msgid "until further notice"
+msgstr "seterusnya"
+
+msgid "{from} to {to}"
+msgstr "{from} sampai {to}"
+
+msgid "Unit head"
+msgstr "Atasan unit"
+
+msgid "Secretary"
+msgstr "Sekretaris"
+
+msgid "Head of administration"
+msgstr "Kepala tata usaha"
+
+msgid "Finance verifier"
+msgstr "Verifikator keuangan"
+
+msgid "Final approver"
+msgstr "Penyetuju akhir"
+
+msgid "Commitment officer"
+msgstr "Pejabat komitmen"
+
+msgid "Choose a unit to see or set its villages."
+msgstr "Pilih unit untuk melihat atau menetapkan desanya."
+
+msgid "This unit has no villages yet."
+msgstr "Unit ini belum punya desa."
+
+msgid "Village codes (one per line)"
+msgstr "Kode desa (satu per baris)"
+
+msgid "Format 00.00.00.0000, at most 100. Saving replaces the whole list."
+msgstr "Format 00.00.00.0000, paling banyak 100. Menyimpan mengganti seluruh daftar."
+
+msgid "Save work area"
+msgstr "Simpan wilayah kerja"
+
+msgid "Health office"
+msgstr "Dinas kesehatan"
+
+msgid "Secretariat"
+msgstr "Sekretariat"
+
+msgid "Sub-division"
+msgstr "Subbagian"
+
+msgid "Division"
+msgstr "Bidang"
+
+msgid "Health center"
+msgstr "Puskesmas"
+
+msgid "Health center administration"
+msgstr "Tata usaha puskesmas"
+
+msgid "Cluster"
+msgstr "Klaster"
+
+msgid "Auxiliary health center"
+msgstr "Puskesmas pembantu"
+
+msgid "Village health post"
+msgstr "Pos kesehatan desa"
+
+msgid "Hospital"
+msgstr "Rumah sakit"
+
+msgid "Hospital administration sub-division"
+msgstr "Subbagian tata usaha rumah sakit"
+
+msgid "Hospital section"
+msgstr "Seksi rumah sakit"
+
+msgid "Pharmacy installation"
+msgstr "Instalasi farmasi"
+
+msgid "Health laboratory"
+msgstr "Laboratorium kesehatan"
+
+msgid "Technical unit administration sub-division"
+msgstr "Subbagian tata usaha UPTD"
+
+msgid "Technical implementation unit"
+msgstr "UPTD"
+
+msgid "Units and office holders"
+msgstr "Unit dan pejabat"
+
+msgid "Choose a unit"
+msgstr "Pilih unit"
+
+msgid "Only offices that are not units yet are listed. The unit's name and its parent follow the office you choose."
+msgstr "Hanya kantor yang belum menjadi unit yang ditampilkan. Nama dan induk unit mengikuti kantor yang Anda pilih."
+
+msgid "This action needs a recent check with your authenticator and it could not be completed. Nothing was changed."
+msgstr "Tindakan ini memerlukan pemeriksaan terbaru dengan aplikasi autentikator dan belum dapat diselesaikan. Tidak ada yang diubah."
+
+msgid "Village {village} is outside the work area of the parent health center."
+msgstr "Desa {village} di luar wilayah kerja puskesmas induk."
+
+msgid "Account of the holder"
+msgstr "Akun pemegang jabatan"
+
+msgid "Type at least 2 letters of the name, then choose the login account that will receive the approval queue."
+msgstr "Ketik paling sedikit 2 huruf nama, lalu pilih akun masuk yang akan menerima antrean persetujuan."
+
+msgid "Find an office"
+msgstr "Cari kantor"
+
+msgid "Choose an office"
+msgstr "Pilih kantor"
+
+msgid "No office matches. Offices that are already units are not listed."
+msgstr "Tidak ada kantor yang cocok. Kantor yang sudah menjadi unit tidak ditampilkan."
+
+msgid "{name} ({code})"
+msgstr "{name} ({code})"
+
+msgid "{name} ({code}), under {parent}"
+msgstr "{name} ({code}), di bawah {parent}"
+
+msgid "Find an account"
+msgstr "Cari akun"
+
+msgid "Choose an account"
+msgstr "Pilih akun"
+
+msgid "No account matches."
+msgstr "Tidak ada akun yang cocok."
+
+msgid "Type at least 2 letters to search."
+msgstr "Ketik paling sedikit 2 huruf untuk mencari."
+
+msgid "Searching…"
+msgstr "Mencari…"
+
+msgid "The search could not be done. Try again."
+msgstr "Pencarian gagal. Coba lagi."
+
+msgid "The code was not accepted. Nothing was changed."
+msgstr "Kode tidak diterima. Tidak ada yang diubah."
+
+msgid "This account has no authenticator set up, so the action cannot be confirmed yet."
+msgstr "Akun ini belum memiliki autentikator, sehingga tindakan belum dapat dikonfirmasi."
+
+msgid "Too many wrong codes. Try again later."
+msgstr "Terlalu banyak kode salah. Coba lagi nanti."
+
+msgid "The confirmation was cancelled. Nothing was changed."
+msgstr "Konfirmasi dibatalkan. Tidak ada yang diubah."
+
+msgid "This office is already registered as a unit, or the offices above it loop back on themselves."
+msgstr "Kantor ini sudah terdaftar sebagai unit, atau kantor di atasnya saling berputar."
+
+msgid "This term has already ended."
+msgstr "Masa jabatan ini sudah berakhir."
+
+msgid "The request conflicts with the current state. Reload and check."
+msgstr "Permintaan bertentangan dengan keadaan saat ini. Muat ulang lalu periksa."
+
+msgid "A unit below this health center still serves village {village}. Remove it there first."
+msgstr "Unit di bawah puskesmas ini masih melayani desa {village}. Lepaskan dulu di sana."
+
+msgid "This request key was already used for a different request. Reload and try again."
+msgstr "Kunci permintaan ini sudah dipakai untuk permintaan lain. Muat ulang lalu coba lagi."
+
+msgid "Units, their hierarchy, the people who hold each office, and the villages each unit serves."
+msgstr "Unit, hierarkinya, orang yang memegang tiap jabatan, dan desa yang dilayani tiap unit."
+
+msgid "You do not have permission to view units and office holders."
+msgstr "Anda tidak berwenang melihat unit dan pejabat."
+
+msgid "Units and office holders could not be loaded right now. Please try again later."
+msgstr "Unit dan pejabat tidak dapat dimuat saat ini. Coba lagi nanti."

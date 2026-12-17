@@ -402,9 +402,9 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and removes it from this ledger in that change.
   "omnichannel_inbox.status.read",
 
-  // ssk (1) — Satu Sehat Kobar, issue S1/01 (ADR-SSK-0002). API-first: the three
-  // duty order reads exist and are tested; the screens (docs/ssk/spec UI-04 and
-  // the rest of the prototype) are the later slices of docs/ssk/rencana, and the
-  // first of them claims this key and removes it from this ledger in that change.
+  // ssk (1) - Satu Sehat Kobar, issue S1/04. `/admin/ssk-units` now claims the
+  // five `ssk.units.*` and `ssk.office_holders.*` keys through its own permission
+  // reads, and no longer stands in with `ssk.duty_orders.read`. The duty order
+  // screens (slice S1/10 onward) claim this one and remove the line then.
   "ssk.duty_orders.read"
 ];

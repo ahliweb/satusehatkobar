@@ -17157,3 +17157,348 @@ msgstr ""
 
 msgid "Turn the anti-abuse challenge off for this source? Submissions will then rely on the access token, the host check, the honeypot, the fill time and the rate limits alone."
 msgstr ""
+
+msgid "Office holders"
+msgstr ""
+
+msgid "Work area"
+msgstr ""
+
+msgid "Unit kind"
+msgstr ""
+
+msgid "Organization level"
+msgstr ""
+
+msgid "Letter code"
+msgstr ""
+
+msgid "Parent unit"
+msgstr ""
+
+msgid "Holder"
+msgstr ""
+
+msgid "Capacity"
+msgstr ""
+
+msgid "Decree reference"
+msgstr ""
+
+msgid "Village code"
+msgstr ""
+
+msgid "None (top unit)"
+msgstr ""
+
+msgid "The data could not be loaded."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "You are not allowed to view this data."
+msgstr ""
+
+msgid "No units yet. Register the first unit below."
+msgstr ""
+
+msgid "No office holders for this selection."
+msgstr ""
+
+msgid "Units and their hierarchy"
+msgstr ""
+
+msgid "Office holders with effective dates"
+msgstr ""
+
+msgid "Villages in the work area"
+msgstr ""
+
+msgid "Register a unit"
+msgstr ""
+
+msgid "Change a unit"
+msgstr ""
+
+msgid "Capital letters, digits and hyphens, 2 to 20 characters."
+msgstr ""
+
+msgid "Letterhead address (optional)"
+msgstr ""
+
+msgid "Letterhead contact (optional)"
+msgstr ""
+
+msgid "Save unit"
+msgstr ""
+
+msgid "Check the marked fields."
+msgstr ""
+
+msgid "Fill in this field."
+msgstr ""
+
+msgid "This value is not in the expected format."
+msgstr ""
+
+msgid "This letter code is already used by another unit."
+msgstr ""
+
+msgid "This kind of unit cannot sit under that parent. Allowed parent kinds: {kinds}."
+msgstr ""
+
+msgid "The data has changed. Reload and try again."
+msgstr ""
+
+msgid "You are not allowed to do this."
+msgstr ""
+
+msgid "Too many requests. Try again shortly."
+msgstr ""
+
+msgid "The change could not be saved. Try again."
+msgstr ""
+
+msgid "This record was not found."
+msgstr ""
+
+msgid "A definitive holder already serves in that period."
+msgstr ""
+
+msgid "Village {village} is already the work area of {unit}."
+msgstr ""
+
+msgid "The unit was saved."
+msgstr ""
+
+msgid "The office holder was set."
+msgstr ""
+
+msgid "The term was ended."
+msgstr ""
+
+msgid "The work area was saved."
+msgstr ""
+
+msgid "Show office holders of"
+msgstr ""
+
+msgid "All units"
+msgstr ""
+
+msgid "Set an office holder"
+msgstr ""
+
+msgid "From (date)"
+msgstr ""
+
+msgid "Until (date, last day)"
+msgstr ""
+
+msgid "Required for Plt and Plh."
+msgstr ""
+
+msgid "Set holder"
+msgstr ""
+
+msgid "End term"
+msgstr ""
+
+msgid "End the term of {holder}?"
+msgstr ""
+
+msgid "Reason (at least 10 characters)"
+msgstr ""
+
+msgid "Definitive"
+msgstr ""
+
+msgid "Plt, post vacant"
+msgstr ""
+
+msgid "Plh, holder absent"
+msgstr ""
+
+msgid "Not started"
+msgstr ""
+
+msgid "Ended early"
+msgstr ""
+
+msgid "until further notice"
+msgstr ""
+
+msgid "{from} to {to}"
+msgstr ""
+
+msgid "Unit head"
+msgstr ""
+
+msgid "Secretary"
+msgstr ""
+
+msgid "Head of administration"
+msgstr ""
+
+msgid "Finance verifier"
+msgstr ""
+
+msgid "Final approver"
+msgstr ""
+
+msgid "Commitment officer"
+msgstr ""
+
+msgid "Choose a unit to see or set its villages."
+msgstr ""
+
+msgid "This unit has no villages yet."
+msgstr ""
+
+msgid "Village codes (one per line)"
+msgstr ""
+
+msgid "Format 00.00.00.0000, at most 100. Saving replaces the whole list."
+msgstr ""
+
+msgid "Save work area"
+msgstr ""
+
+msgid "Health office"
+msgstr ""
+
+msgid "Secretariat"
+msgstr ""
+
+msgid "Sub-division"
+msgstr ""
+
+msgid "Division"
+msgstr ""
+
+msgid "Health center"
+msgstr ""
+
+msgid "Health center administration"
+msgstr ""
+
+msgid "Cluster"
+msgstr ""
+
+msgid "Auxiliary health center"
+msgstr ""
+
+msgid "Village health post"
+msgstr ""
+
+msgid "Hospital"
+msgstr ""
+
+msgid "Hospital administration sub-division"
+msgstr ""
+
+msgid "Hospital section"
+msgstr ""
+
+msgid "Pharmacy installation"
+msgstr ""
+
+msgid "Health laboratory"
+msgstr ""
+
+msgid "Technical unit administration sub-division"
+msgstr ""
+
+msgid "Technical implementation unit"
+msgstr ""
+
+msgid "Units and office holders"
+msgstr ""
+
+msgid "Choose a unit"
+msgstr ""
+
+msgid "Only offices that are not units yet are listed. The unit's name and its parent follow the office you choose."
+msgstr ""
+
+msgid "This action needs a recent check with your authenticator and it could not be completed. Nothing was changed."
+msgstr ""
+
+msgid "Village {village} is outside the work area of the parent health center."
+msgstr ""
+
+msgid "Account of the holder"
+msgstr ""
+
+msgid "Type at least 2 letters of the name, then choose the login account that will receive the approval queue."
+msgstr ""
+
+msgid "Find an office"
+msgstr ""
+
+msgid "Choose an office"
+msgstr ""
+
+msgid "No office matches. Offices that are already units are not listed."
+msgstr ""
+
+msgid "{name} ({code})"
+msgstr ""
+
+msgid "{name} ({code}), under {parent}"
+msgstr ""
+
+msgid "Find an account"
+msgstr ""
+
+msgid "Choose an account"
+msgstr ""
+
+msgid "No account matches."
+msgstr ""
+
+msgid "Type at least 2 letters to search."
+msgstr ""
+
+msgid "Searching…"
+msgstr ""
+
+msgid "The search could not be done. Try again."
+msgstr ""
+
+msgid "The code was not accepted. Nothing was changed."
+msgstr ""
+
+msgid "This account has no authenticator set up, so the action cannot be confirmed yet."
+msgstr ""
+
+msgid "Too many wrong codes. Try again later."
+msgstr ""
+
+msgid "The confirmation was cancelled. Nothing was changed."
+msgstr ""
+
+msgid "This office is already registered as a unit, or the offices above it loop back on themselves."
+msgstr ""
+
+msgid "This term has already ended."
+msgstr ""
+
+msgid "The request conflicts with the current state. Reload and check."
+msgstr ""
+
+msgid "A unit below this health center still serves village {village}. Remove it there first."
+msgstr ""
+
+msgid "This request key was already used for a different request. Reload and try again."
+msgstr ""
+
+msgid "Units, their hierarchy, the people who hold each office, and the villages each unit serves."
+msgstr ""
+
+msgid "You do not have permission to view units and office holders."
+msgstr ""
+
+msgid "Units and office holders could not be loaded right now. Please try again later."
+msgstr ""

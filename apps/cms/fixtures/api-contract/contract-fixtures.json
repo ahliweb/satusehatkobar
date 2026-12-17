@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "97a0cfb23d8b48349bce07a51c37f1d3e96c14d591fa9671a927f4a26421e316",
+  "contractSha256": "c0fb36bb94f8f296e299e60a2bc0c281d9baf24ef27c889f2153eb66b926eb95",
   "summary": {
-    "operations": 1077,
-    "fixtures": 2622,
+    "operations": 1087,
+    "fixtures": 2642,
     "declared": 13,
-    "generated": 2609,
+    "generated": 2629,
     "skipped": 19
   },
   "sharedResponses": {
@@ -57850,6 +57850,36 @@
         }
       }
     },
+    "GET /api/v1/ssk/accounts": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "tenantUserId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskAccountSearch"
+    },
     "GET /api/v1/ssk/duty-orders": {
       "responses": {
         "200": {
@@ -57994,6 +58024,484 @@
         }
       },
       "operationId": "sskDutyOrderTimeline"
+    },
+    "GET /api/v1/ssk/office-holders": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "unitId": "00000000-0000-4000-8000-000000000000",
+                  "unitName": "example",
+                  "roleKey": "unit_head",
+                  "roleLabel": "example",
+                  "tenantUserId": "00000000-0000-4000-8000-000000000000",
+                  "holderName": "example",
+                  "capacity": "definitive",
+                  "decreeRef": "example",
+                  "effectiveFrom": "2026-01-01T00:00:00Z",
+                  "effectiveTo": "2026-01-01T00:00:00Z",
+                  "revokedAt": "2026-01-01T00:00:00Z"
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskOfficeHolderList"
+    },
+    "POST /api/v1/ssk/office-holders": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unitId": "00000000-0000-4000-8000-000000000000",
+              "unitName": "example",
+              "roleKey": "unit_head",
+              "roleLabel": "example",
+              "tenantUserId": "00000000-0000-4000-8000-000000000000",
+              "holderName": "example",
+              "capacity": "definitive",
+              "decreeRef": "example",
+              "effectiveFrom": "2026-01-01T00:00:00Z",
+              "effectiveTo": "2026-01-01T00:00:00Z",
+              "revokedAt": "2026-01-01T00:00:00Z"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskOfficeHolderAssign",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "unitId": "00000000-0000-4000-8000-000000000000",
+          "roleKey": "unit_head",
+          "tenantUserId": "00000000-0000-4000-8000-000000000000",
+          "capacity": "definitive",
+          "decreeRef": "example",
+          "effectiveFrom": "2026-01-01T00:00:00Z",
+          "effectiveTo": "2026-01-01T00:00:00Z"
+        }
+      }
+    },
+    "POST /api/v1/ssk/office-holders/{officeHolderId}/revoke": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unitId": "00000000-0000-4000-8000-000000000000",
+              "unitName": "example",
+              "roleKey": "unit_head",
+              "roleLabel": "example",
+              "tenantUserId": "00000000-0000-4000-8000-000000000000",
+              "holderName": "example",
+              "capacity": "definitive",
+              "decreeRef": "example",
+              "effectiveFrom": "2026-01-01T00:00:00Z",
+              "effectiveTo": "2026-01-01T00:00:00Z",
+              "revokedAt": "2026-01-01T00:00:00Z"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskOfficeHolderRevoke",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "reason": "examplexxx"
+        }
+      }
+    },
+    "GET /api/v1/ssk/offices": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "officeId": "00000000-0000-4000-8000-000000000000",
+                  "code": "example",
+                  "name": "example",
+                  "parentUnitId": "00000000-0000-4000-8000-000000000000",
+                  "parentUnitName": "example"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskOfficeSearch"
+    },
+    "GET /api/v1/ssk/units": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "officeId": "00000000-0000-4000-8000-000000000000",
+                  "parentUnitId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "unitKind": "dinas",
+                  "orgLevel": "dinas",
+                  "letterCode": "example",
+                  "letterheadAddress": "example",
+                  "letterheadContact": "example",
+                  "status": "active",
+                  "rowVersion": 1
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskUnitList"
+    },
+    "POST /api/v1/ssk/units": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "officeId": "00000000-0000-4000-8000-000000000000",
+              "parentUnitId": "00000000-0000-4000-8000-000000000000",
+              "name": "example",
+              "unitKind": "dinas",
+              "orgLevel": "dinas",
+              "letterCode": "example",
+              "letterheadAddress": "example",
+              "letterheadContact": "example",
+              "status": "active",
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskUnitCreate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "officeId": "00000000-0000-4000-8000-000000000000",
+          "unitKind": "dinas",
+          "orgLevel": "dinas",
+          "letterCode": "USD",
+          "letterheadAddress": "example",
+          "letterheadContact": "example",
+          "status": "active",
+          "rowVersion": 1
+        }
+      }
+    },
+    "PATCH /api/v1/ssk/units/{unitId}": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "officeId": "00000000-0000-4000-8000-000000000000",
+              "parentUnitId": "00000000-0000-4000-8000-000000000000",
+              "name": "example",
+              "unitKind": "dinas",
+              "orgLevel": "dinas",
+              "letterCode": "example",
+              "letterheadAddress": "example",
+              "letterheadContact": "example",
+              "status": "active",
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskUnitUpdate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "officeId": "00000000-0000-4000-8000-000000000000",
+          "unitKind": "dinas",
+          "orgLevel": "dinas",
+          "letterCode": "USD",
+          "letterheadAddress": "example",
+          "letterheadContact": "example",
+          "status": "active",
+          "rowVersion": 1
+        }
+      }
+    },
+    "GET /api/v1/ssk/units/{unitId}/service-areas": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "unitId": "00000000-0000-4000-8000-000000000000",
+              "villages": [
+                {
+                  "code": "example",
+                  "name": "example"
+                }
+              ],
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskServiceAreasGet"
+    },
+    "PUT /api/v1/ssk/units/{unitId}/service-areas": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "unitId": "00000000-0000-4000-8000-000000000000",
+              "villages": [
+                {
+                  "code": "example",
+                  "name": "example"
+                }
+              ],
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskServiceAreasReplace",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "villageCodes": [],
+          "rowVersion": 1
+        }
+      }
     },
     "GET /api/v1/sync/conflicts": {
       "responses": {

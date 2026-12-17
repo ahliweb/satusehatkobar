@@ -150,12 +150,15 @@ async function seedUnit(
   officeId: string,
   institutionOfficeId: string,
   code: string,
-  createdBy: string
+  createdBy: string,
+  kind = "bidang"
 ): Promise<string> {
+  // The guard trigger of S1/03 checks the kind against the parent office's unit
+  // and derives the level and the institution; the values passed here are overwritten.
   return one(admin()`
     INSERT INTO awcms_ssk_units
       (tenant_id, office_id, institution_office_id, unit_kind, org_level, letter_code, created_by)
-    VALUES (${tenantId}, ${officeId}, ${institutionOfficeId}, 'bidang', 'dinas', ${code}, ${createdBy})
+    VALUES (${tenantId}, ${officeId}, ${institutionOfficeId}, ${kind}, 'dinas', ${code}, ${createdBy})
     RETURNING id
   `);
 }
@@ -267,6 +270,8 @@ async function seedFixture(): Promise<Fixture> {
   const office0 = await seedOffice("s0", null);
   const office1 = await seedOffice("s1", office0);
   const office3 = await seedOffice("s3", office0);
+  // The root unit first: a bidang needs a dinas above it (ALG-007).
+  await seedUnit(office0, office0, "S0", creator.userId, "dinas");
   const unit1 = await seedUnit(office1, office0, "S1", creator.userId);
   const unit3 = await seedUnit(office3, office0, "S3", creator.userId);
 

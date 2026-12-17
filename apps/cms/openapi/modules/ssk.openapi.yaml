@@ -1,10 +1,11 @@
 # Source fragment for the "ssk" module (Satu Sehat Kobar, ADR-SSK-0002, issue S1/01).
 #
-# Owns the three read operations on duty orders built in this slice. The product
-# contract with every planned operation is docs/ssk/kontrak/openapi.yaml; this
-# file carries only what the code implements, with the platform's shared
-# parameters and responses. Every operation is gated by `ssk.duty_orders.read`
-# and applies the caller's scope twice (query and row level security).
+# Owns the operations built so far: the three reads on duty orders (S1/01) and the
+# master data operations of S1/03 (units, office holders, work areas, two pickers).
+# The product contract with every planned operation is docs/ssk/kontrak/openapi.yaml;
+# this file carries only what the code implements, with the platform's shared
+# parameters and responses. Every operation is gated by an `ssk.*` permission and
+# applies the caller's scope twice (query and row level security).
 #
 # NOT independently valid OpenAPI: $ref targets pointing at shared components
 # only resolve after `bun run openapi:bundle` merges this file with the root
@@ -155,6 +156,555 @@ paths:
                       - true
                   data:
                     $ref: "#/components/schemas/SskTimeline"
+                  meta:
+                    type: object
+  /api/v1/ssk/units:
+    get:
+      operationId: sskUnitList
+      tags:
+        - Satu Sehat Kobar
+      summary: List units in the caller's scope
+      description: "Gated by `ssk.units.read`. The units inside the caller's scope (own institution; a puskesmas is an institution of its own), newest first, keyset paginated, applied by the query and by the row level security policy of sql/9005. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
+      x-permission: ssk.units.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of units.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskUnit"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+    post:
+      operationId: sskUnitCreate
+      tags:
+        - Satu Sehat Kobar
+      summary: Register an office as a unit
+      description: "Gated by `ssk.units.manage`. The organisation level and the institution are derived from the kind and the parent (ALG-007). The parent kind is checked against spec/organization.yaml by the API and again by the guard trigger of sql/9005 (`409 PARENT_NOT_ALLOWED` with `details.allowedParents`); an office that is already a unit, or an office tree with a cycle, is `409 STATE_CONFLICT`; a letter code in use is `409 DUPLICATE_CODE`. A top unit needs the all-units scope; any other unit goes under an office whose unit the caller manages. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.units.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskUnitWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "DUPLICATE_CODE, PARENT_NOT_ALLOWED, STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The unit.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskUnit"
+                  meta:
+                    type: object
+  /api/v1/ssk/units/{unitId}:
+    patch:
+      operationId: sskUnitUpdate
+      tags:
+        - Satu Sehat Kobar
+      summary: Change the letter code, letterhead or status of a unit
+      description: "Gated by `ssk.units.manage`. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). The office, the kind and the level never change (`400 VALIDATION_ERROR` on the field); a letterhead field that is not sent keeps its value and `null` or an empty string clears it. A unit outside the caller's write scope answers `404 NOT_FOUND`, identical to one that does not exist. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.units.manage
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskUnitWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "DUPLICATE_CODE, STALE_VERSION or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The unit.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskUnit"
+                  meta:
+                    type: object
+  /api/v1/ssk/units/{unitId}/service-areas:
+    get:
+      operationId: sskServiceAreasGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Read the work area (villages) of a unit
+      description: "Gated by `ssk.units.read`. Villages are named from the region dataset recorded when each was chosen. `rowVersion` is the version of the village set, separate from the unit's. A unit outside the caller's read scope answers `404 NOT_FOUND`."
+      x-permission: ssk.units.read
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The work area.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskServiceAreas"
+                  meta:
+                    type: object
+    put:
+      operationId: sskServiceAreasReplace
+      tags:
+        - Satu Sehat Kobar
+      summary: Replace the work area (villages) of a unit
+      description: "Gated by `ssk.units.manage`. Replaces the whole set; only kinds with a village work area (puskesmas, pustu, poskesdes) take one. One village belongs to one puskesmas (`409 AREA_TAKEN`, `details.villageCode` and the owner's `details.unitName`); a pustu or poskesdes village must lie within its parent puskesmas, and a puskesmas village still served by a unit below cannot be dropped (`409 OUTSIDE_PARENT_AREA`, `details.reason` is `not_in_parent` or `used_by_child`). A code that is not in the active region dataset is `400 VALIDATION_ERROR`. `409 STALE_VERSION` on a stale `rowVersion`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.units.manage
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskServiceAreasWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "AREA_TAKEN, OUTSIDE_PARENT_AREA, STALE_VERSION or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The work area.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskServiceAreas"
+                  meta:
+                    type: object
+  /api/v1/ssk/offices:
+    get:
+      operationId: sskOfficeSearch
+      tags:
+        - Satu Sehat Kobar
+      summary: Offices a unit can still be registered on
+      description: "Gated by `ssk.units.manage`. The picker of the add-unit form: active offices that are not units yet and whose parent office has a unit in the caller's write scope, so the offer is exactly what `sskUnitCreate` accepts (a root office needs the all-units scope). A typeahead page ordered by name; it takes no cursor. The platform's `GET /api/v1/offices` is not used because it needs a tenant administration permission that no SSK role holds."
+      x-permission: ssk.units.manage
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: Candidate offices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskOfficeCandidate"
+                  meta:
+                    type: object
+  /api/v1/ssk/accounts:
+    get:
+      operationId: sskAccountSearch
+      tags:
+        - Satu Sehat Kobar
+      summary: Search accounts to appoint as an office holder
+      description: "Gated by `ssk.units.manage` (`ssk.office_holders.assign` demands a step-up that a typeahead cannot carry). Active accounts by name; `search` is required and has two characters at least, LIKE wildcards are read literally, and only the account id and the name are returned (no e-mail, no employee number). The name scope is the whole tenant until the person directory lands (a later slice). It is not the duty order staff search (`sskStaffSearch`). A typeahead page ordered by name; it takes no cursor."
+      x-permission: ssk.units.manage
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: Candidate accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskAccountCandidate"
+                  meta:
+                    type: object
+  /api/v1/ssk/office-holders:
+    get:
+      operationId: sskOfficeHolderList
+      tags:
+        - Satu Sehat Kobar
+      summary: List office holders
+      description: "Gated by `ssk.office_holders.read`. The register inside the caller's scope. `activeOn` is a calendar day in the tenant time zone (default Asia/Jakarta); a term holds from `effectiveFrom` up to, not including, `effectiveTo`, and ends early at `revokedAt`. The holder's name is read from the account directory, never copied into the register. Keyset paginated."
+      x-permission: ssk.office_holders.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: activeOn
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of office holders.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskOfficeHolder"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+    post:
+      operationId: sskOfficeHolderAssign
+      tags:
+        - Satu Sehat Kobar
+      summary: Appoint an office holder (definitive, Plt or Plh)
+      description: "Gated by `ssk.office_holders.assign`. `effectiveTo` is EXCLUSIVE: a term is [effectiveFrom, effectiveTo), so a term that starts exactly when another ends does not overlap it. Plt and Plh need an end. Two definitive terms of one role in one unit cannot overlap (`409 HOLDER_OVERLAP`, also held by an exclusion constraint); Plt and Plh are not constrained against each other or against a definitive term. An unknown or inactive unit or account, and an inactive unit, are `400 VALIDATION_ERROR` on the field; a unit outside the caller's scope is `403 ACCESS_DENIED`. The decree number is kept in the register only, never in the audit log. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.office_holders.assign
+      x-step-up: true
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskOfficeHolderWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "HOLDER_OVERLAP or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The office holder.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskOfficeHolder"
+                  meta:
+                    type: object
+  /api/v1/ssk/office-holders/{officeHolderId}/revoke:
+    post:
+      operationId: sskOfficeHolderRevoke
+      tags:
+        - Satu Sehat Kobar
+      summary: End an office holder's term early
+      description: "Gated by `ssk.office_holders.revoke`. Sets `revokedAt` to now and keeps the reason in the register only. A term that has already ended is `409 STATE_CONFLICT`; an office holder outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.office_holders.revoke
+      x-step-up: true
+      parameters:
+        - name: officeHolderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskOfficeHolderRevoke"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The ended office holder.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskOfficeHolder"
                   meta:
                     type: object
 components:
@@ -393,3 +943,291 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SskTimelineEvent"
+    SskUnitKind:
+      type: string
+      enum:
+        - dinas
+        - sekretariat
+        - subbagian
+        - bidang
+        - puskesmas
+        - tata_usaha_puskesmas
+        - klaster
+        - pustu
+        - poskesdes
+        - rumah_sakit
+        - subbagian_tu_rs
+        - seksi_rs
+        - instalasi_farmasi
+        - laboratorium_kesehatan
+        - subbagian_tu_uptd
+    SskOrgLevel:
+      type: string
+      enum:
+        - dinas
+        - puskesmas
+        - rumah_sakit
+        - uptd
+    SskUnit:
+      type: object
+      required:
+        - id
+        - officeId
+        - parentUnitId
+        - name
+        - unitKind
+        - orgLevel
+        - letterCode
+        - letterheadAddress
+        - letterheadContact
+        - status
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        officeId:
+          type: string
+          format: uuid
+        parentUnitId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        unitKind:
+          $ref: "#/components/schemas/SskUnitKind"
+        orgLevel:
+          $ref: "#/components/schemas/SskOrgLevel"
+        letterCode:
+          type: string
+        letterheadAddress:
+          type: string
+          nullable: true
+        letterheadContact:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        rowVersion:
+          type: integer
+    SskUnitWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - officeId
+        - unitKind
+        - orgLevel
+        - letterCode
+      properties:
+        officeId:
+          type: string
+          format: uuid
+        unitKind:
+          $ref: "#/components/schemas/SskUnitKind"
+        orgLevel:
+          $ref: "#/components/schemas/SskOrgLevel"
+        letterCode:
+          type: string
+          pattern: "^[A-Z0-9-]{2,20}$"
+        letterheadAddress:
+          type: string
+          nullable: true
+          maxLength: 240
+        letterheadContact:
+          type: string
+          nullable: true
+          maxLength: 240
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        rowVersion:
+          type: integer
+          minimum: 1
+          description: Required on update (the optimistic lock); ignored on create.
+    SskServiceAreas:
+      type: object
+      required:
+        - unitId
+        - villages
+        - rowVersion
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        villages:
+          type: array
+          items:
+            type: object
+            required:
+              - code
+              - name
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+        rowVersion:
+          type: integer
+    SskServiceAreasWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - villageCodes
+        - rowVersion
+      properties:
+        villageCodes:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            pattern: "^\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d{4}$"
+        rowVersion:
+          type: integer
+          minimum: 1
+    SskOfficeCandidate:
+      type: object
+      required:
+        - officeId
+        - code
+        - name
+        - parentUnitId
+        - parentUnitName
+      properties:
+        officeId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        parentUnitId:
+          type: string
+          format: uuid
+          nullable: true
+        parentUnitName:
+          type: string
+          nullable: true
+    SskAccountCandidate:
+      type: object
+      required:
+        - tenantUserId
+        - name
+      properties:
+        tenantUserId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SskOfficeHolderRoleKey:
+      type: string
+      enum:
+        - unit_head
+        - secretary
+        - admin_head
+        - finance_verifier
+        - final_approver
+      description: The contract also lists `commitment_officer` (the SPD issuer, a later slice); the register takes the five approval roles until the owner decides how that role is stored.
+    SskCapacity:
+      type: string
+      enum:
+        - definitive
+        - acting_vacant
+        - acting_absent
+    SskOfficeHolder:
+      type: object
+      required:
+        - id
+        - unitId
+        - unitName
+        - roleKey
+        - roleLabel
+        - tenantUserId
+        - holderName
+        - capacity
+        - decreeRef
+        - effectiveFrom
+        - effectiveTo
+        - revokedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        unitName:
+          type: string
+        roleKey:
+          $ref: "#/components/schemas/SskOfficeHolderRoleKey"
+        roleLabel:
+          type: string
+        tenantUserId:
+          type: string
+          format: uuid
+        holderName:
+          type: string
+        capacity:
+          $ref: "#/components/schemas/SskCapacity"
+        decreeRef:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+          description: Exclusive; the term is [effectiveFrom, effectiveTo).
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+    SskOfficeHolderWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - unitId
+        - roleKey
+        - tenantUserId
+        - capacity
+        - decreeRef
+        - effectiveFrom
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        roleKey:
+          $ref: "#/components/schemas/SskOfficeHolderRoleKey"
+        tenantUserId:
+          type: string
+          format: uuid
+        capacity:
+          $ref: "#/components/schemas/SskCapacity"
+        decreeRef:
+          type: string
+          minLength: 3
+          maxLength: 120
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+          description: Exclusive. Required for Plt and Plh.
+    SskOfficeHolderRevoke:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000

@@ -4284,7 +4284,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 NOT_OFFICE_HOLDER:
@@ -4489,6 +4489,7 @@ paths:
         - Data induk
       operationId: sskUnitList
       summary: Daftar unit
+      description: "Unit dalam cakupan ssk.units.read pemanggil (pengguna lembaga hanya melihat unit lembaganya; puskesmas adalah lembaga tersendiri), terbaru lebih dulu. Cakupan diterapkan oleh kueri dan sekali lagi oleh kebijakan baris basis data."
       x-permission: ssk.units.read
       x-requirements:
         - REQ-030
@@ -4614,6 +4615,7 @@ paths:
         - Data induk
       operationId: sskUnitCreate
       summary: Mendaftarkan unit
+      description: "Mendaftarkan sebuah kantor platform sebagai unit. Tingkat organisasi dan lembaga diturunkan dari jenis unit dan induknya (ALG-007); jenis induk diperiksa terhadap spec/organization.yaml oleh API dan oleh pemicu basis data (REQ-038): jenis yang tidak boleh berada di bawah induk itu dijawab 409 PARENT_NOT_ALLOWED dengan details.allowedParents. Kantor yang sudah menjadi unit, atau pohon kantor yang berputar, dijawab 409 STATE_CONFLICT. Unit puncak (dinas) hanya boleh dibuat dengan cakupan semua unit. Daftar kantor yang masih dapat didaftarkan di cakupan pemanggil dilayani sskOfficeSearch."
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-030
@@ -4776,6 +4778,7 @@ paths:
         - Data induk
       operationId: sskUnitUpdate
       summary: Mengubah unit
+      description: "Mengubah kode surat, kop surat, dan status. Kantor, jenis unit, dan tingkat tidak pernah berubah (dikirim berbeda dijawab 400 VALIDATION_ERROR pada bidangnya); lembaga mengikutinya; rowVersion wajib dan yang basi dijawab 409 STALE_VERSION. Kop yang tidak dikirim tetap; null atau string kosong menghapusnya. Unit di luar cakupan tulis dijawab 404 seperti unit yang tidak ada."
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-030
@@ -4933,12 +4936,242 @@ paths:
                       message: Terlalu banyak permintaan. Coba lagi sebentar.
                     meta:
                       correlationId: corr-contoh-0001
+  /api/v1/ssk/offices:
+    get:
+      tags:
+        - Data induk
+      operationId: sskOfficeSearch
+      summary: Kantor yang masih dapat didaftarkan sebagai unit
+      description: "Pemilih kantor pada formulir unit baru. Mengembalikan kantor aktif yang belum menjadi unit dan yang induknya berada dalam cakupan ssk.units.manage pemanggil, sehingga yang ditawarkan persis yang diterima sskUnitCreate; kantor tanpa induk hanya ditawarkan dengan cakupan semua unit. Tanpa kursor: halaman terurut nama. Endpoint platform GET /api/v1/offices tidak dipakai karena memerlukan izin administrasi tenant yang tidak dimiliki peran SSK mana pun."
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-030
+        - REQ-038
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          description: Kata kunci pada nama atau kode kantor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris yang dikembalikan; tanpa kursor (pencarian ketik-sambil-mencari).
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Hasil pencarian
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OfficeCandidate"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - officeId: 00000000-0000-4000-8000-000000000011
+                      code: KANTOR-CONTOH-01
+                      name: Kantor Contoh 01
+                      parentUnitId: 00000000-0000-4000-8000-000000000101
+                      parentUnitName: Dinas Kesehatan Contoh
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: limit must be 10, 25 or 50.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/accounts:
+    get:
+      tags:
+        - Data induk
+      operationId: sskAccountSearch
+      summary: Mencari akun untuk ditetapkan sebagai pejabat
+      description: "Pemilih akun pada formulir penetapan pejabat; dijaga ssk.units.manage (admin lembaga, yang mengelola unit dan jabatan pegawai) dan bukan ssk.office_holders.assign, karena izin itu mewajibkan step-up dan pencarian ketik-sambil-mencari tidak. Mencari akun tenant yang aktif menurut nama (search wajib, minimal 2 karakter; karakter pola LIKE dibaca apa adanya) dan hanya mengembalikan tenantUserId dan nama, tanpa surel, NIP, atau pengenal lain. Bukan pencarian pegawai penugasan (sskStaffSearch). Cakupan nama adalah seluruh akun tenant karena direktori pegawai per unit belum ada (irisan berikutnya); keputusan penyempitannya ada pada pemilik. Endpoint platform GET /api/v1/users tidak dipakai karena memerlukan izin administrasi pengguna dan tidak memuat nama."
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-031
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+            minLength: 2
+          description: Nama yang dicari, minimal 2 karakter.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris yang dikembalikan; tanpa kursor (pencarian ketik-sambil-mencari).
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Hasil pencarian
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/AccountCandidate"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - tenantUserId: 00000000-0000-4000-8000-000000000905
+                      name: Pegawai Contoh 05
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Permintaan tidak valid.
+                      details:
+                        fields:
+                          - field: search
+                            message: Ketik minimal 2 huruf untuk mencari.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
   /api/v1/ssk/staff:
     get:
       tags:
         - Data induk
       operationId: sskStaffSearch
       summary: Mencari pegawai; NIP tersamar
+      description: "Pencarian pegawai untuk penugasan (irisan berikutnya). Bukan pemilih akun pejabat: untuk menetapkan pejabat gunakan sskAccountSearch, yang mengembalikan tenantUserId."
       x-permission: ssk.units.read
       x-requirements:
         - REQ-007
@@ -5050,6 +5283,7 @@ paths:
         - Data induk
       operationId: sskOfficeHolderList
       summary: Register pejabat
+      description: "Register pejabat dalam cakupan ssk.office_holders.read. activeOn adalah tanggal kalender dalam zona waktu tenant (bawaan Asia/Jakarta); masa jabatan berlaku dari effectiveFrom sampai sebelum effectiveTo, dan berakhir lebih awal pada revokedAt. Nama pemegang jabatan dibaca dari direktori akun, tidak disalin ke register."
       x-permission: ssk.office_holders.read
       x-requirements:
         - REQ-031
@@ -5180,6 +5414,7 @@ paths:
         - Data induk
       operationId: sskOfficeHolderAssign
       summary: "Menetapkan pejabat definitif, Plt, atau Plh"
+      description: "Menetapkan pemegang jabatan definitif, Plt, atau Plh. effectiveTo bersifat EKSKLUSIF: masa jabatan adalah [effectiveFrom, effectiveTo), jadi masa yang dimulai tepat saat masa lain berakhir tidak tumpang tindih. Plt dan Plh wajib berakhir (effectiveTo). Dua masa definitif untuk jabatan yang sama di unit yang sama tidak boleh tumpang tindih (409 HOLDER_OVERLAP, dijaga juga oleh constraint basis data); Plt dan Plh tidak dibatasi terhadap satu sama lain atau terhadap definitif. Unit atau akun yang tidak ditemukan atau tidak aktif, dan unit yang nonaktif, dijawab 400 VALIDATION_ERROR pada bidangnya; unit di luar cakupan 403 ACCESS_DENIED. Pemilih unit memakai sskUnitList dan pemilih akun memakai sskAccountSearch. Nomor keputusan hanya disimpan di register, tidak di jejak audit. Tindakan ini memerlukan verifikasi ulang (step-up). Tanpa verifikasi yang masih berlaku jawabannya 403 STEP_UP_REQUIRED, dan penolakan itu dicatat. Klien menyelesaikannya lewat endpoint platform POST /api/v1/auth/mfa/step-up dengan kode autentikator (TOTP) atau kode pemulihan akun, lalu mengulang permintaan ini dengan Idempotency-Key yang sama; masa berlakunya mengikuti AUTH_MFA_STEPUP_TTL_SEC milik platform. Faktor kedua itu bukan kata sandi: akun yang belum mendaftarkan autentikator tidak dapat melakukan step-up (keputusan OD-11 belum diambil)."
       x-permission: ssk.office_holders.assign
       x-requirements:
         - REQ-031
@@ -5291,7 +5526,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -5343,6 +5578,7 @@ paths:
         - Data induk
       operationId: sskOfficeHolderRevoke
       summary: Mengakhiri masa jabatan lebih awal
+      description: "Mengakhiri masa jabatan lebih awal: revokedAt diisi saat ini dan alasan disimpan. Masa yang sudah berakhir (dicabut atau effectiveTo terlewati) dijawab 409 STATE_CONFLICT; pejabat di luar cakupan dijawab 404 seperti yang tidak ada. Alasan tidak masuk jejak audit. Tindakan ini memerlukan verifikasi ulang (step-up). Tanpa verifikasi yang masih berlaku jawabannya 403 STEP_UP_REQUIRED, dan penolakan itu dicatat. Klien menyelesaikannya lewat endpoint platform POST /api/v1/auth/mfa/step-up dengan kode autentikator (TOTP) atau kode pemulihan akun, lalu mengulang permintaan ini dengan Idempotency-Key yang sama; masa berlakunya mengikuti AUTH_MFA_STEPUP_TTL_SEC milik platform. Faktor kedua itu bukan kata sandi: akun yang belum mendaftarkan autentikator tidak dapat melakukan step-up (keputusan OD-11 belum diambil)."
       x-permission: ssk.office_holders.revoke
       x-requirements:
         - REQ-031
@@ -5454,7 +5690,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -5948,7 +6184,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 SELF_DECISION:
@@ -6390,7 +6626,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 SELF_DECISION:
@@ -6465,6 +6701,7 @@ paths:
         - Data induk
       operationId: sskServiceAreasGet
       summary: Wilayah kerja unit
+      description: "Wilayah kerja (desa) sebuah unit, dibaca dari dataset wilayah yang tercatat saat desa dipilih. rowVersion di sini adalah versi himpunan wilayah, terpisah dari rowVersion unit."
       x-permission: ssk.units.read
       x-requirements:
         - REQ-039
@@ -6557,6 +6794,7 @@ paths:
         - Data induk
       operationId: sskServiceAreasReplace
       summary: Mengganti wilayah kerja unit
+      description: "Mengganti seluruh himpunan desa unit sekaligus. Hanya jenis unit berwilayah desa (puskesmas, pustu, poskesdes) yang menerimanya. Satu desa hanya milik satu puskesmas (409 AREA_TAKEN dengan details.villageCode dan details.unitName pemilik); desa pustu atau poskesdes harus berada dalam wilayah puskesmas induknya, dan desa puskesmas yang masih dilayani unit di bawahnya tidak dapat dilepas (409 OUTSIDE_PARENT_AREA dengan details.reason: not_in_parent atau used_by_child). Kode desa yang tidak ada di dataset aktif dijawab 400 VALIDATION_ERROR. rowVersion basi dijawab 409 STALE_VERSION."
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-039
@@ -6707,6 +6945,9 @@ paths:
                     error:
                       code: OUTSIDE_PARENT_AREA
                       message: Desa ini di luar wilayah kerja puskesmas induk.
+                      details:
+                        villageCode: 99.01.01.2002
+                        reason: not_in_parent
                     meta:
                       correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:
@@ -7245,7 +7486,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -8779,7 +9020,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 SELF_DECISION:
@@ -10523,7 +10764,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -10668,7 +10909,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -10911,7 +11152,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -12292,7 +12533,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -13078,6 +13319,44 @@ components:
         - instalasi_farmasi
         - laboratorium_kesehatan
         - subbagian_tu_uptd
+    OfficeCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - officeId
+        - code
+        - name
+        - parentUnitId
+        - parentUnitName
+      properties:
+        officeId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        parentUnitId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        parentUnitName:
+          type:
+            - string
+            - "null"
+    AccountCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - tenantUserId
+        - name
+      properties:
+        tenantUserId:
+          type: string
+          format: uuid
+        name:
+          type: string
     Staff:
       type: object
       additionalProperties: false
@@ -14076,6 +14355,7 @@ components:
           type: string
           format: date-time
         effectiveTo:
+          description: "Eksklusif: masa jabatan adalah [effectiveFrom, effectiveTo)."
           type:
             - string
             - "null"
@@ -14114,6 +14394,7 @@ components:
           type: string
           format: date-time
         effectiveTo:
+          description: "Eksklusif: masa jabatan adalah [effectiveFrom, effectiveTo). Wajib untuk Plt dan Plh; null berarti tanpa batas akhir (hanya definitif)."
           type:
             - string
             - "null"

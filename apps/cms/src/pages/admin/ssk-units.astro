@@ -1,0 +1,130 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-10 "Unit dan pejabat" (issue S1/02): units and
+ * their hierarchy, office holders with effective dates, and unit work areas.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-master-data-screen.ts` renders into
+ * the root element and talks to the real `/api/v1/ssk/...` routes through
+ * `ssk-api-client.ts` (development flow step 11.3; the screen was built against
+ * the contract mock in step 11.1 and nothing in it changed for the switch).
+ *
+ * ## Access
+ *
+ * The entry decision goes through `loadAdminScreen`, as every admin screen's
+ * does, and asks for `ssk.units.read`. The same transaction then asks, with
+ * `can`, for the keys that decide which controls exist: `ssk.office_holders.read`
+ * (the register), `ssk.units.manage` (unit and work area forms and the pickers),
+ * `ssk.office_holders.assign` and `ssk.office_holders.revoke`. A control that is
+ * not held is not rendered. That is a convenience only: the API enforces every
+ * key again, and the database enforces the scope of rows.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskUiText } from "../../lib/ui/ssk-master-data-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskUiText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "units",
+    action: "read"
+  },
+  // No rows are read here: the screen reads through the API. Only the questions
+  // that decide which controls exist are asked, one decision each.
+  load: async ({ can }) => ({
+    manageUnits: await can({
+      moduleKey: "ssk",
+      activityCode: "units",
+      action: "manage"
+    }),
+    readHolders: await can({
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "read"
+    }),
+    assignHolders: await can({
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "assign"
+    }),
+    revokeHolders: await can({
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "revoke"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-units.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout
+  title={t("Units and office holders")}
+  description={t(
+    "Units, their hierarchy, the people who hold each office, and the villages each unit serves."
+  )}
+>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-units-denied">
+      {t("You do not have permission to view units and office holders.")}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-units-error">
+      {t(
+        "Units and office holders could not be loaded right now. Please try again later."
+      )}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-master-data-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // The import is deliberate: it makes Astro bundle this script as an external
+  // file, because an import-free script is inlined and this app's CSP blocks
+  // inline scripts (see admin-form-client.ts).
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import {
+    askSskStepUpCode,
+    mountSskMasterData,
+    type SskScreenCapabilities
+  } from "../../lib/ui/ssk-master-data-screen";
+  import type { SskUiText } from "../../lib/ui/ssk-master-data-text";
+
+  const root = document.getElementById("ssk-master-data-root");
+
+  if (root) {
+    mountSskMasterData(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskUiText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskScreenCapabilities>,
+      // Same origin. A development run points the screen at the contract mock
+      // through tests/ssk-mock/harness.ts, never through this page. A step-up
+      // refusal opens the authenticator code dialog the screen renders.
+      api: createSskApi({ askStepUpCode: askSskStepUpCode })
+    });
+  }
+</script>

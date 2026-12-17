@@ -21701,6 +21701,30 @@ Called by Meta, never by a person or a browser. Authenticated by TWO facts, both
 
 Satu Sehat Kobar (ssk module, ADR-SSK-0002, issue S1/01), a derived product for a district health office: duty order (ST) reads inside the caller's scope. Scope is applied by the query and again by row level security with a fail-closed actor context; an order outside the scope answers 404 exactly like a missing one and the refused attempt is audited with identifiers only. No name, employee number or cost figure is returned. Writes and the approval flow are later slices.
 
+### `GET /api/v1/ssk/accounts` — Search accounts to appoint as an office holder
+
+- **operationId**: `sskAccountSearch`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage` (`ssk.office_holders.assign` demands a step-up that a typeahead cannot carry). Active accounts by name; `search` is required and has two characters at least, LIKE wildcards are read literally, and only the account id and the name are returned (no e-mail, no employee number). The name scope is the whole tenant until the person directory lands (a later slice). It is not the duty order staff search (`sskStaffSearch`). A typeahead page ordered by name; it takes no cursor.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | yes      | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | Candidate accounts.         | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/duty-orders` — List duty orders in the caller's scope
 
 - **operationId**: `sskDutyOrderList`
@@ -21775,6 +21799,247 @@ Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the de
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 | 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/office-holders` — List office holders
+
+- **operationId**: `sskOfficeHolderList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.office_holders.read`. The register inside the caller's scope. `activeOn` is a calendar day in the tenant time zone (default Asia/Jakarta); a term holds from `effectiveFrom` up to, not including, `effectiveTo`, and ends early at `revokedAt`. The holder's name is read from the account directory, never copied into the register. Keyset paginated.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | no       | string                 |             |
+| `cursor`           | query  | no       | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `unitId`           | query  | no       | string (uuid)          |             |
+| `activeOn`         | query  | no       | string (date)          |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of office holders.   | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/office-holders` — Appoint an office holder (definitive, Plt or Plh)
+
+- **operationId**: `sskOfficeHolderAssign`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.office_holders.assign`. `effectiveTo` is EXCLUSIVE: a term is [effectiveFrom, effectiveTo), so a term that starts exactly when another ends does not overlap it. Plt and Plh need an end. Two definitive terms of one role in one unit cannot overlap (`409 HOLDER_OVERLAP`, also held by an exclusion constraint); Plt and Plh are not constrained against each other or against a definitive term. An unknown or inactive unit or account, and an inactive unit, are `400 VALIDATION_ERROR` on the field; a unit outside the caller's scope is `403 ACCESS_DENIED`. The decree number is kept in the register only, never in the audit log. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskOfficeHolderWrite`](#schema-sskofficeholderwrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The office holder.                                                                                             | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | HOLDER_OVERLAP or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/office-holders/{officeHolderId}/revoke` — End an office holder's term early
+
+- **operationId**: `sskOfficeHolderRevoke`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.office_holders.revoke`. Sets `revokedAt` to now and keeps the reason in the register only. A term that has already ended is `409 STATE_CONFLICT`; an office holder outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `officeHolderId`   | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskOfficeHolderRevoke`](#schema-sskofficeholderrevoke)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The ended office holder.                                                                                       | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/offices` — Offices a unit can still be registered on
+
+- **operationId**: `sskOfficeSearch`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. The picker of the add-unit form: active offices that are not units yet and whose parent office has a unit in the caller's write scope, so the offer is exactly what `sskUnitCreate` accepts (a root office needs the all-units scope). A typeahead page ordered by name; it takes no cursor. The platform's `GET /api/v1/offices` is not used because it needs a tenant administration permission that no SSK role holds.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | no       | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | Candidate offices.          | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/units` — List units in the caller's scope
+
+- **operationId**: `sskUnitList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.read`. The units inside the caller's scope (own institution; a puskesmas is an institution of its own), newest first, keyset paginated, applied by the query and by the row level security policy of sql/9005. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | no       | string                 |             |
+| `cursor`           | query  | no       | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of units.            | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/units` — Register an office as a unit
+
+- **operationId**: `sskUnitCreate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. The organisation level and the institution are derived from the kind and the parent (ALG-007). The parent kind is checked against spec/organization.yaml by the API and again by the guard trigger of sql/9005 (`409 PARENT_NOT_ALLOWED` with `details.allowedParents`); an office that is already a unit, or an office tree with a cycle, is `409 STATE_CONFLICT`; a letter code in use is `409 DUPLICATE_CODE`. A top unit needs the all-units scope; any other unit goes under an office whose unit the caller manages. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskUnitWrite`](#schema-sskunitwrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The unit.                                                                                                      | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | DUPLICATE_CODE, PARENT_NOT_ALLOWED, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                    | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `PATCH /api/v1/ssk/units/{unitId}` — Change the letter code, letterhead or status of a unit
+
+- **operationId**: `sskUnitUpdate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). The office, the kind and the level never change (`400 VALIDATION_ERROR` on the field); a letterhead field that is not sent keeps its value and `null` or an empty string clears it. A unit outside the caller's write scope answers `404 NOT_FOUND`, identical to one that does not exist. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unitId`           | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskUnitWrite`](#schema-sskunitwrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The unit.                                                                                                      | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | DUPLICATE_CODE, STALE_VERSION or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/units/{unitId}/service-areas` — Read the work area (villages) of a unit
+
+- **operationId**: `sskServiceAreasGet`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.read`. Villages are named from the region dataset recorded when each was chosen. `rowVersion` is the version of the village set, separate from the unit's. A unit outside the caller's read scope answers `404 NOT_FOUND`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `unitId`           | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The work area.              | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `PUT /api/v1/ssk/units/{unitId}/service-areas` — Replace the work area (villages) of a unit
+
+- **operationId**: `sskServiceAreasReplace`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. Replaces the whole set; only kinds with a village work area (puskesmas, pustu, poskesdes) take one. One village belongs to one puskesmas (`409 AREA_TAKEN`, `details.villageCode` and the owner's `details.unitName`); a pustu or poskesdes village must lie within its parent puskesmas, and a puskesmas village still served by a unit below cannot be dropped (`409 OUTSIDE_PARENT_AREA`, `details.reason` is `not_in_parent` or `used_by_child`). A code that is not in the active region dataset is `400 VALIDATION_ERROR`. `409 STALE_VERSION` on a stale `rowVersion`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unitId`           | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskServiceAreasWrite`](#schema-sskserviceareaswrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The work area.                                                                                                 | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | AREA_TAKEN, OUTSIDE_PARENT_AREA, STALE_VERSION or IDEMPOTENCY_CONFLICT.                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
 ## HR Commission
 
@@ -31374,6 +31639,16 @@ Enum values: `post_published`, `scheduled_published`, `manual_editor_action`.
 }
 ```
 
+### Schema: SskCapacity
+
+Enum values: `definitive`, `acting_vacant`, `acting_absent`.
+
+**Example**
+
+```json
+"definitive"
+```
+
 ### Schema: SskDutyOrderStatus
 
 Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `rejected`, `cancelled`, `revoked`.
@@ -31382,6 +31657,122 @@ Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `
 
 ```json
 "draft"
+```
+
+### Schema: SskOfficeHolderRevoke
+
+| Field    | Type   | Required | Nullable | Description |
+| -------- | ------ | -------- | -------- | ----------- |
+| `reason` | string | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "reason": "string"
+}
+```
+
+### Schema: SskOfficeHolderRoleKey
+
+The contract also lists `commitment_officer` (the SPD issuer, a later slice); the register takes the five approval roles until the owner decides how that role is stored.
+
+Enum values: `unit_head`, `secretary`, `admin_head`, `finance_verifier`, `final_approver`.
+
+**Example**
+
+```json
+"unit_head"
+```
+
+### Schema: SskOfficeHolderWrite
+
+| Field           | Type                                                       | Required | Nullable | Description                          |
+| --------------- | ---------------------------------------------------------- | -------- | -------- | ------------------------------------ |
+| `unitId`        | string (uuid)                                              | yes      | no       |                                      |
+| `roleKey`       | [`SskOfficeHolderRoleKey`](#schema-sskofficeholderrolekey) | yes      | no       |                                      |
+| `tenantUserId`  | string (uuid)                                              | yes      | no       |                                      |
+| `capacity`      | [`SskCapacity`](#schema-sskcapacity)                       | yes      | no       |                                      |
+| `decreeRef`     | string                                                     | yes      | no       |                                      |
+| `effectiveFrom` | string (date-time)                                         | yes      | no       |                                      |
+| `effectiveTo`   | string (date-time)                                         | no       | yes      | Exclusive. Required for Plt and Plh. |
+
+**Example**
+
+```json
+{
+  "unitId": "00000000-0000-0000-0000-000000000000",
+  "roleKey": "unit_head",
+  "tenantUserId": "00000000-0000-0000-0000-000000000000",
+  "capacity": "definitive",
+  "decreeRef": "string",
+  "effectiveFrom": "2026-01-01T00:00:00.000Z",
+  "effectiveTo": "2026-01-01T00:00:00.000Z"
+}
+```
+
+### Schema: SskOrgLevel
+
+Enum values: `dinas`, `puskesmas`, `rumah_sakit`, `uptd`.
+
+**Example**
+
+```json
+"dinas"
+```
+
+### Schema: SskServiceAreasWrite
+
+| Field          | Type            | Required | Nullable | Description |
+| -------------- | --------------- | -------- | -------- | ----------- |
+| `villageCodes` | array of string | yes      | no       |             |
+| `rowVersion`   | integer         | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "villageCodes": ["string"],
+  "rowVersion": 1
+}
+```
+
+### Schema: SskUnitKind
+
+Enum values: `dinas`, `sekretariat`, `subbagian`, `bidang`, `puskesmas`, `tata_usaha_puskesmas`, `klaster`, `pustu`, `poskesdes`, `rumah_sakit`, `subbagian_tu_rs`, `seksi_rs`, `instalasi_farmasi`, `laboratorium_kesehatan`, `subbagian_tu_uptd`.
+
+**Example**
+
+```json
+"dinas"
+```
+
+### Schema: SskUnitWrite
+
+| Field               | Type                                 | Required | Nullable | Description                                                  |
+| ------------------- | ------------------------------------ | -------- | -------- | ------------------------------------------------------------ |
+| `officeId`          | string (uuid)                        | yes      | no       |                                                              |
+| `unitKind`          | [`SskUnitKind`](#schema-sskunitkind) | yes      | no       |                                                              |
+| `orgLevel`          | [`SskOrgLevel`](#schema-sskorglevel) | yes      | no       |                                                              |
+| `letterCode`        | string                               | yes      | no       |                                                              |
+| `letterheadAddress` | string                               | no       | yes      |                                                              |
+| `letterheadContact` | string                               | no       | yes      |                                                              |
+| `status`            | enum(`active`, `inactive`)           | no       | no       |                                                              |
+| `rowVersion`        | integer                              | no       | no       | Required on update (the optimistic lock); ignored on create. |
+
+**Example**
+
+```json
+{
+  "officeId": "00000000-0000-0000-0000-000000000000",
+  "unitKind": "dinas",
+  "orgLevel": "dinas",
+  "letterCode": "string",
+  "letterheadAddress": "string",
+  "letterheadContact": "string",
+  "status": "active",
+  "rowVersion": 1
+}
 ```
 
 ### Schema: SubmitCommentRequest

@@ -19,7 +19,12 @@ export const SSK_AUDIT_ATTRIBUTE_KEYS = [
   "round",
   "decision",
   "documentType",
-  "count"
+  "count",
+  "roleKey",
+  "capacity",
+  "unitKind",
+  "orgLevel",
+  "status"
 ] as const;
 
 export type SskAuditAttributeKey = (typeof SSK_AUDIT_ATTRIBUTE_KEYS)[number];
@@ -38,11 +43,24 @@ const MAX_NUMBER = 100000;
 
 export const SSK_AUDIT_MESSAGES = {
   dutyOrderReadDenied: "SSK duty order read refused: not found in scope",
-  dutyOrderRead: "SSK duty order read"
+  dutyOrderRead: "SSK duty order read",
+  unitCreated: "SSK unit created",
+  unitUpdated: "SSK unit updated",
+  officeHolderAssigned: "SSK office holder assigned",
+  officeHolderRevoked: "SSK office holder revoked",
+  officeHolderStepUpRefused:
+    "SSK office holder write refused: step-up required",
+  serviceAreasReplaced: "SSK unit work areas replaced"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
-  dutyOrderReadDenied: "ssk.duty_order.read_denied"
+  dutyOrderReadDenied: "ssk.duty_order.read_denied",
+  unitCreated: "ssk.unit.created",
+  unitUpdated: "ssk.unit.updated",
+  officeHolderAssigned: "ssk.office_holder.assigned",
+  officeHolderRevoked: "ssk.office_holder.revoked",
+  officeHolderStepUpRefused: "ssk.office_holder.step_up_refused",
+  serviceAreasReplaced: "ssk.unit_service_areas.replaced"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */

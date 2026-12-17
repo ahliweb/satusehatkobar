@@ -48,3 +48,50 @@ export async function recordDutyOrderReadDenied(
     correlationId: context.correlationId
   });
 }
+
+export type SskMasterDataAuditAction = Exclude<
+  keyof typeof SSK_AUDIT_ACTIONS,
+  "dutyOrderReadDenied"
+>;
+
+const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
+  unitCreated: "ssk_unit",
+  unitUpdated: "ssk_unit",
+  officeHolderAssigned: "ssk_office_holder",
+  officeHolderRevoked: "ssk_office_holder",
+  officeHolderStepUpRefused: "ssk_unit",
+  serviceAreasReplaced: "ssk_unit"
+};
+
+/**
+ * One audit row for a master data write (units, office holders, work areas).
+ *
+ * The row names the resource by id and carries codes and counts only. The decree
+ * number, the revocation reason and the names of people are free text or personal
+ * data: they live on the record itself, where access is controlled, and never in
+ * the audit attributes (THR-003 asks for the record, REQ-036 for no personal data
+ * in the log).
+ */
+export async function recordMasterDataAudit(
+  tx: Bun.SQL,
+  context: Context,
+  event: {
+    action: SskMasterDataAuditAction;
+    resourceId: string;
+    attributes: SskAuditAttributes;
+    severity?: "info" | "warning";
+  }
+): Promise<void> {
+  await recordAuditEvent(tx, {
+    tenantId: context.tenantId,
+    actorTenantUserId: context.actorTenantUserId,
+    moduleKey: SSK_MODULE_KEY,
+    action: SSK_AUDIT_ACTIONS[event.action],
+    resourceType: MASTER_DATA_RESOURCE_TYPES[event.action],
+    resourceId: event.resourceId,
+    severity: event.severity ?? "info",
+    message: SSK_AUDIT_MESSAGES[event.action],
+    attributes: assertSafeAuditAttributes(event.attributes),
+    correlationId: context.correlationId
+  });
+}

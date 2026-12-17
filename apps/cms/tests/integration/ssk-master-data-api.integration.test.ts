@@ -1,0 +1,1848 @@
+/**
+ * The master data surface of S1/03 driven through the REAL route handlers against a
+ * real PostgreSQL: units, office holders and unit work areas (`/api/v1/ssk/units*`,
+ * `/api/v1/ssk/office-holders*`). WORLD-2 of the harness.
+ *
+ * The handler database is the superuser one, so row level security does not filter
+ * here: this file proves the API layer (permission, scope, validation, step-up,
+ * idempotency, error codes, response shapes) and the guard triggers that fire for
+ * every role. `ssk-master-data-db.integration.test.ts` proves the policies as the
+ * runtime role.
+ *
+ *   TST-030-1  a puskesmas registered under the dinas with letter code PKM-X is
+ *              stored and can be chosen as the unit of a duty order.
+ *   TST-030-2  a letter code that is already in use is refused.
+ *   TST-031-1  a Plh from the 3rd to the 7th is in effect on those days and not on
+ *              the 8th (`effectiveTo` is exclusive).
+ *   TST-031-2  a second definitive holder for the same period is refused.
+ *   TST-038-1  a pustu under a puskesmas is stored with the puskesmas level.
+ *   TST-038-2  a pustu under a laboratory UPTD is refused and the allowed parent
+ *              kinds are named.
+ *   TST-039-1  a pustu serves one village of its puskesmas.
+ *   TST-039-2  a village of one puskesmas cannot join another, and the owner is named.
+ *   THR-003    appointing and ending a term need a fresh step-up; the audit row
+ *              holds no name, no decree number and no reason.
+ *
+ * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
+ */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { randomBytes } from "node:crypto";
+
+import {
+  createCookieJar,
+  ensureHandlerDatabaseReady,
+  getHandlerAdminSql,
+  getHandlerDatabaseClient,
+  integrationEnabled,
+  invoke,
+  resetHandlerDatabase,
+  teardownHandlerDatabase
+} from "./harness";
+import { hashSessionToken } from "../../src/lib/auth/session-token";
+import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
+import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
+import { POST as setupInitialize } from "../../src/pages/api/v1/setup/initialize";
+import {
+  POST as assignHolder,
+  GET as listHolders
+} from "../../src/pages/api/v1/ssk/office-holders/index";
+import { POST as revokeHolder } from "../../src/pages/api/v1/ssk/office-holders/[officeHolderId]/revoke";
+import { GET as searchAccounts } from "../../src/pages/api/v1/ssk/accounts";
+import { GET as searchOffices } from "../../src/pages/api/v1/ssk/offices";
+import { PATCH as patchUnit } from "../../src/pages/api/v1/ssk/units/[unitId]";
+import {
+  GET as getAreas,
+  PUT as putAreas
+} from "../../src/pages/api/v1/ssk/units/[unitId]/service-areas";
+import {
+  GET as listUnits,
+  POST as createUnit
+} from "../../src/pages/api/v1/ssk/units/index";
+
+// Built at runtime: GitGuardian scans every committed literal.
+const OWNER_PASSWORD = randomBytes(12).toString("hex") + "-Aa1!";
+
+type Envelope<T = unknown> = {
+  success: boolean;
+  data?: T;
+  error?: { code: string; message: string; details?: Record<string, unknown> };
+};
+
+type Unit = {
+  id: string;
+  officeId: string;
+  parentUnitId: string | null;
+  name: string;
+  unitKind: string;
+  orgLevel: string;
+  letterCode: string;
+  letterheadAddress: string | null;
+  letterheadContact: string | null;
+  status: string;
+  rowVersion: number;
+};
+type Holder = {
+  id: string;
+  unitId: string;
+  unitName: string;
+  roleKey: string;
+  roleLabel: string;
+  tenantUserId: string;
+  holderName: string;
+  capacity: string;
+  decreeRef: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  revokedAt: string | null;
+};
+type Areas = {
+  unitId: string;
+  villages: { code: string; name: string }[];
+  rowVersion: number;
+};
+
+const admin = () => getHandlerAdminSql();
+const suite = integrationEnabled ? describe : describe.skip;
+let handlerReady = false;
+let tenantId = "";
+let counter = 0;
+let keyCounter = 0;
+
+type Actor = { token: string; userId: string; profileId: string };
+
+async function one(rows: Promise<unknown>): Promise<string> {
+  return ((await rows) as { id: string }[])[0]!.id;
+}
+
+const UNIT_PERMISSIONS = [
+  "ssk.units.read",
+  "ssk.units.manage",
+  "ssk.office_holders.read",
+  "ssk.office_holders.assign",
+  "ssk.office_holders.revoke"
+] as const;
+
+async function seedActor(
+  label: string,
+  roleCode: string | null,
+  permissionKeys: readonly string[],
+  displayName: string,
+  officeId: string | null = null
+): Promise<Actor> {
+  counter += 1;
+  const tag = `${label}-${counter}`;
+  const sql = admin();
+  const profileId = await one(sql`
+    INSERT INTO awcms_profiles (tenant_id, profile_type, display_name)
+    VALUES (${tenantId}, 'person', ${displayName})
+    RETURNING id
+  `);
+  const identityId = await one(sql`
+    INSERT INTO awcms_identities (tenant_id, profile_id, login_identifier, password_hash)
+    VALUES (${tenantId}, ${profileId}, ${`${tag}@example.test`}, 'x')
+    RETURNING id
+  `);
+  const userId = await one(sql`
+    INSERT INTO awcms_tenant_users (tenant_id, identity_id)
+    VALUES (${tenantId}, ${identityId})
+    RETURNING id
+  `);
+  const token = `ssk-md-${tag}-${Math.random().toString(36).slice(2)}`;
+
+  await sql`
+    INSERT INTO awcms_sessions (tenant_id, identity_id, token_hash, expires_at)
+    VALUES (${tenantId}, ${identityId}, ${hashSessionToken(token)}, now() + interval '8 hours')
+  `;
+
+  if (roleCode) {
+    const existing = (await sql`
+      SELECT id FROM awcms_roles WHERE tenant_id = ${tenantId} AND role_code = ${roleCode}
+    `) as { id: string }[];
+    const roleId =
+      existing[0]?.id ??
+      (await one(sql`
+        INSERT INTO awcms_roles (tenant_id, role_code, role_name)
+        VALUES (${tenantId}, ${roleCode}, ${roleCode})
+        RETURNING id
+      `));
+
+    for (const key of permissionKeys) {
+      const [moduleKey, activityCode, action] = key.split(".");
+      const permission = await one(sql`
+        SELECT id FROM awcms_permissions
+        WHERE module_key = ${moduleKey!} AND activity_code = ${activityCode!}
+          AND action = ${action!}
+      `);
+
+      await sql`
+        INSERT INTO awcms_role_permissions (tenant_id, role_id, permission_id)
+        VALUES (${tenantId}, ${roleId}, ${permission})
+        ON CONFLICT DO NOTHING
+      `;
+    }
+
+    await withTenantOrThrow(getHandlerDatabaseClient(), tenantId, (tx) =>
+      grantRolePolicy(tx, tenantId, {
+        tenantUserId: userId,
+        roleId,
+        grantedByTenantUserId: null,
+        reason: "ssk master data fixture"
+      })
+    );
+  }
+
+  if (officeId) {
+    const employment = await one(sql`
+      INSERT INTO awcms_hr_employments
+        (tenant_id, profile_id, employee_no, hired_on, tenant_user_id)
+      VALUES (${tenantId}, ${profileId}, ${`9920${String(counter).padStart(4, "0")}`}, '2026-01-01', ${userId})
+      RETURNING id
+    `);
+
+    await sql`
+      INSERT INTO awcms_hr_employment_terms
+        (tenant_id, employment_id, office_id, employment_type, status, effective_from)
+      VALUES (${tenantId}, ${employment}, ${officeId}, 'permanent', 'active', '2026-01-01')
+    `;
+  }
+
+  return { token, userId, profileId };
+}
+
+async function seedOffice(
+  code: string,
+  parent: string | null
+): Promise<string> {
+  return one(admin()`
+    INSERT INTO awcms_offices (tenant_id, office_code, office_name, parent_office_id)
+    VALUES (${tenantId}, ${code}, ${`Kantor ${code}`}, ${parent})
+    RETURNING id
+  `);
+}
+
+async function seedUnit(
+  officeId: string,
+  kind: string,
+  code: string,
+  createdBy: string
+): Promise<string> {
+  // The guard trigger checks the kind against the parent office's unit and derives
+  // the level and the institution; the two values passed here are overwritten.
+  return one(admin()`
+    INSERT INTO awcms_ssk_units
+      (tenant_id, office_id, institution_office_id, unit_kind, org_level, letter_code, created_by)
+    VALUES (${tenantId}, ${officeId}, ${officeId}, ${kind}, 'dinas', ${code}, ${createdBy})
+    RETURNING id
+  `);
+}
+
+/** Marks the session as freshly stepped up (aal2 and a proof of the second factor just now). */
+async function stepUp(actor: Actor): Promise<void> {
+  await admin()`
+    UPDATE awcms_sessions
+    SET assurance_level = 'aal2', stepped_up_at = now(), last_authenticated_at = now()
+    WHERE tenant_id = ${tenantId} AND token_hash = ${hashSessionToken(actor.token)}
+  `;
+}
+
+async function staleStepUp(actor: Actor): Promise<void> {
+  await admin()`
+    UPDATE awcms_sessions
+    SET assurance_level = 'aal2', stepped_up_at = now() - interval '2 hours'
+    WHERE tenant_id = ${tenantId} AND token_hash = ${hashSessionToken(actor.token)}
+  `;
+}
+
+function call<T = unknown>(
+  handler: Parameters<typeof invoke>[0],
+  method: "GET" | "POST" | "PATCH" | "PUT",
+  path: string,
+  token: string | null,
+  options: {
+    params?: Record<string, string>;
+    query?: string;
+    body?: unknown;
+    key?: string | null;
+  } = {}
+) {
+  const headers: Record<string, string> = {
+    "x-awcms-tenant-id": tenantId,
+    "content-type": "application/json"
+  };
+
+  if (token) {
+    headers.authorization = `Bearer ${token}`;
+  }
+
+  if (method !== "GET" && options.key !== null) {
+    keyCounter += 1;
+    headers["idempotency-key"] = options.key ?? `md-key-${keyCounter}`;
+  }
+
+  return invoke<Envelope<T>>(handler, {
+    method,
+    path: options.query ? `${path}?${options.query}` : path,
+    headers,
+    params: options.params,
+    body: options.body,
+    locals: { correlationId: "corr-ssk-md" }
+  });
+}
+
+type Fixture = {
+  dinasAdmin: Actor;
+  pkm1Admin: Actor;
+  pkm2Admin: Actor;
+  labAdmin: Actor;
+  pegawai: Actor;
+  auditor: Actor;
+  noRole: Actor;
+  holderUser: Actor;
+  secondUser: Actor;
+  offices: Record<
+    | "dinas"
+    | "newPkm"
+    | "newPkm2"
+    | "labChild"
+    | "plain"
+    | "newPustu"
+    | "newBid"
+    | "pkm1"
+    | "bid",
+    string
+  >;
+  units: Record<
+    "d0" | "sek" | "bid" | "pkm1" | "pkm2" | "lab" | "pustu1",
+    string
+  >;
+  villages: string[];
+};
+
+let fx: Fixture;
+
+const V = ["99.01.01.2001", "99.01.01.2002", "99.01.01.2003", "99.01.01.2004"];
+
+async function seedRegionDataset(): Promise<void> {
+  const rows = (await admin()`
+    INSERT INTO awcms_idn_region_datasets
+      (dataset_code, source_type, source_repository, source_path, source_commit_sha,
+       source_file_sha256, row_count, status, activated_at)
+    VALUES ('ssk-md-test', 'third_party_github_repository', 'example/repo', 'dataset.csv',
+            'deadbeef', 'deadbeef', 4, 'active', now())
+    RETURNING id
+  `) as { id: string }[];
+  const datasetId = rows[0]!.id;
+
+  for (const [index, code] of V.entries()) {
+    await admin()`
+      INSERT INTO awcms_idn_admin_regions
+        (dataset_id, code, code_compact, parent_code, level, region_type,
+         official_name, normalized_name, source_row_hash)
+      VALUES (${datasetId}, ${code}, ${code.replaceAll(".", "")}, '99.01.01', 4, 'village',
+              ${`Desa Contoh ${index + 1}`}, ${`desa contoh ${index + 1}`}, ${`h${index}`})
+    `;
+  }
+}
+
+async function seedFixture(): Promise<Fixture> {
+  const oDinas = await seedOffice("d0", null);
+  const oSek = await seedOffice("sek", oDinas);
+  const oBid = await seedOffice("bid", oDinas);
+  const oPkm1 = await seedOffice("pkm1", oDinas);
+  const oPkm2 = await seedOffice("pkm2", oDinas);
+  const oLab = await seedOffice("lab", oDinas);
+  const oPustu1 = await seedOffice("pustu1", oPkm1);
+  const oNewPkm = await seedOffice("newpkm", oDinas);
+  const oNewPkm2 = await seedOffice("newpkm2", oDinas);
+  const oLabChild = await seedOffice("labchild", oLab);
+  const oPlain = await seedOffice("plain", null);
+  const oNewPustu = await seedOffice("newpustu", oPkm1);
+  const oNewBid = await seedOffice("newbid", oDinas);
+
+  const dinasAdmin = await seedActor(
+    "dadmin",
+    "ssk_admin_lembaga",
+    UNIT_PERMISSIONS,
+    "Admin Contoh 01",
+    oDinas
+  );
+  const pkm1Admin = await seedActor(
+    "padmin1",
+    "ssk_admin_lembaga",
+    UNIT_PERMISSIONS,
+    "Admin Contoh 02",
+    oPkm1
+  );
+  const pkm2Admin = await seedActor(
+    "padmin2",
+    "ssk_admin_lembaga",
+    UNIT_PERMISSIONS,
+    "Admin Contoh 03",
+    oPkm2
+  );
+  const labAdmin = await seedActor(
+    "ladmin",
+    "ssk_admin_lembaga",
+    UNIT_PERMISSIONS,
+    "Admin Contoh 04",
+    oLab
+  );
+  const pegawai = await seedActor(
+    "pegawai",
+    "ssk_pegawai",
+    ["ssk.units.read"],
+    "Pegawai Contoh 01",
+    oBid
+  );
+  const auditor = await seedActor(
+    "auditor",
+    "ssk_auditor",
+    ["ssk.units.read", "ssk.office_holders.read"],
+    "Auditor Contoh 01"
+  );
+  const noRole = await seedActor("norole", null, [], "Pegawai Contoh 02");
+  const holderUser = await seedActor("holder", null, [], "Pejabat Contoh 01");
+  const secondUser = await seedActor("second", null, [], "Pejabat Contoh 02");
+
+  const units = {
+    d0: await seedUnit(oDinas, "dinas", "DNS", dinasAdmin.userId),
+    sek: await seedUnit(oSek, "sekretariat", "SEK", dinasAdmin.userId),
+    bid: await seedUnit(oBid, "bidang", "BID", dinasAdmin.userId),
+    pkm1: await seedUnit(oPkm1, "puskesmas", "PKM-1", dinasAdmin.userId),
+    pkm2: await seedUnit(oPkm2, "puskesmas", "PKM-2", dinasAdmin.userId),
+    lab: await seedUnit(
+      oLab,
+      "laboratorium_kesehatan",
+      "LAB",
+      dinasAdmin.userId
+    ),
+    pustu1: await seedUnit(oPustu1, "pustu", "PST-1", dinasAdmin.userId)
+  };
+
+  await seedRegionDataset();
+
+  return {
+    dinasAdmin,
+    pkm1Admin,
+    pkm2Admin,
+    labAdmin,
+    pegawai,
+    auditor,
+    noRole,
+    holderUser,
+    secondUser,
+    offices: {
+      dinas: oDinas,
+      newPkm: oNewPkm,
+      newPkm2: oNewPkm2,
+      labChild: oLabChild,
+      plain: oPlain,
+      newPustu: oNewPustu,
+      newBid: oNewBid,
+      pkm1: oPkm1,
+      bid: oBid
+    },
+    units,
+    villages: V
+  };
+}
+
+async function auditRows(action: string, resourceId: string) {
+  return (await admin()`
+    SELECT severity, message, attributes
+    FROM awcms_audit_events
+    WHERE tenant_id = ${tenantId} AND action = ${action} AND resource_id = ${resourceId}
+  `) as {
+    severity: string;
+    message: string;
+    attributes: Record<string, unknown>;
+  }[];
+}
+
+suite("ssk master data HTTP surface (issue S1/03)", () => {
+  beforeAll(async () => {
+    handlerReady = await ensureHandlerDatabaseReady();
+
+    if (!handlerReady) {
+      return;
+    }
+
+    await resetHandlerDatabase();
+
+    const setup = await invoke<{ data: { tenantId: string } }>(
+      setupInitialize,
+      {
+        method: "POST",
+        path: "/api/v1/setup/initialize",
+        headers: { "content-type": "application/json" },
+        body: {
+          tenantName: "SSK Co",
+          tenantCode: "ssk-co",
+          officeCode: "hq",
+          officeName: "HQ",
+          ownerLoginIdentifier: "ssk-owner@example.test",
+          ownerPassword: OWNER_PASSWORD,
+          ownerDisplayName: "Owner"
+        },
+        cookies: createCookieJar()
+      }
+    );
+
+    expect(setup.status).toBe(200);
+    tenantId = setup.body.data.tenantId;
+    fx = await seedFixture();
+  });
+
+  afterAll(async () => {
+    await teardownHandlerDatabase();
+  });
+
+  // --- default-deny ---------------------------------------------------------------------
+
+  test("default-deny: no token is 401 and no SSK role is 403, on all eight operations", async () => {
+    if (!handlerReady) return;
+    const unitId = fx.units.bid;
+    const params = { unitId, officeHolderId: unitId };
+    const body = { reason: "Alasan contoh yang cukup panjang" };
+    const calls: Array<(token: string | null) => Promise<{ status: number }>> =
+      [
+        (t) => call(listUnits, "GET", "/api/v1/ssk/units", t),
+        (t) => call(createUnit, "POST", "/api/v1/ssk/units", t, { body: {} }),
+        (t) =>
+          call(patchUnit, "PATCH", `/api/v1/ssk/units/${unitId}`, t, {
+            params,
+            body: {}
+          }),
+        (t) => call(listHolders, "GET", "/api/v1/ssk/office-holders", t),
+        (t) =>
+          call(assignHolder, "POST", "/api/v1/ssk/office-holders", t, {
+            body: {}
+          }),
+        (t) =>
+          call(
+            revokeHolder,
+            "POST",
+            `/api/v1/ssk/office-holders/${unitId}/revoke`,
+            t,
+            { params, body }
+          ),
+        (t) =>
+          call(
+            getAreas,
+            "GET",
+            `/api/v1/ssk/units/${unitId}/service-areas`,
+            t,
+            { params }
+          ),
+        (t) =>
+          call(
+            putAreas,
+            "PUT",
+            `/api/v1/ssk/units/${unitId}/service-areas`,
+            t,
+            { params, body: {} }
+          )
+      ];
+
+    for (const run of calls) {
+      expect((await run(null)).status).toBe(401);
+      expect((await run(fx.noRole.token)).status).toBe(403);
+    }
+  });
+
+  test("a pegawai holds only units.read: the writes and the holder register are 403", async () => {
+    if (!handlerReady) return;
+    const list = await call<{ items: Unit[] }>(
+      listUnits,
+      "GET",
+      "/api/v1/ssk/units",
+      fx.pegawai.token
+    );
+
+    expect(list.status).toBe(200);
+    expect(
+      (
+        await call(createUnit, "POST", "/api/v1/ssk/units", fx.pegawai.token, {
+          body: {}
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await call(
+          listHolders,
+          "GET",
+          "/api/v1/ssk/office-holders",
+          fx.pegawai.token
+        )
+      ).status
+    ).toBe(403);
+  });
+
+  // --- units: TST-030, TST-038 -------------------------------------------------------------
+
+  describe("units", () => {
+    test("TST-030-1: a puskesmas registered under the dinas is stored with the contract's shape and derived level", async () => {
+      if (!handlerReady) return;
+      const response = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: {
+            officeId: fx.offices.newPkm,
+            unitKind: "puskesmas",
+            orgLevel: "puskesmas",
+            letterCode: "PKM-X"
+          }
+        }
+      );
+
+      expect(response.status).toBe(201);
+      expect(Object.keys(response.body.data!).sort()).toEqual(
+        [
+          "id",
+          "letterCode",
+          "letterheadAddress",
+          "letterheadContact",
+          "name",
+          "officeId",
+          "orgLevel",
+          "parentUnitId",
+          "rowVersion",
+          "status",
+          "unitKind"
+        ].sort()
+      );
+      expect(response.body.data).toMatchObject({
+        unitKind: "puskesmas",
+        orgLevel: "puskesmas",
+        letterCode: "PKM-X",
+        parentUnitId: fx.units.d0,
+        status: "active",
+        rowVersion: 1,
+        name: "Kantor newpkm"
+      });
+
+      // A puskesmas is its own institution: the guard derived it.
+      const stored = (await admin()`
+        SELECT institution_office_id FROM awcms_ssk_units
+        WHERE tenant_id = ${tenantId} AND id = ${response.body.data!.id}
+      `) as { institution_office_id: string }[];
+
+      expect(stored[0]!.institution_office_id).toBe(fx.offices.newPkm);
+
+      // It can be chosen as a duty order unit: the auditor (all units) lists it.
+      const listed = await call<{ items: Unit[] }>(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.auditor.token,
+        {
+          query: "search=PKM-X"
+        }
+      );
+
+      expect(listed.body.data!.items.map((unit) => unit.id)).toEqual([
+        response.body.data!.id
+      ]);
+    });
+
+    test("TST-030-2: a letter code in use by an active unit is refused (create and update)", async () => {
+      if (!handlerReady) return;
+      const create = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: {
+            officeId: fx.offices.newPkm2,
+            unitKind: "puskesmas",
+            orgLevel: "puskesmas",
+            letterCode: "PKM-X"
+          }
+        }
+      );
+
+      expect(create.status).toBe(409);
+      expect(create.body.error!.code).toBe("DUPLICATE_CODE");
+
+      const read = await call<{ items: Unit[] }>(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.auditor.token,
+        {
+          query: "search=BID"
+        }
+      );
+      const bid = read.body.data!.items.find(
+        (unit) => unit.id === fx.units.bid
+      )!;
+      const update = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        `/api/v1/ssk/units/${bid.id}`,
+        fx.dinasAdmin.token,
+        {
+          params: { unitId: bid.id },
+          body: {
+            officeId: bid.officeId,
+            unitKind: bid.unitKind,
+            orgLevel: bid.orgLevel,
+            letterCode: "SEK",
+            rowVersion: bid.rowVersion
+          }
+        }
+      );
+
+      expect(update.status).toBe(409);
+      expect(update.body.error!.code).toBe("DUPLICATE_CODE");
+    });
+
+    test("TST-038-1: a pustu under a puskesmas is stored with the puskesmas level", async () => {
+      if (!handlerReady) return;
+      const response = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.pkm1Admin.token,
+        {
+          body: {
+            officeId: fx.offices.newPustu,
+            unitKind: "pustu",
+            orgLevel: "puskesmas",
+            letterCode: "PST-X"
+          }
+        }
+      );
+
+      expect(response.status).toBe(201);
+      expect(response.body.data).toMatchObject({
+        unitKind: "pustu",
+        orgLevel: "puskesmas",
+        parentUnitId: fx.units.pkm1
+      });
+
+      const stored = (await admin()`
+        SELECT institution_office_id FROM awcms_ssk_units
+        WHERE tenant_id = ${tenantId} AND id = ${response.body.data!.id}
+      `) as { institution_office_id: string }[];
+
+      // Derived: the institution of a pustu is its puskesmas.
+      expect(stored[0]!.institution_office_id).toBe(fx.offices.pkm1);
+    });
+
+    test("TST-038-2: a pustu under a laboratory UPTD is refused and the allowed parent kind is named", async () => {
+      if (!handlerReady) return;
+      const response = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.labAdmin.token,
+        {
+          body: {
+            officeId: fx.offices.labChild,
+            unitKind: "pustu",
+            orgLevel: "puskesmas",
+            letterCode: "PST-L"
+          }
+        }
+      );
+
+      expect(response.status).toBe(409);
+      expect(response.body.error!.code).toBe("PARENT_NOT_ALLOWED");
+      expect(response.body.error!.details).toEqual({
+        allowedParents: ["puskesmas"]
+      });
+    });
+
+    test("a top unit cannot sit under another unit, and an office with no parent unit takes only a top unit", async () => {
+      if (!handlerReady) return;
+      const dinasUnderDinas = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: {
+            officeId: fx.offices.newBid,
+            unitKind: "dinas",
+            orgLevel: "dinas",
+            letterCode: "DNS-2"
+          }
+        }
+      );
+
+      expect(dinasUnderDinas.status).toBe(409);
+      expect(dinasUnderDinas.body.error).toMatchObject({
+        code: "PARENT_NOT_ALLOWED",
+        details: { allowedParents: [] }
+      });
+
+      const bidangNoParentUnit = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: {
+            officeId: fx.offices.plain,
+            unitKind: "bidang",
+            orgLevel: "dinas",
+            letterCode: "BID-P"
+          }
+        }
+      );
+
+      expect(bidangNoParentUnit.status).toBe(409);
+      expect(bidangNoParentUnit.body.error!.code).toBe("PARENT_NOT_ALLOWED");
+    });
+
+    test("validation: unknown kind, a level that does not match the kind, a bad code and an unknown field are 400 with fields", async () => {
+      if (!handlerReady) return;
+      const response = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: {
+            officeId: fx.offices.newBid,
+            unitKind: "bidang",
+            orgLevel: "puskesmas",
+            letterCode: "bad code",
+            surprise: true
+          }
+        }
+      );
+      const fields = (
+        response.body.error!.details as { fields: { field: string }[] }
+      ).fields.map((entry) => entry.field);
+
+      expect(response.status).toBe(400);
+      expect(response.body.error!.code).toBe("VALIDATION_ERROR");
+      expect(fields.sort()).toEqual(["letterCode", "orgLevel", "surprise"]);
+    });
+
+    test("a unit under an office outside the caller's scope is refused: 403, and nothing is stored", async () => {
+      if (!handlerReady) return;
+      const before =
+        (await admin()`SELECT count(*)::int AS n FROM awcms_ssk_units WHERE tenant_id = ${tenantId}`) as {
+          n: number;
+        }[];
+      const response = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.pkm2Admin.token,
+        {
+          body: {
+            officeId: fx.offices.newBid,
+            unitKind: "bidang",
+            orgLevel: "dinas",
+            letterCode: "BID-Z"
+          }
+        }
+      );
+      const after =
+        (await admin()`SELECT count(*)::int AS n FROM awcms_ssk_units WHERE tenant_id = ${tenantId}`) as {
+          n: number;
+        }[];
+
+      // The puskesmas admin has no write scope over the dinas.
+      expect(response.status).toBe(403);
+      expect(after[0]!.n).toBe(before[0]!.n);
+    });
+
+    test("update: the lock, the identity and the scope", async () => {
+      if (!handlerReady) return;
+      const list = await call<{ items: Unit[] }>(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token
+      );
+      const bid = list.body.data!.items.find(
+        (unit) => unit.id === fx.units.bid
+      )!;
+      const body = (overrides: Record<string, unknown>) => ({
+        officeId: bid.officeId,
+        unitKind: bid.unitKind,
+        orgLevel: bid.orgLevel,
+        letterCode: "BID-2",
+        letterheadAddress: "Alamat Contoh 1",
+        rowVersion: bid.rowVersion,
+        ...overrides
+      });
+      const path = `/api/v1/ssk/units/${bid.id}`;
+      const params = { unitId: bid.id };
+
+      const updated = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        path,
+        fx.dinasAdmin.token,
+        { params, body: body({}) }
+      );
+
+      expect(updated.status).toBe(200);
+      expect(updated.body.data).toMatchObject({
+        letterCode: "BID-2",
+        letterheadAddress: "Alamat Contoh 1",
+        rowVersion: bid.rowVersion + 1
+      });
+
+      const stale = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        path,
+        fx.dinasAdmin.token,
+        { params, body: body({}) }
+      );
+
+      expect(stale.status).toBe(409);
+      expect(stale.body.error!.code).toBe("STALE_VERSION");
+
+      const moved = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        path,
+        fx.dinasAdmin.token,
+        {
+          params,
+          body: body({
+            unitKind: "sekretariat",
+            rowVersion: bid.rowVersion + 1
+          })
+        }
+      );
+
+      expect(moved.status).toBe(400);
+      expect(moved.body.error!.code).toBe("VALIDATION_ERROR");
+
+      const otherOffice = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        path,
+        fx.dinasAdmin.token,
+        {
+          params,
+          body: body({
+            officeId: fx.offices.newBid,
+            rowVersion: bid.rowVersion + 1
+          })
+        }
+      );
+
+      expect(otherOffice.status).toBe(400);
+
+      // A unit outside the caller's scope answers like a missing one.
+      const foreign = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        `/api/v1/ssk/units/${fx.units.pkm1}`,
+        fx.dinasAdmin.token,
+        {
+          params: { unitId: fx.units.pkm1 },
+          body: body({
+            officeId: fx.offices.pkm1,
+            unitKind: "puskesmas",
+            orgLevel: "puskesmas",
+            letterCode: "PKM-1"
+          })
+        }
+      );
+      const missing = await call<Unit>(
+        patchUnit,
+        "PATCH",
+        "/api/v1/ssk/units/00000000-0000-4000-8000-000000000999",
+        fx.dinasAdmin.token,
+        {
+          params: { unitId: "00000000-0000-4000-8000-000000000999" },
+          body: body({})
+        }
+      );
+
+      expect(foreign.status).toBe(404);
+      expect(missing.status).toBe(404);
+      expect(foreign.body).toEqual(missing.body);
+    });
+
+    test("idempotency: the same key replays the first result; another request with that key is 409; no key is 400", async () => {
+      if (!handlerReady) return;
+      const payload = {
+        officeId: fx.offices.newBid,
+        unitKind: "bidang",
+        orgLevel: "dinas",
+        letterCode: "BID-IDEM"
+      };
+      const first = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: payload,
+          key: "idem-unit-1"
+        }
+      );
+      const replay = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: payload,
+          key: "idem-unit-1"
+        }
+      );
+      const other = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: { ...payload, letterCode: "BID-IDEM2" },
+          key: "idem-unit-1"
+        }
+      );
+      const none = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        {
+          body: payload,
+          key: null
+        }
+      );
+
+      expect(first.status).toBe(201);
+      expect(replay.status).toBe(201);
+      expect(replay.body.data).toEqual(first.body.data);
+      expect(other.status).toBe(409);
+      expect(other.body.error!.code).toBe("IDEMPOTENCY_CONFLICT");
+      expect(none.status).toBe(400);
+      expect(none.body.error!.code).toBe("IDEMPOTENCY_REQUIRED");
+
+      const count = (await admin()`
+        SELECT count(*)::int AS n FROM awcms_ssk_units
+        WHERE tenant_id = ${tenantId} AND letter_code = 'BID-IDEM'
+      `) as { n: number }[];
+
+      expect(count[0]!.n).toBe(1);
+    });
+
+    test("the audit rows of the writes name the unit by id and carry codes only", async () => {
+      if (!handlerReady) return;
+      const rows = (await admin()`
+        SELECT resource_id, attributes FROM awcms_audit_events
+        WHERE tenant_id = ${tenantId} AND action = 'ssk.unit.created'
+      `) as { resource_id: string; attributes: Record<string, unknown> }[];
+
+      expect(rows.length).toBeGreaterThan(0);
+
+      for (const row of rows) {
+        expect(Object.keys(row.attributes).sort()).toEqual(
+          [
+            "operationId",
+            "orgLevel",
+            "permissionKey",
+            "status",
+            "unitKind"
+          ].sort()
+        );
+        expect(JSON.stringify(row.attributes)).not.toMatch(/PKM-X|Kantor/);
+      }
+    });
+
+    test("the list: scope by institution, search, keyset pages and bad parameters", async () => {
+      if (!handlerReady) return;
+      const dinas = await call<{ items: Unit[]; nextCursor: string | null }>(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.dinasAdmin.token,
+        { query: "limit=10" }
+      );
+      const kinds = new Set(
+        dinas.body.data!.items.map((unit) => unit.unitKind)
+      );
+
+      // The dinas institution: its own units, not the puskesmas (their own institutions).
+      expect(kinds.has("dinas")).toBe(true);
+      expect(kinds.has("puskesmas")).toBe(false);
+
+      const all = await call<{ items: Unit[]; nextCursor: string | null }>(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.auditor.token,
+        { query: "limit=10" }
+      );
+      const page2 = all.body.data!.nextCursor
+        ? await call<{ items: Unit[]; nextCursor: string | null }>(
+            listUnits,
+            "GET",
+            "/api/v1/ssk/units",
+            fx.auditor.token,
+            { query: `limit=10&cursor=${all.body.data!.nextCursor}` }
+          )
+        : null;
+      const ids = [
+        ...all.body.data!.items,
+        ...(page2?.body.data!.items ?? [])
+      ].map((unit) => unit.id);
+
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toContain(fx.units.pkm1);
+
+      for (const query of [
+        "limit=7",
+        "cursor=abc",
+        `search=${"x".repeat(101)}`
+      ]) {
+        expect(
+          (
+            await call(
+              listUnits,
+              "GET",
+              "/api/v1/ssk/units",
+              fx.auditor.token,
+              { query }
+            )
+          ).status
+        ).toBe(400);
+      }
+    });
+  });
+
+  // --- office holders: TST-031, THR-003 -------------------------------------------------------
+
+  describe("office holders", () => {
+    const decree = "SK Contoh 01/2027";
+    let definitive: Holder;
+
+    function assign(
+      actor: Actor,
+      overrides: Record<string, unknown> = {},
+      key?: string
+    ) {
+      return call<Holder>(
+        assignHolder,
+        "POST",
+        "/api/v1/ssk/office-holders",
+        actor.token,
+        {
+          key,
+          body: {
+            unitId: fx.units.bid,
+            roleKey: "unit_head",
+            tenantUserId: fx.holderUser.userId,
+            capacity: "definitive",
+            decreeRef: decree,
+            effectiveFrom: "2027-01-01T00:00:00+07:00",
+            ...overrides
+          }
+        }
+      );
+    }
+
+    test("THR-003: without a fresh step-up the appointment is 403 STEP_UP_REQUIRED, nothing is written and the refusal is audited", async () => {
+      if (!handlerReady) return;
+      const response = await assign(fx.dinasAdmin);
+
+      expect(response.status).toBe(403);
+      expect(response.body.error!.code).toBe("STEP_UP_REQUIRED");
+
+      const stored =
+        (await admin()`SELECT count(*)::int AS n FROM awcms_ssk_office_holders WHERE tenant_id = ${tenantId}`) as {
+          n: number;
+        }[];
+
+      expect(stored[0]!.n).toBe(0);
+
+      const audited = await auditRows(
+        "ssk.office_holder.step_up_refused",
+        fx.units.bid
+      );
+
+      expect(audited).toHaveLength(1);
+      expect(audited[0]!.severity).toBe("warning");
+
+      await staleStepUp(fx.dinasAdmin);
+      expect((await assign(fx.dinasAdmin)).body.error!.code).toBe(
+        "STEP_UP_REQUIRED"
+      );
+    });
+
+    test("TST-031-1 (first half): with a fresh step-up a definitive holder is appointed, with the contract's shape", async () => {
+      if (!handlerReady) return;
+      await stepUp(fx.dinasAdmin);
+      const response = await assign(fx.dinasAdmin);
+
+      expect(response.status).toBe(201);
+      expect(Object.keys(response.body.data!).sort()).toEqual(
+        [
+          "capacity",
+          "decreeRef",
+          "effectiveFrom",
+          "effectiveTo",
+          "holderName",
+          "id",
+          "revokedAt",
+          "roleKey",
+          "roleLabel",
+          "tenantUserId",
+          "unitId",
+          "unitName"
+        ].sort()
+      );
+      expect(response.body.data).toMatchObject({
+        unitId: fx.units.bid,
+        unitName: "Kantor bid",
+        roleKey: "unit_head",
+        roleLabel: "Atasan unit",
+        holderName: "Pejabat Contoh 01",
+        capacity: "definitive",
+        decreeRef: decree,
+        effectiveTo: null,
+        revokedAt: null
+      });
+      expect(response.body.data!.effectiveFrom).toBe(
+        "2026-12-31T17:00:00.000Z"
+      );
+      definitive = response.body.data!;
+    });
+
+    test("TST-031-2: a second definitive holder for the same office and period is refused", async () => {
+      if (!handlerReady) return;
+      await stepUp(fx.dinasAdmin);
+      const response = await assign(fx.dinasAdmin, {
+        tenantUserId: fx.secondUser.userId,
+        effectiveFrom: "2027-02-01T00:00:00+07:00"
+      });
+
+      expect(response.status).toBe(409);
+      expect(response.body.error!.code).toBe("HOLDER_OVERLAP");
+
+      // A term that ends before the next begins does not overlap: effectiveTo is exclusive.
+      const adjacent = await assign(fx.dinasAdmin, {
+        unitId: fx.units.sek,
+        roleKey: "secretary",
+        tenantUserId: fx.holderUser.userId,
+        effectiveFrom: "2027-01-01T00:00:00+07:00",
+        effectiveTo: "2027-02-01T00:00:00+07:00"
+      });
+      const next = await assign(fx.dinasAdmin, {
+        unitId: fx.units.sek,
+        roleKey: "secretary",
+        tenantUserId: fx.secondUser.userId,
+        effectiveFrom: "2027-02-01T00:00:00+07:00"
+      });
+
+      expect(adjacent.status).toBe(201);
+      expect(next.status).toBe(201);
+
+      const overlap = await assign(fx.dinasAdmin, {
+        unitId: fx.units.sek,
+        roleKey: "secretary",
+        tenantUserId: fx.secondUser.userId,
+        effectiveFrom: "2027-01-31T23:59:00+07:00",
+        effectiveTo: "2027-02-02T00:00:00+07:00"
+      });
+
+      expect(overlap.status).toBe(409);
+      expect(overlap.body.error!.code).toBe("HOLDER_OVERLAP");
+    });
+
+    test("TST-031-1: a Plh from the 3rd to the 7th is in effect on those days and not on the 8th", async () => {
+      if (!handlerReady) return;
+      await stepUp(fx.dinasAdmin);
+      // Whole days 3 to 7 March 2027 in WIB: [3 March 00:00, 8 March 00:00).
+      const plh = await assign(fx.dinasAdmin, {
+        tenantUserId: fx.secondUser.userId,
+        capacity: "acting_absent",
+        decreeRef: "SK Plh Contoh 02/2027",
+        effectiveFrom: "2027-03-03T00:00:00+07:00",
+        effectiveTo: "2027-03-08T00:00:00+07:00"
+      });
+
+      // Plh and Plt step in for the definitive holder: they do not conflict with the definitive term.
+      expect(plh.status).toBe(201);
+
+      const holderIdsOn = async (date: string) => {
+        const list = await call<{ items: Holder[] }>(
+          listHolders,
+          "GET",
+          "/api/v1/ssk/office-holders",
+          fx.dinasAdmin.token,
+          {
+            query: `unitId=${fx.units.bid}&activeOn=${date}`
+          }
+        );
+
+        return list.body.data!.items.filter(
+          (holder) => holder.capacity === "acting_absent"
+        ).length;
+      };
+
+      expect(await holderIdsOn("2027-03-02")).toBe(0);
+      expect(await holderIdsOn("2027-03-03")).toBe(1);
+      expect(await holderIdsOn("2027-03-07")).toBe(1);
+      expect(await holderIdsOn("2027-03-08")).toBe(0);
+    });
+
+    test("validation: Plt and Plh need an end, the end is after the start, ids and dates are well formed", async () => {
+      if (!handlerReady) return;
+      await stepUp(fx.dinasAdmin);
+      const missingEnd = await assign(fx.dinasAdmin, {
+        capacity: "acting_vacant"
+      });
+      const reversed = await assign(fx.dinasAdmin, {
+        capacity: "acting_vacant",
+        effectiveTo: "2026-12-01T00:00:00+07:00"
+      });
+      const bad = await assign(fx.dinasAdmin, {
+        roleKey: "king",
+        tenantUserId: "not-a-uuid",
+        decreeRef: "x",
+        effectiveFrom: "2027-01-01"
+      });
+      const fieldsOf = (r: { body: Envelope<Holder> }) =>
+        (r.body.error!.details as { fields: { field: string }[] }).fields
+          .map((f) => f.field)
+          .sort();
+
+      expect(missingEnd.status).toBe(400);
+      expect(fieldsOf(missingEnd)).toEqual(["effectiveTo"]);
+      expect(reversed.status).toBe(400);
+      expect(fieldsOf(reversed)).toEqual(["effectiveTo"]);
+      expect(fieldsOf(bad)).toEqual([
+        "decreeRef",
+        "effectiveFrom",
+        "roleKey",
+        "tenantUserId"
+      ]);
+
+      const unknownUser = await assign(fx.dinasAdmin, {
+        tenantUserId: "00000000-0000-4000-8000-000000000999"
+      });
+      const unknownUnit = await assign(fx.dinasAdmin, {
+        unitId: "00000000-0000-4000-8000-000000000998"
+      });
+
+      expect(fieldsOf(unknownUser)).toEqual(["tenantUserId"]);
+      expect(fieldsOf(unknownUnit)).toEqual(["unitId"]);
+    });
+
+    test("scope: a puskesmas admin cannot appoint in a dinas unit (403) nor end a dinas term (404)", async () => {
+      if (!handlerReady) return;
+      await stepUp(fx.pkm1Admin);
+      const appoint = await assign(fx.pkm1Admin, {
+        effectiveFrom: "2028-01-01T00:00:00+07:00"
+      });
+      const revoke = await call<Holder>(
+        revokeHolder,
+        "POST",
+        `/api/v1/ssk/office-holders/${definitive.id}/revoke`,
+        fx.pkm1Admin.token,
+        {
+          params: { officeHolderId: definitive.id },
+          body: { reason: "Alasan contoh yang cukup panjang" }
+        }
+      );
+
+      expect(appoint.status).toBe(403);
+      expect(revoke.status).toBe(404);
+
+      // Own unit works.
+      const own = await assign(fx.pkm1Admin, {
+        unitId: fx.units.pkm1,
+        roleKey: "final_approver",
+        tenantUserId: fx.secondUser.userId
+      });
+
+      expect(own.status).toBe(201);
+    });
+
+    test("the list: the register in scope, the holder's name from the profile, and the audit/idempotency rows hold no name, decree or reason", async () => {
+      if (!handlerReady) return;
+      const list = await call<{ items: Holder[]; nextCursor: string | null }>(
+        listHolders,
+        "GET",
+        "/api/v1/ssk/office-holders",
+        fx.auditor.token
+      );
+
+      expect(list.status).toBe(200);
+      expect(
+        list.body.data!.items.find((h) => h.id === definitive.id)!.holderName
+      ).toBe("Pejabat Contoh 01");
+
+      const pkm = await call<{ items: Holder[] }>(
+        listHolders,
+        "GET",
+        "/api/v1/ssk/office-holders",
+        fx.pkm1Admin.token
+      );
+
+      // The puskesmas admin reads only its own institution's register.
+      expect(
+        pkm.body.data!.items.every((h) => h.unitId === fx.units.pkm1)
+      ).toBe(true);
+
+      const audits = (await admin()`
+        SELECT attributes::text AS text FROM awcms_audit_events
+        WHERE tenant_id = ${tenantId} AND action LIKE 'ssk.office_holder.%'
+      `) as { text: string }[];
+      const keys = (await admin()`
+        SELECT response_body::text AS text FROM awcms_idempotency_keys
+        WHERE tenant_id = ${tenantId} AND request_scope LIKE 'ssk.office_holder.%'
+      `) as { text: string }[];
+
+      expect(audits.length).toBeGreaterThan(0);
+      expect(keys.length).toBeGreaterThan(0);
+
+      for (const row of [...audits, ...keys]) {
+        expect(row.text).not.toMatch(
+          /Pejabat Contoh|SK Contoh|SK Plh|Alasan contoh/
+        );
+      }
+    });
+
+    test("idempotency: a replay returns the same appointment once; the stored record keeps only the id", async () => {
+      if (!handlerReady) return;
+      await stepUp(fx.dinasAdmin);
+      const payload = {
+        unitId: fx.units.sek,
+        roleKey: "admin_head",
+        tenantUserId: fx.holderUser.userId,
+        effectiveFrom: "2027-06-01T00:00:00+07:00"
+      };
+      const first = await assign(fx.dinasAdmin, payload, "idem-holder-1");
+      const replay = await assign(fx.dinasAdmin, payload, "idem-holder-1");
+      const conflict = await assign(
+        fx.dinasAdmin,
+        { ...payload, decreeRef: "SK Lain 99/2027" },
+        "idem-holder-1"
+      );
+
+      expect(first.status).toBe(201);
+      expect(replay.status).toBe(201);
+      expect(replay.body.data).toEqual(first.body.data);
+      expect(conflict.status).toBe(409);
+      expect(conflict.body.error!.code).toBe("IDEMPOTENCY_CONFLICT");
+    });
+
+    test("revoke: a reason of at least 10 characters, a step-up, then the term ends; ending it again is a state conflict", async () => {
+      if (!handlerReady) return;
+      const path = `/api/v1/ssk/office-holders/${definitive.id}/revoke`;
+      const params = { officeHolderId: definitive.id };
+      const reason = "Mutasi ke unit lain sesuai keputusan contoh";
+
+      await staleStepUp(fx.dinasAdmin);
+      const noStepUp = await call<Holder>(
+        revokeHolder,
+        "POST",
+        path,
+        fx.dinasAdmin.token,
+        { params, body: { reason } }
+      );
+
+      expect(noStepUp.status).toBe(403);
+      expect(noStepUp.body.error!.code).toBe("STEP_UP_REQUIRED");
+
+      await stepUp(fx.dinasAdmin);
+      const short = await call<Holder>(
+        revokeHolder,
+        "POST",
+        path,
+        fx.dinasAdmin.token,
+        { params, body: { reason: "singkat" } }
+      );
+
+      expect(short.status).toBe(400);
+
+      const done = await call<Holder>(
+        revokeHolder,
+        "POST",
+        path,
+        fx.dinasAdmin.token,
+        { params, body: { reason } }
+      );
+
+      expect(done.status).toBe(200);
+      expect(done.body.data!.revokedAt).not.toBeNull();
+
+      const stored =
+        (await admin()`SELECT revoke_reason FROM awcms_ssk_office_holders WHERE id = ${definitive.id}`) as {
+          revoke_reason: string;
+        }[];
+
+      expect(stored[0]!.revoke_reason).toBe(reason);
+
+      const again = await call<Holder>(
+        revokeHolder,
+        "POST",
+        path,
+        fx.dinasAdmin.token,
+        { params, body: { reason } }
+      );
+
+      expect(again.status).toBe(409);
+      expect(again.body.error!.code).toBe("STATE_CONFLICT");
+
+      // The seat is free again: a new definitive term from after the revocation.
+      const next = await assign(fx.dinasAdmin, {
+        tenantUserId: fx.secondUser.userId,
+        effectiveFrom: new Date(Date.now() + 3_600_000).toISOString(),
+        decreeRef: "SK Contoh 03/2027"
+      });
+
+      expect(next.status).toBe(201);
+    });
+  });
+
+  // --- service areas: TST-039 -----------------------------------------------------------------
+
+  describe("service areas", () => {
+    const path = (unitId: string) =>
+      `/api/v1/ssk/units/${unitId}/service-areas`;
+    const get = (actor: Actor, unitId: string) =>
+      call<Areas>(getAreas, "GET", path(unitId), actor.token, {
+        params: { unitId }
+      });
+    const put = (
+      actor: Actor,
+      unitId: string,
+      villageCodes: string[],
+      rowVersion: number
+    ) =>
+      call<Areas>(putAreas, "PUT", path(unitId), actor.token, {
+        params: { unitId },
+        body: { villageCodes, rowVersion }
+      });
+
+    test("a new unit has an empty set at version 1, and a unit outside the caller's read scope is 404", async () => {
+      if (!handlerReady) return;
+      const own = await get(fx.pkm1Admin, fx.units.pkm1);
+
+      expect(own.status).toBe(200);
+      expect(own.body.data).toEqual({
+        unitId: fx.units.pkm1,
+        villages: [],
+        rowVersion: 1
+      });
+      expect((await get(fx.dinasAdmin, fx.units.pkm1)).status).toBe(404);
+    });
+
+    test("a puskesmas takes villages of the active dataset, named; the set is replaced and versioned", async () => {
+      if (!handlerReady) return;
+      const saved = await put(
+        fx.pkm1Admin,
+        fx.units.pkm1,
+        [V[0]!, V[1]!, V[2]!],
+        1
+      );
+
+      expect(saved.status).toBe(200);
+      expect(saved.body.data).toEqual({
+        unitId: fx.units.pkm1,
+        villages: [
+          { code: V[0]!, name: "Desa Contoh 1" },
+          { code: V[1]!, name: "Desa Contoh 2" },
+          { code: V[2]!, name: "Desa Contoh 3" }
+        ],
+        rowVersion: 2
+      });
+
+      const stale = await put(fx.pkm1Admin, fx.units.pkm1, [V[0]!], 1);
+
+      expect(stale.status).toBe(409);
+      expect(stale.body.error!.code).toBe("STALE_VERSION");
+
+      const same = await put(
+        fx.pkm1Admin,
+        fx.units.pkm1,
+        [V[2]!, V[1]!, V[0]!],
+        2
+      );
+
+      expect(same.status).toBe(200);
+      expect(same.body.data!.rowVersion).toBe(2);
+    });
+
+    test("validation: an unknown village names its index; a kind without a work area is refused", async () => {
+      if (!handlerReady) return;
+      const unknown = await put(
+        fx.pkm1Admin,
+        fx.units.pkm1,
+        [V[0]!, "99.99.99.9999"],
+        2
+      );
+
+      expect(unknown.status).toBe(400);
+      expect(unknown.body.error!.details).toEqual({
+        fields: [
+          { field: "villageCodes.1", message: "Kode desa tidak dikenal." }
+        ]
+      });
+
+      const bad = await call<Areas>(
+        putAreas,
+        "PUT",
+        path(fx.units.pkm1),
+        fx.pkm1Admin.token,
+        {
+          params: { unitId: fx.units.pkm1 },
+          body: { villageCodes: ["x", V[0], V[0]], rowVersion: 2 }
+        }
+      );
+
+      expect(bad.status).toBe(400);
+
+      const noArea = await put(fx.dinasAdmin, fx.units.bid, [V[0]!], 1);
+
+      expect(noArea.status).toBe(400);
+    });
+
+    test("TST-039-1: a pustu serves a village of its puskesmas", async () => {
+      if (!handlerReady) return;
+      const saved = await put(fx.pkm1Admin, fx.units.pustu1, [V[0]!], 1);
+
+      expect(saved.status).toBe(200);
+      expect(saved.body.data!.villages.map((village) => village.code)).toEqual([
+        V[0]!
+      ]);
+    });
+
+    test("a pustu cannot serve a village outside its puskesmas (OUTSIDE_PARENT_AREA)", async () => {
+      if (!handlerReady) return;
+      const outside = await put(
+        fx.pkm1Admin,
+        fx.units.pustu1,
+        [V[0]!, V[3]!],
+        2
+      );
+
+      expect(outside.status).toBe(409);
+      expect(outside.body.error!.code).toBe("OUTSIDE_PARENT_AREA");
+      expect(outside.body.error!.details).toMatchObject({ villageCode: V[3] });
+    });
+
+    test("TST-039-2: a village of one puskesmas cannot join another, and the owner is named", async () => {
+      if (!handlerReady) return;
+      const taken = await put(fx.pkm2Admin, fx.units.pkm2, [V[0]!], 1);
+
+      expect(taken.status).toBe(409);
+      expect(taken.body.error!.code).toBe("AREA_TAKEN");
+      expect(taken.body.error!.details).toEqual({
+        villageCode: V[0],
+        unitName: "Kantor pkm1"
+      });
+
+      const free = await put(fx.pkm2Admin, fx.units.pkm2, [V[3]!], 1);
+
+      expect(free.status).toBe(200);
+    });
+
+    test("a puskesmas cannot drop a village that a unit below it still serves", async () => {
+      if (!handlerReady) return;
+      const drop = await put(fx.pkm1Admin, fx.units.pkm1, [V[1]!, V[2]!], 2);
+
+      expect(drop.status).toBe(409);
+      expect(drop.body.error).toMatchObject({
+        code: "OUTSIDE_PARENT_AREA",
+        details: { villageCode: V[0], reason: "used_by_child" }
+      });
+
+      // Release it from the pustu first, then the puskesmas may drop it.
+      expect((await put(fx.pkm1Admin, fx.units.pustu1, [], 2)).status).toBe(
+        200
+      );
+      expect(
+        (await put(fx.pkm1Admin, fx.units.pkm1, [V[1]!, V[2]!], 2)).status
+      ).toBe(200);
+    });
+  });
+  // --- pickers: sskOfficeSearch, sskAccountSearch -----------------------------------------------
+
+  describe("pickers", () => {
+    type OfficeItem = {
+      officeId: string;
+      code: string;
+      name: string;
+      parentUnitId: string | null;
+      parentUnitName: string | null;
+    };
+    type AccountItem = { tenantUserId: string; name: string };
+
+    const offices = (actor: Actor, query = "") =>
+      call<{ items: OfficeItem[] }>(
+        searchOffices,
+        "GET",
+        "/api/v1/ssk/offices",
+        actor.token,
+        { query }
+      );
+    const accounts = (actor: Actor, query = "") =>
+      call<{ items: AccountItem[] }>(
+        searchAccounts,
+        "GET",
+        "/api/v1/ssk/accounts",
+        actor.token,
+        { query }
+      );
+
+    test("default-deny: no token is 401; a role without the permission is 403", async () => {
+      if (!handlerReady) return;
+
+      expect(
+        (await call(searchOffices, "GET", "/api/v1/ssk/offices", null)).status
+      ).toBe(401);
+      expect(
+        (
+          await call(searchAccounts, "GET", "/api/v1/ssk/accounts", null, {
+            query: "search=ab"
+          })
+        ).status
+      ).toBe(401);
+      // A pegawai reads units but manages none and appoints none.
+      expect((await offices(fx.pegawai)).status).toBe(403);
+      expect((await accounts(fx.pegawai, "search=ab")).status).toBe(403);
+      expect((await offices(fx.noRole)).status).toBe(403);
+      expect((await accounts(fx.noRole, "search=ab")).status).toBe(403);
+    });
+
+    // Own offices, so the earlier tests' use of the shared fixture cannot change the offer.
+    let pickPustu = "";
+    let pickBid = "";
+    let pickInactive = "";
+    let pickDeleted = "";
+
+    beforeAll(async () => {
+      if (!handlerReady) return;
+      pickPustu = await seedOffice("pick-pustu", fx.offices.pkm1);
+      pickBid = await seedOffice("pick-bid", fx.offices.dinas);
+      pickInactive = await seedOffice("pick-off", fx.offices.dinas);
+      pickDeleted = await seedOffice("pick-deleted", fx.offices.pkm1);
+      await admin()`UPDATE awcms_offices SET status = 'inactive' WHERE id = ${pickInactive}`;
+      await admin()`UPDATE awcms_offices SET deleted_at = now() WHERE id = ${pickDeleted}`;
+    });
+
+    test("offices: only active offices with no unit yet, under an office the caller can write units under", async () => {
+      if (!handlerReady) return;
+      const dinas = await offices(fx.dinasAdmin, "limit=50");
+
+      expect(dinas.status).toBe(200);
+      const byId = new Map(
+        dinas.body.data!.items.map((item) => [item.officeId, item])
+      );
+
+      // A free office under the dinas is offered, with its parent unit named.
+      expect(byId.get(pickBid)).toMatchObject({
+        code: "pick-bid",
+        parentUnitId: fx.units.d0
+      });
+      // An office that is a unit already, a root office (it needs the all-units scope),
+      // an inactive or deleted office, and an office under another institution
+      // (a puskesmas is its own institution) are not offered.
+      expect(byId.has(fx.offices.bid)).toBe(false);
+      expect(byId.has(fx.offices.plain)).toBe(false);
+      expect(byId.has(pickInactive)).toBe(false);
+      expect(byId.has(pickDeleted)).toBe(false);
+      expect(byId.has(pickPustu)).toBe(false);
+
+      const pkm = await offices(fx.pkm1Admin, "limit=50");
+      const pkmIds = pkm.body.data!.items.map((item) => item.officeId);
+
+      expect(pkmIds).toContain(pickPustu);
+      expect(pkmIds).not.toContain(pickBid);
+      expect(
+        (await offices(fx.pkm1Admin, "search=zzz")).body.data!.items
+      ).toEqual([]);
+      expect(
+        (await offices(fx.dinasAdmin, "search=pick-bid")).body.data!.items
+      ).toHaveLength(1);
+    });
+
+    test("offices: the offer is exactly what the create call accepts", async () => {
+      if (!handlerReady) return;
+      const offered = (await offices(fx.pkm1Admin, "search=pick-pustu")).body
+        .data!.items[0]!;
+      const created = await call<Unit>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.pkm1Admin.token,
+        {
+          body: {
+            officeId: offered.officeId,
+            unitKind: "pustu",
+            orgLevel: "puskesmas",
+            letterCode: "PST-PICK"
+          }
+        }
+      );
+
+      expect(created.status).toBe(201);
+      // It no longer appears once it is a unit.
+      expect(
+        (await offices(fx.pkm1Admin, "search=pick-pustu")).body.data!.items
+      ).toEqual([]);
+    });
+
+    test("accounts: name search of active accounts, two characters at least, id and name only", async () => {
+      if (!handlerReady) return;
+      const found = await accounts(fx.dinasAdmin, "search=Pejabat");
+
+      expect(found.status).toBe(200);
+      expect(found.body.data!.items.length).toBeGreaterThan(0);
+
+      for (const item of found.body.data!.items) {
+        expect(Object.keys(item).sort()).toEqual(["name", "tenantUserId"]);
+        expect(item.name.toLowerCase()).toContain("pejabat");
+      }
+
+      expect((await accounts(fx.dinasAdmin)).status).toBe(400);
+      expect((await accounts(fx.dinasAdmin, "search=a")).status).toBe(400);
+      expect((await accounts(fx.dinasAdmin, "search=ab&cursor=x")).status).toBe(
+        400
+      );
+      expect((await accounts(fx.dinasAdmin, "search=ab&limit=7")).status).toBe(
+        400
+      );
+      expect(
+        (await accounts(fx.dinasAdmin, "search=zzzzqq")).body.data!.items
+      ).toEqual([]);
+    });
+
+    test("accounts: an inactive account is not offered, and LIKE wildcards in the term are literal", async () => {
+      if (!handlerReady) return;
+      const target = fx.secondUser;
+
+      await admin()`UPDATE awcms_tenant_users SET status = 'inactive' WHERE id = ${target.userId}`;
+      const profile =
+        (await admin()`SELECT display_name FROM awcms_profiles WHERE id = ${target.profileId}`) as {
+          display_name: string;
+        }[];
+      const found = await accounts(
+        fx.dinasAdmin,
+        `search=${encodeURIComponent(profile[0]!.display_name)}`
+      );
+
+      expect(
+        found.body.data!.items.map((item) => item.tenantUserId)
+      ).not.toContain(target.userId);
+      await admin()`UPDATE awcms_tenant_users SET status = 'active' WHERE id = ${target.userId}`;
+
+      expect(
+        (await accounts(fx.dinasAdmin, "search=%25%25")).body.data!.items
+      ).toEqual([]);
+    });
+  });
+});
