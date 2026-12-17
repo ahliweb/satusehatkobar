@@ -400,5 +400,18 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // nothing, so a live-counts panel on `/admin/omnichannel-inbox` (reusing
   // `delivery-progress-client.ts`) is the recorded follow-up. It claims this key
   // and removes it from this ledger in that change.
-  "omnichannel_inbox.status.read"
+  "omnichannel_inbox.status.read",
+
+  // ssk (6) - Satu Sehat Kobar, issue S1/06. The approval flow and letter template
+  // server exists (`/api/v1/ssk/approval-policies*` and `/document-templates*`),
+  // and the two screens that use it (`/admin/ssk-approval-policies`,
+  // `/admin/ssk-document-templates`, issue S1/05) still gate on the stand-in
+  // `ssk.duty_orders.read`. Slice S1/07 (issue 184) switches them to these six
+  // keys and removes these lines in the same change.
+  "ssk.approval_policies.configure",
+  "ssk.approval_policies.publish",
+  "ssk.approval_policies.read",
+  "ssk.document_templates.configure",
+  "ssk.document_templates.publish",
+  "ssk.document_templates.read"
 ];

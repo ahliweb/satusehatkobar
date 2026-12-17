@@ -661,7 +661,10 @@ describe("the real repository", () => {
       // **+1 (cap 69) since Satu Sehat Kobar (issue S1/03).** The work area table
       // `awcms_ssk_unit_service_areas`: authored by an administrator, replaced as a
       // whole set, bounded by two unique keys, retained until OD-09 is decided.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(69);
+      // **+3 (cap 72) since Satu Sehat Kobar (issue S1/06).** The approval flow
+      // versions, their steps and the letter template versions: authored by an
+      // administrator, bounded by unique keys, retained until OD-09 is decided.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(72);
     });
 
     test("every entry names a table that really exists in sql/", () => {

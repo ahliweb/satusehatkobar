@@ -24,7 +24,8 @@ export const SSK_AUDIT_ATTRIBUTE_KEYS = [
   "capacity",
   "unitKind",
   "orgLevel",
-  "status"
+  "status",
+  "version"
 ] as const;
 
 export type SskAuditAttributeKey = (typeof SSK_AUDIT_ATTRIBUTE_KEYS)[number];
@@ -50,7 +51,15 @@ export const SSK_AUDIT_MESSAGES = {
   officeHolderRevoked: "SSK office holder revoked",
   officeHolderStepUpRefused:
     "SSK office holder write refused: step-up required",
-  serviceAreasReplaced: "SSK unit work areas replaced"
+  serviceAreasReplaced: "SSK unit work areas replaced",
+  approvalPolicyCreated: "SSK approval flow draft created",
+  approvalPolicyPublished: "SSK approval flow version published",
+  approvalPolicyStepUpRefused:
+    "SSK approval flow publication refused: step-up required",
+  documentTemplateCreated: "SSK letter template draft created",
+  documentTemplatePublished: "SSK letter template version published",
+  documentTemplateStepUpRefused:
+    "SSK letter template publication refused: step-up required"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
@@ -60,7 +69,13 @@ export const SSK_AUDIT_ACTIONS = {
   officeHolderAssigned: "ssk.office_holder.assigned",
   officeHolderRevoked: "ssk.office_holder.revoked",
   officeHolderStepUpRefused: "ssk.office_holder.step_up_refused",
-  serviceAreasReplaced: "ssk.unit_service_areas.replaced"
+  serviceAreasReplaced: "ssk.unit_service_areas.replaced",
+  approvalPolicyCreated: "ssk.approval_policy.created",
+  approvalPolicyPublished: "ssk.approval_policy.published",
+  approvalPolicyStepUpRefused: "ssk.approval_policy.step_up_refused",
+  documentTemplateCreated: "ssk.document_template.created",
+  documentTemplatePublished: "ssk.document_template.published",
+  documentTemplateStepUpRefused: "ssk.document_template.step_up_refused"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */

@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 443   |
-| `awcms_*` tables                    | 396   |
-| Tables with `FORCE` RLS             | 375   |
+| Migrations                          | 446   |
+| `awcms_*` tables                    | 399   |
+| Tables with `FORCE` RLS             | 378   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1163  |
-| Route files                         | 993   |
+| Test files                          | 1166  |
+| Route files                         | 997   |
 | ADR                                 | 348   |
 
 ### Modules
@@ -510,6 +510,9 @@
 | 441 | `sql/9003_awcms_ssk_master_data_permissions.sql`                            |
 | 442 | `sql/9004_awcms_ssk_master_data_schema.sql`                                 |
 | 443 | `sql/9005_awcms_ssk_master_data_policies_and_guards.sql`                    |
+| 444 | `sql/9006_awcms_ssk_approval_template_permissions.sql`                      |
+| 445 | `sql/9007_awcms_ssk_approval_template_schema.sql`                           |
+| 446 | `sql/9008_awcms_ssk_approval_template_policies_and_guards.sql`              |
 
 ### Tables & Row-Level Security
 
@@ -851,7 +854,10 @@
 | `awcms_ssk_agenda_events`                        | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_agendas`                              | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_approval_decisions`                   | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_approval_policies`                    | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
+| `awcms_ssk_approval_policy_steps`                | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_approval_steps`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_document_templates`                   | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_documents`                            | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_order_members`                   | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_order_rounds`                    | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
@@ -916,9 +922,9 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 818        |
+| `(root)`      | 819        |
 | `e2e`         | 36         |
-| `integration` | 305        |
+| `integration` | 307        |
 | `ssk-mock`    | 2          |
 | `unit`        | 2          |
 
@@ -926,7 +932,7 @@
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 831   |
+| `/api/v1/**`    | 835   |
 | `/admin/**`     | 131   |
 | publik / anonim | 31    |
 

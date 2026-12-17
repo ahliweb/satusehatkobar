@@ -96,6 +96,11 @@ export const NO_SUBJECT_DATA: readonly { table: string; reason: string }[] = [
       "ADR-0153 / Issue #1166. An allowed edge between two stages of a revision with its closed guard codes. It describes a process rule; there is no actor stamp on the row and nothing about a person."
   },
   {
+    table: "awcms_ssk_approval_policy_steps",
+    reason:
+      "Satu Sehat Kobar S1/06 (REQ-032). A step of an approval flow version: a step number, an office role key, a unit source, a condition, a final flag and a waiting limit in work days. It describes a rule of a process; there is no actor stamp on the row (the version it belongs to carries `created_by` and `published_by`, answered by `ssk.approval_policies`) and nothing about a person."
+  },
+  {
     table: "awcms_channel_account_health",
     reason:
       "ADR-0148 / Issue #1140. One row per ACCOUNT holding the latest health report: a state, a fixed reason code, a token expiry and quota figures. It records how an external account is doing, not anything about a person, and there is no actor stamp on the row at all."

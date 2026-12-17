@@ -21725,6 +21725,168 @@ Gated by `ssk.units.manage` (`ssk.office_holders.assign` demands a step-up that 
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/approval-policies` — List approval flow versions
+
+- **operationId**: `sskApprovalPolicyList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.approval_policies.read`. The versions of the flows of the organisation levels the caller's scope reaches, newest first, with their steps and `draftedByMe`. Keyset paginated.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | no       | string                 |             |
+| `cursor`           | query  | no       | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of versions.         | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/approval-policies` — Draft a new approval flow version
+
+- **operationId**: `sskApprovalPolicyCreate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.approval_policies.configure`. The version number is the highest one of the level plus one and is never reused. One to ten steps, numbered from 1; exactly one is final, it is the last and is always taken; `commitment_officer` is not a storable step role. The draft takes no effect until another administrator publishes it. A level outside the caller's scope is `403 ACCESS_DENIED`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskApprovalPolicyWrite`](#schema-sskapprovalpolicywrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The new draft.                                                                                                 | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT.                                                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/approval-policies/{policyId}/publish` — Publish an approval flow version
+
+- **operationId**: `sskApprovalPolicyPublish`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.approval_policies.publish`. A published version never changes; a later change is a new version. The person who drafted a version cannot publish it (`403 SELF_DECISION`, SOD-05). A version that is not a draft, or is below a version already published, is `409 STATE_CONFLICT`. `effectiveFrom` is a calendar day, not before today in Asia/Jakarta and not before the previous published version's (`400 VALIDATION_ERROR` on the field). Publishing version N retires the older drafts of the same level. A version outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. A draft whose last step is not the single final approver always taken is `409 FINAL_STEP_INVALID`. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up`, then repeats this request with the same Idempotency-Key.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policyId`         | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskPublish`](#schema-sskpublish)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The published version.                                                                                         | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT, FINAL_STEP_INVALID or IDEMPOTENCY_CONFLICT.                                                    | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/document-templates` — List letter template versions
+
+- **operationId**: `sskTemplateList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.document_templates.read`. The versions of the templates of the tenant, newest first, with their blocks and `draftedByMe`. A template is the same form for the whole tenant, so any scope reaches every version. Keyset paginated.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | no       | string                 |             |
+| `cursor`           | query  | no       | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of versions.         | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/document-templates` — Draft a new letter template version
+
+- **operationId**: `sskTemplateCreate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.document_templates.configure`. The version number is the highest one of the document type plus one and is never reused. The body is a list of structured blocks, never markup: text with angle brackets is refused (THR-013), and a `field` block names a value from a closed list. A signer title is for a travel order (SPD) only. The draft takes no effect until another administrator publishes it. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskTemplateWrite`](#schema-ssktemplatewrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The new draft.                                                                                                 | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT.                                                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/document-templates/{templateId}/publish` — Publish a letter template version
+
+- **operationId**: `sskTemplatePublish`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.document_templates.publish`. A published version never changes; a later change is a new version. A letter keeps the version it was issued with. The person who drafted a version cannot publish it (`403 SELF_DECISION`, SOD-06). A version that is not a draft, or is below a version already published, is `409 STATE_CONFLICT`. `effectiveFrom` is a calendar day, not before today in Asia/Jakarta and not before the previous published version's (`400 VALIDATION_ERROR` on the field). Publishing version N retires the older drafts of the same document type. A version outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up`, then repeats this request with the same Idempotency-Key.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `templateId`       | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskPublish`](#schema-sskpublish)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The published version.                                                                                         | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/duty-orders` — List duty orders in the caller's scope
 
 - **operationId**: `sskDutyOrderList`
@@ -31639,6 +31801,31 @@ Enum values: `post_published`, `scheduled_published`, `manual_editor_action`.
 }
 ```
 
+### Schema: SskApprovalPolicyWrite
+
+| Field      | Type                                              | Required | Nullable | Description |
+| ---------- | ------------------------------------------------- | -------- | -------- | ----------- |
+| `orgLevel` | [`SskOrgLevel`](#schema-sskorglevel)              | yes      | no       |             |
+| `steps`    | array of [`SskPolicyStep`](#schema-sskpolicystep) | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "orgLevel": "dinas",
+  "steps": [
+    {
+      "stepNo": 1,
+      "roleKey": "unit_head",
+      "unitSource": "own_unit",
+      "condition": "always",
+      "isFinal": false,
+      "maxWaitWorkDays": 1
+    }
+  ]
+}
+```
+
 ### Schema: SskCapacity
 
 Enum values: `definitive`, `acting_vacant`, `acting_absent`.
@@ -31647,6 +31834,16 @@ Enum values: `definitive`, `acting_vacant`, `acting_absent`.
 
 ```json
 "definitive"
+```
+
+### Schema: SskDocumentType
+
+Enum values: `st`, `spd`.
+
+**Example**
+
+```json
+"st"
 ```
 
 ### Schema: SskDutyOrderStatus
@@ -31721,6 +31918,44 @@ Enum values: `dinas`, `puskesmas`, `rumah_sakit`, `uptd`.
 "dinas"
 ```
 
+### Schema: SskPolicyStep
+
+| Field             | Type                                                       | Required | Nullable | Description                                                                    |
+| ----------------- | ---------------------------------------------------------- | -------- | -------- | ------------------------------------------------------------------------------ |
+| `stepNo`          | integer                                                    | yes      | no       |                                                                                |
+| `roleKey`         | [`SskOfficeHolderRoleKey`](#schema-sskofficeholderrolekey) | yes      | no       |                                                                                |
+| `unitSource`      | enum(`own_unit`, `parent_unit`, `institution`)             | yes      | no       |                                                                                |
+| `condition`       | enum(`always`, `has_cost`, `from_subunit`)                 | yes      | no       |                                                                                |
+| `isFinal`         | boolean                                                    | yes      | no       |                                                                                |
+| `maxWaitWorkDays` | integer                                                    | yes      | yes      | Waiting limit in work days (Monday to Friday); null means the default (OD-07). |
+
+**Example**
+
+```json
+{
+  "stepNo": 1,
+  "roleKey": "unit_head",
+  "unitSource": "own_unit",
+  "condition": "always",
+  "isFinal": false,
+  "maxWaitWorkDays": 1
+}
+```
+
+### Schema: SskPublish
+
+| Field           | Type          | Required | Nullable | Description |
+| --------------- | ------------- | -------- | -------- | ----------- |
+| `effectiveFrom` | string (date) | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "effectiveFrom": "2026-01-01"
+}
+```
+
 ### Schema: SskServiceAreasWrite
 
 | Field          | Type            | Required | Nullable | Description |
@@ -31734,6 +31969,50 @@ Enum values: `dinas`, `puskesmas`, `rumah_sakit`, `uptd`.
 {
   "villageCodes": ["string"],
   "rowVersion": 1
+}
+```
+
+### Schema: SskTemplateBlock
+
+| Field         | Type                                                                                                                                                                                                                                                                           | Required | Nullable | Description                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`        | enum(`letterhead`, `heading`, `text`, `field`, `members`, `destinations`, `itinerary`, `initials`, `signature`)                                                                                                                                                                | yes      | no       |                                                                                                                                        |
+| `text`        | string                                                                                                                                                                                                                                                                         | no       | no       | Plain text, required for `heading` and `text` and not allowed for any other kind. No angle brackets: a template is not HTML (THR-013). |
+| `placeholder` | enum(`document.number`, `document.date`, `document.place`, `unit.name`, `unit.address`, `duty_order.basis`, `duty_order.purpose`, `duty_order.location`, `duty_order.starts_on`, `duty_order.ends_on`, `signer.name`, `signer.title`, `signer.rank`, `signer.employee_number`) | no       | no       | Required for `field` and not allowed for any other kind. A closed list; the values are escaped where they are placed (THR-013).        |
+
+**Example**
+
+```json
+{
+  "kind": "letterhead",
+  "text": "string",
+  "placeholder": "document.number"
+}
+```
+
+### Schema: SskTemplateWrite
+
+| Field          | Type                                                    | Required | Nullable | Description |
+| -------------- | ------------------------------------------------------- | -------- | -------- | ----------- |
+| `documentType` | [`SskDocumentType`](#schema-sskdocumenttype)            | yes      | no       |             |
+| `legalBasis`   | string                                                  | yes      | no       |             |
+| `signerTitle`  | string                                                  | no       | yes      |             |
+| `blocks`       | array of [`SskTemplateBlock`](#schema-ssktemplateblock) | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "documentType": "st",
+  "legalBasis": "string",
+  "signerTitle": "string",
+  "blocks": [
+    {
+      "kind": "letterhead",
+      "text": "string",
+      "placeholder": "document.number"
+    }
+  ]
 }
 ```
 

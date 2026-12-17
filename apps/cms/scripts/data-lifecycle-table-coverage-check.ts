@@ -434,6 +434,21 @@ export const BOUNDED_BY_DESIGN: readonly {
       "One append-only row per decision, and at most one per step and one per person per round (unique keys), so the ceiling is the steps of all rounds. It is the evidence that a duty letter was approved and by whom, kept with the letter. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
   },
   {
+    table: "awcms_ssk_approval_policies",
+    reason:
+      "One row per version of the approval flow of an organisation level, bounded by the unique key (tenant, level, version): authored by an administrator, a handful a year. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/06. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. A published version is the record of what governed the letters issued under it, so an age-based purge (`executionMode: 'generic'`) would be actively wrong. The application role holds no DELETE (sql/9007)."
+  },
+  {
+    table: "awcms_ssk_approval_policy_steps",
+    reason:
+      "One row per step of a flow version, bounded by two unique keys (policy and step number, at most ten steps a version): written once with its draft and never changed. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/06. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. A published version is the record of what governed the letters issued under it, so an age-based purge (`executionMode: 'generic'`) would be actively wrong. The application role holds no DELETE (sql/9007)."
+  },
+  {
+    table: "awcms_ssk_document_templates",
+    reason:
+      "One row per version of a letter template, bounded by the unique key (tenant, document type, version): authored by an administrator, a handful a year. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/06. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. A published version is the record of what governed the letters issued under it, so an age-based purge (`executionMode: 'generic'`) would be actively wrong. The application role holds no DELETE (sql/9007)."
+  },
+  {
     table: "awcms_ssk_documents",
     reason:
       "One row per issued document (an ST, and one SPD per executor), bounded by a partial unique key over live rows; it holds the content snapshot of a numbered letter. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."

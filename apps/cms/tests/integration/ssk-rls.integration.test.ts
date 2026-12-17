@@ -30,6 +30,10 @@ import {
   setupIntegrationDatabase,
   teardownIntegrationDatabase
 } from "./harness";
+import {
+  seedPublishedPolicy,
+  seedPublishedTemplate
+} from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import {
@@ -257,6 +261,10 @@ async function seedOrder(
   `);
 }
 
+/** A published flow and a published template: a round and a document name them by foreign key (sql/9007). */
+let fixturePolicyId = "";
+let fixtureTemplateId = "";
+
 async function seedRound(
   tenantId: string,
   orderId: string,
@@ -265,7 +273,7 @@ async function seedRound(
   return one(getAdminSql()`
     INSERT INTO awcms_ssk_duty_order_rounds
       (tenant_id, duty_order_id, round_no, policy_id, snapshot, content_sha256, created_by)
-    VALUES (${tenantId}, ${orderId}, 1, gen_random_uuid(), '{}'::jsonb, ${HASH_1}, ${createdBy})
+    VALUES (${tenantId}, ${orderId}, 1, ${fixturePolicyId}, '{}'::jsonb, ${HASH_1}, ${createdBy})
     RETURNING id
   `);
 }
@@ -340,6 +348,17 @@ async function seedWorld(): Promise<World> {
   const head = await seedUser(TENANT_A, "head", "Pejabat Contoh 01");
   const auditor = await seedUser(TENANT_A, "auditor", "Auditor Contoh 01");
   const bUser = await seedUser(TENANT_B, "buser", "Pegawai Contoh 09");
+
+  fixturePolicyId = await seedPublishedPolicy(sql, {
+    tenantId: TENANT_A,
+    drafter: creator.userId,
+    publisher: other.userId
+  });
+  fixtureTemplateId = await seedPublishedTemplate(sql, {
+    tenantId: TENANT_A,
+    drafter: creator.userId,
+    publisher: other.userId
+  });
 
   // Institution A (a dinas): a0 > a1 > a2, a0 > a3. Institution C: c0, a second top
   // unit with no office parent. It is a `dinas` kind because a puskesmas must sit under
@@ -520,7 +539,7 @@ async function seedWorld(): Promise<World> {
     INSERT INTO awcms_ssk_documents
       (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
        content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-    VALUES (${TENANT_A}, ${orders.d6}, ${d6Round}, 'st', gen_random_uuid(), gen_random_uuid(),
+    VALUES (${TENANT_A}, ${orders.d6}, ${d6Round}, 'st', gen_random_uuid(), ${fixtureTemplateId},
             '{"nomor":"CONTOH/006"}'::jsonb, ${HASH_1}, '2027-02-01', 'paper', ${other.userId})
   `;
 
@@ -1215,7 +1234,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
       INSERT INTO awcms_ssk_documents
         (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
          content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-      VALUES (${TENANT_A}, ${orderId}, ${roundId}, 'st', gen_random_uuid(), gen_random_uuid(),
+      VALUES (${TENANT_A}, ${orderId}, ${roundId}, 'st', gen_random_uuid(), ${fixtureTemplateId},
               '{"nomor":"CONTOH/001"}'::jsonb, ${HASH_1}, '2027-02-01', 'paper', ${by})
     `;
 

@@ -11,12 +11,15 @@
  * database refuse reads outside the actor's scope, three read operations on
  * duty orders (`sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline`) and
  * the master data server of S1/03: units, office holders (appointment and
- * revocation behind a step-up) and unit work areas.
+ * revocation behind a step-up) and unit work areas, and the versioned records of
+ * S1/06: approval flows and letter templates (draft, publish by a second
+ * administrator behind a step-up, never edited afterwards; `sql/9006` to
+ * `sql/9008`).
  * Three admin screens exist: units and office holders (`/admin/ssk-units`, built in
  * S1/02 against the contract mock and joined to the server in S1/04), and the
  * approval flow and letter templates (`/admin/ssk-approval-policies` and
- * `/admin/ssk-document-templates`, built in S1/05 against the mock and not yet
- * joined to a server). The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes, approval flows, numbering, templates
+ * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joins
+ * them to the server of S1/06). The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -49,13 +52,32 @@ function stampOnly(input: {
   };
 }
 
+function versionedRecord(input: {
+  key: string;
+  tableName: string;
+  rationale: string;
+}): SubjectDataDescriptor {
+  return {
+    key: `ssk.${input.key}`,
+    tableName: input.tableName,
+    ownerModuleKey: SSK_MODULE_KEY,
+    subjectColumns: [
+      { column: "created_by", references: "tenant_user" },
+      { column: "published_by", references: "tenant_user" }
+    ],
+    exportable: false,
+    erasure: "severed_with_subject_row",
+    rationale: input.rationale
+  };
+}
+
 export const sskModule = defineModule({
   key: SSK_MODULE_KEY,
   name: "Satu Sehat Kobar",
   version: "0.1.0",
   status: "experimental",
   description:
-    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issues S1/01, S1/03 and S1/04). The foundation: eleven awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read or a write outside the actor's scope (fail-closed: a connection with no context reads or writes nothing), the read-only duty order operations, and the master data server (units, office holders, work areas). An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, joined to the master data server.",
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issues S1/01, S1/03 and S1/04). The foundation: fourteen awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read or a write outside the actor's scope (fail-closed: a connection with no context reads or writes nothing), the read-only duty order operations, the master data server (units, office holders, work areas), and the versioned approval flows and letter templates (draft, publish by a second administrator, never edited after). An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, joined to the master data server.",
   dependencies: [
     "tenant_admin",
     "profile_identity",
@@ -130,9 +152,39 @@ export const sskModule = defineModule({
       activityCode: "office_holders",
       action: "revoke",
       description: "Mengakhiri masa jabatan"
+    },
+    {
+      activityCode: "approval_policies",
+      action: "read",
+      description: "Membaca alur persetujuan"
+    },
+    {
+      activityCode: "approval_policies",
+      action: "configure",
+      description: "Menyusun draf alur"
+    },
+    {
+      activityCode: "approval_policies",
+      action: "publish",
+      description: "Menerbitkan versi alur"
+    },
+    {
+      activityCode: "document_templates",
+      action: "read",
+      description: "Membaca templat naskah"
+    },
+    {
+      activityCode: "document_templates",
+      action: "configure",
+      description: "Menyusun draf templat"
+    },
+    {
+      activityCode: "document_templates",
+      action: "publish",
+      description: "Menerbitkan versi templat"
     }
   ],
-  // Retention: the eleven tables answer in `BOUNDED_BY_DESIGN`
+  // Retention: the fourteen tables answer in `BOUNDED_BY_DESIGN`
   // (scripts/data-lifecycle-table-coverage-check.ts), because nothing may purge
   // them until the owner decides the retention schedule (OD-09).
   subjectData: [
@@ -160,6 +212,18 @@ export const sskModule = defineModule({
       tableName: "awcms_ssk_unit_service_areas",
       rationale:
         "The villages a unit serves; the only link to a person is the created_by stamp, which anonymising the identity already severs."
+    }),
+    versionedRecord({
+      key: "approval_policies",
+      tableName: "awcms_ssk_approval_policies",
+      rationale:
+        "A version of the approval flow of an organisation level; the only links to a person are the drafter and the publisher stamps, which anonymising the identity already severs."
+    }),
+    versionedRecord({
+      key: "document_templates",
+      tableName: "awcms_ssk_document_templates",
+      rationale:
+        "A version of a letter template (structured blocks, never a name); the only links to a person are the drafter and the publisher stamps, which anonymising the identity already severs."
     }),
     stampOnly({
       key: "agendas",

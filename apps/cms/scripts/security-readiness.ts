@@ -986,6 +986,13 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   // runtime role may INSERT and DELETE rows; a row is never changed in place (a
   // trigger refuses UPDATE for every role and the privilege is revoked).
   awcms_ssk_unit_service_areas: ["SELECT", "INSERT", "DELETE"],
+  // `sql/9007` (issue S1/06): an approval flow or letter template version is
+  // drafted (INSERT) and published (UPDATE of its own row, while a trigger holds
+  // a published row immutable); a flow's steps are written once with the draft
+  // and never changed, so they hold no UPDATE either.
+  awcms_ssk_approval_policies: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_approval_policy_steps: ["SELECT", "INSERT"],
+  awcms_ssk_document_templates: ["SELECT", "INSERT", "UPDATE"],
   awcms_hr_workforce_settings: ["SELECT", "INSERT", "UPDATE"],
   // ADR-0131 / `sql/180`. NOT retired -- nothing in `booking` is ever DELETEd (a
   // reservation is cancelled, a resource soft-deleted, an allocation released),

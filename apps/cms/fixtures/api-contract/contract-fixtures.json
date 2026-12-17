@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "c0fb36bb94f8f296e299e60a2bc0c281d9baf24ef27c889f2153eb66b926eb95",
+  "contractSha256": "46d699e30eec0dbeac93a6d38f3594c937823fb9ac4cd7fca4a8bd75ad69a2f7",
   "summary": {
-    "operations": 1087,
-    "fixtures": 2642,
+    "operations": 1093,
+    "fixtures": 2656,
     "declared": 13,
-    "generated": 2629,
+    "generated": 2643,
     "skipped": 19
   },
   "sharedResponses": {
@@ -57879,6 +57879,378 @@
         }
       },
       "operationId": "sskAccountSearch"
+    },
+    "GET /api/v1/ssk/approval-policies": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "orgLevel": "dinas",
+                  "version": 1,
+                  "status": "draft",
+                  "effectiveFrom": "2026-01-01",
+                  "draftedByMe": true,
+                  "steps": [
+                    {
+                      "stepNo": 1,
+                      "roleKey": "unit_head",
+                      "unitSource": "own_unit",
+                      "condition": "always",
+                      "isFinal": true,
+                      "maxWaitWorkDays": 1
+                    }
+                  ]
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskApprovalPolicyList"
+    },
+    "POST /api/v1/ssk/approval-policies": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "orgLevel": "dinas",
+              "version": 1,
+              "status": "draft",
+              "effectiveFrom": "2026-01-01",
+              "draftedByMe": true,
+              "steps": [
+                {
+                  "stepNo": 1,
+                  "roleKey": "unit_head",
+                  "unitSource": "own_unit",
+                  "condition": "always",
+                  "isFinal": true,
+                  "maxWaitWorkDays": 1
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskApprovalPolicyCreate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "orgLevel": "dinas",
+          "steps": [
+            {
+              "stepNo": 1,
+              "roleKey": "unit_head",
+              "unitSource": "own_unit",
+              "condition": "always",
+              "isFinal": true,
+              "maxWaitWorkDays": 1
+            }
+          ]
+        }
+      }
+    },
+    "POST /api/v1/ssk/approval-policies/{policyId}/publish": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "orgLevel": "dinas",
+              "version": 1,
+              "status": "draft",
+              "effectiveFrom": "2026-01-01",
+              "draftedByMe": true,
+              "steps": [
+                {
+                  "stepNo": 1,
+                  "roleKey": "unit_head",
+                  "unitSource": "own_unit",
+                  "condition": "always",
+                  "isFinal": true,
+                  "maxWaitWorkDays": 1
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskApprovalPolicyPublish",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "effectiveFrom": "2026-01-01"
+        }
+      }
+    },
+    "GET /api/v1/ssk/document-templates": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "documentType": "st",
+                  "version": 1,
+                  "status": "draft",
+                  "legalBasis": "example",
+                  "signerTitle": "example",
+                  "effectiveFrom": "2026-01-01",
+                  "draftedByMe": true,
+                  "blocks": [
+                    {
+                      "kind": "letterhead",
+                      "text": "example",
+                      "placeholder": "document.number"
+                    }
+                  ]
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskTemplateList"
+    },
+    "POST /api/v1/ssk/document-templates": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "documentType": "st",
+              "version": 1,
+              "status": "draft",
+              "legalBasis": "example",
+              "signerTitle": "example",
+              "effectiveFrom": "2026-01-01",
+              "draftedByMe": true,
+              "blocks": [
+                {
+                  "kind": "letterhead",
+                  "text": "example",
+                  "placeholder": "document.number"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskTemplateCreate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "documentType": "st",
+          "legalBasis": "example",
+          "signerTitle": "example",
+          "blocks": [
+            {
+              "kind": "letterhead",
+              "text": "example",
+              "placeholder": "document.number"
+            }
+          ]
+        }
+      }
+    },
+    "POST /api/v1/ssk/document-templates/{templateId}/publish": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "documentType": "st",
+              "version": 1,
+              "status": "draft",
+              "legalBasis": "example",
+              "signerTitle": "example",
+              "effectiveFrom": "2026-01-01",
+              "draftedByMe": true,
+              "blocks": [
+                {
+                  "kind": "letterhead",
+                  "text": "example",
+                  "placeholder": "document.number"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskTemplatePublish",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "effectiveFrom": "2026-01-01"
+        }
+      }
     },
     "GET /api/v1/ssk/duty-orders": {
       "responses": {
