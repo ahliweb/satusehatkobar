@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
+- Version: `v0.3.0`
 - Last updated: `2026-12-17`
-- Changeset: `Keputusan pemilik 2026-12-17: OD-11 (MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator), OD-21 (sesuai usulan, nomor HP wajib), OD-23 bagian foto (foto tamu wajib; angka kata sandi dan sesi tetap terbuka), OD-24 (sesuai usulan). Sebelumnya: OD-21 sampai OD-24 dipindahkan dari buku-tamu.md.`
+- Changeset: `Keputusan pemilik 2026-12-17 (kedua): OD-07 (tanpa jalur mendesak; terlambat sesudah 2 hari kerja) dan OD-12 (usulan kekritisan dan sasaran layanan diterima); angka OD-23 tetap ditetapkan sesudah pilot. Sebelumnya: OD-11, OD-21, OD-23 bagian foto, dan OD-24.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -56,8 +56,14 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-21 | Data tamu: Dinas Kesehatan sebagai pengendali (sama dengan OD-10), dasar pemrosesan pelaksanaan tugas dan kewenangan, nomor HP wajib. Sama dengan usulan. Isi pemberitahuan privasi tetap diperiksa bagian hukum sebelum pilot | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
 | OD-23 | Bagian foto saja: foto tamu **dipakai dan wajib** pada kedua saluran (difoto petugas di meja, atau swafoto tamu lewat QR); dilihat petugas buku tamu, auditor, dan pegawai yang dituju; dihapus lebih dulu daripada nomor HP dan tanda tangan, angkanya (ditetapkan pemilik; belum ditetapkan). Berbeda dari usulan (usulan: foto tidak dipakai). Tamu yang menolak difoto tidak dapat dicatat di SSK. Batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi **belum diputuskan**. Rinciannya di [buku-tamu.md](buku-tamu.md) dan DPIA-003 | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku (empat pertanyaan rincian foto) |
 | OD-24 | Petugas buku tamu, termasuk satpam yang bukan ASN, ditunjuk admin lembaga per titik dengan akun bertanggal akhir seperti akun lain. Sama dengan usulan | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-07 | Tidak ada jalur mendesak yang melewati persetujuan. Langkah yang belum diputus **2 hari kerja** (Senin sampai Jumat) sejak terbuka ditandai terlambat di Beranda dan antrean; pejabat yang berhalangan digantikan Plh. Angka dapat diubah sesudah pilot. Angka 2 hari kerja berasal dari opsi dialog, bukan dari usulan tertulis sebelumnya (usulan hanya menyebut penanda terlambat tanpa angka). Hari libur nasional belum dihitung karena SSK belum punya kalender libur | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-12 | Usulan [blueprint.md](blueprint.md) bagian 6 dan 7 diterima apa adanya: kekritisan **important**; p95 baca 500 ms pada 200 pengguna aktif; ketersediaan 99,5% per bulan pada jam kerja; RPO 24 jam; RTO 8 jam kerja. Semua angka belum diukur dan dibuktikan sebelum Gerbang 15 | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- OD-07 dan OD-12 diputuskan pemilik lewat dialog pilihan baku. Angka OD-23 (percobaan, sesi, ganti kata sandi) tetap ditetapkan sesudah pilot, sesuai usulan; dipilih lagi pada dialog yang sama.
 
 ### 2026-12-17 - v0.2.0
 

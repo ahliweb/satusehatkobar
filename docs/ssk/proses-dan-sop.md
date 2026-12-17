@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-17`
+- Changeset: `Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -50,7 +50,7 @@ Langkah setelah persetujuan di atas berlaku untuk jalur kertas. Jalur TTE dan SR
 | Keadaan | Yang dilakukan |
 | --- | --- |
 | Pejabat tidak ada | Admin menetapkan Plt atau Plh dengan dasar tertulis (SOP-002) |
-| Tugas mendesak sebelum persetujuan selesai | Belum diputuskan (OD-07). Sistem tidak menyediakan jalan pintas |
+| Tugas mendesak sebelum persetujuan selesai | Tidak ada jalur mendesak (OD-07, keputusan pemilik 17 Desember 2026). Langkah yang terbuka lebih dari 2 hari kerja ditandai terlambat; pejabat yang berhalangan digantikan Plh |
 | Surat terbit salah | Pejabat akhir mencabut, lalu ST baru dibuat (SOP-003) |
 | Aplikasi tidak dapat dipakai | Cara manual, dicatat menyusul. Nomor manual harus dari urutan terpisah (OD-03) |
 
@@ -126,6 +126,10 @@ Menurut Permendagri 18/2018 masa jabatan pengurus RT dan RW lima tahun. Tanggal 
 Bila layanan tidak dapat dihubungi dan petugas harus segera berangkat, operator mengalihkan ST ke kertas dengan alasan, lalu mengikuti SOP-001. Bila sertifikat pejabat habis atau dicabut, hubungi pengelola sertifikat di Diskominfo.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07).
 
 ### 2026-12-15 - v0.1.0
 

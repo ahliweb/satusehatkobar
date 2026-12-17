@@ -252,7 +252,7 @@ Sistem HARUS memulai putaran persetujuan baru dari langkah pertama ketika ST yan
 
 ### REQ-021 Antrean persetujuan
 
-Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, terurut dari yang paling lama menunggu.
+Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, terurut dari yang paling lama menunggu, dan menandai terlambat langkah yang terbuka melewati batas tunggunya (bawaan 2 hari kerja, OD-07) tanpa menyediakan jalan pintas.
 
 - **Persona:** PSN-04
 - **Prioritas:** Must
@@ -260,6 +260,8 @@ Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, t
 
 - **TST-021-1:** Given 4 ST menunggu Sekretaris dan 2 menunggu keuangan, When Sekretaris membuka antrean, Then 4 ST tampil dengan yang terlama di atas.
 - **TST-021-2:** Given antrean kosong, When dibuka, Then tampil keterangan bahwa tidak ada ST yang menunggu.
+- **TST-021-3:** Given langkah Sekretaris terbuka Kamis pukul 09.00 tanpa batas tunggu khusus, When antrean dibuka Senin pukul 09.01, Then ST itu bertanda Terlambat; bila dibuka Senin pukul 08.59, belum bertanda.
+- **TST-021-4:** Given pemohon menganggap ST-nya mendesak, When ia mencari cara mempercepat, Then sistem tidak menyediakan jalur yang melewati atau mendahului langkah persetujuan.
 
 ### REQ-022 Penanda tugas dalam aplikasi
 

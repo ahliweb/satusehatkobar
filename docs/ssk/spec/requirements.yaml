@@ -351,13 +351,15 @@ requirements:
     title: Antrean persetujuan
     persona: PSN-04
     moscow: Must
-    statement: Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, terurut dari yang paling lama menunggu.
+    statement: Sistem HARUS menampilkan kepada penyetuju hanya ST yang menunggu keputusannya, terurut dari yang paling lama menunggu, dan menandai terlambat langkah yang terbuka melewati batas tunggunya (bawaan 2 hari kerja, OD-07) tanpa menyediakan jalan pintas.
     measure: median lama tunggu per langkah
     scenarios:
       - Given 4 ST menunggu Sekretaris dan 2 menunggu keuangan, When Sekretaris membuka antrean, Then 4 ST tampil dengan yang terlama di atas.
       - Given antrean kosong, When dibuka, Then tampil keterangan bahwa tidak ada ST yang menunggu.
+      - Given langkah Sekretaris terbuka Kamis pukul 09.00 tanpa batas tunggu khusus, When antrean dibuka Senin pukul 09.01, Then ST itu bertanda Terlambat; bila dibuka Senin pukul 08.59, belum bertanda.
+      - Given pemohon menganggap ST-nya mendesak, When ia mencari cara mempercepat, Then sistem tidak menyediakan jalur yang melewati atau mendahului langkah persetujuan.
     ui: [UI-01, UI-07]
-    tbl: [awcms_ssk_approval_steps]
+    tbl: [awcms_ssk_approval_steps, awcms_ssk_approval_policy_steps]
     perm: [ssk.duty_decisions.approve]
     api: [sskApprovalTaskList]
     thr: [THR-001]

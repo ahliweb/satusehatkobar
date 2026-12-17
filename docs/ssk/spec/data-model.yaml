@@ -83,7 +83,7 @@ tables:
       - "unit_source | text | wajib | S1 | own_unit, parent_unit, institution"
       - "condition | text | wajib | S1 | always, has_cost, atau from_subunit"
       - "is_final | boolean | wajib | S1 | langkah pejabat akhir"
-      - "max_wait_hours | integer | opsional | S1 | batas tunggu untuk penanda terlambat; nilai ditetapkan pemilik (OD-07)"
+      - "max_wait_work_days | smallint | opsional | S1 | batas tunggu dalam hari kerja (Senin sampai Jumat) untuk penanda terlambat; kosong berarti 2 hari kerja (OD-07); CHECK >= 1"
   - name: awcms_ssk_agendas
     purpose: Kegiatan yang direncanakan unit.
     class: S1

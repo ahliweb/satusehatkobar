@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.1.2`
 - Last updated: `2026-12-17`
-- Changeset: `Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -289,7 +289,7 @@ Setiap permintaan membawa correlation ID ke log dan audit. Metrik berikut belum 
 
 | Metrik | Peringatan bila | Artinya |
 | --- | --- | --- |
-| Umur langkah `open` terlama | melewati batas tunggu (OD-07) | Antrean tidak dibuka |
+| Umur langkah `open` terlama | melewati batas tunggu, bawaan 2 hari kerja (OD-07) | Antrean tidak dibuka |
 | Umur `scan_status` pending terlama | 15 menit | Pemindai atau pekerja mati |
 | Umur outbox terlama | 10 menit | Pekerja mati |
 | Penolakan `MEMBER_CONFLICT` per minggu | tidak ada peringatan | Manfaat REQ-010 |
@@ -338,6 +338,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.2
+
+- Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07).
 
 ### 2026-12-17 - v0.1.1
 
