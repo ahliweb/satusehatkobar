@@ -17721,3 +17721,252 @@ msgstr "Hanya SPD yang punya sebutan penanda tangan."
 
 msgid "Enter at most 80 characters."
 msgstr "Isi paling banyak 80 karakter."
+
+msgid "Organizing unit"
+msgstr "Unit penyelenggara"
+
+msgid "Starts (WIB)"
+msgstr "Mulai (WIB)"
+
+msgid "Ends (WIB)"
+msgstr "Selesai (WIB)"
+
+msgid "Place"
+msgstr "Tempat"
+
+msgid "Proposed"
+msgstr "Diajukan"
+
+msgid "Enter 3 to 200 characters."
+msgstr "Isi 3 sampai 200 karakter."
+
+msgid "Enter at most 2000 characters."
+msgstr "Isi paling banyak 2000 karakter."
+
+msgid "Enter 2 to 200 characters."
+msgstr "Isi 2 sampai 200 karakter."
+
+msgid "Enter a valid date and time."
+msgstr "Isi tanggal dan jam yang sah."
+
+msgid "The end must be after the start."
+msgstr "Waktu selesai harus setelah waktu mulai."
+
+msgid "This request was already sent with different content. Reload and try again."
+msgstr "Permintaan ini sudah dikirim dengan isi yang berbeda. Muat ulang lalu coba lagi."
+
+msgid "The agenda changed since you opened it. It was reloaded; check it and try again."
+msgstr "Agenda sudah berubah sejak Anda membukanya. Agenda dimuat ulang; periksa lalu coba lagi."
+
+msgid "The units could not be loaded. Reload the page to choose one."
+msgstr "Unit tidak dapat dimuat. Muat ulang halaman untuk memilih unit."
+
+msgid "No personal data: no names, phone numbers or patient details."
+msgstr "Tanpa data pribadi: tanpa nama, nomor telepon, atau data pasien."
+
+msgid "Agendas"
+msgstr "Agenda"
+
+msgid "Plan the activities of your unit, propose them to your unit head and find them again."
+msgstr "Rencanakan kegiatan unit Anda, ajukan ke pejabat unit, dan temukan kembali."
+
+msgid "You are not allowed to view agendas."
+msgstr "Anda tidak berwenang melihat agenda."
+
+msgid "Agendas could not be loaded right now. Please try again later."
+msgstr "Agenda tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "The agendas of your unit. A confirmed agenda is the basis for a duty order."
+msgstr "Agenda unit Anda. Agenda yang dikonfirmasi menjadi dasar Surat Tugas."
+
+msgid "Agendas of {month}"
+msgstr "Agenda {month}"
+
+msgid "All agendas"
+msgstr "Semua agenda"
+
+msgid "Find agendas"
+msgstr "Cari agenda"
+
+msgid "Searches the title and the place."
+msgstr "Mencari pada judul dan tempat."
+
+msgid "Clear search"
+msgstr "Hapus pencarian"
+
+msgid "Previous month"
+msgstr "Bulan sebelumnya"
+
+msgid "Next month"
+msgstr "Bulan berikutnya"
+
+msgid "This month"
+msgstr "Bulan ini"
+
+msgid "Show all dates"
+msgstr "Tampilkan semua tanggal"
+
+msgid "Show by month"
+msgstr "Tampilkan per bulan"
+
+msgid "Calendar of {month}: days that have agendas"
+msgstr "Kalender {month}: hari yang memiliki agenda"
+
+msgid "{day}: {count} agendas"
+msgstr "{day}: {count} agenda"
+
+msgid "Showing the agendas of {day}."
+msgstr "Menampilkan agenda tanggal {day}."
+
+msgid "Show the whole period"
+msgstr "Tampilkan seluruh periode"
+
+msgid "The calendar counts the agendas loaded so far. Load more to complete it."
+msgstr "Kalender menghitung agenda yang sudah dimuat. Muat lebih banyak untuk melengkapinya."
+
+msgid "Agendas in the selected period"
+msgstr "Agenda pada periode yang dipilih"
+
+msgid "Time of the activity"
+msgstr "Waktu kegiatan"
+
+msgid "Open {title}"
+msgstr "Buka {title}"
+
+msgid "There are no agendas yet."
+msgstr "Belum ada agenda."
+
+msgid "Use the form below to plan the first one."
+msgstr "Pakai formulir di bawah untuk merencanakan yang pertama."
+
+msgid "No agenda matches your search."
+msgstr "Tidak ada agenda yang cocok dengan pencarian Anda."
+
+msgid "There is no agenda in this period."
+msgstr "Tidak ada agenda pada periode ini."
+
+msgid "The agendas could not be loaded."
+msgstr "Agenda tidak dapat dimuat."
+
+msgid "Plan an agenda"
+msgstr "Rencanakan agenda"
+
+msgid "An agenda starts as a draft that only you can change. Propose it to your unit head to have it confirmed."
+msgstr "Agenda dimulai sebagai draf yang hanya Anda yang dapat mengubahnya. Ajukan ke pejabat unit untuk dikonfirmasi."
+
+msgid "Save as draft"
+msgstr "Simpan sebagai draf"
+
+msgid "The agenda was saved as a draft."
+msgstr "Agenda disimpan sebagai draf."
+
+msgid "Agenda detail"
+msgstr "Detail agenda"
+
+msgid "See where an agenda stands and what comes next."
+msgstr "Lihat posisi agenda dan langkah berikutnya."
+
+msgid "You are not allowed to view this agenda."
+msgstr "Anda tidak berwenang melihat agenda ini."
+
+msgid "The agenda could not be loaded right now. Please try again later."
+msgstr "Agenda tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "Back to the agendas"
+msgstr "Kembali ke daftar agenda"
+
+msgid "Active duty orders: {count}"
+msgstr "Surat Tugas aktif: {count}"
+
+msgid "No description."
+msgstr "Tanpa uraian."
+
+msgid "A draft can be changed. Propose it when it is ready."
+msgstr "Draf dapat diubah. Ajukan bila sudah siap."
+
+msgid "Waiting for an officer of the unit to confirm or return it."
+msgstr "Menunggu pejabat unit untuk mengonfirmasi atau mengembalikannya."
+
+msgid "Confirmed. A duty order can now be created from it."
+msgstr "Dikonfirmasi. Surat Tugas kini dapat dibuat dari agenda ini."
+
+msgid "Cancelled. A cancelled agenda no longer changes."
+msgstr "Dibatalkan. Agenda yang dibatalkan tidak berubah lagi."
+
+msgid "Completed. A completed agenda no longer changes."
+msgstr "Selesai. Agenda yang selesai tidak berubah lagi."
+
+msgid "You created this agenda, so another officer of the unit confirms it."
+msgstr "Anda membuat agenda ini, jadi pejabat lain di unit ini yang mengonfirmasinya."
+
+msgid "Edit draft"
+msgstr "Ubah draf"
+
+msgid "Propose to the unit head"
+msgstr "Ajukan ke pejabat unit"
+
+msgid "Confirm agenda"
+msgstr "Konfirmasi agenda"
+
+msgid "Return for changes"
+msgstr "Kembalikan untuk diperbaiki"
+
+msgid "Cancel agenda"
+msgstr "Batalkan agenda"
+
+msgid "Create duty order"
+msgstr "Buat ST"
+
+msgid "Edit the draft"
+msgstr "Ubah draf"
+
+msgid "Save the draft"
+msgstr "Simpan draf"
+
+msgid "Discard changes"
+msgstr "Buang perubahan"
+
+msgid "The draft was saved."
+msgstr "Draf disimpan."
+
+msgid "Return the agenda"
+msgstr "Kembalikan agenda"
+
+msgid "Cancel the agenda"
+msgstr "Batalkan agenda"
+
+msgid "The reason goes back with the agenda so its author can fix it."
+msgstr "Alasan ikut dikembalikan bersama agenda agar pembuatnya dapat memperbaikinya."
+
+msgid "The reason is kept with the agenda."
+msgstr "Alasan disimpan bersama agenda."
+
+msgid "At least 10 characters."
+msgstr "Paling sedikit 10 karakter."
+
+msgid "Enter a reason of 10 to 1000 characters."
+msgstr "Isi alasan 10 sampai 1000 karakter."
+
+msgid "The agenda was proposed to the unit head."
+msgstr "Agenda diajukan ke pejabat unit."
+
+msgid "The agenda is confirmed."
+msgstr "Agenda dikonfirmasi."
+
+msgid "The agenda was returned as a draft."
+msgstr "Agenda dikembalikan menjadi draf."
+
+msgid "The agenda was cancelled."
+msgstr "Agenda dibatalkan."
+
+msgid "You cannot confirm an agenda you created. Ask another authorized officer of this unit to confirm it."
+msgstr "Anda tidak dapat mengonfirmasi agenda buatan sendiri. Minta pejabat lain yang berwenang di unit ini untuk mengonfirmasinya."
+
+msgid "You do not currently hold an office in this unit, so you cannot confirm its agenda."
+msgstr "Anda tidak sedang menjabat pejabat di unit ini, jadi tidak dapat mengonfirmasi agendanya."
+
+msgid "This agenda still has active duty orders ({codes}). Resolve them first."
+msgstr "Agenda ini masih memiliki Surat Tugas aktif ({codes}). Selesaikan lebih dulu."
+
+msgid "This agenda still has active duty orders. Resolve them first."
+msgstr "Agenda ini masih memiliki Surat Tugas aktif. Selesaikan lebih dulu."

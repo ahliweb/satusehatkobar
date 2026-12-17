@@ -1,0 +1,108 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-02 "Daftar dan kalender agenda" (issue S1/08): the
+ * agendas of the reader's unit as a searchable list and a monthly calendar, and
+ * the form that plans a new one as a draft (REQ-001, REQ-003).
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-agenda-screen.ts` renders into the
+ * root element and talks to `/api/v1/ssk/agendas` through `ssk-api-client.ts`. The
+ * screen is built against the contract mock (development flow step 11.1); the
+ * server and the switch to it are slices S1/09 and S1/10.
+ *
+ * ## Access
+ *
+ * The entry decision goes through `loadAdminScreen`. Until the server exists
+ * (slice S1/09 seeds the keys) the entry asks for `ssk.duty_orders.read`, the one
+ * key that is seeded for this module and not claimed by another screen, as a
+ * stand-in; slice S1/10 switches it to `ssk.agendas.read` and
+ * `ssk.agendas.create`. It authorizes nothing by itself: the API will enforce the
+ * real keys, and the database enforces the scope of rows.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskAgendaText } from "../../lib/ui/ssk-agenda-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskAgendaText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "duty_orders",
+    action: "read"
+  },
+  // No rows are read here: the screen reads through the API. Only the question
+  // that decides which controls exist is asked.
+  load: async ({ can }) => ({
+    create: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "read"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-agendas.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.listTitle} description={text.listDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-agendas-denied">
+      {text.listDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-agendas-error">
+      {text.listLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-agenda-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // The import is deliberate: it makes Astro bundle this script as an external
+  // file, because an import-free script is inlined and this app's CSP blocks
+  // inline scripts (see admin-form-client.ts).
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import {
+    mountSskAgendaList,
+    type SskAgendaListCapabilities
+  } from "../../lib/ui/ssk-agenda-screen";
+  import type { SskAgendaText } from "../../lib/ui/ssk-agenda-text";
+
+  const root = document.getElementById("ssk-agenda-root");
+
+  if (root) {
+    mountSskAgendaList(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskAgendaText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskAgendaListCapabilities>,
+      detailHref: (agendaId) =>
+        `/admin/ssk-agendas/${encodeURIComponent(agendaId)}`,
+      // Same origin. A development run points the screen at the contract mock
+      // through tests/ssk-mock/harness.ts, never through this page.
+      api: createSskApi()
+    });
+  }
+</script>

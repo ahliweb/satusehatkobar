@@ -130,6 +130,7 @@ paths:
                       regionCode: null
                       status: confirmed
                       activeDutyOrders: 1
+                      createdByMe: false
                       rowVersion: 3
                   nextCursor: null
                 meta:
@@ -223,6 +224,7 @@ paths:
                   regionCode: null
                   status: draft
                   activeDutyOrders: 0
+                  createdByMe: true
                   rowVersion: 1
                 meta:
                   correlationId: corr-contoh-0001
@@ -363,6 +365,7 @@ paths:
                   regionCode: null
                   status: confirmed
                   activeDutyOrders: 1
+                  createdByMe: false
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -477,6 +480,7 @@ paths:
                   regionCode: null
                   status: draft
                   activeDutyOrders: 1
+                  createdByMe: true
                   rowVersion: 2
                 meta:
                   correlationId: corr-contoh-0001
@@ -657,6 +661,7 @@ paths:
                   regionCode: null
                   status: proposed
                   activeDutyOrders: 1
+                  createdByMe: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -818,6 +823,7 @@ paths:
                   regionCode: null
                   status: confirmed
                   activeDutyOrders: 1
+                  createdByMe: false
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -988,6 +994,7 @@ paths:
                   regionCode: null
                   status: draft
                   activeDutyOrders: 1
+                  createdByMe: false
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -1162,6 +1169,7 @@ paths:
                   regionCode: null
                   status: cancelled
                   activeDutyOrders: 0
+                  createdByMe: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -13446,6 +13454,7 @@ components:
         - regionCode
         - status
         - activeDutyOrders
+        - createdByMe
         - rowVersion
       properties:
         id:
@@ -13481,6 +13490,9 @@ components:
             - completed
         activeDutyOrders:
           type: integer
+        createdByMe:
+          type: boolean
+          description: "true bila pembaca membuat agenda ini; pembuatnya tidak mengonfirmasinya (SOD-07) dan hanya pembuatnya mengubah drafnya."
         rowVersion:
           type: integer
     AgendaWrite:
