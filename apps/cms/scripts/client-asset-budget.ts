@@ -2279,8 +2279,20 @@ export const READER_BUDGET_BYTES = 39_000;
  * grows from 19,850 to 24,048 B for the office and account pickers, the
  * step-up dialog wiring (it reuses `commerce-stepup-client`'s prompt) and the
  * server error-code texts. Same rounding rule.
+ *
+ * **Satu Sehat Kobar S1/05 (derived product) then raises it to 628,600 B**,
+ * MEASURED 628,454 B on a local build of the S1/05 head. That head stacks the
+ * S1/02 to S1/04 screen (598,407 B at S1/04's head, whose raises to 594,400 B
+ * and 598,600 B are recorded above), so the S1/05 delta is about
+ * +30,047 B. The delta is the two new screens, `/admin/ssk-approval-policies`
+ * (11,337 B) and `/admin/ssk-document-templates` (12,103 B), plus the DOM helper
+ * module they share (`ssk-ui-kit`, 5,365 B, one chunk and not a copy in each
+ * screen) and the six new methods of the shared API client. Neither screen
+ * carries a hand-copied form lifecycle (they bind through
+ * `admin-form-client.ts`); the dictionary of both is rendered into the page, not
+ * into a script. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 598_600;
+export const APP_BUDGET_BYTES = 628_600;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

@@ -26,6 +26,7 @@ import {
   resetHandlerDatabase,
   teardownHandlerDatabase
 } from "./harness";
+import { seedPublishedPolicy } from "./ssk-version-fixtures";
 import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
@@ -308,10 +309,15 @@ async function seedFixture(): Promise<Fixture> {
     VALUES (${tenantId}, ${viaMember}, ${execEmployment}, true, 1, ${other.userId})
   `;
 
+  const policyId = await seedPublishedPolicy(admin(), {
+    tenantId,
+    drafter: creator.userId,
+    publisher: other.userId
+  });
   const round = await one(admin()`
     INSERT INTO awcms_ssk_duty_order_rounds
       (tenant_id, duty_order_id, round_no, policy_id, snapshot, content_sha256, created_by)
-    VALUES (${tenantId}, ${own}, 1, gen_random_uuid(), '{}'::jsonb, ${"c".repeat(64)}, ${creator.userId})
+    VALUES (${tenantId}, ${own}, 1, ${policyId}, '{}'::jsonb, ${"c".repeat(64)}, ${creator.userId})
     RETURNING id
   `);
 

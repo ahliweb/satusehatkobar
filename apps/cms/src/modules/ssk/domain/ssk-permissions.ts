@@ -601,7 +601,13 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.units.manage",
   "ssk.office_holders.read",
   "ssk.office_holders.assign",
-  "ssk.office_holders.revoke"
+  "ssk.office_holders.revoke",
+  "ssk.approval_policies.read",
+  "ssk.approval_policies.configure",
+  "ssk.approval_policies.publish",
+  "ssk.document_templates.read",
+  "ssk.document_templates.configure",
+  "ssk.document_templates.publish"
 ];
 
 /** Guards of the operations built so far; literal objects, see the header. */
@@ -640,6 +646,40 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "office_holders",
       action: "revoke" as const
+    }
+  },
+  approvalPolicies: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "approval_policies",
+      action: "read" as const
+    },
+    configure: {
+      moduleKey: "ssk",
+      activityCode: "approval_policies",
+      action: "configure" as const
+    },
+    publish: {
+      moduleKey: "ssk",
+      activityCode: "approval_policies",
+      action: "publish" as const
+    }
+  },
+  documentTemplates: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "document_templates",
+      action: "read" as const
+    },
+    configure: {
+      moduleKey: "ssk",
+      activityCode: "document_templates",
+      action: "configure" as const
+    },
+    publish: {
+      moduleKey: "ssk",
+      activityCode: "document_templates",
+      action: "publish" as const
     }
   }
 };

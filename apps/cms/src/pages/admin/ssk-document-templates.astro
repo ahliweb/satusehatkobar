@@ -1,0 +1,115 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-12 "Templat naskah" (issue S1/05): the versions
+ * of the duty letter and travel order templates, drafting a new version, and
+ * publishing a draft behind a step-up.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-template-screen.ts` renders into the
+ * root element and talks to `/api/v1/ssk/document-templates` through
+ * `ssk-api-client.ts`, now the real routes (development flow step 11.3; the screen
+ * was built against the contract mock in step 11.1 and nothing in it changed for
+ * the switch).
+ *
+ * ## Access
+ *
+ * The entry decision goes through `loadAdminScreen`, as every admin screen's
+ * does, and asks for `ssk.document_templates.read`. The same transaction then asks, with
+ * `can`, for `ssk.document_templates.configure` (drafting a version) and
+ * `ssk.document_templates.publish` (publishing one); a control that is not held is not
+ * rendered. That is a convenience only: the API enforces every key again, a
+ * publication needs a fresh step-up, and the database enforces the scope of rows
+ * and that whoever drafted a version does not publish it.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskVersionedText } from "../../lib/ui/ssk-versioned-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskVersionedText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "document_templates",
+    action: "read"
+  },
+  // No rows are read here: the screen reads through the API. Only the questions
+  // that decide which controls exist are asked, one decision each.
+  load: async ({ can }) => ({
+    configure: await can({
+      moduleKey: "ssk",
+      activityCode: "document_templates",
+      action: "configure"
+    }),
+    publish: await can({
+      moduleKey: "ssk",
+      activityCode: "document_templates",
+      action: "publish"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-document-templates.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.tplTitle} description={text.tplDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-templates-denied">
+      {text.tplDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-templates-error">
+      {text.tplLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-template-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // The import is deliberate: it makes Astro bundle this script as an external
+  // file, because an import-free script is inlined and this app's CSP blocks
+  // inline scripts (see admin-form-client.ts).
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import {
+    askSskTemplateStepUpCode,
+    mountSskTemplates,
+    type SskTemplateCapabilities
+  } from "../../lib/ui/ssk-template-screen";
+  import type { SskVersionedText } from "../../lib/ui/ssk-versioned-text";
+
+  const root = document.getElementById("ssk-template-root");
+
+  if (root) {
+    mountSskTemplates(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskVersionedText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskTemplateCapabilities>,
+      // Same origin. A development run points the screen at the contract mock
+      // through tests/ssk-mock/harness.ts, never through this page. A step-up
+      // refusal opens the authenticator code dialog the screen renders.
+      api: createSskApi({ askStepUpCode: askSskTemplateStepUpCode })
+    });
+  }
+</script>

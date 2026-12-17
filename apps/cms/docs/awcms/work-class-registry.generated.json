@@ -3137,6 +3137,26 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/approval-policies/[policyId]/publish.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/approval-policies/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/document-templates/[templateId]/publish.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/document-templates/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId].ts",
       "workClass": "interactive",
       "source": "factory"

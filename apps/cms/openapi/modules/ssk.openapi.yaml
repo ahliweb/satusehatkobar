@@ -707,6 +707,338 @@ paths:
                     $ref: "#/components/schemas/SskOfficeHolder"
                   meta:
                     type: object
+  /api/v1/ssk/approval-policies:
+    get:
+      operationId: sskApprovalPolicyList
+      tags:
+        - Satu Sehat Kobar
+      summary: List approval flow versions
+      description: "Gated by `ssk.approval_policies.read`. The versions of the flows of the organisation levels the caller's scope reaches, newest first, with their steps and `draftedByMe`. Keyset paginated."
+      x-permission: ssk.approval_policies.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskApprovalPolicy"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+    post:
+      operationId: sskApprovalPolicyCreate
+      tags:
+        - Satu Sehat Kobar
+      summary: Draft a new approval flow version
+      description: "Gated by `ssk.approval_policies.configure`. The version number is the highest one of the level plus one and is never reused. One to ten steps, numbered from 1; exactly one is final, it is the last and is always taken; `commitment_officer` is not a storable step role. The draft takes no effect until another administrator publishes it. A level outside the caller's scope is `403 ACCESS_DENIED`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.approval_policies.configure
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskApprovalPolicyWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskApprovalPolicy"
+                  meta:
+                    type: object
+  "/api/v1/ssk/approval-policies/{policyId}/publish":
+    post:
+      operationId: sskApprovalPolicyPublish
+      tags:
+        - Satu Sehat Kobar
+      summary: Publish an approval flow version
+      description: "Gated by `ssk.approval_policies.publish`. A published version never changes; a later change is a new version. The person who drafted a version cannot publish it (`403 SELF_DECISION`, SOD-05). A version that is not a draft, or is below a version already published, is `409 STATE_CONFLICT`. `effectiveFrom` is a calendar day, not before today in Asia/Jakarta and not before the previous published version's (`400 VALIDATION_ERROR` on the field). Publishing version N retires the older drafts of the same level. A version outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. A draft whose last step is not the single final approver always taken is `409 FINAL_STEP_INVALID`. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up`, then repeats this request with the same Idempotency-Key."
+      x-permission: ssk.approval_policies.publish
+      x-step-up: true
+      parameters:
+        - name: policyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskPublish"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STATE_CONFLICT, FINAL_STEP_INVALID or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The published version.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskApprovalPolicy"
+                  meta:
+                    type: object
+  /api/v1/ssk/document-templates:
+    get:
+      operationId: sskTemplateList
+      tags:
+        - Satu Sehat Kobar
+      summary: List letter template versions
+      description: "Gated by `ssk.document_templates.read`. The versions of the templates of the tenant, newest first, with their blocks and `draftedByMe`. A template is the same form for the whole tenant, so any scope reaches every version. Keyset paginated."
+      x-permission: ssk.document_templates.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskTemplate"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+    post:
+      operationId: sskTemplateCreate
+      tags:
+        - Satu Sehat Kobar
+      summary: Draft a new letter template version
+      description: "Gated by `ssk.document_templates.configure`. The version number is the highest one of the document type plus one and is never reused. The body is a list of structured blocks, never markup: text with angle brackets is refused (THR-013), and a `field` block names a value from a closed list. A signer title is for a travel order (SPD) only. The draft takes no effect until another administrator publishes it. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.document_templates.configure
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskTemplateWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskTemplate"
+                  meta:
+                    type: object
+  "/api/v1/ssk/document-templates/{templateId}/publish":
+    post:
+      operationId: sskTemplatePublish
+      tags:
+        - Satu Sehat Kobar
+      summary: Publish a letter template version
+      description: "Gated by `ssk.document_templates.publish`. A published version never changes; a later change is a new version. A letter keeps the version it was issued with. The person who drafted a version cannot publish it (`403 SELF_DECISION`, SOD-06). A version that is not a draft, or is below a version already published, is `409 STATE_CONFLICT`. `effectiveFrom` is a calendar day, not before today in Asia/Jakarta and not before the previous published version's (`400 VALIDATION_ERROR` on the field). Publishing version N retires the older drafts of the same document type. A version outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up`, then repeats this request with the same Idempotency-Key."
+      x-permission: ssk.document_templates.publish
+      x-step-up: true
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskPublish"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The published version.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskTemplate"
+                  meta:
+                    type: object
 components:
   schemas:
     SskDutyOrderStatus:
@@ -1231,3 +1563,207 @@ components:
           type: string
           minLength: 10
           maxLength: 1000
+    SskPolicyStep:
+      type: object
+      additionalProperties: false
+      required:
+        - stepNo
+        - roleKey
+        - unitSource
+        - condition
+        - isFinal
+        - maxWaitWorkDays
+      properties:
+        stepNo:
+          type: integer
+          minimum: 1
+        roleKey:
+          $ref: "#/components/schemas/SskOfficeHolderRoleKey"
+        unitSource:
+          type: string
+          enum:
+            - own_unit
+            - parent_unit
+            - institution
+        condition:
+          type: string
+          enum:
+            - always
+            - has_cost
+            - from_subunit
+        isFinal:
+          type: boolean
+        maxWaitWorkDays:
+          type: integer
+          nullable: true
+          minimum: 1
+          description: Waiting limit in work days (Monday to Friday); null means the default (OD-07).
+    SskVersionStatus:
+      type: string
+      enum:
+        - draft
+        - published
+        - retired
+    SskApprovalPolicy:
+      type: object
+      required:
+        - id
+        - orgLevel
+        - version
+        - status
+        - effectiveFrom
+        - draftedByMe
+        - steps
+      properties:
+        id:
+          type: string
+          format: uuid
+        orgLevel:
+          $ref: "#/components/schemas/SskOrgLevel"
+        version:
+          type: integer
+        status:
+          $ref: "#/components/schemas/SskVersionStatus"
+        effectiveFrom:
+          type: string
+          format: date
+          nullable: true
+        draftedByMe:
+          type: boolean
+          description: True when the caller drafted this version, who cannot publish it (SOD-05).
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskPolicyStep"
+    SskApprovalPolicyWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - orgLevel
+        - steps
+      properties:
+        orgLevel:
+          $ref: "#/components/schemas/SskOrgLevel"
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/SskPolicyStep"
+    SskPublish:
+      type: object
+      additionalProperties: false
+      required:
+        - effectiveFrom
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+    SskDocumentType:
+      type: string
+      enum:
+        - st
+        - spd
+    SskTemplateBlock:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - letterhead
+            - heading
+            - text
+            - field
+            - members
+            - destinations
+            - itinerary
+            - initials
+            - signature
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: "Plain text, required for `heading` and `text` and not allowed for any other kind. No angle brackets: a template is not HTML (THR-013)."
+        placeholder:
+          type: string
+          description: "Required for `field` and not allowed for any other kind. A closed list; the values are escaped where they are placed (THR-013)."
+          enum:
+            - document.number
+            - document.date
+            - document.place
+            - unit.name
+            - unit.address
+            - duty_order.basis
+            - duty_order.purpose
+            - duty_order.location
+            - duty_order.starts_on
+            - duty_order.ends_on
+            - signer.name
+            - signer.title
+            - signer.rank
+            - signer.employee_number
+    SskTemplate:
+      type: object
+      required:
+        - id
+        - documentType
+        - version
+        - status
+        - legalBasis
+        - signerTitle
+        - effectiveFrom
+        - draftedByMe
+        - blocks
+      properties:
+        id:
+          type: string
+          format: uuid
+        documentType:
+          $ref: "#/components/schemas/SskDocumentType"
+        version:
+          type: integer
+        status:
+          $ref: "#/components/schemas/SskVersionStatus"
+        legalBasis:
+          type: string
+        signerTitle:
+          type: string
+          nullable: true
+        effectiveFrom:
+          type: string
+          format: date
+          nullable: true
+        draftedByMe:
+          type: boolean
+          description: True when the caller drafted this version, who cannot publish it (SOD-06).
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskTemplateBlock"
+    SskTemplateWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - documentType
+        - legalBasis
+        - blocks
+      properties:
+        documentType:
+          $ref: "#/components/schemas/SskDocumentType"
+        legalBasis:
+          type: string
+          minLength: 3
+          maxLength: 160
+        signerTitle:
+          type: string
+          nullable: true
+          maxLength: 80
+        blocks:
+          type: array
+          minItems: 1
+          maxItems: 60
+          items:
+            $ref: "#/components/schemas/SskTemplateBlock"

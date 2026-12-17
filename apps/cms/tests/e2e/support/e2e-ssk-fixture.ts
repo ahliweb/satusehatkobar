@@ -26,7 +26,8 @@
  * permissions but no `ssk_*` role, and the SSK scope comes from the role code
  * and the employment (`modules/ssk/domain/scope.ts`). An administrator is the
  * `ssk_admin_lembaga` role with the five `ssk.units.*` and `ssk.office_holders.*`
- * permissions, employed at the top office of one institution (the dinas, a health
+ * permissions and the six approval flow and letter template ones (S1/07),
+ * employed at the top office of one institution (the dinas, a health
  * center, the laboratory). The session row is
  * written directly (a login would pay an argon2id verification for nothing), and
  * its step-up stamp is set by `stepUp` and `staleStepUp` because a real second
@@ -39,7 +40,13 @@ export const ADMIN_PERMISSIONS = [
   "ssk.units.manage",
   "ssk.office_holders.read",
   "ssk.office_holders.assign",
-  "ssk.office_holders.revoke"
+  "ssk.office_holders.revoke",
+  "ssk.approval_policies.read",
+  "ssk.approval_policies.configure",
+  "ssk.approval_policies.publish",
+  "ssk.document_templates.read",
+  "ssk.document_templates.configure",
+  "ssk.document_templates.publish"
 ] as const;
 
 export type SskActor = {
@@ -59,6 +66,12 @@ export type SskWorld = {
    * holders, and each health center or laboratory has an administrator of its own.
    */
   admin: SskActor;
+  /**
+   * A second administrator of the dinas. A flow or template version is drafted by
+   * one administrator and published by another (SOD-05 and SOD-06), so the
+   * approval screens need two people of the same scope.
+   */
+  adminB: SskActor;
   adminPkm1: SskActor;
   adminPkm2: SskActor;
   adminLab: SskActor;
@@ -105,7 +118,13 @@ export type SskWorld = {
 };
 
 function runId(): string {
-  return Date.now().toString(36).slice(-5).toUpperCase();
+  // Two specs seed a world when the write wave starts, and their workers can read
+  // the same millisecond; the random tail keeps their office codes apart.
+  const tail = Math.floor(Math.random() * 1296)
+    .toString(36)
+    .padStart(2, "0");
+
+  return (Date.now().toString(36).slice(-5) + tail).toUpperCase();
 }
 
 async function id(rows: Promise<unknown>): Promise<string> {
@@ -215,7 +234,9 @@ export async function seedSskWorld(
       const employment = await id(sql`
         INSERT INTO awcms_hr_employments
           (tenant_id, profile_id, employee_no, hired_on, tenant_user_id)
-        VALUES (${tenantId}, ${profile}, ${`99${Date.now().toString().slice(-8)}${counter}`}, '2026-01-01', ${tenantUserId})
+        VALUES (${tenantId}, ${profile}, ${`99${Math.floor(Math.random() * 1e8)
+          .toString()
+          .padStart(8, "0")}${counter}`}, '2026-01-01', ${tenantUserId})
         RETURNING id
       `);
 
@@ -232,6 +253,13 @@ export async function seedSskWorld(
   const admin = await actor(
     "admin",
     `Admin Contoh E2E ${run}`,
+    "ssk_admin_lembaga",
+    ADMIN_PERMISSIONS,
+    dinas
+  );
+  const adminB = await actor(
+    "admin-b",
+    `Admin Kedua Contoh E2E ${run}`,
     "ssk_admin_lembaga",
     ADMIN_PERMISSIONS,
     dinas
@@ -302,8 +330,12 @@ export async function seedSskWorld(
   const two = (divisor: number) =>
     String((Math.floor(Date.now() / divisor) % 90) + 10);
   const prefix = `99.${two(1000)}.${two(90_000)}`;
-  const villages = [1, 2, 3, 4].map(
-    (n) => `${prefix}.200${n}`
+  // The last segment is random as well: two specs seed a world in the same second
+  // when the write wave runs them in parallel (S1/07 added the second one), and
+  // the same time-derived prefix would then collide on `(dataset_id, code)`.
+  const tail = 1000 + Math.floor(Math.random() * 8000);
+  const villages = [0, 1, 2, 3].map(
+    (n) => `${prefix}.${tail + n}`
   ) as SskWorld["villages"];
   const active = (await sql`
     SELECT id FROM awcms_idn_region_datasets WHERE status = 'active' LIMIT 1
@@ -331,12 +363,14 @@ export async function seedSskWorld(
   }
 
   await stepUp({ sql, tenantId }, admin);
+  await stepUp({ sql, tenantId }, adminB);
 
   return {
     run,
     tenantId,
     databaseUrl,
     admin,
+    adminB,
     adminPkm1,
     adminPkm2,
     adminLab,

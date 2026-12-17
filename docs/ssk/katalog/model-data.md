@@ -103,6 +103,7 @@ Versi kebijakan alur persetujuan per tingkat organisasi.
 | `status` | text | wajib | S1 | draft, published, retired |
 | `effective_from` | date | opsional | S1 | wajib saat terbit |
 | `published_by` | uuid | opsional | S1 | berbeda dari created_by (CHECK) |
+| `published_at` | timestamptz | opsional | S1 | waktu terbit; terisi bersama effective_from dan published_by |
 
 ## awcms_ssk_approval_policy_steps
 
@@ -349,8 +350,10 @@ Versi templat naskah ST dan SPD.
 | `status` | text | wajib | S1 | draft, published, retired |
 | `body` | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas |
 | `legal_basis` | text | wajib | S0 | peraturan yang diikuti bentuknya, misalnya Perbup 7/2025 Lampiran I |
-| `signer_title` | text | opsional | S1 | sebutan penerbit SPD: Pejabat Pembuat Komitmen atau Pengguna Anggaran/Kuasa Pengguna Anggaran (OD-04) |
+| `signer_title` | text | opsional | S1 | sebutan penerbit SPD: Pejabat Pembuat Komitmen atau Pengguna Anggaran/Kuasa Pengguna Anggaran (OD-04); hanya untuk SPD |
+| `effective_from` | date | opsional | S1 | wajib saat terbit; naskah memakai versi terbit dengan effective_from terbesar yang tidak melewati tanggal naskah |
 | `published_by` | uuid | opsional | S1 | FK awcms_tenant_users |
+| `published_at` | timestamptz | opsional | S1 | waktu terbit; terisi bersama effective_from dan published_by |
 
 ## awcms_ssk_documents
 

@@ -60,7 +60,13 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   officeHolderAssigned: "ssk_office_holder",
   officeHolderRevoked: "ssk_office_holder",
   officeHolderStepUpRefused: "ssk_unit",
-  serviceAreasReplaced: "ssk_unit"
+  serviceAreasReplaced: "ssk_unit",
+  approvalPolicyCreated: "ssk_approval_policy",
+  approvalPolicyPublished: "ssk_approval_policy",
+  approvalPolicyStepUpRefused: "ssk_approval_policy",
+  documentTemplateCreated: "ssk_document_template",
+  documentTemplatePublished: "ssk_document_template",
+  documentTemplateStepUpRefused: "ssk_document_template"
 };
 
 /**
