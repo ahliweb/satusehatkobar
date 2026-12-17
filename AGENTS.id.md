@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:9d26199e04247751fb0fe16024a18ecc026980739332a4d5365ff05ac9fd3a80 -->
+<!-- i18n-source-hash: sha256:3b2e08af42c5a79d441965f45ed2939cede0598b09ef7a56f2ecb32f3c212643 -->
 
 # AGENTS.md — kontrak kerja Satu Sehat Kobar
 
@@ -14,7 +14,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi internal untuk merencanakan kegiatan dan 
 
 ## Aturan yang didahulukan
 
-**Tidak ada kode fitur SSK sebelum Gerbang 9.** Tabel `awcms_ssk_*`, izin `ssk.*`, rute `/api/v1/ssk`, dan layar admin SSK tidak boleh ditambahkan sebelum pemilik mencatat bahwa [Gerbang 9](docs/ssk/gerbang-9.md) lolos. Sampai saat itu pekerjaannya adalah spesifikasi, prototipe, keputusan, dan fondasi. Kode yang mendahului spesifikasi memaksa spesifikasi mengikuti kode.
+**Tidak ada kode fitur SSK sebelum spesifikasinya.** Aturan sebelumnya "tidak ada kode fitur sebelum Gerbang 9". Pada 17 Desember 2026 pemilik membuat pengecualian ([ADR-SSK-0014](docs/ssk/adr/0014-pengecualian-gerbang-oleh-pemilik.md)): slice S1 dibangun sekarang, mengikuti urutan [draf issue S1](docs/ssk/riset/s1-draf-issue.md), walaupun Gerbang 9 belum lolos. Gerbang 9 tetap tercatat belum lolos; butir non-teknisnya pindah ke Gerbang 15. Kode tetap mengikuti spesifikasi: tabel, izin, rute, atau layar yang belum ada di `docs/ssk/spec/` atau `docs/ssk/kontrak/` dispesifikasikan di sana dulu. Slice selain S1 (T1, E1, E2) tetap menunggu Gerbang 9-nya sendiri kecuali pemilik memperluas pengecualian. Pengguna nyata baru boleh ditambahkan setelah cadangan luar-host ada dan satu latihan pemulihan berhasil.
 
 ## Sumber kebenaran
 
