@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.2`
-- Last updated: `2026-12-15`
-- Changeset: `Semua OD yang menahan Gerbang 9 slice S1 sudah diputuskan; gerbang tetap belum lolos.`
+- Version: `v0.1.3`
+- Last updated: `2026-12-17`
+- Changeset: `Slice E1 dan E2: OD-18 dan OD-19 diputuskan; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara menunggu pihak luar. Sebelumnya: Semua OD yang menahan Gerbang 9 slice S1 sudah diputuskan; gerbang tetap belum lolos.`
 
 **Hasil 15 Desember 2026: belum lolos.** Halaman ini persiapan, bukan berita acara. Berita acara dibuat orang yang berwenang setelah semua butir terbukti.
 
@@ -42,7 +42,7 @@ Tambahan untuk slice E1, yang punya gerbang sendiri:
 
 | Butir | Keadaan | Yang dibutuhkan |
 | --- | --- | --- |
-| OD-13: penerima akun, dasar, dan cara masuk | **Belum** | Keputusan dinas bersama bagian hukum |
+| OD-13: penerima akun, dasar, dan cara masuk | **Belum**; ada posisi kerja pemilik (17 Desember 2026), dasar untuk RT dan RW serta cara masuk tanpa e-mail belum | Pendapat bagian hukum |
 | Daftar kegiatan yang tidak boleh dibagikan | **Belum** | Dinas, dari usulan SOP-005 |
 | Uji UXT-007 dan UXT-008 dengan perangkat desa | **Belum** | Satu kecamatan yang bersedia |
 | DPIA-002 disetujui | **Belum** | Pengendali data dan bagian hukum |
@@ -51,7 +51,7 @@ Tambahan untuk slice E2, yang juga punya gerbang sendiri:
 
 | Butir | Keadaan | Yang dibutuhkan |
 | --- | --- | --- |
-| OD-17 sampai OD-20 | **Belum** | Bagian hukum, Diskominfo, dinas kearsipan |
+| OD-17 sampai OD-20 | OD-18 dan OD-19 **sudah** (17 Desember 2026). OD-17 dan OD-20 **belum**; ada sikap sementara pemilik | Pendapat tertulis bagian hukum dan dinas kearsipan (#156), jawaban Diskominfo (#157) |
 | Salinan kontrak dicocokkan dengan layanan pengembangan BSrE | **Belum** | Kredensial pengembangan |
 | Spesifikasi antarmuka SRIKANDI | **Belum**; hanya menahan adaptor `api` | ANRI |
 | Uji UXT-009 dan UXT-010 | **Belum** | Satu kepala lembaga, satu operator |
@@ -70,6 +70,10 @@ Tambahan untuk slice E2, yang juga punya gerbang sendiri:
 Perubahan spesifikasi setelah Gerbang 9 kembali melewati gerbang ini untuk bagian yang berubah. Kode tidak boleh mendahului spesifikasinya.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.3
+
+- Slice E1 dan E2: OD-18 dan OD-19 diputuskan; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara menunggu pihak luar.
 
 ### 2026-12-15 - v0.1.2
 

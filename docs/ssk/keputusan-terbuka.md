@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
+- Version: `v0.4.0`
 - Last updated: `2026-12-17`
-- Changeset: `Keputusan pemilik 2026-12-17 (kedua): OD-07 (tanpa jalur mendesak; terlambat sesudah 2 hari kerja) dan OD-12 (usulan kekritisan dan sasaran layanan diterima); angka OD-23 tetap ditetapkan sesudah pilot. Sebelumnya: OD-11, OD-21, OD-23 bagian foto, dan OD-24.`
+- Changeset: `Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19 diterima sesuai usulan; OD-13 sebagai posisi kerja dan OD-17 serta OD-20 sebagai sikap sementara, ketiganya menunggu pihak luar. Sebelumnya: OD-07, OD-12, OD-11, OD-21, OD-23 bagian foto, OD-24.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -31,7 +31,7 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-19 | Pejabat membuktikan kehendaknya dengan OTP lewat e-mail atau dengan passphrase? | OTP, dengan e-mail dinas | Gerbang 9 slice E2 |
 | OD-20 | Siapa memasang dan mengelola Esign Client Service, dan siapa mengurus izin BSrE serta ANRI? | Diskominfo; dinas kesehatan sebagai pemakai | Gerbang 9 slice E2 |
 | OD-21 | Apa dasar pemrosesan data tamu, siapa pengendalinya, dan apa isi pemberitahuan privasinya? Apakah nomor HP wajib? | Dinas sebagai pengendali, sama dengan OD-10; dasar pelaksanaan tugas dan kewenangan; nomor HP wajib karena kolom buku tamu yang berlaku memuatnya. Diperiksa bagian hukum | Gerbang 9 slice T1 |
-| OD-22 | Berapa lama baris kunjungan, nomor HP, dan tanda tangan disimpan? | Nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Foto tamu dihapus lebih dulu lagi (urutan diputuskan di OD-23). Angkanya mengikuti jadwal retensi daerah (OD-09) | Gerbang 15 slice T1 |
+| OD-22 | Berapa lama baris kunjungan, nomor HP, dan tanda tangan disimpan? | Nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Foto tamu dihapus lebih dulu lagi (urutan diputuskan di OD-23). Angkanya mengikuti jadwal retensi daerah (OD-09). Perbup 9/2020 mewajibkan pemusnahan arsip lewat panitia dan berita acara; apakah buku tamu termasuk arsip ditanyakan ke dinas kearsipan ([K/04 tata kearsipan](riset/k04-tata-kearsipan.md) bagian 4) | Gerbang 15 slice T1 |
 | OD-23 | Berapa batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi? Apakah foto tamu dipakai? | Nilai ditetapkan pemilik setelah pilot; foto tidak dipakai | Gerbang 9 slice T1 |
 | OD-24 | Siapa memegang peran petugas buku tamu di setiap titik, termasuk satpam yang bukan ASN? | Ditunjuk admin lembaga per titik, bertanggal akhir seperti akun lain | Gerbang 9 slice T1 |
 
@@ -58,8 +58,17 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-24 | Petugas buku tamu, termasuk satpam yang bukan ASN, ditunjuk admin lembaga per titik dengan akun bertanggal akhir seperti akun lain. Sama dengan usulan | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
 | OD-07 | Tidak ada jalur mendesak yang melewati persetujuan. Langkah yang belum diputus **2 hari kerja** (Senin sampai Jumat) sejak terbuka ditandai terlambat di Beranda dan antrean; pejabat yang berhalangan digantikan Plh. Angka dapat diubah sesudah pilot. Angka 2 hari kerja berasal dari opsi dialog, bukan dari usulan tertulis sebelumnya (usulan hanya menyebut penanda terlambat tanpa angka). Hari libur nasional belum dihitung karena SSK belum punya kalender libur | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
 | OD-12 | Usulan [blueprint.md](blueprint.md) bagian 6 dan 7 diterima apa adanya: kekritisan **important**; p95 baca 500 ms pada 200 pengguna aktif; ketersediaan 99,5% per bulan pada jam kerja; RPO 24 jam; RTO 8 jam kerja. Semua angka belum diukur dan dibuktikan sebelum Gerbang 15 | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-13 | **Posisi kerja**, bukan keputusan final: akun mitra mulai dari kecamatan dan desa di wilayah pilot; RW dan RT menyusul; pusat dan provinsi hanya melihat rekap. Dasar pemrosesan untuk ketua RT dan RW serta cara masuk tanpa e-mail **masih menunggu pendapat bagian hukum**, jadi Gerbang 9 slice E1 tetap tertahan | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-17 | **Sikap sementara**, menunggu pendapat tertulis (#156): jalur TTE lewat SSK tetap mati. Ini bukan jawaban atas pertanyaan hukumnya | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-18 | SPD tetap kertas karena halaman belakangnya disahkan pejabat di tempat tujuan; TTE hanya untuk ST. Sama dengan usulan. Berlaku bila jalur TTE dinyalakan (OD-17) | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-19 | Pejabat membuktikan kehendaknya untuk TTE dengan OTP lewat e-mail dinas. Sama dengan usulan. Berlaku bila jalur TTE dinyalakan (OD-17) | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-20 | **Sikap sementara**, menunggu jawaban tertulis Diskominfo (#157): Diskominfo diusulkan memasang dan mengelola Esign Client Service serta mengurus izin BSrE dan ANRI; dinas kesehatan sebagai pemakai. Belum disetujui Diskominfo | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
 
 ## Changelog
+
+### 2026-12-17 - v0.4.0
+
+- OD-13 (posisi kerja), OD-17 dan OD-20 (sikap sementara), OD-18 dan OD-19 (sesuai usulan) dicatat dari dialog pilihan baku. Usulan OD-22 menautkan temuan Perbup 9/2020 tentang pemusnahan arsip. OD-13, OD-17, dan OD-20 tetap menunggu bagian hukum, dinas kearsipan, dan Diskominfo.
 
 ### 2026-12-17 - v0.3.0
 

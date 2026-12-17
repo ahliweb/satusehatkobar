@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Ringkasan Perbup Kotawaringin Barat 12/2025 untuk SSK (#149, langkah 2 dan 3).`
+- Version: `v0.2.0`
+- Last updated: `2026-12-17`
+- Changeset: `Perbup 12/2025 dibaca sampai akhir: Penjelasan Lampiran II (bagian 3a) dan pencarian kata kunci seluruh naskah. Sebelumnya: ringkasan sampai awal Penjelasan Lampiran II (#149).`
 
-Ringkasan ini untuk [#149](https://github.com/ahliweb/satusehatkobar/issues/149). Penyusunnya bukan penasihat hukum, dan ringkasan ini bukan penilaian hukum. Naskah dibaca dari [salinan JDIH BPK](https://peraturan.bpk.go.id/Download/381755/Perbup%20Kobar%20No.%2012%20Tahun%202025.pdf) pada 15 Desember 2026, sampai awal Penjelasan Lampiran II. Sisa Penjelasan Lampiran II belum terbaca.
+Ringkasan ini untuk [#149](https://github.com/ahliweb/satusehatkobar/issues/149). Penyusunnya bukan penasihat hukum, dan ringkasan ini bukan penilaian hukum. Naskah dibaca dari [salinan JDIH BPK](https://peraturan.bpk.go.id/Download/381755/Perbup%20Kobar%20No.%2012%20Tahun%202025.pdf) pada 15 Desember 2026 sampai awal Penjelasan Lampiran II, lalu sampai akhir naskah (54 halaman) pada 17 Desember 2026.
 
 ## 1. Identitas
 
@@ -30,20 +30,33 @@ Ringkasan ini untuk [#149](https://github.com/ahliweb/satusehatkobar/issues/149)
 - **Lampiran II, transportasi:** tiket pesawat, taksi, transportasi darat antarkabupaten/kota, dan transportasi dari Kotawaringin Barat ke luar wilayah (darat dan laut per kali, udara pulang-pergi).
 - **Satuan yang muncul:** OH, OJ, OK, OB, OP, Orang/Kali, Orang/PP, Unit, Stel, Per Hari.
 
+## 3a. Penjelasan Lampiran II
+
+Penjelasan tidak memuat tarif. Isinya cara memakai satuan biaya.
+
+- **Bagian II butir 2.1, tiket pesawat pulang-pergi:** boleh melebihi standar bila ada bukti pengeluaran riil (at cost).
+- **Bagian II butir 2.2, taksi:** satuan per sekali jalan untuk empat ruas: kantor asal ke simpul transportasi, simpul tujuan ke tempat tujuan, dan kebalikannya. Bila taksi tidak terjangkau, dipakai satuan transportasi darat atau lainnya, dan ruas tanpa tarif dibiayai at cost. Boleh melebihi standar dengan bukti riil.
+- **Bagian II butir 2.3 sampai 2.5:** transportasi darat dari ibu kota provinsi ke kabupaten dan kota di provinsi, dari DKI Jakarta ke daerah sekitarnya, dan dari Kotawaringin Barat ke luar wilayah kabupaten.
+- **Bagian I dan III sampai V:** honorarium, konsumsi rapat, pemeliharaan, sewa, dan keperluan kantor. Tidak terkait ST.
+- Penjelasan tidak menyebut uang harian, penginapan, dan representasi. Ketiganya tetap batas tertinggi di Lampiran I.
+- **Arti bagi SSK:** baris tiket dan taksi perlu isian alasan dan bukti bila nilainya melewati tarif, sejalan dengan bagian 6.
+
 ## 4. Yang tidak diatur
 
-- **Kode rekening:** tidak disebut di batang tubuh maupun lampiran yang terbaca. Pilihan kode rekening tetap bagian OD-05.
+- **Kode rekening:** kata "rekening" tidak muncul di seluruh naskah. Pilihan kode rekening tetap bagian OD-05.
 - **Mekanisme pembaruan:** tidak ada jadwal pembaruan berkala. Tarif berubah bila perbup diganti.
 - **Prosedur SPD dan pertanggungjawaban:** diatur Perbup 2/2024, bukan perbup ini.
-- **Transportasi lokal di dalam kabupaten:** tidak ada baris khusus di bagian yang terbaca.
+- **Transportasi lokal di dalam kabupaten:** tidak ada baris khusus.
+- **Persetujuan pelampauan tarif:** selain syarat bukti riil, tidak ada alur persetujuan.
 
 ## 5. Yang belum jelas
 
 - **Judul tidak konsisten:** bagian "Menetapkan" menyebut "Standar Biaya Umum", sedangkan judul menyebut "Standar Harga Satuan".
 - **Singkatan ganda:** Pasal 1 angka 9 dan angka 10 sama-sama disingkat "SSH" dengan arti berbeda.
 - **Pembuka lampiran** menyebut "Peraturan Presiden", tampaknya sisa templat.
+- **Penomoran Penjelasan butir 2.2** melompat dari 1) ke 3). Salah ketik, tidak mengubah arti.
 
-Ketiganya tidak mengubah tarif, tetapi perlu dikonfirmasi ke bagian hukum bila SSK merujuk perbup ini di layar atau di naskah.
+Keempatnya tidak mengubah tarif, tetapi perlu dikonfirmasi ke bagian hukum bila SSK merujuk perbup ini di layar atau di naskah.
 
 ## 6. Usulan untuk OD-05
 
@@ -54,6 +67,10 @@ Tidak ada keputusan yang diambil di sini. Bahan untuk lembar keputusan OD-05 di 
 - Perbup 12/2025 tetap berlaku sampai ada penggantinya; SSK tidak menebak tanggal penggantian.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- Penjelasan Lampiran II dibaca sampai akhir (bagian 3a); tidak ada kode rekening di seluruh naskah.
 
 ### 2026-12-15 - v0.1.0
 
