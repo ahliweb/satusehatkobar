@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-15`
-- Changeset: `Mencatat keputusan pemilik 15 Desember 2026: jawaban 403 diterima dan situs publik belum diputuskan.`
+- Version: `v0.2.0`
+- Last updated: `2026-12-17`
+- Changeset: `Diterapkan di tenant staging 17 Desember 2026 atas pilihan pemilik: 23 modul nonaktif, 18 aktif. Sebelumnya: keputusan pemilik 15 Desember 2026, jawaban 403 diterima dan situs publik belum diputuskan.`
 
 Halaman ini menjalankan akibat [ADR-SSK-0001](adr/0001-bangun-ulang-dari-awcms-one.md): modul template yang bukan bagian SSK dinonaktifkan per tenant sebelum deployment. Yang diubah hanya status modul untuk satu tenant. Tidak ada modul, tabel, migrasi, atau data yang dihapus, dan kode `apps/cms` tidak berubah.
 
@@ -185,7 +185,26 @@ Lingkungan: PostgreSQL 18.7 kosong dengan 437 migrasi, `cms` dalam mode pengemba
 | Aktifkan kembali dalam urutan terbalik | 23 jawaban 200; 41 dari 41 aktif; `GET /api/v1/commerce/products` kembali 200 |
 | Data tetap ada | Satu kategori sintetis dibuat saat aktif, dibaca 403 saat nonaktif, dan terbaca lagi setelah diaktifkan kembali |
 
+## 10. Penerapan di staging, 17 Desember 2026
+
+Dijalankan atas pilihan pemilik (dialog pilihan baku) di tenant sintetis staging (`https://ssk-staging.dinkes.top`). Daftar dan urutannya sama dengan bagian 4. Bedanya hanya tempat menjalankan: skrip dijalankan di dalam wadah `cms` terhadap `http://127.0.0.1:4321`, dengan kata sandi pemilik dibaca dari berkas rahasia di server lewat stdin, tidak pernah dicetak. Token tidak dicetak, dan sesi ditutup di akhir.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Sebelum: modul aktif | 41 dari 41 |
+| Menonaktifkan 23 modul sesuai urutan bagian 4 | 23 jawaban 200 |
+| Sesudah: modul aktif | 18 aktif, 23 nonaktif |
+| `GET /api/v1/commerce/products`, `/booking/resources`, `/reports/tenant-activity` | 403 `MODULE_DISABLED` (sebelumnya 200) |
+| `GET /api/v1/hr-workforce/employments`, `/users`, `/blog/posts` | 200 |
+| Kesehatan publik `/api/v1/health` | 200 |
+
+Keenam modul situs publik dan `email` tetap aktif karena keputusannya masih terbuka (bagian 7). Produksi belum dipasang; langkah yang sama dijalankan di tenant produksi setelah tenant itu dibuat. Mundur: bagian 8.
+
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- Bagian 10: penerapan di tenant staging atas pilihan pemilik. 23 modul nonaktif dengan jawaban 200, 18 tetap aktif, rute modul nonaktif dijawab 403 `MODULE_DISABLED`.
 
 ### 2026-12-15 - v0.1.1
 
