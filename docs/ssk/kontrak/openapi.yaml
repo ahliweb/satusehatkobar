@@ -4284,7 +4284,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 NOT_OFFICE_HOLDER:
@@ -5526,7 +5526,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -5690,7 +5690,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -6184,7 +6184,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 SELF_DECISION:
@@ -6626,7 +6626,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 SELF_DECISION:
@@ -6945,6 +6945,9 @@ paths:
                     error:
                       code: OUTSIDE_PARENT_AREA
                       message: Desa ini di luar wilayah kerja puskesmas induk.
+                      details:
+                        villageCode: 99.01.01.2002
+                        reason: not_in_parent
                     meta:
                       correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:
@@ -7483,7 +7486,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -9017,7 +9020,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
                 SELF_DECISION:
@@ -10761,7 +10764,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -10906,7 +10909,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -11149,7 +11152,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -12530,7 +12533,7 @@ paths:
                     success: false
                     error:
                       code: STEP_UP_REQUIRED
-                      message: Masukkan kata sandi atau kode autentikator Anda sekali lagi.
+                      message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":

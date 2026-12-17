@@ -132,7 +132,31 @@ export type SskUiTextKey =
   | "levelRumahSakit"
   | "levelUptd"
   | "navUnits"
-  | "chooseUnit";
+  | "chooseUnit"
+  | "fieldOfficeSearch"
+  | "officePick"
+  | "officeNone"
+  | "officeOption"
+  | "officeOptionUnder"
+  | "fieldUserSearch"
+  | "userPick"
+  | "userNone"
+  | "userTooShort"
+  | "searching"
+  | "pickerError"
+  | "stepUpTitle"
+  | "stepUpMessage"
+  | "stepUpCode"
+  | "stepUpConfirm"
+  | "errStepUpFailed"
+  | "errStepUpNotActive"
+  | "errStepUpLocked"
+  | "errStepUpCancelled"
+  | "errUnitConflict"
+  | "errTermEnded"
+  | "errStateConflict"
+  | "errOutsideParentUsed"
+  | "errIdempotency";
 
 export type SskUiText = Readonly<Record<SskUiTextKey, string>>;
 
@@ -171,9 +195,9 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     villagesCaption: t("Villages in the work area"),
     formCreateUnit: t("Register a unit"),
     formEditUnit: t("Change a unit"),
-    fieldOffice: t("Office ID"),
+    fieldOffice: t("Office"),
     hintOffice: t(
-      "The office the unit stands for. The unit's name and its parent follow that office."
+      "Only offices that are not units yet are listed. The unit's name and its parent follow the office you choose."
     ),
     fieldKind: t("Unit kind"),
     fieldLevel: t("Organization level"),
@@ -185,7 +209,7 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     fieldContact: t("Letterhead contact (optional)"),
     fieldStatus: t("Status"),
     saveUnit: t("Save unit"),
-    edit: t("Change"),
+    edit: t("Edit"),
     cancel: t("Cancel"),
     saving: t("Saving…"),
     errSummary: t("Check the marked fields."),
@@ -201,12 +225,12 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     errGeneric: t("The change could not be saved. Try again."),
     errNotFound: t("This record was not found."),
     errStepUp: t(
-      "This action asks for your password again, and this screen cannot ask for it yet."
+      "This action needs a recent check with your authenticator and it could not be completed. Nothing was changed."
     ),
     errHolderOverlap: t("A definitive holder already serves in that period."),
     errAreaTaken: t("Village {village} is already the work area of {unit}."),
     errOutsideParent: t(
-      "This village is outside the work area of the parent health center."
+      "Village {village} is outside the work area of the parent health center."
     ),
     errReasonShort: t("Write a reason of at least 10 characters."),
     savedUnit: t("The unit was saved."),
@@ -218,8 +242,10 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     formAssign: t("Set an office holder"),
     fieldHolderUnit: t("Unit"),
     fieldRole: t("Office"),
-    fieldUser: t("Account ID of the holder"),
-    hintUser: t("The login account that will receive the approval queue."),
+    fieldUser: t("Account of the holder"),
+    hintUser: t(
+      "Type at least 2 letters of the name, then choose the login account that will receive the approval queue."
+    ),
     fieldCapacity: t("Capacity"),
     fieldDecree: t("Decree reference"),
     fieldFrom: t("From (date)"),
@@ -273,6 +299,46 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     levelRumahSakit: t("Hospital"),
     levelUptd: t("Technical implementation unit"),
     navUnits: t("Units and office holders"),
-    chooseUnit: t("Choose a unit")
+    chooseUnit: t("Choose a unit"),
+    fieldOfficeSearch: t("Find an office"),
+    officePick: t("Choose an office"),
+    officeNone: t(
+      "No office matches. Offices that are already units are not listed."
+    ),
+    officeOption: t("{name} ({code})"),
+    officeOptionUnder: t("{name} ({code}), under {parent}"),
+    fieldUserSearch: t("Find an account"),
+    userPick: t("Choose an account"),
+    userNone: t("No account matches."),
+    userTooShort: t("Type at least 2 letters to search."),
+    searching: t("Searching…"),
+    pickerError: t("The search could not be done. Try again."),
+    stepUpTitle: t("Confirm it is you"),
+    stepUpMessage: t(
+      "This action needs a recent second-factor check. Enter the code from your authenticator app, then it continues."
+    ),
+    stepUpCode: t("Authenticator code"),
+    stepUpConfirm: t("Verify and continue"),
+    errStepUpFailed: t("The code was not accepted. Nothing was changed."),
+    errStepUpNotActive: t(
+      "This account has no authenticator set up, so the action cannot be confirmed yet."
+    ),
+    errStepUpLocked: t("Too many wrong codes. Try again later."),
+    errStepUpCancelled: t(
+      "The confirmation was cancelled. Nothing was changed."
+    ),
+    errUnitConflict: t(
+      "This office is already registered as a unit, or the offices above it loop back on themselves."
+    ),
+    errTermEnded: t("This term has already ended."),
+    errStateConflict: t(
+      "The request conflicts with the current state. Reload and check."
+    ),
+    errOutsideParentUsed: t(
+      "A unit below this health center still serves village {village}. Remove it there first."
+    ),
+    errIdempotency: t(
+      "This request key was already used for a different request. Reload and try again."
+    )
   };
 }

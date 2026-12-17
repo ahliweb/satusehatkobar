@@ -1,10 +1,10 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:0455776938e205045c1f7bb28148af601bc4261e52d707120a4778ca78dbccbc -->
+<!-- i18n-source-hash: sha256:ee9595f1b2e0274a105a787786467c315372ad3ad536d23560cc6e14912446d4 -->
 
 # `ssk`
 
-Modul **Satu Sehat Kobar**, produk turunan untuk merencanakan kegiatan dan menerbitkan surat tugas (ST) yang disetujui di sebuah dinas kesehatan kabupaten. Kebutuhan, model data, dan matriks akses ada di [spesifikasi SSK](../../../../../docs/ssk/spec/) di akar repositori; berkas ini adalah peta kodenya. Modul berstatus `experimental`. Satu-satunya layar admin sejauh ini, `/admin/ssk-units` (unit, pejabat, dan wilayah kerja, slice S1/02), dibangun terhadap mock kontrak dan belum membaca server.
+Modul **Satu Sehat Kobar**, produk turunan untuk merencanakan kegiatan dan menerbitkan surat tugas (ST) yang disetujui di sebuah dinas kesehatan kabupaten. Kebutuhan, model data, dan matriks akses ada di [spesifikasi SSK](../../../../../docs/ssk/spec/) di akar repositori; berkas ini adalah peta kodenya. Modul berstatus `experimental`. Satu-satunya layar admin sejauh ini, `/admin/ssk-units` (unit, pejabat, dan wilayah kerja, slice S1/02), membaca dan menulis lewat rute server modul ini (slice S1/04) dengan `ssk.units.read` sebagai izin masuknya.
 
 Slice S1/01 membangun kerangkanya: modul, sepuluh tabel, katalog izin, dua lapis otorisasi, dan tiga rute baca. Slice S1/03 menambah server data induk: unit, pejabat, dan wilayah kerja unit, dengan sisi tulis kedua lapis otorisasi. Semua yang lain (membuat dan menyetujui ST, menomori, dokumen) datang pada slice berikutnya di rencana slice S1 di [dokumen SSK](../../../../../docs/ssk/README.md).
 
@@ -31,7 +31,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 ## Belum dibangun
 
-Penulisan ST dan agenda; alur persetujuan; penomoran dan templat (`policy_id`, `number_id`, dan `template_id` masih uuid biasa sampai S1/06 dan S1/19 menambah kunci asingnya); layar lain (yang sudah ada hanya `/admin/ssk-units`, yang menjangkau mock sampai slice S1/04 menyatukannya dengan rute); jadwal retensi (OD-09: kesebelas tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail menjawab `members` dan `destinations` sebagai daftar kosong dan `holderName` sebagai `null`, dengan label peran generik, sampai slice pemilik data itu selesai.
+Penulisan ST dan agenda; alur persetujuan; penomoran dan templat (`policy_id`, `number_id`, dan `template_id` masih uuid biasa sampai S1/06 dan S1/19 menambah kunci asingnya); layar lain (yang sudah ada hanya `/admin/ssk-units`); jadwal retensi (OD-09: kesebelas tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail menjawab `members` dan `destinations` sebagai daftar kosong dan `holderName` sebagai `null`, dengan label peran generik, sampai slice pemilik data itu selesai.
 
 Akibat S1/03 yang diketahui dan menunggu keputusan pemilik: tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit dinas pertama tidak dapat dibuat lewat API (uji menyemainya dengan SQL); admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; peran `commitment_officer` pada kontrak belum dapat disimpan (`sql/9001` memuat lima peran); Plt dan Plh boleh tumpang tindih satu sama lain; tidak ada larangan menetapkan diri sendiri (penjaganya step-up, nomor keputusan, dan baris audit).
 

@@ -124,6 +124,12 @@ export const READ_WAVE: readonly string[] = [
  */
 export const WRITE_WAVE: readonly string[] = [
   "admin-abac-policies.e2e.ts",
+  // Issue S1/04 (Satu Sehat Kobar) - drives `/admin/ssk-units` as a seeded SSK
+  // administrator: registers units, appoints and ends office holders, sets work
+  // areas, and writes an audit row on a refused step-up. It seeds its own
+  // offices, people and villages, which no other spec's screen counts, but it
+  // mutates through the app.
+  "admin-ssk-units.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with

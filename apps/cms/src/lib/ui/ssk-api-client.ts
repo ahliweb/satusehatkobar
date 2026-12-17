@@ -9,15 +9,30 @@
  * default (same origin, cookie session), and a development run or a test points
  * it at the contract mock (the repository-root mock `tools/ssk/mock.ts`) instead. Nothing here knows about
  * the server implementation: it speaks only the shapes the contract declares, so
- * the same client works against the mock now and the real routes later
- * (slice S1/04).
+ * the same client works against the mock (slice S1/02) and the real routes
+ * (slices S1/03 and S1/04).
+ *
+ * ## Step-up
+ *
+ * `sskOfficeHolderAssign` and `sskOfficeHolderRevoke` are step-up operations. When
+ * one answers `STEP_UP_REQUIRED` and the caller supplied `askStepUpCode`, the
+ * client asks for the authenticator code, verifies it at the platform endpoint
+ * `POST /api/v1/auth/mfa/step-up` and sends the SAME request again once, with
+ * the same `Idempotency-Key` (the key is derived from the request, so a replay
+ * of a stored result is safe). A cancelled prompt or a refused code is a failure
+ * value (`STEP_UP_CANCELLED`, `STEP_UP_FAILED`), and nothing has been written.
  *
  * Mutations go through `sendJsonRequest` of `admin-form-client.ts`, the one
  * mutation core of this app. Reads use a plain `fetch` because the core only
  * sends mutations. Neither throws: a failure is a value.
  */
-import { sendJsonRequest, type JsonMutationMethod } from "./admin-form-client";
+import {
+  sendJson,
+  sendJsonRequest,
+  type JsonMutationMethod
+} from "./admin-form-client";
 import { createIdempotencyKeySource } from "./admin-idempotency-key";
+import { STEP_UP_CANCELLED, STEP_UP_FAILED } from "./commerce-stepup-client";
 
 export type SskUnitKind =
   | "dinas"
@@ -143,6 +158,18 @@ export type SskServiceAreas = {
 
 export type SskPage<T> = { items: T[]; nextCursor: string | null };
 
+/** `OfficeCandidate` of the contract: an office that can still be registered as a unit. */
+export type SskOfficeCandidate = {
+  officeId: string;
+  code: string;
+  name: string;
+  parentUnitId: string | null;
+  parentUnitName: string | null;
+};
+
+/** `AccountCandidate` of the contract: an active account, by name only. */
+export type SskAccountCandidate = { tenantUserId: string; name: string };
+
 export type SskApiFailure = {
   ok: false;
   /** The contract's stable error code; clients branch on it, never on the message. */
@@ -157,6 +184,11 @@ export type SskApiOptions = {
   /** Sent with every request; the mock reads `X-Mock-Error` here. */
   headers?: Record<string, string>;
   fetchImpl?: typeof fetch;
+  /**
+   * Asks the person for an authenticator code (a native dialog) and resolves with
+   * it, or `null` when they cancel. Without it a step-up refusal is returned as is.
+   */
+  askStepUpCode?: () => Promise<string | null>;
 };
 
 type Envelope = {
@@ -208,7 +240,7 @@ export function createSskApi(options: SskApiOptions = {}) {
     }
   }
 
-  async function write<T>(
+  async function send<T>(
     method: JsonMutationMethod,
     path: string,
     body: unknown
@@ -227,6 +259,46 @@ export function createSskApi(options: SskApiOptions = {}) {
     return failure(result.payload, result.errorCode ?? "REQUEST_FAILED");
   }
 
+  async function write<T>(
+    method: JsonMutationMethod,
+    path: string,
+    body: unknown,
+    options_: { stepUp?: boolean } = {}
+  ): Promise<SskApiResult<T>> {
+    const first = await send<T>(method, path, body);
+
+    if (
+      first.ok ||
+      first.code !== "STEP_UP_REQUIRED" ||
+      !options_.stepUp ||
+      !options.askStepUpCode
+    ) {
+      return first;
+    }
+
+    const code = await options.askStepUpCode();
+
+    if (code === null) {
+      return { ok: false, code: STEP_UP_CANCELLED, details: null };
+    }
+
+    // The platform endpoint, not an SSK operation: it raises the session to
+    // `aal2` and stamps the step-up time that the SSK route then checks.
+    const verified = await sendJson("POST", `${base}/api/v1/auth/mfa/step-up`, {
+      code
+    });
+
+    if (!verified.ok) {
+      return {
+        ok: false,
+        code: STEP_UP_FAILED,
+        details: { reason: verified.errorCode }
+      };
+    }
+
+    return send<T>(method, path, body);
+  }
+
   return {
     listUnits: (query?: { search?: string; cursor?: string; limit?: string }) =>
       read<SskPage<SskUnit>>("/units", compact(query)),
@@ -241,13 +313,22 @@ export function createSskApi(options: SskApiOptions = {}) {
       activeOn?: string;
     }) => read<SskPage<SskOfficeHolder>>("/office-holders", compact(query)),
     assignOfficeHolder: (body: SskOfficeHolderWrite) =>
-      write<SskOfficeHolder>("POST", "/office-holders", body),
+      write<SskOfficeHolder>("POST", "/office-holders", body, {
+        stepUp: true
+      }),
     revokeOfficeHolder: (officeHolderId: string, reason: string) =>
       write<SskOfficeHolder>(
         "POST",
         `/office-holders/${encodeURIComponent(officeHolderId)}/revoke`,
-        { reason }
+        { reason },
+        { stepUp: true }
       ),
+    /** `sskOfficeSearch`: offices not yet registered as units, within the caller's scope. */
+    searchOffices: (query?: { search?: string; limit?: string }) =>
+      read<{ items: SskOfficeCandidate[] }>("/offices", compact(query)),
+    /** `sskAccountSearch`: active accounts by name; `search` is required, 2 characters or more. */
+    searchAccounts: (query: { search: string; limit?: string }) =>
+      read<{ items: SskAccountCandidate[] }>("/accounts", compact(query)),
     getServiceAreas: (unitId: string) =>
       read<SskServiceAreas>(
         `/units/${encodeURIComponent(unitId)}/service-areas`

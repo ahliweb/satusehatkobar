@@ -3,23 +3,33 @@
  * hierarchy (REQ-030, REQ-038), the register of office holders with effective
  * dates (REQ-031) and the work area of a unit (REQ-039).
  *
- * ## Built against the mock, not the server (development flow step 11.1)
+ * ## One screen, two backends (development flow steps 11.1 and 11.3)
  *
  * The screen reads and writes only through `ssk-api-client.ts`, which speaks the
- * contract. It never learns who answers: the real routes (slice S1/04) or
- * the repository-root mock `tools/ssk/mock.ts`. The controller renders everything into one root element so
- * a test can mount it on a bare page and drive it in a real browser.
+ * contract. It never learns who answers: the real routes (slices S1/03 and
+ * S1/04) or the repository-root mock `tools/ssk/mock.ts`. The controller renders
+ * everything into one root element so a test can mount it on a bare page and
+ * drive it in a real browser.
  *
- * ## What the screen does not decide
+ * ## What the screen decides, and what it does not
  *
- * - **Permissions.** Hiding a control protects nothing, and no permission of
- *   `ssk.units.*` or `ssk.office_holders.*` is seeded yet. Every control is
- *   shown and the API's `ACCESS_DENIED` is answered in words. Per-control gating
- *   arrives with the permission seed and the integration slice.
- * - **Step-up.** `assign` and `revoke` are `x-step-up` operations. The contract
- *   declares the `STEP_UP_REQUIRED` refusal but no operation that verifies the
- *   password, so the screen explains the refusal and stops.
- *   TODO(S1/04, issue 181): ask for the password again and resend the request.
+ * - **Which controls it shows.** The page computes the caller's capabilities
+ *   (`SskScreenCapabilities`) with the same permission checks the API applies
+ *   and hands them over. A capability not held removes the control (and the
+ *   office-holder section when `ssk.office_holders.read` is missing). That is a
+ *   convenience only: the API enforces every key again and its `ACCESS_DENIED` is
+ *   answered in words.
+ * - **Pickers.** The office and the account of a form are chosen from a search
+ *   (`sskOfficeSearch`, `sskAccountSearch`), never typed as identifiers.
+ * - **Step-up.** `assign` and `revoke` are `x-step-up` operations. On
+ *   `STEP_UP_REQUIRED` the client asks for the authenticator code in a native
+ *   dialog, verifies it at the platform endpoint and sends the same request
+ *   again (see `ssk-api-client.ts`); this file renders the dialog and the words.
+ * - **Dates.** `effectiveTo` is exclusive in the contract. The form takes the
+ *   LAST day a holder serves, and the screen sends the start of the next WIB day.
+ * - **Error codes.** Every refusal is mapped from the contract's code to a
+ *   catalogue text; only the per-field validation messages the server sends are
+ *   shown as they are.
  * - **Values awaiting the owner.** Nothing here fixes an approval wait, a
  *   numbering pattern or an official title; role names are neutral descriptions.
  *
@@ -27,6 +37,11 @@
  * cannot become markup.
  */
 import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
+import {
+  promptStepUpCode,
+  STEP_UP_CANCELLED,
+  STEP_UP_FAILED
+} from "./commerce-stepup-client";
 import {
   SSK_CAPACITIES,
   SSK_ORG_LEVELS,
@@ -44,12 +59,36 @@ import {
 } from "./ssk-api-client";
 import type { SskUiText, SskUiTextKey } from "./ssk-master-data-text";
 
+/**
+ * What the caller may do, decided by the page with the platform's permission
+ * checks. Every flag defaults to true so a bare harness page shows everything.
+ */
+export type SskScreenCapabilities = {
+  /** `ssk.units.manage`: registering and changing units, setting work areas, the pickers. */
+  manageUnits: boolean;
+  /** `ssk.office_holders.read`: the register of office holders. */
+  readHolders: boolean;
+  /** `ssk.office_holders.assign` (and the account picker of `ssk.units.manage`). */
+  assignHolders: boolean;
+  /** `ssk.office_holders.revoke`. */
+  revokeHolders: boolean;
+};
+
 export type SskScreenOptions = {
   text: SskUiText;
   api: SskApi;
+  capabilities?: Partial<SskScreenCapabilities>;
   /** Injectable clock, so a test can pin "today". */
   now?: () => Date;
 };
+
+/** The id of the step-up dialog this screen renders. */
+export const SSK_STEP_UP_DIALOG_ID = "ssk-stepup-dialog";
+
+/** Hands the authenticator code prompt to `createSskApi({ askStepUpCode })`. */
+export function askSskStepUpCode(): Promise<string | null> {
+  return promptStepUpCode(SSK_STEP_UP_DIALOG_ID);
+}
 
 type Child = Node | string | null | undefined | false;
 type Attrs = Record<string, string | boolean | undefined>;
@@ -113,9 +152,9 @@ export function wibDayStart(day: string): string {
 /**
  * The last day a holder serves, as an instant. The register stores an end
  * instant (`effective_to > effective_from`), and an admin thinks in days, so
- * "until 7 January" is sent as the start of 8 January in WIB.
- * TODO(S1/04, issue 181): confirm with the server slice that the end instant is
- * exclusive; the contract does not say.
+ * "until 7 January" is sent as the start of 8 January in WIB. The contract
+ * states that `effectiveTo` is exclusive (`[effectiveFrom, effectiveTo)`), so a
+ * term that starts at that instant does not overlap this one.
  */
 export function wibDayAfter(day: string): string {
   const next = new Date(`${day}T00:00:00Z`);
@@ -235,6 +274,13 @@ export function mountSskMasterData(
   options: SskScreenOptions
 ): void {
   const { text, api } = options;
+  const caps: SskScreenCapabilities = {
+    manageUnits: true,
+    readHolders: true,
+    assignHolders: true,
+    revokeHolders: true,
+    ...options.capabilities
+  };
   const now = options.now ?? (() => new Date());
   const say = (
     key: SskUiTextKey,
@@ -385,12 +431,27 @@ export function mountSskMasterData(
         return say("errAccessDenied");
       case "STEP_UP_REQUIRED":
         return say("errStepUp");
+      case STEP_UP_CANCELLED:
+        return say("errStepUpCancelled");
+      case STEP_UP_FAILED:
+        switch (failure.details?.reason) {
+          case "MFA_NOT_ACTIVE":
+            return say("errStepUpNotActive");
+          case "MFA_LOCKED":
+            return say("errStepUpLocked");
+          default:
+            return say("errStepUpFailed");
+        }
       case "RATE_LIMITED":
         return say("errRate");
       case "STALE_VERSION":
         return say("errStale");
       case "NOT_FOUND":
         return say("errNotFound");
+      case "STATE_CONFLICT":
+        return say("errStateConflict");
+      case "IDEMPOTENCY_CONFLICT":
+        return say("errIdempotency");
       default:
         return say("errGeneric");
     }
@@ -522,9 +583,93 @@ export function mountSskMasterData(
     );
   }
 
+  /**
+   * A search box that fills a `<select>` (a native combobox-free pattern that
+   * screen readers and keyboards already handle). Only the latest answer is
+   * kept, so a slow reply to an old term cannot overwrite a newer one. The
+   * option that is selected stays in the list when a new search does not return it.
+   */
+  function bindPicker<T>(config: {
+    box: HTMLInputElement;
+    list: HTMLSelectElement;
+    status: HTMLElement;
+    minLength: number;
+    search: (
+      term: string
+    ) => Promise<{ ok: true; data: { items: T[] } } | SskApiFailure>;
+    option: (item: T) => { value: string; label: string };
+    placeholder: string;
+    none: string;
+    tooShort?: string;
+  }) {
+    let latest = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    function render(items: { value: string; label: string }[]): void {
+      const chosen = config.list.value;
+      const chosenLabel = config.list.selectedOptions[0]?.textContent ?? "";
+      const options_ = items.map((item) =>
+        el("option", { value: item.value }, item.label)
+      );
+
+      if (chosen && !items.some((item) => item.value === chosen)) {
+        options_.unshift(el("option", { value: chosen }, chosenLabel));
+      }
+      fill(
+        config.list,
+        el("option", { value: "" }, config.placeholder),
+        ...options_
+      );
+      config.list.value = chosen;
+    }
+
+    async function run(term: string): Promise<void> {
+      const mine = ++latest;
+
+      if (term.length < config.minLength) {
+        render([]);
+        config.status.textContent = config.tooShort ?? "";
+
+        return;
+      }
+
+      config.status.textContent = say("searching");
+      const result = await config.search(term);
+
+      if (mine !== latest) return;
+
+      if (!result.ok) {
+        config.status.textContent =
+          result.code === "ACCESS_DENIED" ? say("denied") : say("pickerError");
+
+        return;
+      }
+
+      render(result.data.items.map(config.option));
+      config.status.textContent =
+        result.data.items.length === 0 ? config.none : "";
+    }
+
+    config.box.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void run(config.box.value.trim()), 250);
+    });
+
+    return {
+      run,
+      /** Back to nothing chosen and an empty search. */
+      clear(): void {
+        config.box.value = "";
+        config.list.value = "";
+        void run("");
+      }
+    };
+  }
+
   // ---- units ---------------------------------------------------------------
 
   const unitSpecs: FieldSpec[] = [
+    { id: "ssk-unit-officeSearch", label: say("fieldOfficeSearch") },
     { id: "ssk-unit-officeId", label: say("fieldOffice") },
     { id: "ssk-unit-unitKind", label: say("fieldKind") },
     { id: "ssk-unit-orgLevel", label: say("fieldLevel") },
@@ -557,10 +702,15 @@ export function mountSskMasterData(
     unitLegend,
     unitSummary,
     ...field(
-      unitSpec("officeId"),
-      el("input", { type: "text", autocomplete: "off", spellcheck: "false" }),
-      say("hintOffice")
+      unitSpec("officeSearch"),
+      el("input", { type: "search", autocomplete: "off", spellcheck: "false" })
     ),
+    ...select(unitSpec("officeId"), [], say("hintOffice")),
+    el("span", {
+      id: "ssk-unit-officeId-status",
+      class: "cell-muted",
+      role: "status"
+    }),
     ...select(
       unitSpec("unitKind"),
       SSK_UNIT_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))
@@ -609,6 +759,29 @@ export function mountSskMasterData(
 
   const input = (form: HTMLElement, id: string): HTMLInputElement =>
     form.querySelector<HTMLInputElement>(`#${id}`)!;
+  const picked = (form: HTMLElement, id: string): HTMLSelectElement =>
+    form.querySelector<HTMLSelectElement>(`#${id}`)!;
+
+  const officePicker = bindPicker({
+    box: input(unitForm, "ssk-unit-officeSearch"),
+    list: picked(unitForm, "ssk-unit-officeId"),
+    status: unitForm.querySelector<HTMLElement>("#ssk-unit-officeId-status")!,
+    minLength: 0,
+    search: (term) =>
+      api.searchOffices({ search: term || undefined, limit: "25" }),
+    option: (office) => ({
+      value: office.officeId,
+      label: office.parentUnitName
+        ? say("officeOptionUnder", {
+            name: office.name,
+            code: office.code,
+            parent: office.parentUnitName
+          })
+        : say("officeOption", { name: office.name, code: office.code })
+    }),
+    placeholder: say("officePick"),
+    none: say("officeNone")
+  });
 
   function renderUnits(): void {
     const ordered = orderUnits(state.units);
@@ -654,16 +827,18 @@ export function mountSskMasterData(
             el(
               "div",
               { class: "row-actions" },
-              el(
-                "button",
-                {
-                  type: "button",
-                  class: "module-toggle",
-                  "data-ssk-edit-unit": unit.id,
-                  "aria-label": `${say("edit")}: ${unit.name}`
-                },
-                say("edit")
-              ),
+              caps.manageUnits
+                ? el(
+                    "button",
+                    {
+                      type: "button",
+                      class: "module-toggle",
+                      "data-ssk-edit-unit": unit.id,
+                      "aria-label": `${say("edit")}: ${unit.name}`
+                    },
+                    say("edit")
+                  )
+                : null,
               el(
                 "button",
                 {
@@ -728,7 +903,20 @@ export function mountSskMasterData(
     unitLegend.textContent = unit ? say("formEditUnit") : say("formCreateUnit");
     (unitForm.querySelector("#ssk-unit-cancel") as HTMLElement).hidden = !unit;
     unitStatusRow.hidden = !unit;
-    input(unitForm, "ssk-unit-officeId").value = unit?.officeId ?? "";
+    // The office of a registered unit does not change, and it is no longer a
+    // candidate: show it as the one fixed choice while editing.
+    const officeList = picked(unitForm, "ssk-unit-officeId");
+    const officeBox = input(unitForm, "ssk-unit-officeSearch");
+
+    officeList.disabled = Boolean(unit);
+    officeBox.disabled = Boolean(unit);
+    if (unit) {
+      fill(officeList, el("option", { value: unit.officeId }, unit.name));
+      officeList.value = unit.officeId;
+      officeBox.value = "";
+    } else {
+      officePicker.clear();
+    }
     input(unitForm, "ssk-unit-unitKind").value =
       unit?.unitKind ?? SSK_UNIT_KINDS[0]!;
     input(unitForm, "ssk-unit-orgLevel").value =
@@ -740,7 +928,7 @@ export function mountSskMasterData(
       unit?.letterheadContact ?? "";
     input(unitForm, "ssk-unit-status").value = unit?.status ?? "active";
     showErrors(unitSummary, unitForm, unitSpecs, {});
-    if (unit) input(unitForm, "ssk-unit-officeId").focus();
+    if (unit) input(unitForm, "ssk-unit-unitKind").focus();
   }
 
   const unitFieldByName: Record<string, string> = Object.fromEntries(
@@ -750,9 +938,12 @@ export function mountSskMasterData(
   async function submitUnit({ data }: SubmitContext): Promise<void> {
     const value = (name: string): string => String(data.get(name) ?? "").trim();
     const errors: FieldErrors = {};
+    // A disabled field is not part of the form data, so an edit reads the office
+    // from the unit it edits.
+    const officeId = state.editing ? state.editing.officeId : value("officeId");
 
-    if (!UUID.test(value("officeId")))
-      errors["ssk-unit-officeId"] = value("officeId")
+    if (!UUID.test(officeId))
+      errors["ssk-unit-officeId"] = officeId
         ? say("errFormat")
         : say("errRequired");
     if (!LETTER_CODE.test(value("letterCode")))
@@ -767,7 +958,7 @@ export function mountSskMasterData(
     }
 
     const body = {
-      officeId: value("officeId"),
+      officeId,
       unitKind: value("unitKind") as SskUnitKind,
       orgLevel: value("orgLevel") as SskOrgLevel,
       letterCode: value("letterCode"),
@@ -798,6 +989,8 @@ export function mountSskMasterData(
         fieldErrors["ssk-unit-unitKind"] = say("errParentNotAllowed", {
           kinds
         });
+      } else if (result.code === "STATE_CONFLICT") {
+        fieldErrors["ssk-unit-officeId"] = say("errUnitConflict");
       } else if (Object.keys(fieldErrors).length === 0) {
         general = failureText(result);
       }
@@ -808,6 +1001,8 @@ export function mountSskMasterData(
 
     showErrors(unitSummary, unitForm, unitSpecs, {});
     unitForm.reset();
+    // Leaving edit mode also re-reads the office list: the office just
+    // registered is no longer a candidate.
     setEditing(null);
     notify(say("savedUnit"));
     await loadUnits();
@@ -818,6 +1013,7 @@ export function mountSskMasterData(
   const holderSpecs: FieldSpec[] = [
     { id: "ssk-holder-unitId", label: say("fieldHolderUnit") },
     { id: "ssk-holder-roleKey", label: say("fieldRole") },
+    { id: "ssk-holder-userSearch", label: say("fieldUserSearch") },
     { id: "ssk-holder-tenantUserId", label: say("fieldUser") },
     { id: "ssk-holder-capacity", label: say("fieldCapacity") },
     { id: "ssk-holder-decreeRef", label: say("fieldDecree") },
@@ -853,10 +1049,16 @@ export function mountSskMasterData(
       SSK_ROLE_KEYS.map((role) => ({ value: role, label: say(ROLE_KEY[role]) }))
     ),
     ...field(
-      holderSpec("tenantUserId"),
-      el("input", { type: "text", autocomplete: "off", spellcheck: "false" }),
+      holderSpec("userSearch"),
+      el("input", { type: "search", autocomplete: "off", spellcheck: "false" }),
       say("hintUser")
     ),
+    ...select(holderSpec("tenantUserId"), []),
+    el("span", {
+      id: "ssk-holder-tenantUserId-status",
+      class: "cell-muted",
+      role: "status"
+    }),
     ...select(
       holderSpec("capacity"),
       SSK_CAPACITIES.map((capacity) => ({
@@ -876,6 +1078,20 @@ export function mountSskMasterData(
     ),
     el("button", { type: "submit", id: "ssk-holder-submit" }, say("assign"))
   );
+
+  const accountPicker = bindPicker({
+    box: input(holderForm, "ssk-holder-userSearch"),
+    list: picked(holderForm, "ssk-holder-tenantUserId"),
+    status: holderForm.querySelector<HTMLElement>(
+      "#ssk-holder-tenantUserId-status"
+    )!,
+    minLength: 2,
+    search: (term) => api.searchAccounts({ search: term, limit: "25" }),
+    option: (account) => ({ value: account.tenantUserId, label: account.name }),
+    placeholder: say("userPick"),
+    none: say("userNone"),
+    tooShort: say("userTooShort")
+  });
 
   function renderHolders(): void {
     if (state.holders.length === 0) {
@@ -921,7 +1137,7 @@ export function mountSskMasterData(
               current === "inForce" ? "success" : "neutral",
               HOLDER_STATE_GLYPH[current]
             ),
-            holder.revokedAt
+            holder.revokedAt || !caps.revokeHolders
               ? document.createTextNode("")
               : el(
                   "div",
@@ -1023,6 +1239,7 @@ export function mountSskMasterData(
 
     showErrors(holderSummary, holderForm, holderSpecs, {});
     holderForm.reset();
+    accountPicker.clear();
     notify(say("savedHolder"));
     await loadHolders();
   }
@@ -1072,7 +1289,9 @@ export function mountSskMasterData(
         revokeForm,
         revokeSpecs,
         {},
-        failureText(result)
+        result.code === "STATE_CONFLICT"
+          ? say("errTermEnded")
+          : failureText(result)
       );
 
       return;
@@ -1113,7 +1332,7 @@ export function mountSskMasterData(
   areasForm.hidden = true;
 
   function renderAreas(): void {
-    areasForm.hidden = !state.areas;
+    areasForm.hidden = !state.areas || !caps.manageUnits;
 
     if (!state.areas) {
       fill(areasBody, el("p", { class: "cell-muted" }, say("areasPick")));
@@ -1201,7 +1420,11 @@ export function mountSskMasterData(
           unit: String(result.details?.unitName ?? "")
         });
       } else if (result.code === "OUTSIDE_PARENT_AREA") {
-        errors["ssk-areas-villageCodes"] = say("errOutsideParent");
+        const village = String(result.details?.villageCode ?? "");
+        errors["ssk-areas-villageCodes"] =
+          result.details?.reason === "used_by_child"
+            ? say("errOutsideParentUsed", { village })
+            : say("errOutsideParent", { village });
       } else {
         Object.assign(
           errors,
@@ -1254,27 +1477,78 @@ export function mountSskMasterData(
       ...children
     );
 
+  // The step-up prompt: a native dialog, filled in by `promptStepUpCode`
+  // (commerce-stepup-client.ts, the helper the other admin screens use).
+  const stepUpDialog = el(
+    "dialog",
+    {
+      id: SSK_STEP_UP_DIALOG_ID,
+      role: "alertdialog",
+      "aria-labelledby": "ssk-stepup-title",
+      "aria-describedby": "ssk-stepup-message"
+    },
+    el(
+      "div",
+      { class: "admin-create-form" },
+      el("h3", { id: "ssk-stepup-title" }, say("stepUpTitle")),
+      el("p", { id: "ssk-stepup-message" }, say("stepUpMessage")),
+      el("label", { for: "ssk-stepup-code" }, say("stepUpCode")),
+      el("input", {
+        id: "ssk-stepup-code",
+        name: "code",
+        type: "text",
+        inputmode: "numeric",
+        autocomplete: "one-time-code",
+        spellcheck: "false",
+        maxlength: "20"
+      }),
+      el(
+        "button",
+        { type: "button", class: "module-toggle", "data-stepup-cancel": "" },
+        say("cancel")
+      ),
+      el(
+        "button",
+        { type: "button", id: "ssk-stepup-confirm", "data-stepup-confirm": "" },
+        say("stepUpConfirm")
+      )
+    )
+  );
+
+  const canAssign = caps.assignHolders && caps.manageUnits;
+
   fill(
     root,
     flash,
-    section("ssk-units", say("unitsHeading"), unitsBody, unitsMore, unitForm),
     section(
-      "ssk-holders",
-      say("holdersHeading"),
-      el("label", { for: "ssk-holder-filter" }, say("filterUnit")),
-      holderFilter,
-      holdersBody,
-      holderForm
+      "ssk-units",
+      say("unitsHeading"),
+      unitsBody,
+      unitsMore,
+      caps.manageUnits ? unitForm : null
     ),
+    caps.readHolders
+      ? section(
+          "ssk-holders",
+          say("holdersHeading"),
+          el("label", { for: "ssk-holder-filter" }, say("filterUnit")),
+          holderFilter,
+          holdersBody,
+          // The account picker is gated by `ssk.units.manage`, so assigning
+          // needs both keys to be usable.
+          canAssign ? holderForm : null
+        )
+      : null,
     section(
       "ssk-areas",
       say("areasHeading"),
       el("label", { for: "ssk-areas-unit" }, say("areasUnit")),
       areasSelect,
       areasBody,
-      areasForm
+      caps.manageUnits ? areasForm : null
     ),
-    revokeDialog
+    caps.revokeHolders && caps.readHolders ? revokeDialog : null,
+    stepUpDialog
   );
   renderAreas();
 
@@ -1326,5 +1600,7 @@ export function mountSskMasterData(
   });
 
   void loadUnits();
-  void loadHolders();
+  if (caps.readHolders) void loadHolders();
+  if (caps.manageUnits) void officePicker.run("");
+  if (canAssign) accountPicker.clear();
 }

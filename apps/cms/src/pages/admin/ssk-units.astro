@@ -5,21 +5,20 @@
  *
  * ## A client-rendered shell, on purpose
  *
- * This is development flow step 11.1: the screen is built against the mock that
- * the contract generates (the repository-root mock `tools/ssk/mock.ts`), so the page reads no data on the
- * server. `ssk-master-data-screen.ts` renders into the root element and talks to
- * `/api/v1/ssk/...` through `ssk-api-client.ts`.
+ * The page reads no data on the server: `ssk-master-data-screen.ts` renders into
+ * the root element and talks to the real `/api/v1/ssk/...` routes through
+ * `ssk-api-client.ts` (development flow step 11.3; the screen was built against
+ * the contract mock in step 11.1 and nothing in it changed for the switch).
  *
  * ## Access
  *
  * The entry decision goes through `loadAdminScreen`, as every admin screen's
- * does. No `ssk.units.*` or `ssk.office_holders.*` permission is seeded yet (a
- * permission is seeded with the route that enforces it), so the entry asks for
- * the one `ssk` permission that exists, `ssk.duty_orders.read`, as a stand-in.
- * It is a visibility filter only: the API enforces the keys the contract names
- * and its refusal is shown in words.
- * TODO(S1/04, issue 181): ask for `ssk.units.read` once the permission seed and
- * the real routes land.
+ * does, and asks for `ssk.units.read`. The same transaction then asks, with
+ * `can`, for the keys that decide which controls exist: `ssk.office_holders.read`
+ * (the register), `ssk.units.manage` (unit and work area forms and the pickers),
+ * `ssk.office_holders.assign` and `ssk.office_holders.revoke`. A control that is
+ * not held is not rendered. That is a convenience only: the API enforces every
+ * key again, and the database enforces the scope of rows.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
@@ -37,11 +36,33 @@ const screen = await loadAdminScreen({
   workClass: "interactive",
   authorize: {
     moduleKey: "ssk",
-    activityCode: "duty_orders",
+    activityCode: "units",
     action: "read"
   },
-  // Nothing to read here: the screen reads through the API.
-  load: async () => ({}),
+  // No rows are read here: the screen reads through the API. Only the questions
+  // that decide which controls exist are asked, one decision each.
+  load: async ({ can }) => ({
+    manageUnits: await can({
+      moduleKey: "ssk",
+      activityCode: "units",
+      action: "manage"
+    }),
+    readHolders: await can({
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "read"
+    }),
+    assignHolders: await can({
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "assign"
+    }),
+    revokeHolders: await can({
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "revoke"
+    })
+  }),
   onError: (error) => {
     logAdminPageError(
       "admin/ssk-units.astro: the entry decision could not be made",
@@ -75,6 +96,7 @@ const screen = await loadAdminScreen({
       id="ssk-master-data-root"
       class="fade-in-up"
       data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
     />
   )}
 </AdminLayout>
@@ -84,7 +106,11 @@ const screen = await loadAdminScreen({
   // file, because an import-free script is inlined and this app's CSP blocks
   // inline scripts (see admin-form-client.ts).
   import { createSskApi } from "../../lib/ui/ssk-api-client";
-  import { mountSskMasterData } from "../../lib/ui/ssk-master-data-screen";
+  import {
+    askSskStepUpCode,
+    mountSskMasterData,
+    type SskScreenCapabilities
+  } from "../../lib/ui/ssk-master-data-screen";
   import type { SskUiText } from "../../lib/ui/ssk-master-data-text";
 
   const root = document.getElementById("ssk-master-data-root");
@@ -92,9 +118,13 @@ const screen = await loadAdminScreen({
   if (root) {
     mountSskMasterData(root, {
       text: JSON.parse(root.dataset.uiText ?? "{}") as SskUiText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskScreenCapabilities>,
       // Same origin. A development run points the screen at the contract mock
-      // through tests/ssk-mock/harness.ts, never through this page.
-      api: createSskApi()
+      // through tests/ssk-mock/harness.ts, never through this page. A step-up
+      // refusal opens the authenticator code dialog the screen renders.
+      api: createSskApi({ askStepUpCode: askSskStepUpCode })
     });
   }
 </script>

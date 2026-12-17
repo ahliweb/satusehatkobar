@@ -11,6 +11,12 @@
  * reached by forcing the contract's declared error example for that one request.
  * What the server does with the rule is proved in stage 11.2 and 11.3.
  *
+ * Slice S1/04 added to this suite: the office and account pickers, the step-up
+ * dialog, the error codes the server answers (STATE_CONFLICT, ACCESS_DENIED and
+ * the two reasons of OUTSIDE_PARENT_AREA), and the controls a caller without the
+ * write keys does not get. The end-to-end proof against the real server is
+ * `tests/e2e/admin-ssk-units.e2e.ts`.
+ *
  * Also here: axe with no `serious` or `critical` violation and no horizontal
  * scroll at 360 px.
  */
@@ -29,12 +35,37 @@ test.beforeEach(async ({ request }) => {
   await request.get(`${harness.origin}/__harness/reset`);
 });
 
-const OFFICE_ID = "00000000-0000-4000-8000-000000000111";
+// The office the contract's `sskOfficeSearch` example offers.
+const OFFICE_ID = "00000000-0000-4000-8000-000000000011";
 const USER_ID = "00000000-0000-4000-8000-000000000905";
 
 async function force(page: Page, method: string, path: string, code: string) {
   await page.request.post(`${harness.origin}/__harness/force`, {
     data: { method, path, code }
+  });
+}
+
+/** Answers the next matching request with this envelope, for a variant the contract has no example of. */
+async function forceResponse(
+  page: Page,
+  method: string,
+  path: string,
+  status: number,
+  error: { code: string; message: string; details?: Record<string, unknown> }
+) {
+  await page.request.post(`${harness.origin}/__harness/force`, {
+    data: {
+      method,
+      path,
+      response: {
+        status,
+        body: {
+          success: false,
+          error,
+          meta: { correlationId: "corr-mock" }
+        }
+      }
+    }
   });
 }
 
@@ -48,8 +79,24 @@ async function open(page: Page) {
   await expect(page.locator("#ssk-holders-table")).toBeVisible();
 }
 
+async function chooseOffice(page: Page) {
+  // The list is filled by the picker's first search; wait for the option.
+  await expect(
+    page.locator(`#ssk-unit-officeId option[value="${OFFICE_ID}"]`)
+  ).toHaveCount(1);
+  await page.locator("#ssk-unit-officeId").selectOption(OFFICE_ID);
+}
+
+async function chooseAccount(page: Page) {
+  await page.locator("#ssk-holder-userSearch").fill("Pegawai");
+  await expect(
+    page.locator(`#ssk-holder-tenantUserId option[value="${USER_ID}"]`)
+  ).toHaveCount(1);
+  await page.locator("#ssk-holder-tenantUserId").selectOption(USER_ID);
+}
+
 async function fillUnit(page: Page, kind: string, level: string, code: string) {
-  await page.locator("#ssk-unit-officeId").fill(OFFICE_ID);
+  await chooseOffice(page);
   await page.locator("#ssk-unit-unitKind").selectOption(kind);
   await page.locator("#ssk-unit-orgLevel").selectOption(level);
   await page.locator("#ssk-unit-letterCode").fill(code);
@@ -119,7 +166,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
       .locator("#ssk-holder-unitId")
       .selectOption("00000000-0000-4000-8000-000000000101");
     await page.locator("#ssk-holder-roleKey").selectOption("unit_head");
-    await page.locator("#ssk-holder-tenantUserId").fill(USER_ID);
+    await chooseAccount(page);
     await page.locator("#ssk-holder-capacity").selectOption("acting_absent");
     await page.locator("#ssk-holder-decreeRef").fill("CONTOH-SK-02");
     await page.locator("#ssk-holder-effectiveFrom").fill("2027-01-03");
@@ -149,7 +196,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await page
       .locator("#ssk-holder-unitId")
       .selectOption("00000000-0000-4000-8000-000000000101");
-    await page.locator("#ssk-holder-tenantUserId").fill(USER_ID);
+    await chooseAccount(page);
     await page.locator("#ssk-holder-capacity").selectOption("acting_absent");
     await page.locator("#ssk-holder-decreeRef").fill("CONTOH-SK-02");
     await page.locator("#ssk-holder-effectiveFrom").fill("2027-01-03");
@@ -171,7 +218,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await page
       .locator("#ssk-holder-unitId")
       .selectOption("00000000-0000-4000-8000-000000000101");
-    await page.locator("#ssk-holder-tenantUserId").fill(USER_ID);
+    await chooseAccount(page);
     await page.locator("#ssk-holder-decreeRef").fill("CONTOH-SK-03");
     await page.locator("#ssk-holder-effectiveFrom").fill("2027-01-01");
     await page.locator("#ssk-holder-submit").click();
@@ -211,23 +258,119 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     expect(post.body).toEqual({ reason: "Pejabat dipindahkan ke unit lain." });
   });
 
-  test("a step-up refusal is explained, not retried", async ({ page }) => {
+  async function fillAssign(page: Page) {
     await open(page);
-    await force(page, "POST", "/api/v1/ssk/office-holders", "STEP_UP_REQUIRED");
     await page
       .locator("#ssk-holder-unitId")
       .selectOption("00000000-0000-4000-8000-000000000101");
-    await page.locator("#ssk-holder-tenantUserId").fill(USER_ID);
+    await chooseAccount(page);
     await page.locator("#ssk-holder-decreeRef").fill("CONTOH-SK-03");
     await page.locator("#ssk-holder-effectiveFrom").fill("2027-01-01");
+  }
+
+  const holderPosts = async (page: Page) =>
+    (await requests(page)).filter(
+      (entry) =>
+        entry.method === "POST" && entry.path === "/api/v1/ssk/office-holders"
+    );
+
+  test("a step-up refusal opens the code dialog, verifies the code and sends the same request again", async ({
+    page
+  }) => {
+    await fillAssign(page);
+    await force(page, "POST", "/api/v1/ssk/office-holders", "STEP_UP_REQUIRED");
     await page.locator("#ssk-holder-submit").click();
 
-    await expect(page.locator("#ssk-holder-summary")).toContainText(
-      "meminta kata sandi Anda lagi"
+    const dialog = page.locator("#ssk-stepup-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel("Kode autentikator").fill("123456");
+    await page.locator("#ssk-stepup-confirm").click();
+
+    await expect(page.locator("#ssk-flash")).toHaveText("Pejabat ditetapkan.");
+    const log = await requests(page);
+    const posts = log.filter(
+      (entry) =>
+        entry.method === "POST" && entry.path === "/api/v1/ssk/office-holders"
     );
+    expect(posts).toHaveLength(2);
+    // The same request, the same key: a replay of a stored result is safe.
+    expect(posts[1]!.body).toEqual(posts[0]!.body);
+    expect(posts[1]!.idempotencyKey).toBe(posts[0]!.idempotencyKey);
+    const verify = log.find(
+      (entry) => entry.path === "/api/v1/auth/mfa/step-up"
+    )!;
+    expect(verify.body).toEqual({ code: "123456" });
+    expect(log.indexOf(verify)).toBeGreaterThan(log.indexOf(posts[0]!));
+    expect(log.indexOf(verify)).toBeLessThan(log.indexOf(posts[1]!));
+  });
+
+  test("a refused code changes nothing and says so", async ({ page }) => {
+    await fillAssign(page);
+    await force(page, "POST", "/api/v1/ssk/office-holders", "STEP_UP_REQUIRED");
+    await page.locator("#ssk-holder-submit").click();
+
+    await page.locator("#ssk-stepup-code").fill("000000");
+    await page.locator("#ssk-stepup-confirm").click();
+
+    await expect(page.locator("#ssk-holder-summary")).toContainText(
+      "Kode tidak diterima. Tidak ada yang diubah."
+    );
+    await expect(page.locator("#ssk-flash")).toBeHidden();
+    expect(await holderPosts(page)).toHaveLength(1);
+  });
+
+  test("a cancelled prompt changes nothing and says so", async ({ page }) => {
+    await fillAssign(page);
+    await force(page, "POST", "/api/v1/ssk/office-holders", "STEP_UP_REQUIRED");
+    await page.locator("#ssk-holder-submit").click();
+
+    await expect(page.locator("#ssk-stepup-dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Batal" }).last().click();
+
+    await expect(page.locator("#ssk-holder-summary")).toContainText(
+      "Konfirmasi dibatalkan. Tidak ada yang diubah."
+    );
+    expect(await holderPosts(page)).toHaveLength(1);
     expect(
-      (await requests(page)).filter((entry) => entry.method === "POST")
-    ).toHaveLength(1);
+      (await requests(page)).some(
+        (entry) => entry.path === "/api/v1/auth/mfa/step-up"
+      )
+    ).toBe(false);
+  });
+
+  test("ending a term asks for the code too, and an already ended term is said in words", async ({
+    page
+  }) => {
+    await open(page);
+    await force(
+      page,
+      "POST",
+      "/api/v1/ssk/office-holders/00000000-0000-4000-8000-000000000801/revoke",
+      "STEP_UP_REQUIRED"
+    );
+    await page
+      .locator("#ssk-holders-table tbody tr")
+      .first()
+      .getByRole("button", { name: /Akhiri masa jabatan/ })
+      .click();
+    await page
+      .locator("#ssk-revoke-reason")
+      .fill("Pejabat dipindahkan ke unit lain.");
+    await page.locator("#ssk-revoke-submit").click();
+    await expect(page.locator("#ssk-stepup-dialog")).toBeVisible();
+    await page.locator("#ssk-stepup-code").fill("123456");
+    await forceResponse(
+      page,
+      "POST",
+      "/api/v1/ssk/office-holders/00000000-0000-4000-8000-000000000801/revoke",
+      409,
+      { code: "STATE_CONFLICT", message: "Masa ini sudah berakhir." }
+    );
+    await page.locator("#ssk-stepup-confirm").click();
+
+    await expect(page.locator("#ssk-revoke-summary")).toContainText(
+      "Masa jabatan ini sudah berakhir."
+    );
   });
 });
 
@@ -254,7 +397,7 @@ test.describe("REQ-038 Hierarki unit yang sah", () => {
   }) => {
     await open(page);
     await force(page, "POST", "/api/v1/ssk/units", "PARENT_NOT_ALLOWED");
-    await fillUnit(page, "pustu", "uptd", "PUSTU-2");
+    await fillUnit(page, "pustu", "puskesmas", "PUSTU-2");
     await page.locator("#ssk-unit-submit").click();
 
     await expect(page.locator("#ssk-unit-unitKind-error")).toContainText(
@@ -321,6 +464,241 @@ test.describe("REQ-039 Wilayah kerja unit", () => {
   });
 });
 
+test.describe("pickers (S1/04)", () => {
+  test("the office picker searches as the person types and offers what the contract returns", async ({
+    page
+  }) => {
+    await open(page);
+    await expect(
+      page.locator(`#ssk-unit-officeId option[value="${OFFICE_ID}"]`)
+    ).toHaveText(
+      "Kantor Contoh 01 (KANTOR-CONTOH-01), di bawah Dinas Kesehatan Contoh"
+    );
+
+    await page.locator("#ssk-unit-officeSearch").fill("Kantor");
+    await expect
+      .poll(async () =>
+        (await requests(page)).some(
+          (entry) =>
+            entry.path === "/api/v1/ssk/offices" &&
+            entry.query === "?search=Kantor&limit=25"
+        )
+      )
+      .toBe(true);
+  });
+
+  test("a required office is asked for, and the form says so without a request", async ({
+    page
+  }) => {
+    await open(page);
+    await page.locator("#ssk-unit-letterCode").fill("PKM-Y");
+    await page.locator("#ssk-unit-submit").click();
+
+    await expect(page.locator("#ssk-unit-officeId-error")).toHaveText(
+      "Isi kolom ini."
+    );
+    expect(
+      (await requests(page)).some((entry) => entry.method === "POST")
+    ).toBe(false);
+  });
+
+  test("the account picker asks for two letters before it searches", async ({
+    page
+  }) => {
+    await open(page);
+    await page.locator("#ssk-holder-userSearch").fill("P");
+    await expect(page.locator("#ssk-holder-tenantUserId-status")).toHaveText(
+      "Ketik paling sedikit 2 huruf untuk mencari."
+    );
+    await page.waitForTimeout(500);
+    expect(
+      (await requests(page)).some(
+        (entry) => entry.path === "/api/v1/ssk/accounts"
+      )
+    ).toBe(false);
+
+    await page.locator("#ssk-holder-userSearch").fill("Pe");
+    await expect(
+      page.locator(`#ssk-holder-tenantUserId option[value="${USER_ID}"]`)
+    ).toHaveCount(1);
+    const request = (await requests(page)).find(
+      (entry) => entry.path === "/api/v1/ssk/accounts"
+    )!;
+    expect(request.query).toBe("?search=Pe&limit=25");
+  });
+
+  test("a refused search is said in words", async ({ page }) => {
+    await force(page, "GET", "/api/v1/ssk/accounts", "ACCESS_DENIED");
+    await open(page);
+    await page.locator("#ssk-holder-userSearch").fill("Pe");
+
+    await expect(page.locator("#ssk-holder-tenantUserId-status")).toHaveText(
+      "Anda tidak berwenang melihat data ini."
+    );
+  });
+
+  test("editing a unit fixes its office instead of offering a choice", async ({
+    page
+  }) => {
+    await open(page);
+    await page
+      .locator("#ssk-units-table tbody tr")
+      .first()
+      .getByRole("button", { name: /Sunting/ })
+      .click();
+
+    await expect(page.locator("#ssk-unit-officeId")).toBeDisabled();
+    await page.locator("#ssk-unit-submit").click();
+    await expect(page.locator("#ssk-flash")).toHaveText("Unit tersimpan.");
+    const patch = (await requests(page)).find(
+      (entry) => entry.method === "PATCH"
+    )!;
+    expect(patch.body).toMatchObject({
+      officeId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+    });
+  });
+});
+
+test.describe("error codes the server answers (S1/04)", () => {
+  test("STATE_CONFLICT on a new unit is shown at the office field", async ({
+    page
+  }) => {
+    await open(page);
+    // The contract's 409 of sskUnitCreate lists no STATE_CONFLICT example (a gap
+    // recorded in docs/ssk/penyimpangan-hulu.md), so the answer is supplied here.
+    await forceResponse(page, "POST", "/api/v1/ssk/units", 409, {
+      code: "STATE_CONFLICT",
+      message: "Kantor ini sudah terdaftar sebagai unit."
+    });
+    await fillUnit(page, "puskesmas", "puskesmas", "PKM-Z");
+    await page.locator("#ssk-unit-submit").click();
+
+    await expect(page.locator("#ssk-unit-officeId-error")).toContainText(
+      "sudah terdaftar sebagai unit"
+    );
+  });
+
+  test("a validation answer puts the server's message at the field it names", async ({
+    page
+  }) => {
+    await open(page);
+    await forceResponse(page, "POST", "/api/v1/ssk/units", 400, {
+      code: "VALIDATION_ERROR",
+      message: "Periksa isian yang ditandai.",
+      details: {
+        fields: [{ field: "letterCode", message: "Kode surat tidak sah." }]
+      }
+    });
+    await fillUnit(page, "puskesmas", "puskesmas", "PKM-Z");
+    await page.locator("#ssk-unit-submit").click();
+
+    await expect(page.locator("#ssk-unit-letterCode-error")).toHaveText(
+      "Kode surat tidak sah."
+    );
+  });
+
+  test("ACCESS_DENIED on a write is said in words and nothing is shown as saved", async ({
+    page
+  }) => {
+    await open(page);
+    await force(page, "POST", "/api/v1/ssk/units", "ACCESS_DENIED");
+    await fillUnit(page, "puskesmas", "puskesmas", "PKM-Z");
+    await page.locator("#ssk-unit-submit").click();
+
+    await expect(page.locator("#ssk-unit-summary")).toContainText(
+      "Anda tidak berwenang melakukan tindakan ini."
+    );
+    await expect(page.locator("#ssk-flash")).toBeHidden();
+  });
+
+  const AREAS =
+    "/api/v1/ssk/units/00000000-0000-4000-8000-000000000102/service-areas";
+
+  async function saveAreas(page: Page) {
+    await open(page);
+    await page
+      .getByRole("button", { name: /Wilayah kerja: Puskesmas Contoh 1/ })
+      .click();
+    await expect(page.locator("#ssk-areas-table")).toBeVisible();
+  }
+
+  test("OUTSIDE_PARENT_AREA names the village that is outside the parent", async ({
+    page
+  }) => {
+    await saveAreas(page);
+    await force(page, "PUT", AREAS, "OUTSIDE_PARENT_AREA");
+    await page.locator("#ssk-areas-submit").click();
+
+    await expect(page.locator("#ssk-areas-villageCodes-error")).toHaveText(
+      "Desa 99.01.01.2002 di luar wilayah kerja puskesmas induk."
+    );
+  });
+
+  test("OUTSIDE_PARENT_AREA with reason used_by_child says a unit below still serves the village", async ({
+    page
+  }) => {
+    await saveAreas(page);
+    await forceResponse(page, "PUT", AREAS, 409, {
+      code: "OUTSIDE_PARENT_AREA",
+      message: "Desa ini masih dilayani unit di bawahnya.",
+      details: { villageCode: "99.01.01.2001", reason: "used_by_child" }
+    });
+    await page.locator("#ssk-areas-submit").click();
+
+    await expect(page.locator("#ssk-areas-villageCodes-error")).toHaveText(
+      "Unit di bawah puskesmas ini masih melayani desa 99.01.01.2001. Lepaskan dulu di sana."
+    );
+  });
+
+  test("STALE_VERSION on the work area asks for a reload", async ({ page }) => {
+    await saveAreas(page);
+    await force(page, "PUT", AREAS, "STALE_VERSION");
+    await page.locator("#ssk-areas-submit").click();
+
+    await expect(page.locator("#ssk-areas-summary")).toContainText(
+      "Data sudah berubah. Muat ulang lalu coba lagi."
+    );
+  });
+});
+
+test.describe("what a caller without the write keys gets (S1/04)", () => {
+  test("no unit form, no work area form, no holder form and no end-term button", async ({
+    page
+  }) => {
+    await page.goto(
+      `${harness.origin}/?without=manageUnits,assignHolders,revokeHolders`
+    );
+    await expect(page.locator("#ssk-units-table")).toBeVisible();
+    await expect(page.locator("#ssk-holders-table")).toBeVisible();
+
+    await expect(page.locator("#ssk-unit-form")).toHaveCount(0);
+    await expect(page.locator("#ssk-holder-form")).toHaveCount(0);
+    await expect(page.locator("#ssk-areas-form")).toHaveCount(0);
+    await expect(page.locator("[data-ssk-edit-unit]")).toHaveCount(0);
+    await expect(page.locator("[data-ssk-revoke]")).toHaveCount(0);
+    // No picker is asked for either: they need the key that is not held.
+    expect(
+      (await requests(page)).filter((entry) =>
+        ["/api/v1/ssk/offices", "/api/v1/ssk/accounts"].includes(entry.path)
+      )
+    ).toEqual([]);
+  });
+
+  test("without ssk.office_holders.read the register is not shown and not asked for", async ({
+    page
+  }) => {
+    await page.goto(`${harness.origin}/?without=readHolders`);
+    await expect(page.locator("#ssk-units-table")).toBeVisible();
+
+    await expect(page.locator("#ssk-holders")).toHaveCount(0);
+    expect(
+      (await requests(page)).some(
+        (entry) => entry.path === "/api/v1/ssk/office-holders"
+      )
+    ).toBe(false);
+  });
+});
+
 test.describe("states of a list", () => {
   test("a refused read is said in words, with no retry offered", async ({
     page
@@ -360,6 +738,23 @@ for (const width of [1280, 360]) {
         .first()
         .click();
       await expect(page.locator("#ssk-revoke-dialog")).toBeVisible();
+      expect(await scan()).toEqual([]);
+
+      await page.locator("#ssk-revoke-dialog [data-ssk-cancel-revoke]").click();
+      await force(
+        page,
+        "POST",
+        "/api/v1/ssk/office-holders",
+        "STEP_UP_REQUIRED"
+      );
+      await chooseAccount(page);
+      await page
+        .locator("#ssk-holder-unitId")
+        .selectOption("00000000-0000-4000-8000-000000000101");
+      await page.locator("#ssk-holder-decreeRef").fill("CONTOH-SK-03");
+      await page.locator("#ssk-holder-effectiveFrom").fill("2027-01-01");
+      await page.locator("#ssk-holder-submit").click();
+      await expect(page.locator("#ssk-stepup-dialog")).toBeVisible();
       expect(await scan()).toEqual([]);
     });
 

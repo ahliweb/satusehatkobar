@@ -17221,12 +17221,6 @@ msgstr ""
 msgid "Change a unit"
 msgstr ""
 
-msgid "Office ID"
-msgstr ""
-
-msgid "The office the unit stands for. The unit's name and its parent follow that office."
-msgstr ""
-
 msgid "Capital letters, digits and hyphens, 2 to 20 characters."
 msgstr ""
 
@@ -17269,16 +17263,10 @@ msgstr ""
 msgid "This record was not found."
 msgstr ""
 
-msgid "This action asks for your password again, and this screen cannot ask for it yet."
-msgstr ""
-
 msgid "A definitive holder already serves in that period."
 msgstr ""
 
 msgid "Village {village} is already the work area of {unit}."
-msgstr ""
-
-msgid "This village is outside the work area of the parent health center."
 msgstr ""
 
 msgid "The unit was saved."
@@ -17300,12 +17288,6 @@ msgid "All units"
 msgstr ""
 
 msgid "Set an office holder"
-msgstr ""
-
-msgid "Account ID of the holder"
-msgstr ""
-
-msgid "The login account that will receive the approval queue."
 msgstr ""
 
 msgid "From (date)"
@@ -17435,6 +17417,81 @@ msgid "Units and office holders"
 msgstr ""
 
 msgid "Choose a unit"
+msgstr ""
+
+msgid "Only offices that are not units yet are listed. The unit's name and its parent follow the office you choose."
+msgstr ""
+
+msgid "This action needs a recent check with your authenticator and it could not be completed. Nothing was changed."
+msgstr ""
+
+msgid "Village {village} is outside the work area of the parent health center."
+msgstr ""
+
+msgid "Account of the holder"
+msgstr ""
+
+msgid "Type at least 2 letters of the name, then choose the login account that will receive the approval queue."
+msgstr ""
+
+msgid "Find an office"
+msgstr ""
+
+msgid "Choose an office"
+msgstr ""
+
+msgid "No office matches. Offices that are already units are not listed."
+msgstr ""
+
+msgid "{name} ({code})"
+msgstr ""
+
+msgid "{name} ({code}), under {parent}"
+msgstr ""
+
+msgid "Find an account"
+msgstr ""
+
+msgid "Choose an account"
+msgstr ""
+
+msgid "No account matches."
+msgstr ""
+
+msgid "Type at least 2 letters to search."
+msgstr ""
+
+msgid "Searching…"
+msgstr ""
+
+msgid "The search could not be done. Try again."
+msgstr ""
+
+msgid "The code was not accepted. Nothing was changed."
+msgstr ""
+
+msgid "This account has no authenticator set up, so the action cannot be confirmed yet."
+msgstr ""
+
+msgid "Too many wrong codes. Try again later."
+msgstr ""
+
+msgid "The confirmation was cancelled. Nothing was changed."
+msgstr ""
+
+msgid "This office is already registered as a unit, or the offices above it loop back on themselves."
+msgstr ""
+
+msgid "This term has already ended."
+msgstr ""
+
+msgid "The request conflicts with the current state. Reload and check."
+msgstr ""
+
+msgid "A unit below this health center still serves village {village}. Remove it there first."
+msgstr ""
+
+msgid "This request key was already used for a different request. Reload and try again."
 msgstr ""
 
 msgid "Units, their hierarchy, the people who hold each office, and the villages each unit serves."

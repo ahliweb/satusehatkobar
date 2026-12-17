@@ -402,15 +402,9 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and removes it from this ledger in that change.
   "omnichannel_inbox.status.read",
 
-  // ssk (5) - Satu Sehat Kobar, issue S1/03. The units and office holders screen
-  // exists (`/admin/ssk-units`, S1/02) but it is built against the contract mock and
-  // its navigation entry still stands in with `ssk.duty_orders.read` (see
-  // `src/modules/ssk/module.ts`), so no screen claims these keys yet. Slice S1/04
-  // switches the screen to the real server and its navigation entry to
-  // `ssk.units.read`, and removes the five lines in that change.
-  "ssk.office_holders.assign",
-  "ssk.office_holders.read",
-  "ssk.office_holders.revoke",
-  "ssk.units.manage",
-  "ssk.units.read"
+  // ssk (1) - Satu Sehat Kobar, issue S1/04. `/admin/ssk-units` now claims the
+  // five `ssk.units.*` and `ssk.office_holders.*` keys through its own permission
+  // reads, and no longer stands in with `ssk.duty_orders.read`. The duty order
+  // screens (slice S1/10 onward) claim this one and remove the line then.
+  "ssk.duty_orders.read"
 ];

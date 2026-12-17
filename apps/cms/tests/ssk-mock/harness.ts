@@ -17,7 +17,15 @@
  * `POST /__harness/force` with `{ "method": "POST", "path": "/api/v1/ssk/units",
  * "code": "DUPLICATE_CODE" }` makes the next matching request carry
  * `X-Mock-Error`, because the mock keeps no state and an error scenario is
- * otherwise unreachable. `GET /__harness/log` lists the requests the mock saw.
+ * otherwise unreachable. An entry with `response: { status, body }` instead
+ * answers that envelope as it is, for an error the contract has no example of
+ * (an error variant with other `details`). `GET /__harness/log` lists the
+ * requests the mock saw.
+ *
+ * The step-up verification is a PLATFORM endpoint, not an SSK operation, so the
+ * contract mock does not serve it. The harness stands in for it:
+ * `POST /api/v1/auth/mfa/step-up` accepts the code `123456` and refuses any other
+ * with `400 INVALID_CODE`, and the request is recorded in the log.
  */
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -40,7 +48,12 @@ export type HarnessRequest = {
 
 export async function startHarness(port = 0) {
   const handler = createHandler(loadSpec(REPO_ROOT).openapi);
-  const forced: { method: string; path: string; code: string }[] = [];
+  const forced: {
+    method: string;
+    path: string;
+    code?: string;
+    response?: { status: number; body: unknown };
+  }[] = [];
   const log: HarnessRequest[] = [];
 
   const built = await Bun.build({
@@ -94,6 +107,36 @@ export async function startHarness(port = 0) {
 
         return Response.json({ ok: true });
       }
+      if (
+        url.pathname === "/api/v1/auth/mfa/step-up" &&
+        request.method === "POST"
+      ) {
+        const body = (await request.json().catch(() => null)) as {
+          code?: string;
+        } | null;
+        log.push({
+          method: request.method,
+          path: url.pathname,
+          query: "",
+          body,
+          idempotencyKey: null
+        });
+
+        return body?.code === "123456"
+          ? Response.json({
+              success: true,
+              data: { assuranceLevel: "aal2", rotated: false },
+              meta: { correlationId: "corr-harness" }
+            })
+          : Response.json(
+              {
+                success: false,
+                error: { code: "INVALID_CODE", message: "Invalid code." },
+                meta: { correlationId: "corr-harness" }
+              },
+              { status: 400 }
+            );
+      }
       if (!url.pathname.startsWith("/api/v1/ssk/"))
         return new Response("Not found", { status: 404 });
 
@@ -119,8 +162,15 @@ export async function startHarness(port = 0) {
       if (index === -1) return handler(request);
 
       const [entry] = forced.splice(index, 1);
+
+      if (entry!.response) {
+        return Response.json(entry!.response.body, {
+          status: entry!.response.status
+        });
+      }
+
       const headers = new Headers(request.headers);
-      headers.set("X-Mock-Error", entry!.code);
+      headers.set("X-Mock-Error", entry!.code ?? "");
 
       return handler(
         new Request(request.url, {

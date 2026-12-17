@@ -12,10 +12,9 @@
  * duty orders (`sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline`) and
  * the master data server of S1/03: units, office holders (appointment and
  * revocation behind a step-up) and unit work areas.
- * One admin screen exists, units and office holders (`/admin/ssk-units`, S1/02),
- * built against the contract mock and not yet joined to the server, so the module
- * stays `experimental` (the feature flag
- * is off, ADR-0021 criterion 1). Writes, approval flows, numbering, templates
+ * One admin screen exists, units and office holders (`/admin/ssk-units`, built in
+ * S1/02 against the contract mock and joined to the server in S1/04), and the
+ * module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes, approval flows, numbering, templates
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -54,7 +53,7 @@ export const sskModule = defineModule({
   version: "0.1.0",
   status: "experimental",
   description:
-    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issues S1/01 and S1/03). The foundation: eleven awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read or a write outside the actor's scope (fail-closed: a connection with no context reads or writes nothing), the read-only duty order operations, and the master data server (units, office holders, work areas). An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, built against the contract mock.",
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issues S1/01, S1/03 and S1/04). The foundation: eleven awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read or a write outside the actor's scope (fail-closed: a connection with no context reads or writes nothing), the read-only duty order operations, and the master data server (units, office holders, work areas). An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, joined to the master data server.",
   dependencies: [
     "tenant_admin",
     "profile_identity",
@@ -66,19 +65,15 @@ export const sskModule = defineModule({
     openApiPath: "openapi/modules/ssk.openapi.yaml",
     basePath: "/api/v1/ssk"
   },
-  // The units and office holders screen (S1/02) is built against the contract
-  // mock. The sidebar contract demands a `requiredPermission` and accepts only a
-  // key this module declares; the only one seeded today is
-  // `ssk.duty_orders.read`, so it stands in as a VISIBILITY filter only. It
-  // authorizes nothing: the API enforces `ssk.units.read` and
-  // `ssk.office_holders.read` itself.
-  // TODO(S1/04, issue 181): switch to `ssk.units.read` when that key is seeded.
+  // The units and office holders screen (`/admin/ssk-units`) is visible to
+  // whoever holds `ssk.units.read`; which controls it shows follows the other
+  // `ssk.*` keys it asks for itself, and the API enforces every key again.
   navigation: [
     {
       labelKey: "admin.layout.nav_ssk_units",
       path: "/admin/ssk-units",
       order: 20,
-      requiredPermission: "ssk.duty_orders.read"
+      requiredPermission: "ssk.units.read"
     }
   ],
   // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept
