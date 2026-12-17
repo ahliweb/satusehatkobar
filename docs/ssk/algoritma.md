@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Version: `v0.3.0`
+- Last updated: `2026-12-17`
+- Changeset: `ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -255,7 +255,7 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 
 1. **Nomor urut.** `daily_number` diambil dari pencacah per titik per `visit_date` dengan `SELECT ... FOR UPDATE` dalam transaksi penyimpanan. Nomor kunjungan yang dibatalkan tidak dipakai ulang.
 2. **Waktu.** Waktu datang dan pulang memakai jam server, bukan jam ponsel tamu. Hari/Tanggal mengikuti zona waktu tenant.
-3. **Isian wajib.** Nama tamu, instansi atau asal, nomor HP atau WA, jenis dan uraian keperluan, unit yang dikunjungi, dan yang dituju (pegawai terpilih atau teks). Tanda tangan wajib bila `signature_required`. Persetujuan pemberitahuan privasi selalu wajib. Jabatan diisi bila ada, karena warga umum tidak selalu memilikinya.
+3. **Isian wajib.** Nama tamu, instansi atau asal, nomor HP atau WA, jenis dan uraian keperluan, unit yang dikunjungi, dan yang dituju (pegawai terpilih atau teks). Tanda tangan wajib bila `signature_required`. **Foto tamu selalu wajib**, di saluran petugas (petugas memotret tamu) dan saluran QR (tamu memotret dirinya); tanpa foto, baris kunjungan dan nomor urut tidak dibuat, dan foto disimpan dalam transaksi yang sama dengan kunjungan. Persetujuan pemberitahuan privasi selalu wajib. Jabatan diisi bila ada, karena warga umum tidak selalu memilikinya.
 4. **Nomor HP.** Dinormalkan ke bentuk +62. Ditolak bila bukan nomor seluler Indonesia. Di setiap daftar, rekap, pemberitahuan, dan cetakan tanpa izin kontak, nomor disamarkan menjadi empat angka depan, bintang, dan empat angka belakang.
 5. **Kode QR.** Isinya alamat `https://<domain>/tamu/<token>`, dengan token acak 128 bit yang hanya disimpan sebagai hash. Ganti QR membuat token baru, menaikkan `qr_version`, dan mengakhiri semua sesi tamu titik itu. Token salah, token lama, dan titik nonaktif dijawab sama (404), kecuali titik yang sah tetapi ditutup, yang menjawab `open: false` agar tamu diarahkan ke petugas.
 6. **Pengisian mandiri terbuka** bila semua benar: titik `active`, `self_service_enabled`, dan jam sekarang di antara `self_service_opens_at` dan `self_service_closes_at` bila keduanya diisi.
@@ -263,20 +263,26 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 8. **Sesi tamu** adalah cookie `ssk_guest` yang terikat pada titik, `qr_version`, dan masa berlaku singkat. Ia hanya dapat membuat satu kunjungan dan menandai pulang kunjungan itu pada hari yang sama. Ia tidak pernah membaca kunjungan lain atau daftar pegawai.
 9. **Yang dituju.** Petugas memilih pegawai dari unit yang dikunjungi atau menulis teks. Tamu hanya menulis teks dan memilih unit; petugas dapat menautkannya ke pegawai sesudahnya lewat koreksi.
 10. **Tutup hari.** Pada `self_service_closes_at`, atau pukul 00.00 bila tidak diisi, kunjungan `on_site` menjadi `departure_unrecorded` oleh pekerja terjadwal. Petugas masih dapat mengisi waktu pulang dengan alasan.
-11. **Koreksi** menyimpan nama kolom dan nilai lama di `awcms_ssk_guest_visit_events`. Waktu datang, saluran, dan tanda tangan tidak dapat dikoreksi.
+11. **Koreksi** menyimpan nama kolom dan nilai lama di `awcms_ssk_guest_visit_events`. Waktu datang, saluran, tanda tangan, dan foto tidak dapat dikoreksi; foto yang salah orang berarti kunjungan dibatalkan dan dicatat ulang.
 12. **Siapa melihat apa.**
 
-| Peran | Daftar kunjungan | Nomor HP utuh dan tanda tangan | Rekap | Cetak atau ekspor |
-| --- | --- | --- | --- | --- |
-| Petugas buku tamu | titik di unitnya | ya, tercatat di jejak audit | ya | ya, nomor utuh hanya bila diminta |
-| Pegawai yang dituju | hanya yang menyebut dirinya | tidak | tidak | tidak |
-| Pejabat unit | unitnya | tidak | ya | tidak |
-| Admin lembaga | lembaganya | tidak | ya | ya, tanpa kontak |
-| Auditor | semua | ya, tercatat di jejak audit | ya | tidak |
-| Tamu lewat QR | hanya tanda terimanya | tidak | tidak | tidak |
-| Mitra wilayah | tidak | tidak | tidak | tidak |
+| Peran | Daftar kunjungan | Nomor HP utuh dan tanda tangan | Foto tamu | Rekap | Cetak atau ekspor |
+| --- | --- | --- | --- | --- | --- |
+| Petugas buku tamu | titik di unitnya | ya, tercatat di jejak audit | ya, tercatat di jejak audit | ya | ya, nomor utuh hanya bila diminta |
+| Pegawai yang dituju | hanya yang menyebut dirinya | tidak | ya, hanya kunjungan yang menyebut dirinya, tercatat di jejak audit | tidak | tidak |
+| Pejabat unit | unitnya | tidak | tidak | ya | tidak |
+| Admin lembaga | lembaganya | tidak | tidak | ya | ya, tanpa kontak |
+| Auditor | semua | ya, tercatat di jejak audit | ya, tercatat di jejak audit | ya | tidak |
+| Tamu lewat QR | hanya tanda terimanya | tidak | tidak | tidak | tidak |
+| Mitra wilayah | tidak | tidak | tidak | tidak | tidak |
+
+13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- ALG-012: foto tamu wajib di kedua saluran, tidak dikoreksi, kolom Foto tamu pada tabel siapa melihat apa, dan butir 13 tentang penghapusan lebih awal (keputusan pemilik, OD-23 bagian foto).
 
 ### 2026-12-15 - v0.2.0
 

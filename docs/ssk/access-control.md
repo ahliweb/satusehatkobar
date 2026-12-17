@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah bagian 10: buku tamu, peran petugas buku tamu, dan sesi tamu dari kode QR.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-17`
+- Changeset: `Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -40,7 +40,7 @@ Bila tidak ada pejabat yang memenuhi syarat, pengajuan ditolak dengan `NO_ELIGIB
 
 ## 4. Verifikasi ulang
 
-Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kata sandi atau kode autentikator sekali lagi. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya MFA saat masuk untuk peran `pejabat` (OD-11).
+Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kata sandi atau kode autentikator sekali lagi. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya MFA saat masuk. MFA wajib bagi peran `pejabat` dan `admin_lembaga`, tidak bagi `operator_surat` (OD-11, keputusan pemilik 17 Desember 2026). Operator tetap diminta kata sandi sekali lagi untuk tindakan di atas yang menjadi haknya.
 
 ## 5. Auditor
 
@@ -97,12 +97,18 @@ Satu operasi terbuka tanpa akun, yaitu halaman keaslian. Pemeriksa spesifikasi m
 
 Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 
-- **Petugas buku tamu** bekerja dalam cakupan unit titiknya. Ia satu-satunya peran yang mencatat, mengoreksi, dan membatalkan kunjungan, dan bersama auditor satu-satunya yang melihat nomor HP utuh dan tanda tangan (`ssk.guest_contacts.read`). Peran ini boleh dirangkap dengan peran pegawai, misalnya oleh staf tata usaha.
+- **Petugas buku tamu** bekerja dalam cakupan unit titiknya. Ia satu-satunya peran yang mencatat, mengoreksi, dan membatalkan kunjungan, dan bersama auditor satu-satunya yang melihat nomor HP utuh dan tanda tangan (`ssk.guest_contacts.read`). Peran ini boleh dirangkap dengan peran pegawai, misalnya oleh staf tata usaha. Pemegangnya, termasuk satpam yang bukan ASN, ditunjuk admin lembaga per titik dengan akun bertanggal akhir (OD-24).
+- **Foto tamu** (`ssk.guest_photos.read`, OD-23) terlihat oleh petugas buku tamu di titiknya, auditor, dan pegawai yang dituju pada kunjungan itu, dan tidak oleh pejabat atau admin lain. Pegawai yang dituju tetap tidak melihat nomor HP utuh dan tanda tangan. Setiap pembukaan foto dicatat di jejak audit.
 - **Tamu lewat QR** bukan akun. Sesinya dibuka dari token di kode QR, dan dari kata sandi titik bila admin menyalakannya. Sesi itu terikat pada satu titik dan satu versi QR, hanya dapat membuat satu kunjungan dan menandai pulang kunjungan itu, dan tidak pernah dapat membaca kunjungan lain atau daftar pegawai.
 
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.1
+
+- Bagian 4: MFA wajib bagi `pejabat` dan `admin_lembaga`, tidak bagi `operator_surat` (OD-11, keputusan pemilik).
+- Bagian 10: izin `ssk.guest_photos.read` (OD-23) dan penunjukan petugas buku tamu (OD-24).
 
 ### 2026-12-15 - v0.2.0
 

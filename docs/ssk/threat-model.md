@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Version: `v0.3.0`
+- Last updated: `2026-12-17`
+- Changeset: `Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -84,7 +84,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 2, 3. **Jenis:** penyangkalan. **Risiko:** sedang.
 - **Cara:** pejabat mengatakan tidak pernah menolak atau mencabut.
 - **Mitigasi:** buku keputusan hanya tambah, memuat jabatan, kapasitas, alasan, waktu, dan sidik jari isi; aplikasi tidak punya hak UPDATE atau DELETE.
-- **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA untuk pejabat (OD-11).
+- **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA wajib untuk pejabat dan admin lembaga (OD-11). Akun operator surat tidak wajib MFA, jadi peminjaman akun operator hanya ditahan kebijakan dan verifikasi ulang pada tindakan berisiko.
 
 ### THR-009 Pemberitahuan membocorkan isi
 
@@ -216,6 +216,14 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Mitigasi:** sesi tamu terikat pada satu titik dan versi QR; pulang mandiri hanya untuk kunjungan yang dibuat sesi yang sama; ID lain dijawab 404; formulir hanya memuat nama unit, tidak memuat nama pegawai; peran tamu tidak pernah digabung dengan peran lain (SOD-10) dan hanya mengenal rute `/guest/`.
 - **Bukti yang dituntut:** TST-067-1, uji akses silang rute `/guest/`.
 
+### THR-028 Foto tamu bocor atau disalahgunakan
+
+- **Aliran:** 1, 3, 7, 12, 13. **Jenis:** pengungkapan informasi dan penyalahgunaan data. **Risiko:** tinggi.
+- **Cara:** (a) pegawai yang dituju atau petugas memotret layar foto lalu menyebarkannya; (b) foto muncul di daftar, rekap, cetakan, ekspor, pemberitahuan, atau log; (c) bucket foto terbuka atau alamat fotonya ditebak atau diteruskan; (d) foto orang lain ikut terpotret, misalnya pendamping, anak di bawah umur, atau orang di belakang tamu, atau tamu mengirim foto orang lain lewat QR; (e) foto dipakai di luar buku tamu, termasuk pengenalan atau pencocokan wajah (penyimpangan tujuan); (f) foto tetap tersimpan lama sesudah kunjungannya tidak berguna.
+- **Mitigasi:** foto hanya lewat operasi sendiri dengan izin `ssk.guest_photos.read` bagi petugas titiknya, auditor, dan pegawai yang dituju (pejabat unit dan admin tidak); setiap pembukaan dicatat di jejak audit dengan pembuka dan waktunya; bucket privat dengan kunci acak dan alamat berumur singkat yang hanya untuk peminta; tidak ada foto di daftar (hanya penanda Ada foto), rekap, cetakan bawaan, ekspor, isi peristiwa, atau log; petugas diminta memotret tamu saja, dan pemberitahuan privasi menyebut siapa yang melihat foto; sistem tidak punya kolom templat atau vektor wajah dan tidak menjalankan pengenalan atau pencocokan wajah, jadi foto tidak diproses untuk identifikasi unik; foto dihapus lebih dulu daripada data kunjungan lain (RET-FOTO-TAMU); foto tidak dikoreksi, yang salah orang berarti kunjungan dibatalkan dan dicatat ulang.
+- **Sisa risiko:** pegawai yang berhak dapat memotret layarnya sendiri, dan tidak ada kontrol teknis yang menghentikannya; yang ada hanya pencatatan siapa membuka. Foto tamu QR tidak dapat dipastikan foto tamu itu sendiri tanpa petugas. Jumlah hari penyimpanan belum ditetapkan, sehingga selama itu foto belum terhapus otomatis.
+- **Bukti yang dituntut:** TST-074-3, TST-075-1, TST-075-2, TST-075-3, TST-076-1, uji bucket tidak dapat dibaca tanpa alamat bertanda tangan, dan pencarian di log, audit, outbox, dan cadangan bahwa tidak ada isi foto.
+
 ## Ditangani fondasi
 
 Pencurian sesi, percobaan kata sandi, CSRF, pembatasan laju, dan rahasia di log ditangani modul `identity_access` dan `logging`. SSK wajib memakai lapisan itu dan tidak membuat sendiri. Buktinya mengikuti gerbang `apps/cms`.
@@ -239,6 +247,11 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- THR-028 untuk foto tamu: pengungkapan lewat tangkapan layar, foto di daftar atau ekspor, bucket terbuka, orang lain ikut terpotret, penyimpangan tujuan ke pengenalan wajah, dan penyimpanan terlalu lama. Aliran 1, 3, 7, 12, 13.
+- Sisa risiko akun dipinjamkan disesuaikan dengan OD-11: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat.
 
 ### 2026-12-15 - v0.2.0
 

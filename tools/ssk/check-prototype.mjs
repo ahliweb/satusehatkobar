@@ -126,10 +126,14 @@ await step("TST-046-2 an access without an end date is refused", async () => {
 const rowHas = async (page, name, text) => { for (let i = 0; i < 30; i++) { if ((await page.locator("tr", { hasText: name }).first().innerText()).includes(text)) return; await page.waitForTimeout(50); } throw new Error(`row ${name} lacks ${text}`); };
 const BOOK_COLUMNS = ["No.", "Hari/Tanggal", "Waktu Datang", "Nama Tamu", "Instansi/Asal", "Jabatan", "Nomor HP/WA", "Keperluan/Kegiatan", "Pejabat/Pegawai yang Dituju", "Waktu Pulang", "Tanda Tangan"];
 await step("UXT-011 front desk records a guest and checks them out", async () => {
-  await as(p, "T1"); await nav(p, "/buku-tamu-baru"); await p.getByRole("button", { name: "Simpan catatan tamu" }).click(); await has(p, "Periksa 9 isian");
+  await as(p, "T1"); await nav(p, "/buku-tamu-baru"); await p.getByRole("button", { name: "Simpan catatan tamu" }).click(); await has(p, "Periksa 10 isian"); await has(p, "Ambil foto tamu. Foto wajib");
   await p.getByLabel("Nama tamu").fill("Tamu Contoh 09"); await p.getByLabel("Instansi atau asal").fill("Instansi Contoh G"); await p.getByLabel("Nomor HP atau WA").fill("0899-0000-0009");
   await p.getByLabel("Jenis keperluan").selectOption("Konsultasi"); await p.getByLabel("Keperluan atau kegiatan").fill("Konsultasi program imunisasi"); await p.getByLabel("Nama yang dituju").fill("Belum tahu");
   await p.getByLabel("Jenis identitas yang diperlihatkan").selectOption("KTP"); await p.getByLabel("Tanda tangan diwakili petugas").check(); await p.getByLabel("Tamu setuju datanya dicatat").check();
+  // The photo is required: a camera that cannot be used blocks the record, and no daily number is spent on the refusal.
+  await p.getByRole("button", { name: "Kamera tidak dapat dipakai (simulasi)" }).click(); await has(p, "tamu belum dapat dicatat");
+  await p.getByRole("button", { name: "Simpan catatan tamu" }).click(); await has(p, "tamu belum dapat dicatat"); if (await p.getByText("Tamu dicatat.").count()) throw new Error("a visit was saved without a photo");
+  await p.getByRole("button", { name: "Ambil foto", exact: true }).click(); await has(p, "Ambil ulang foto");
   await p.getByRole("button", { name: "Simpan catatan tamu" }).click(); await has(p, "Tamu dicatat. Nomor kunjungan 5."); await rowHas(p, "Tamu Contoh 09", "Di lokasi"); await shoot(p, "buku-tamu");
   const masked = await p.locator("tr", { hasText: "Tamu Contoh 09" }).innerText(); if (!masked.includes("0899****0009") || masked.includes("0899-0000-0009")) throw new Error("the list does not mask the phone number");
   await p.getByRole("button", { name: "Catat pulang Tamu Contoh 09" }).click(); await rowHas(p, "Tamu Contoh 09", "Selesai");
@@ -147,6 +151,16 @@ await step("a pejabat sees the mask and no signature; the auditor reads without 
   await as(p, "P8"); await nav(p, "/buku-tamu/V1"); await has(p, "0899-0000-0001"); if (await p.getByRole("button", { name: "Batalkan kunjungan" }).count()) throw new Error("the auditor can cancel");
   await as(p, "P1"); await nav(p, "/buku-tamu"); await has(p, "Data tidak ditemukan"); await nav(p, "/beranda"); await has(p, "Tamu untuk Anda"); await has(p, "Tamu Contoh 05");
   const home = await p.locator("main").innerText(); if (/0899/.test(home)) throw new Error("a phone number on the host's home page");
+});
+await step("a guest photo is opened only by the front desk, the auditor and the employee visited, and each opening is recorded", async () => {
+  await as(p, "J4"); await nav(p, "/beranda"); await p.getByRole("button", { name: "Lihat foto Tamu Contoh 01" }).click(); await has(p, "Pembukaan foto ini dicatat"); if ((await p.locator("main svg[aria-label='Foto Tamu Contoh 01']").count()) !== 1) throw new Error("the host does not see the photo");
+  await as(p, "J1"); await nav(p, "/buku-tamu/V5"); await has(p, "Hanya terlihat oleh petugas tamu, auditor, dan pegawai yang dituju"); if (await p.getByRole("button", { name: "Lihat foto" }).count()) throw new Error("an official who is not the host can open the photo");
+  await nav(p, "/buku-tamu"); if (await p.locator("main svg[aria-label^='Foto']").count()) throw new Error("a photo in the list");
+  await as(p, "P1"); await nav(p, "/beranda"); await has(p, "Tamu Contoh 05"); await p.getByRole("button", { name: "Lihat foto Tamu Contoh 05" }).click(); await has(p, "Pembukaan foto ini dicatat");
+  await as(p, "T1"); await nav(p, "/buku-tamu/V1"); await has(p, "Pembukaan foto"); await has(p, "Pejabat Contoh 04"); await p.getByRole("button", { name: "Lihat foto" }).click(); await has(p, "Pembukaan foto ini dicatat");
+  await nav(p, "/buku-tamu/V6"); await has(p, "Foto sudah dihapus sesuai masa simpan");
+  await as(p, "P8"); await nav(p, "/buku-tamu/V1"); await p.getByRole("button", { name: "Lihat foto" }).click(); await has(p, "Pembukaan foto ini dicatat");
+  await as(p, "T1"); await nav(p, "/rekap-tamu/cetak"); await has(p, "Foto tamu tidak pernah ikut tercetak"); if (await p.locator("main svg[aria-label^='Foto']").count()) throw new Error("a photo in the printed book");
 });
 await step("the guest book prints on A4 landscape in the owner's column order", async () => {
   await as(p, "T1"); await nav(p, "/rekap-tamu"); await has(p, "Menurut jenis keperluan"); await p.getByRole("button", { name: "Unduh CSV (simulasi)" }).click(); await has(p, "hanya simulasi");
@@ -177,10 +191,14 @@ await step("UXT-012 a guest fills the book from the QR with a password", async (
   await nav(m, "/tamu/k7m3q9"); await has(m, "Kata sandi buku tamu"); await shoot(m, "m-tamu-sandi", false);
   await m.getByLabel("Kata sandi buku tamu").fill("salah"); await m.getByRole("button", { name: "Lanjut" }).click(); await has(m, "Kata sandi salah. Tanyakan kepada petugas."); if (/Sisa percobaan/.test(await m.locator("main").innerText())) throw new Error("the remaining tries are disclosed");
   await m.getByLabel("Kata sandi buku tamu").fill("contoh123"); await m.getByRole("button", { name: "Lanjut" }).click(); await has(m, "Privasi"); if (/Pegawai Contoh|Pejabat Contoh/.test(await m.locator("main").innerText())) throw new Error("the guest form names staff"); await shoot(m, "m-tamu");
-  await m.getByRole("button", { name: "Kirim" }).click(); await has(m, "Periksa 9 isian");
+  await m.getByRole("button", { name: "Kirim" }).click(); await has(m, "Periksa 10 isian"); await has(m, "Ambil foto diri Anda. Foto wajib");
   await m.getByLabel("Nama tamu").fill("Tamu Contoh 10"); await m.getByLabel("Instansi atau asal").fill("Instansi Contoh H"); await m.getByLabel("Nomor HP atau WA").fill("+62 899 0000 0010");
   await m.getByLabel("Jenis keperluan").selectOption("Antar surat atau barang"); await m.getByLabel("Keperluan atau kegiatan").fill("Mengantar surat"); await m.getByLabel("Pejabat atau pegawai yang dituju").fill("Belum tahu");
   await m.getByLabel("Jenis identitas yang diperlihatkan").selectOption("Tidak ada"); await pad(m); await m.getByLabel("Saya setuju data saya dicatat").check();
+  // A guest who cannot or will not give camera access cannot submit; they are sent to the front desk.
+  await m.getByRole("button", { name: "Kamera tidak dapat dipakai (simulasi)" }).click(); await has(m, "Silakan menemui petugas."); await shoot(m, "m-tamu-foto-ditolak");
+  await m.getByRole("button", { name: "Kirim" }).click(); if ((await m.locator("main").innerText()).includes("Terima kasih")) throw new Error("the form was accepted without a photo");
+  await m.getByRole("button", { name: "Ambil foto", exact: true }).click(); await has(m, "Ambil ulang foto");
   await m.getByRole("button", { name: "Kirim" }).click(); await has(m, "Terima kasih, Tamu Contoh 10."); await has(m, "Nomor kunjungan 5"); await shoot(m, "m-tamu-terima");
   await m.getByRole("button", { name: "Saya sudah pulang" }).click(); await has(m, "Waktu pulang tercatat");
   await nav(m, "/tamu/b4x8t2"); await has(m, "Nama tamu"); if ((await m.locator("main").innerText()).includes("Kata sandi buku tamu")) throw new Error("the BA point asks for a password");
@@ -211,7 +229,7 @@ await step("P7 replaces a QR and the old one stops working", async () => {
 });
 
 // every screen, every persona that can see it: axe in both themes, overflow at 360 px, one h1
-const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "srikandi", "srikandi/issue-ST-2HNVE", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru", "jalur", "buku-tamu", "titik-tamu", "titik-tamu/TT1", "titik-tamu/TT3", "titik-tamu/baru", "titik-tamu/TT1/poster"]], ["J8", ["tandatangan", "tandatangan/ST-8CWMU", "cetak/ST-8CWMU/ST-8CWMU-st-all", "verifikasi/tidak-ada"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada", "buku-tamu", "buku-tamu/V1", "rekap-tamu", "titik-tamu", "titik-tamu/TT1"]], ["T1", ["beranda", "buku-tamu", "buku-tamu-baru", "buku-tamu/V1", "buku-tamu/V3", "buku-tamu/V4", "buku-tamu/V1/koreksi", "rekap-tamu", "rekap-tamu/cetak"]], ["T2", ["buku-tamu", "buku-tamu-baru", "buku-tamu/V7"]], ["J4", ["beranda", "buku-tamu", "buku-tamu/V1", "rekap-tamu/cetak"]], ["tamu", ["tamu/k7m3q9", "tamu/b4x8t2", "tamu/p6z1w5", "tamu/salah"]]];
+const screens = [["P1", ["beranda", "agenda", "agenda/A1", "agenda-baru", "st", "st/ST-7K3QF", "st/ST-9QWEH", "st/ST-9QWEH/ubah", "dokumen"]], ["J1", ["beranda", "persetujuan", "persetujuan/ST-2M9XA", "pejabat"]], ["P6", ["dokumen/ST-4BTZN", "dokumen/ST-6VJKM", "srikandi", "srikandi/issue-ST-2HNVE", "buku-nomor", "cetak/ST-6VJKM/ST-6VJKM-st-all", "cetak/ST-8CWMU/ST-8CWMU-spd-P10", "templat"]], ["P7", ["alur", "pejabat-baru", "pejabat", "mitra", "mitra-baru", "jalur", "buku-tamu", "titik-tamu", "titik-tamu/TT1", "titik-tamu/TT3", "titik-tamu/baru", "titik-tamu/TT1/poster"]], ["J8", ["tandatangan", "tandatangan/ST-8CWMU", "cetak/ST-8CWMU/ST-8CWMU-st-all", "verifikasi/tidak-ada"]], ["P10", ["st/ST-5XPRA", "agenda/A7"]], ["J9", ["agenda/A8", "bagikan/A10"]], ["M5", ["jadwal", "jadwal/A7", "jadwal/A9", "rekap", "st"]], ["M2", ["rekap"]], ["M8", ["jadwal"]], ["P8", ["st", "tidak-ada", "buku-tamu", "buku-tamu/V1", "rekap-tamu", "titik-tamu", "titik-tamu/TT1"]], ["T1", ["beranda", "buku-tamu", "buku-tamu-baru", "buku-tamu/V1", "buku-tamu/V3", "buku-tamu/V4", "buku-tamu/V6", "buku-tamu/V1/koreksi", "rekap-tamu", "rekap-tamu/cetak"]], ["T2", ["buku-tamu", "buku-tamu-baru", "buku-tamu/V7"]], ["J4", ["beranda", "buku-tamu", "buku-tamu/V1", "rekap-tamu/cetak"]], ["tamu", ["tamu/k7m3q9", "tamu/b4x8t2", "tamu/p6z1w5", "tamu/salah"]]];
 let scans = 0;
 for (const [width, theme] of [[1280, "light"], [360, "light"], [1280, "dark"], [360, "dark"]]) {
   const q = await open(width); if (theme === "dark") await q.locator("[data-do=theme]").click();

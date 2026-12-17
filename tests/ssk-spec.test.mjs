@@ -90,6 +90,22 @@ describe("specification", () => {
     expect(Object.keys(spec.openapi.components.schemas.GuestbookPoint.properties)).not.toContain("passwordHash");
   });
 
+  test("a guest photo is required on both channels, opened by one operation for three roles, and appears in no list, report, export or event", () => {
+    const schemas = spec.openapi.components.schemas;
+    expect(spec.permissions.find((p) => p.key === "ssk.guest_photos.read").grants).toEqual({ petugas_tamu: "unit", pegawai: "dituju", auditor: "semua" });
+    expect(operations(spec.openapi).filter((o) => o.op["x-permission"] === "ssk.guest_photos.read").map((o) => o.id)).toEqual(["sskGuestVisitPhotoGet"]);
+    expect(schemas.GuestVisitWrite.required).toContain("photo");
+    expect(schemas.GuestSelfVisitWrite.required).toContain("photo");
+    // The visit shape says only whether a photo exists; no other read shape names a photo at all.
+    expect(Object.keys(schemas.GuestVisit.properties).filter((n) => /photo/i.test(n))).toEqual(["hasPhoto"]);
+    for (const name of ["GuestForm", "GuestContact", "GuestReceipt", "GuestReport", "GuestExportWrite"]) expect(JSON.stringify(schemas[name])).not.toMatch(/photo/i);
+    expect(JSON.stringify(spec.asyncapi)).not.toMatch(/photo/i);
+    // The table holds a storage key and a hash, never the image, and keeps its own retention rule.
+    const table = spec.tables.find((t) => t.name === "awcms_ssk_guest_photos");
+    expect(table.retention).toBe("RET-FOTO-TAMU");
+    expect(table.columns.map((c) => c.split("|")[0].trim()).filter((n) => /blob|embedding|template|vector|image_data|base64/.test(n))).toEqual([]);
+  });
+
   test("the shape that leaves for partners is reviewed, field by field", () => {
     expect(Object.keys(spec.openapi.components.schemas.ExternalSchedule.properties).sort()).toEqual(
       ["acknowledgedAt", "contactUnitName", "endsAt", "id", "note", "placeText", "startsAt", "status", "targets", "title", "withdrawReason"]);

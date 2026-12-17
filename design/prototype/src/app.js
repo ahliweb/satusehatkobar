@@ -51,7 +51,7 @@ const badge = ([label, name, tone]) => h`<span class="badge ${tone}">${icon(name
 
 // -------------------------------------------------------------------- state
 let state = createState();
-const ui = { me: "P1", view: "normal", theme: "light", query: {}, agendaTab: "list", step: 1, errors: {}, staffQuery: "", menu: false, showCosts: false, sign: [], desk: { point: "", status: "", recap: "" }, guest: {} };
+const ui = { me: "P1", view: "normal", theme: "light", query: {}, agendaTab: "list", step: 1, errors: {}, staffQuery: "", menu: false, showCosts: false, sign: [], photo: {}, photoOpen: {}, desk: { point: "", status: "", recap: "" }, guest: {} };
 const PERSONAS = [
   ["Dinas", [["P1", "Pegawai pemohon"], ["J1", "Kepala bidang"], ["J2", "Sekretaris"], ["J3", "Keuangan"], ["J4", "Kepala dinas"], ["P6", "Operator surat"], ["T1", "Petugas tamu dinas"], ["P7", "Admin organisasi"], ["P8", "Auditor"]]],
   ["Puskesmas", [["P10", "Bidan pustu"], ["J9", "Penanggung jawab pustu"], ["J6", "Kepala tata usaha"], ["J8", "Kepala puskesmas"], ["T2", "Petugas tamu puskesmas"]]],
@@ -135,7 +135,7 @@ function homeScreen() {
   return h`${header(`Selamat pagi, ${me().name}`, `${formatDate(R.TODAY)}. ${me().position}.`)}
     <section aria-labelledby="todo"><h2 id="todo">Perlu tindakan Anda</h2>
     ${todo.length ? h`<ul class="task-list">${todo.map(([title, text, to, label, tone, name], i) => h`<li class="card"><span class="dot ${tone}">${icon(name)}</span><div><strong>${title}</strong><p>${text}</p></div>${link(label, to, i === 0 ? "primary" : "")}</li>`)}</ul>` : h`<div class="card blank">${icon("check")}<h3>Tidak ada yang menunggu Anda</h3><p>Tugas baru akan muncul di sini.</p></div>`}</section>
-    ${guests.length ? h`<section aria-labelledby="guests"><h2 id="guests">Tamu untuk Anda</h2><ul class="task-list">${guests.map((v) => h`<li class="card"><span class="dot info">${icon("users")}</span><div><strong>${v.name}</strong><p>${v.org}. ${v.purpose}. Datang ${v.arrivedAt} WIB, ${pointOf(v.pointId).name}.</p></div>${badge(STATUS_VISIT[v.status])}</li>`)}</ul></section>` : ""}
+    ${guests.length ? h`<section aria-labelledby="guests"><h2 id="guests">Tamu untuk Anda</h2><ul class="task-list">${guests.map((v) => h`<li class="card"><span class="dot info">${icon("users")}</span><div><strong>${v.name}</strong><p>${v.org}. ${v.purpose}. Datang ${v.arrivedAt} WIB, ${pointOf(v.pointId).name}.</p>${v.photo?.deleted ? "" : ui.photoOpen[v.id] ? h`${photoSvg(`Foto ${v.name}`)}<p class="hint">Pembukaan foto ini dicatat di jejak audit.</p>` : h`<div class="actions left"><button type="button" class="btn" data-do="photo-open" data-id="${v.id}" aria-label="Lihat foto ${v.name}">Lihat foto</button></div>`}</div>${badge(STATUS_VISIT[v.status])}</li>`)}</ul></section>` : ""}
     ${ongoing.length ? h`<section aria-labelledby="ongoing"><h2 id="ongoing">Surat Tugas saya yang berjalan</h2>${orderTable(ongoing)}</section>` : ""}`;
 }
 
@@ -521,6 +521,15 @@ const deskVisits = () => state.visits.filter((v) => deskScope(pointOf(v.pointId)
 /** The full phone number and the signature are for the front desk and the auditor only. Lists show the mask to everyone. */
 const seesPrivate = () => has("petugas_tamu") || has("auditor");
 const signatureSvg = (strokes, label) => new Html(`<svg class="sign-img" viewBox="0 0 600 200" role="img" aria-label="${label}">${strokes.map((s) => s.length === 1 ? `<circle cx="${Number(s[0][0]) | 0}" cy="${Number(s[0][1]) | 0}" r="2" fill="currentColor"/>` : `<polyline points="${s.map((p) => `${Number(p[0]) | 0},${Number(p[1]) | 0}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</svg>`);
+/** A stand-in portrait: the prototype opens no camera and holds no real photo. Drawn from fixed shapes only. */
+const photoSvg = (label) => new Html(`<svg class="photo-img" viewBox="0 0 150 200" role="img" aria-label="${label}"><rect width="150" height="200" fill="#e5e7eb"/><circle cx="75" cy="78" r="30" fill="#6b7280"/><path d="M20 200c0-42 24-68 55-68s55 26 55 68z" fill="#6b7280"/><text x="75" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1f2937">FOTO CONTOH</text></svg>`);
+/** Who may open a guest photo: the front desk, the auditor, and the employee the guest came to see. Nobody else, whatever else they may read. */
+const seesPhoto = (v) => has("petugas_tamu") || has("auditor") || v.hostId === ui.me;
+const photoCell = (v) => {
+  if (v.photo?.deleted) return "Foto sudah dihapus sesuai masa simpan. Jumlah harinya belum ditetapkan pemilik; ini contoh tampilan.";
+  if (!seesPhoto(v)) return "Ada. Hanya terlihat oleh petugas tamu, auditor, dan pegawai yang dituju.";
+  return ui.photoOpen[v.id] ? h`${photoSvg(`Foto ${v.name}`)}<p class="hint">Pembukaan foto ini dicatat di jejak audit. Jangan memotret atau membagikan layar ini.</p>` : button("Lihat foto", "photo-open", { id: v.id, name: "users" });
+};
 const checkbox = (id, label, checked, { hint, attrs = "" } = {}) => h`<div class="field ${ui.errors[id] ? "invalid" : ""}"><label class="check"><input type="checkbox" id="${id}" name="${id}"${checked ? h` checked` : ""}${hint ? h` aria-describedby="${id}-hint"` : ""}${ui.errors[id] ? new Html(' aria-invalid="true"') : ""} ${new Html(attrs)}>${label}</label>${hint ? h`<p class="hint" id="${id}-hint">${hint}</p>` : ""}${ui.errors[id] ? h`<p class="error" id="${id}-error">${icon("alert")}${ui.errors[id]}</p>` : ""}</div>`;
 const guestUrl = (point) => `https://ssk.dinkes.top/tamu/${point.token}`;
 /** A scannable QR code that holds the point's guest address. The SVG is built from numbers and an escaped label only. */
@@ -536,6 +545,13 @@ const signPad = (point, staff, f) => h`<fieldset id="signature" tabindex="-1" cl
   ${staff ? checkbox("delegated", "Tanda tangan diwakili petugas", f.delegated, { hint: "Untuk tamu yang tidak dapat menggambar, atau bila petugas memakai papan tombol." }) : ""}
   ${ui.errors.signature ? h`<p class="error" id="signature-error">${icon("alert")}${ui.errors.signature}</p>` : ""}</fieldset>`;
 
+/** The photo step. The prototype opens no camera: Ambil foto puts a stand-in portrait, and the second button simulates a camera that cannot be used. */
+const photoField = (staff) => h`<fieldset id="photo" tabindex="-1" class="${ui.errors.photo ? "invalid" : ""}"><legend>${staff ? "Foto tamu" : "Foto diri Anda"}</legend>
+  <p class="hint" id="photo-hint">${staff ? "Wajib untuk setiap tamu. Arahkan kamera perangkat ke tamu, satu orang saja, lalu ambil foto. Foto hanya dilihat petugas tamu, auditor, dan pegawai yang dituju." : "Wajib. Ambil foto wajah Anda dengan kamera ponsel, satu orang saja. Foto hanya dilihat petugas, auditor, dan pegawai yang Anda tuju."} Prototipe tidak membuka kamera: tombol di bawah memasang gambar contoh.</p>
+  ${ui.photo.taken ? h`<div class="photo-row">${photoSvg(staff ? "Foto tamu yang baru diambil (contoh)" : "Foto diri Anda yang baru diambil (contoh)")}<div class="actions left">${button("Ambil ulang foto", "photo-take", { name: "edit" })}</div></div>`
+    : h`<div class="actions left">${button("Ambil foto", "photo-take", { tone: "primary", name: "users" })}${button("Kamera tidak dapat dipakai (simulasi)", "photo-denied")}</div>`}
+  ${ui.errors.photo ? h`<p class="error" id="photo-error">${icon("alert")}${ui.errors.photo}</p>` : ""}</fieldset>`;
+
 /** The fields of one visit, shared by the staff form and the QR form. */
 function visitFields(point, f, staff) {
   const units = R.visitUnits(state, point), unitId = f.unitId || point.unitId, live = 'data-change="visit-form"';
@@ -549,8 +565,9 @@ function visitFields(point, f, staff) {
     ${f.hostId ? "" : input("hostText", "Nama yang dituju", f.hostText, { hint: "Tulis \"Belum tahu\" bila tamu tidak tahu siapa yang akan ditemui." })}` : input("hostText", "Pejabat atau pegawai yang dituju", f.hostText, { hint: "Tulis nama atau jabatannya, atau \"Belum tahu\". Daftar pegawai tidak ditampilkan kepada tamu." })}
     ${point.askHeadcount ? input("headcount", "Jumlah orang", f.headcount ?? "1", { type: "number", attrs: 'min="1" max="99" inputmode="numeric"' }) : ""}
     ${point.askIdType ? select("idType", "Jenis identitas yang diperlihatkan", [["", "Pilih jenis identitas"], ...R.ID_TYPES.map((t) => [t, t])], f.idType ?? "", { hint: "Hanya jenisnya yang dicatat. Nomor identitas tidak pernah diminta." }) : ""}
+    ${photoField(staff)}
     ${signPad(point, staff, f)}
-    ${notice("info", "Privasi", "Nomor HP/WA dan tanda tangan hanya dipakai untuk catatan kunjungan ini.", "check")}
+    ${notice("info", "Privasi", "Nomor HP/WA, tanda tangan, dan foto hanya dipakai untuk catatan kunjungan ini. Foto dihapus lebih dulu daripada data lain, dan hanya petugas tamu, auditor, serta pegawai yang dituju yang dapat melihatnya.", "check")}
     ${checkbox("consent", staff ? "Tamu setuju datanya dicatat sebagai catatan kunjungan" : "Saya setuju data saya dicatat sebagai catatan kunjungan", f.consent)}`;
 }
 
@@ -582,15 +599,16 @@ function deskNew() {
 function deskDetail(id) {
   const v = R.byId(state.visits, id), point = v && pointOf(v.pointId);
   if (!v || !deskAccess() || !deskScope(point)) return missing();
-  const write = has("petugas_tamu") && v.status !== "cancelled", priv = seesPrivate();
+  const write = has("petugas_tamu") && v.status !== "cancelled", priv = seesPrivate(), views = state.photoViews.filter((e) => e.visitId === v.id);
   const signature = !priv ? (v.strokes.length || v.delegated ? "Tersimpan. Hanya terlihat oleh petugas tamu dan auditor." : "Tidak ada") : v.strokes.length ? signatureSvg(v.strokes, `Tanda tangan ${v.name}`) : v.delegated ? "Diwakili petugas" : "Tidak ada";
   return h`${back("buku-tamu", "Buku tamu")}${header(v.name, h`Nomor ${v.no}, ${point.name} ${badge(STATUS_VISIT[v.status])}`, v.status === "onsite" && has("petugas_tamu") ? button("Catat pulang", "visit-out", { id: v.id, tone: "primary", name: "check" }) : "")}
     ${v.status === "cancelled" ? notice("danger", "Dibatalkan", v.reason, "x") : v.status === "unrecorded" ? notice("warning", "Pulang tidak tercatat", "Tamu tidak tercatat pulang. Petugas dapat mengoreksi waktu pulang bila diketahui.", "alert") : ""}
     <div class="columns"><section class="card"><h2>Catatan kunjungan</h2>${facts([["Hari/Tanggal", dayLabel(v.date)], ["Waktu datang", `${v.arrivedAt} WIB`], ["Waktu pulang", v.leftAt ? `${v.leftAt} WIB` : "Belum dicatat"], ["Nama tamu", v.name], ["Instansi/Asal", v.org], ["Jabatan", v.position || "-"],
       ["Nomor HP/WA", priv ? R.formatPhone(v.phone) : R.maskPhone(v.phone)], ["Keperluan/Kegiatan", v.purpose], ["Jenis keperluan", v.kind], ["Unit yang dikunjungi", unitName(v.unitId)], ["Pejabat/Pegawai yang dituju", hostName(v)],
-      v.headcount && ["Jumlah orang", String(v.headcount)], v.idType && ["Identitas diperlihatkan", `${v.idType} (jenisnya saja)`], ["Tanda tangan", signature], ["Persetujuan privasi", "Diberikan"], ["Saluran", CHANNEL[v.channel]], ["Status", badge(STATUS_VISIT[v.status])]])}
+      v.headcount && ["Jumlah orang", String(v.headcount)], v.idType && ["Identitas diperlihatkan", `${v.idType} (jenisnya saja)`], ["Tanda tangan", signature], ["Foto tamu", photoCell(v)], ["Persetujuan privasi", "Diberikan"], ["Saluran", CHANNEL[v.channel]], ["Status", badge(STATUS_VISIT[v.status])]])}
       ${write ? h`<div class="actions left">${link("Koreksi", `buku-tamu/${v.id}/koreksi`, "", "edit")}${button("Batalkan kunjungan", "visit-cancel", { id: v.id, tone: "quiet-danger" })}</div>` : ""}</section>
-    <section class="card"><h2>Riwayat perubahan</h2><ol class="timeline">${[...v.history].reverse().map((e) => h`<li><time>${e.at} WIB</time><div><strong>${e.summary}</strong> oleh ${e.who}${e.reason ? h`<blockquote>${e.reason}</blockquote>` : ""}</div></li>`)}</ol></section></div>`;
+    <section class="card"><h2>Riwayat perubahan</h2><ol class="timeline">${[...v.history].reverse().map((e) => h`<li><time>${e.at} WIB</time><div><strong>${e.summary}</strong> oleh ${e.who}${e.reason ? h`<blockquote>${e.reason}</blockquote>` : ""}</div></li>`)}</ol>
+      ${priv ? h`<h2>Pembukaan foto</h2>${views.length ? h`<ol class="timeline">${[...views].reverse().map((e) => h`<li><time>${e.at} WIB</time><div><strong>Foto dibuka</strong> oleh ${e.who}</div></li>`)}</ol>` : h`<p class="muted">Belum ada yang membuka foto ini sejak prototipe dimuat. Setiap pembukaan tercatat di sini.</p>`}` : ""}</section></div>`;
 }
 
 function deskCorrect(id) {
@@ -621,7 +639,7 @@ function bookPrint(visits) {
   const list = visits.filter((v) => v.status !== "cancelled").sort((a, b) => a.date.localeCompare(b.date) || a.pointId.localeCompare(b.pointId) || a.no - b.no), full = has("petugas_tamu"), scope = ui.desk.recap ? pointOf(ui.desk.recap).name : "Semua titik dalam cakupan Anda";
   const sign = (v) => full ? v.strokes.length ? signatureSvg(v.strokes, `Tanda tangan ${v.name}`) : v.delegated ? "Diwakili petugas" : "-" : v.strokes.length || v.delegated ? "Tersimpan" : "-";
   return h`<div class="no-print">${back("rekap-tamu", "Rekap buku tamu")}${header("Cetak buku tamu", "A4 mendatar. Kunjungan yang dibatalkan tidak dicetak.", button("Cetak", "print", { tone: "primary", name: "print" }))}
-    ${notice("info", full ? "Nomor telepon dicetak lengkap" : "Nomor telepon disamarkan", full ? "Anda mencetak sebagai petugas tamu. Simpan cetakannya di tempat yang aman." : "Hanya petugas tamu yang dapat mencetak nomor lengkap.", "print")}</div>
+    ${notice("info", full ? "Nomor telepon dicetak lengkap" : "Nomor telepon disamarkan", (full ? "Anda mencetak sebagai petugas tamu. Simpan cetakannya di tempat yang aman." : "Hanya petugas tamu yang dapat mencetak nomor lengkap.") + " Foto tamu tidak pernah ikut tercetak.", "print")}</div>
     <article class="book-sheet" aria-label="Buku tamu"><h2>BUKU TAMU</h2><p>${scope}. Dicetak ${formatDate(R.TODAY)}.</p>
     ${table(BOOK_COLUMNS, list.map((v) => [String(v.no), dayLabel(v.date), v.arrivedAt, v.name, v.org, v.position || "-", full ? R.formatPhone(v.phone) : R.maskPhone(v.phone), v.purpose, hostName(v), v.leftAt ?? "-", sign(v)]), "Buku tamu")}</article>`;
 }
@@ -747,7 +765,7 @@ function render({ focus } = {}) {
   if (focus) (document.getElementById(focus) ?? document.querySelector(focus))?.focus();
 }
 const say = (text, tone = "success") => { const box = document.getElementById("toast"); box.className = `toast ${tone}`; box.textContent = text; clearTimeout(say.timer); say.timer = setTimeout(() => (box.className = "toast hidden"), 6000); };
-const go = (to) => { ui.errors = {}; ui.form = null; ui.sign = []; if (location.hash === `#/${to}`) render({ focus: "main h1" }); else location.hash = `/${to}`; };
+const go = (to) => { ui.errors = {}; ui.form = null; ui.sign = []; ui.photo = {}; ui.photoOpen = {}; if (location.hash === `#/${to}`) render({ focus: "main h1" }); else location.hash = `/${to}`; };
 
 /** A reason or a second confirmation. Resolves with the reason, or null when cancelled. */
 function ask({ title, text, action, hint = "Paling sedikit 10 karakter. Terlihat oleh pembuat dan pelaksana.", reason = true, danger = true, password = false }) {
@@ -790,6 +808,8 @@ const newOrder = (agenda) => {
   ui.step = 1;
   go(`st/${code}/ubah`);
 };
+/** Keeps what has been typed in the visit form, so that a photo step does not lose it. */
+const keepForm = () => { const form = document.querySelector("form[data-submit='visit-staff'], form[data-submit='visit-guest']"); if (form) ui.form = visitValues(form); };
 const ACTIONS = {
   focus: (id) => document.getElementById(id)?.focus(), menu: () => { ui.menu = !ui.menu; render({ focus: ui.menu ? "#sidebar a" : "main" }); }, theme: () => { ui.theme = ui.theme === "light" ? "dark" : "light"; render(); },
   reset: () => { state = createState(); ui.query = {}; ui.desk = { point: "", status: "", recap: "" }; ui.guest = {}; ui.view = "normal"; say("Data contoh dikembalikan."); go(homeOf()); }, retry: () => { ui.view = "normal"; render({ focus: "main h1" }); }, "clear-search": () => { delete ui.query[route().name]; render({ focus: "q" }); }, print: () => window.print(),
@@ -818,6 +838,9 @@ const ACTIONS = {
   "visit-out": (id) => attempt(() => R.checkOut(state, R.byId(state.visits, id), me().name), "Waktu pulang dicatat.", () => render({ focus: route().args[0] ? "main h1" : `[data-id="${id}"]` })),
   "visit-cancel": async (id) => { const reason = await ask({ title: "Batalkan kunjungan?", text: "Catatannya tetap ada di riwayat, tetapi tidak dihitung dan tidak dicetak.", action: "Batalkan kunjungan" }); if (reason !== null) attempt(() => R.cancelVisit(state, R.byId(state.visits, id), me().name, reason), "Kunjungan dibatalkan.", () => render({ focus: "main h1" })); },
   "clear-sign": () => { ui.sign = []; render({ focus: "signature" }); },
+  "photo-take": () => { keepForm(); ui.photo = { taken: true, cameraError: false }; delete ui.errors.photo; render({ focus: "photo" }); },
+  "photo-denied": () => { keepForm(); ui.photo = { taken: false, cameraError: true }; ui.errors = { ...ui.errors, photo: R.photoError(ui.photo, route().name !== "tamu") }; render({ focus: "error-summary" }); },
+  "photo-open": (id) => { const v = R.byId(state.visits, id); if (!v || !seesPhoto(v)) return say("Anda tidak berhak melihat foto ini.", "danger"); attempt(() => R.openPhoto(state, v, me().name), "Foto dibuka dan pembukaannya tercatat.", () => { ui.photoOpen[id] = true; render({ focus: `[data-id="${id}"]` }); }); },
   "csv-sim": () => say("Unduhan CSV hanya simulasi. Tidak ada berkas yang dibuat."),
   "rotate-qr": async (id) => { const point = pointOf(id), reason = await ask({ title: "Ganti kode QR?", text: "Konfirmasi tambahan diperlukan. QR yang lama langsung berhenti berfungsi dan poster yang terpasang harus dicetak ulang dan diganti.", hint: "Paling sedikit 10 karakter. Tercatat di jejak audit.", action: "Ganti QR" }); if (reason !== null) attempt(() => R.rotateQr(state, point, reason), "QR diganti. Cetak poster yang baru.", () => render({ focus: "main h1" })); },
   "guest-leave": () => attempt(() => R.checkOut(state, R.byId(state.visits, ui.guest.visitId), "Tamu (QR)"), "Waktu pulang tercatat.", () => render({ focus: "main h1" })),
@@ -890,18 +913,18 @@ const SUBMITS = {
   "visit-staff": (_, form) => {
     const values = visitValues(form), point = pointOf(values.pointId);
     if (!point || !deskPoints().includes(point)) return say("Titik ini bukan titik Anda.", "danger");
-    ui.form = values; ui.errors = R.validateVisit(state, point, values, { staff: true, strokes: ui.sign });
+    ui.form = values; ui.errors = R.validateVisit(state, point, values, { staff: true, strokes: ui.sign, photo: ui.photo });
     if (Object.keys(ui.errors).length) return render({ focus: "error-summary" });
-    const visit = R.recordVisit(state, point, values, { channel: "staff", actor: me().name, strokes: ui.sign, signatureData: padData(), delegated: values.delegated });
+    const visit = R.recordVisit(state, point, values, { channel: "staff", actor: me().name, strokes: ui.sign, signatureData: padData(), delegated: values.delegated, photo: ui.photo });
     say(`Tamu dicatat. Nomor kunjungan ${visit.no}.`); go("buku-tamu");
   },
   "visit-guest": (_, form) => {
     const point = R.pointByToken(state, ui.guest.token), values = visitValues(form);
     if (!point || R.guestBlock(state, point) || (point.passwordOn && !ui.guest.unlocked)) return say("Buku tamu sedang tidak dapat diisi. Silakan menemui petugas.", "danger");
-    ui.form = values; ui.errors = R.validateVisit(state, point, values, { strokes: ui.sign });
+    ui.form = values; ui.errors = R.validateVisit(state, point, values, { strokes: ui.sign, photo: ui.photo });
     if (Object.keys(ui.errors).length) return render({ focus: "error-summary" });
-    const visit = R.recordVisit(state, point, values, { channel: "qr", actor: "Tamu (QR)", strokes: ui.sign, signatureData: padData() });
-    ui.guest.visitId = visit.id; ui.form = null; ui.sign = []; render({ focus: "main h1" });
+    const visit = R.recordVisit(state, point, values, { channel: "qr", actor: "Tamu (QR)", strokes: ui.sign, signatureData: padData(), photo: ui.photo });
+    ui.guest.visitId = visit.id; ui.form = null; ui.sign = []; ui.photo = {}; render({ focus: "main h1" });
   },
   "guest-password": (f) => {
     const point = R.pointByToken(state, ui.guest.token);
@@ -987,7 +1010,7 @@ for (const type of ["pointerup", "pointercancel"]) document.addEventListener(typ
 document.addEventListener("keydown", (event) => { if (event.key === "Escape" && ui.menu) { ui.menu = false; render({ focus: "[data-do='menu'][aria-expanded]" }); } });
 window.addEventListener("hashchange", () => {
   if (location.hash && !location.hash.startsWith("#/")) return;
-  ui.form = null; ui.sign = []; ui.guest = {};
+  ui.form = null; ui.sign = []; ui.photo = {}; ui.photoOpen = {}; ui.guest = {};
   ui.errors = {}; ui.menu = false; ui.staffQuery = "";
   if (!(route().args[1] === "ubah")) ui.step = 1;
   render({ focus: route().name === "persetujuan" && route().args[0] ? "review-title" : "main h1" });

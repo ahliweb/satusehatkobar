@@ -20,7 +20,8 @@ Kelas: S0 publik, S1 internal, S2 pribadi, S3 pribadi spesifik. Tabel ini belum 
 | RET-ST | Usulan 5 tahun aktif + 5 tahun inaktif sejak ST selesai. Menunggu jadwal retensi arsip resmi (OD-09). |
 | RET-AGENDA | Usulan 2 tahun aktif + 3 tahun inaktif. Menunggu jadwal retensi arsip resmi (OD-09). |
 | RET-MASTER | Selama dirujuk dokumen yang masih disimpan; versi lama tidak dihapus lebih dulu. |
-| RET-TAMU | Belum ditetapkan pemilik (OD-22). Usulan: nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Penghapusan otomatis mati sampai diputuskan. |
+| RET-TAMU | Belum ditetapkan pemilik (OD-22). Usulan: nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Foto tamu dihapus lebih dulu lagi (RET-FOTO-TAMU). Penghapusan otomatis mati sampai diputuskan. |
+| RET-FOTO-TAMU | Keputusan pemilik 17 Desember 2026: foto tamu dihapus lebih dulu daripada nomor HP dan tanda tangan, yang dihapus lebih dulu daripada baris kunjungan. Jumlah hari (ditetapkan pemilik; belum ditetapkan), mengikuti OD-22 dan OD-09. Yang dihapus gambarnya; baris metadata tetap sebagai bukti penghapusan. Penghapusan otomatis mati sampai jumlah hari diputuskan. |
 | RET-LEDGER | Sama dengan dokumen terlama di buku nomor; tidak pernah dihapus per baris. |
 
 ## awcms_ssk_units
@@ -598,7 +599,7 @@ Satu baris buku tamu; kolom minimum mengikuti buku tamu kertas yang dipakai dina
 - **Kelas:** S2
 - **Retensi:** RET-TAMU
 - **Aturan:** UNIQUE (tenant_id, point_id, visit_date, daily_number); nomor diambil dari pencacah per titik per hari dalam transaksi yang sama dan tidak dipakai ulang. departed_at >= arrived_at (CHECK). Tidak dihapus per baris oleh pengguna; batal = status cancelled.
-- **Kebutuhan:** REQ-065, REQ-066, REQ-067, REQ-069, REQ-070, REQ-071, REQ-072, REQ-073
+- **Kebutuhan:** REQ-065, REQ-066, REQ-067, REQ-069, REQ-070, REQ-071, REQ-072, REQ-073, REQ-074, REQ-075
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -640,6 +641,26 @@ Tanda tangan tamu; hanya metadata, gambar di penyimpanan privat.
 | `storage_key` | text | wajib | S2 | kunci acak ke bucket privat |
 | `file_sha256` | text | wajib | S1 | sidik jari gambar |
 | `signed_by_staff` | boolean | wajib | S1 | tamu tidak dapat menggores layar; petugas mencatatnya |
+
+## awcms_ssk_guest_photos
+
+Foto tamu, wajib untuk setiap kunjungan; hanya metadata, gambar di penyimpanan privat.
+
+- **Kelas:** S2
+- **Retensi:** RET-FOTO-TAMU
+- **Aturan:** Satu baris per kunjungan, dibuat dalam transaksi yang sama dengan baris kunjungan; kunjungan tanpa foto tidak tersimpan. Unduhan hanya lewat alamat bertanda tangan berumur singkat untuk pemegang ssk.guest_photos.read, dan setiap pembukaan dicatat di jejak audit. Tidak ada tautan publik, tidak masuk daftar, rekap, cetakan, ekspor, atau isi peristiwa. JPEG paling besar 400 KB setelah base64 (usulan teknis, dikunci saat Gerbang 9). Tidak ada pengenalan atau pencocokan wajah: tidak ada kolom templat, vektor, atau identitas hasil pengenalan. Foto tidak dikoreksi; foto yang salah orang berarti kunjungan dibatalkan dan dicatat ulang. Penghapusan awal mengosongkan storage_key dan mengisi deleted_at; baris tetap.
+- **Kebutuhan:** REQ-074, REQ-075, REQ-076
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `visit_id` | uuid | wajib | S1 | FK awcms_ssk_guest_visits, UNIQUE |
+| `storage_key` | text | opsional | S2 | kunci acak ke bucket privat; terisi selama deleted_at kosong (CHECK) |
+| `content_type` | text | wajib | S1 | image/jpeg |
+| `size_bytes` | integer | wajib | S1 | ukuran gambar |
+| `file_sha256` | text | wajib | S1 | sidik jari gambar |
+| `captured_by` | text | wajib | S1 | staff (petugas memotret tamu di meja) atau guest (tamu memotret dirinya lewat QR); sama dengan saluran kunjungan |
+| `captured_at` | timestamptz | wajib | S1 | jam server saat gambar diterima |
+| `deleted_at` | timestamptz | opsional | S1 | kapan gambar dihapus oleh retensi awal |
 
 ## awcms_ssk_guest_visit_events
 

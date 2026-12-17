@@ -12,7 +12,8 @@ retention_rules:
   - { id: RET-ST, text: "Usulan 5 tahun aktif + 5 tahun inaktif sejak ST selesai. Menunggu jadwal retensi arsip resmi (OD-09)." }
   - { id: RET-AGENDA, text: "Usulan 2 tahun aktif + 3 tahun inaktif. Menunggu jadwal retensi arsip resmi (OD-09)." }
   - { id: RET-MASTER, text: "Selama dirujuk dokumen yang masih disimpan; versi lama tidak dihapus lebih dulu." }
-  - { id: RET-TAMU, text: "Belum ditetapkan pemilik (OD-22). Usulan: nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Penghapusan otomatis mati sampai diputuskan." }
+  - { id: RET-TAMU, text: "Belum ditetapkan pemilik (OD-22). Usulan: nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Foto tamu dihapus lebih dulu lagi (RET-FOTO-TAMU). Penghapusan otomatis mati sampai diputuskan." }
+  - { id: RET-FOTO-TAMU, text: "Keputusan pemilik 17 Desember 2026: foto tamu dihapus lebih dulu daripada nomor HP dan tanda tangan, yang dihapus lebih dulu daripada baris kunjungan. Jumlah hari (ditetapkan pemilik; belum ditetapkan), mengikuti OD-22 dan OD-09. Yang dihapus gambarnya; baris metadata tetap sebagai bukti penghapusan. Penghapusan otomatis mati sampai jumlah hari diputuskan." }
   - { id: RET-LEDGER, text: "Sama dengan dokumen terlama di buku nomor; tidak pernah dihapus per baris." }
 
 tables:
@@ -449,6 +450,20 @@ tables:
       - "storage_key | text | wajib | S2 | kunci acak ke bucket privat"
       - "file_sha256 | text | wajib | S1 | sidik jari gambar"
       - "signed_by_staff | boolean | wajib | S1 | tamu tidak dapat menggores layar; petugas mencatatnya"
+  - name: awcms_ssk_guest_photos
+    purpose: Foto tamu, wajib untuk setiap kunjungan; hanya metadata, gambar di penyimpanan privat.
+    class: S2
+    retention: RET-FOTO-TAMU
+    rules: "Satu baris per kunjungan, dibuat dalam transaksi yang sama dengan baris kunjungan; kunjungan tanpa foto tidak tersimpan. Unduhan hanya lewat alamat bertanda tangan berumur singkat untuk pemegang ssk.guest_photos.read, dan setiap pembukaan dicatat di jejak audit. Tidak ada tautan publik, tidak masuk daftar, rekap, cetakan, ekspor, atau isi peristiwa. JPEG paling besar 400 KB setelah base64 (usulan teknis, dikunci saat Gerbang 9). Tidak ada pengenalan atau pencocokan wajah: tidak ada kolom templat, vektor, atau identitas hasil pengenalan. Foto tidak dikoreksi; foto yang salah orang berarti kunjungan dibatalkan dan dicatat ulang. Penghapusan awal mengosongkan storage_key dan mengisi deleted_at; baris tetap."
+    columns:
+      - "visit_id | uuid | wajib | S1 | FK awcms_ssk_guest_visits, UNIQUE"
+      - "storage_key | text | opsional | S2 | kunci acak ke bucket privat; terisi selama deleted_at kosong (CHECK)"
+      - "content_type | text | wajib | S1 | image/jpeg"
+      - "size_bytes | integer | wajib | S1 | ukuran gambar"
+      - "file_sha256 | text | wajib | S1 | sidik jari gambar"
+      - "captured_by | text | wajib | S1 | staff (petugas memotret tamu di meja) atau guest (tamu memotret dirinya lewat QR); sama dengan saluran kunjungan"
+      - "captured_at | timestamptz | wajib | S1 | jam server saat gambar diterima"
+      - "deleted_at | timestamptz | opsional | S1 | kapan gambar dihapus oleh retensi awal"
   - name: awcms_ssk_guest_visit_events
     purpose: Riwayat koreksi, pembatalan, dan pulang satu kunjungan.
     class: S2

@@ -79,18 +79,19 @@
 | `sskGuestbookPointUpdate` | PATCH /api/v1/ssk/guestbook-points/{pointId} | `ssk.guestbook_points.configure` | REQ-064, REQ-067, REQ-068 |
 | `sskGuestbookPointQrGet` | GET /api/v1/ssk/guestbook-points/{pointId}/qr | `ssk.guestbook_points.read` | REQ-067 |
 | `sskGuestbookPointRotateQr` | POST /api/v1/ssk/guestbook-points/{pointId}/qr-rotations | `ssk.guestbook_points.configure` | REQ-067 |
-| `sskGuestVisitList` | GET /api/v1/ssk/guest-visits | `ssk.guest_visits.read` | REQ-065, REQ-070, REQ-072 |
-| `sskGuestVisitCreate` | POST /api/v1/ssk/guest-visits | `ssk.guest_visits.create` | REQ-065, REQ-069, REQ-072 |
+| `sskGuestVisitList` | GET /api/v1/ssk/guest-visits | `ssk.guest_visits.read` | REQ-065, REQ-070, REQ-072, REQ-075 |
+| `sskGuestVisitCreate` | POST /api/v1/ssk/guest-visits | `ssk.guest_visits.create` | REQ-065, REQ-069, REQ-072, REQ-074 |
 | `sskGuestVisitGet` | GET /api/v1/ssk/guest-visits/{visitId} | `ssk.guest_visits.read` | REQ-065, REQ-072, REQ-073 |
 | `sskGuestVisitCorrect` | PATCH /api/v1/ssk/guest-visits/{visitId} | `ssk.guest_visits.update` | REQ-073 |
 | `sskGuestVisitCheckOut` | POST /api/v1/ssk/guest-visits/{visitId}/check-out | `ssk.guest_visits.update` | REQ-066 |
 | `sskGuestVisitCancel` | POST /api/v1/ssk/guest-visits/{visitId}/cancel | `ssk.guest_visits.cancel` | REQ-073 |
 | `sskGuestVisitContactGet` | GET /api/v1/ssk/guest-visits/{visitId}/contact | `ssk.guest_contacts.read` | REQ-069, REQ-072 |
+| `sskGuestVisitPhotoGet` | GET /api/v1/ssk/guest-visits/{visitId}/photo | `ssk.guest_photos.read` | REQ-075, REQ-076 |
 | `sskGuestReportGet` | GET /api/v1/ssk/guest-reports | `ssk.guest_reports.read` | REQ-071 |
-| `sskGuestExportCreate` | POST /api/v1/ssk/guest-exports | `ssk.guest_reports.export` | REQ-071, REQ-072 |
+| `sskGuestExportCreate` | POST /api/v1/ssk/guest-exports | `ssk.guest_reports.export` | REQ-071, REQ-072, REQ-075 |
 | `sskGuestFormGet` | GET /api/v1/ssk/guest/{qrToken} | `ssk.guest_forms.read` | REQ-067, REQ-068 |
 | `sskGuestSessionStart` | POST /api/v1/ssk/guest/{qrToken}/sessions | `ssk.guest_sessions.create` | REQ-067, REQ-068 |
-| `sskGuestSelfVisitCreate` | POST /api/v1/ssk/guest/{qrToken}/visits | `ssk.guest_self_visits.create` | REQ-067, REQ-069, REQ-072 |
+| `sskGuestSelfVisitCreate` | POST /api/v1/ssk/guest/{qrToken}/visits | `ssk.guest_self_visits.create` | REQ-067, REQ-069, REQ-072, REQ-074 |
 | `sskGuestSelfCheckOut` | POST /api/v1/ssk/guest/{qrToken}/visits/{visitId}/check-out | `ssk.guest_self_visits.update` | REQ-066 |
 
 ## Peristiwa

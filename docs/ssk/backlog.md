@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.1`
+- Version: `v0.3.0`
 - Last updated: `2026-12-17`
-- Changeset: `Fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
+- Changeset: `Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -70,9 +70,9 @@ Usulan; issue dibuat setelah pemilik menyetujuinya. Rancangan: [buku-tamu.md](bu
 | --- | --- | --- | --- | --- |
 | S. Keputusan dan uji | - | T1/01 OD-21 sampai OD-24, T1/02 uji UXT-011 dan UXT-012 | S, M | - |
 | T. Titik dan pengaturan | REQ-064, REQ-068 | T1/03 layar titik, QR, dan kata sandi; T1/04 server; T1/05 penyatuan | M, M, S | A, B, S |
-| U. Mencatat tamu | REQ-065, REQ-066, REQ-069, REQ-072, REQ-073 | T1/06 layar petugas, T1/07 server, T1/08 berkas tanda tangan, T1/09 penyatuan | M, M, S, S | T |
+| U. Mencatat tamu | REQ-065, REQ-066, REQ-069, REQ-072, REQ-073, REQ-074 | T1/06 layar petugas, T1/07 server, T1/08 berkas tanda tangan dan foto, T1/09 penyatuan | M, M, S, S | T |
 | V. Pengisian lewat QR | REQ-067, REQ-068 | T1/10 formulir tamu, T1/11 sesi tamu dan batas laju, T1/12 uji akses silang rute tamu | M, M, S | U |
-| W. Yang dituju dan rekap | REQ-070, REQ-071 | T1/13 Beranda pegawai dan pemberitahuan, T1/14 rekap dan cetak, T1/15 ekspor | S, M, S | U |
+| W. Yang dituju dan rekap | REQ-070, REQ-071, REQ-075, REQ-076 | T1/13 Beranda pegawai, pemberitahuan, dan buka foto, T1/14 rekap dan cetak, T1/15 ekspor; penghapusan foto lebih awal menunggu masa simpan | S, M, S | U |
 
 ## Pekerjaan setelah S1
 
@@ -87,6 +87,10 @@ Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas member
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- Irisan U dan W memuat foto tamu: REQ-074 pada irisan U (T1/08 berkas tanda tangan dan foto), REQ-075 dan REQ-076 pada irisan W. Ukuran tidak berubah.
 
 ### 2026-12-17 - v0.2.1
 

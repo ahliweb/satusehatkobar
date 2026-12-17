@@ -102,7 +102,7 @@ export function createState() {
     ].map(([position, level, path, to], i) => ({ id: `M${i + 1}`, name: `Mitra Contoh ${String(i + 1).padStart(2, "0")}`, position, level, path, decree: `CONTOH-SURAT-${String(i + 1).padStart(2, "0")}`, from: "2027-01-01", to, revoked: false })),
     orders: [],
     // Guest book. `desk` is its own clock (09.00); `visitSeq` holds each point's daily sequence.
-    desk: { minutes: 60 }, tokenCounter: 0, guestTries: {}, visitSeq: {}, points: [], visits: []
+    desk: { minutes: 60 }, tokenCounter: 0, guestTries: {}, visitSeq: {}, points: [], visits: [], photoViews: []
   };
 
   seedGuestBook(state);
@@ -177,7 +177,7 @@ function seedGuestBook(state) {
     const key = `${pointId}/${fields.date ?? TODAY}`;
     state.visitSeq[key] = Math.max(state.visitSeq[key] ?? 0, no);
     state.visits.push({
-      id: `V${state.visits.length + 1}`, pointId, no, date: TODAY, position: "", hostId: null, hostText: "", leftAt: null, headcount: null, idType: null, strokes: [], signature: null, delegated: false, consent: true, channel: "staff", status: "onsite", reason: null, ...fields,
+      id: `V${state.visits.length + 1}`, pointId, no, date: TODAY, position: "", hostId: null, hostText: "", leftAt: null, headcount: null, idType: null, strokes: [], signature: null, delegated: false, consent: true, channel: "staff", status: "onsite", reason: null, photo: { by: fields.channel === "qr" ? "guest" : "staff", deleted: false }, ...fields,
       history: fields.history ?? [{ at: fields.arrivedAt, who: fields.channel === "qr" ? "Tamu (QR)" : "Petugas Tamu Contoh 01", summary: fields.channel === "qr" ? "Diisi sendiri lewat QR" : "Dicatat petugas" }]
     });
   };
@@ -186,7 +186,7 @@ function seedGuestBook(state) {
   visit("TT1", 3, { arrivedAt: "08.35", name: "Tamu Contoh 03", org: "Instansi Contoh A", position: "Kepala seksi", phone: "089900000003", kind: "Konsultasi", purpose: "Konsultasi penyusunan laporan", unitId: "DIN", hostId: "J2", channel: "qr", headcount: 2, idType: "KTP", strokes: scribble, signature: PIXEL });
   visit("TT1", 4, { arrivedAt: "08.40", name: "Tamu Contoh 04", org: "Instansi Contoh C", phone: "089900000004", kind: "Layanan administrasi", purpose: "Mengurus surat keterangan", unitId: "DIN", hostText: "Belum tahu", status: "cancelled", reason: "Salah catat, tamu yang sama sudah tercatat nomor 3.", headcount: 1, idType: "Tidak ada", delegated: true, history: [{ at: "08.40", who: "Petugas Tamu Contoh 01", summary: "Dicatat petugas" }, { at: "08.45", who: "Petugas Tamu Contoh 01", summary: "Dibatalkan", reason: "Salah catat, tamu yang sama sudah tercatat nomor 3." }] });
   visit("TT2", 1, { arrivedAt: "08.15", name: "Tamu Contoh 05", org: "Instansi Contoh C", position: "Analis", phone: "089900000005", kind: "Kunjungan kerja atau monitoring", purpose: "Monitoring program imunisasi", unitId: "BA", hostId: "P1", channel: "qr" });
-  visit("TT2", 2, { date: "2027-01-29", arrivedAt: "10.30", name: "Tamu Contoh 06", org: "Instansi Contoh D", phone: "089900000006", kind: "Koordinasi atau rapat", purpose: "Rapat koordinasi bidang", unitId: "BA", hostId: "J1", leftAt: "11.45", status: "done" });
+  visit("TT2", 2, { date: "2027-01-29", arrivedAt: "10.30", name: "Tamu Contoh 06", org: "Instansi Contoh D", phone: "089900000006", kind: "Koordinasi atau rapat", purpose: "Rapat koordinasi bidang", unitId: "BA", hostId: "J1", leftAt: "11.45", status: "done", photo: { by: "staff", deleted: true } });
   visit("TT3", 1, { arrivedAt: "08.05", name: "Tamu Contoh 07", org: "Instansi Contoh E", position: "Pengawas", phone: "089900000007", kind: "Kunjungan kerja atau monitoring", purpose: "Pemeriksaan mutu layanan", unitId: "PK", hostId: "J8", strokes: scribble, signature: PIXEL });
   visit("TT3", 2, { date: "2027-01-29", arrivedAt: "09.25", name: "Tamu Contoh 08", org: "Instansi Contoh F", phone: "089900000008", kind: "Lainnya", purpose: "Mengambil formulir", unitId: "PK", hostText: "Petugas pendaftaran", leftAt: "09.40", status: "done", delegated: true });
 }

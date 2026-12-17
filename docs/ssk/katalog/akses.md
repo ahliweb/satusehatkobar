@@ -90,6 +90,7 @@ Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verif
 | `ssk.guest_visits.update` | - | - | - | - | - | - | unit | - | - |
 | `ssk.guest_visits.cancel` | - | - | - | - | - | - | unit | - | - |
 | `ssk.guest_contacts.read` | - | - | - | - | - | semua | unit | - | - |
+| `ssk.guest_photos.read` | dituju | - | - | - | - | semua | unit | - | - |
 | `ssk.guest_reports.read` | - | unit | - | - | lembaga | semua | unit | - | - |
 | `ssk.guest_reports.export` * | - | - | - | - | lembaga | - | unit | - | - |
 | `ssk.guest_forms.read` | - | - | - | - | - | - | - | titik | - |

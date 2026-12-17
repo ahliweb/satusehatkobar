@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
+- Version: `v0.3.1`
 - Last updated: `2026-12-17`
-- Changeset: `Keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -140,8 +140,8 @@ Tugas slice T1, buku tamu. Pesertanya 2 petugas penerima tamu (satu di dinas, sa
 
 | ID | Tugas | Berhasil bila |
 | --- | --- | --- |
-| UXT-011 | Sebagai petugas, catat tamu yang datang lalu catat waktu pulangnya | Kunjungan tercatat dengan semua kolom buku tamu dan berstatus selesai |
-| UXT-012 | Sebagai tamu, dari ponsel sendiri, pindai kode QR, masukkan kata sandi dari petugas, isi buku tamu, lalu tandai pulang | Tanda terima bernomor tampil dan waktu pulang tercatat tanpa bantuan |
+| UXT-011 | Sebagai petugas, catat tamu yang datang (termasuk memotretnya) lalu catat waktu pulangnya | Kunjungan tercatat dengan semua kolom buku tamu dan foto, dan berstatus selesai |
+| UXT-012 | Sebagai tamu, dari ponsel sendiri, pindai kode QR, masukkan kata sandi dari petugas, isi buku tamu termasuk foto diri, lalu tandai pulang | Tanda terima bernomor tampil dan waktu pulang tercatat tanpa bantuan |
 
 Catatan untuk tugas S1:
 
@@ -171,6 +171,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-17 - v0.3.1
+
+- UXT-011 dan UXT-012 mencakup foto tamu: petugas memotret tamu di meja, tamu QR memotret dirinya. Tidak ada tugas baru dan tidak ada layar baru; foto ada di UI-21 dan UI-23. Uji belum dilakukan.
 
 ### 2026-12-17 - v0.3.0
 
