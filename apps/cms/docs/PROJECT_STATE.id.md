@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](PROJECT_STATE.md)
 
-<!-- i18n-source-hash: sha256:09ea203fd5415657b65bdeef27fc06b4fa1a5327f6b568fbb12f883484a6ec12 -->
+<!-- i18n-source-hash: sha256:7e39d12dcb11fcf2c63836639e04f1ba3d730a61e049e6d8e49fc00ade1e1665 -->
 
 # AWCMS — Project State & Continuation
 
@@ -218,7 +218,7 @@ dirintis langsung di sini setelah pembekuan ADR-0047.)
 
 ## 3. Yang sudah selesai (jangan dibangun ulang)
 
-- **41 modul** terdaftar dengan RLS `FORCE`, pemisahan role DB
+- **42 modul** terdaftar dengan RLS `FORCE`, pemisahan role DB
   (`awcms_app`/`awcms_worker`/`awcms_setup`), admin SSR read+write (Issue #166/#171).
 - **Auth lanjutan**: MFA TOTP + session-assurance/step-up (`sql/024`), OIDC/SSO
   tenant-aware + SSRF guard + break-glass (`sql/025`/`026`), Turnstile bot protection

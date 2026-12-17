@@ -3668,6 +3668,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "Same length ({to} nights). Nothing is priced; only the reservation moves.": ["Lama menginap sama ({to} malam). Tidak ada yang dihitung; hanya reservasi yang berpindah."],
   "Sample event for the simulation": ["Peristiwa contoh untuk simulasi"],
   "Sat": ["Sab"],
+  "Satu Sehat Kobar": ["Satu Sehat Kobar"],
   "Saturday": ["Sabtu"],
   "Save": ["Simpan"],
   "Save MFA policy": ["Simpan kebijakan MFA"],

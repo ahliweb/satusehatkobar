@@ -121,6 +121,9 @@ export const DEFAULT_MODULE_TYPE: Readonly<Record<string, string>> = {
   // must cover every registered module so its first screen lands in
   // `engagement`.
   social_publishing: "engagement",
+  // Satu Sehat Kobar (derived product, ADR-SSK-0002). Day-to-day office work:
+  // agendas, duty orders and their documents, so it sits with operations.
+  ssk: "operations",
   // ADR-0152 (Issue #1156). Audience engagement: customer conversations through
   // the tenant's own Telegram bots. Placed even though the module declares NO
   // navigation yet (the operator screen is a follow-up): this map must cover

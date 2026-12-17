@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:d5239e0b69df667e5b2e1e85c9ba9bca368e521093c9f25b9f60b33d77cf74fa -->
+<!-- i18n-source-hash: sha256:739c2d61afea1e6206812873eb4a06d1e841c00a71e51a821e0ecbf93640e59e -->
 
 # AWCMS Project Skills
 
