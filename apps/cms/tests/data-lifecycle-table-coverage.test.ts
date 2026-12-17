@@ -654,7 +654,11 @@ describe("the real repository", () => {
       // message that uses it) or lift a recorded ban. The two tables of the same
       // change that DO grow with traffic (the 24-hour windows and the webhook
       // receipts) got real delegated descriptors and are not here.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(58);
+      // **+10 (cap 68) since Satu Sehat Kobar (issue S1/01, ADR-SSK-0002).** Ten
+      // `awcms_ssk_*` tables, every one AUTHORED by staff or an administrator or
+      // appended once per transition, and bounded by unique keys; retained until
+      // the owner decides the retention schedule (OD-09), so no purge may run.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(68);
     });
 
     test("every entry names a table that really exists in sql/", () => {

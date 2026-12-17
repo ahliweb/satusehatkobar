@@ -57,7 +57,10 @@ const ALLOWED_OTHER_GUCS = new Set<string>([
   // a database/role-level setting an operator flips with `ALTER DATABASE ... SET`,
   // read by the NOTIFY triggers. It is a feature switch, not a tenant scope, and
   // it carries no authorization decision.
-  "awcms.realtime_wake"
+  "awcms.realtime_wake",
+  // Satu Sehat Kobar (derived product, sql/9002): the fail-closed SSK actor
+  // context, set per transaction next to the tenant GUC, never instead of it.
+  "ssk.actor_id"
 ]);
 
 /**

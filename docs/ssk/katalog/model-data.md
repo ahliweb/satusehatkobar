@@ -264,12 +264,13 @@ Langkah nyata satu putaran.
 
 - **Kelas:** S1
 - **Retensi:** RET-ST
-- **Aturan:** UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial).
+- **Aturan:** UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial). Pasangan (round_id, duty_order_id) harus cocok dengan putarannya (kunci asing gabungan).
 - **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-040, REQ-037
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `round_id` | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds |
+| `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders; salinan dari putaran agar kebijakan RLS memeriksa langkah tanpa memutar lewat tabel putaran |
 | `step_no` | smallint | wajib | S1 | urutan |
 | `role_key` | text | wajib | S1 | jabatan |
 | `unit_id` | uuid | wajib | S1 | unit tempat jabatan dicari |

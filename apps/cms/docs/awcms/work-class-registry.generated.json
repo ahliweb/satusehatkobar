@@ -3132,6 +3132,21 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/timeline.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/sync/conflicts/[id]/resolve.ts",
       "workClass": "background_sync",
       "source": "explicit"

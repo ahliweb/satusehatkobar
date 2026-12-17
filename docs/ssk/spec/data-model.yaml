@@ -183,9 +183,10 @@ tables:
     purpose: Langkah nyata satu putaran.
     class: S1
     retention: RET-ST
-    rules: "UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial)."
+    rules: "UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial). Pasangan (round_id, duty_order_id) harus cocok dengan putarannya (kunci asing gabungan)."
     columns:
       - "round_id | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds"
+      - "duty_order_id | uuid | wajib | S1 | FK awcms_ssk_duty_orders; salinan dari putaran agar kebijakan RLS memeriksa langkah tanpa memutar lewat tabel putaran"
       - "step_no | smallint | wajib | S1 | urutan"
       - "role_key | text | wajib | S1 | jabatan"
       - "unit_id | uuid | wajib | S1 | unit tempat jabatan dicari"

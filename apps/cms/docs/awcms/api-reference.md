@@ -21697,6 +21697,85 @@ Called by Meta, never by a person or a browser. Authenticated by TWO facts, both
 | 429    | Too many attempts or refusals from this address for this tenant. | [`ApiError`](#standard-error-envelope) |
 | 503    | Temporarily unavailable; Meta retries.                           | [`ApiError`](#standard-error-envelope) |
 
+## Satu Sehat Kobar
+
+Satu Sehat Kobar (ssk module, ADR-SSK-0002, issue S1/01), a derived product for a district health office: duty order (ST) reads inside the caller's scope. Scope is applied by the query and again by row level security with a fail-closed actor context; an order outside the scope answers 404 exactly like a missing one and the refused attempt is audited with identifiers only. No name, employee number or cost figure is returned. Writes and the approval flow are later slices.
+
+### `GET /api/v1/ssk/duty-orders` — List duty orders in the caller's scope
+
+- **operationId**: `sskDutyOrderList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml.
+
+**Parameters**
+
+| Name               | In     | Required | Type                                               | Description |
+| ------------------ | ------ | -------- | -------------------------------------------------- | ----------- |
+| `search`           | query  | no       | string                                             |             |
+| `cursor`           | query  | no       | string                                             |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`)                             |             |
+| `status`           | query  | no       | [`SskDutyOrderStatus`](#schema-sskdutyorderstatus) |             |
+| `mine`             | query  | no       | boolean                                            |             |
+| `X-Correlation-ID` | header | no       | string                                             |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of duty orders.      | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/duty-orders/{dutyOrderId}` — Read one duty order, without cost figures
+
+- **operationId**: `sskDutyOrderGet`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. Until the person directory and destination tables land (later slices) `members` and `destinations` are empty arrays; `memberCount` on the list is real. Tenant-scoped (withTenant + RLS FORCE).
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The duty order.             | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline` — Timeline of a duty order, all rounds
+
+- **operationId**: `sskDutyOrderTimeline`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Steps and events carry role labels only: `holderName` is null and `actorLabel` names a kind of actor until the person directory lands, and no name or employee number is ever returned (TST-036-2). The `cancelled`, `signed` and `revoked` events are not derived yet.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The timeline.               | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
 ## HR Commission
 
 Versioned commission rules (hr_commission module, Issue #950, ADR-0132, phase 2 of the hr_* family). A rule is jurisdiction-neutral, tenant-authored configuration: a percent of a base amount or a fixed amount per unit, in one currency, rounded under one explicit mode and scale, with an optional floor and ceiling; it references no person or employment. A rule changes only by a new version; a draft is editable, a published version is immutable (also by database trigger) and may only become retired, and no two published windows of one rule overlap. Rates and amounts are decimal strings. publish and retire are high-risk, separately grantable, idempotency-keyed and audited; a back-dated publish needs a reason. Issue #951 adds the accrual LEDGER: one commission per (source, employment), exactly once (a redelivery returns the original), its amount computed from the published rule in force on the event's own date and never asserted by a client, an advancing status (pending, approved, payable, paid, or voided) with an append-only transition log, a beneficiary who cannot approve their own accrual, and high-risk idempotency-keyed approve, release, void and pay audited without any amount. Employee commission only. Reversal and payroll are later phases.
@@ -31293,6 +31372,16 @@ Enum values: `post_published`, `scheduled_published`, `manual_editor_action`.
 {
   "reason": "string"
 }
+```
+
+### Schema: SskDutyOrderStatus
+
+Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `rejected`, `cancelled`, `revoked`.
+
+**Example**
+
+```json
+"draft"
 ```
 
 ### Schema: SubmitCommentRequest

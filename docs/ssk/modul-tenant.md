@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-17`
-- Changeset: `Diterapkan di tenant staging 17 Desember 2026 atas pilihan pemilik: 23 modul nonaktif, 18 aktif. Sebelumnya: keputusan pemilik 15 Desember 2026, jawaban 403 diterima dan situs publik belum diputuskan.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-18`
+- Changeset: `Baris modul ssk. Sebelumnya: Diterapkan di tenant staging 17 Desember 2026 atas pilihan pemilik: 23 modul nonaktif, 18 aktif. Sebelumnya: keputusan pemilik 15 Desember 2026, jawaban 403 diterima dan situs publik belum diputuskan.`
 
 Halaman ini menjalankan akibat [ADR-SSK-0001](adr/0001-bangun-ulang-dari-awcms-one.md): modul template yang bukan bagian SSK dinonaktifkan per tenant sebelum deployment. Yang diubah hanya status modul untuk satu tenant. Tidak ada modul, tabel, migrasi, atau data yang dihapus, dan kode `apps/cms` tidak berubah.
 
@@ -41,6 +41,7 @@ Sumber daftar: registri kode `apps/cms/src/modules/index.ts`. Kolom Kelas memaka
 
 | Modul | Kelas | Alasan |
 | --- | --- | --- |
+| `ssk` | dipakai | Modul produk Satu Sehat Kobar sendiri (ADR-SSK-0002), sejak S1/01 |
 | `identity_access` | dipakai | Akun, sesi, MFA, peran, izin (blueprint bagian 5) |
 | `tenant_admin` | dipakai | Tenant dan unit; `awcms_offices` menjadi dasar `awcms_ssk_units` |
 | `hr_workforce` | dipakai | Sumber data pegawai, dibaca lewat port |
@@ -201,6 +202,10 @@ Dijalankan atas pilihan pemilik (dialog pilihan baku) di tenant sintetis staging
 Keenam modul situs publik dan `email` tetap aktif karena keputusannya masih terbuka (bagian 7). Produksi belum dipasang; langkah yang sama dijalankan di tenant produksi setelah tenant itu dibuat. Mundur: bagian 8.
 
 ## Changelog
+
+### 2026-12-18 - v0.2.1
+
+- Baris modul ssk.
 
 ### 2026-12-17 - v0.2.0
 

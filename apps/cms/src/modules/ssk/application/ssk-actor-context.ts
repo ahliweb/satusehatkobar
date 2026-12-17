@@ -1,0 +1,219 @@
+/**
+ * Opens the SSK actor context inside a tenant transaction (docs/ssk/
+ * access-control.md section 1, layer 2 and layer 4; `sql/9002` for the policies
+ * that read it).
+ *
+ * Call it once per request, after the platform guard has allowed the permission
+ * and before any SSK table is read. It
+ *
+ *   1. reads the user's SSK product roles (tenant role codes `ssk_<role id>`),
+ *   2. reads where the user works (current employment -> office -> SSK unit) and
+ *      the organisation tree,
+ *   3. resolves the scope the permission reaches for those roles (`scope.ts`),
+ *   4. writes the result as transaction-local settings (`set_config(..., true)`),
+ *      and
+ *   5. runs the probe read that finds the duty orders the user executes or holds
+ *      a step of, and writes those ids too.
+ *
+ * Nothing is left behind when the transaction ends, and a connection that never
+ * called this function carries no actor, so every policy answers with zero rows.
+ */
+import { activeRoleGrants } from "../../identity-access/application/grant-source";
+import {
+  resolveVisibility,
+  scopesForPermission,
+  sskRolesFromRoleCodes,
+  type SskUnitNode,
+  type SskVisibility
+} from "../domain/scope";
+
+/** The most probe ids one request carries. More is cut off, which hides rows rather than showing extra ones. */
+export const MAX_PROBE_IDS = 20000;
+
+export type SskActorContext = {
+  tenantId: string;
+  actorId: string;
+  permissionKey: string;
+  visibility: SskVisibility;
+  /** Duty orders the actor executes ("milik") or holds a step of ("langkah"). */
+  probeDutyOrderIds: readonly string[];
+  /** The values written to the settings; the list query repeats the same predicate with them. */
+  settings: {
+    scopeAll: boolean;
+    scopeUnits: string;
+    scopeOwn: boolean;
+    scopeDutyOrders: string;
+  };
+};
+
+type RoleRow = { role_code: string };
+type UnitRow = {
+  id: string;
+  office_id: string;
+  parent_office_id: string | null;
+  institution_office_id: string;
+};
+
+async function setSetting(
+  tx: Bun.SQL,
+  name: string,
+  value: string
+): Promise<void> {
+  // Third argument true: local to this transaction.
+  await tx`SELECT set_config(${name}, ${value}, true)`;
+}
+
+/** Clears the whole context. A handler that needs a clean slate calls it; the end of the transaction does it anyway. */
+export async function clearSskActorContext(tx: Bun.SQL): Promise<void> {
+  for (const name of [
+    "ssk.actor_id",
+    "ssk.scope_all",
+    "ssk.scope_units",
+    "ssk.scope_own",
+    "ssk.scope_duty_orders",
+    "ssk.probe"
+  ]) {
+    await setSetting(tx, name, "");
+  }
+}
+
+export async function enterSskActorContext(
+  tx: Bun.SQL,
+  input: { tenantId: string; tenantUserId: string; permissionKey: string }
+): Promise<SskActorContext> {
+  const { tenantId, tenantUserId, permissionKey } = input;
+
+  // The actor first: the unit and organisation reads below are behind policies
+  // that require one. An id that is not a uuid never reaches this point.
+  await clearSskActorContext(tx);
+  await setSetting(tx, "ssk.actor_id", tenantUserId);
+
+  const roleRows = (await tx`
+    SELECT DISTINCT r.role_code
+    FROM (${activeRoleGrants(tx, tenantId)}) g
+    JOIN awcms_roles r ON r.id = g.role_id AND r.tenant_id = ${tenantId}
+    WHERE g.tenant_user_id = ${tenantUserId} AND r.deleted_at IS NULL
+  `) as RoleRow[];
+  const roles = sskRolesFromRoleCodes(roleRows.map((row) => row.role_code));
+  const scopes = scopesForPermission(permissionKey, roles);
+
+  const unitRows = (await tx`
+    SELECT u.id, u.office_id, o.parent_office_id, u.institution_office_id
+    FROM awcms_ssk_units u
+    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    WHERE u.tenant_id = ${tenantId}
+  `) as UnitRow[];
+  const units: SskUnitNode[] = unitRows.map((row) => ({
+    id: row.id,
+    officeId: row.office_id,
+    parentOfficeId: row.parent_office_id,
+    institutionOfficeId: row.institution_office_id
+  }));
+
+  // The actor's unit: the office of the open, active term of their employment.
+  const actorUnitRows = (await tx`
+    SELECT u.id
+    FROM awcms_hr_employments e
+    JOIN awcms_hr_employment_terms t
+      ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
+     AND t.effective_to IS NULL AND t.status <> 'terminated'
+    JOIN awcms_ssk_units u
+      ON u.tenant_id = t.tenant_id AND u.office_id = t.office_id
+    WHERE e.tenant_id = ${tenantId} AND e.tenant_user_id = ${tenantUserId}
+      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+    LIMIT 1
+  `) as { id: string }[];
+  const actorUnitId = actorUnitRows[0]?.id ?? null;
+
+  const visibility = resolveVisibility({ scopes, actorUnitId, units });
+  const scopeUnits = visibility.unitIds.join(",");
+
+  // The probe read: which duty orders do I execute, or hold a step of? It runs
+  // BEFORE the scope settings are written, so the only rows the policies open
+  // during it are the probe branches (the actor's own member rows and steps), not
+  // every row of the actor's units. Only the scopes that allow it probe at all.
+  // The flag is turned off again before anything else runs.
+  const probeIds = new Set<string>();
+
+  if (visibility.own || visibility.step) {
+    await setSetting(tx, "ssk.probe", "on");
+
+    try {
+      // Each probe query repeats the policy's probe branch as an explicit
+      // predicate: the API must not depend on row level security to narrow the
+      // result to the actor's own rows (the policy is the second copy).
+      if (visibility.own) {
+        const rows = (await tx`
+          SELECT DISTINCT m.duty_order_id AS id
+          FROM awcms_ssk_duty_order_members m
+          JOIN awcms_hr_employments e
+            ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
+          WHERE m.tenant_id = ${tenantId}
+            AND e.tenant_user_id = ${tenantUserId}
+          LIMIT ${MAX_PROBE_IDS}
+        `) as { id: string }[];
+
+        for (const row of rows) {
+          probeIds.add(row.id);
+        }
+      }
+
+      if (visibility.step) {
+        const rows = (await tx`
+          SELECT DISTINCT s.duty_order_id AS id
+          FROM awcms_ssk_approval_steps s
+          WHERE s.tenant_id = ${tenantId}
+            AND (
+              (
+                s.state IN ('open', 'approved', 'returned', 'rejected', 'closed')
+                AND EXISTS (
+                  SELECT 1 FROM awcms_ssk_office_holders h
+                  WHERE h.tenant_id = s.tenant_id
+                    AND h.unit_id = s.unit_id
+                    AND h.role_key = s.role_key
+                    AND h.tenant_user_id = ${tenantUserId}
+                    AND h.revoked_at IS NULL
+                    AND h.effective_from <= now()
+                    AND (h.effective_to IS NULL OR h.effective_to > now())
+                )
+              )
+              OR EXISTS (
+                SELECT 1 FROM awcms_ssk_approval_decisions dd
+                WHERE dd.tenant_id = s.tenant_id
+                  AND dd.step_id = s.id
+                  AND dd.decided_by = ${tenantUserId}
+              )
+            )
+          LIMIT ${MAX_PROBE_IDS}
+        `) as { id: string }[];
+
+        for (const row of rows) {
+          probeIds.add(row.id);
+        }
+      }
+    } finally {
+      await setSetting(tx, "ssk.probe", "");
+    }
+  }
+
+  const scopeDutyOrders = [...probeIds].slice(0, MAX_PROBE_IDS).join(",");
+
+  await setSetting(tx, "ssk.scope_all", visibility.all ? "on" : "");
+  await setSetting(tx, "ssk.scope_units", scopeUnits);
+  await setSetting(tx, "ssk.scope_own", visibility.own ? "on" : "");
+  await setSetting(tx, "ssk.scope_duty_orders", scopeDutyOrders);
+
+  return {
+    tenantId,
+    actorId: tenantUserId,
+    permissionKey,
+    visibility,
+    probeDutyOrderIds: [...probeIds],
+    settings: {
+      scopeAll: visibility.all,
+      scopeUnits,
+      scopeOwn: visibility.own,
+      scopeDutyOrders
+    }
+  };
+}

@@ -99,6 +99,8 @@ tags:
     description: "Availability and schedules of the generic booking module (booking module, Issues #937 and #938, ADR-0131, ADR-0135): schedules written in local wall-clock time in an IANA zone, closures and override-hours exceptions, and a read-only availability search for slot resources (UTC half-open intervals, RFC 5545 gap and fold rules, setup and cleanup buffers, lead time and horizon) and stay resources (local date intervals, nights by date arithmetic, same-day turnover allowed, blocked nights as a hard exclusion, closures as a soft one). Availability persists and claims nothing and may be stale when read; the allocator's database exclusion constraints, not this surface, prevent a double booking. Rate limited per principal. No price, payment or customer name exists in the module."
   - name: WhatsApp Delivery
     description: "Operator surface of the generic WhatsApp delivery capability (whatsapp_delivery module, ADR-0133, Issue #963): the tenant's queue diagnostics, cancelling a waiting message, the registered templates, the suppression list and the per-recipient marketing consent store. There is NO enqueue or send endpoint: queueing is a capability-port call (WhatsappDeliveryPort) made in the consuming module's own transaction, and the provider is called only by the dispatcher job, outside any transaction (ADR-0006). A channel queue table, the repo's third after email and push — what ADR-0133 refuses is a second WhatsApp queue, one per consuming domain. Recipients are masked in every response and message bodies and variables are never returned. Consent is independent of segment membership: a marketing message needs an explicit recorded opt-in, checked at enqueue and again at dispatch. Credentials are per deployment from the environment, never per tenant. Ships inert behind WHATSAPP_ENABLED."
+  - name: Satu Sehat Kobar
+    description: "Satu Sehat Kobar (ssk module, ADR-SSK-0002, issue S1/01), a derived product for a district health office: duty order (ST) reads inside the caller's scope. Scope is applied by the query and again by row level security with a fail-closed actor context; an order outside the scope answers 404 exactly like a missing one and the refused attempt is audited with identifiers only. No name, employee number or cost figure is returned. Writes and the approval flow are later slices."
   - name: HR Commission
     description: "Versioned commission rules (hr_commission module, Issue #950, ADR-0132, phase 2 of the hr_* family). A rule is jurisdiction-neutral, tenant-authored configuration: a percent of a base amount or a fixed amount per unit, in one currency, rounded under one explicit mode and scale, with an optional floor and ceiling; it references no person or employment. A rule changes only by a new version; a draft is editable, a published version is immutable (also by database trigger) and may only become retired, and no two published windows of one rule overlap. Rates and amounts are decimal strings. publish and retire are high-risk, separately grantable, idempotency-keyed and audited; a back-dated publish needs a reason. Issue #951 adds the accrual LEDGER: one commission per (source, employment), exactly once (a redelivery returns the original), its amount computed from the published rule in force on the event's own date and never asserted by a client, an advancing status (pending, approved, payable, paid, or voided) with an append-only transition log, a beneficiary who cannot approve their own accrual, and high-risk idempotency-keyed approve, release, void and pay audited without any amount. Employee commission only. Reversal and payroll are later phases."
   - name: Telegram Delivery
@@ -47988,6 +47990,153 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/v1/ssk/duty-orders:
+    get:
+      operationId: sskDutyOrderList
+      tags:
+        - Satu Sehat Kobar
+      summary: List duty orders in the caller's scope
+      description: "Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SskDutyOrderStatus"
+        - name: mine
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - &a13
+          $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: A page of duty orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskDutyOrderItem"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": &a14
+          $ref: "#/components/responses/Unauthorized"
+        "403": &a15
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/ssk/duty-orders/{dutyOrderId}:
+    get:
+      operationId: sskDutyOrderGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Read one duty order, without cost figures
+      description: Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. Until the person directory and destination tables land (later slices) `members` and `destinations` are empty arrays; `memberCount` on the list is real. Tenant-scoped (withTenant + RLS FORCE).
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - &a16
+          name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - *a13
+      responses:
+        "200":
+          description: The duty order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDutyOrder"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": *a14
+        "403": *a15
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/ssk/duty-orders/{dutyOrderId}/timeline:
+    get:
+      operationId: sskDutyOrderTimeline
+      tags:
+        - Satu Sehat Kobar
+      summary: Timeline of a duty order, all rounds
+      description: "Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Steps and events carry role labels only: `holderName` is null and `actorLabel` names a kind of actor until the person directory lands, and no name or employee number is ever returned (TST-036-2). The `cancelled`, `signed` and `revoked` events are not derived yet."
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - *a16
+        - *a13
+      responses:
+        "200":
+          description: The timeline.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskTimeline"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": *a14
+        "403": *a15
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/sync/conflicts:
     get:
       operationId: syncListConflicts
@@ -60490,14 +60639,14 @@ components:
         order:
           type: object
           properties:
-            id: &a14
+            id: &a18
               type: string
               format: uuid
-            orderCode: &a13
+            orderCode: &a17
               type: string
-            status: *a13
-            paymentStatus: *a13
-            total: &a15
+            status: *a17
+            paymentStatus: *a17
+            total: &a19
               type: string
               description: "`numeric(14,2)` decimal string (ADR-0003)."
         alreadyConverted:
@@ -61103,35 +61252,35 @@ components:
       type: object
       description: "Issue #286 (ADR-0029). The header of an immutable numbered receipt/invoice document. The money is a frozen copy of the source order's, verified equal at insert; the order stays the monetary authority."
       properties:
-        id: *a14
+        id: *a18
         docType:
           type: string
           enum:
             - receipt
             - invoice
-        number: *a13
+        number: *a17
         sourceType:
           type: string
           enum:
             - order
-        sourceId: *a14
+        sourceId: *a18
         sourceVersion:
           type: integer
         currency:
           type: string
           enum:
             - IDR
-        subtotal: *a15
-        discount: *a15
-        shippingCost: *a15
-        insuranceFee: *a15
-        tax: *a15
-        total: *a15
+        subtotal: *a19
+        discount: *a19
+        shippingCost: *a19
+        insuranceFee: *a19
+        tax: *a19
+        total: *a19
         contentHash:
           type: string
           description: SHA-256 hex of the canonical snapshot.
-        issuedByTenantUserId: *a14
-        issuedAt: &a16
+        issuedByTenantUserId: *a18
+        issuedAt: &a20
           type: string
           format: date-time
     CommerceDocumentDelivery:
@@ -61706,8 +61855,8 @@ components:
       type: object
       description: "Issue #286 (ADR-0029). A parked POS cart. `status` is the EFFECTIVE status: a still-held cart past its expiry reads `expired`. Carries no cart content (that is returned once, by resume)."
       properties:
-        id: *a14
-        ownerTenantUserId: *a14
+        id: *a18
+        ownerTenantUserId: *a18
         registerId:
           type: string
           format: uuid
@@ -61724,8 +61873,8 @@ components:
             - resumed
             - discarded
             - expired
-        heldAt: *a16
-        expiresAt: *a16
+        heldAt: *a20
+        expiresAt: *a20
         closedAt:
           type: string
           format: date-time
@@ -63542,8 +63691,8 @@ components:
       type: object
       description: "Issue #286 (ADR-0029). A quotation header with its CURRENT version's validity and total. `status` is effective: a `sent` quotation whose current version's validity has passed reads `expired`."
       properties:
-        id: *a14
-        number: *a13
+        id: *a18
+        number: *a17
         status:
           type: string
           enum:
@@ -63574,10 +63723,10 @@ components:
           type: string
           format: uuid
           nullable: true
-        validUntil: *a16
-        total: *a15
-        createdAt: *a16
-        updatedAt: *a16
+        validUntil: *a20
+        total: *a19
+        createdAt: *a20
+        updatedAt: *a20
     CommerceQuotationDetail:
       allOf:
         - $ref: "#/components/schemas/CommerceQuotation"
@@ -63593,7 +63742,7 @@ components:
       properties:
         version:
           type: integer
-        validUntil: *a16
+        validUntil: *a20
         currency:
           type: string
           enum:
@@ -63603,7 +63752,7 @@ components:
           items:
             type: object
             properties:
-              productId: *a14
+              productId: *a18
               variantId:
                 type: string
                 format: uuid
@@ -63619,18 +63768,18 @@ components:
                 nullable: true
               quantity:
                 type: integer
-              unitPrice: *a15
-              lineTotal: *a15
-        subtotal: *a15
-        discount: *a15
-        tax: *a15
-        total: *a15
+              unitPrice: *a19
+              lineTotal: *a19
+        subtotal: *a19
+        discount: *a19
+        tax: *a19
+        total: *a19
         customer:
           type: object
           nullable: true
           properties:
-            name: *a13
-            phone: *a13
+            name: *a17
+            phone: *a17
         pricingContext:
           type: object
           additionalProperties: true
@@ -63640,8 +63789,8 @@ components:
         contentHash:
           type: string
           description: SHA-256 hex of the canonical version content.
-        createdByTenantUserId: *a14
-        createdAt: *a16
+        createdByTenantUserId: *a18
+        createdAt: *a20
     CommerceRefund:
       type: object
       description: "Issue #287 (ADR-0033) - one refund leg along one original payment. Identity and amount are frozen; only the settlement state moves."
@@ -64055,7 +64204,7 @@ components:
                   items:
                     type: object
                     properties:
-                      productId: *a14
+                      productId: *a18
                       variantId:
                         type: string
                         format: uuid
@@ -66323,9 +66472,9 @@ components:
       type: object
       description: "Issue #286 (ADR-0029 D6). An operational work/service order. Holds no money."
       properties:
-        id: *a14
-        number: *a13
-        title: *a13
+        id: *a18
+        number: *a17
+        title: *a17
         description:
           type: string
           nullable: true
@@ -66377,9 +66526,9 @@ components:
           type: string
           format: date-time
           nullable: true
-        createdByTenantUserId: *a14
-        createdAt: *a16
-        updatedAt: *a16
+        createdByTenantUserId: *a18
+        createdAt: *a20
+        updatedAt: *a20
     CommerceWorkOrderDetail:
       allOf:
         - $ref: "#/components/schemas/CommerceWorkOrder"
@@ -66393,16 +66542,16 @@ components:
       type: object
       description: "Issue #286 (ADR-0029). One append-only status-history row."
       properties:
-        id: *a14
+        id: *a18
         fromStatus:
           type: string
           nullable: true
-        toStatus: *a13
+        toStatus: *a17
         note:
           type: string
           nullable: true
-        actorTenantUserId: *a14
-        createdAt: *a16
+        actorTenantUserId: *a18
+        createdAt: *a20
     ComposedHomepageGroup:
       type: object
       properties:
@@ -73093,19 +73242,19 @@ components:
     ProcurementDocument:
       type: object
       properties:
-        id: &a17
+        id: &a21
           type: string
           format: uuid
         documentNo:
           type: string
-        mode: &a20
+        mode: &a24
           type: string
           enum:
             - receive
             - supplier_return
             - requisition
             - transfer
-        status: &a21
+        status: &a25
           type: string
           enum:
             - draft
@@ -73118,12 +73267,12 @@ components:
           type: object
           description: Snapshot taken when the document was written; never rewritten.
           properties:
-            id: *a17
+            id: *a21
             code:
               type: string
             name:
               type: string
-        locationId: *a17
+        locationId: *a21
         sourceLocationId:
           type: string
           format: uuid
@@ -73156,20 +73305,20 @@ components:
           type: string
           format: uuid
           nullable: true
-        createdAt: &a18
+        createdAt: &a22
           type: string
           format: date-time
-        updatedAt: *a18
-        submittedAt: &a19
+        updatedAt: *a22
+        submittedAt: &a23
           type: string
           format: date-time
           nullable: true
-        finalisedAt: *a19
-        cancelledAt: *a19
+        finalisedAt: *a23
+        cancelledAt: *a23
         cancelReason:
           type: string
           nullable: true
-        reversedAt: *a19
+        reversedAt: *a23
         reverseReason:
           type: string
           nullable: true
@@ -73194,7 +73343,7 @@ components:
         - lines
       additionalProperties: false
       properties:
-        mode: *a20
+        mode: *a24
         supplierId:
           type: string
           format: uuid
@@ -73344,7 +73493,7 @@ components:
           enum:
             - post
             - reversal
-        movementId: *a17
+        movementId: *a21
     ProcurementPolicy:
       type: object
       properties:
@@ -73381,8 +73530,8 @@ components:
     ProcurementReceivingSummaryRow:
       type: object
       properties:
-        mode: *a20
-        status: *a21
+        mode: *a24
+        status: *a25
         documents:
           type: integer
         totalCost:
@@ -73401,7 +73550,7 @@ components:
           items:
             type: object
             properties:
-              documentId: *a17
+              documentId: *a21
               lineNo:
                 type: integer
               operation:
@@ -73423,8 +73572,8 @@ components:
       description: The one shape that carries an identifier value — returned only by the audited reveal operation.
       type: object
       properties:
-        id: *a17
-        supplierId: *a17
+        id: *a21
+        supplierId: *a21
         type:
           $ref: "#/components/schemas/ProcurementIdentifierType"
         label:
@@ -73440,7 +73589,7 @@ components:
     ProcurementSupplier:
       type: object
       properties:
-        id: *a17
+        id: *a21
         vendorCode:
           type: string
         name:
@@ -73455,21 +73604,21 @@ components:
           type: string
           format: uuid
           nullable: true
-        categories: &a22
+        categories: &a26
           type: array
           maxItems: 20
           items:
             type: string
             pattern: ^[a-z0-9][a-z0-9_.-]{0,63}$
-        tags: *a22
-        createdAt: *a18
-        updatedAt: *a18
-        deletedAt: *a19
-        restoredAt: *a19
+        tags: *a26
+        createdAt: *a22
+        updatedAt: *a22
+        deletedAt: *a23
+        restoredAt: *a23
     ProcurementSupplierActivity:
       type: object
       properties:
-        supplierId: *a17
+        supplierId: *a21
         vendorCode:
           type: string
         status:
@@ -73513,14 +73662,14 @@ components:
           type: string
           format: uuid
           nullable: true
-        categories: *a22
-        tags: *a22
+        categories: *a26
+        tags: *a26
     ProcurementSupplierIdentifier:
       description: "A supplier identifier or reference as every surface shows it: MASKED. There is deliberately no value field."
       type: object
       properties:
-        id: *a17
-        supplierId: *a17
+        id: *a21
+        supplierId: *a21
         type:
           $ref: "#/components/schemas/ProcurementIdentifierType"
         label:
@@ -73533,7 +73682,7 @@ components:
           enum:
             - sensitive
             - confidential
-        createdAt: *a18
+        createdAt: *a22
     ProcurementSupplierUpdate:
       type: object
       additionalProperties: false
@@ -73553,8 +73702,8 @@ components:
           type: string
           format: uuid
           nullable: true
-        categories: *a22
-        tags: *a22
+        categories: *a26
+        tags: *a26
     ProfileEntityLink:
       type: object
       properties:
@@ -75512,6 +75661,240 @@ components:
           minLength: 1
           maxLength: 500
           description: Why the object is being removed. Trimmed before length-checking, so a whitespace-only value fails as "required". Written to the audit row, which outlives the object it describes — hence the bound.
+    SskActiveStep:
+      type: object
+      required:
+        - stepNo
+        - roleLabel
+        - openedAt
+      properties:
+        stepNo:
+          type: integer
+        roleLabel:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+    SskApprovalStep:
+      type: object
+      required:
+        - stepNo
+        - roleKey
+        - roleLabel
+        - unitName
+        - holderName
+        - capacity
+        - state
+        - skipReason
+        - isFinal
+      properties:
+        stepNo:
+          type: integer
+        roleKey:
+          type: string
+        roleLabel:
+          type: string
+        unitName:
+          type: string
+        holderName:
+          type: string
+          nullable: true
+          description: Always null until the person directory lands.
+        capacity:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum:
+            - waiting
+            - open
+            - approved
+            - returned
+            - rejected
+            - skipped
+            - closed
+        skipReason:
+          type: string
+          nullable: true
+        isFinal:
+          type: boolean
+    SskDutyOrder:
+      type: object
+      required:
+        - id
+        - trackingCode
+        - unit
+        - agendaId
+        - title
+        - taskText
+        - basisText
+        - startsOn
+        - endsOn
+        - members
+        - destinations
+        - hasCost
+        - status
+        - currentRound
+        - activeStep
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        trackingCode:
+          type: string
+        unit:
+          $ref: "#/components/schemas/SskUnitRef"
+        agendaId:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        taskText:
+          type: string
+        basisText:
+          type: string
+          nullable: true
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        members:
+          type: array
+          items:
+            type: object
+          description: Empty until the person directory lands (a later slice).
+        destinations:
+          type: array
+          items:
+            type: object
+          description: Empty until the destination table lands (a later slice).
+        hasCost:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/SskDutyOrderStatus"
+        currentRound:
+          type: integer
+        activeStep:
+          oneOf:
+            - $ref: "#/components/schemas/SskActiveStep"
+            - type: "null"
+        rowVersion:
+          type: integer
+    SskDutyOrderItem:
+      type: object
+      required:
+        - id
+        - trackingCode
+        - title
+        - unitName
+        - startsOn
+        - endsOn
+        - memberCount
+        - hasCost
+        - status
+        - activeRoleLabel
+      properties:
+        id:
+          type: string
+          format: uuid
+        trackingCode:
+          type: string
+        title:
+          type: string
+        unitName:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        memberCount:
+          type: integer
+        hasCost:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/SskDutyOrderStatus"
+        activeRoleLabel:
+          type: string
+          nullable: true
+    SskDutyOrderStatus:
+      type: string
+      enum:
+        - draft
+        - in_review
+        - returned
+        - approved
+        - issued
+        - signed
+        - rejected
+        - cancelled
+        - revoked
+    SskTimeline:
+      type: object
+      required:
+        - steps
+        - events
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskApprovalStep"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskTimelineEvent"
+    SskTimelineEvent:
+      type: object
+      required:
+        - at
+        - kind
+        - round
+        - actorLabel
+        - summary
+        - reason
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+            - created
+            - submitted
+            - decision
+            - issued
+        round:
+          type: integer
+          nullable: true
+        actorLabel:
+          type: string
+        summary:
+          type: string
+        reason:
+          type: string
+          nullable: true
+    SskUnitRef:
+      type: object
+      required:
+        - id
+        - name
+        - orgLevel
+        - letterCode
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        orgLevel:
+          type: string
+        letterCode:
+          type: string
     SsoProvider:
       type: object
       description: A tenant OIDC SSO provider. The client secret is never included — only whether one is configured and, for the env-referenced case, the variable name.

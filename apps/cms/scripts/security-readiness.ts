@@ -967,6 +967,21 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   // as the second layer. Settings are upserted, never deleted.
   awcms_hr_employments: ["SELECT", "INSERT", "UPDATE"],
   awcms_hr_employment_terms: ["SELECT", "INSERT", "UPDATE"],
+  // Satu Sehat Kobar (awcms-one derived product, issue S1/01, sql/9001). The
+  // runtime role holds no DELETE on any `awcms_ssk_*` table: a duty order and its
+  // approval trail end by a status, never by removal. The three append-only
+  // tables (agenda events, rounds, decisions) hold no UPDATE either; a trigger
+  // refuses it for every role, and the privilege is also revoked.
+  awcms_ssk_units: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_office_holders: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_agendas: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_agenda_events: ["SELECT", "INSERT"],
+  awcms_ssk_duty_orders: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_duty_order_members: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_duty_order_rounds: ["SELECT", "INSERT"],
+  awcms_ssk_approval_steps: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_approval_decisions: ["SELECT", "INSERT"],
+  awcms_ssk_documents: ["SELECT", "INSERT", "UPDATE"],
   awcms_hr_workforce_settings: ["SELECT", "INSERT", "UPDATE"],
   // ADR-0131 / `sql/180`. NOT retired -- nothing in `booking` is ever DELETEd (a
   // reservation is cancelled, a resource soft-deleted, an allocation released),

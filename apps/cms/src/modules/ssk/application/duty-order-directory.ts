@@ -1,0 +1,444 @@
+/**
+ * Duty order (ST) reads: list, detail and timeline (issue S1/01; contract
+ * operations `sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline` in
+ * `docs/ssk/kontrak/openapi.yaml`).
+ *
+ * Every function takes the context of `enterSskActorContext` and adds the scope
+ * predicate to its own SQL. That is the API's copy of the rule; the database
+ * policies of `sql/9002` are the second copy, and a read that the API let
+ * through but the policy refuses simply returns no row. The two are written to
+ * agree, and `tests/integration/ssk-rls.integration.test.ts` runs the same query
+ * with and without the policies to prove it.
+ *
+ * No function here returns a person's name or employee number. The contract's
+ * `members`, `destinations`, `holderName` and `actorLabel` are filled from tables
+ * of later issues or from the person directory; until then `members` and
+ * `destinations` are empty, `holderName` is `null` and `actorLabel` names the
+ * kind of actor (see `domain/ssk-labels.ts`).
+ */
+import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+  keysetCursorCreatedAtSql,
+  type KeysetCursor
+} from "../../_shared/keyset-pagination";
+import { roleLabel, SSK_TIMELINE_TEXT } from "../domain/ssk-labels";
+import type { SskActorContext } from "./ssk-actor-context";
+
+export const DUTY_ORDER_STATUSES = [
+  "draft",
+  "in_review",
+  "returned",
+  "approved",
+  "issued",
+  "signed",
+  "rejected",
+  "cancelled",
+  "revoked"
+] as const;
+
+export type DutyOrderStatus = (typeof DUTY_ORDER_STATUSES)[number];
+
+export const DUTY_ORDER_PAGE_SIZES = [10, 25, 50] as const;
+export const DEFAULT_DUTY_ORDER_PAGE_SIZE = 25;
+
+export function parseDutyOrderCursor(cursor: string): KeysetCursor | null {
+  return decodeKeysetCursor(cursor);
+}
+
+export type DutyOrderItem = {
+  id: string;
+  trackingCode: string;
+  title: string;
+  unitName: string;
+  startsOn: string;
+  endsOn: string;
+  memberCount: number;
+  hasCost: boolean;
+  status: DutyOrderStatus;
+  activeRoleLabel: string | null;
+};
+
+export type DutyOrder = {
+  id: string;
+  trackingCode: string;
+  unit: { id: string; name: string; orgLevel: string; letterCode: string };
+  agendaId: string | null;
+  title: string;
+  taskText: string;
+  basisText: string | null;
+  startsOn: string;
+  endsOn: string;
+  members: never[];
+  destinations: never[];
+  hasCost: boolean;
+  status: DutyOrderStatus;
+  currentRound: number;
+  activeStep: { stepNo: number; roleLabel: string; openedAt: string } | null;
+  rowVersion: number;
+};
+
+export type ApprovalStepView = {
+  stepNo: number;
+  roleKey: string;
+  roleLabel: string;
+  unitName: string;
+  holderName: string | null;
+  capacity: string | null;
+  state: string;
+  skipReason: string | null;
+  isFinal: boolean;
+};
+
+export type TimelineEventView = {
+  at: string;
+  kind: "created" | "submitted" | "decision" | "issued";
+  round: number | null;
+  actorLabel: string;
+  summary: string;
+  reason: string | null;
+};
+
+export type DutyOrderFilters = {
+  search?: string;
+  status?: DutyOrderStatus;
+  mine: boolean;
+  limit: number;
+};
+
+/** The API's copy of the duty order policy, spliced into each query. */
+function scopePredicate(tx: Bun.SQL, ctx: SskActorContext) {
+  const s = ctx.settings;
+
+  return tx`(
+    ${s.scopeAll}::boolean
+    OR d.unit_id IN (
+      SELECT unnest(string_to_array(nullif(${s.scopeUnits}::text, ''), ',')::uuid[])
+    )
+    OR d.id IN (
+      SELECT unnest(string_to_array(nullif(${s.scopeDutyOrders}::text, ''), ',')::uuid[])
+    )
+    OR (${s.scopeOwn}::boolean AND d.created_by = ${ctx.actorId}::uuid)
+  )`;
+}
+
+/** `%` and `_` in a search term are literal characters. */
+function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+function isoOrNull(value: unknown): string | null {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  return typeof value === "string" ? new Date(value).toISOString() : null;
+}
+
+type ItemRow = {
+  id: string;
+  tracking_code: string;
+  title: string;
+  unit_name: string;
+  starts_on: string;
+  ends_on: string;
+  member_count: number;
+  has_cost: boolean;
+  status: DutyOrderStatus;
+  active_role_key: string | null;
+  created_at_cursor: string;
+};
+
+export async function listDutyOrders(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  filters: DutyOrderFilters,
+  cursor?: KeysetCursor
+): Promise<{ items: DutyOrderItem[]; nextCursor: string | null }> {
+  const search = filters.search?.trim() ? filters.search.trim() : null;
+  const searchLike = search ? likePattern(search) : null;
+  const status = filters.status ?? null;
+  const cursorCreatedAt = cursor ? cursor.createdAt : null;
+  const cursorId = cursor ? cursor.id : null;
+  const fetchCount = filters.limit + 1;
+
+  const rows = (await tx`
+    SELECT d.id, d.tracking_code, d.title, o.office_name AS unit_name,
+           to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on,
+           to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on,
+           (SELECT count(*)::int FROM awcms_ssk_duty_order_members m
+             WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id)
+             AS member_count,
+           d.has_cost, d.status,
+           (SELECT s.role_key FROM awcms_ssk_approval_steps s
+             WHERE s.tenant_id = d.tenant_id AND s.duty_order_id = d.id
+               AND s.state = 'open'
+             ORDER BY s.created_at DESC LIMIT 1) AS active_role_key,
+           ${tx.unsafe(keysetCursorCreatedAtSql("d"))} AS created_at_cursor
+    FROM awcms_ssk_duty_orders d
+    JOIN awcms_ssk_units u ON u.tenant_id = d.tenant_id AND u.id = d.unit_id
+    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    WHERE d.tenant_id = ${ctx.tenantId}
+      AND ${scopePredicate(tx, ctx)}
+      AND (${status}::text IS NULL OR d.status = ${status}::text)
+      AND (${search}::text IS NULL
+           OR lower(d.tracking_code) = lower(${search}::text)
+           OR d.title ILIKE ${searchLike}::text ESCAPE '\\')
+      AND (NOT ${filters.mine}::boolean
+           OR d.created_by = ${ctx.actorId}::uuid
+           OR EXISTS (
+             SELECT 1 FROM awcms_ssk_duty_order_members m
+             JOIN awcms_hr_employments e
+               ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
+             WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id
+               AND e.tenant_user_id = ${ctx.actorId}::uuid))
+      AND (${cursorCreatedAt}::timestamptz IS NULL
+           OR (d.created_at, d.id) < (${cursorCreatedAt}::timestamptz, ${cursorId}::uuid))
+    ORDER BY d.created_at DESC, d.id DESC
+    LIMIT ${fetchCount}
+  `) as ItemRow[];
+
+  const page = rows.slice(0, filters.limit);
+  const last = page[page.length - 1];
+
+  return {
+    items: page.map((row) => ({
+      id: row.id,
+      trackingCode: row.tracking_code,
+      title: row.title,
+      unitName: row.unit_name,
+      startsOn: row.starts_on,
+      endsOn: row.ends_on,
+      memberCount: row.member_count,
+      hasCost: row.has_cost,
+      status: row.status,
+      activeRoleLabel: row.active_role_key
+        ? roleLabel(row.active_role_key)
+        : null
+    })),
+    nextCursor:
+      rows.length > filters.limit && last
+        ? encodeKeysetCursor(last.created_at_cursor, last.id)
+        : null
+  };
+}
+
+type DetailRow = {
+  id: string;
+  tracking_code: string;
+  unit_id: string;
+  unit_name: string;
+  org_level: string;
+  letter_code: string;
+  agenda_id: string | null;
+  title: string;
+  task_text: string;
+  basis_text: string | null;
+  starts_on: string;
+  ends_on: string;
+  has_cost: boolean;
+  status: DutyOrderStatus;
+  current_round: number;
+  row_version: number;
+  active_step_no: number | null;
+  active_role_key: string | null;
+  active_opened_at: unknown;
+};
+
+/** One duty order if it is in the actor's scope, otherwise `null` (the caller answers 404). */
+export async function getDutyOrder(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  dutyOrderId: string
+): Promise<DutyOrder | null> {
+  const rows = (await tx`
+    SELECT d.id, d.tracking_code, d.unit_id, o.office_name AS unit_name,
+           u.org_level, u.letter_code, d.agenda_id, d.title, d.task_text,
+           d.basis_text,
+           to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on,
+           to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on,
+           d.has_cost, d.status, d.current_round::int AS current_round,
+           d.row_version,
+           st.step_no AS active_step_no, st.role_key AS active_role_key,
+           st.opened_at AS active_opened_at
+    FROM awcms_ssk_duty_orders d
+    JOIN awcms_ssk_units u ON u.tenant_id = d.tenant_id AND u.id = d.unit_id
+    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    LEFT JOIN LATERAL (
+      SELECT s.step_no, s.role_key, s.opened_at
+      FROM awcms_ssk_approval_steps s
+      WHERE s.tenant_id = d.tenant_id AND s.duty_order_id = d.id
+        AND s.state = 'open'
+      ORDER BY s.created_at DESC LIMIT 1
+    ) st ON true
+    WHERE d.tenant_id = ${ctx.tenantId} AND d.id = ${dutyOrderId}::uuid
+      AND ${scopePredicate(tx, ctx)}
+  `) as DetailRow[];
+  const row = rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  const openedAt = isoOrNull(row.active_opened_at);
+
+  return {
+    id: row.id,
+    trackingCode: row.tracking_code,
+    unit: {
+      id: row.unit_id,
+      name: row.unit_name,
+      orgLevel: row.org_level,
+      letterCode: row.letter_code
+    },
+    agendaId: row.agenda_id,
+    title: row.title,
+    taskText: row.task_text,
+    basisText: row.basis_text,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    members: [],
+    destinations: [],
+    hasCost: row.has_cost,
+    status: row.status,
+    currentRound: row.current_round,
+    activeStep:
+      row.active_step_no !== null && row.active_role_key && openedAt
+        ? {
+            stepNo: row.active_step_no,
+            roleLabel: roleLabel(row.active_role_key),
+            openedAt
+          }
+        : null,
+    rowVersion: row.row_version
+  };
+}
+
+type StepRow = {
+  step_no: number;
+  role_key: string;
+  unit_name: string;
+  state: string;
+  skip_reason: string | null;
+  capacity: string | null;
+};
+
+type EventRow = {
+  at: unknown;
+  kind: TimelineEventView["kind"];
+  round: number | null;
+  decision: string | null;
+  reason: string | null;
+};
+
+/**
+ * Steps of every round and the events of the duty order, oldest first. Called
+ * only for an id `getDutyOrder` already returned, so the scope was checked; the
+ * policies check it again on every table read here.
+ */
+export async function getDutyOrderTimeline(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  dutyOrderId: string
+): Promise<{ steps: ApprovalStepView[]; events: TimelineEventView[] }> {
+  const stepRows = (await tx`
+    SELECT s.step_no::int AS step_no, s.role_key, o.office_name AS unit_name,
+           s.state, s.skip_reason, h.capacity
+    FROM awcms_ssk_approval_steps s
+    JOIN awcms_ssk_duty_order_rounds r
+      ON r.tenant_id = s.tenant_id AND r.id = s.round_id
+    JOIN awcms_ssk_units u ON u.tenant_id = s.tenant_id AND u.id = s.unit_id
+    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    LEFT JOIN awcms_ssk_approval_decisions dd
+      ON dd.tenant_id = s.tenant_id AND dd.step_id = s.id
+    LEFT JOIN awcms_ssk_office_holders h
+      ON h.tenant_id = dd.tenant_id AND h.id = dd.office_holder_id
+    WHERE s.tenant_id = ${ctx.tenantId} AND s.duty_order_id = ${dutyOrderId}::uuid
+    ORDER BY r.round_no, s.step_no
+  `) as StepRow[];
+
+  const eventRows = (await tx`
+    SELECT d.created_at AS at, 'created'::text AS kind, NULL::int AS round,
+           NULL::text AS decision, NULL::text AS reason
+    FROM awcms_ssk_duty_orders d
+    WHERE d.tenant_id = ${ctx.tenantId} AND d.id = ${dutyOrderId}::uuid
+    UNION ALL
+    SELECT r.created_at, 'submitted', r.round_no::int, NULL, NULL
+    FROM awcms_ssk_duty_order_rounds r
+    WHERE r.tenant_id = ${ctx.tenantId} AND r.duty_order_id = ${dutyOrderId}::uuid
+    UNION ALL
+    SELECT dd.created_at, 'decision', r.round_no::int, dd.decision, dd.reason
+    FROM awcms_ssk_approval_decisions dd
+    JOIN awcms_ssk_duty_order_rounds r
+      ON r.tenant_id = dd.tenant_id AND r.id = dd.round_id
+    WHERE dd.tenant_id = ${ctx.tenantId}
+      AND r.duty_order_id = ${dutyOrderId}::uuid
+    UNION ALL
+    SELECT doc.created_at, 'issued', NULL, NULL, NULL
+    FROM awcms_ssk_documents doc
+    WHERE doc.tenant_id = ${ctx.tenantId}
+      AND doc.duty_order_id = ${dutyOrderId}::uuid
+    ORDER BY at, kind
+  `) as EventRow[];
+
+  return {
+    steps: stepRows.map((row) => ({
+      stepNo: row.step_no,
+      roleKey: row.role_key,
+      roleLabel: roleLabel(row.role_key),
+      unitName: row.unit_name,
+      holderName: null,
+      capacity: row.capacity,
+      state: row.state,
+      skipReason: row.skip_reason,
+      isFinal: row.role_key === "final_approver"
+    })),
+    events: eventRows.map((row) => {
+      const text = SSK_TIMELINE_TEXT;
+      const at = isoOrNull(row.at) ?? new Date(0).toISOString();
+
+      switch (row.kind) {
+        case "decision": {
+          const decision = (row.decision ?? "approve") as
+            "approve" | "return" | "reject";
+
+          return {
+            at,
+            kind: "decision" as const,
+            round: row.round,
+            actorLabel: "Pejabat penyetuju",
+            summary: text.decision[decision],
+            reason: row.reason
+          };
+        }
+        case "submitted":
+          return {
+            at,
+            kind: "submitted" as const,
+            round: row.round,
+            actorLabel: text.submitted.actor,
+            summary: text.submitted.summary,
+            reason: null
+          };
+        case "issued":
+          return {
+            at,
+            kind: "issued" as const,
+            round: null,
+            actorLabel: text.issued.actor,
+            summary: text.issued.summary,
+            reason: null
+          };
+        default:
+          return {
+            at,
+            kind: "created" as const,
+            round: null,
+            actorLabel: text.created.actor,
+            summary: text.created.summary,
+            reason: null
+          };
+      }
+    })
+  };
+}

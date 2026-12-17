@@ -25,6 +25,7 @@ import { commentsModule } from "./comments/module";
 import { idnAdminRegionsModule } from "./idn-admin-regions/module";
 import { pushDeliveryModule } from "./push-delivery/module";
 import { commerceModule } from "./commerce/module";
+import { sskModule } from "./ssk/module";
 import { omesControlModule } from "./omes-control/module";
 import { inventoryModule } from "./inventory/module";
 import { procurementModule } from "./procurement/module";
@@ -309,7 +310,13 @@ const baseModules: ModuleDescriptor[] = [
   // domain_event_runtime/channel_accounts (all above); it imports nothing from
   // the channel modules (it reads their published events). Ships INERT:
   // OMNICHANNEL_INBOX_ENABLED is off by default.
-  omnichannelInboxModule
+  omnichannelInboxModule,
+  // Satu Sehat Kobar (derived product, ADR-SSK-0002, issue S1/01): activity
+  // planning and approved duty letters. Additive module with its own `awcms_ssk_*`
+  // tables and migration band 9000-9999. Depends on tenant_admin/profile_identity/
+  // hr_workforce (all above); nothing depends on it. `experimental` (flag off): no
+  // admin screen yet. See src/modules/ssk/module.ts's `description`.
+  sskModule
 ];
 
 /**

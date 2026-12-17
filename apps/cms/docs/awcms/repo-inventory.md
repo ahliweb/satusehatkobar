@@ -7,13 +7,13 @@
 
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
-| Registered modules                  | 41    |
-| Migrations                          | 437   |
-| `awcms_*` tables                    | 385   |
-| Tables with `FORCE` RLS             | 364   |
+| Registered modules                  | 42    |
+| Migrations                          | 440   |
+| `awcms_*` tables                    | 395   |
+| Tables with `FORCE` RLS             | 374   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1146  |
-| Route files                         | 980   |
+| Test files                          | 1151  |
+| Route files                         | 983   |
 | ADR                                 | 348   |
 
 ### Modules
@@ -61,6 +61,7 @@
 | `telegram_engagement`  | 0.1.0   | experimental | system | no   | `tenant_admin`, `identity_access`, `logging`, `module_management`, `domain_event_runtime`, `channel_accounts`                                                         |
 | `crm_follow_up`        | 0.1.0   | active       | domain | no   | `tenant_admin`, `identity_access`, `logging`, `module_management`, `domain_event_runtime`, `crm_leads`                                                                |
 | `omnichannel_inbox`    | 0.1.0   | active       | system | no   | `tenant_admin`, `identity_access`, `logging`, `module_management`, `domain_event_runtime`, `channel_accounts`                                                         |
+| `ssk`                  | 0.1.0   | experimental | domain | no   | `tenant_admin`, `profile_identity`, `identity_access`, `hr_workforce`                                                                                                 |
 
 ### Migrations
 
@@ -503,6 +504,9 @@
 | 435 | `sql/1068_awcms_commerce_customer_subject_permissions.sql`                  |
 | 436 | `sql/1069_awcms_commerce_crm_lead_links.sql`                                |
 | 437 | `sql/1070_awcms_commerce_crm_lead_link_permissions.sql`                     |
+| 438 | `sql/9000_awcms_ssk_permissions.sql`                                        |
+| 439 | `sql/9001_awcms_ssk_schema.sql`                                             |
+| 440 | `sql/9002_awcms_ssk_policies_and_guards.sql`                                |
 
 ### Tables & Row-Level Security
 
@@ -841,6 +845,16 @@
 | `awcms_social_publishing_settings`               | `sql/330_awcms_social_publishing_schema.sql`                  | yes | yes   |
 | `awcms_sod_conflict_evaluations`                 | `sql/029_awcms_sod_schema.sql`                                | yes | yes   |
 | `awcms_sod_conflict_exceptions`                  | `sql/029_awcms_sod_schema.sql`                                | yes | yes   |
+| `awcms_ssk_agenda_events`                        | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_agendas`                              | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_approval_decisions`                   | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_approval_steps`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_documents`                            | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_duty_order_members`                   | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_duty_order_rounds`                    | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_duty_orders`                          | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_office_holders`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_units`                                | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_subject_requests`                         | `sql/125_awcms_subject_requests.sql`                          | yes | yes   |
 | `awcms_sync_aggregate_versions`                  | `sql/011_awcms_sync_storage_conflict_schema.sql`              | yes | yes   |
 | `awcms_sync_conflicts`                           | `sql/011_awcms_sync_storage_conflict_schema.sql`              | yes | yes   |
@@ -898,16 +912,16 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 808        |
+| `(root)`      | 811        |
 | `e2e`         | 35         |
-| `integration` | 301        |
+| `integration` | 303        |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 821   |
+| `/api/v1/**`    | 824   |
 | `/admin/**`     | 128   |
 | publik / anonim | 31    |
 

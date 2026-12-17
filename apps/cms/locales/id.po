@@ -12189,6 +12189,9 @@ msgstr "Keterlibatan Situs Web"
 msgid "Social Publishing"
 msgstr "Penerbitan Sosial"
 
+msgid "Satu Sehat Kobar"
+msgstr "Satu Sehat Kobar"
+
 msgid "CRM Leads"
 msgstr "Prospek CRM"
 

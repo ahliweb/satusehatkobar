@@ -5,7 +5,7 @@ description: Scaffold modul baru pada modular monolith AWCMS. Gunakan saat membu
 
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](SKILL.md)
 
-<!-- i18n-source-hash: sha256:4a6e2b5f4247985f016d85244fb004747953c291177154958b9cafe7d5e5c5ea -->
+<!-- i18n-source-hash: sha256:d0e20cbff577413100bda4e3de906d5b7928db6d0f69b4995d128e894aca67c6 -->
 
 # AWCMS — New Module Scaffold
 
