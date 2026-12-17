@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.7`
+- Version: `v0.2.8`
 - Last updated: `2026-12-17`
-- Changeset: `Keputusan pemilik 2026-12-17 (kedua): OD-07 (tanpa jalur mendesak, terlambat sesudah 2 hari kerja) dan OD-12 (sasaran kualitas dan kekritisan important); tangkapan layar prototipe diekspor ulang. Sebelumnya: OD-11 (MFA pejabat dan admin lembaga), OD-21, OD-23 bagian foto (foto tamu wajib; spesifikasi, DPIA-003, THR-028, dan prototipe diperbarui), OD-24. Sebelumnya: IP klien selesai di staging: Traefik memercayai Cloudflare dan TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
+- Changeset: `Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara. Riset sumber publik untuk #149, #154, #155, #157; surat siap dikirim pemilik. Sebelumnya (kedua): OD-07 (tanpa jalur mendesak, terlambat sesudah 2 hari kerja) dan OD-12 (sasaran kualitas dan kekritisan important); tangkapan layar prototipe diekspor ulang. Sebelumnya: OD-11 (MFA pejabat dan admin lembaga), OD-21, OD-23 bagian foto (foto tamu wajib; spesifikasi, DPIA-003, THR-028, dan prototipe diperbarui), OD-24. Sebelumnya: IP klien selesai di staging: Traefik memercayai Cloudflare dan TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -39,6 +39,11 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.8
+
+- OD-18 dan OD-19 diputuskan; OD-13 sebagai posisi kerja; OD-17 dan OD-20 sebagai sikap sementara.
+- Riset sumber publik: Perbup 12/2025 dibaca lengkap; Perbup 9/2020 tidak memuat jadwal retensi; naskah UPTD laboratorium ditemukan, instalasi farmasi belum; tidak ada daftar desa per puskesmas di sumber publik; petunjuk publik SRIKANDI dan TTE. Isu #149, #154, #155, dan #157 tetap menunggu jawaban instansi.
 
 ### 2026-12-17 - v0.2.7
 

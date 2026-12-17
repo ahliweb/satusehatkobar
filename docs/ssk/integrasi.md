@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-15`
-- Changeset: `OD-01 diputuskan: pemberi nomor mengikuti jalur lembaga.`
+- Version: `v0.1.2`
+- Last updated: `2026-12-17`
+- Changeset: `OD-18 dan OD-19 diputuskan (SPD tetap cetak, OTP lewat e-mail dinas); OD-20 sikap sementara; petunjuk publik pemakaian SRIKANDI. Sebelumnya: OD-01 diputuskan: pemberi nomor mengikuti jalur lembaga.`
 
 **Keadaan: rancangan dan simulasi.** Belum ada sambungan ke BSrE maupun SRIKANDI, dan belum ada kode fiturnya. Tiga hal harus datang dari luar sebelum dapat disambungkan; daftarnya di bagian 7.
 
@@ -46,10 +46,10 @@ Sumbernya [Petunjuk Teknis API Esign Client Service](https://jdih.bintankab.go.i
 
 | Hal | Menurut petunjuk teknis | Akibat pada SSK |
 | --- | --- | --- |
-| Letak layanan | Dipasang di server instansi | Dikelola Diskominfo, bukan oleh SSK (OD-20) |
+| Letak layanan | Dipasang di server instansi | Dikelola Diskominfo, bukan oleh SSK (OD-20: sikap sementara pemilik, menunggu Diskominfo) |
 | Yang dikirim ke BSrE | Hanya hash dokumen | Isi ST tidak meninggalkan jaringan daerah |
 | Pengenal penanda tangan | NIK **atau** e-mail | SSK memakai e-mail dinas; NIK tidak dikumpulkan |
-| Bukti kehendak | Passphrase **atau** OTP lewat e-mail | OTP diusulkan (OD-19) |
+| Bukti kehendak | Passphrase **atau** OTP lewat e-mail | OTP lewat e-mail dinas (OD-19, keputusan pemilik 17 Desember 2026) |
 | Keadaan sertifikat | Sembilan; hanya ISSUE yang dapat menandatangani | Diperiksa sebelum tombolnya muncul |
 | Autentikasi aplikasi | Basic Auth | Kredensial server, terpisah untuk pengembangan dan produksi |
 | Lisensi | Untuk sistem yang dibangun instansi pemerintah, dengan izin BSrE | Izin diurus pemilik |
@@ -109,7 +109,7 @@ Berkas bertanda tangan tidak dapat ditarik kembali dari orang yang sudah menerim
 | Tanda tangan | BSrE atau manual |
 | Antarmuka untuk aplikasi lain | Disebut tersedia sebagai pengelolaan API di [kerangka acuan 2024](https://anri.go.id/storage/attachment/2024%20-%20Paket%202%20-%20KAK%20SRIKANDI.pdf), yang juga merencanakan panduan interoperabilitas |
 | Spesifikasi antarmuka itu | **Tidak ditemukan untuk umum.** Harus diminta ke ANRI |
-| Pemakaian di Kotawaringin Barat | **Belum dipastikan** |
+| Pemakaian di Kotawaringin Barat | **Belum dipastikan secara tertulis.** Petunjuk publik: dinas kearsipan memakai SRIKANDI dan melatih admin perangkat daerah pada November 2023; dinas kesehatan tidak disebut ([sumber publik](riset/k09-k10-k12-sumber-publik.md) bagian 3) |
 
 Karena spesifikasinya belum ada, SSK **tidak** menuliskan alamat atau isian API SRIKANDI. Yang dirancang adalah batasnya, sehingga salah satu dari dua adaptor dapat dipasang di belakangnya.
 
@@ -134,7 +134,7 @@ Mengisi layar SRIKANDI secara otomatis dengan robot peramban **ditolak**: rapuh,
 
 ## 6. SPD tetap di atas kertas
 
-Halaman belakang SPD harus diisi dan ditandatangani pejabat di tempat tujuan. Selama pengesahan itu memakai tinta, SPD elektronik tidak menghilangkan kertasnya. Usulannya: TTE hanya untuk ST, dan SPD mengikuti bentuk cetak sampai OD-18 diputuskan.
+Halaman belakang SPD harus diisi dan ditandatangani pejabat di tempat tujuan. Selama pengesahan itu memakai tinta, SPD elektronik tidak menghilangkan kertasnya. Keputusan pemilik (OD-18, 17 Desember 2026): TTE hanya untuk ST, dan SPD tetap berbentuk cetak.
 
 ## 7. Yang dibutuhkan dari luar
 
@@ -155,6 +155,11 @@ Kredensial tidak dikirim lewat percakapan, issue, atau repo. Operator memasukkan
 3. Sebelum pilot, uji yang sama dijalankan terhadap layanan pengembangan BSrE dengan sertifikat uji. Dokumen hasilnya bukan naskah dinas.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.2
+
+- OD-18 dan OD-19 diputuskan (SPD tetap cetak, OTP lewat e-mail dinas); OD-20 sikap sementara.
+- Bagian 5: petunjuk publik pemakaian SRIKANDI di daerah (#157), belum konfirmasi tertulis.
 
 ### 2026-12-15 - v0.1.1
 

@@ -193,7 +193,7 @@ Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan
 
 ### ALG-010 Jalur naskah dan tanda tangan elektronik
 
-**Jalur.** Saat terbit, jalur yang berlaku bagi lembaga dan jenis naskah dibekukan pada dokumen. Tanpa jalur terbit, yang dipakai `paper`. SPD selalu `paper` (usulan, OD-18).
+**Jalur.** Saat terbit, jalur yang berlaku bagi lembaga dan jenis naskah dibekukan pada dokumen. Tanpa jalur terbit, yang dipakai `paper`. SPD selalu `paper` (OD-18, keputusan pemilik 17 Desember 2026).
 
 | Jalur | Nomor diambil saat | Dokumen `signed` setelah |
 | --- | --- | --- |
@@ -283,6 +283,7 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 ### 2026-12-17 - v0.3.0
 
 - ALG-012: foto tamu wajib di kedua saluran, tidak dikoreksi, kolom Foto tamu pada tabel siapa melihat apa, dan butir 13 tentang penghapusan lebih awal (keputusan pemilik, OD-23 bagian foto).
+- Jalur SPD selalu `paper` kini keputusan pemilik (OD-18).
 
 ### 2026-12-15 - v0.2.0
 

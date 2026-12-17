@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-15`
-- Changeset: `Perbup 12/2025 dibaca; draf surat permintaan untuk naskah yang belum ditemukan.`
+- Version: `v0.2.0`
+- Last updated: `2026-12-17`
+- Changeset: `Perbup 12/2025 dibaca lengkap; Perbup 9/2020 dibaca dan tidak memuat jadwal retensi; naskah UPTD laboratorium ditemukan (Perbup 32/2018), instalasi farmasi belum; Perbup 47/2025 dikoreksi sebagai standar pelayanan minimal. Sebelumnya: Perbup 12/2025 dibaca; draf surat permintaan untuk naskah yang belum ditemukan.`
 
 Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bertanda **belum diverifikasi** tidak boleh dijadikan dasar sebelum naskah resminya dibaca.
 
@@ -32,9 +32,9 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 | Tata naskah | [Perbup 7/2025](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_7_Tahun_2025.pdf) | Dibaca lengkap; penerapannya di [naskah-cetak.md](naskah-cetak.md) |
 | Perjalanan dinas | [Perbup 2/2024](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_2_Tahun_2024.pdf) | Dibaca bagian ST, SPD, tingkat, dan pertanggungjawaban |
 | Klasifikasi arsip | [Perbup 12/2020](https://ppid.kotawaringinbaratkab.go.id/storage/dokumen/Osf5FN4wGJOXpLHTi9AlBsdFdaq9YFebpeJtwDDo.pdf) | Ditemukan; kelanjutannya setelah Permendagri 83/2022 belum diketahui |
-| Tata kearsipan | Perbup 9/2020 | Ditemukan, **belum dibaca**. Apakah memuat jadwal retensi ditanyakan lewat [draf surat](riset/surat-permintaan-fase-k.md) |
-| Standar harga satuan | [Perbup 12/2025](https://peraturan.bpk.go.id/Download/381755/Perbup%20Kobar%20No.%2012%20Tahun%202025.pdf) | Dibaca sampai awal Penjelasan Lampiran II; ringkasan di [K/04](riset/k04-standar-harga-satuan.md). Tidak menyebut kode rekening |
-| Jadwal retensi | - | **Belum ditemukan** (OD-09); diminta lewat [draf surat](riset/surat-permintaan-fase-k.md) |
+| Tata kearsipan | [Perbup 9/2020](https://jdih.kotawaringinbaratkab.go.id/upload/dokumen/Peraturan%20Bupati_Nomor_9_Tahun_2020.pdf) | Dibaca 17 Desember 2026; tidak memuat jadwal retensi. Pemusnahan lewat panitia dan berita acara, dengan persetujuan Bupati atau Kepala ANRI; penghapusan otomatis surat elektronik disebut tidak sah. Ringkasan di [K/04 tata kearsipan](riset/k04-tata-kearsipan.md) |
+| Standar harga satuan | [Perbup 12/2025](https://peraturan.bpk.go.id/Download/381755/Perbup%20Kobar%20No.%2012%20Tahun%202025.pdf) | Dibaca lengkap (17 Desember 2026); ringkasan dengan nomor pasal dan lampiran di [K/04](riset/k04-standar-harga-satuan.md). Tidak menyebut kode rekening |
+| Jadwal retensi | - | **Belum ditemukan** di Perbup 9/2020, Perbup 11/2020, indeks BPK, dan JDIH daerah (OD-09); diminta ke dinas kearsipan lewat [draf surat](riset/surat-permintaan-fase-k.md) |
 
 ### Struktur organisasi
 
@@ -43,8 +43,8 @@ Penyusunnya bukan penasihat hukum. Tautan diperiksa 15 Desember 2026. Baris bert
 | Dinas Kesehatan | [Perbup 79/2022](https://peraturan.bpk.go.id/Download/329529/Perbup%20Kobar%20No.%2079%20Tahun%202022.pdf) Pasal 5, 8 sampai 22 | Sekretariat dengan dua subbagian, empat bidang, dan UPTD yang kepalanya bertanggung jawab kepada kepala dinas | Pasal 23, yang menyerahkan struktur UPTD ke peraturan bupati, menyebut dinas lain. Tampaknya salah ketik dan perlu dikonfirmasi |
 | Puskesmas | [Permenkes 19/2024](https://jdih.kemkes.go.id/storage/documents/pdfs/2024permenkes019.pdf) Pasal 49 sampai 54, 61, 92 | Kepala dan lima klaster; unit tingkat desa berupa pustu atau bentuk lain | Kepala tata usaha dan poskesdes tidak disebut pada bagian yang terbaca (OD-15) |
 | Rumah sakit | [Perbup 41/2025](https://pasal.id/peraturan/perbup/perbup-kab-kotawaringin-barat-41-2025) Pasal 4 dan 9 | Direktur bertanggung jawab kepada kepala dinas; kepala seksi; kepala subbagian TU sebagai pejabat keuangan | Nama seksi. Kelas D pratama berasal dari [data rumah sakit Kemenkes](https://sirs.kemkes.go.id/fo/home/profile_rs/6201027), bukan perbup |
-| Instalasi farmasi | Perbup 79/2022 Pasal 22 | UPTD di bawah dinas | Naskah pembentukannya **belum ditemukan** (OD-02) |
-| Laboratorium kesehatan | Perbup 79/2022 Pasal 22; Perbup 47/2025 | UPTD berstatus BLUD | Naskah pembentukannya **belum ditemukan** (OD-02) |
+| Instalasi farmasi | Perbup 79/2022 Pasal 22 | UPTD di bawah dinas | Naskah pembentukannya **belum ditemukan** di sumber publik; Perbup 31/2022 yang menyebutnya sudah dicabut (OD-02, [sumber publik](riset/k09-k10-k12-sumber-publik.md)) |
+| Laboratorium kesehatan | [Perbup 32/2018](https://peraturan.bpk.go.id/Download/92279/Perbup%20Kobar%20Nomor%2032%20Tahun%202018%20ttg%20SOTK%20UPT%20Lab%20Kesehatan.pdf); Perbup 45/2025 Pasal 20 | Kepala UPT, subbagian tata usaha, dan kelompok jabatan fungsional, kelas A; berstatus BLUD sejak 2025, dengan kepala subbagian tata usaha sebagai pejabat keuangan. Perbup 47/2025 hanya standar pelayanan minimal | Perubahan sesudah 2018 dan kelas setelah BLUD (OD-02, [sumber publik](riset/k09-k10-k12-sumber-publik.md)) |
 
 Untuk dua UPTD terakhir, SSK memakai susunan kepala, subbagian tata usaha, dan jabatan fungsional. Susunan itu dipakai UPTD lain di kabupaten ini, misalnya [Perbup 5/2021](https://peraturan.bpk.go.id/Download/175036/PERBUP%20KOBAR%20NOMOR%205%20TAHUN%202021%20TENTANNG%20PEMBENTUKAN,%20KEDUDUKAN,%20SUSUNAN%20ORGANISASI,%20TUGAS,%20FUNGSI%20DAN%20TATA%20KERJA%20UNIT%20PELAKSANA%20TEKNIS%20PENGUJIAN%20KENDARAAN%20BERMOTOR%20PADA%20DINAS%20PERHUBUNGAN.pdf), tetapi bukan bukti untuk keduanya. Peraturan umumnya Permendagri 12/2017.
 
@@ -120,6 +120,10 @@ Keduanya baru ketahuan setelah dibayar. REQ-010 memindahkan pemeriksaannya ke se
 **Pandangan yang berlawanan:** menambah aplikasi di samping SRIKANDI menambah beban operator, dan sebagian pemeriksaan dapat dilakukan dengan lembar kerja bersama. Pandangan ini wajar. Cara mengujinya: ukur proses manual selama satu bulan sebelum Gerbang 9 dan bandingkan dengan hasil pilot.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- Perbup 12/2025 dibaca lengkap; Perbup 9/2020 dibaca dan tidak memuat jadwal retensi; naskah UPTD laboratorium ditemukan (Perbup 32/2018), instalasi farmasi belum; Perbup 47/2025 dikoreksi sebagai standar pelayanan minimal.
 
 ### 2026-12-15 - v0.1.1
 
