@@ -18444,3 +18444,210 @@ msgstr "Alur persetujuan untuk tingkat ini belum ditetapkan. Tanyakan ke adminis
 
 msgid "No official can decide one of the steps. Ask the administrator."
 msgstr "Tidak ada pejabat yang dapat memutuskan salah satu langkah. Tanyakan ke administrator."
+
+msgid "Approval steps"
+msgstr "Langkah persetujuan"
+
+msgid "The steps of this approval round"
+msgstr "Langkah putaran persetujuan ini"
+
+msgid "Office held"
+msgstr "Jabatan"
+
+msgid "Official"
+msgstr "Pejabat"
+
+msgid "Plt (acting, office vacant)"
+msgstr "Plt (jabatan kosong)"
+
+msgid "Plh (acting, holder absent)"
+msgstr "Plh (pejabat berhalangan)"
+
+msgid "Not assigned"
+msgstr "Belum ditetapkan"
+
+msgid "Waiting its turn"
+msgstr "Menunggu giliran"
+
+msgid "Waiting for a decision"
+msgstr "Menunggu keputusan"
+
+msgid "The duty order has no cost, so the finance step is skipped."
+msgstr "ST tidak berbiaya, jadi langkah keuangan dilewati."
+
+msgid "The duty order is not from a subunit, so this step is skipped."
+msgstr "ST tidak berasal dari subunit, jadi langkah ini dilewati."
+
+msgid "The same official decides at a later step, once."
+msgstr "Pejabat yang sama memutuskan di langkah berikutnya, satu kali."
+
+msgid "Final approval"
+msgstr "Persetujuan akhir"
+
+msgid "Everything that happened to this duty order, every round"
+msgstr "Semua yang terjadi pada ST ini, semua putaran"
+
+msgid "Nothing has been recorded for this duty order yet."
+msgstr "Belum ada catatan untuk ST ini."
+
+msgid "The timeline could not be loaded right now."
+msgstr "Garis waktu tidak dapat dimuat saat ini."
+
+msgid "You are not allowed to see the timeline."
+msgstr "Anda tidak berwenang melihat garis waktu."
+
+msgid "Round"
+msgstr "Putaran"
+
+msgid "Approval steps that will apply"
+msgstr "Langkah persetujuan yang akan berlaku"
+
+msgid "These are the steps and the officials as they stand today. They are fixed when you submit."
+msgstr "Ini langkah dan pejabat saat ini. Keduanya dikunci saat Anda mengajukan."
+
+msgid "The approval steps could not be loaded right now."
+msgstr "Langkah persetujuan tidak dapat dimuat saat ini."
+
+msgid "No official can decide step {n} ({role}). Ask the administrator to appoint a replacement."
+msgstr "Tidak ada pejabat yang dapat memutuskan langkah {n} ({role}). Minta administrator menetapkan pejabat pengganti."
+
+msgid "Loading the approval steps…"
+msgstr "Memuat langkah persetujuan…"
+
+msgid "Cancel the duty order"
+msgstr "Batalkan ST"
+
+msgid "Cancel this duty order"
+msgstr "Batalkan ST ini"
+
+msgid "Say why this duty order is cancelled. The reason stays on the record and the duty order stays readable."
+msgstr "Tulis alasan ST ini dibatalkan. Alasan tersimpan dan ST tetap dapat dibaca."
+
+msgid "10 to 1000 characters."
+msgstr "10 sampai 1000 karakter."
+
+msgid "The duty order was cancelled. It stays readable."
+msgstr "ST dibatalkan. ST tetap dapat dibaca."
+
+msgid "An issued duty order cannot be cancelled. An official revokes it instead."
+msgstr "ST yang sudah terbit tidak dapat dibatalkan. Pejabat mencabutnya."
+
+msgid "The duty orders that wait for your decision, and the review that comes before it."
+msgstr "ST yang menunggu keputusan Anda, dan tinjauan sebelum memutuskan."
+
+msgid "You are not allowed to decide on duty orders."
+msgstr "Anda tidak berwenang memutuskan ST."
+
+msgid "The approvals could not be loaded right now. Please try again later."
+msgstr "Persetujuan tidak dapat dimuat saat ini. Silakan coba lagi nanti."
+
+msgid "The duty orders that wait for your decision, the longest waiting first."
+msgstr "ST yang menunggu keputusan Anda, yang paling lama menunggu di atas."
+
+msgid "No duty order is waiting for your decision."
+msgstr "Tidak ada ST yang menunggu keputusan Anda."
+
+msgid "Duty orders waiting for your decision"
+msgstr "ST yang menunggu keputusan Anda"
+
+msgid "Waiting since"
+msgstr "Menunggu sejak"
+
+msgid "Late"
+msgstr "Terlambat"
+
+msgid "Clashes with another duty order"
+msgstr "Bentrok dengan ST lain"
+
+msgid "Review"
+msgstr "Tinjau"
+
+msgid "Review before deciding"
+msgstr "Tinjauan sebelum memutuskan"
+
+msgid "Read the duty order as it was submitted, then approve, return or reject it."
+msgstr "Baca ST sebagaimana diajukan, lalu setujui, kembalikan, atau tolak."
+
+msgid "Back to the approvals"
+msgstr "Kembali ke persetujuan"
+
+msgid "This step no longer waits for you. It was decided, or the duty order was submitted again."
+msgstr "Langkah ini tidak lagi menunggu Anda. Sudah diputuskan, atau ST diajukan ulang."
+
+msgid "You decide step {n}: {role}."
+msgstr "Anda memutuskan langkah {n}: {role}."
+
+msgid "Changed since the previous round: {list}."
+msgstr "Berubah sejak putaran sebelumnya: {list}."
+
+msgid "Changed since the previous round"
+msgstr "Berubah sejak putaran sebelumnya"
+
+msgid "Your decision"
+msgstr "Keputusan Anda"
+
+msgid "Return to the creator"
+msgstr "Kembalikan ke pembuat"
+
+msgid "Required to return or reject. 10 to 1000 characters."
+msgstr "Wajib untuk mengembalikan atau menolak. 10 sampai 1000 karakter."
+
+msgid "Send the decision"
+msgstr "Kirim keputusan"
+
+msgid "Choose a decision."
+msgstr "Pilih keputusan."
+
+msgid "Enter a reason of 10 to 1000 characters to return or reject."
+msgstr "Isi alasan sepanjang 10 sampai 1000 karakter untuk mengembalikan atau menolak."
+
+msgid "Approved. Next: {role}."
+msgstr "Disetujui. Berikutnya: {role}."
+
+msgid "Approved. This was the final approval; the duty order is approved."
+msgstr "Disetujui. Ini persetujuan akhir; ST berstatus disetujui."
+
+msgid "Returned. The creator can read your reason and submit again."
+msgstr "Dikembalikan. Pembuat dapat membaca alasan Anda dan mengajukan ulang."
+
+msgid "Rejected. The duty order ends here and its creator can read your reason."
+msgstr "Ditolak. ST berakhir di sini dan pembuatnya dapat membaca alasan Anda."
+
+msgid "The duty order was submitted again since you opened it. The review was reloaded; read it again before deciding."
+msgstr "ST diajukan ulang sejak Anda membukanya. Tinjauan dimuat ulang; baca lagi sebelum memutuskan."
+
+msgid "This step was already decided, or you already decided another step of this round."
+msgstr "Langkah ini sudah diputuskan, atau Anda sudah memutuskan langkah lain pada putaran ini."
+
+msgid "You created or carry out this duty order, so you cannot decide it. Another official has to."
+msgstr "Anda pembuat atau pelaksana ST ini, jadi Anda tidak dapat memutuskannya. Pejabat lain yang harus memutuskan."
+
+msgid "You do not hold the office of this step now."
+msgstr "Anda tidak sedang memegang jabatan langkah ini."
+
+msgid "What waits for you today."
+msgstr "Apa yang menunggu Anda hari ini."
+
+msgid "You are not allowed to see this page."
+msgstr "Anda tidak berwenang melihat halaman ini."
+
+msgid "Your tasks could not be loaded right now. Please try again later."
+msgstr "Tugas Anda tidak dapat dimuat saat ini. Silakan coba lagi nanti."
+
+msgid "Waiting for you"
+msgstr "Menunggu Anda"
+
+msgid "{n} waiting"
+msgstr "{n} menunggu"
+
+msgid "Nothing waits for you."
+msgstr "Tidak ada yang menunggu Anda."
+
+msgid "Open the approvals"
+msgstr "Buka persetujuan"
+
+msgid "Submitted for review"
+msgstr "Diajukan"
+
+msgid "SSK home"
+msgstr "Beranda SSK"

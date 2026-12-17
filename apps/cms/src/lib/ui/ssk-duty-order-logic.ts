@@ -43,6 +43,8 @@ export type DutyOrderCapabilities = {
   costsRead: boolean;
   costsUpdate: boolean;
   submit: boolean;
+  /** Cancel an order that is not issued yet, with a reason (`ssk.duty_orders.cancel`). */
+  cancel: boolean;
 };
 
 /** Content changes only while the order is a draft or was returned (ALG-002). */

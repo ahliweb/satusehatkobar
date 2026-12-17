@@ -18528,3 +18528,210 @@ msgstr ""
 
 msgid "No official can decide one of the steps. Ask the administrator."
 msgstr ""
+
+msgid "Approval steps"
+msgstr ""
+
+msgid "The steps of this approval round"
+msgstr ""
+
+msgid "Office held"
+msgstr ""
+
+msgid "Official"
+msgstr ""
+
+msgid "Plt (acting, office vacant)"
+msgstr ""
+
+msgid "Plh (acting, holder absent)"
+msgstr ""
+
+msgid "Not assigned"
+msgstr ""
+
+msgid "Waiting its turn"
+msgstr ""
+
+msgid "Waiting for a decision"
+msgstr ""
+
+msgid "The duty order has no cost, so the finance step is skipped."
+msgstr ""
+
+msgid "The duty order is not from a subunit, so this step is skipped."
+msgstr ""
+
+msgid "The same official decides at a later step, once."
+msgstr ""
+
+msgid "Final approval"
+msgstr ""
+
+msgid "Everything that happened to this duty order, every round"
+msgstr ""
+
+msgid "Nothing has been recorded for this duty order yet."
+msgstr ""
+
+msgid "The timeline could not be loaded right now."
+msgstr ""
+
+msgid "You are not allowed to see the timeline."
+msgstr ""
+
+msgid "Round"
+msgstr ""
+
+msgid "Approval steps that will apply"
+msgstr ""
+
+msgid "These are the steps and the officials as they stand today. They are fixed when you submit."
+msgstr ""
+
+msgid "The approval steps could not be loaded right now."
+msgstr ""
+
+msgid "No official can decide step {n} ({role}). Ask the administrator to appoint a replacement."
+msgstr ""
+
+msgid "Loading the approval steps…"
+msgstr ""
+
+msgid "Cancel the duty order"
+msgstr ""
+
+msgid "Cancel this duty order"
+msgstr ""
+
+msgid "Say why this duty order is cancelled. The reason stays on the record and the duty order stays readable."
+msgstr ""
+
+msgid "10 to 1000 characters."
+msgstr ""
+
+msgid "The duty order was cancelled. It stays readable."
+msgstr ""
+
+msgid "An issued duty order cannot be cancelled. An official revokes it instead."
+msgstr ""
+
+msgid "The duty orders that wait for your decision, and the review that comes before it."
+msgstr ""
+
+msgid "You are not allowed to decide on duty orders."
+msgstr ""
+
+msgid "The approvals could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "The duty orders that wait for your decision, the longest waiting first."
+msgstr ""
+
+msgid "No duty order is waiting for your decision."
+msgstr ""
+
+msgid "Duty orders waiting for your decision"
+msgstr ""
+
+msgid "Waiting since"
+msgstr ""
+
+msgid "Late"
+msgstr ""
+
+msgid "Clashes with another duty order"
+msgstr ""
+
+msgid "Review"
+msgstr ""
+
+msgid "Review before deciding"
+msgstr ""
+
+msgid "Read the duty order as it was submitted, then approve, return or reject it."
+msgstr ""
+
+msgid "Back to the approvals"
+msgstr ""
+
+msgid "This step no longer waits for you. It was decided, or the duty order was submitted again."
+msgstr ""
+
+msgid "You decide step {n}: {role}."
+msgstr ""
+
+msgid "Changed since the previous round: {list}."
+msgstr ""
+
+msgid "Changed since the previous round"
+msgstr ""
+
+msgid "Your decision"
+msgstr ""
+
+msgid "Return to the creator"
+msgstr ""
+
+msgid "Required to return or reject. 10 to 1000 characters."
+msgstr ""
+
+msgid "Send the decision"
+msgstr ""
+
+msgid "Choose a decision."
+msgstr ""
+
+msgid "Enter a reason of 10 to 1000 characters to return or reject."
+msgstr ""
+
+msgid "Approved. Next: {role}."
+msgstr ""
+
+msgid "Approved. This was the final approval; the duty order is approved."
+msgstr ""
+
+msgid "Returned. The creator can read your reason and submit again."
+msgstr ""
+
+msgid "Rejected. The duty order ends here and its creator can read your reason."
+msgstr ""
+
+msgid "The duty order was submitted again since you opened it. The review was reloaded; read it again before deciding."
+msgstr ""
+
+msgid "This step was already decided, or you already decided another step of this round."
+msgstr ""
+
+msgid "You created or carry out this duty order, so you cannot decide it. Another official has to."
+msgstr ""
+
+msgid "You do not hold the office of this step now."
+msgstr ""
+
+msgid "What waits for you today."
+msgstr ""
+
+msgid "You are not allowed to see this page."
+msgstr ""
+
+msgid "Your tasks could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "Waiting for you"
+msgstr ""
+
+msgid "{n} waiting"
+msgstr ""
+
+msgid "Nothing waits for you."
+msgstr ""
+
+msgid "Open the approvals"
+msgstr ""
+
+msgid "Submitted for review"
+msgstr ""
+
+msgid "SSK home"
+msgstr ""

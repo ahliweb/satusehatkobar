@@ -317,6 +317,156 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "No official can decide one of the steps. Ask the administrator."
     ),
 
+    // ---- S1/14: approval steps, timeline, preview, cancel, queue, review, decision and home (UI-01, UI-05 to UI-07)
+    stepsTitle: t("Approval steps"),
+    stepsCaption: t("The steps of this approval round"),
+    colStep: t("Step"),
+    colStepRole: t("Office held"),
+    colStepHolder: t("Official"),
+    colCapacity: t("Capacity"),
+    colStepState: t("State"),
+    colNote: t("Note"),
+    capacityDefinitive: t("Definitive"),
+    capacityActingVacant: t("Plt (acting, office vacant)"),
+    capacityActingAbsent: t("Plh (acting, holder absent)"),
+    noStepHolder: t("Not assigned"),
+    stepWaiting: t("Waiting its turn"),
+    stepOpen: t("Waiting for a decision"),
+    stepApproved: t("Approved"),
+    stepReturned: t("Returned"),
+    stepRejected: t("Rejected"),
+    stepSkipped: t("Skipped"),
+    stepClosed: t("Closed"),
+    skipNoCost: t(
+      "The duty order has no cost, so the finance step is skipped."
+    ),
+    skipNotSubunit: t(
+      "The duty order is not from a subunit, so this step is skipped."
+    ),
+    skipSameOfficer: t("The same official decides at a later step, once."),
+    finalStep: t("Final approval"),
+    timelineTitle: t("Timeline"),
+    timelineEventsCaption: t(
+      "Everything that happened to this duty order, every round"
+    ),
+    timelineEmpty: t("Nothing has been recorded for this duty order yet."),
+    timelineFailed: t("The timeline could not be loaded right now."),
+    timelineDenied: t("You are not allowed to see the timeline."),
+    colWhen: t("When"),
+    colWho: t("By"),
+    colWhat: t("What"),
+    colReason: t("Reason"),
+    colRound: t("Round"),
+    eventCreated: t("Created"),
+    eventSubmitted: t("Submitted for review"),
+    eventDecision: t("Decision"),
+    eventIssued: t("Issued"),
+    eventSigned: t("Signed"),
+    eventRevoked: t("Revoked"),
+    eventCancelled: t("Cancelled"),
+    previewTitle: t("Approval steps that will apply"),
+    previewIntro: t(
+      "These are the steps and the officials as they stand today. They are fixed when you submit."
+    ),
+    previewFailed: t("The approval steps could not be loaded right now."),
+    previewNoApprover: t(
+      "No official can decide step {n} ({role}). Ask the administrator to appoint a replacement."
+    ),
+    previewLoading: t("Loading the approval steps…"),
+    cancelOrder: t("Cancel the duty order"),
+    cancelTitle: t("Cancel this duty order"),
+    cancelMessage: t(
+      "Say why this duty order is cancelled. The reason stays on the record and the duty order stays readable."
+    ),
+    cancelConfirm: t("Cancel the duty order"),
+    closeDialog: t("Close"),
+    fieldReason: t("Reason"),
+    hintReason: t("10 to 1000 characters."),
+    errReason: t("Enter a reason of 10 to 1000 characters."),
+    cancelDone: t("The duty order was cancelled. It stays readable."),
+    cancelIssued: t(
+      "An issued duty order cannot be cancelled. An official revokes it instead."
+    ),
+    queueTitle: t("Approvals"),
+    queueDescription: t(
+      "The duty orders that wait for your decision, and the review that comes before it."
+    ),
+    queueDenied: t("You are not allowed to decide on duty orders."),
+    queueLoadFailed: t(
+      "The approvals could not be loaded right now. Please try again later."
+    ),
+    queueIntro: t(
+      "The duty orders that wait for your decision, the longest waiting first."
+    ),
+    queueEmpty: t("No duty order is waiting for your decision."),
+    queueCaption: t("Duty orders waiting for your decision"),
+    colOrder: t("Duty order"),
+    colWaitingSince: t("Waiting since"),
+    lateBadge: t("Late"),
+    overlapBadge: t("Clashes with another duty order"),
+    openReview: t("Review"),
+    fieldQueueSearch: t("Search"),
+    reviewTitle: t("Review before deciding"),
+    reviewDescription: t(
+      "Read the duty order as it was submitted, then approve, return or reject it."
+    ),
+    backToQueue: t("Back to the approvals"),
+    reviewTaskGone: t(
+      "This step no longer waits for you. It was decided, or the duty order was submitted again."
+    ),
+    reviewRound: t("Round {n}"),
+    reviewWaitingFor: t("You decide step {n}: {role}."),
+    reviewChanged: t("Changed since the previous round: {list}."),
+    changedBadge: t("Changed since the previous round"),
+    sectionBasics: t("Basis and period"),
+    sectionMembers: t("Members"),
+    sectionDestinations: t("Destinations"),
+    sectionCosts: t("Costs"),
+    decideLegend: t("Your decision"),
+    decisionApprove: t("Approve"),
+    decisionReturn: t("Return to the creator"),
+    decisionReject: t("Reject"),
+    fieldDecisionReason: t("Reason"),
+    hintDecisionReason: t(
+      "Required to return or reject. 10 to 1000 characters."
+    ),
+    sendDecision: t("Send the decision"),
+    errDecisionChoose: t("Choose a decision."),
+    errDecisionReason: t(
+      "Enter a reason of 10 to 1000 characters to return or reject."
+    ),
+    decidedApproved: t("Approved. Next: {role}."),
+    decidedFinal: t(
+      "Approved. This was the final approval; the duty order is approved."
+    ),
+    decidedReturned: t(
+      "Returned. The creator can read your reason and submit again."
+    ),
+    decidedRejected: t(
+      "Rejected. The duty order ends here and its creator can read your reason."
+    ),
+    errStaleRound: t(
+      "The duty order was submitted again since you opened it. The review was reloaded; read it again before deciding."
+    ),
+    errAlreadyDecided: t(
+      "This step was already decided, or you already decided another step of this round."
+    ),
+    errSelfDecision: t(
+      "You created or carry out this duty order, so you cannot decide it. Another official has to."
+    ),
+    errNotOfficeHolder: t("You do not hold the office of this step now."),
+    homeTitle: t("Satu Sehat Kobar"),
+    homeDescription: t("What waits for you today."),
+    homeDenied: t("You are not allowed to see this page."),
+    homeLoadFailed: t(
+      "Your tasks could not be loaded right now. Please try again later."
+    ),
+    homeTasksTitle: t("Waiting for you"),
+    homeTasksCount: t("{n} waiting"),
+    homeTasksNone: t("Nothing waits for you."),
+    homeOpenQueue: t("Open the approvals"),
+    homeTaskLink: t("Open {code}"),
+
     // read-only costs
     costsReadOnlyTitle: t("Costs")
   };

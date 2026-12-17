@@ -2319,8 +2319,22 @@ export const READER_BUDGET_BYTES = 39_000;
  * summary link. No screen carries a hand-copied form lifecycle (they bind through
  * `admin-form-client.ts`); the dictionary is rendered into the page, not into a
  * script. Same rounding rule as the raises above.
+ *
+ * **Satu Sehat Kobar S1/14 (derived product) then raises it to 708,100 B**,
+ * MEASURED 707,990 B on a local build of the S1/14 head (+16,304 B over the
+ * 691,686 B of S1/11; S1/12 and S1/13 added no client script of their own). The
+ * delta is the approval screens: `/admin/ssk-approvals` (the queue, the review and
+ * the decision, 7,300 B), `/admin/ssk-home` (1,445 B), the chunk the duty order
+ * screen loads for the timeline, the cancel dialog and the preview of the steps
+ * (2,587 B), the drawing code the queue and that chunk share (the steps table, the
+ * events table and the reason dialog, 3,126 B), and the five new methods and the
+ * types of the shared API client; the controller chunk of the duty order screen
+ * stays under the per-file budget because none of this code is in it. No screen
+ * carries a hand-copied form lifecycle (they bind through `admin-form-client.ts`);
+ * the dictionary is rendered into the page, not into a script. Same rounding rule
+ * as the raises above.
  */
-export const APP_BUDGET_BYTES = 691_800;
+export const APP_BUDGET_BYTES = 708_100;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
