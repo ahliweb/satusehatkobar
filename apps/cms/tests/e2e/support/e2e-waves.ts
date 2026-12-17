@@ -141,6 +141,7 @@ export const WRITE_WAVE: readonly string[] = [
   // agendas (titles carry the run id), which no other spec's screen counts, but it
   // mutates through the app.
   "admin-ssk-agendas.e2e.ts",
+  "admin-ssk-duty-orders.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with

@@ -202,6 +202,8 @@ export type SskAgendaCapabilities = {
   approve: boolean;
   /** `ssk.agendas.cancel`: cancelling. */
   cancel: boolean;
+  /** `ssk.duty_orders.create`: opening a duty order from a confirmed agenda. */
+  createDutyOrder: boolean;
 };
 
 export type AgendaAction =
@@ -222,7 +224,7 @@ export type AgendaActionPlan = {
  * creator; a proposal is confirmed or returned by an officer of the unit, never
  * confirmed by its creator (SOD-07); a draft, a proposal or a confirmed agenda is
  * cancelled by its creator or an officer; only a confirmed agenda opens a duty
- * order. A cancelled or completed agenda no longer changes.
+ * order, and only for a reader who may create one. A cancelled or completed agenda no longer changes.
  */
 export function planAgendaActions(
   agenda: Pick<SskAgenda, "status" | "createdByMe">,
@@ -241,7 +243,7 @@ export function planAgendaActions(
     else offered.push("confirm");
     offered.push("return");
   }
-  if (status === "confirmed") {
+  if (status === "confirmed" && caps.createDutyOrder) {
     offered.push("createDutyOrder");
   }
   if (

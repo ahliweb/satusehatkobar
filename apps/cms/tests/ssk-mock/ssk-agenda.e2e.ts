@@ -262,6 +262,18 @@ test.describe("REQ-002 Konfirmasi agenda", () => {
     expect(post?.body).toEqual({ rowVersion: 3 });
   });
 
+  test("a confirmed agenda offers no duty order button to a reader without ssk.duty_orders.create", async ({
+    page
+  }) => {
+    await forceOne(page, agenda({ status: "confirmed", createdByMe: false }));
+    await openDetail(page, "&without=createDutyOrder");
+
+    await expect(page.locator("#ssk-agenda-summary")).toContainText(
+      "Dikonfirmasi"
+    );
+    await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(0);
+  });
+
   test("TST-002-2 the creator who is also an officer cannot confirm and is told to ask another officer", async ({
     page
   }) => {

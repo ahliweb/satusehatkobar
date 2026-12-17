@@ -27,8 +27,12 @@
  * one append-only history row written by the database for every change of status.
  * The duty order draft screens (the list `/admin/ssk-duty-orders`, UI-04, and the wizard
  * and detail `/admin/ssk-duty-orders/[id]`, UI-05 and UI-06, whose segment `new`
- * starts a draft) were built in S1/11 against the contract mock; the server of S1/12
- * and the joining of S1/13 follow. The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
+ * starts a draft) were built in S1/11 against the contract mock. The duty order draft
+ * server (S1/12, `sql/9011` to `sql/9013`) holds eight operations (create and change a
+ * draft with its executors, destinations and cost plan, read and replace the costs,
+ * submit, the executor conflict check, the staff search and the print form), and
+ * S1/13 joined the screens to it. The module stays `experimental` (the feature flag is
+ * off, ADR-0021 criterion 1). Approval of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -111,11 +115,10 @@ export const sskModule = defineModule({
       order: 10,
       requiredPermission: "ssk.agendas.read"
     },
-    // The duty order screens (S1/11, built against the contract mock; S1/13 joins
-    // them to the server of S1/12) open from the list, `ssk.duty_orders.read` is
-    // enforced by the read routes already. The write controls stand in with the
-    // same key until S1/12 seeds `create`, `update`, the cost keys and
-    // `ssk.duty_submissions.create`.
+    // The duty order screens (S1/11, joined to the server of S1/12 in S1/13) are
+    // visible to whoever holds `ssk.duty_orders.read`; which controls they show
+    // follows `ssk.duty_orders.create` and `update`, the two cost keys and
+    // `ssk.duty_submissions.create`, and the API enforces every key again.
     {
       labelKey: "admin.layout.nav_ssk_duty_orders",
       path: "/admin/ssk-duty-orders",

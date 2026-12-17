@@ -402,15 +402,15 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and removes it from this ledger in that change.
   "omnichannel_inbox.status.read",
 
-  // ssk (6) - Satu Sehat Kobar, issue S1/12. The duty order draft screens of S1/11
-  // still gate on `ssk.duty_orders.read` (the server did not exist yet); S1/13
-  // joins them to the server, claims these six keys through their own permission
-  // reads, and removes them from this ledger in that change.
-  "ssk.duty_costs.read",
-  "ssk.duty_costs.update",
-  "ssk.duty_orders.create",
-  "ssk.duty_orders.update",
-  "ssk.duty_submissions.create",
+  // ssk (1) - Satu Sehat Kobar, issue S1/13. The duty order screens claim
+  // `ssk.duty_orders.create` and `.update`, `ssk.duty_costs.read` and `.update` and
+  // `ssk.duty_submissions.create` through their own permission reads (and the
+  // agenda detail claims `.create` for its "Create duty order" link). The print
+  // form (UI-09, `ssk.documents.read`) is served by the API since S1/12, but no
+  // screen opens it yet: a document exists only once the duty order is approved
+  // and numbered, and no duty order field carries a document id. S1/18 builds the
+  // document screens (UI-09 among them) against the mock and S1/22 joins them,
+  // and removes this entry in that change.
   "ssk.documents.read"
 
   // ssk - Satu Sehat Kobar, issue S1/11. `ssk.duty_orders.read` left this list:

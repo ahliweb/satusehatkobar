@@ -59,7 +59,9 @@ const EMPLOYEE_KEYS = [
   "ssk.agendas.read",
   "ssk.agendas.create",
   "ssk.agendas.update",
-  "ssk.agendas.cancel"
+  "ssk.agendas.cancel",
+  // The button that opens a duty order from a confirmed agenda follows this key (S1/13).
+  "ssk.duty_orders.create"
 ] as const;
 /** What a pejabat holds. */
 const OFFICER_KEYS = [
@@ -444,7 +446,7 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     expect(await agendaIdByTitle(title)).toBeUndefined();
   });
 
-  test("REQ-002 TST-002-1: an office holder of the unit confirms a proposal, and the duty order button appears", async ({
+  test("REQ-002 TST-002-1: an office holder of the unit confirms a proposal, and the employee, not the officer, is offered the duty order button", async ({
     page
   }) => {
     const title = `Rapat Konfirmasi Contoh ${world.run} 3`;
@@ -471,7 +473,12 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     await page.locator("#ssk-agenda-confirm").click();
     await expect(page.locator("#ssk-flash")).toHaveText("Agenda dikonfirmasi.");
 
-    // The button that opens a duty order is there, and points at this agenda.
+    // An officer does not hold `ssk.duty_orders.create` (docs/ssk/spec/access.yaml),
+    // so the button is not offered to the one who just confirmed the agenda.
+    await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(0);
+
+    // The employee who holds the key sees the button, and it points at this agenda.
+    await openDetail(page, employeeA, id);
     const create = page.locator("#ssk-agenda-create-duty-order");
 
     await expect(create).toBeVisible();

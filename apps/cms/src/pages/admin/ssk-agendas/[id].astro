@@ -20,8 +20,9 @@
  *
  * As the list: the entry asks for `ssk.agendas.read`. The controls the screen
  * offers follow `ssk.agendas.update` (change a draft, propose it),
- * `ssk.agendas.approve` (confirm, return) and `ssk.agendas.cancel`; the API and the
- * database enforce every key and rule again, and a creator who holds `approve`
+ * `ssk.agendas.approve` (confirm, return) and `ssk.agendas.cancel`, and the link
+ * that opens a duty order from a confirmed agenda follows `ssk.duty_orders.create`;
+ * the API and the database enforce every key and rule again, and a creator who holds `approve`
  * still cannot confirm their own agenda (SOD-07).
  */
 import AdminLayout from "../../../layouts/AdminLayout.astro";
@@ -63,6 +64,13 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "agendas",
       action: "cancel"
+    }),
+    // Opening a duty order from a confirmed agenda is a duty order permission,
+    // not an agenda one (S1/13).
+    createDutyOrder: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "create"
     })
   }),
   onError: (error) => {

@@ -21,13 +21,12 @@
  *
  * ## Access
  *
- * The entry asks for `ssk.duty_orders.read`, the one key seeded for duty orders so
- * far, and the controls (change, costs, submit) follow it too until S1/12 seeds
- * `ssk.duty_orders.create` and `.update`, `ssk.duty_costs.read` and `.update`,
- * `ssk.duty_submissions.create` and S1/13 switches this page to them. A control
- * that is shown is not an authorization: the API and the database enforce every
- * key again, and a refusal is worded on the screen.
- * TODO(S1/13, issue 190): ask for the keys above instead of the stand-in.
+ * The entry asks for `ssk.duty_orders.read`. The controls follow their own keys:
+ * starting a draft `ssk.duty_orders.create`, changing it `ssk.duty_orders.update`,
+ * the cost step and its figures `ssk.duty_costs.read` and `ssk.duty_costs.update`,
+ * submitting `ssk.duty_submissions.create`. A control that is shown is not an
+ * authorization: the API and the database enforce every key again, and a refusal
+ * is worded on the screen.
  */
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import "../../../styles/admin-screens.css";
@@ -52,21 +51,33 @@ const screen = await loadAdminScreen({
     activityCode: "duty_orders",
     action: "read"
   },
-  load: async ({ can }) => {
-    const standIn = await can({
+  load: async ({ can }) => ({
+    create: await can({
       moduleKey: "ssk",
       activityCode: "duty_orders",
+      action: "create"
+    }),
+    update: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "update"
+    }),
+    costsRead: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
       action: "read"
-    });
-
-    return {
-      create: standIn,
-      update: standIn,
-      costsRead: standIn,
-      costsUpdate: standIn,
-      submit: standIn
-    };
-  },
+    }),
+    costsUpdate: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
+      action: "update"
+    }),
+    submit: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_submissions",
+      action: "create"
+    })
+  }),
   onError: (error) => {
     logAdminPageError(
       "admin/ssk-duty-orders/[id].astro: the entry decision could not be made",

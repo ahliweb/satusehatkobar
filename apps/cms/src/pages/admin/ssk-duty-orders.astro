@@ -14,11 +14,9 @@
  *
  * ## Access
  *
- * The entry asks for `ssk.duty_orders.read`, the one key seeded for duty orders so
- * far (S1/12 seeds `ssk.duty_orders.create`, `.update` and the other keys the
- * write operations enforce, S1/13 switches this page to them). Until then the
- * "Create duty order" link follows that same key.
- * TODO(S1/13, issue 190): ask for `ssk.duty_orders.create`.
+ * The entry asks for `ssk.duty_orders.read`; the "Create duty order" link follows
+ * `ssk.duty_orders.create`. The API and the database enforce every key and the
+ * scope of rows again, so a hidden link protects nothing.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
@@ -40,13 +38,12 @@ const screen = await loadAdminScreen({
     action: "read"
   },
   // No rows are read here: the screen reads through the API. Only the question
-  // that decides which controls exist is asked, and until the create key is
-  // seeded the read key answers it.
+  // that decides which controls exist is asked.
   load: async ({ can }) => ({
     create: await can({
       moduleKey: "ssk",
       activityCode: "duty_orders",
-      action: "read"
+      action: "create"
     })
   }),
   onError: (error) => {
