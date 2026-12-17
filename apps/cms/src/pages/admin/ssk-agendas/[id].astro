@@ -18,10 +18,11 @@
  *
  * ## Access
  *
- * As the list: the entry asks for `ssk.duty_orders.read`, a stand-in until slice
- * S1/09 seeds `ssk.agendas.*` and S1/10 switches to them. Which controls the screen
- * offers will follow `update`, `approve` and `cancel` then; the API and the
- * database enforce every rule again.
+ * As the list: the entry asks for `ssk.agendas.read`. The controls the screen
+ * offers follow `ssk.agendas.update` (change a draft, propose it),
+ * `ssk.agendas.approve` (confirm, return) and `ssk.agendas.cancel`; the API and the
+ * database enforce every key and rule again, and a creator who holds `approve`
+ * still cannot confirm their own agenda (SOD-07).
  */
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import "../../../styles/admin-screens.css";
@@ -44,18 +45,26 @@ const screen = await loadAdminScreen({
   workClass: "interactive",
   authorize: {
     moduleKey: "ssk",
-    activityCode: "duty_orders",
+    activityCode: "agendas",
     action: "read"
   },
-  load: async ({ can }) => {
-    const standIn = await can({
+  load: async ({ can }) => ({
+    update: await can({
       moduleKey: "ssk",
-      activityCode: "duty_orders",
-      action: "read"
-    });
-
-    return { update: standIn, approve: standIn, cancel: standIn };
-  },
+      activityCode: "agendas",
+      action: "update"
+    }),
+    approve: await can({
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "approve"
+    }),
+    cancel: await can({
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "cancel"
+    })
+  }),
   onError: (error) => {
     logAdminPageError(
       "admin/ssk-agendas/[id].astro: the entry decision could not be made",

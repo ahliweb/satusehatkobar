@@ -402,15 +402,10 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and removes it from this ledger in that change.
   "omnichannel_inbox.status.read",
 
-  // ssk (5) - Satu Sehat Kobar, issue S1/09. The agenda server exists
-  // (`/api/v1/ssk/agendas*`). The two agenda screens (`/admin/ssk-agendas` and
-  // `/admin/ssk-agendas/[id]`, issue S1/08) still stand in with
-  // `ssk.duty_orders.read`, so they claim that key and not these five. Slice S1/10
-  // (issue 187) switches them to these keys, removes these lines, and puts
-  // `ssk.duty_orders.read` back here because no screen claims it then.
-  "ssk.agendas.approve",
-  "ssk.agendas.cancel",
-  "ssk.agendas.create",
-  "ssk.agendas.read",
-  "ssk.agendas.update"
+  // ssk (1) - Satu Sehat Kobar, issue S1/10. The five agenda keys left this list in
+  // that change: `/admin/ssk-agendas` and `/admin/ssk-agendas/[id]` claim them
+  // through their own permission reads. `ssk.duty_orders.read` is back because no
+  // screen claims it: the two agenda screens had stood in with it until now. The
+  // duty order screens (a later slice) claim it and remove the line then.
+  "ssk.duty_orders.read"
 ];

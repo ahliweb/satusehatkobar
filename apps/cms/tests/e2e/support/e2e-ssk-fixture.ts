@@ -49,6 +49,9 @@ export const ADMIN_PERMISSIONS = [
   "ssk.document_templates.publish"
 ] as const;
 
+/** A role code (`ssk_pegawai`) with the permission keys the role holds in the e2e tenant. */
+export type SskRoleGrant = { roleCode: string; keys: readonly string[] };
+
 export type SskActor = {
   token: string;
   tenantUserId: string;
@@ -115,6 +118,17 @@ export type SskWorld = {
   };
   villages: [string, string, string, string];
   sql: Bun.SQL;
+  /**
+   * Seeds one more person with the roles given (S1/10: the agenda scenarios need an
+   * employee, an officer, and an officer who is also an employee). The session is
+   * written the same way as the others'.
+   */
+  addActor(input: {
+    label: string;
+    displayName: string;
+    roles: readonly SskRoleGrant[];
+    officeId: string | null;
+  }): Promise<SskActor>;
 };
 
 function runId(): string {
@@ -161,7 +175,8 @@ export async function seedSskWorld(
     displayName: string,
     roleCode: string | null,
     permissionKeys: readonly string[],
-    employmentOffice: string | null
+    employmentOffice: string | null,
+    moreRoles: readonly SskRoleGrant[] = []
   ): Promise<SskActor> {
     counter += 1;
     const tag = `${label}-${run}-${counter}`.toLowerCase();
@@ -187,19 +202,24 @@ export async function seedSskWorld(
       VALUES (${tenantId}, ${identity}, ${hashSessionToken(token)}, now() + interval '8 hours')
     `;
 
-    if (roleCode) {
+    const grants: SskRoleGrant[] = [
+      ...(roleCode ? [{ roleCode, keys: permissionKeys }] : []),
+      ...moreRoles
+    ];
+
+    for (const grant of grants) {
       const existing = (await sql`
-        SELECT id FROM awcms_roles WHERE tenant_id = ${tenantId} AND role_code = ${roleCode}
+        SELECT id FROM awcms_roles WHERE tenant_id = ${tenantId} AND role_code = ${grant.roleCode}
       `) as { id: string }[];
       const roleId =
         existing[0]?.id ??
         (await id(sql`
           INSERT INTO awcms_roles (tenant_id, role_code, role_name)
-          VALUES (${tenantId}, ${roleCode}, ${roleCode})
+          VALUES (${tenantId}, ${grant.roleCode}, ${grant.roleCode})
           RETURNING id
         `));
 
-      for (const key of permissionKeys) {
+      for (const key of grant.keys) {
         const [moduleKey, activityCode, action] = key.split(".");
 
         await sql`
@@ -402,7 +422,16 @@ export async function seedSskWorld(
     codes: { prefix: run },
     units,
     villages,
-    sql
+    sql,
+    addActor: (input) =>
+      actor(
+        input.label,
+        input.displayName,
+        null,
+        [],
+        input.officeId,
+        input.roles
+      )
   };
 }
 

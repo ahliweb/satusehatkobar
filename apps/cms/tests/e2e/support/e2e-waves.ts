@@ -135,6 +135,12 @@ export const WRITE_WAVE: readonly string[] = [
   // publishes flow and letter template versions. It writes versions of the dinas
   // flow and of the duty letter template, which no other spec reads.
   "admin-ssk-approval-templates.e2e.ts",
+  // Issue S1/10 (Satu Sehat Kobar) - drives `/admin/ssk-agendas` and
+  // `/admin/ssk-agendas/[id]` as seeded employees and officers: plans, proposes,
+  // confirms, returns and cancels agendas. It seeds its own offices, people and
+  // agendas (titles carry the run id), which no other spec's screen counts, but it
+  // mutates through the app.
+  "admin-ssk-agendas.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with
