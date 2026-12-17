@@ -7,7 +7,7 @@
  *
  * Every call goes to `${baseUrl}/api/v1/ssk/...`. The base URL is empty by
  * default (same origin, cookie session), and a development run or a test points
- * it at the contract mock (`bun run ssk:mock`) instead. Nothing here knows about
+ * it at the contract mock (the repository-root mock `tools/ssk/mock.ts`) instead. Nothing here knows about
  * the server implementation: it speaks only the shapes the contract declares, so
  * the same client works against the mock now and the real routes later
  * (slice S1/04).

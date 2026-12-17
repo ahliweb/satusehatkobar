@@ -7,7 +7,7 @@
  *
  * The screen reads and writes only through `ssk-api-client.ts`, which speaks the
  * contract. It never learns who answers: the real routes (slice S1/04) or
- * `bun run ssk:mock`. The controller renders everything into one root element so
+ * the repository-root mock `tools/ssk/mock.ts`. The controller renders everything into one root element so
  * a test can mount it on a bare page and drive it in a real browser.
  *
  * ## What the screen does not decide
