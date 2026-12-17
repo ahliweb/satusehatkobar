@@ -321,6 +321,30 @@ describe("regional access in the prototype (ALG-008)", () => {
   });
 });
 
+describe("OD-07 wait limit (TST-021-3, TST-021-4)", () => {
+  const at = (date, time) => Date.parse(`${date}T${time}:00Z`);
+  test("opened Thursday 09:00 with the default limit: not late Monday 08:59, late Monday 09:01", () => {
+    expect(R.isLate(at("2027-01-28", "09:00"), at("2027-02-01", "08:59"))).toBe(false);
+    expect(R.isLate(at("2027-01-28", "09:00"), at("2027-02-01", "09:00"))).toBe(false);
+    expect(R.isLate(at("2027-01-28", "09:00"), at("2027-02-01", "09:01"))).toBe(true);
+  });
+  test("the weekend does not count: Friday 17:00 with a limit of 1 day", () => {
+    expect(R.isLate(at("2027-01-29", "17:00"), at("2027-02-01", "16:59"), 1)).toBe(false);
+    expect(R.isLate(at("2027-01-29", "17:00"), at("2027-02-01", "17:01"), 1)).toBe(true);
+  });
+  test("a custom limit of 3 days, and an empty limit means 2", () => {
+    expect(R.isLate(at("2027-01-28", "09:00"), at("2027-02-01", "09:01"), 3)).toBe(false);
+    expect(R.isLate(at("2027-01-28", "09:00"), at("2027-02-02", "09:01"), 3)).toBe(true);
+    expect(R.isLate(at("2027-01-28", "09:00"), at("2027-02-01", "09:01"), null)).toBe(true);
+  });
+  test("the seeded data has one late and some fresh open steps, and no step is urgent", () => {
+    const state = createState(), late = (code) => R.stepIsLate(state, R.openStep(order(state, code)));
+    expect(late("ST-8HDPL")).toBe(true);
+    expect(["ST-7K3QF", "ST-2M9XA", "ST-5MWQD", "ST-5XPRA"].map(late)).toEqual([false, false, false, false]);
+    expect(JSON.stringify(state.policies)).not.toMatch(/urgent|mendesak/i);
+  });
+});
+
 test("the committed prototype page is built from its source", async () => {
   expect(readFileSync(`${root}design/prototype/index.html`, "utf8") === (await buildPrototype())).toBe(true);
 });

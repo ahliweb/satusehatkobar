@@ -98,6 +98,14 @@ await step("UXT-013 the finance verifier returns a cost that does not fit", asyn
   await as(p, "P1"); await nav(p, "/st/ST-5MWQD/ubah"); await has(p, "Uang harian enam hari untuk tugas satu hari");
 });
 await step("the reviewer sees that the order outlasts its agenda", async () => { await as(p, "J1"); await nav(p, "/persetujuan/ST-2M9XA"); await has(p, "Lebih lama dari agendanya"); });
+await step("OD-07 a late approval is marked in the queue and on Beranda, and nothing offers an urgent path", async () => {
+  await as(p, "J4"); await nav(p, "/persetujuan"); await has(p, "Rapat koordinasi lintas sektor"); await has(p, "Terlambat"); await shoot(p, "queue-late");
+  await nav(p, "/beranda"); await has(p, "Terlambat");
+  await as(p, "J1"); await nav(p, "/persetujuan"); await has(p, "Menunggu sejak");
+  if ((await p.locator("#app").innerText()).includes("Terlambat")) throw new Error("a fresh step is marked late");
+  for (const who of ["J1", "J4", "P7"]) for (const hash of ["/beranda", "/persetujuan", "/alur"]) { await as(p, who); await nav(p, hash); if (/mendesak/i.test(await p.locator("#app").innerText())) throw new Error(`urgent wording on ${hash} for ${who}`); }
+  await as(p, "P7"); await nav(p, "/alur"); await has(p, "Batas tunggu: 2 hari kerja");
+});
 await step("revoke by final approver voids numbers", async () => { await as(p, "J4"); await nav(p, "/dokumen/ST-6VJKM"); await p.getByRole("button", { name: "Cabut dokumen" }).click(); await p.locator("dialog").getByRole("button", { name: "Cabut dokumen" }).click(); await p.locator("dialog #reason").fill("Tanggal pelaksanaan salah cetak"); await p.locator("dialog").getByRole("button", { name: "Cabut dokumen" }).click(); await nav(p, "/buku-nomor"); await has(p, "Batal"); });
 await step("policy draft without a secretary still needs the final step", async () => { await as(p, "P7"); await nav(p, "/alur"); await p.getByRole("button", { name: "Terbitkan versi ini" }).click(); await p.locator("dialog").getByRole("button", { name: "Terbitkan" }).click(); await has(p, "diterbitkan"); });
 
@@ -180,7 +188,7 @@ await step("UXT-009 the head signs from a phone, and the code proves it without 
   await nav(m, "/dokumen/ST-8CWMU"); await m.getByRole("link", { name: "Cek keaslian" }).click(); await has(m, "Sah"); const t = await m.locator("main").innerText(); if (/Pegawai Contoh|Balai Desa|posyandu/.test(t)) throw new Error("the public page names a person, a place or a task"); await shoot(m, "m-verify");
 });
 await step("UXT-003 return from a phone", async () => {
-  await as(m, "J1"); await nav(m, "/persetujuan"); await shoot(m, "m-queue", false); await m.getByRole("link", { name: /surveilans/ }).click(); await shoot(m, "m-review", false);
+  await as(m, "J1"); await nav(m, "/persetujuan"); await shoot(m, "m-queue", false); await m.getByRole("link", { name: /surveilans/ }).click(); await m.getByRole("button", { name: "Setujui" }).waitFor(); await shoot(m, "m-review", false);
   await m.getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await m.locator("dialog #reason").fill("Agenda hanya satu hari, perbaiki tanggal selesai."); await shoot(m, "m-dialog", false); await m.locator("dialog").getByRole("button", { name: "Kembalikan" }).click(); await has(m, "ST-2M9XA: Dikembalikan");
 });
 

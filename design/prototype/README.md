@@ -33,6 +33,10 @@ Token contoh: Lobi `k7m3q9` (kata sandi uji `contoh123`), Ruang Bidang `b4x8t2`,
 
 Foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026). Prototipe tidak membuka kamera: di formulir petugas dan formulir QR, tombol Ambil foto memasang gambar contoh bertanda FOTO CONTOH, dan tombol Kamera tidak dapat dipakai (simulasi) menunjukkan jalur galat: tanpa foto, catatan tidak tersimpan dan nomor urut tidak terpakai. Foto dibuka dengan tombol Lihat foto oleh petugas tamu, auditor, dan pegawai yang dituju (Beranda pegawai atau rincian kunjungan); pejabat unit dan admin hanya melihat bahwa foto ada. Setiap pembukaan tercatat di daftar Pembukaan foto pada rincian, yang hanya terlihat oleh petugas dan auditor. Foto tidak muncul di daftar, rekap, dan cetakan. Kunjungan V6 menunjukkan keadaan foto yang sudah dihapus; jumlah hari masa simpan belum ditetapkan pemilik, jadi itu contoh tampilan saja.
 
+## Persetujuan terlambat
+
+Tidak ada jalur mendesak untuk Surat Tugas (keputusan pemilik OD-07, 17 Desember 2026). Langkah persetujuan yang terbuka lebih lama dari batas tunggunya ditandai **Terlambat** di antrean Persetujuan dan di Beranda; urutan tetap yang paling lama di atas. Batasnya `maxWaitWorkDays` langkah, atau 2 hari kerja bila kosong; layar Alur persetujuan menampilkannya per langkah, hanya baca. Waktu yang dihitung hanyalah waktu pada Senin sampai Jumat: terlambat bila waktu kerja yang lewat lebih dari batas x 24 jam, jadi langkah yang dibuka Kamis 09.00 terlambat mulai Senin 09.01. Hari libur nasional tidak dihitung karena kalendernya belum ada. Data contoh: ST-8HDPL (Pejabat Contoh 04, penyetuju akhir) menunggu sejak Rabu 27 Januari 2027 dan terlambat; Surat Tugas contoh lain belum terlambat.
+
 Tugas untuk peserta ada di [rencana uji usabilitas](../../docs/ssk/ux.md).
 
 ## Bahan yang siap dibagikan
