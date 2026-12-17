@@ -31,6 +31,8 @@ Kode QR di detail titik dan di poster adalah kode asli yang dapat dipindai. Isin
 
 Token contoh: Lobi `k7m3q9` (kata sandi uji `contoh123`), Ruang Bidang `b4x8t2`, Puskesmas `p6z1w5`. Pilih "Petugas tamu dinas" atau "Petugas tamu puskesmas" di Lihat sebagai. Nomor HP disamarkan di daftar; lengkap hanya di rincian untuk petugas tamu dan auditor. Tanda tangan digambar di kanvas dan disimpan sebagai data URL, tetapi karena kebijakan keamanan halaman tidak mengizinkan gambar, tampilannya digambar ulang dari goresan. Batas 5 percobaan kata sandi adalah nilai simulasi.
 
+Foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026). Prototipe tidak membuka kamera: di formulir petugas dan formulir QR, tombol Ambil foto memasang gambar contoh bertanda FOTO CONTOH, dan tombol Kamera tidak dapat dipakai (simulasi) menunjukkan jalur galat: tanpa foto, catatan tidak tersimpan dan nomor urut tidak terpakai. Foto dibuka dengan tombol Lihat foto oleh petugas tamu, auditor, dan pegawai yang dituju (Beranda pegawai atau rincian kunjungan); pejabat unit dan admin hanya melihat bahwa foto ada. Setiap pembukaan tercatat di daftar Pembukaan foto pada rincian, yang hanya terlihat oleh petugas dan auditor. Foto tidak muncul di daftar, rekap, dan cetakan. Kunjungan V6 menunjukkan keadaan foto yang sudah dihapus; jumlah hari masa simpan belum ditetapkan pemilik, jadi itu contoh tampilan saja.
+
 Tugas untuk peserta ada di [rencana uji usabilitas](../../docs/ssk/ux.md).
 
 ## Bahan yang siap dibagikan

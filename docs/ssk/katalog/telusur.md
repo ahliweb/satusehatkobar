@@ -79,12 +79,15 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-071 | UI-24 | THR-026 | ALG-012 | TST-071-1, TST-071-2 | `sskGuestReportGet`, `sskGuestExportCreate` |
 | REQ-072 | UI-20, UI-21, UI-23 | THR-026 | ALG-012 | TST-072-1, TST-072-2 | `sskGuestVisitList`, `sskGuestVisitGet`, `sskGuestVisitCreate`, `sskGuestSelfVisitCreate`, `sskGuestVisitContactGet`, `sskGuestExportCreate` |
 | REQ-073 | UI-21 | THR-024 | ALG-012 | TST-073-1, TST-073-2 | `sskGuestVisitCorrect`, `sskGuestVisitCancel`, `sskGuestVisitGet` |
+| REQ-074 | UI-21, UI-23 | THR-028 | ALG-012 | TST-074-1, TST-074-2, TST-074-3, TST-074-4 | `sskGuestVisitCreate`, `sskGuestSelfVisitCreate` |
+| REQ-075 | UI-01, UI-21 | THR-028 | ALG-012 | TST-075-1, TST-075-2, TST-075-3, TST-075-4 | `sskGuestVisitPhotoGet`, `sskGuestVisitList`, `sskGuestExportCreate` |
+| REQ-076 | UI-21 | THR-028 | ALG-012 | TST-076-1, TST-076-2 | `sskGuestVisitPhotoGet` |
 
 ## Layar ke kebutuhan
 
 | Layar | Nama | Templat | Menu | Kebutuhan |
 | --- | --- | --- | --- | --- |
-| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062 |
+| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062, REQ-075 |
 | UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-003 |
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
@@ -104,7 +107,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-18 | Jalur naskah dan sambungan | T5 | Data induk | REQ-052, REQ-063 |
 | UI-19 | Keaslian dokumen | publik | Publik | REQ-058 |
 | UI-20 | Buku tamu harian | T1 | Buku tamu | REQ-065, REQ-066, REQ-070, REQ-072 |
-| UI-21 | Isian dan rincian kunjungan | T4 | Buku tamu | REQ-065, REQ-069, REQ-072, REQ-073 |
+| UI-21 | Isian dan rincian kunjungan | T4 | Buku tamu | REQ-065, REQ-069, REQ-072, REQ-073, REQ-074, REQ-075, REQ-076 |
 | UI-22 | Titik buku tamu, QR, dan kata sandi | T5 | Data induk | REQ-064, REQ-067, REQ-068 |
-| UI-23 | Formulir tamu dari QR | publik | Tamu | REQ-066, REQ-067, REQ-068, REQ-069, REQ-072 |
+| UI-23 | Formulir tamu dari QR | publik | Tamu | REQ-066, REQ-067, REQ-068, REQ-069, REQ-072, REQ-074 |
 | UI-24 | Rekap dan cetak buku tamu | T6 | Buku tamu | REQ-071 |

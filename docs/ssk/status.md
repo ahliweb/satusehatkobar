@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.5`
+- Version: `v0.2.6`
 - Last updated: `2026-12-17`
-- Changeset: `IP klien selesai di staging: Traefik memercayai Cloudflare dan TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
+- Changeset: `Keputusan pemilik 2026-12-17: OD-11 (MFA pejabat dan admin lembaga), OD-21, OD-23 bagian foto (foto tamu wajib; spesifikasi, DPIA-003, THR-028, dan prototipe diperbarui), OD-24. Sebelumnya: IP klien selesai di staging: Traefik memercayai Cloudflare dan TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -18,7 +18,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Sambungan ke BSrE dan SRIKANDI | **Belum ada**; baru simulasi | `bun run ssk:mock:esign` |
 | Rancangan sistem | Draf, diperiksa terhadap kode platform | [system-design.md](system-design.md) |
 | Bentuk cetak ST dan SPD menurut Perbup 7/2025 | Ada di prototipe; belum diperiksa operator surat | [naskah-cetak.md](naskah-cetak.md) |
-| Spesifikasi slice T1, buku tamu dengan QR dan kata sandi titik | Draf lengkap | [buku-tamu.md](buku-tamu.md), `bun run ssk:spec:check` |
+| Spesifikasi slice T1, buku tamu dengan QR dan kata sandi titik | Draf lengkap. Foto tamu wajib (OD-23, 17 Desember 2026); OD-21 dan OD-24 diputuskan; OD-22 dan angka OD-23 masih terbuka | [buku-tamu.md](buku-tamu.md), `bun run ssk:spec:check` |
 | Kontrak API dan mock | Draf | `bun run ssk:mock` |
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |
@@ -39,6 +39,10 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.6
+
+- OD-11, OD-21, OD-23 (bagian foto), dan OD-24 diputuskan pemilik. Foto tamu wajib: REQ-074 sampai REQ-076, `awcms_ssk_guest_photos`, `ssk.guest_photos.read`, THR-028, DPIA-003, dan prototipe.
 
 ### 2026-12-17 - v0.2.5
 

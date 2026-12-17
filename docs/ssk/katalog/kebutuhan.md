@@ -861,3 +861,40 @@ Sistem HARUS menyimpan alasan dan nilai lama setiap koreksi atau pembatalan kunj
 
 - **TST-073-1:** Given nama instansi salah ketik, When petugas mengoreksinya dengan alasan, Then nilai baru tampil dan riwayat menyebut nilai lama, alasan, petugas, dan waktunya.
 - **TST-073-2:** Given isian ganda dari QR, When petugas membatalkannya tanpa alasan, Then sistem menolak; dengan alasan, kunjungan berstatus dibatalkan dan nomornya tetap terpakai.
+
+### REQ-074 Foto tamu wajib untuk setiap kunjungan
+
+Sistem HARUS menolak menyimpan kunjungan yang tidak membawa foto tamu, baik yang dicatat petugas (foto diambil petugas di meja) maupun yang diisi tamu lewat kode QR (foto diri yang diambil tamu di ponselnya), serta menyimpan foto itu sebagai berkas privat terpisah dari baris kunjungan.
+
+- **Persona:** PSN-10
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** persentase kunjungan yang memiliki foto
+
+- **TST-074-1:** Given petugas lobi dinas mengisi semua isian Tamu Contoh 01 tetapi belum mengambil foto, When ia menyimpan, Then penyimpanan ditolak, kotak foto ditandai Foto wajib, dan tidak ada nomor urut yang terpakai.
+- **TST-074-2:** Given Tamu Contoh 02 memindai kode QR dan menolak izin kamera atau ponselnya tidak punya kamera, When ia menekan Kirim, Then formulir menyatakan bahwa foto wajib dan tamu tidak dapat mengisi buku tamu lewat QR, dan tamu diarahkan menemui petugas.
+- **TST-074-3:** Given petugas atau tamu QR mengambil foto lalu menyimpan, When kunjungan tersimpan, Then foto tersimpan sebagai berkas privat yang tidak terbuka lewat alamat publik, dan kunjungan bertanda Ada foto.
+- **TST-074-4:** Given kamera perangkat petugas tidak dapat dipakai, When petugas mencoba mencatat tamu di titik itu, Then kunjungan tidak dapat disimpan sampai foto diambil, dan sistem tidak menyediakan jalur tanpa foto.
+
+### REQ-075 Foto tamu hanya terlihat oleh yang berkepentingan dan pembukaannya tercatat
+
+Sistem HARUS hanya memperlihatkan foto tamu kepada petugas buku tamu di titiknya, auditor, dan pegawai yang dituju pada kunjungan itu, tidak pernah memuatnya di daftar, rekap, cetakan bawaan, ekspor, atau isi pemberitahuan, dan mencatat setiap pembukaannya di jejak audit.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** nol foto terbuka di luar tiga peran itu, dan nol pembukaan tanpa catatan audit
+
+- **TST-075-1:** Given Tamu Contoh 01 menuju Pejabat Contoh 01, When Pejabat Contoh 01 membuka foto kunjungan itu, Then foto tampil dan pembukaannya tercatat di jejak audit dengan pembuka dan waktunya.
+- **TST-075-2:** Given kepala bidang atau admin lembaga membuka kunjungan yang tidak menyebut dirinya, When ia meminta foto kunjungan itu, Then sistem menolak dan foto tidak terkirim.
+- **TST-075-3:** Given petugas membuka daftar hari ini, rekap, cetakan buku tamu, atau ekspor, When ia membaca hasilnya, Then tidak ada foto di dalamnya, hanya tanda Ada foto pada rincian.
+- **TST-075-4:** Given pegawai yang dituju membuka rincian kunjungan, When ia membaca kolom kontak, Then nomor HP tetap disamarkan, tanda tangan tidak tampil, dan hanya fotonya yang dapat ia buka.
+
+### REQ-076 Foto tamu dihapus lebih dulu daripada data kunjungan lain
+
+Sistem HARUS menghapus gambar foto tamu lebih dulu daripada nomor HP dan tanda tangan, dan menghapus keduanya lebih dulu daripada baris kunjungan, sesuai masa simpan yang ditetapkan pemilik.
+
+- **Persona:** PSN-11
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah foto yang melewati masa simpannya
+
+- **TST-076-1:** Given pemilik sudah menetapkan masa simpan foto dan penghapusan otomatis dinyalakan, When foto sebuah kunjungan melewati masa simpannya, Then gambarnya terhapus dari penyimpanan dan rincian kunjungan menyebut Foto sudah dihapus, sedangkan baris kunjungan, nomor HP, dan tanda tangan masih ada.
+- **TST-076-2:** Given masa simpan foto masih (ditetapkan pemilik; belum ditetapkan), When pekerja retensi berjalan, Then tidak ada foto yang dihapus otomatis dan foto tetap dapat dibuka oleh ketiga peran yang berhak.

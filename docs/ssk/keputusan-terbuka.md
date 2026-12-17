@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.3`
+- Version: `v0.2.0`
 - Last updated: `2026-12-17`
-- Changeset: `OD-21 sampai OD-24 untuk buku tamu (slice T1) dipindahkan dari buku-tamu.md tanpa perubahan isi.`
+- Changeset: `Keputusan pemilik 2026-12-17: OD-11 (MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator), OD-21 (sesuai usulan, nomor HP wajib), OD-23 bagian foto (foto tamu wajib; angka kata sandi dan sesi tetap terbuka), OD-24 (sesuai usulan). Sebelumnya: OD-21 sampai OD-24 dipindahkan dari buku-tamu.md.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -31,7 +31,7 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-19 | Pejabat membuktikan kehendaknya dengan OTP lewat e-mail atau dengan passphrase? | OTP, dengan e-mail dinas | Gerbang 9 slice E2 |
 | OD-20 | Siapa memasang dan mengelola Esign Client Service, dan siapa mengurus izin BSrE serta ANRI? | Diskominfo; dinas kesehatan sebagai pemakai | Gerbang 9 slice E2 |
 | OD-21 | Apa dasar pemrosesan data tamu, siapa pengendalinya, dan apa isi pemberitahuan privasinya? Apakah nomor HP wajib? | Dinas sebagai pengendali, sama dengan OD-10; dasar pelaksanaan tugas dan kewenangan; nomor HP wajib karena kolom buku tamu yang berlaku memuatnya. Diperiksa bagian hukum | Gerbang 9 slice T1 |
-| OD-22 | Berapa lama baris kunjungan, nomor HP, dan tanda tangan disimpan? | Nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Angkanya mengikuti jadwal retensi daerah (OD-09) | Gerbang 15 slice T1 |
+| OD-22 | Berapa lama baris kunjungan, nomor HP, dan tanda tangan disimpan? | Nomor HP dan tanda tangan dihapus lebih dulu daripada baris kunjungan; rekap angka tetap. Foto tamu dihapus lebih dulu lagi (urutan diputuskan di OD-23). Angkanya mengikuti jadwal retensi daerah (OD-09) | Gerbang 15 slice T1 |
 | OD-23 | Berapa batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi? Apakah foto tamu dipakai? | Nilai ditetapkan pemilik setelah pilot; foto tidak dipakai | Gerbang 9 slice T1 |
 | OD-24 | Siapa memegang peran petugas buku tamu di setiap titik, termasuk satpam yang bukan ASN? | Ditunjuk admin lembaga per titik, bertanggal akhir seperti akun lain | Gerbang 9 slice T1 |
 
@@ -52,8 +52,16 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-05 | Pada S1, sumber dana dan kode rekening berupa daftar pilihan yang diisi admin, tanpa pemeriksaan tarif otomatis. Tabel tarif bertanggal dengan batas Lampiran I dan pembanding Lampiran II Perbup 12/2025 menyusul di irisan berikutnya. Isi daftar diminta dari bagian keuangan dinas | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-10 | Dinas Kesehatan sebagai pengendali data; pejabat pelindungan data pribadi ditunjuk kepala dinas; dasar pemrosesan: pelaksanaan tugas dan kewenangan pengendali menurut peraturan. Sama dengan usulan DPIA §3. Penunjukan pejabatnya dan persetujuan DPIA-001 tetap tindakan kepala dinas dan bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
 | OD-16 | ST perjalanan dinas pegawai UPTD ditandatangani kepala UPTD menurut Perbup 7/2025 Lampiran II. Templat dengan kepala dinas sebagai penanda tangan (Perbup 2/2024 Pasal 6) disiapkan sebagai cadangan. Sama dengan usulan; dianjurkan dikonfirmasi ke bagian hukum | Pemilik produk | 2026-12-15 | Pilihan pada dialog pilihan baku, dicatat di [#150](https://github.com/ahliweb/satusehatkobar/issues/150); bahan di [lembar keputusan](riset/k05-lembar-keputusan.md) |
+| OD-11 | MFA saat masuk wajib bagi peran `pejabat` dan `admin_lembaga`; tidak wajib bagi `operator_surat`, yang masuk dengan kata sandi. Berbeda dari usulan (usulan: wajib juga bagi operator). Akibatnya akun operator yang menerbitkan nomor dan dokumen hanya dilindungi kata sandi; verifikasi ulang (bagian 4 [kendali akses](access-control.md)) tetap berlaku untuk tindakan berisiko | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-21 | Data tamu: Dinas Kesehatan sebagai pengendali (sama dengan OD-10), dasar pemrosesan pelaksanaan tugas dan kewenangan, nomor HP wajib. Sama dengan usulan. Isi pemberitahuan privasi tetap diperiksa bagian hukum sebelum pilot | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
+| OD-23 | Bagian foto saja: foto tamu **dipakai dan wajib** pada kedua saluran (difoto petugas di meja, atau swafoto tamu lewat QR); dilihat petugas buku tamu, auditor, dan pegawai yang dituju; dihapus lebih dulu daripada nomor HP dan tanda tangan, angkanya (ditetapkan pemilik; belum ditetapkan). Berbeda dari usulan (usulan: foto tidak dipakai). Tamu yang menolak difoto tidak dapat dicatat di SSK. Batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi **belum diputuskan**. Rinciannya di [buku-tamu.md](buku-tamu.md) dan DPIA-003 | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku (empat pertanyaan rincian foto) |
+| OD-24 | Petugas buku tamu, termasuk satpam yang bukan ASN, ditunjuk admin lembaga per titik dengan akun bertanggal akhir seperti akun lain. Sama dengan usulan | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku |
 
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- OD-11, OD-21, OD-23 (bagian foto), dan OD-24 diputuskan pemilik lewat dialog pilihan baku. OD-11 dan OD-23 berbeda dari usulannya. Angka OD-23 (percobaan, sesi, ganti kata sandi) dan masa simpan foto tetap terbuka.
 
 ### 2026-12-17 - v0.1.3
 

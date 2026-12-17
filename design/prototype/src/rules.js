@@ -529,8 +529,17 @@ export function checkGuestPassword(state, point, text) {
 }
 export const guestLocked = (state, point) => Boolean(state.guestTries[point.id]?.locked);
 
+/** The guest photo is required on both channels (owner decision of 17 December 2026): no photo, no record. `photo` is the capture state: { taken, cameraError }. */
+export function photoError(photo, staff) {
+  if (photo?.taken) return null;
+  if (photo?.cameraError) return staff
+    ? "Kamera tidak dapat dipakai, jadi tamu belum dapat dicatat. Foto wajib. Periksa izin kamera di peramban, atau pakai perangkat lain yang berkamera."
+    : "Kamera tidak dapat dipakai atau izinnya ditolak. Foto wajib, jadi Anda tidak dapat mengisi buku tamu dari ponsel ini. Silakan menemui petugas.";
+  return staff ? "Ambil foto tamu. Foto wajib untuk setiap kunjungan." : "Ambil foto diri Anda. Foto wajib untuk mengisi buku tamu.";
+}
+
 /** Field errors for one visit. `staff` adds the arrival time and the "signed by staff" alternative. */
-export function validateVisit(state, point, f, { staff = false, strokes = [] } = {}) {
+export function validateVisit(state, point, f, { staff = false, strokes = [], photo = null } = {}) {
   const errors = {};
   if (staff && !TIME.test(f.arrivedAt ?? "")) errors.arrivedAt = "Isi waktu datang, misalnya 09:15.";
   if ((f.name ?? "").trim().length < 3) errors.name = "Isi nama tamu, paling sedikit 3 karakter.";
@@ -542,13 +551,17 @@ export function validateVisit(state, point, f, { staff = false, strokes = [] } =
   if (!f.hostId && (f.hostText ?? "").trim().length < 2) errors[f.hostId === undefined ? "hostText" : "hostId"] = "Pilih pegawai yang dituju, atau tulis namanya. Tulis \"Belum tahu\" bila tidak tahu.";
   if (point.askHeadcount && !(Number(f.headcount) >= 1 && Number(f.headcount) <= 99 && Number.isInteger(Number(f.headcount)))) errors.headcount = "Isi jumlah orang, antara 1 dan 99.";
   if (point.askIdType && !ID_TYPES.includes(f.idType)) errors.idType = "Pilih jenis identitas yang diperlihatkan.";
+  const photoProblem = photoError(photo, staff);
+  if (photoProblem) errors.photo = photoProblem;
   if (point.signatureRequired && !strokes.length && !(staff && f.delegated)) errors.signature = staff ? "Minta tamu menggambar tanda tangan, atau centang tanda tangan diwakili petugas." : "Gambar tanda tangan Anda di kotak yang tersedia.";
   if (!f.consent) errors.consent = "Centang persetujuan privasi untuk melanjutkan.";
   return errors;
 }
 
 /** Writes one visit. The number is the point's daily sequence. */
-export function recordVisit(state, point, f, { channel, actor, strokes = [], signatureData = null, delegated = false }) {
+export function recordVisit(state, point, f, { channel, actor, strokes = [], signatureData = null, delegated = false, photo = null }) {
+  // No photo, no record, and no daily number is used.
+  if (!photo?.taken) fail("PHOTO_REQUIRED", "Foto tamu wajib; tanpa foto catatan tidak disimpan.");
   const date = TODAY, key = `${point.id}/${date}`;
   state.visitSeq[key] = (state.visitSeq[key] ?? 0) + 1;
   const now = deskTick(state);
@@ -558,10 +571,16 @@ export function recordVisit(state, point, f, { channel, actor, strokes = [], sig
     unitId: f.unitId, hostId: f.hostId || null, hostText: f.hostId ? "" : f.hostText.trim(), leftAt: null,
     headcount: point.askHeadcount ? Number(f.headcount) : null, idType: point.askIdType ? f.idType : null,
     strokes, signature: signatureData, delegated: Boolean(delegated && !strokes.length), consent: true, channel, status: "onsite", reason: null,
+    photo: { by: channel === "qr" ? "guest" : "staff", deleted: false },
     history: [{ at: now, who: actor, summary: channel === "qr" ? "Diisi sendiri lewat QR" : "Dicatat petugas" }]
   };
   state.visits.push(visit);
   return visit;
+}
+/** Opening a photo is recorded in the audit trail, like opening a phone number. The prototype keeps the record in memory only. */
+export function openPhoto(state, visit, actor) {
+  if (visit.photo?.deleted) fail("STATE_CONFLICT", "Foto ini sudah dihapus sesuai masa simpan.");
+  state.photoViews.push({ visitId: visit.id, who: actor, at: deskClock(state) });
 }
 export function checkOut(state, visit, actor) {
   if (visit.status !== "onsite") fail("STATE_CONFLICT", "Hanya tamu yang masih di lokasi yang dapat dicatat pulang.");

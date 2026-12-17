@@ -10958,12 +10958,13 @@ paths:
         - Buku tamu
       operationId: sskGuestVisitList
       summary: Daftar kunjungan dalam cakupan
-      description: Nomor HP selalu disamarkan di sini. Pegawai yang dituju hanya melihat kunjungan yang menyebut dirinya.
+      description: Nomor HP selalu disamarkan di sini, dan foto tidak pernah ada di sini (hanya hasPhoto). Pegawai yang dituju hanya melihat kunjungan yang menyebut dirinya.
       x-permission: ssk.guest_visits.read
       x-requirements:
         - REQ-065
         - REQ-070
         - REQ-072
+        - REQ-075
       parameters:
         - name: pointId
           in: query
@@ -11065,6 +11066,7 @@ paths:
                       groupSize: 2
                       identityType: null
                       hasSignature: true
+                      hasPhoto: true
                       channel: qr
                       status: on_site
                       privacyNoticeVersion: 1
@@ -11107,11 +11109,13 @@ paths:
         - Buku tamu
       operationId: sskGuestVisitCreate
       summary: Petugas mencatat kedatangan tamu
+      description: Foto tamu (photo) wajib; petugas mengambilnya dari tamu di meja. Tanpa foto, kunjungan tidak tersimpan dan nomor urut tidak terpakai.
       x-permission: ssk.guest_visits.create
       x-requirements:
         - REQ-065
         - REQ-069
         - REQ-072
+        - REQ-074
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -11137,6 +11141,9 @@ paths:
                 mediaType: image/png
                 dataBase64: iVBORw0KGgo=
               signedByStaff: false
+              photo:
+                mediaType: image/jpeg
+                dataBase64: /9j/4AAQSkZJRg==
               privacyAcknowledged: true
       responses:
         "201":
@@ -11179,6 +11186,7 @@ paths:
                   groupSize: 2
                   identityType: null
                   hasSignature: true
+                  hasPhoto: true
                   channel: staff
                   status: on_site
                   privacyNoticeVersion: 1
@@ -11202,6 +11210,18 @@ paths:
                         fields:
                           - field: phone
                             message: "Nomor HP atau WA tidak dikenali. Contoh: 0812xxxxxxxx."
+                    meta:
+                      correlationId: corr-contoh-0001
+                PHOTO_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: photo
+                            message: Foto tamu wajib. Ambil foto tamu sebelum menyimpan.
                     meta:
                       correlationId: corr-contoh-0001
         "401":
@@ -11310,6 +11330,7 @@ paths:
                   groupSize: 2
                   identityType: null
                   hasSignature: true
+                  hasPhoto: true
                   channel: qr
                   status: on_site
                   privacyNoticeVersion: 1
@@ -11431,6 +11452,7 @@ paths:
                   groupSize: 2
                   identityType: null
                   hasSignature: true
+                  hasPhoto: true
                   channel: qr
                   status: on_site
                   privacyNoticeVersion: 1
@@ -11592,6 +11614,7 @@ paths:
                   groupSize: 2
                   identityType: null
                   hasSignature: true
+                  hasPhoto: true
                   channel: qr
                   status: completed
                   privacyNoticeVersion: 1
@@ -11744,6 +11767,7 @@ paths:
                   groupSize: 2
                   identityType: null
                   hasSignature: true
+                  hasPhoto: true
                   channel: qr
                   status: cancelled
                   privacyNoticeVersion: 1
@@ -11930,6 +11954,101 @@ paths:
                       message: Data tidak ditemukan.
                     meta:
                       correlationId: corr-contoh-0001
+  /api/v1/ssk/guest-visits/{visitId}/photo:
+    get:
+      tags:
+        - Buku tamu
+      operationId: sskGuestVisitPhotoGet
+      summary: Foto tamu satu kunjungan
+      description: Hanya untuk petugas buku tamu di titiknya, auditor, dan pegawai yang dituju pada kunjungan itu. Setiap pembukaan dicatat di jejak audit. Alamat foto berlaku singkat dan hanya untuk peminta. Setelah masa simpan terlewati, photoUrl bernilai null dan deletedAt terisi.
+      x-permission: ssk.guest_photos.read
+      x-requirements:
+        - REQ-075
+        - REQ-076
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kunjungan.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Foto
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/GuestPhoto"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  visitId: 00000000-0000-4000-8000-000000002101
+                  capturedBy: staff
+                  capturedAt: "2027-02-03T01:12:00Z"
+                  photoUrl: https://ssk.dinkes.top/berkas/foto/contoh-sekali-pakai
+                  photoUrlExpiresAt: "2027-02-03T01:17:00Z"
+                  deletedAt: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
   /api/v1/ssk/guest-reports:
     get:
       tags:
@@ -12068,12 +12187,13 @@ paths:
         - Buku tamu
       operationId: sskGuestExportCreate
       summary: Mencetak atau mengunduh buku tamu
-      description: "Kolom berurutan: No., Hari/Tanggal, Waktu Datang, Nama Tamu, Instansi/Asal, Jabatan, Nomor HP/WA, Keperluan/Kegiatan, Pejabat/Pegawai yang Dituju, Waktu Pulang, Tanda Tangan. Tanpa includeContact, nomor HP disamarkan dan kolom tanda tangan berisi Ada atau Tidak ada."
+      description: "Kolom berurutan: No., Hari/Tanggal, Waktu Datang, Nama Tamu, Instansi/Asal, Jabatan, Nomor HP/WA, Keperluan/Kegiatan, Pejabat/Pegawai yang Dituju, Waktu Pulang, Tanda Tangan. Tanpa includeContact, nomor HP disamarkan dan kolom tanda tangan berisi Ada atau Tidak ada. Foto tamu tidak pernah ikut, dengan atau tanpa includeContact."
       x-permission: ssk.guest_reports.export
       x-step-up: true
       x-requirements:
         - REQ-071
         - REQ-072
+        - REQ-075
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -12248,7 +12368,7 @@ paths:
                       name: Bidang Contoh A
                   privacyNotice:
                     version: 1
-                    text: Nama, asal, jabatan, nomor HP, dan tanda tangan Anda dicatat oleh Dinas Kesehatan Contoh hanya untuk buku tamu kunjungan ini.
+                    text: Nama, asal, jabatan, nomor HP, tanda tangan, dan foto Anda dicatat oleh Dinas Kesehatan Contoh hanya untuk buku tamu kunjungan ini. Foto wajib dan hanya dapat dilihat petugas buku tamu, auditor, dan pegawai yang Anda tuju.
                 meta:
                   correlationId: corr-contoh-0001
         "404":
@@ -12421,12 +12541,13 @@ paths:
         - Buku tamu
       operationId: sskGuestSelfVisitCreate
       summary: Tamu mengisi buku tamu sendiri
-      description: Jawaban hanya berisi tanda terima milik tamu itu, tidak pernah isian tamu lain.
+      description: Jawaban hanya berisi tanda terima milik tamu itu, tidak pernah isian tamu lain. Foto diri tamu (photo) wajib; tamu yang tidak dapat atau tidak mau memberi akses kamera tidak dapat mengisi lewat QR dan diarahkan ke petugas.
       x-permission: ssk.guest_self_visits.create
       x-requirements:
         - REQ-067
         - REQ-069
         - REQ-072
+        - REQ-074
       parameters:
         - name: qrToken
           in: path
@@ -12455,6 +12576,9 @@ paths:
               signature:
                 mediaType: image/png
                 dataBase64: iVBORw0KGgo=
+              photo:
+                mediaType: image/jpeg
+                dataBase64: /9j/4AAQSkZJRg==
               privacyAcknowledged: true
               hostText: Kepala Bidang Contoh A
               identityType: null
@@ -12505,6 +12629,18 @@ paths:
                         fields:
                           - field: signature
                             message: Tanda tangan wajib di titik ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                PHOTO_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: photo
+                            message: Foto wajib. Izinkan kamera, atau temui petugas.
                     meta:
                       correlationId: corr-contoh-0001
         "401":
@@ -15175,6 +15311,7 @@ components:
         - groupSize
         - identityType
         - hasSignature
+        - hasPhoto
         - channel
         - status
         - privacyNoticeVersion
@@ -15239,6 +15376,9 @@ components:
           $ref: "#/components/schemas/IdentityType"
         hasSignature:
           type: boolean
+        hasPhoto:
+          type: boolean
+          description: Ada foto tamu pada kunjungan ini. Selalu benar sampai foto dihapus oleh masa simpan; fotonya sendiri tidak pernah ada di jawaban ini.
         channel:
           type: string
           enum:
@@ -15262,6 +15402,7 @@ components:
         - phone
         - purposeCategory
         - purposeText
+        - photo
         - privacyAcknowledged
       properties:
         pointId:
@@ -15318,6 +15459,8 @@ components:
               type: string
               minLength: 8
               maxLength: 200000
+        photo:
+          $ref: "#/components/schemas/GuestPhotoUpload"
         privacyAcknowledged:
           const: true
         hostTenantUserId:
@@ -15340,6 +15483,7 @@ components:
         - purposeCategory
         - purposeText
         - hostText
+        - photo
         - privacyAcknowledged
       properties:
         visitedUnitId:
@@ -15393,6 +15537,8 @@ components:
               type: string
               minLength: 8
               maxLength: 200000
+        photo:
+          $ref: "#/components/schemas/GuestPhotoUpload"
         privacyAcknowledged:
           const: true
       description: Tamu menulis nama atau jabatan yang dituju sebagai teks; daftar pegawai tidak dibuka untuk tamu. Petugas dapat menautkannya ke pegawai sesudahnya.
@@ -15473,6 +15619,59 @@ components:
             - string
             - "null"
           format: date-time
+    GuestPhotoUpload:
+      type: object
+      additionalProperties: false
+      required:
+        - mediaType
+        - dataBase64
+      properties:
+        mediaType:
+          const: image/jpeg
+        dataBase64:
+          type: string
+          minLength: 8
+          maxLength: 400000
+      description: Foto tamu, wajib. Di saluran petugas, petugas mengambilnya dari tamu di meja; di saluran QR, tamu mengambil foto dirinya di ponselnya. Tidak ada jalur tanpa foto.
+    GuestPhoto:
+      type: object
+      additionalProperties: false
+      required:
+        - visitId
+        - capturedBy
+        - capturedAt
+        - photoUrl
+        - photoUrlExpiresAt
+        - deletedAt
+      properties:
+        visitId:
+          type: string
+          format: uuid
+        capturedBy:
+          type: string
+          enum:
+            - staff
+            - guest
+          description: Siapa yang memotret. staff untuk petugas di meja, guest untuk tamu lewat QR.
+        capturedAt:
+          type: string
+          format: date-time
+        photoUrl:
+          type:
+            - string
+            - "null"
+          description: Alamat bertanda tangan berumur singkat, hanya untuk peminta. Null bila gambar sudah dihapus oleh masa simpan.
+        photoUrlExpiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        deletedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Kapan gambar dihapus oleh masa simpan; null selama gambarnya masih ada.
     GuestReport:
       type: object
       additionalProperties: false

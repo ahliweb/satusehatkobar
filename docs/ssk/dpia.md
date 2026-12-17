@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.1`
+- Version: `v0.3.0`
 - Last updated: `2026-12-17`
-- Changeset: `DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
+- Changeset: `DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -105,7 +105,7 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 | Kategori subjek | Pegawai ASN dan non-ASN, pejabat |
 | Penerima | Pejabat penyetuju, keuangan, penerbit SPD, operator surat, auditor. Pada slice E2 juga SRIKANDI (bagian 12) |
 | Transfer luar negeri | Tidak ada menurut rancangan; diperiksa lagi saat memilih penyimpanan |
-| Pengamanan | RLS, samaran, audit, MFA pejabat (usulan), enkripsi saat transit |
+| Pengamanan | RLS, samaran, audit, MFA wajib bagi pejabat dan admin lembaga (OD-11; operator surat tidak), enkripsi saat transit |
 
 ## 10. Bila terjadi kebocoran
 
@@ -181,13 +181,22 @@ Berlaku untuk [buku tamu](buku-tamu.md). Subjeknya orang di luar dinas, jadi ris
 | Nomor HP atau WA | S2 | Menghubungi tamu bila perlu tentang kunjungan itu | Utuh: petugas dan auditor, tercatat di jejak audit. Lainnya: disamarkan |
 | Keperluan | S2 | Catatan dan rekap per jenis | Petugas, pejabat unit, admin, auditor, pegawai yang dituju |
 | Tanda tangan | S2 | Bukti kehadiran, pengganti tanda tangan di buku kertas | Petugas dan auditor |
+| Foto tamu | S2; dapat menjadi S3 bila diproses untuk identifikasi unik (lihat di bawah) | Catatan visual siapa yang datang pada kunjungan itu, pengganti pengenalan wajah petugas di buku kertas | Petugas, auditor, dan pegawai yang dituju; tidak pejabat unit atau admin; setiap pembukaan tercatat di jejak audit |
 | Jenis identitas | S1 | Hanya bila titik menanyakannya; nomornya tidak pernah | Petugas |
 
-Tidak dikumpulkan: NIK atau nomor identitas lain, foto, lokasi ponsel, dan alamat rumah.
+Tidak dikumpulkan: NIK atau nomor identitas lain, lokasi ponsel, dan alamat rumah. Foto tamu **dikumpulkan** dan wajib sejak keputusan pemilik 17 Desember 2026 (sebelumnya usulannya tidak dipakai).
+
+### Foto tamu
+
+- **Siapa memotret dan kapan.** Di saluran petugas, petugas memotret tamu di meja. Di saluran QR, tamu memotret dirinya dengan ponselnya sendiri. Foto wajib di setiap kunjungan dan tidak dapat dilewati.
+- **Penyimpanan.** Berkas privat di `awcms_ssk_guest_photos`, terpisah dari baris kunjungan, dengan alamat unduh berumur singkat. Foto tidak pernah masuk daftar, rekap, cetakan bawaan, ekspor, pemberitahuan, log, atau isi peristiwa.
+- **Retensi.** Foto dihapus lebih dulu daripada nomor HP dan tanda tangan, yang dihapus lebih dulu daripada baris kunjungan. Jumlah harinya (ditetapkan pemilik; belum ditetapkan), mengikuti OD-22 dan OD-09. Selama belum ditetapkan, penghapusan otomatis mati.
+- **Status menurut UU 27/2022.** Foto wajah dapat menjadi data pribadi yang bersifat spesifik (data biometrik) bila diproses untuk identifikasi unik seseorang. **SSK tidak melakukan pengenalan atau pencocokan wajah**, tidak menyimpan templat atau vektor wajah, dan tidak menyambungkan foto ke sistem lain; foto hanya dilihat orang yang berhak. Pernyataan ini belum diperiksa bagian hukum. Bila bagian hukum menilai foto wajah tetap data spesifik, kelas data tabel foto naik ke S3 dan dasar pemrosesan serta pengamanannya ditinjau ulang sebelum Gerbang 9 slice T1.
+- **Akibat penolakan.** Tamu yang menolak difoto tidak dapat dicatat di SSK, dan tamu QR yang tidak memberi akses kamera tidak dapat mengirim formulir. Pemilik sudah mengetahui akibat ini. Jalur pengganti bagi tamu yang menolak (misalnya buku kertas tetap tersedia di meja) **belum diputuskan**.
 
 ### Dasar dan pemberitahuan
 
-- **Dasar pemrosesan** diusulkan pelaksanaan tugas dan kewenangan dinas menurut UU 27/2022 Pasal 20 ayat (2), dengan pemberitahuan privasi yang wajib dibaca dan disetujui di formulir. Usulan ini belum diperiksa bagian hukum (OD-21).
+- **Dasar pemrosesan** pelaksanaan tugas dan kewenangan dinas menurut UU 27/2022 Pasal 20 ayat (2), dengan Dinas Kesehatan sebagai pengendali dan pemberitahuan privasi yang wajib dibaca dan disetujui di formulir (OD-21, keputusan pemilik 17 Desember 2026). Isi pemberitahuan privasi belum diperiksa bagian hukum.
 - **Pemberitahuan privasi** menyebut pengendali, tujuan, apa yang dicatat, siapa yang melihat, lama penyimpanan, dan cara meminta perbaikan atau penghapusan. Versinya disimpan bersama setiap kunjungan.
 
 ### Risiko
@@ -197,11 +206,21 @@ Tidak dikumpulkan: NIK atau nomor identitas lain, foto, lokasi ponsel, dan alama
 | Nomor HP tamu disalin dari daftar untuk keperluan lain | Sedang | Sedang | Samaran di server; nomor utuh hanya lewat operasi kontak yang tercatat; ekspor dengan kontak perlu izin dan verifikasi ulang |
 | Foto poster QR disebar, lalu isian palsu masuk | Sedang | Rendah | Kata sandi titik, jam pengisian, Ganti QR, batal beralasan (THR-024) |
 | Tanda tangan dipakai untuk memalsukan dokumen | Rendah | Tinggi | Bucket privat, alamat berumur singkat, tidak ada di cetakan tanpa izin kontak (THR-026) |
-| Tamu yang tidak mau mencantumkan nomor HP tidak dapat masuk | Sedang | Rendah | Petugas tetap dapat mencatat; apakah nomor HP wajib diputuskan di OD-21 |
+| Tamu yang tidak mau mencantumkan nomor HP tidak dapat dicatat | Sedang | Rendah | Nomor HP wajib (OD-21). Pemberitahuan privasi menjelaskan alasan dan pemakaiannya; jalur bagi tamu yang menolak belum ditetapkan, sama dengan tamu yang menolak difoto |
+| Foto tamu disebarkan atau dipakai di luar tujuan, termasuk pengenalan wajah | Rendah | Tinggi | Hanya tiga peran yang dapat membuka, pembukaan tercatat, bucket privat, tidak ada templat wajah, dihapus lebih dulu (THR-028) |
+| Foto orang lain ikut terpotret, termasuk anak di bawah umur atau pendamping | Sedang | Sedang | Petugas diminta memotret tamu saja; pemberitahuan privasi menyebutnya; foto yang salah orang berarti kunjungan dibatalkan dan dicatat ulang (THR-028) |
+| Tamu yang menolak difoto atau tidak punya kamera tidak dapat dicatat | Sedang | Sedang | Tidak ada pengendalian teknis; jalur pengganti belum diputuskan (poin terbuka di atas) |
 
 ### Hak subjek data
 
-Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di pemberitahuan privasi. Koreksi dicatat dengan nilai lama (REQ-073). Penghapusan sebelum masa retensi ditangani manual oleh admin dengan alasan, sampai OD-22 diputuskan.
+Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di pemberitahuan privasi. Koreksi dicatat dengan nilai lama (REQ-073). Foto tidak dikoreksi: foto yang salah orang berarti kunjungan dibatalkan dan dicatat ulang. Penghapusan sebelum masa retensi, termasuk foto, ditangani manual oleh admin dengan alasan, sampai OD-22 diputuskan.
+
+### Poin terbuka untuk pemilik dan bagian hukum
+
+- Apakah foto wajah tamu tergolong data pribadi spesifik menurut UU 27/2022, mengingat SSK tidak melakukan pengenalan wajah (DPIA-003, status foto).
+- Jalur pengganti bagi tamu yang menolak difoto atau tidak punya kamera: tanpa jalur pengganti, mereka tidak tercatat di SSK. Contoh yang mungkin: buku kertas tetap disediakan. Belum diputuskan.
+- Jumlah hari penyimpanan foto, nomor HP, tanda tangan, dan baris kunjungan (OD-22, OD-09).
+- Isi pemberitahuan privasi yang menyebut foto, siapa yang melihatnya, dan lama penyimpanannya (OD-21).
 
 ### Register
 
@@ -209,12 +228,17 @@ Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di 
 | --- | --- |
 | ID | PRC-002 |
 | Kegiatan | Pencatatan tamu di unit dinas kesehatan |
-| Kategori subjek | Tamu dari instansi lain, mitra, dan masyarakat |
+| Kategori subjek | Tamu dari instansi lain, mitra, dan masyarakat (termasuk anak di bawah umur yang mendampingi) |
 | Penerima | Petugas buku tamu, pegawai yang dituju, pejabat unit, admin lembaga, auditor |
 | Transfer luar negeri | Tidak ada menurut rancangan |
-| Pengamanan | RLS, samaran nomor HP, berkas tanda tangan privat, audit pembukaan kontak, batas laju di rute tamu |
+| Pengamanan | RLS, samaran nomor HP, berkas tanda tangan dan foto privat, audit pembukaan kontak dan foto, batas laju di rute tamu |
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik, OD-23 bagian foto). Inventaris data, subbagian Foto tamu (status UU 27/2022, SSK tidak mengenali wajah), tiga risiko baru, akibat penolakan, dan poin terbuka bagi pemilik dan bagian hukum.
+- OD-11 (MFA pejabat dan admin lembaga) di PRC-001 dan OD-21 (dasar pemrosesan dan nomor HP wajib) di DPIA-003 dicatat sebagai keputusan pemilik.
 
 ### 2026-12-17 - v0.2.1
 

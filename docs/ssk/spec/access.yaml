@@ -79,6 +79,7 @@ permissions:
   - { key: ssk.guest_visits.update, purpose: Mencatat waktu pulang dan mengoreksi isian, grants: { petugas_tamu: unit } }
   - { key: ssk.guest_visits.cancel, purpose: Membatalkan isian yang salah atau palsu, grants: { petugas_tamu: unit } }
   - { key: ssk.guest_contacts.read, purpose: Melihat nomor HP utuh dan tanda tangan tamu, grants: { petugas_tamu: unit, auditor: semua } }
+  - { key: ssk.guest_photos.read, purpose: "Melihat foto tamu satu kunjungan; setiap pembukaan dicatat di jejak audit", grants: { petugas_tamu: unit, pegawai: dituju, auditor: semua } }
   - { key: ssk.guest_reports.read, purpose: Membaca rekap kunjungan tanpa data pribadi, grants: { pejabat: unit, petugas_tamu: unit, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.guest_reports.export, purpose: Mencetak dan mengunduh buku tamu, grants: { petugas_tamu: unit, admin_lembaga: lembaga }, step_up: true }
   - { key: ssk.guest_forms.read, purpose: Membuka formulir tamu dari kode QR, grants: { tamu: titik } }
