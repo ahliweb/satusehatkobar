@@ -44,6 +44,8 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 | `letterhead_contact` | text | opsional | S0 | telepon, pos-el, dan laman pada kop |
 | `logo_media_id` | uuid | opsional | S0 | logo UPTD di kanan kop; logo daerah disimpan satu untuk tenant |
 | `status` | text | wajib | S1 | active, inactive |
+| `row_version` | integer | wajib | S1 | kunci optimistik unit; naik pada setiap perubahan |
+| `service_area_version` | integer | wajib | S1 | kunci optimistik himpunan wilayah kerja unit, terpisah dari row_version |
 
 ## awcms_ssk_staff_positions
 

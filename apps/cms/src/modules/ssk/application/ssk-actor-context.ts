@@ -41,6 +41,8 @@ export type SskActorContext = {
   settings: {
     scopeAll: boolean;
     scopeUnits: string;
+    /** The offices of the units in scope: a new unit is written under one of them. */
+    scopeUnitOffices: string;
     scopeOwn: boolean;
     scopeDutyOrders: string;
   };
@@ -69,6 +71,7 @@ export async function clearSskActorContext(tx: Bun.SQL): Promise<void> {
     "ssk.actor_id",
     "ssk.scope_all",
     "ssk.scope_units",
+    "ssk.scope_unit_offices",
     "ssk.scope_own",
     "ssk.scope_duty_orders",
     "ssk.probe"
@@ -127,6 +130,11 @@ export async function enterSskActorContext(
 
   const visibility = resolveVisibility({ scopes, actorUnitId, units });
   const scopeUnits = visibility.unitIds.join(",");
+  const inScope = new Set(visibility.unitIds);
+  const scopeUnitOffices = units
+    .filter((unit) => inScope.has(unit.id))
+    .map((unit) => unit.officeId)
+    .join(",");
 
   // The probe read: which duty orders do I execute, or hold a step of? It runs
   // BEFORE the scope settings are written, so the only rows the policies open
@@ -200,6 +208,7 @@ export async function enterSskActorContext(
 
   await setSetting(tx, "ssk.scope_all", visibility.all ? "on" : "");
   await setSetting(tx, "ssk.scope_units", scopeUnits);
+  await setSetting(tx, "ssk.scope_unit_offices", scopeUnitOffices);
   await setSetting(tx, "ssk.scope_own", visibility.own ? "on" : "");
   await setSetting(tx, "ssk.scope_duty_orders", scopeDutyOrders);
 
@@ -212,6 +221,7 @@ export async function enterSskActorContext(
     settings: {
       scopeAll: visibility.all,
       scopeUnits,
+      scopeUnitOffices,
       scopeOwn: visibility.own,
       scopeDutyOrders
     }

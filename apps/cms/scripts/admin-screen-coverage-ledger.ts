@@ -400,5 +400,17 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // nothing, so a live-counts panel on `/admin/omnichannel-inbox` (reusing
   // `delivery-progress-client.ts`) is the recorded follow-up. It claims this key
   // and removes it from this ledger in that change.
-  "omnichannel_inbox.status.read"
+  "omnichannel_inbox.status.read",
+
+  // ssk (5) - Satu Sehat Kobar, issue S1/03. The units and office holders screen
+  // exists (`/admin/ssk-units`, S1/02) but it is built against the contract mock and
+  // its navigation entry still stands in with `ssk.duty_orders.read` (see
+  // `src/modules/ssk/module.ts`), so no screen claims these keys yet. Slice S1/04
+  // switches the screen to the real server and its navigation entry to
+  // `ssk.units.read`, and removes the five lines in that change.
+  "ssk.office_holders.assign",
+  "ssk.office_holders.read",
+  "ssk.office_holders.revoke",
+  "ssk.units.manage",
+  "ssk.units.read"
 ];

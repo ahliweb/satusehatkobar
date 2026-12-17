@@ -211,14 +211,17 @@ async function seedUnit(
   tenantId: string,
   officeId: string,
   institutionOfficeId: string,
-  level: string,
+  kind: string,
   code: string,
   createdBy: string
 ): Promise<string> {
+  // The kind must sit under the parent office's unit kind (ALG-007, S1/03): the
+  // level and the institution are derived by the guard trigger, so the two
+  // values passed for them are overwritten with the same result.
   return one(getAdminSql()`
     INSERT INTO awcms_ssk_units
       (tenant_id, office_id, institution_office_id, unit_kind, org_level, letter_code, created_by)
-    VALUES (${tenantId}, ${officeId}, ${institutionOfficeId}, 'bidang', ${level}, ${code}, ${createdBy})
+    VALUES (${tenantId}, ${officeId}, ${institutionOfficeId}, ${kind}, 'dinas', ${code}, ${createdBy})
     RETURNING id
   `);
 }
@@ -338,7 +341,9 @@ async function seedWorld(): Promise<World> {
   const auditor = await seedUser(TENANT_A, "auditor", "Auditor Contoh 01");
   const bUser = await seedUser(TENANT_B, "buser", "Pegawai Contoh 09");
 
-  // Institution A (a dinas): a0 > a1 > a2, a0 > a3. Institution C (a puskesmas): c0.
+  // Institution A (a dinas): a0 > a1 > a2, a0 > a3. Institution C: c0, a second top
+  // unit with no office parent. It is a `dinas` kind because a puskesmas must sit under
+  // a dinas in the office tree (S1/03), and that would put it inside A's subtree.
   const oa0 = await seedOffice(TENANT_A, "a0", null);
   const oa1 = await seedOffice(TENANT_A, "a1", oa0);
   const oa2 = await seedOffice(TENANT_A, "a2", oa1);
@@ -348,10 +353,10 @@ async function seedWorld(): Promise<World> {
 
   const units = {
     a0: await seedUnit(TENANT_A, oa0, oa0, "dinas", "A0", creator.userId),
-    a1: await seedUnit(TENANT_A, oa1, oa0, "dinas", "A1", creator.userId),
-    a2: await seedUnit(TENANT_A, oa2, oa0, "dinas", "A2", creator.userId),
-    a3: await seedUnit(TENANT_A, oa3, oa0, "dinas", "A3", creator.userId),
-    c0: await seedUnit(TENANT_A, oc0, oc0, "puskesmas", "C0", creator.userId)
+    a1: await seedUnit(TENANT_A, oa1, oa0, "sekretariat", "A1", creator.userId),
+    a2: await seedUnit(TENANT_A, oa2, oa0, "subbagian", "A2", creator.userId),
+    a3: await seedUnit(TENANT_A, oa3, oa0, "bidang", "A3", creator.userId),
+    c0: await seedUnit(TENANT_A, oc0, oc0, "dinas", "C0", creator.userId)
   };
   const unitB = await seedUnit(TENANT_B, ob0, ob0, "dinas", "B0", bUser.userId);
 

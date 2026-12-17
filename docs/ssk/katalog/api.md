@@ -36,6 +36,8 @@
 | `sskUnitList` | GET /api/v1/ssk/units | `ssk.units.read` | REQ-030 |
 | `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038 |
 | `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030, REQ-038 |
+| `sskOfficeSearch` | GET /api/v1/ssk/offices | `ssk.units.manage` | REQ-030, REQ-038 |
+| `sskAccountSearch` | GET /api/v1/ssk/accounts | `ssk.units.manage` | REQ-031 |
 | `sskStaffSearch` | GET /api/v1/ssk/staff | `ssk.units.read` | REQ-007, REQ-035 |
 | `sskOfficeHolderList` | GET /api/v1/ssk/office-holders | `ssk.office_holders.read` | REQ-031, REQ-050 |
 | `sskOfficeHolderAssign` | POST /api/v1/ssk/office-holders | `ssk.office_holders.assign` | REQ-031 |

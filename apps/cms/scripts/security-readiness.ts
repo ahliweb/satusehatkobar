@@ -982,6 +982,10 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   awcms_ssk_approval_steps: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_approval_decisions: ["SELECT", "INSERT"],
   awcms_ssk_documents: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9004` (issue S1/03): a unit's villages are replaced as a set, so the
+  // runtime role may INSERT and DELETE rows; a row is never changed in place (a
+  // trigger refuses UPDATE for every role and the privilege is revoked).
+  awcms_ssk_unit_service_areas: ["SELECT", "INSERT", "DELETE"],
   awcms_hr_workforce_settings: ["SELECT", "INSERT", "UPDATE"],
   // ADR-0131 / `sql/180`. NOT retired -- nothing in `booking` is ever DELETEd (a
   // reservation is cancelled, a resource soft-deleted, an allocation released),

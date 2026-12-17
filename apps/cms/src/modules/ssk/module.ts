@@ -5,10 +5,13 @@
  * ## What this slice is
  *
  * The foundation only: ten `awcms_ssk_*` tables under FORCE row level security
- * (`sql/9001`, `sql/9002`), the `ssk.*` permissions of
- * `docs/ssk/spec/access.yaml` that a guard enforces so far (seeded by `sql/9000`), the actor context that makes the
- * database refuse reads outside the actor's scope, and three read operations on
- * duty orders (`sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline`).
+ * (`sql/9001`, `sql/9002`) plus the work area table (`sql/9004`), the `ssk.*`
+ * permissions of `docs/ssk/spec/access.yaml` that a guard enforces so far
+ * (seeded by `sql/9000` and `sql/9003`), the actor context that makes the
+ * database refuse reads outside the actor's scope, three read operations on
+ * duty orders (`sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline`) and
+ * the master data server of S1/03: units, office holders (appointment and
+ * revocation behind a step-up) and unit work areas.
  * One admin screen exists, units and office holders (`/admin/ssk-units`, S1/02),
  * built against the contract mock and not yet joined to the server, so the module
  * stays `experimental` (the feature flag
@@ -51,7 +54,7 @@ export const sskModule = defineModule({
   version: "0.1.0",
   status: "experimental",
   description:
-    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issue S1/01). The foundation: ten awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read outside the actor's scope (fail-closed: a connection with no context reads nothing), and the read-only duty order operations. An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, built against the contract mock.",
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issues S1/01 and S1/03). The foundation: eleven awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read or a write outside the actor's scope (fail-closed: a connection with no context reads or writes nothing), the read-only duty order operations, and the master data server (units, office holders, work areas). An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, built against the contract mock.",
   dependencies: [
     "tenant_admin",
     "profile_identity",
@@ -79,16 +82,41 @@ export const sskModule = defineModule({
     }
   ],
   // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept
-  // equal by tests/ssk-permissions.test.ts); sql/9000 seeds the same
+  // equal by tests/ssk-permissions.test.ts); sql/9000 and sql/9003 seed the same
   // set. Written as literals so the sensitive-read gate can read them.
   permissions: [
     {
       activityCode: "duty_orders",
       action: "read",
       description: "Membaca ST dan garis waktunya"
+    },
+    {
+      activityCode: "units",
+      action: "read",
+      description: "Membaca unit dan mencari pegawai"
+    },
+    {
+      activityCode: "units",
+      action: "manage",
+      description: "Mengelola unit dan jabatan pegawai"
+    },
+    {
+      activityCode: "office_holders",
+      action: "read",
+      description: "Membaca register pejabat"
+    },
+    {
+      activityCode: "office_holders",
+      action: "assign",
+      description: "Menetapkan pejabat"
+    },
+    {
+      activityCode: "office_holders",
+      action: "revoke",
+      description: "Mengakhiri masa jabatan"
     }
   ],
-  // Retention: the ten tables answer in `BOUNDED_BY_DESIGN`
+  // Retention: the eleven tables answer in `BOUNDED_BY_DESIGN`
   // (scripts/data-lifecycle-table-coverage-check.ts), because nothing may purge
   // them until the owner decides the retention schedule (OD-09).
   subjectData: [
@@ -111,6 +139,12 @@ export const sskModule = defineModule({
       rationale:
         "Records which login held which office, in which capacity, under which decree: the basis on which a duty letter was approved. It is kept as the administrative record of that authority; the retention period is the owner's decision (OD-09). The decree reference is an administrative identifier, not free text about a person."
     },
+    stampOnly({
+      key: "unit_service_areas",
+      tableName: "awcms_ssk_unit_service_areas",
+      rationale:
+        "The villages a unit serves; the only link to a person is the created_by stamp, which anonymising the identity already severs."
+    }),
     stampOnly({
       key: "agendas",
       tableName: "awcms_ssk_agendas",

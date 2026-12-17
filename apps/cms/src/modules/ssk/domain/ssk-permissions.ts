@@ -596,7 +596,12 @@ export const SSK_ROLE_IDS: readonly SskRoleId[] = [
  * exactly this set; the permission catalogue parity test refuses any other).
  */
 export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
-  "ssk.duty_orders.read"
+  "ssk.duty_orders.read",
+  "ssk.units.read",
+  "ssk.units.manage",
+  "ssk.office_holders.read",
+  "ssk.office_holders.assign",
+  "ssk.office_holders.revoke"
 ];
 
 /** Guards of the operations built so far; literal objects, see the header. */
@@ -606,6 +611,35 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "duty_orders",
       action: "read" as const
+    }
+  },
+  units: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "units",
+      action: "read" as const
+    },
+    manage: {
+      moduleKey: "ssk",
+      activityCode: "units",
+      action: "manage" as const
+    }
+  },
+  officeHolders: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "read" as const
+    },
+    assign: {
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "assign" as const
+    },
+    revoke: {
+      moduleKey: "ssk",
+      activityCode: "office_holders",
+      action: "revoke" as const
     }
   }
 };

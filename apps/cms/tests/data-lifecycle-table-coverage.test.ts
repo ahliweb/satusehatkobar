@@ -658,7 +658,10 @@ describe("the real repository", () => {
       // `awcms_ssk_*` tables, every one AUTHORED by staff or an administrator or
       // appended once per transition, and bounded by unique keys; retained until
       // the owner decides the retention schedule (OD-09), so no purge may run.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(68);
+      // **+1 (cap 69) since Satu Sehat Kobar (issue S1/03).** The work area table
+      // `awcms_ssk_unit_service_areas`: authored by an administrator, replaced as a
+      // whole set, bounded by two unique keys, retained until OD-09 is decided.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(69);
     });
 
     test("every entry names a table that really exists in sql/", () => {

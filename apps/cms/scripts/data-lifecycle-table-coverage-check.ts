@@ -389,6 +389,11 @@ export const BOUNDED_BY_DESIGN: readonly {
       "One row per organisational unit of a health office, AUTHORED by an administrator from the tenant's own office tree; the ceiling is the number of offices a district has, never a function of traffic. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
   },
   {
+    table: "awcms_ssk_unit_service_areas",
+    reason:
+      "One row per village a unit serves, AUTHORED by an administrator; a unique key (unit, village) and a partial unique key (one puskesmas per village) bound it by the villages of a district, never by traffic. The administrator replaces a unit's whole set at once, so rows are deleted by that replacement and by nothing else (the application role holds INSERT and DELETE and no UPDATE; sql/9004). awcms-one derived product SSK, issue S1/03. RETAINED and never purged by age: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for a live work area."
+  },
+  {
     table: "awcms_ssk_office_holders",
     reason:
       "One row per appointment of an official to an office by decree, AUTHORED by an administrator; the ceiling is offices times the number of times a post changes hands. It is the record of the authority on which a duty letter was approved, so it is retained and never purged by age. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."

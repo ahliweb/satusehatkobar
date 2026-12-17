@@ -9,7 +9,7 @@
  *
  * Pure: reads files, touches no database.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, test } from "bun:test";
@@ -24,12 +24,11 @@ import {
 
 const REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
 const ACCESS_YAML = path.join(REPO_ROOT, "docs/ssk/spec/access.yaml");
-const SEED_SQL = path.resolve(
-  import.meta.dir,
-  "..",
-  "sql",
-  "9000_awcms_ssk_permissions.sql"
-);
+/** Every migration that seeds `ssk` permissions: `9000_...permissions.sql`, `9003_...permissions.sql`, and any later one. */
+const SEED_SQL_FILES = readdirSync(path.resolve(import.meta.dir, "..", "sql"))
+  .filter((name) => /^90\d\d_awcms_ssk_.*permissions\.sql$/.test(name))
+  .sort()
+  .map((name) => path.resolve(import.meta.dir, "..", "sql", name));
 
 type YamlPermission = {
   key: string;
@@ -46,7 +45,9 @@ const spec = YAML.parse(readFileSync(ACCESS_YAML, "utf8")) as Spec;
 
 /** `('ssk','a','b','description')` rows of the seed; descriptions may hold doubled quotes. */
 function seededRows(): { key: string; description: string }[] {
-  const sql = readFileSync(SEED_SQL, "utf8");
+  const sql = SEED_SQL_FILES.map((file) => readFileSync(file, "utf8")).join(
+    "\n"
+  );
   const rows: { key: string; description: string }[] = [];
   const pattern =
     /\(\s*'ssk'\s*,\s*'([a-z_]+)'\s*,\s*'([a-z_]+)'\s*,\s*'((?:[^']|'')*)'\s*\)/g;
@@ -160,7 +161,9 @@ describe("the SSK permission catalog has one source", () => {
   });
 
   test("the seed creates no role and no assignment", () => {
-    const sql = readFileSync(SEED_SQL, "utf8").toLowerCase();
+    const sql = SEED_SQL_FILES.map((file) => readFileSync(file, "utf8"))
+      .join("\n")
+      .toLowerCase();
 
     expect(sql).not.toContain("awcms_roles");
     expect(sql).not.toContain("awcms_access_policies");

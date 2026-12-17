@@ -3132,6 +3132,11 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/accounts.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId].ts",
       "workClass": "interactive",
       "source": "factory"
@@ -3143,6 +3148,36 @@
     },
     {
       "path": "src/pages/api/v1/ssk/duty-orders/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/office-holders/[officeHolderId]/revoke.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/office-holders/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/offices.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/units/[unitId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/units/[unitId]/service-areas.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/units/index.ts",
       "workClass": "interactive",
       "source": "factory"
     },

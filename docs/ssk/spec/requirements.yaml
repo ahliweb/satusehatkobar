@@ -558,7 +558,7 @@ requirements:
     ui: [UI-10]
     tbl: [awcms_ssk_units]
     perm: [ssk.units.read, ssk.units.manage]
-    api: [sskUnitList, sskUnitCreate, sskUnitUpdate]
+    api: [sskUnitList, sskUnitCreate, sskUnitUpdate, sskOfficeSearch]
     thr: []
     alg: []
   - id: REQ-031
@@ -573,8 +573,8 @@ requirements:
       - Given jabatan sudah punya pemegang definitif yang berlaku, When admin menambah pemegang definitif kedua pada tanggal yang sama, Then sistem menolak.
     ui: [UI-10]
     tbl: [awcms_ssk_office_holders]
-    perm: [ssk.office_holders.read, ssk.office_holders.assign, ssk.office_holders.revoke]
-    api: [sskOfficeHolderList, sskOfficeHolderAssign, sskOfficeHolderRevoke]
+    perm: [ssk.office_holders.read, ssk.office_holders.assign, ssk.office_holders.revoke, ssk.units.manage]
+    api: [sskOfficeHolderList, sskOfficeHolderAssign, sskOfficeHolderRevoke, sskAccountSearch]
     thr: [THR-003]
     alg: [ALG-003]
   - id: REQ-032
@@ -607,7 +607,7 @@ requirements:
     ui: [UI-10]
     tbl: [awcms_ssk_units]
     perm: [ssk.units.manage]
-    api: [sskUnitCreate, sskUnitUpdate]
+    api: [sskUnitCreate, sskUnitUpdate, sskOfficeSearch]
     thr: []
     alg: [ALG-007]
   - id: REQ-039
