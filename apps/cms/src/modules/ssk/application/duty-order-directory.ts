@@ -24,6 +24,7 @@ import {
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
 import { roleLabel, SSK_TIMELINE_TEXT } from "../domain/ssk-labels";
+import { readRoundSteps } from "./duty-order-approval";
 import {
   readDestinations,
   readMembers,
@@ -99,7 +100,7 @@ export type ApprovalStepView = {
 
 export type TimelineEventView = {
   at: string;
-  kind: "created" | "submitted" | "decision" | "issued";
+  kind: "created" | "submitted" | "decision" | "issued" | "cancelled";
   round: number | null;
   actorLabel: string;
   summary: string;
@@ -321,67 +322,73 @@ export async function getDutyOrder(
   };
 }
 
-type StepRow = {
-  step_no: number;
-  role_key: string;
-  unit_name: string;
-  state: string;
-  skip_reason: string | null;
-  capacity: string | null;
-};
-
 type EventRow = {
   at: unknown;
   kind: TimelineEventView["kind"];
   round: number | null;
   decision: string | null;
   reason: string | null;
+  role_key: string | null;
 };
 
 /**
- * Steps of every round and the events of the duty order, oldest first. Called
- * only for an id `getDutyOrder` already returned, so the scope was checked; the
- * policies check it again on every table read here.
+ * The steps of the round under review, the events of every round and the sections
+ * that changed in that round, oldest event first (REQ-013, REQ-020). Called only for
+ * an id `getDutyOrder` already returned, so the scope was checked; the policies
+ * check it again on every table read here. The decisions of earlier rounds stay in
+ * the events.
  */
 export async function getDutyOrderTimeline(
   tx: Bun.SQL,
   ctx: SskActorContext,
   dutyOrderId: string
-): Promise<{ steps: ApprovalStepView[]; events: TimelineEventView[] }> {
-  const stepRows = (await tx`
-    SELECT s.step_no::int AS step_no, s.role_key, o.office_name AS unit_name,
-           s.state, s.skip_reason, h.capacity
-    FROM awcms_ssk_approval_steps s
-    JOIN awcms_ssk_duty_order_rounds r
-      ON r.tenant_id = s.tenant_id AND r.id = s.round_id
-    JOIN awcms_ssk_units u ON u.tenant_id = s.tenant_id AND u.id = s.unit_id
-    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
-    LEFT JOIN awcms_ssk_approval_decisions dd
-      ON dd.tenant_id = s.tenant_id AND dd.step_id = s.id
-    LEFT JOIN awcms_ssk_office_holders h
-      ON h.tenant_id = dd.tenant_id AND h.id = dd.office_holder_id
-    WHERE s.tenant_id = ${ctx.tenantId} AND s.duty_order_id = ${dutyOrderId}::uuid
-    ORDER BY r.round_no, s.step_no
-  `) as StepRow[];
+): Promise<{
+  steps: ApprovalStepView[];
+  events: TimelineEventView[];
+  changedSections: string[];
+}> {
+  const current = (await tx`
+    SELECT d.current_round::int AS current_round,
+           coalesce(
+             (SELECT r.changed_sections FROM awcms_ssk_duty_order_rounds r
+               WHERE r.tenant_id = d.tenant_id AND r.duty_order_id = d.id
+                 AND r.round_no = d.current_round),
+             '{}'::text[]
+           ) AS changed_sections
+    FROM awcms_ssk_duty_orders d
+    WHERE d.tenant_id = ${ctx.tenantId} AND d.id = ${dutyOrderId}::uuid
+  `) as { current_round: number; changed_sections: string[] }[];
+  const steps =
+    current[0] && current[0].current_round > 0
+      ? await readRoundSteps(tx, ctx, dutyOrderId, current[0].current_round)
+      : [];
 
   const eventRows = (await tx`
     SELECT d.created_at AS at, 'created'::text AS kind, NULL::int AS round,
-           NULL::text AS decision, NULL::text AS reason
+           NULL::text AS decision, NULL::text AS reason, NULL::text AS role_key
     FROM awcms_ssk_duty_orders d
     WHERE d.tenant_id = ${ctx.tenantId} AND d.id = ${dutyOrderId}::uuid
     UNION ALL
-    SELECT r.created_at, 'submitted', r.round_no::int, NULL, NULL
+    SELECT r.created_at, 'submitted', r.round_no::int, NULL, NULL, NULL
     FROM awcms_ssk_duty_order_rounds r
     WHERE r.tenant_id = ${ctx.tenantId} AND r.duty_order_id = ${dutyOrderId}::uuid
     UNION ALL
-    SELECT dd.created_at, 'decision', r.round_no::int, dd.decision, dd.reason
+    SELECT dd.created_at, 'decision', r.round_no::int, dd.decision, dd.reason,
+           s.role_key
     FROM awcms_ssk_approval_decisions dd
     JOIN awcms_ssk_duty_order_rounds r
       ON r.tenant_id = dd.tenant_id AND r.id = dd.round_id
+    JOIN awcms_ssk_approval_steps s
+      ON s.tenant_id = dd.tenant_id AND s.id = dd.step_id
     WHERE dd.tenant_id = ${ctx.tenantId}
       AND r.duty_order_id = ${dutyOrderId}::uuid
     UNION ALL
-    SELECT doc.created_at, 'issued', NULL, NULL, NULL
+    SELECT d.cancelled_at, 'cancelled', NULL, NULL, d.cancel_reason, NULL
+    FROM awcms_ssk_duty_orders d
+    WHERE d.tenant_id = ${ctx.tenantId} AND d.id = ${dutyOrderId}::uuid
+      AND d.cancelled_at IS NOT NULL
+    UNION ALL
+    SELECT doc.created_at, 'issued', NULL, NULL, NULL, NULL
     FROM awcms_ssk_documents doc
     WHERE doc.tenant_id = ${ctx.tenantId}
       AND doc.duty_order_id = ${dutyOrderId}::uuid
@@ -389,17 +396,8 @@ export async function getDutyOrderTimeline(
   `) as EventRow[];
 
   return {
-    steps: stepRows.map((row) => ({
-      stepNo: row.step_no,
-      roleKey: row.role_key,
-      roleLabel: roleLabel(row.role_key),
-      unitName: row.unit_name,
-      holderName: null,
-      capacity: row.capacity,
-      state: row.state,
-      skipReason: row.skip_reason,
-      isFinal: row.role_key === "final_approver"
-    })),
+    steps,
+    changedSections: current[0]?.changed_sections ?? [],
     events: eventRows.map((row) => {
       const text = SSK_TIMELINE_TEXT;
       const at = isoOrNull(row.at) ?? new Date(0).toISOString();
@@ -413,7 +411,9 @@ export async function getDutyOrderTimeline(
             at,
             kind: "decision" as const,
             round: row.round,
-            actorLabel: "Pejabat penyetuju",
+            actorLabel: row.role_key
+              ? roleLabel(row.role_key)
+              : "Pejabat penyetuju",
             summary: text.decision[decision],
             reason: row.reason
           };
@@ -426,6 +426,15 @@ export async function getDutyOrderTimeline(
             actorLabel: text.submitted.actor,
             summary: text.submitted.summary,
             reason: null
+          };
+        case "cancelled":
+          return {
+            at,
+            kind: "cancelled" as const,
+            round: null,
+            actorLabel: text.cancelled.actor,
+            summary: text.cancelled.summary,
+            reason: row.reason
           };
         case "issued":
           return {

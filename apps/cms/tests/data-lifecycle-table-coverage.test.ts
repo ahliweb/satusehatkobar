@@ -667,7 +667,10 @@ describe("the real repository", () => {
       // **+2 (cap 74) since Satu Sehat Kobar (issue S1/12).** The destinations
       // and the cost lines of a duty order: authored with the order, bounded by
       // a check on the number of rows per order, retained until OD-09 is decided.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(74);
+      // **+1 (cap 75) since Satu Sehat Kobar (issue S1/15).** The parts of a
+      // round (full employee numbers and cost lines, apart from the masked
+      // snapshot): at most two per round, retained until OD-09 is decided.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(75);
     });
 
     test("every entry names a table that really exists in sql/", () => {

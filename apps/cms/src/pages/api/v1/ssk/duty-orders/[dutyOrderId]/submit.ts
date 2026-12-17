@@ -12,6 +12,7 @@ import {
   validationFailed,
   writeRateLimitRefusal
 } from "../../../../../../modules/ssk/application/master-data-support";
+import { readRoundSteps } from "../../../../../../modules/ssk/application/duty-order-approval";
 import { enterSskActorContext } from "../../../../../../modules/ssk/application/ssk-actor-context";
 import {
   recordDutyOrderReadDenied,
@@ -26,6 +27,7 @@ import {
   validateSubmit,
   type SubmitInput
 } from "../../../../../../modules/ssk/domain/duty-order-validation";
+import { roleLabel } from "../../../../../../modules/ssk/domain/ssk-labels";
 import { SSK_GUARDS } from "../../../../../../modules/ssk/domain/ssk-permissions";
 
 type Prepared = {
@@ -46,8 +48,10 @@ type StoredSubmission = { round: number; contentSha256: string };
  * the tracking codes (REQ-010, ALG-005); no approval flow in force for the level is
  * `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen
  * content and its SHA-256 and moves the order to `in_review`; a conflict that is
- * only a warning travels in `warnings`. The steps of the round are formed by the
- * approval slice (ALG-003), so `steps` is empty here.
+ * only a warning travels in `warnings`. The steps of the round are formed with it
+ * by the database from the flow in force (ALG-003, `sql/9016`) and returned in
+ * `steps`; a step that has to run and has nobody who may decide it is `409
+ * NO_ELIGIBLE_APPROVER` naming the step (TST-015, TST-040).
  */
 export const POST = defineTenantRoute<Prepared>({
   workClass: "interactive",
@@ -123,7 +127,12 @@ export const POST = defineTenantRoute<Prepared>({
           status: "in_review",
           round: stored.round,
           contentSha256: stored.contentSha256,
-          steps: [],
+          steps: await readRoundSteps(
+            tx,
+            ctx,
+            prepared.dutyOrderId,
+            stored.round
+          ),
           warnings: conflicts
         });
       },
@@ -203,6 +212,26 @@ export const POST = defineTenantRoute<Prepared>({
               409,
               "POLICY_NOT_PUBLISHED",
               "No approval flow is in force for this organisation level."
+            );
+          case "no_eligible_approver":
+            await recordMasterDataAudit(tx, audit, {
+              action: "dutyOrderSubmitRefused",
+              resourceId: prepared.dutyOrderId,
+              severity: "warning",
+              attributes: {
+                operationId: "sskDutyOrderSubmit",
+                permissionKey: "ssk.duty_submissions.create",
+                reason: "no_eligible_approver",
+                count: result.stepNo
+              }
+            });
+
+            return fail(
+              409,
+              "NO_ELIGIBLE_APPROVER",
+              "No officer can decide this step.",
+              {},
+              { stepNo: result.stepNo, roleLabel: roleLabel(result.roleKey) }
             );
           default:
             return accessDenied();

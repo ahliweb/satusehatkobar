@@ -672,7 +672,7 @@ requirements:
       - Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
       - Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
     ui: [UI-06, UI-07]
-    tbl: [awcms_ssk_duty_order_cost_lines]
+    tbl: [awcms_ssk_duty_order_cost_lines, awcms_ssk_duty_order_round_parts]
     perm: [ssk.duty_costs.read]
     api: [sskDutyCostsGet]
     thr: [THR-002]
@@ -688,7 +688,7 @@ requirements:
       - Given daftar pelaksana, When ditampilkan, Then NIP tampil dengan hanya 4 digit terakhir.
       - Given cetakan ST terbit, When dibuka operator surat, Then NIP tampil penuh dan pembukaannya tercatat.
     ui: [UI-05, UI-09]
-    tbl: [awcms_ssk_staff_positions, awcms_ssk_documents]
+    tbl: [awcms_ssk_staff_positions, awcms_ssk_documents, awcms_ssk_duty_order_round_parts]
     perm: [ssk.units.read, ssk.documents.read]
     api: [sskStaffSearch, sskDocumentPrint]
     thr: [THR-002]

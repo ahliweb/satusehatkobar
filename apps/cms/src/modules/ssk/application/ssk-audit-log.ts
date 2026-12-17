@@ -79,6 +79,8 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   dutyCostsReplaced: "ssk_duty_order",
   dutyOrderSubmitted: "ssk_duty_order",
   dutyOrderSubmitRefused: "ssk_duty_order",
+  dutyOrderCancelled: "ssk_duty_order",
+  dutyOrderCancelRefused: "ssk_duty_order",
   documentPrinted: "ssk_document",
   documentReadDenied: "ssk_document"
 };

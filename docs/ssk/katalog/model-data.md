@@ -188,6 +188,9 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 | `status` | text | wajib | S1 | draft, in_review, returned, approved, issued, signed, rejected, cancelled, revoked |
 | `current_round` | smallint | wajib | S1 | 0 sebelum diajukan |
 | `row_version` | integer | wajib | S1 | kunci optimistis |
+| `cancel_reason` | text | opsional | S1 | alasan pembatalan, 10 sampai 1000 karakter; terisi hanya bila status cancelled |
+| `cancelled_at` | timestamptz | opsional | S1 | waktu pembatalan; terisi bersama alasan dan pembatal, tidak berubah lagi |
+| `cancelled_by` | uuid | opsional | S1 | FK awcms_tenant_users; pembatal harus pembuat ST |
 
 ## awcms_ssk_duty_order_members
 
@@ -247,11 +250,11 @@ Rincian rencana biaya SPD.
 
 ## awcms_ssk_duty_order_rounds
 
-Satu pengajuan; cuplikan lengkap yang ditinjau.
+Satu pengajuan; cuplikan tersamar yang ditinjau. NIP lengkap dan angka biaya tersimpan terpisah di awcms_ssk_duty_order_round_parts.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** UNIQUE (duty_order_id, round_no). Tidak dapat diubah setelah dibuat.
+- **Aturan:** UNIQUE (duty_order_id, round_no). Tidak dapat diubah setelah dibuat. CHECK menolak cuplikan yang memuat employeeNumber atau costs. policy_id harus versi yang berlaku pada hari pengajuan menurut WIB (trigger). Langkah putaran dibentuk trigger dari fungsi awcms_ssk_approval_plan (ALG-003) pada transaksi yang sama.
 - **Kebutuhan:** REQ-007, REQ-011, REQ-013, REQ-020
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
@@ -259,8 +262,25 @@ Satu pengajuan; cuplikan lengkap yang ditinjau.
 | `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
 | `round_no` | smallint | wajib | S1 | mulai 1 |
 | `policy_id` | uuid | wajib | S1 | versi kebijakan yang dipakai |
-| `snapshot` | jsonb | wajib | S2 | isi ST termasuk nama, NIP, pangkat, jabatan pelaksana saat itu |
-| `content_sha256` | text | wajib | S1 | sidik jari JSON kanonis |
+| `snapshot` | jsonb | wajib | S2 | isi ST tanpa NIP lengkap dan tanpa biaya: nama, NIP tersamar (nipMasked), pangkat, jabatan pelaksana saat itu |
+| `content_sha256` | text | wajib | S1 | sidik jari JSON kanonis dari isi LENGKAP (cuplikan tersamar, NIP lengkap, dan biaya disatukan kembali) |
+| `changed_sections` | text[] | wajib | S1 | bagian isi yang berbeda dari putaran sebelumnya: basics, members, destinations, costs; kosong pada putaran 1 |
+
+## awcms_ssk_duty_order_round_parts
+
+Isi putaran yang dipisah dari cuplikan karena dibaca dengan izin sendiri (REQ-034, REQ-035); hanya tambah.
+
+- **Kelas:** S2
+- **Retensi:** RET-ST
+- **Aturan:** UNIQUE (round_id, part_kind). Ditulis bersama putarannya pada transaksi yang sama oleh pembuat putaran, tidak diubah dan tidak dihapus. Bagian costs hanya terbaca bila permintaan membuka konteks dengan izin biaya; bagian identities hanya dengan ssk.documents.read.
+- **Kebutuhan:** REQ-034, REQ-035
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `round_id` | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds |
+| `duty_order_id` | uuid | wajib | S1 | salinan dari putaran untuk kebijakan RLS |
+| `part_kind` | text | wajib | S1 | costs atau identities |
+| `content` | jsonb | wajib | S2 | costs: {lines, total}; identities: [{sortNo, employeeNumber}] dengan NIP lengkap |
 
 ## awcms_ssk_approval_steps
 
@@ -281,6 +301,7 @@ Langkah nyata satu putaran.
 | `state` | text | wajib | S1 | waiting, open, approved, returned, rejected, skipped, closed |
 | `skip_reason` | text | opsional | S1 | no_cost, not_subunit, atau same_officer; hanya untuk skipped |
 | `opened_at` | timestamptz | opsional | S1 | dasar hitung lama tunggu |
+| `planned_holder_id` | uuid | opsional | S1 | FK awcms_ssk_office_holders; pemegang jabatan yang direncanakan saat putaran dibentuk (Plt dan Plh mendahului definitif); kosong untuk langkah dilewati |
 
 ## awcms_ssk_approval_decisions
 

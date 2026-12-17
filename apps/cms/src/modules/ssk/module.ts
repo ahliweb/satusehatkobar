@@ -265,6 +265,11 @@ export const sskModule = defineModule({
       description: "Mengubah draf ST"
     },
     {
+      activityCode: "duty_orders",
+      action: "cancel",
+      description: "Membatalkan ST yang belum terbit"
+    },
+    {
       activityCode: "duty_costs",
       action: "read",
       description: "Membaca rincian biaya"
@@ -394,6 +399,16 @@ export const sskModule = defineModule({
       rationale:
         "Append-only record of a submission (content hash and policy); the only link to a person is the created_by stamp."
     }),
+    {
+      key: "ssk.duty_order_round_parts",
+      tableName: "awcms_ssk_duty_order_round_parts",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [{ column: "created_by", references: "tenant_user" }],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "What a round keeps apart from its masked snapshot: the full employee numbers of the executors and the cost lines, each read only with its own permission (REQ-034, REQ-035). It is the frozen content the round's hash covers, so it is evidence and retained with the round; it is not part of a portability export because it is administrative content of a letter, not the person's own data. The link to a person is the created_by stamp (the submitter). The retention period is the owner's decision (OD-09)."
+    },
     stampOnly({
       key: "approval_steps",
       tableName: "awcms_ssk_approval_steps",

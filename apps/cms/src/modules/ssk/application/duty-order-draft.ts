@@ -35,7 +35,9 @@ import {
   type DutyOrderUpdateInput
 } from "../domain/duty-order-validation";
 import {
+  changedSections,
   contentSha256,
+  splitSnapshot,
   type CanonicalValue
 } from "../domain/duty-order-snapshot";
 import type { FieldError } from "../domain/master-data-validation";
@@ -43,8 +45,10 @@ import { resolveEffectivePolicy } from "./approval-policy-directory";
 import {
   getDutyOrder,
   scopePredicate,
+  type ApprovalStepView,
   type DutyOrder
 } from "./duty-order-directory";
+import { readRoundSteps } from "./duty-order-approval";
 import {
   readCostLines,
   readDestinations,
@@ -69,6 +73,9 @@ export type DraftDbFailure =
   | { kind: "UNIT_INACTIVE" }
   | { kind: "AGENDA_NOT_CONFIRMED" }
   | { kind: "TRACKING_CODE_TAKEN" }
+  | { kind: "POLICY_NOT_PUBLISHED" }
+  | { kind: "NO_ELIGIBLE_APPROVER"; stepNo: number; roleKey: string }
+  | { kind: "REASON_REQUIRED" }
   | { kind: "SCOPE_DENIED" };
 
 type PgErrorShape = {
@@ -118,6 +125,22 @@ export function classifyDraftError(error: unknown): DraftDbFailure | null {
       return { kind: "UNIT_INACTIVE" };
     case "AGENDA_NOT_CONFIRMED":
       return { kind: "AGENDA_NOT_CONFIRMED" };
+    case "POLICY_NOT_PUBLISHED":
+      return { kind: "POLICY_NOT_PUBLISHED" };
+    case "POLICY_MISMATCH":
+    case "STEP_NOT_PLANNED":
+      return { kind: "STATE_CONFLICT" };
+    case "NO_ELIGIBLE_APPROVER": {
+      const [stepNo, roleKey] = (pg.detail ?? "").split(",");
+
+      return {
+        kind: "NO_ELIGIBLE_APPROVER",
+        stepNo: Number(stepNo) || 0,
+        roleKey: roleKey ?? ""
+      };
+    }
+    case "REASON_REQUIRED":
+      return { kind: "REASON_REQUIRED" };
     default:
       break;
   }
@@ -955,7 +978,7 @@ export type SubmissionView = {
   status: "in_review";
   round: number;
   contentSha256: string;
-  steps: never[];
+  steps: ApprovalStepView[];
   warnings: ConflictView[];
 };
 
@@ -967,7 +990,8 @@ export type SubmitOutcome =
   | { outcome: "scope_denied" }
   | { outcome: "invalid"; fields: FieldError[] }
   | { outcome: "member_conflict"; trackingCodes: string[] }
-  | { outcome: "policy_not_published" };
+  | { outcome: "policy_not_published" }
+  | { outcome: "no_eligible_approver"; stepNo: number; roleKey: string };
 
 /**
  * The content a round freezes (ALG-002, REQ-007): the order, the executors with
@@ -1149,22 +1173,41 @@ export async function submitDutyOrder(
   }
 
   const snapshot = await buildSnapshot(tx, ctx, stored);
+  // The fingerprint is the one of the FULL snapshot; the round stores it in three
+  // pieces (`sql/9015`) so that no reader of the round sees an employee number or an
+  // amount that the permissions refuse (REQ-034, REQ-035).
   const hash = contentSha256(snapshot);
+  const parts = splitSnapshot(snapshot);
   const round = stored.current_round + 1;
+  const changed = await changedSectionsSincePrevious(tx, ctx, stored, parts);
   let failure: DraftDbFailure | null = null;
   let updated = 0;
 
   try {
     updated = await tx.savepoint(async (sp) => {
-      await sp`
+      const inserted = (await sp`
         INSERT INTO awcms_ssk_duty_order_rounds (
           tenant_id, duty_order_id, round_no, policy_id, snapshot,
-          content_sha256, created_by
+          content_sha256, changed_sections, created_by
         )
         VALUES (
           ${ctx.tenantId}, ${dutyOrderId}::uuid, ${round}, ${policy.id}::uuid,
-          ${snapshot}::jsonb, ${hash}, ${ctx.actorId}::uuid
+          ${parts.masked}::jsonb, ${hash}, ${changed}::text[],
+          ${ctx.actorId}::uuid
         )
+        RETURNING id
+      `) as { id: string }[];
+      const roundId = inserted[0]!.id;
+
+      await sp`
+        INSERT INTO awcms_ssk_duty_order_round_parts (
+          tenant_id, round_id, duty_order_id, part_kind, content, created_by
+        )
+        VALUES
+          (${ctx.tenantId}, ${roundId}::uuid, ${dutyOrderId}::uuid,
+           'identities', ${parts.identities}::jsonb, ${ctx.actorId}::uuid),
+          (${ctx.tenantId}, ${roundId}::uuid, ${dutyOrderId}::uuid,
+           'costs', ${parts.costs}::jsonb, ${ctx.actorId}::uuid)
       `;
 
       const rows = (await sp`
@@ -1202,6 +1245,14 @@ export async function submitDutyOrder(
         };
       case "STATE_CONFLICT":
         return { outcome: "state_conflict" };
+      case "POLICY_NOT_PUBLISHED":
+        return { outcome: "policy_not_published" };
+      case "NO_ELIGIBLE_APPROVER":
+        return {
+          outcome: "no_eligible_approver",
+          stepNo: failure.stepNo,
+          roleKey: failure.roleKey
+        };
       default:
         return { outcome: "scope_denied" };
     }
@@ -1217,11 +1268,148 @@ export async function submitDutyOrder(
       status: "in_review",
       round,
       contentSha256: hash,
-      steps: [],
+      steps: await readRoundSteps(tx, ctx, dutyOrderId, round),
       warnings: conflicts.map((conflict) => ({
         ...conflict,
         severity: "warn" as const
       }))
     }
   };
+}
+
+/**
+ * The sections that differ from the previous round, read from what the creator of
+ * a resubmission may read: the masked snapshot and the costs part (the submission
+ * runs with a cost permission). Nothing is compared for the first round.
+ */
+async function changedSectionsSincePrevious(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  stored: StoredOrder,
+  next: { masked: CanonicalValue; costs: CanonicalValue }
+): Promise<string[]> {
+  if (stored.current_round < 1) {
+    return [];
+  }
+
+  const rows = (await tx`
+    SELECT r.snapshot,
+           (SELECT p.content FROM awcms_ssk_duty_order_round_parts p
+             WHERE p.tenant_id = r.tenant_id AND p.round_id = r.id
+               AND p.part_kind = 'costs') AS costs
+    FROM awcms_ssk_duty_order_rounds r
+    WHERE r.tenant_id = ${ctx.tenantId} AND r.duty_order_id = ${stored.id}::uuid
+      AND r.round_no = ${stored.current_round}
+  `) as { snapshot: CanonicalValue; costs: CanonicalValue | null }[];
+  const previous = rows[0];
+
+  if (!previous) {
+    return [];
+  }
+
+  return changedSections(
+    {
+      masked: previous.snapshot,
+      costs: previous.costs ?? { lines: [], total: "0.00" }
+    },
+    next
+  );
+}
+
+// --- cancellation -------------------------------------------------------------------------
+
+export type CancelOutcome =
+  | { outcome: "ok"; dutyOrder: DutyOrder }
+  | { outcome: "not_found" }
+  | { outcome: "stale" }
+  | { outcome: "state_conflict"; issued: boolean }
+  | { outcome: "scope_denied" }
+  | { outcome: "reason_required" };
+
+/** The statuses a duty order is cancelled from (ALG-002); an issued one is revoked, never cancelled. */
+const CANCELLABLE_STATUSES = ["draft", "in_review", "returned", "approved"];
+
+/**
+ * Cancels a duty order that has not been issued (REQ-012, TST-012). Only the creator
+ * cancels, with a reason of ten characters or more; the order stays readable. The
+ * state machine of `sql/9016` repeats every rule, and closes the steps that were
+ * still waiting or open in the same statement chain.
+ */
+export async function cancelDutyOrder(
+  tx: Bun.TransactionSQL,
+  ctx: SskActorContext,
+  dutyOrderId: string,
+  rowVersion: number,
+  reason: string
+): Promise<CancelOutcome> {
+  const stored = await lockOrder(tx, ctx, dutyOrderId);
+
+  if (!stored) {
+    return { outcome: "not_found" };
+  }
+
+  if (stored.created_by !== ctx.actorId) {
+    return { outcome: "scope_denied" };
+  }
+
+  if (!CANCELLABLE_STATUSES.includes(stored.status)) {
+    return {
+      outcome: "state_conflict",
+      issued: ["issued", "signed"].includes(stored.status)
+    };
+  }
+
+  if (stored.row_version !== rowVersion) {
+    return { outcome: "stale" };
+  }
+
+  if (reason.trim().length < 10 || reason.trim().length > 1000) {
+    return { outcome: "reason_required" };
+  }
+
+  let failure: DraftDbFailure | null = null;
+  let updated = 0;
+
+  try {
+    updated = await tx.savepoint(async (sp) => {
+      const rows = (await sp`
+        UPDATE awcms_ssk_duty_orders
+        SET status = 'cancelled', cancel_reason = ${reason.trim()},
+            cancelled_at = now(), cancelled_by = ${ctx.actorId}::uuid,
+            row_version = row_version + 1
+        WHERE tenant_id = ${ctx.tenantId} AND id = ${dutyOrderId}::uuid
+          AND row_version = ${stored.row_version}
+        RETURNING id
+      `) as { id: string }[];
+
+      return rows.length;
+    });
+  } catch (error) {
+    // tx-swallow-ok: a refusal of the guards is an outcome, not a failure; the
+    // savepoint has been rolled back and the transaction is still usable.
+    failure = classifyDraftError(error);
+
+    if (!failure) {
+      throw error;
+    }
+  }
+
+  if (failure) {
+    switch (failure.kind) {
+      case "REASON_REQUIRED":
+        return { outcome: "reason_required" };
+      case "STATE_CONFLICT":
+        return { outcome: "state_conflict", issued: false };
+      default:
+        return { outcome: "scope_denied" };
+    }
+  }
+
+  if (updated === 0) {
+    return { outcome: "stale" };
+  }
+
+  const dutyOrder = await getDutyOrder(tx, ctx, dutyOrderId);
+
+  return dutyOrder ? { outcome: "ok", dutyOrder } : { outcome: "not_found" };
 }

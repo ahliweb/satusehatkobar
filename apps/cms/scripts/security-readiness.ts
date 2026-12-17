@@ -987,6 +987,9 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   awcms_ssk_duty_order_cost_lines: ["SELECT", "INSERT", "DELETE"],
   awcms_ssk_staff_positions: ["SELECT"],
   awcms_ssk_duty_order_rounds: ["SELECT", "INSERT"],
+  // `sql/9015` (issue S1/15): the full employee numbers and the cost lines of a
+  // round, written with it and never changed.
+  awcms_ssk_duty_order_round_parts: ["SELECT", "INSERT"],
   awcms_ssk_approval_steps: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_approval_decisions: ["SELECT", "INSERT"],
   awcms_ssk_documents: ["SELECT", "INSERT", "UPDATE"],

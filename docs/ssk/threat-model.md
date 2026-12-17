@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
-- Last updated: `2026-12-17`
-- Changeset: `Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Version: `v0.3.1`
+- Last updated: `2026-12-18`
+- Changeset: `Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -42,7 +42,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 1, 2, 3. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
 - **Cara:** NIP penuh di hasil pencarian, angka biaya di layar operator, nama di log.
-- **Mitigasi:** NIP disamarkan di server; biaya berada di operasi terpisah dengan izin sendiri; payload peristiwa hanya berisi ID.
+- **Mitigasi:** NIP disamarkan di server; biaya berada di operasi terpisah dengan izin sendiri; payload peristiwa hanya berisi ID; cuplikan putaran tidak memuat NIP lengkap maupun biaya (CHECK di database), keduanya ada di bagian putaran yang dibaca dengan izin biaya atau `ssk.documents.read` dan dibuktikan dengan peran runtime.
 - **Bukti yang dituntut:** TST-034-1, TST-035-1, TST-036-2.
 
 ### THR-003 Keputusan oleh orang yang tidak menjabat
@@ -232,21 +232,25 @@ Pencurian sesi, percobaan kata sandi, CSRF, pembatasan laju, dan rahasia di log 
 
 Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan independen**.
 
-| Pemeriksaan | Hasil |
-| --- | --- |
-| Setiap operasi punya satu izin | Ya, diperiksa otomatis |
-| Setiap tulis punya `Idempotency-Key` | Ya, diperiksa otomatis |
-| Operasi berisiko perlu verifikasi ulang | Pejabat, penerbitan alur, penerbitan templat, pencabutan |
-| Angka biaya di luar operasi biaya | Tidak ada |
-| NIP penuh di jawaban JSON | Tidak ada; hanya pada cetakan |
-| Data di peristiwa | Hanya ID dan kode |
-| Izin mitra hanya pada rute `/external`, dan sebaliknya | Ya, diperiksa otomatis |
-| Operasi tanpa akun | Satu, hanya baca, di bawah `/public/`; diperiksa otomatis |
-| Izin tamu hanya pada rute `/guest/`, dan sebaliknya | Ya, diperiksa otomatis; rute ini memakai sesi tamu, bukan sesi pegawai |
+| Pemeriksaan                                            | Hasil                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Setiap operasi punya satu izin                         | Ya, diperiksa otomatis                                                 |
+| Setiap tulis punya `Idempotency-Key`                   | Ya, diperiksa otomatis                                                 |
+| Operasi berisiko perlu verifikasi ulang                | Pejabat, penerbitan alur, penerbitan templat, pencabutan               |
+| Angka biaya di luar operasi biaya                      | Tidak ada                                                              |
+| NIP penuh di jawaban JSON                              | Tidak ada; hanya pada cetakan                                          |
+| Data di peristiwa                                      | Hanya ID dan kode                                                      |
+| Izin mitra hanya pada rute `/external`, dan sebaliknya | Ya, diperiksa otomatis                                                 |
+| Operasi tanpa akun                                     | Satu, hanya baca, di bawah `/public/`; diperiksa otomatis              |
+| Izin tamu hanya pada rute `/guest/`, dan sebaliknya    | Ya, diperiksa otomatis; rute ini memakai sesi tamu, bukan sesi pegawai |
 
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-18 - v0.3.1
+
+- THR-002: cuplikan putaran tersamar; NIP lengkap dan biaya dipisah dengan izin baca sendiri (S1/15).
 
 ### 2026-12-17 - v0.3.0
 

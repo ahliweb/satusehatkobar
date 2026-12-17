@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "bbb4a3bdedd947622d9d10362e687c75c4f0fdf7cb44c65983046677f945be68",
+  "contractSha256": "8964857053adb885ea0a99b4f0857c489016ca934a20bf5cab266d7c57944261",
   "summary": {
-    "operations": 1109,
-    "fixtures": 2693,
+    "operations": 1111,
+    "fixtures": 2698,
     "declared": 13,
-    "generated": 2680,
+    "generated": 2685,
     "skipped": 20
   },
   "sharedResponses": {
@@ -59168,6 +59168,157 @@
         }
       }
     },
+    "GET /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "steps": [
+                {
+                  "stepNo": 1,
+                  "roleKey": "example",
+                  "roleLabel": "example",
+                  "unitName": "example",
+                  "holderName": "example",
+                  "capacity": "example",
+                  "state": "waiting",
+                  "skipReason": "example",
+                  "isFinal": true
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        }
+      },
+      "operationId": "sskApprovalPreview"
+    },
+    "POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "trackingCode": "example",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "agendaId": "00000000-0000-4000-8000-000000000000",
+              "title": "example",
+              "taskText": "example",
+              "basisText": "example",
+              "startsOn": "2026-01-01",
+              "endsOn": "2026-01-01",
+              "members": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "nipMasked": "example",
+                  "rankGrade": "example",
+                  "positionTitle": "example",
+                  "unitName": "example",
+                  "isLead": true
+                }
+              ],
+              "destinations": [
+                {
+                  "placeText": "example",
+                  "regionCode": "example",
+                  "arriveOn": "2026-01-01",
+                  "leaveOn": "2026-01-01"
+                }
+              ],
+              "hasCost": true,
+              "status": "draft",
+              "currentRound": 1,
+              "activeStep": {
+                "stepNo": 1,
+                "roleLabel": "example",
+                "openedAt": "2026-01-01T00:00:00Z"
+              },
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDutyOrderCancel",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "rowVersion": 1,
+          "reason": "examplexxx"
+        }
+      }
+    },
     "GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs": {
       "responses": {
         "200": {
@@ -59354,6 +59505,9 @@
                   "summary": "example",
                   "reason": "example"
                 }
+              ],
+              "changedSections": [
+                "basics"
               ]
             },
             "meta": {}

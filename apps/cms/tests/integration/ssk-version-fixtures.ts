@@ -24,9 +24,22 @@ export async function seedPublishedPolicy(
     publisher: string;
     orgLevel?: string;
     effectiveFrom?: string;
+    /** The steps of the flow, in order; the last one must be the final one. Default: one final approver step. */
+    steps?: readonly {
+      roleKey: string;
+      unitSource: string;
+      condition: string;
+    }[];
   }
 ): Promise<string> {
   const orgLevel = input.orgLevel ?? "dinas";
+  const flow =
+    input.steps ??
+    ONE_STEP_FLOW.map((step) => ({
+      roleKey: step.roleKey,
+      unitSource: step.unitSource,
+      condition: "always"
+    }));
   const rows = (await sql`
     INSERT INTO awcms_ssk_approval_policies (tenant_id, org_level, version, created_by)
     SELECT ${input.tenantId}, ${orgLevel}, coalesce(max(version), 0) + 1, ${input.drafter}::uuid
@@ -36,11 +49,12 @@ export async function seedPublishedPolicy(
   `) as { id: string }[];
   const id = rows[0]!.id;
 
-  for (const step of ONE_STEP_FLOW) {
+  for (const [index, step] of flow.entries()) {
     await sql`
       INSERT INTO awcms_ssk_approval_policy_steps
         (tenant_id, policy_id, step_no, role_key, unit_source, condition, is_final)
-      VALUES (${input.tenantId}, ${id}, ${step.stepNo}, ${step.roleKey}, ${step.unitSource}, 'always', true)
+      VALUES (${input.tenantId}, ${id}, ${index + 1}, ${step.roleKey}, ${step.unitSource},
+              ${step.condition}, ${index === flow.length - 1})
     `;
   }
 

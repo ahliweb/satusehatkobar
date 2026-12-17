@@ -997,7 +997,9 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
           "decision",
           "issued"
         ]);
-        expect(JSON.stringify(timeline)).not.toContain("Pejabat Contoh");
+        // The steps name the official who holds or decided them (S1/15, contract
+        // `holderName`); an employee number never appears.
+        expect(timeline.steps[0]!.holderName).toBe("Pejabat Contoh 01");
         expect(JSON.stringify(timeline)).not.toMatch(/99\d{6}/);
       });
 

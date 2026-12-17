@@ -3202,6 +3202,16 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/approval-preview.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/cancel.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/costs.ts",
       "workClass": "interactive",
       "source": "factory"

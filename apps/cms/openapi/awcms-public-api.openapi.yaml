@@ -49118,6 +49118,107 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview:
+    get:
+      operationId: sskApprovalPreview
+      tags:
+        - Satu Sehat Kobar
+      summary: Preview the approval steps a submission would form
+      description: Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Applies ALG-003 to the flow in force today for the level of the order's unit and returns the steps that would be formed, each with the holder planned, the capacity, and whether it is skipped and why (REQ-014, REQ-015, REQ-018, REQ-040). It writes nothing; the submission runs the same database function. No flow in force is `409 POLICY_NOT_PUBLISHED`; a step that has to run and has nobody who may decide it is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`.
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - *a16
+        - *a13
+      responses:
+        "200":
+          description: The steps a submission would form.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - steps
+                    properties:
+                      steps:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskApprovalStep"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": *a14
+        "403": *a15
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: POLICY_NOT_PUBLISHED or NO_ELIGIBLE_APPROVER.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/ssk/duty-orders/{dutyOrderId}/cancel:
+    post:
+      operationId: sskDutyOrderCancel
+      tags:
+        - Satu Sehat Kobar
+      summary: Cancel a duty order that is not issued
+      description: "Gated by `ssk.duty_orders.cancel`. The creator cancels a draft, in review, returned or approved duty order with a reason of 10 to 1000 characters (REQ-012, TST-012-1); the order stays readable and its timeline names the cancellation. The steps still waiting or open are closed with it. An issued or signed order is `409 STATE_CONFLICT`: it is revoked by the final approver, never cancelled (TST-012-2). A user the scope reaches who is not the creator is `403 ACCESS_DENIED`; one it does not reach is `404 NOT_FOUND`. A stale `rowVersion` is `409 STALE_VERSION`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.duty_orders.cancel
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskReasonRequired"
+      responses:
+        "200":
+          description: The cancelled duty order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDutyOrder"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/ssk/duty-orders/{dutyOrderId}/costs:
     get:
       operationId: sskDutyCostsGet
@@ -49218,7 +49319,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: Submit or resubmit a duty order
-      description: "Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the approval slice (ALG-003): `steps` is empty until then and `NO_ELIGIBLE_APPROVER` is not raised yet. Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      description: "Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the database in the same transaction from the flow in force on that day (ALG-003, TST-014, TST-015, TST-040) and returned in `steps`; a step that has to run and has nobody who may decide it (the creator and the executors are left out) is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`. The round keeps a masked snapshot; the full employee numbers and the cost lines are stored apart and read only with `ssk.documents.read` and a cost permission (REQ-034, REQ-035). Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
       x-permission: ssk.duty_submissions.create
       parameters:
         - name: dutyOrderId
@@ -49260,7 +49361,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: STALE_VERSION, STATE_CONFLICT, MEMBER_CONFLICT, POLICY_NOT_PUBLISHED or IDEMPOTENCY_CONFLICT.
+          description: STALE_VERSION, STATE_CONFLICT, MEMBER_CONFLICT, POLICY_NOT_PUBLISHED, NO_ELIGIBLE_APPROVER or IDEMPOTENCY_CONFLICT.
           content:
             application/json:
               schema:
@@ -49273,7 +49374,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: Timeline of a duty order, all rounds
-      description: "Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Steps and events carry role labels only: `holderName` is null and `actorLabel` names a kind of actor until the person directory lands, and no name or employee number is ever returned (TST-036-2). The `cancelled`, `signed` and `revoked` events are not derived yet."
+      description: Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. `steps` are the steps of the round under review (the last round of a returned, rejected or cancelled order), each with the holder planned or, once decided, the one who decided, and the capacity; the decisions of earlier rounds stay in `events`, whose `actorLabel` names the office of a decision and the kind of actor otherwise (TST-013-1, TST-020-1). `changedSections` names the sections of the content that differ from the previous round and never their content (TST-020-2); it is empty for round 1. No employee number is ever returned (TST-036-2). The `cancelled` event is derived from the cancellation; the `signed` and `revoked` events are not derived yet.
       x-permission: ssk.duty_orders.read
       parameters:
         - *a16
@@ -77575,7 +77676,7 @@ components:
         holderName:
           type: string
           nullable: true
-          description: Always null until the person directory lands.
+          description: The name of the official who decided the step, else the one planned when the round was formed; null for a skipped step.
         capacity:
           type: string
           nullable: true
@@ -78431,6 +78532,7 @@ components:
       required:
         - steps
         - events
+        - changedSections
       properties:
         steps:
           type: array
@@ -78440,6 +78542,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SskTimelineEvent"
+        changedSections:
+          type: array
+          items:
+            type: string
+            enum:
+              - basics
+              - members
+              - destinations
+              - costs
     SskTimelineEvent:
       type: object
       required:
@@ -78460,6 +78571,7 @@ components:
             - submitted
             - decision
             - issued
+            - cancelled
         round:
           type: integer
           nullable: true
