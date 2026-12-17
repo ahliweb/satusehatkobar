@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Tiga belas ADR produk; hanya 0001 yang sudah diterima.`
+- Version: `v0.2.0`
+- Last updated: `2026-12-17`
+- Changeset: `ADR-SSK-0014 diterima: pengecualian Gerbang 9 dan Gerbang 15 oleh pemilik. Sebelumnya: Tiga belas ADR produk; hanya 0001 yang sudah diterima.`
 
 ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan template di [docs/adr](../../adr/README.md). Status Diusulkan berubah menjadi Diterima hanya oleh pemilik, paling lambat di Gerbang 9.
 
@@ -23,8 +23,13 @@ ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan templa
 | [0011](0011-tte-lewat-esign-client-service.md) | TTE lewat Esign Client Service, dengan OTP | Diusulkan |
 | [0012](0012-jalur-naskah-dan-adaptor-srikandi.md) | Jalur naskah per lembaga dan adaptor SRIKANDI | Diusulkan |
 | [0013](0013-pdf-tanpa-peramban-di-server.md) | PDF dibuat tanpa peramban di server | Diusulkan |
+| [0014](0014-pengecualian-gerbang-oleh-pemilik.md) | Kode fitur sebelum Gerbang 9 dan pengguna sebelum Gerbang 15 | Diterima |
 
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- ADR-SSK-0014 diterima: pengecualian Gerbang 9 dan Gerbang 15 oleh pemilik.
 
 ### 2026-12-15 - v0.1.0
 
