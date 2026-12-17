@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Pemetaan konsep lama ke spesifikasi baru.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-17`
+- Changeset: `Angka target ditetapkan pemilik sebagai sasaran (OD-12). Sebelumnya: pemetaan konsep lama ke spesifikasi baru.`
 
 Repo ini pernah berisi rancangan SSK di atas AWCMS-Micro. Pemilik memutuskan pada 15 Desember 2026 untuk mengambil konsepnya saja dan membangun ulang di atas awcms-one. Pohon lama dapat dibaca di commit `d5bda16fb4e58809e280a310f6baf04acef3bc21`. Tidak ada kode lama yang dibawa.
 
@@ -44,10 +44,14 @@ Lima hal ini tidak diatur sama sekali, padahal menyangkut uang dan keabsahan sur
 ## 4. Yang ditinggalkan
 
 - Lapisan teknis lama: Cloudflare Worker, D1, plugin EmDash, dan seluruh migrasinya.
-- Angka target 200 pengguna aktif, 10.000 dokumen per tahun, dan ketersediaan 99,5% dibawa sebagai **asumsi yang belum diukur** (OD-12).
+- Angka target 200 pengguna aktif, 10.000 dokumen per tahun, dan ketersediaan 99,5% dibawa sebagai **asumsi yang belum diukur**; pemilik menetapkannya sebagai sasaran pada 17 Desember 2026 (OD-12).
 - Rujukan peraturan lama diganti; lihat [regulasi-dan-standar.md](regulasi-dan-standar.md) §1.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Angka target menjadi sasaran yang ditetapkan pemilik (OD-12).
 
 ### 2026-12-15 - v0.1.0
 

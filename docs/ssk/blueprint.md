@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Langkah 1: tujuan, batas, arsitektur, kualitas, dan rencana keluar.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-17`
+- Changeset: `Bagian 6 dan 7: sasaran kualitas dan kekritisan important ditetapkan pemilik (OD-12), belum diukur. Sebelumnya: langkah 1.`
 
 ## 1. Masalah dan tujuan
 
@@ -93,9 +93,9 @@ Peramban tidak pernah mendapat alamat langsung ke penyimpanan objek. Setiap undu
 
 ## 6. Kebutuhan kualitas
 
-Angka di bawah adalah **usulan** untuk diputuskan (OD-12). Tidak satu pun sudah diukur.
+Angka di bawah **ditetapkan pemilik** pada 17 Desember 2026 (OD-12) sebagai sasaran. Tidak satu pun sudah diukur; masing-masing dibuktikan dengan cara di kolom terakhir sebelum Gerbang 15.
 
-| ID | Kualitas | Usulan | Cara mengukur |
+| ID | Kualitas | Sasaran | Cara mengukur |
 | --- | --- | --- | --- |
 | NFR-01 | Waktu jawab API baca, p95 | 500 ms pada 200 pengguna aktif | uji beban di staging |
 | NFR-02 | Ketersediaan jam kerja | 99,5% per bulan | pemantau luar |
@@ -108,7 +108,7 @@ Angka di bawah adalah **usulan** untuk diputuskan (OD-12). Tidak satu pun sudah 
 
 ## 7. Kekritisan dan layanan
 
-Usulan kekritisan: **important**. Bila SSK berhenti, ST masih dapat dibuat dengan cara lama, tetapi antrean dan nomor terganggu. Penetapan ada pada pemilik (OD-12).
+Kekritisan: **important** (ditetapkan pemilik 17 Desember 2026, OD-12). Bila SSK berhenti, ST masih dapat dibuat dengan cara lama, tetapi antrean dan nomor terganggu.
 
 ## 8. Rencana keluar (EXIT-001)
 
@@ -123,6 +123,10 @@ Usulan kekritisan: **important**. Bila SSK berhenti, ST masih dapat dibuat denga
 Perintah ekspornya belum ada dan tercatat di [backlog.md](backlog.md).
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Bagian 6 dan 7: usulan kualitas dan kekritisan ditetapkan pemilik sebagai sasaran (OD-12).
 
 ### 2026-12-15 - v0.1.0
 

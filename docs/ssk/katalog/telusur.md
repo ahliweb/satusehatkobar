@@ -26,7 +26,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-018 | UI-05, UI-07 | THR-004 | ALG-003 | TST-018-1, TST-018-2 | `sskApprovalDecide`, `sskApprovalPreview` |
 | REQ-019 | UI-07 | THR-008 | ALG-002, ALG-003 | TST-019-1, TST-019-2 | `sskApprovalDecide` |
 | REQ-020 | UI-06, UI-07 | THR-005 | ALG-002, ALG-003 | TST-020-1, TST-020-2 | `sskDutyOrderSubmit`, `sskDutyOrderTimeline` |
-| REQ-021 | UI-01, UI-07 | THR-001 | tidak ada | TST-021-1, TST-021-2 | `sskApprovalTaskList` |
+| REQ-021 | UI-01, UI-07 | THR-001 | tidak ada | TST-021-1, TST-021-2, TST-021-3, TST-021-4 | `sskApprovalTaskList` |
 | REQ-022 | UI-01 | THR-009 | tidak ada | TST-022-1, TST-022-2 | `sskApprovalTaskList` |
 | REQ-023 | UI-08 | THR-010 | ALG-004 | TST-023-1, TST-023-2 | `sskDocumentIssue` |
 | REQ-024 | UI-08 | THR-010 | ALG-004 | TST-024-1, TST-024-2 | `sskDocumentRevoke`, `sskNumberLedger` |

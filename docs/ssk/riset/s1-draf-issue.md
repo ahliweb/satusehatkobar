@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Draf 26 issue S1/01 sampai S1/26 dari backlog, dengan REQ, TST, dan artefak dari spesifikasi.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-17`
+- Changeset: `Batas tunggu langkah menjadi `max_wait_work_days`, bawaan 2 hari kerja (OD-07). Sebelumnya: Draf 26 issue S1/01 sampai S1/26 dari backlog, dengan REQ, TST, dan artefak dari spesifikasi.`
 
 Draf ini menjabarkan Fase S1 di [backlog.md](../backlog.md) menjadi isi issue. **Issue-nya belum dibuat di GitHub.** Pemilik produk memilih pada 15 Desember 2026 untuk membuatnya setelah [Gerbang 9](../gerbang-9.md) lolos, dari spesifikasi yang sudah diperbarui (#152). Tidak ada kode yang boleh ditulis dari draf ini sebelum itu.
 
@@ -37,7 +37,7 @@ Issue S1 tidak boleh mengunci jawaban OD. Nilai berikut dibaca dari pengaturan d
 - Pola nomor dan kode klasifikasi (OD-03): pengaturan pencacah.
 - Sebutan penerbit SPD (OD-04): `signer_title` pada templat.
 - Daftar sumber dana dan tarif (OD-05): tabel yang diisi admin.
-- Batas tunggu langkah (OD-07): `max_wait_hours`.
+- Batas tunggu langkah (OD-07): `max_wait_work_days`, bawaan 2 hari kerja (keputusan pemilik 17 Desember 2026).
 
 ## 4. Daftar dan isi
 
@@ -318,6 +318,10 @@ Issue S1 tidak boleh mengunci jawaban OD. Nilai berikut dibaca dari pengaturan d
 - **Tidak dikerjakan:** Gerbang 15 dan rilis.
 
 ## Changelog
+
+### 2026-12-17 - v0.1.1
+
+- Batas tunggu langkah menjadi `max_wait_work_days`, bawaan 2 hari kerja (OD-07).
 
 ### 2026-12-15 - v0.1.0
 

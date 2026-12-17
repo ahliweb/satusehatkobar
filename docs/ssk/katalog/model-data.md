@@ -109,7 +109,7 @@ Langkah-langkah satu versi kebijakan.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (policy_id, step_no). Tepat satu is_final per kebijakan, berada paling akhir, dan condition-nya always (CHECK dan trigger terbit).
-- **Kebutuhan:** REQ-014, REQ-016, REQ-032, REQ-040
+- **Kebutuhan:** REQ-014, REQ-016, REQ-021, REQ-032, REQ-040
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -119,7 +119,7 @@ Langkah-langkah satu versi kebijakan.
 | `unit_source` | text | wajib | S1 | own_unit, parent_unit, institution |
 | `condition` | text | wajib | S1 | always, has_cost, atau from_subunit |
 | `is_final` | boolean | wajib | S1 | langkah pejabat akhir |
-| `max_wait_hours` | integer | opsional | S1 | batas tunggu untuk penanda terlambat; nilai ditetapkan pemilik (OD-07) |
+| `max_wait_work_days` | smallint | opsional | S1 | batas tunggu dalam hari kerja (Senin sampai Jumat) untuk penanda terlambat; kosong berarti 2 hari kerja (OD-07); CHECK >= 1 |
 
 ## awcms_ssk_agendas
 

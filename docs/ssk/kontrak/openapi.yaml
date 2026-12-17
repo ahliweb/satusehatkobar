@@ -5597,25 +5597,25 @@ paths:
                           unitSource: own_unit
                           condition: always
                           isFinal: false
-                          maxWaitHours: null
+                          maxWaitWorkDays: null
                         - stepNo: 2
                           roleKey: secretary
                           unitSource: institution
                           condition: always
                           isFinal: false
-                          maxWaitHours: null
+                          maxWaitWorkDays: null
                         - stepNo: 3
                           roleKey: finance_verifier
                           unitSource: institution
                           condition: has_cost
                           isFinal: false
-                          maxWaitHours: null
+                          maxWaitWorkDays: null
                         - stepNo: 4
                           roleKey: final_approver
                           unitSource: institution
                           condition: always
                           isFinal: true
-                          maxWaitHours: null
+                          maxWaitWorkDays: null
                   nextCursor: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -5674,25 +5674,25 @@ paths:
                   unitSource: own_unit
                   condition: always
                   isFinal: false
-                  maxWaitHours: null
+                  maxWaitWorkDays: null
                 - stepNo: 2
                   roleKey: secretary
                   unitSource: institution
                   condition: always
                   isFinal: false
-                  maxWaitHours: null
+                  maxWaitWorkDays: null
                 - stepNo: 3
                   roleKey: finance_verifier
                   unitSource: institution
                   condition: has_cost
                   isFinal: false
-                  maxWaitHours: null
+                  maxWaitWorkDays: null
                 - stepNo: 4
                   roleKey: final_approver
                   unitSource: institution
                   condition: always
                   isFinal: true
-                  maxWaitHours: null
+                  maxWaitWorkDays: null
       responses:
         "201":
           description: Draf dibuat
@@ -5726,25 +5726,25 @@ paths:
                       unitSource: own_unit
                       condition: always
                       isFinal: false
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                     - stepNo: 2
                       roleKey: secretary
                       unitSource: institution
                       condition: always
                       isFinal: false
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                     - stepNo: 3
                       roleKey: finance_verifier
                       unitSource: institution
                       condition: has_cost
                       isFinal: false
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                     - stepNo: 4
                       roleKey: final_approver
                       unitSource: institution
                       condition: always
                       isFinal: true
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                 meta:
                   correlationId: corr-contoh-0001
         "400":
@@ -5892,25 +5892,25 @@ paths:
                       unitSource: own_unit
                       condition: always
                       isFinal: false
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                     - stepNo: 2
                       roleKey: secretary
                       unitSource: institution
                       condition: always
                       isFinal: false
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                     - stepNo: 3
                       roleKey: finance_verifier
                       unitSource: institution
                       condition: has_cost
                       isFinal: false
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                     - stepNo: 4
                       roleKey: final_approver
                       unitSource: institution
                       condition: always
                       isFinal: true
-                      maxWaitHours: null
+                      maxWaitWorkDays: null
                 meta:
                   correlationId: corr-contoh-0001
         "401":
@@ -13848,6 +13848,7 @@ components:
           type: string
           format: date-time
         isLate:
+          description: "Benar bila langkah sudah terbuka melewati batas tunggunya: maxWaitWorkDays langkah itu, atau 2 hari kerja bila kosong (OD-07). Hanya penanda; tidak ada jalan pintas."
           type: boolean
         contentSha256:
           type: string
@@ -14135,7 +14136,7 @@ components:
         - unitSource
         - condition
         - isFinal
-        - maxWaitHours
+        - maxWaitWorkDays
       properties:
         stepNo:
           type: integer
@@ -14156,7 +14157,8 @@ components:
             - from_subunit
         isFinal:
           type: boolean
-        maxWaitHours:
+        maxWaitWorkDays:
+          description: "Batas tunggu langkah dalam hari kerja (Senin sampai Jumat) sebelum ditandai terlambat. null berarti bawaan 2 hari kerja (OD-07). Hari libur nasional belum dihitung."
           type:
             - integer
             - "null"
