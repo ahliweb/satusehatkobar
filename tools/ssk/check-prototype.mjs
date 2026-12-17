@@ -172,6 +172,8 @@ await step("UXT-003 return from a phone", async () => {
 
 const pad = async (page) => { const canvas = page.locator("canvas.sign-pad"); await canvas.scrollIntoViewIfNeeded(); const b = await canvas.boundingBox(); await page.mouse.move(b.x + 20, b.y + 30); await page.mouse.down(); await page.mouse.move(b.x + 100, b.y + 70, { steps: 5 }); await page.mouse.move(b.x + 200, b.y + 25, { steps: 5 }); await page.mouse.up(); };
 await step("UXT-012 a guest fills the book from the QR with a password", async () => {
+  // The guest scans with their own phone: drop the staff toast left by the step above, or it lands in the guest screenshots.
+  await m.evaluate(() => { document.getElementById("toast").className = "toast hidden"; });
   await nav(m, "/tamu/k7m3q9"); await has(m, "Kata sandi buku tamu"); await shoot(m, "m-tamu-sandi", false);
   await m.getByLabel("Kata sandi buku tamu").fill("salah"); await m.getByRole("button", { name: "Lanjut" }).click(); await has(m, "Kata sandi salah. Tanyakan kepada petugas."); if (/Sisa percobaan/.test(await m.locator("main").innerText())) throw new Error("the remaining tries are disclosed");
   await m.getByLabel("Kata sandi buku tamu").fill("contoh123"); await m.getByRole("button", { name: "Lanjut" }).click(); await has(m, "Privasi"); if (/Pegawai Contoh|Pejabat Contoh/.test(await m.locator("main").innerText())) throw new Error("the guest form names staff"); await shoot(m, "m-tamu");
