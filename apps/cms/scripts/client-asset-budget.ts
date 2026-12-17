@@ -2264,8 +2264,20 @@ export const READER_BUDGET_BYTES = 39_000;
  * figures (the shared `AdminLayout` CSS bundle and the compiled catalogue are
  * not additive across lineages). A measurement of the merged build, rounded up
  * to the next 100 B plus a 100 B margin for the local/CI build difference.
+ *
+ * **Satu Sehat Kobar S1/05 (derived product) then raises it to 628,600 B**,
+ * MEASURED 628,454 B on a local build of the S1/05 head. That head stacks the
+ * S1/02 to S1/04 screen (598,407 B at S1/04's head, whose own raises to 594,400 B
+ * and 598,600 B arrive when the stack is merged), so the S1/05 delta is about
+ * +30,047 B. The delta is the two new screens, `/admin/ssk-approval-policies`
+ * (11,337 B) and `/admin/ssk-document-templates` (12,103 B), plus the DOM helper
+ * module they share (`ssk-ui-kit`, 5,365 B, one chunk and not a copy in each
+ * screen) and the six new methods of the shared API client. Neither screen
+ * carries a hand-copied form lifecycle (they bind through
+ * `admin-form-client.ts`); the dictionary of both is rendered into the page, not
+ * into a script. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 574_500;
+export const APP_BUDGET_BYTES = 628_600;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

@@ -5827,6 +5827,7 @@ paths:
                       version: 1
                       status: published
                       effectiveFrom: 2027-01-01
+                      draftedByMe: false
                       steps:
                         - stepNo: 1
                           roleKey: unit_head
@@ -5956,6 +5957,7 @@ paths:
                   version: 2
                   status: draft
                   effectiveFrom: null
+                  draftedByMe: true
                   steps:
                     - stepNo: 1
                       roleKey: unit_head
@@ -6122,6 +6124,7 @@ paths:
                   version: 2
                   status: published
                   effectiveFrom: 2027-04-01
+                  draftedByMe: false
                   steps:
                     - stepNo: 1
                       roleKey: unit_head
@@ -6149,6 +6152,25 @@ paths:
                       maxWaitWorkDays: null
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: effectiveFrom
+                            message: Tanggal berlaku tidak boleh sebelum hari ini atau sebelum versi terbit sebelumnya.
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -6339,6 +6361,8 @@ paths:
                       status: published
                       legalBasis: "Perbup 7/2025, Lampiran I"
                       signerTitle: null
+                      effectiveFrom: 2027-01-01
+                      draftedByMe: false
                       blocks:
                         - kind: heading
                           text: SURAT TUGAS
@@ -6434,6 +6458,8 @@ paths:
                   status: draft
                   legalBasis: "Perbup 7/2025, Lampiran I"
                   signerTitle: null
+                  effectiveFrom: null
+                  draftedByMe: true
                   blocks:
                     - kind: heading
                       text: SURAT TUGAS
@@ -6582,6 +6608,8 @@ paths:
                   status: published
                   legalBasis: "Perbup 7/2025, Lampiran I"
                   signerTitle: null
+                  effectiveFrom: 2027-04-01
+                  draftedByMe: false
                   blocks:
                     - kind: heading
                       text: SURAT TUGAS
@@ -6591,6 +6619,25 @@ paths:
                     - kind: signature
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: effectiveFrom
+                            message: Tanggal berlaku tidak boleh sebelum hari ini atau sebelum versi terbit sebelumnya.
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -14453,6 +14500,7 @@ components:
         - version
         - status
         - effectiveFrom
+        - draftedByMe
         - steps
       properties:
         id:
@@ -14478,6 +14526,9 @@ components:
             - string
             - "null"
           format: date
+        draftedByMe:
+          type: boolean
+          description: "true bila akun yang membaca adalah penyusun draf ini. Penyusun tidak dapat menerbitkannya (SOD-05); layar memakainya untuk menjelaskan mengapa tombol terbitkan tidak tersedia. Server tetap menolak dengan SELF_DECISION."
         steps:
           type: array
           items:
@@ -14521,6 +14572,8 @@ components:
         - status
         - legalBasis
         - signerTitle
+        - effectiveFrom
+        - draftedByMe
         - blocks
       properties:
         id:
@@ -14542,6 +14595,15 @@ components:
           type:
             - string
             - "null"
+        effectiveFrom:
+          description: "Tanggal versi ini mulai dipakai naskah baru. null selama masih draf."
+          type:
+            - string
+            - "null"
+          format: date
+        draftedByMe:
+          type: boolean
+          description: "true bila akun yang membaca adalah penyusun draf ini. Penyusun tidak dapat menerbitkannya (SOD-06); layar memakainya untuk menjelaskan mengapa tombol terbitkan tidak tersedia. Server tetap menolak dengan SELF_DECISION."
         blocks:
           type: array
           items:
@@ -14565,10 +14627,28 @@ components:
             - initials
             - signature
         text:
+          description: "Teks biasa untuk blok heading dan text (wajib di keduanya, tidak untuk jenis lain). Tidak boleh memuat tanda kurung sudut: templat bukan HTML (THR-013)."
           type: string
+          minLength: 1
           maxLength: 2000
         placeholder:
+          description: "Wajib untuk blok field, dilarang untuk jenis lain. Daftarnya tertutup; nilai di luar daftar ditolak dan semua nilai yang dipasang di tempatnya di-escape (THR-013)."
           type: string
+          enum:
+            - document.number
+            - document.date
+            - document.place
+            - unit.name
+            - unit.address
+            - duty_order.basis
+            - duty_order.purpose
+            - duty_order.location
+            - duty_order.starts_on
+            - duty_order.ends_on
+            - signer.name
+            - signer.title
+            - signer.rank
+            - signer.employee_number
     ServiceAreas:
       type: object
       additionalProperties: false

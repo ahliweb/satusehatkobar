@@ -17418,3 +17418,306 @@ msgstr "Anda tidak berwenang melihat unit dan pejabat."
 
 msgid "Units and office holders could not be loaded right now. Please try again later."
 msgstr "Unit dan pejabat tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "Takes effect later"
+msgstr "Berlaku nanti"
+
+msgid "Replaced"
+msgstr "Sudah diganti"
+
+msgid "In force from"
+msgstr "Berlaku mulai"
+
+msgid "Not set until it is published"
+msgstr "Diisi saat diterbitkan"
+
+msgid "Publish version {version}"
+msgstr "Terbitkan versi {version}"
+
+msgid "From the date you choose, new letters use this version. Letters that are already being approved or were already issued keep the version they started with."
+msgstr "Mulai tanggal yang Anda pilih, surat baru memakai versi ini. Surat yang sedang disetujui atau sudah terbit tetap memakai versi awalnya."
+
+msgid "Not before today."
+msgstr "Tidak sebelum hari ini."
+
+msgid "Choose a date that is today or later."
+msgstr "Pilih tanggal hari ini atau sesudahnya."
+
+msgid "Version published."
+msgstr "Versi diterbitkan."
+
+msgid "You drafted this version, so someone else must publish it."
+msgstr "Anda yang menyusun versi ini, jadi orang lain yang harus menerbitkannya."
+
+msgid "A published version cannot be changed. Draft a new version to change it."
+msgstr "Versi yang sudah terbit tidak dapat diubah. Susun versi baru untuk mengubahnya."
+
+msgid "Draft a new version from this one"
+msgstr "Susun versi baru dari ini"
+
+msgid "You drafted this version, so you cannot publish it. Ask another administrator."
+msgstr "Anda yang menyusun versi ini, jadi Anda tidak dapat menerbitkannya. Minta administrator lain."
+
+msgid "This version is no longer a draft. Reload the page."
+msgstr "Versi ini bukan draf lagi. Muat ulang halaman."
+
+msgid "A newer version was already published. Draft a new version instead."
+msgstr "Versi yang lebih baru sudah terbit. Susun versi baru."
+
+msgid "Approval flow"
+msgstr "Alur persetujuan"
+
+msgid "Which steps a duty letter goes through before it is approved, for each organization level."
+msgstr "Langkah yang dilalui Surat Tugas sebelum disetujui, untuk setiap tingkat organisasi."
+
+msgid "You do not have permission to view the approval flow."
+msgstr "Anda tidak berwenang melihat alur persetujuan."
+
+msgid "The approval flow could not be loaded right now. Please try again later."
+msgstr "Alur persetujuan tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "Each organization level has its own approval flow. A published version cannot be changed: to change the steps, draft a new version. Duty letters that were already submitted keep the version they were submitted with."
+msgstr "Setiap tingkat organisasi punya alur persetujuan sendiri. Versi yang sudah terbit tidak dapat diubah: untuk mengubah langkahnya, susun versi baru. Surat Tugas yang sudah diajukan tetap memakai versi saat diajukan."
+
+msgid "Versions of the approval flow"
+msgstr "Versi alur persetujuan"
+
+msgid "Approval flow versions by organization level"
+msgstr "Versi alur persetujuan menurut tingkat organisasi"
+
+msgid "No approval flow versions yet. Draft the first one below."
+msgstr "Belum ada versi alur persetujuan. Susun yang pertama di bawah."
+
+msgid "Steps"
+msgstr "Langkah"
+
+msgid "{no}. {role}, {unit}, {condition}"
+msgstr "{no}. {role}, {unit}, {condition}"
+
+msgid "final approver"
+msgstr "pejabat akhir"
+
+msgid "waits at most {days} working days"
+msgstr "menunggu paling lama {days} hari kerja"
+
+msgid "own unit"
+msgstr "unit sendiri"
+
+msgid "parent unit"
+msgstr "unit induk"
+
+msgid "whole institution"
+msgstr "seluruh lembaga"
+
+msgid "always"
+msgstr "selalu"
+
+msgid "when the letter has costs"
+msgstr "bila surat berbiaya"
+
+msgid "when it comes from a sub-unit"
+msgstr "bila berasal dari subunit"
+
+msgid "Draft a new version"
+msgstr "Susun versi baru"
+
+msgid "The new version is saved as a draft. Another administrator publishes it."
+msgstr "Versi baru disimpan sebagai draf. Administrator lain yang menerbitkannya."
+
+msgid "Step {no}"
+msgstr "Langkah {no}"
+
+msgid "Final step"
+msgstr "Langkah akhir"
+
+msgid "The last step is always decided by the final approver and always applies."
+msgstr "Langkah terakhir selalu diputuskan pejabat akhir dan selalu berlaku."
+
+msgid "Applies"
+msgstr "Berlaku"
+
+msgid "Working days before it is marked late"
+msgstr "Hari kerja sebelum ditandai terlambat"
+
+msgid "Leave empty to use the default."
+msgstr "Kosongkan untuk memakai bawaan."
+
+msgid "Add a step"
+msgstr "Tambah langkah"
+
+msgid "Remove step {no}"
+msgstr "Hapus langkah {no}"
+
+msgid "Draft saved."
+msgstr "Draf tersimpan."
+
+msgid "Enter a whole number of days, 1 or more."
+msgstr "Isi bilangan hari bulat, 1 atau lebih."
+
+msgid "The last step must be the final approver and must always apply."
+msgstr "Langkah terakhir harus pejabat akhir dan selalu berlaku."
+
+msgid "A flow takes at most {max} steps."
+msgstr "Satu alur paling banyak {max} langkah."
+
+msgid "Letter templates"
+msgstr "Templat naskah"
+
+msgid "The structure of duty letters and travel orders, and the regulation each follows."
+msgstr "Susunan Surat Tugas dan SPD, beserta peraturan yang diikuti."
+
+msgid "You do not have permission to view the letter templates."
+msgstr "Anda tidak berwenang melihat templat naskah."
+
+msgid "The letter templates could not be loaded right now. Please try again later."
+msgstr "Templat naskah tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "A template is a list of structured blocks. A published version cannot be changed: to change the letter, draft a new version. Letters that were already issued keep the version they were issued with."
+msgstr "Templat adalah daftar blok terstruktur. Versi yang sudah terbit tidak dapat diubah: untuk mengubah surat, susun versi baru. Surat yang sudah terbit tetap memakai versi saat terbit."
+
+msgid "Versions of the letter templates"
+msgstr "Versi templat naskah"
+
+msgid "Letter template versions"
+msgstr "Versi templat naskah"
+
+msgid "No letter templates yet. Draft the first one below."
+msgstr "Belum ada templat naskah. Susun yang pertama di bawah."
+
+msgid "Letter"
+msgstr "Naskah"
+
+msgid "Legal basis"
+msgstr "Dasar hukum"
+
+msgid "Signer's title"
+msgstr "Sebutan penanda tangan"
+
+msgid "Structure"
+msgstr "Susunan"
+
+msgid "Duty letter (ST)"
+msgstr "Surat Tugas (ST)"
+
+msgid "Travel order (SPD)"
+msgstr "SPD"
+
+msgid "Letterhead"
+msgstr "Kop surat"
+
+msgid "Heading"
+msgstr "Judul"
+
+msgid "Paragraph"
+msgstr "Paragraf"
+
+msgid "List of executors"
+msgstr "Daftar pelaksana"
+
+msgid "Destinations"
+msgstr "Tujuan"
+
+msgid "Itinerary"
+msgstr "Rincian perjalanan"
+
+msgid "Initials boxes"
+msgstr "Kotak paraf"
+
+msgid "Signature"
+msgstr "Tanda tangan"
+
+msgid "Letter number"
+msgstr "Nomor surat"
+
+msgid "Letter date"
+msgstr "Tanggal surat"
+
+msgid "Place of the letter"
+msgstr "Tempat surat"
+
+msgid "Unit name"
+msgstr "Nama unit"
+
+msgid "Unit address"
+msgstr "Alamat unit"
+
+msgid "Basis of the assignment"
+msgstr "Dasar penugasan"
+
+msgid "Purpose of the assignment"
+msgstr "Maksud penugasan"
+
+msgid "Place of the assignment"
+msgstr "Tempat penugasan"
+
+msgid "First day of the assignment"
+msgstr "Hari pertama penugasan"
+
+msgid "Last day of the assignment"
+msgstr "Hari terakhir penugasan"
+
+msgid "Signer's name"
+msgstr "Nama penanda tangan"
+
+msgid "Signer's title on the letter"
+msgstr "Jabatan penanda tangan"
+
+msgid "Signer's rank"
+msgstr "Pangkat penanda tangan"
+
+msgid "Signer's employee number"
+msgstr "NIP penanda tangan"
+
+msgid "Draft a new template version"
+msgstr "Susun versi templat baru"
+
+msgid "The regulation whose form the letter follows, for example its article and annex."
+msgstr "Peraturan yang bentuknya diikuti surat, misalnya pasal dan lampirannya."
+
+msgid "Travel order only: the title of the official who issues it. Leave empty for a duty letter."
+msgstr "Hanya SPD: sebutan pejabat penerbitnya. Kosongkan untuk Surat Tugas."
+
+msgid "Structure of the letter"
+msgstr "Susunan surat"
+
+msgid "Block {no}"
+msgstr "Blok {no}"
+
+msgid "Kind of block"
+msgstr "Jenis blok"
+
+msgid "Plain text. Angle brackets are not allowed."
+msgstr "Teks biasa. Tanda kurung sudut tidak diperbolehkan."
+
+msgid "Value placed here"
+msgstr "Nilai yang dipasang"
+
+msgid "Add a block"
+msgstr "Tambah blok"
+
+msgid "Remove block {no}"
+msgstr "Hapus blok {no}"
+
+msgid "Move block {no} up"
+msgstr "Naikkan blok {no}"
+
+msgid "Move block {no} down"
+msgstr "Turunkan blok {no}"
+
+msgid "Add at least one block."
+msgstr "Tambahkan sedikitnya satu blok."
+
+msgid "Enter text for this block (at most 2000 characters, no angle brackets)."
+msgstr "Isi teks blok ini (paling banyak 2000 karakter, tanpa tanda kurung sudut)."
+
+msgid "Choose the value to place in this block."
+msgstr "Pilih nilai yang dipasang pada blok ini."
+
+msgid "Enter 3 to 160 characters."
+msgstr "Isi 3 sampai 160 karakter."
+
+msgid "Only a travel order has a signer's title."
+msgstr "Hanya SPD yang punya sebutan penanda tangan."
+
+msgid "Enter at most 80 characters."
+msgstr "Isi paling banyak 80 karakter."

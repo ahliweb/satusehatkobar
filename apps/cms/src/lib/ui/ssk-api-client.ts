@@ -1,7 +1,9 @@
 /**
  * Client for the master data operations of the Satu Sehat Kobar contract
  * (`docs/ssk/kontrak/openapi.yaml`): units, office holders and unit work areas
- * (REQ-030, REQ-031, REQ-038, REQ-039; screen UI-10).
+ * (REQ-030, REQ-031, REQ-038, REQ-039; screen UI-10), and the two versioned
+ * configurations, approval policies and document templates (REQ-032 and
+ * REQ-029; screens UI-11 and UI-12).
  *
  * ## One small module, one base URL
  *
@@ -14,7 +16,8 @@
  *
  * ## Step-up
  *
- * `sskOfficeHolderAssign` and `sskOfficeHolderRevoke` are step-up operations. When
+ * `sskOfficeHolderAssign`, `sskOfficeHolderRevoke`, `sskApprovalPolicyPublish`
+ * and `sskTemplatePublish` are step-up operations. When
  * one answers `STEP_UP_REQUIRED` and the caller supplied `askStepUpCode`, the
  * client asks for the authenticator code, verifies it at the platform endpoint
  * `POST /api/v1/auth/mfa/step-up` and sends the SAME request again once, with
@@ -154,6 +157,139 @@ export type SskServiceAreas = {
   unitId: string;
   villages: { code: string; name: string }[];
   rowVersion: number;
+};
+
+export type SskPolicyStepUnitSource =
+  "own_unit" | "parent_unit" | "institution";
+export const SSK_POLICY_UNIT_SOURCES: readonly SskPolicyStepUnitSource[] = [
+  "own_unit",
+  "parent_unit",
+  "institution"
+];
+
+export type SskPolicyStepCondition = "always" | "has_cost" | "from_subunit";
+export const SSK_POLICY_CONDITIONS: readonly SskPolicyStepCondition[] = [
+  "always",
+  "has_cost",
+  "from_subunit"
+];
+
+/**
+ * The offices a policy step may name. `commitment_officer` is in the contract's
+ * `RoleKey` but cannot be appointed yet (the register stores five offices), so a
+ * step that names it could never find a decider; the form does not offer it.
+ */
+export const SSK_POLICY_STEP_ROLES: readonly SskRoleKey[] = [
+  "unit_head",
+  "secretary",
+  "admin_head",
+  "finance_verifier",
+  "final_approver"
+];
+
+/** The most steps a policy takes (`PolicyWrite.steps.maxItems`). */
+export const SSK_POLICY_MAX_STEPS = 10;
+
+export type SskPolicyStep = {
+  stepNo: number;
+  roleKey: SskRoleKey;
+  unitSource: SskPolicyStepUnitSource;
+  condition: SskPolicyStepCondition;
+  isFinal: boolean;
+  /** Working days a step may wait before it is marked late; null means the default. */
+  maxWaitWorkDays: number | null;
+};
+
+export type SskVersionStatus = "draft" | "published" | "retired";
+
+export type SskPolicy = {
+  id: string;
+  orgLevel: SskOrgLevel;
+  version: number;
+  status: SskVersionStatus;
+  effectiveFrom: string | null;
+  /** true when the reader drafted this version; the drafter cannot publish it (SOD-05). */
+  draftedByMe: boolean;
+  steps: SskPolicyStep[];
+};
+
+export type SskPolicyWrite = {
+  orgLevel: SskOrgLevel;
+  steps: SskPolicyStep[];
+};
+
+export type SskDocumentType = "st" | "spd";
+export const SSK_DOCUMENT_TYPES: readonly SskDocumentType[] = ["st", "spd"];
+
+export type SskTemplateBlockKind =
+  | "letterhead"
+  | "heading"
+  | "text"
+  | "field"
+  | "members"
+  | "destinations"
+  | "itinerary"
+  | "initials"
+  | "signature";
+export const SSK_TEMPLATE_BLOCK_KINDS: readonly SskTemplateBlockKind[] = [
+  "letterhead",
+  "heading",
+  "text",
+  "field",
+  "members",
+  "destinations",
+  "itinerary",
+  "initials",
+  "signature"
+];
+
+/**
+ * The closed list of values a `field` block may name
+ * (`TemplateBlock.placeholder` of the contract). `tests/ssk-template-blocks.test.ts`
+ * holds it equal to the contract.
+ */
+export const SSK_TEMPLATE_PLACEHOLDERS = [
+  "document.number",
+  "document.date",
+  "document.place",
+  "unit.name",
+  "unit.address",
+  "duty_order.basis",
+  "duty_order.purpose",
+  "duty_order.location",
+  "duty_order.starts_on",
+  "duty_order.ends_on",
+  "signer.name",
+  "signer.title",
+  "signer.rank",
+  "signer.employee_number"
+] as const;
+export type SskTemplatePlaceholder = (typeof SSK_TEMPLATE_PLACEHOLDERS)[number];
+
+export type SskTemplateBlock = {
+  kind: SskTemplateBlockKind;
+  text?: string;
+  placeholder?: SskTemplatePlaceholder;
+};
+
+export type SskTemplate = {
+  id: string;
+  documentType: SskDocumentType;
+  version: number;
+  status: SskVersionStatus;
+  legalBasis: string;
+  signerTitle: string | null;
+  effectiveFrom: string | null;
+  /** true when the reader drafted this version; the drafter cannot publish it (SOD-06). */
+  draftedByMe: boolean;
+  blocks: SskTemplateBlock[];
+};
+
+export type SskTemplateWrite = {
+  documentType: SskDocumentType;
+  legalBasis: string;
+  signerTitle?: string | null;
+  blocks: SskTemplateBlock[];
 };
 
 export type SskPage<T> = { items: T[]; nextCursor: string | null };
@@ -329,6 +465,34 @@ export function createSskApi(options: SskApiOptions = {}) {
     /** `sskAccountSearch`: active accounts by name; `search` is required, 2 characters or more. */
     searchAccounts: (query: { search: string; limit?: string }) =>
       read<{ items: SskAccountCandidate[] }>("/accounts", compact(query)),
+    listApprovalPolicies: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+    }) => read<SskPage<SskPolicy>>("/approval-policies", compact(query)),
+    createApprovalPolicy: (body: SskPolicyWrite) =>
+      write<SskPolicy>("POST", "/approval-policies", body),
+    publishApprovalPolicy: (policyId: string, effectiveFrom: string) =>
+      write<SskPolicy>(
+        "POST",
+        `/approval-policies/${encodeURIComponent(policyId)}/publish`,
+        { effectiveFrom },
+        { stepUp: true }
+      ),
+    listTemplates: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+    }) => read<SskPage<SskTemplate>>("/document-templates", compact(query)),
+    createTemplate: (body: SskTemplateWrite) =>
+      write<SskTemplate>("POST", "/document-templates", body),
+    publishTemplate: (templateId: string, effectiveFrom: string) =>
+      write<SskTemplate>(
+        "POST",
+        `/document-templates/${encodeURIComponent(templateId)}/publish`,
+        { effectiveFrom },
+        { stepUp: true }
+      ),
     getServiceAreas: (unitId: string) =>
       read<SskServiceAreas>(
         `/units/${encodeURIComponent(unitId)}/service-areas`

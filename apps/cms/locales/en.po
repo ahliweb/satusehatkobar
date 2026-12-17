@@ -17502,3 +17502,306 @@ msgstr ""
 
 msgid "Units and office holders could not be loaded right now. Please try again later."
 msgstr ""
+
+msgid "Takes effect later"
+msgstr ""
+
+msgid "Replaced"
+msgstr ""
+
+msgid "In force from"
+msgstr ""
+
+msgid "Not set until it is published"
+msgstr ""
+
+msgid "Publish version {version}"
+msgstr ""
+
+msgid "From the date you choose, new letters use this version. Letters that are already being approved or were already issued keep the version they started with."
+msgstr ""
+
+msgid "Not before today."
+msgstr ""
+
+msgid "Choose a date that is today or later."
+msgstr ""
+
+msgid "Version published."
+msgstr ""
+
+msgid "You drafted this version, so someone else must publish it."
+msgstr ""
+
+msgid "A published version cannot be changed. Draft a new version to change it."
+msgstr ""
+
+msgid "Draft a new version from this one"
+msgstr ""
+
+msgid "You drafted this version, so you cannot publish it. Ask another administrator."
+msgstr ""
+
+msgid "This version is no longer a draft. Reload the page."
+msgstr ""
+
+msgid "A newer version was already published. Draft a new version instead."
+msgstr ""
+
+msgid "Approval flow"
+msgstr ""
+
+msgid "Which steps a duty letter goes through before it is approved, for each organization level."
+msgstr ""
+
+msgid "You do not have permission to view the approval flow."
+msgstr ""
+
+msgid "The approval flow could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "Each organization level has its own approval flow. A published version cannot be changed: to change the steps, draft a new version. Duty letters that were already submitted keep the version they were submitted with."
+msgstr ""
+
+msgid "Versions of the approval flow"
+msgstr ""
+
+msgid "Approval flow versions by organization level"
+msgstr ""
+
+msgid "No approval flow versions yet. Draft the first one below."
+msgstr ""
+
+msgid "Steps"
+msgstr ""
+
+msgid "{no}. {role}, {unit}, {condition}"
+msgstr ""
+
+msgid "final approver"
+msgstr ""
+
+msgid "waits at most {days} working days"
+msgstr ""
+
+msgid "own unit"
+msgstr ""
+
+msgid "parent unit"
+msgstr ""
+
+msgid "whole institution"
+msgstr ""
+
+msgid "always"
+msgstr ""
+
+msgid "when the letter has costs"
+msgstr ""
+
+msgid "when it comes from a sub-unit"
+msgstr ""
+
+msgid "Draft a new version"
+msgstr ""
+
+msgid "The new version is saved as a draft. Another administrator publishes it."
+msgstr ""
+
+msgid "Step {no}"
+msgstr ""
+
+msgid "Final step"
+msgstr ""
+
+msgid "The last step is always decided by the final approver and always applies."
+msgstr ""
+
+msgid "Applies"
+msgstr ""
+
+msgid "Working days before it is marked late"
+msgstr ""
+
+msgid "Leave empty to use the default."
+msgstr ""
+
+msgid "Add a step"
+msgstr ""
+
+msgid "Remove step {no}"
+msgstr ""
+
+msgid "Draft saved."
+msgstr ""
+
+msgid "Enter a whole number of days, 1 or more."
+msgstr ""
+
+msgid "The last step must be the final approver and must always apply."
+msgstr ""
+
+msgid "A flow takes at most {max} steps."
+msgstr ""
+
+msgid "Letter templates"
+msgstr ""
+
+msgid "The structure of duty letters and travel orders, and the regulation each follows."
+msgstr ""
+
+msgid "You do not have permission to view the letter templates."
+msgstr ""
+
+msgid "The letter templates could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "A template is a list of structured blocks. A published version cannot be changed: to change the letter, draft a new version. Letters that were already issued keep the version they were issued with."
+msgstr ""
+
+msgid "Versions of the letter templates"
+msgstr ""
+
+msgid "Letter template versions"
+msgstr ""
+
+msgid "No letter templates yet. Draft the first one below."
+msgstr ""
+
+msgid "Letter"
+msgstr ""
+
+msgid "Legal basis"
+msgstr ""
+
+msgid "Signer's title"
+msgstr ""
+
+msgid "Structure"
+msgstr ""
+
+msgid "Duty letter (ST)"
+msgstr ""
+
+msgid "Travel order (SPD)"
+msgstr ""
+
+msgid "Letterhead"
+msgstr ""
+
+msgid "Heading"
+msgstr ""
+
+msgid "Paragraph"
+msgstr ""
+
+msgid "List of executors"
+msgstr ""
+
+msgid "Destinations"
+msgstr ""
+
+msgid "Itinerary"
+msgstr ""
+
+msgid "Initials boxes"
+msgstr ""
+
+msgid "Signature"
+msgstr ""
+
+msgid "Letter number"
+msgstr ""
+
+msgid "Letter date"
+msgstr ""
+
+msgid "Place of the letter"
+msgstr ""
+
+msgid "Unit name"
+msgstr ""
+
+msgid "Unit address"
+msgstr ""
+
+msgid "Basis of the assignment"
+msgstr ""
+
+msgid "Purpose of the assignment"
+msgstr ""
+
+msgid "Place of the assignment"
+msgstr ""
+
+msgid "First day of the assignment"
+msgstr ""
+
+msgid "Last day of the assignment"
+msgstr ""
+
+msgid "Signer's name"
+msgstr ""
+
+msgid "Signer's title on the letter"
+msgstr ""
+
+msgid "Signer's rank"
+msgstr ""
+
+msgid "Signer's employee number"
+msgstr ""
+
+msgid "Draft a new template version"
+msgstr ""
+
+msgid "The regulation whose form the letter follows, for example its article and annex."
+msgstr ""
+
+msgid "Travel order only: the title of the official who issues it. Leave empty for a duty letter."
+msgstr ""
+
+msgid "Structure of the letter"
+msgstr ""
+
+msgid "Block {no}"
+msgstr ""
+
+msgid "Kind of block"
+msgstr ""
+
+msgid "Plain text. Angle brackets are not allowed."
+msgstr ""
+
+msgid "Value placed here"
+msgstr ""
+
+msgid "Add a block"
+msgstr ""
+
+msgid "Remove block {no}"
+msgstr ""
+
+msgid "Move block {no} up"
+msgstr ""
+
+msgid "Move block {no} down"
+msgstr ""
+
+msgid "Add at least one block."
+msgstr ""
+
+msgid "Enter text for this block (at most 2000 characters, no angle brackets)."
+msgstr ""
+
+msgid "Choose the value to place in this block."
+msgstr ""
+
+msgid "Enter 3 to 160 characters."
+msgstr ""
+
+msgid "Only a travel order has a signer's title."
+msgstr ""
+
+msgid "Enter at most 80 characters."
+msgstr ""

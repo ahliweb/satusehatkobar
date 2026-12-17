@@ -1,6 +1,9 @@
 /**
- * A bare page that mounts the Satu Sehat Kobar units screen (UI-10) against the
- * contract mock, for development and for `ssk-master-data.e2e.ts`.
+ * Bare pages that mount the Satu Sehat Kobar screens against the contract mock,
+ * for development and for the Playwright suites of this folder: `/` is the units
+ * screen (UI-10, `ssk-master-data.e2e.ts`), `/policies` the approval flow (UI-11)
+ * and `/templates` the letter templates (UI-12, both in
+ * `ssk-approval-template.e2e.ts`).
  *
  *   bun tests/ssk-mock/harness.ts [--port 4325]
  *
@@ -32,6 +35,7 @@ import { join, resolve } from "node:path";
 
 import { getTranslatorFor } from "../../src/lib/i18n";
 import { buildSskUiText } from "../../src/lib/ui/ssk-master-data-text";
+import { buildSskVersionedText } from "../../src/lib/ui/ssk-versioned-text";
 import { createHandler } from "../../../../tools/ssk/mock";
 import { loadSpec } from "../../../../tools/ssk/lib";
 
@@ -56,13 +60,21 @@ export async function startHarness(port = 0) {
   }[] = [];
   const log: HarnessRequest[] = [];
 
-  const built = await Bun.build({
-    entrypoints: [join(CMS_ROOT, "tests/ssk-mock/harness-entry.ts")],
-    target: "browser",
-    minify: false
-  });
-  if (!built.success) throw new Error("The harness bundle did not build.");
-  const script = await built.outputs[0]!.text();
+  const bundle = async (entry: string): Promise<string> => {
+    const built = await Bun.build({
+      entrypoints: [join(CMS_ROOT, "tests/ssk-mock", entry)],
+      target: "browser",
+      minify: false
+    });
+    if (!built.success) throw new Error(`The ${entry} bundle did not build.`);
+
+    return built.outputs[0]!.text();
+  };
+  const scripts = {
+    "/entry.js": await bundle("harness-entry.ts"),
+    "/policy-entry.js": await bundle("harness-policy-entry.ts"),
+    "/template-entry.js": await bundle("harness-template-entry.ts")
+  } as Record<string, string>;
 
   const css = ["tokens", "motion", "admin", "admin-screens"]
     .map((name) =>
@@ -70,14 +82,40 @@ export async function startHarness(port = 0) {
     )
     .join("\n");
   const { t } = getTranslatorFor("id");
-  const text = JSON.stringify(buildSskUiText(t));
-  const page = `<!doctype html>
+  const attr = (value: unknown): string =>
+    JSON.stringify(value).replace(/'/g, "&#39;");
+  const shell = (
+    title: string,
+    rootId: string,
+    dictionary: unknown,
+    script: string
+  ): string => `<!doctype html>
 <html lang="id" data-theme="light">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unit dan pejabat</title><link rel="stylesheet" href="/styles.css"></head>
-<body><main id="main" class="admin-main"><h1>${t("Units and office holders")}</h1>
-<div id="ssk-master-data-root" data-ui-text='${text.replace(/'/g, "&#39;")}'></div></main>
-<script type="module" src="/entry.js"></script></body></html>`;
+<title>${title}</title><link rel="stylesheet" href="/styles.css"></head>
+<body><main id="main" class="admin-main"><h1>${title}</h1>
+<div id="${rootId}" data-ui-text='${attr(dictionary)}'></div></main>
+<script type="module" src="${script}"></script></body></html>`;
+  const pages: Record<string, string> = {
+    "/": shell(
+      t("Units and office holders"),
+      "ssk-master-data-root",
+      buildSskUiText(t),
+      "/entry.js"
+    ),
+    "/policies": shell(
+      t("Approval flow"),
+      "ssk-approval-root",
+      buildSskVersionedText(t),
+      "/policy-entry.js"
+    ),
+    "/templates": shell(
+      t("Letter templates"),
+      "ssk-template-root",
+      buildSskVersionedText(t),
+      "/template-entry.js"
+    )
+  };
 
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -85,12 +123,12 @@ export async function startHarness(port = 0) {
     async fetch(request) {
       const url = new URL(request.url);
 
-      if (url.pathname === "/")
-        return new Response(page, {
+      if (pages[url.pathname])
+        return new Response(pages[url.pathname], {
           headers: { "Content-Type": "text/html; charset=utf-8" }
         });
-      if (url.pathname === "/entry.js")
-        return new Response(script, {
+      if (scripts[url.pathname])
+        return new Response(scripts[url.pathname], {
           headers: { "Content-Type": "text/javascript" }
         });
       if (url.pathname === "/styles.css")
