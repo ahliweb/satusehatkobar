@@ -2,11 +2,13 @@
 
 ## Metadata
 
-- Version: `v0.1.3`
+- Version: `v0.2.0`
 - Last updated: `2026-12-17`
-- Changeset: `Slice E1 dan E2: OD-18 dan OD-19 diputuskan; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara menunggu pihak luar. Sebelumnya: Semua OD yang menahan Gerbang 9 slice S1 sudah diputuskan; gerbang tetap belum lolos.`
+- Changeset: `Pengecualian pemilik (ADR-SSK-0014): kode S1 dimulai; gerbang tetap belum lolos, butir non-teknis pindah ke Gerbang 15. Sebelumnya: Slice E1 dan E2: OD-18 dan OD-19 diputuskan; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara menunggu pihak luar. Sebelumnya: Semua OD yang menahan Gerbang 9 slice S1 sudah diputuskan; gerbang tetap belum lolos.`
 
 **Hasil 15 Desember 2026: belum lolos.** Halaman ini persiapan, bukan berita acara. Berita acara dibuat orang yang berwenang setelah semua butir terbukti.
+
+**Pengecualian pemilik, 17 Desember 2026 ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)):** kode fitur slice S1 dimulai walaupun gerbang ini belum lolos. Gerbang ini **tetap belum lolos**. Butir di bagian 2 yang memerlukan orang pindah menjadi syarat Gerbang 15 dan dikerjakan sambil SSK dipakai. Slice T1, E1, dan E2 tetap menunggu gerbangnya sendiri.
 
 ## 1. Butir yang dapat diperiksa dengan perintah
 
@@ -70,6 +72,10 @@ Tambahan untuk slice E2, yang juga punya gerbang sendiri:
 Perubahan spesifikasi setelah Gerbang 9 kembali melewati gerbang ini untuk bagian yang berubah. Kode tidak boleh mendahului spesifikasinya.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- Pengecualian pemilik (ADR-SSK-0014): kode S1 dimulai; gerbang tetap belum lolos, butir non-teknis pindah ke Gerbang 15.
 
 ### 2026-12-17 - v0.1.3
 
