@@ -18,7 +18,7 @@
  * Three admin screens exist: units and office holders (`/admin/ssk-units`, built in
  * S1/02 against the contract mock and joined to the server in S1/04), and the
  * approval flow and letter templates (`/admin/ssk-approval-policies` and
- * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joins
+ * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joined
  * them to the server of S1/06). The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
@@ -99,24 +99,20 @@ export const sskModule = defineModule({
       order: 20,
       requiredPermission: "ssk.units.read"
     },
-    // The approval flow and letter template screens (S1/05) are built against the
-    // contract mock and not yet joined to the server. The sidebar accepts only a
-    // key this module declares, and the only other one seeded today is
-    // `ssk.duty_orders.read`, so it stands in as a VISIBILITY filter only. It
-    // authorizes nothing: the API will enforce `ssk.approval_policies.read` and
-    // `ssk.document_templates.read` itself.
-    // TODO(S1/07, issue 184): switch to those keys when they are seeded.
+    // The approval flow and letter template screens (S1/05, joined to the server in
+    // S1/07) are visible to whoever holds their own `read` key; which controls they
+    // show follows `configure` and `publish`, and the API enforces every key again.
     {
       labelKey: "admin.layout.nav_ssk_approval_policies",
       path: "/admin/ssk-approval-policies",
       order: 30,
-      requiredPermission: "ssk.duty_orders.read"
+      requiredPermission: "ssk.approval_policies.read"
     },
     {
       labelKey: "admin.layout.nav_ssk_document_templates",
       path: "/admin/ssk-document-templates",
       order: 40,
-      requiredPermission: "ssk.duty_orders.read"
+      requiredPermission: "ssk.document_templates.read"
     }
   ],
   // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept

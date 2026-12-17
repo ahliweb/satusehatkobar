@@ -8,18 +8,19 @@
  *
  * The page reads no data on the server: `ssk-template-screen.ts` renders into the
  * root element and talks to `/api/v1/ssk/document-templates` through
- * `ssk-api-client.ts`. The screen was built against the contract mock in step
- * 11.1; slice S1/07 joins it to the real routes without changing it.
+ * `ssk-api-client.ts`, now the real routes (development flow step 11.3; the screen
+ * was built against the contract mock in step 11.1 and nothing in it changed for
+ * the switch).
  *
  * ## Access
  *
- * The entry decision goes through `loadAdminScreen`. Until the server exists
- * (slice S1/06 seeds the keys) the entry asks for `ssk.duty_orders.read`, the one
- * key that is seeded today, as a stand-in; slice S1/07 switches it to
- * `ssk.document_templates.read`. The same transaction asks, with `can`, for the
- * stand-in of each control; a control that is not held is not rendered. That is a
- * convenience only: the API enforces every key again, and the database enforces
- * the scope of rows.
+ * The entry decision goes through `loadAdminScreen`, as every admin screen's
+ * does, and asks for `ssk.document_templates.read`. The same transaction then asks, with
+ * `can`, for `ssk.document_templates.configure` (drafting a version) and
+ * `ssk.document_templates.publish` (publishing one); a control that is not held is not
+ * rendered. That is a convenience only: the API enforces every key again, a
+ * publication needs a fresh step-up, and the database enforces the scope of rows
+ * and that whoever drafted a version does not publish it.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
@@ -37,7 +38,7 @@ const screen = await loadAdminScreen({
   workClass: "interactive",
   authorize: {
     moduleKey: "ssk",
-    activityCode: "duty_orders",
+    activityCode: "document_templates",
     action: "read"
   },
   // No rows are read here: the screen reads through the API. Only the questions
@@ -45,13 +46,13 @@ const screen = await loadAdminScreen({
   load: async ({ can }) => ({
     configure: await can({
       moduleKey: "ssk",
-      activityCode: "duty_orders",
-      action: "read"
+      activityCode: "document_templates",
+      action: "configure"
     }),
     publish: await can({
       moduleKey: "ssk",
-      activityCode: "duty_orders",
-      action: "read"
+      activityCode: "document_templates",
+      action: "publish"
     })
   }),
   onError: (error) => {

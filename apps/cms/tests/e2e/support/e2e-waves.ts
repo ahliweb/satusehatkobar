@@ -130,6 +130,11 @@ export const WRITE_WAVE: readonly string[] = [
   // offices, people and villages, which no other spec's screen counts, but it
   // mutates through the app.
   "admin-ssk-units.e2e.ts",
+  // Issue S1/07 (Satu Sehat Kobar) - drives `/admin/ssk-approval-policies` and
+  // `/admin/ssk-document-templates` as two seeded SSK administrators: drafts and
+  // publishes flow and letter template versions. It writes versions of the dinas
+  // flow and of the duty letter template, which no other spec reads.
+  "admin-ssk-approval-templates.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with
