@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
+- Version: `v0.3.0`
 - Last updated: `2026-12-17`
-- Changeset: `IP klien di belakang Cloudflare dan Traefik diukur di staging: hanya IP edge Cloudflare yang sampai, sehingga tidak ada nilai TRUSTED_PROXY_HOP_COUNT yang benar sebelum Traefik memercayai Cloudflare (keputusan pemilik). Sebelumnya: pelajaran pemasangan staging pertama.`
+- Changeset: `Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -94,7 +94,7 @@ Hapus berkas sementara itu setelah dipakai. Untuk membandingkan nilai, bandingka
   - `DATABASE_URL` dengan peran `awcms_app`, **bukan** pemilik atau superuser. `WORKER_DATABASE_URL` dengan peran `awcms_worker`. Biarkan `SETUP_DATABASE_URL` kosong di berkas itu (celah yang dicatat di [deployment.md](../deployment.md), bagian "A known gap").
   - `AUTH_IP_HASH_SECRET` dan `IDEMPOTENCY_HMAC_SECRET` (minimal 32 karakter; tanpa yang kedua mutasi idempoten ditolak).
   - `AUTH_COOKIE_SECURE=true`.
-  - `TRUSTED_PROXY_ENABLED=true` karena aplikasi di belakang Traefik dan Cloudflare. `TRUSTED_PROXY_HOP_COUNT` dibiarkan kosong (bawaan 1) sampai Traefik memercayai Cloudflare, lalu `2`. Alasannya dan cara mengukurnya ada di bagian 11.
+  - `TRUSTED_PROXY_ENABLED=true` karena aplikasi di belakang Traefik dan Cloudflare. `TRUSTED_PROXY_HOP_COUNT=2`, karena Traefik bersama memercayai rentang IP Cloudflare (staging sejak 17 Desember 2026). Alasannya dan cara mengukurnya ada di bagian 11.
 - **Cek:** `ls -la .env apps/cms` menunjukkan kedua berkas `.env` berizin `-rw-------`; `git status --short` tidak memuat keduanya.
 - **Mundur:** hapus berkas. Rotasi rahasia adalah pekerjaan pemilik.
 
@@ -212,30 +212,42 @@ Pola dasarnya ada di `ops/awcms-one-backup.crontab`. Untuk pekerjaan terjadwal m
 
 Pembatasan laju (termasuk batas percobaan login) dan log memakai IP klien dari `X-Forwarded-For`, diambil dari entri ke-`TRUSTED_PROXY_HOP_COUNT` dihitung dari kanan (`apps/cms/src/lib/security/rate-limit.ts`). Nilainya bergantung pada apakah Traefik bersama memercayai Cloudflare.
 
-**Hasil ukur di staging, 17 Desember 2026.** Wadah penguji sementara dipasang di belakang Traefik pada jalur `/__xff-probe` milik `ssk-staging.dinkes.top`. Wadah itu hanya melaporkan bentuk header: jumlah entri dan jenisnya, tanpa alamat. Wadah dihapus setelah pengukuran.
+**Ukuran pertama di staging, 17 Desember 2026.** Wadah penguji sementara dipasang di belakang Traefik pada jalur `/__xff-probe` milik `ssk-staging.dinkes.top`. Wadah itu hanya melaporkan bentuk header: jumlah entri dan jenisnya, tanpa alamat. Wadah dihapus setelah pengukuran.
 
 - **Tanpa `X-Forwarded-For`:** 1 entri, alamat publik yang bukan IP klien (`CF-Connecting-IP` berbeda).
 - **Dengan `X-Forwarded-For` palsu, satu atau dua entri:** sama, 1 entri. Entri palsu dibuang.
 
-Artinya Traefik tidak memercayai header dari Cloudflare: Traefik membuang `X-Forwarded-For` yang datang lalu menulis alamat lawan bicaranya, yaitu edge Cloudflare. Header palsu memang tidak bisa dipakai menembus batas laju, tetapi **semua pengguna yang lewat edge Cloudflare yang sama berbagi satu jatah**, dan log mencatat IP Cloudflare. Tidak ada nilai `TRUSTED_PROXY_HOP_COUNT` yang memperbaikinya: dengan `2`, header satu entri dianggap tidak melewati rantai dan aplikasi memakai alamat Traefik, yang lebih buruk. Karena itu nilainya tetap kosong (bawaan 1) untuk sementara.
+Artinya Traefik tidak memercayai header dari Cloudflare: Traefik membuang `X-Forwarded-For` yang datang lalu menulis alamat lawan bicaranya, yaitu edge Cloudflare. Header palsu memang tidak bisa dipakai menembus batas laju, tetapi **semua pengguna yang lewat edge Cloudflare yang sama berbagi satu jatah**, dan log mencatat IP Cloudflare. Tidak ada nilai `TRUSTED_PROXY_HOP_COUNT` yang memperbaikinya: dengan `2`, header satu entri dianggap tidak melewati rantai dan aplikasi memakai alamat Traefik, yang lebih buruk. Karena itu nilainya dibiarkan kosong (bawaan 1) sampai Traefik diubah.
 
 **Keputusan pemilik, 17 Desember 2026 (dialog pilihan baku):** Traefik memercayai Cloudflare. Pilihan lain yang tidak dipilih: aplikasi membaca `CF-Connecting-IP` (perlu perubahan di hulu dan origin yang hanya menerima Cloudflare), atau membiarkannya dan menahan Gerbang 15.
 
-Langkah:
+Langkah (semuanya sudah dikerjakan untuk staging pada 17 Desember 2026; lihat "Keadaan sekarang" di bawah):
 
-1. **(eksekusi pemilik)** Tambahkan `forwardedHeaders.trustedIPs` berisi rentang IP Cloudflare (sumber: `https://www.cloudflare.com/ips/`) pada entrypoint `https` proxy bersama, lewat konfigurasi proxy di Coolify. Ini mengubah perilaku untuk semua aplikasi di host itu: mereka mulai menerima IP klien asli. Daftar Cloudflare berubah sesekali dan harus dirawat.
+1. Tambahkan `forwardedHeaders.trustedIPs` berisi rentang IP Cloudflare (sumber: `https://www.cloudflare.com/ips/`) pada entrypoint `https` proxy bersama. Simpan lewat konfigurasi proxy milik Coolify, bukan dengan menyunting berkas compose proxy langsung, karena Coolify menulis ulang berkas itu setiap kali menyalakan proxy. Menyalakan ulang proxy adalah operasi layanan: semua aplikasi di host berhenti beberapa detik, jadi pilihannya lewat dialog pemilik. Sesudahnya semua aplikasi di host menerima IP klien asli. Daftar Cloudflare berubah sesekali dan harus dirawat.
 2. Ukur ulang dengan wadah penguji yang sama. Hasil yang diharapkan: tanpa header palsu, 2 entri dengan entri kiri sama dengan `CF-Connecting-IP`; dengan header palsu, entri palsu hanya menambah di sebelah kiri, dan entri kedua dari kanan tetap sama dengan `CF-Connecting-IP`.
 3. Bila hasilnya sesuai, setel `TRUSTED_PROXY_HOP_COUNT=2` di berkas `.env` direktori `apps/cms`, lalu buat ulang `cms` (`docker compose -p "$P" $F up -d cms`; `restart` tidak membaca ulang `env_file`). Henti singkat staging saat wadah dibuat ulang.
 4. Cek: kesehatan `200`, dan login dari dua jaringan berbeda tidak saling menghabiskan jatah.
 
-Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Perubahan Traefik dikembalikan pemilik.
+**Keadaan sekarang (17 Desember 2026).** Langkah 1 dikerjakan atas pilihan pemilik di dialog pilihan baku. Hasil ukur ulang dengan wadah penguji yang sama:
+
+- **Tanpa `X-Forwarded-For`:** 2 entri. Kiri sama dengan `CF-Connecting-IP`, kanan adalah edge Cloudflare.
+- **Dengan satu atau dua entri palsu:** 3 dan 4 entri. Entri palsu hanya menambah di sebelah kiri; entri kedua dari kanan tetap sama dengan `CF-Connecting-IP`.
+
+Staging lalu memakai `TRUSTED_PROXY_HOP_COUNT=2`. Kesehatan `200` setelah `cms` dibuat ulang. Uji login dari dua jaringan berbeda (langkah 4) belum dikerjakan dan butuh orang di dua jaringan.
+
+Dua pelajaran dari proxy bersama:
+
+- Saat menyalakan proxy, Coolify juga menulis ulang berkas rute miliknya sendiri. Router dari berkas lain untuk host yang sama, misalnya yang memasang Basic Auth, bisa kalah karena prioritasnya sama. Router yang harus menang perlu `priority` eksplisit. Sesudah menyalakan ulang proxy, periksa juga rute yang dilindungi, bukan hanya aplikasi sendiri.
+- Middleware daftar izin IP di Traefik membaca alamat lawan bicara, bukan `X-Forwarded-For`, sehingga daftar izin "hanya Cloudflare" milik aplikasi lain tetap bekerja.
+
+Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Mengembalikan Traefik berarti menghapus argumen `trustedIPs` dari konfigurasi proxy di Coolify dan menyalakan ulang proxy (operasi layanan, pilihan pemilik); itu berlaku untuk semua aplikasi di host.
 
 ## Catatan produksi
 
 - Produksi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik).
 - Rahasia produksi berbeda dari staging. Data nyata tidak pernah masuk staging.
 - Langkah 1 untuk `ssk.dinkes.top` baru dikerjakan saat produksi akan dinyalakan.
-- `TRUSTED_PROXY_HOP_COUNT` produksi mengikuti bagian 11 dan diukur ulang di stack produksi sebelum dinyalakan; jangan menyalin nilai staging tanpa ukur.
+- `TRUSTED_PROXY_HOP_COUNT` produksi mengikuti bagian 11. Proxy bersama sudah memercayai Cloudflare, jadi nilai yang diharapkan juga `2`, tetapi tetap diukur ulang di stack produksi sebelum dinyalakan; jangan menyalin nilai staging tanpa ukur.
 
 ## Langkah template yang tidak berlaku untuk SSK
 
@@ -246,12 +258,16 @@ Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Perubahan Traef
 ## Yang belum pasti, harus dicek di server sebelum dijalankan
 
 - Terbukti pada staging 17 Desember 2026: Docker Compose v5.8.1 menerima override ini (`config -q` lolos), entrypoint `http`/`https` dan resolver `letsencrypt` sesuai, `https://ssk-staging.dinkes.top/api/v1/health` menjawab 200, dan HTTP dialihkan ke HTTPS.
-- `TRUSTED_PROXY_HOP_COUNT`: diukur 17 Desember 2026 (bagian 11). Selama Traefik belum memercayai Cloudflare, aplikasi hanya melihat IP edge Cloudflare. Ini penghalang produksi sampai langkah bagian 11 selesai dan diukur ulang. `config:validate` menolak variabel itu bila `TRUSTED_PROXY_ENABLED` tidak `true`.
+- `TRUSTED_PROXY_HOP_COUNT`: selesai untuk staging 17 Desember 2026 (bagian 11): Traefik memercayai Cloudflare, ukur ulang sesuai, nilai `2`. Untuk produksi tinggal diukur ulang di stack produksi. `config:validate` menolak variabel itu bila `TRUSTED_PROXY_ENABLED` tidak `true`.
 - Kapasitas (memori, disk) untuk PostgreSQL 18 tambahan.
 - `docker compose ... run --rm jobs bun run config:validate` (skrip ada di `apps/cms/package.json`) belum dicoba; gunakan sebagai pemeriksaan tambahan, bukan syarat.
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-17 - v0.3.0
+
+- Bagian 11: Traefik bersama memercayai rentang IP Cloudflare (pilihan pemilik). Ukur ulang sesuai harapan: entri kedua dari kanan selalu IP klien, entri palsu tetap di kiri. Staging memakai `TRUSTED_PROXY_HOP_COUNT=2`. Pelajaran: rute Coolify ditulis ulang saat proxy menyala, sehingga router lain untuk host yang sama butuh `priority`.
 
 ### 2026-12-17 - v0.2.0
 
