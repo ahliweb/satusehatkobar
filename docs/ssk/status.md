@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.9`
+- Version: `v0.2.10`
 - Last updated: `2026-12-18`
-- Changeset: `Modul ssk: kerangka S1/01 ada (tabel, izin, otorisasi dua lapis, tiga rute baca; belum ada penulisan atau layar). Sebelumnya: Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara. Riset sumber publik untuk #149, #154, #155, #157; surat siap dikirim pemilik. Sebelumnya (kedua): OD-07 (tanpa jalur mendesak, terlambat sesudah 2 hari kerja) dan OD-12 (sasaran kualitas dan kekritisan important); tangkapan layar prototipe diekspor ulang. Sebelumnya: OD-11 (MFA pejabat dan admin lembaga), OD-21, OD-23 bagian foto (foto tamu wajib; spesifikasi, DPIA-003, THR-028, dan prototipe diperbarui), OD-24. Sebelumnya: IP klien selesai di staging: Traefik memercayai Cloudflare dan TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
+- Changeset: `Modul ssk: kerangka S1/01 ada (tabel, izin, otorisasi dua lapis, tiga rute baca; belum ada penulisan atau layar). Sebelumnya: ADR-SSK-0014: kode S1 dimulai sebelum Gerbang 9 dan produksi dibuka setelah S1 serta latihan pemulihan cadangan, tanpa menunggu Gerbang 15; kedua gerbang tetap belum lolos. Sebelumnya: Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19; OD-13 posisi kerja; OD-17 dan OD-20 sikap sementara. Riset sumber publik untuk #149, #154, #155, #157; surat siap dikirim pemilik. Sebelumnya (kedua): OD-07 (tanpa jalur mendesak, terlambat sesudah 2 hari kerja) dan OD-12 (sasaran kualitas dan kekritisan important); tangkapan layar prototipe diekspor ulang. Sebelumnya: OD-11 (MFA pejabat dan admin lembaga), OD-21, OD-23 bagian foto (foto tamu wajib; spesifikasi, DPIA-003, THR-028, dan prototipe diperbarui), OD-24. Sebelumnya: IP klien selesai di staging: Traefik memercayai Cloudflare dan TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -12,7 +12,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | --- | --- | --- |
 | Fondasi AWCMS (admin, tenant, identitas, audit) | Ada dan berjalan di lokal | 440 migrasi terpasang di PostgreSQL 18.7 kosong |
 | Situs publik profil `landing` | Ada, isi netral | `bun run check` tanpa galat |
-| Spesifikasi slice S1, termasuk hierarki puskesmas, rumah sakit, farmasi, dan laboratorium | Draf lengkap | `bun run ssk:spec:check` |
+| Spesifikasi slice S1, termasuk hierarki puskesmas, rumah sakit, farmasi, dan laboratorium | Draf lengkap. Kode fitur dimulai atas pengecualian pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)); Gerbang 9 belum lolos | `bun run ssk:spec:check` |
 | Spesifikasi slice E1, akses mitra dari pusat sampai RT | Draf lengkap | `bun run ssk:spec:check` |
 | Spesifikasi slice E2, TTE BSrE dan SRIKANDI | Draf lengkap | [integrasi.md](integrasi.md) |
 | Sambungan ke BSrE dan SRIKANDI | **Belum ada**; baru simulasi | `bun run ssk:mock:esign` |
@@ -39,6 +39,14 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-18 - v0.2.10
+
+- Modul `ssk` S1/01: sepuluh tabel, izin baca ST, otorisasi dua lapis (API dan RLS), tiga rute baca. Belum ada penulisan atau layar.
+
+### 2026-12-17 - v0.2.9
+
+- Pengecualian pemilik ADR-SSK-0014: kode fitur S1 dimulai; Gerbang 9 dan Gerbang 15 tetap belum lolos; isu non-teknis tetap terbuka dengan label `status:blocked`.
 
 ### 2026-12-17 - v0.2.8
 

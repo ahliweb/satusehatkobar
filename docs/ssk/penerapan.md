@@ -2,14 +2,14 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
+- Version: `v0.4.0`
 - Last updated: `2026-12-17`
-- Changeset: `Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Changeset: `Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
 - **Staging**, `https://ssk-staging.dinkes.top`, data sintetis, dinyalakan lebih dulu.
-- **Produksi**, `https://ssk.dinkes.top`, disiapkan sama tetapi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host terbukti dapat dipulihkan.
+- **Produksi**, `https://ssk.dinkes.top`, disiapkan sama. Menurut [ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md) (keputusan pemilik 17 Desember 2026), produksi dibuka untuk semua pengguna setelah slice S1 selesai, tanpa menunggu Gerbang 15, tetapi **hanya setelah** cadangan luar-host dibuat dan satu latihan pemulihan berhasil.
 
 **Keadaan sekarang:** staging berjalan sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top` dengan platform dasar template dan satu tenant sintetis. Produksi belum dipasang. Fitur SSK belum ada kodenya (lihat [status.md](status.md)).
 
@@ -44,7 +44,7 @@ F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml"
 
 - **Pelaku:** pemilik.
 - **Staging:** kapasitas server cukup untuk satu stack tambahan (PostgreSQL, `cms`, satu proses `jobs` sesekali). Ukur dulu: `df -h`, `free -h`, `docker system df`.
-- **Produksi, tambahan:** Gerbang 15 lolos dan dicatat pemilik; cadangan luar-host sudah dibuat dan satu latihan pemulihan berhasil (langkah 9); [Gerbang 9](gerbang-9.md) sudah lolos bila yang dipasang adalah fitur SSK.
+- **Produksi, tambahan:** cadangan luar-host sudah dibuat dan satu latihan pemulihan berhasil (langkah 9). Gerbang 9 dan Gerbang 15 tidak lagi menahan produksi menurut [ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md); keduanya tetap tercatat belum lolos sampai butirnya terbukti.
 - **Cek:** `docker network ls` memuat jaringan `coolify`.
 - **Mundur:** tidak ada yang berubah pada langkah ini.
 
@@ -244,7 +244,7 @@ Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Mengembalikan T
 
 ## Catatan produksi
 
-- Produksi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik).
+- Produksi **tidak dinyalakan** sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik). Syarat Gerbang 15 dikecualikan pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)).
 - Rahasia produksi berbeda dari staging. Data nyata tidak pernah masuk staging.
 - Langkah 1 untuk `ssk.dinkes.top` baru dikerjakan saat produksi akan dinyalakan.
 - `TRUSTED_PROXY_HOP_COUNT` produksi mengikuti bagian 11. Proxy bersama sudah memercayai Cloudflare, jadi nilai yang diharapkan juga `2`, tetapi tetap diukur ulang di stack produksi sebelum dinyalakan; jangan menyalin nilai staging tanpa ukur.
@@ -264,6 +264,10 @@ Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Mengembalikan T
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-17 - v0.4.0
+
+- Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014).
 
 ### 2026-12-17 - v0.3.0
 
