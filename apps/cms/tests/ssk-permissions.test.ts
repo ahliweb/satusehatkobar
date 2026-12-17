@@ -1,0 +1,169 @@
+/**
+ * The three copies of the SSK permission catalog must agree
+ * (issue S1/01, docs/ssk/access-control.md):
+ *
+ *   1. `docs/ssk/spec/access.yaml`          - the single source (Indonesian product text),
+ *   2. `sql/9000_awcms_ssk_permissions.sql` - what a database is seeded with,
+ *   3. `src/modules/ssk/domain/ssk-permissions.ts` and the module descriptor -
+ *      what the code and the platform registry know.
+ *
+ * Pure: reads files, touches no database.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, test } from "bun:test";
+import { YAML } from "bun";
+
+import { listModules } from "../src/modules";
+import {
+  SSK_ENFORCED_PERMISSION_KEYS,
+  SSK_PERMISSIONS,
+  SSK_ROLE_IDS
+} from "../src/modules/ssk/domain/ssk-permissions";
+
+const REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
+const ACCESS_YAML = path.join(REPO_ROOT, "docs/ssk/spec/access.yaml");
+const SEED_SQL = path.resolve(
+  import.meta.dir,
+  "..",
+  "sql",
+  "9000_awcms_ssk_permissions.sql"
+);
+
+type YamlPermission = {
+  key: string;
+  purpose: string;
+  grants: Record<string, string>;
+};
+type Spec = {
+  roles: { id: string }[];
+  scopes: { id: string }[];
+  permissions: YamlPermission[];
+};
+
+const spec = YAML.parse(readFileSync(ACCESS_YAML, "utf8")) as Spec;
+
+/** `('ssk','a','b','description')` rows of the seed; descriptions may hold doubled quotes. */
+function seededRows(): { key: string; description: string }[] {
+  const sql = readFileSync(SEED_SQL, "utf8");
+  const rows: { key: string; description: string }[] = [];
+  const pattern =
+    /\(\s*'ssk'\s*,\s*'([a-z_]+)'\s*,\s*'([a-z_]+)'\s*,\s*'((?:[^']|'')*)'\s*\)/g;
+
+  for (const match of sql.matchAll(pattern)) {
+    rows.push({
+      key: `ssk.${match[1]}.${match[2]}`,
+      description: match[3]!.replaceAll("''", "'")
+    });
+  }
+
+  return rows;
+}
+
+describe("the SSK permission catalog has one source", () => {
+  test("access.yaml is read, and not vacuously", () => {
+    expect(spec.permissions.length).toBe(62);
+    expect(spec.roles.length).toBeGreaterThan(5);
+  });
+
+  test("the seed migration holds exactly the enforced keys, each with its purpose text", () => {
+    const seeded = seededRows();
+
+    // Only what a guard enforces is seeded (see the header of the migration);
+    // each later slice seeds the keys of the operations it builds.
+    expect(seeded.map((row) => row.key).sort()).toEqual(
+      [...SSK_ENFORCED_PERMISSION_KEYS].sort()
+    );
+    expect(seeded.length).toBeGreaterThan(0);
+    expect(new Set(seeded.map((row) => row.key)).size).toBe(seeded.length);
+
+    for (const row of seeded) {
+      const permission = spec.permissions.find(
+        (entry) => entry.key === row.key
+      );
+
+      expect(permission).toBeDefined();
+      expect(row.description).toBe(permission!.purpose);
+    }
+  });
+
+  test("the code constant equals access.yaml: keys, purposes and role grants", () => {
+    expect(SSK_PERMISSIONS.map((permission) => permission.key)).toEqual(
+      spec.permissions.map((permission) => permission.key)
+    );
+
+    for (const permission of spec.permissions) {
+      const copy = SSK_PERMISSIONS.find(
+        (entry) => entry.key === permission.key
+      )!;
+
+      expect(copy.purpose).toBe(permission.purpose);
+      expect(copy.grants).toEqual(permission.grants);
+    }
+
+    expect([...SSK_ROLE_IDS] as string[]).toEqual(
+      spec.roles.map((role) => role.id)
+    );
+  });
+
+  test("every grant names a known role and a known scope", () => {
+    const roles = new Set(spec.roles.map((role) => role.id));
+    const scopes = new Set(spec.scopes.map((scope) => scope.id));
+
+    for (const permission of SSK_PERMISSIONS) {
+      for (const [role, scope] of Object.entries(permission.grants)) {
+        expect(roles.has(role)).toBe(true);
+        expect(scopes.has(scope as string)).toBe(true);
+      }
+    }
+  });
+
+  test("a key is ssk.<activity>.<action> and matches its parts", () => {
+    for (const permission of SSK_PERMISSIONS) {
+      expect(permission.key).toBe(
+        `ssk.${permission.activityCode}.${permission.action}`
+      );
+    }
+  });
+
+  test("the module descriptor declares exactly the enforced permissions, all in access.yaml", () => {
+    const module = listModules().find((entry) => entry.key === "ssk");
+
+    expect(module).toBeDefined();
+
+    const declared = (module!.permissions ?? [])
+      .map(
+        (permission) => `ssk.${permission.activityCode}.${permission.action}`
+      )
+      .sort();
+
+    expect(declared).toEqual([...SSK_ENFORCED_PERMISSION_KEYS].sort());
+
+    for (const permission of module!.permissions ?? []) {
+      const key = `ssk.${permission.activityCode}.${permission.action}`;
+
+      const purpose = spec.permissions.find(
+        (entry) => entry.key === key
+      )?.purpose;
+
+      expect(purpose).toBeDefined();
+      expect(permission.description).toBe(purpose as string);
+    }
+    expect(declared.length).toBeGreaterThan(0);
+
+    const known = new Set(spec.permissions.map((permission) => permission.key));
+
+    for (const key of declared) {
+      expect(known.has(key)).toBe(true);
+    }
+  });
+
+  test("the seed creates no role and no assignment", () => {
+    const sql = readFileSync(SEED_SQL, "utf8").toLowerCase();
+
+    expect(sql).not.toContain("awcms_roles");
+    expect(sql).not.toContain("awcms_access_policies");
+    expect(sql).not.toContain("awcms_access_assignments");
+  });
+});

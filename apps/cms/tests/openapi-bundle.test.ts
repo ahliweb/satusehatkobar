@@ -598,6 +598,9 @@ describe("openapi bundle — contract equivalence to pre-migration monolith", ()
       "Procurement",
       "Push Delivery",
       "SEO & Distribution",
+      // "Satu Sehat Kobar" (ssk, awcms-one derived product, issue S1/01) —
+      // genuinely new surface: the duty order reads. Nothing here is anonymous.
+      "Satu Sehat Kobar",
       // "Site Profile" (site_profile, ADR-0102, Issue #596) — genuinely new
       // surface: the tenant's masthead/footer/contact identity plus the
       // composed read a build client uses. Nothing here is anonymous.

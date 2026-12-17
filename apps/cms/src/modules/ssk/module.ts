@@ -1,0 +1,166 @@
+/**
+ * `ssk` - Satu Sehat Kobar, the district health office's activity planning and
+ * duty letter application (ADR-SSK-0002, issue S1/01).
+ *
+ * ## What this slice is
+ *
+ * The foundation only: ten `awcms_ssk_*` tables under FORCE row level security
+ * (`sql/9001`, `sql/9002`), the `ssk.*` permissions of
+ * `docs/ssk/spec/access.yaml` that a guard enforces so far (seeded by `sql/9000`), the actor context that makes the
+ * database refuse reads outside the actor's scope, and three read operations on
+ * duty orders (`sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline`).
+ * No admin screen exists yet, so the module is `experimental` (the feature flag
+ * is off, ADR-0021 criterion 1). Writes, approval flows, numbering, templates
+ * and the other operations are later slices (docs/ssk/rencana-implementasi).
+ *
+ * ## Dependencies
+ *
+ * `tenant_admin` (offices and tenants), `profile_identity` and `hr_workforce`
+ * (an executor is an employment reference, never a copy of a name or an employee
+ * number). Audit rows go through `logging`.
+ *
+ * See `README.md` for the two-layer authorization design.
+ */
+import {
+  defineModule,
+  type SubjectDataDescriptor
+} from "../_shared/module-contract";
+import { SSK_MODULE_KEY } from "./domain/ssk-permissions";
+
+function stampOnly(input: {
+  key: string;
+  tableName: string;
+  rationale: string;
+}): SubjectDataDescriptor {
+  return {
+    key: `ssk.${input.key}`,
+    tableName: input.tableName,
+    ownerModuleKey: SSK_MODULE_KEY,
+    subjectColumns: [{ column: "created_by", references: "tenant_user" }],
+    exportable: false,
+    erasure: "severed_with_subject_row",
+    rationale: input.rationale
+  };
+}
+
+export const sskModule = defineModule({
+  key: SSK_MODULE_KEY,
+  name: "Satu Sehat Kobar",
+  version: "0.1.0",
+  status: "experimental",
+  description:
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issue S1/01). The foundation: ten awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read outside the actor's scope (fail-closed: a connection with no context reads nothing), and the read-only duty order operations. An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. No admin screen exists yet.",
+  dependencies: [
+    "tenant_admin",
+    "profile_identity",
+    "identity_access",
+    "hr_workforce"
+  ],
+  type: "domain",
+  api: {
+    openApiPath: "openapi/modules/ssk.openapi.yaml",
+    basePath: "/api/v1/ssk"
+  },
+  // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept
+  // equal by tests/ssk-permissions.test.ts); sql/9000 seeds the same
+  // set. Written as literals so the sensitive-read gate can read them.
+  permissions: [
+    {
+      activityCode: "duty_orders",
+      action: "read",
+      description: "Membaca ST dan garis waktunya"
+    }
+  ],
+  // Retention: the ten tables answer in `BOUNDED_BY_DESIGN`
+  // (scripts/data-lifecycle-table-coverage-check.ts), because nothing may purge
+  // them until the owner decides the retention schedule (OD-09).
+  subjectData: [
+    stampOnly({
+      key: "units",
+      tableName: "awcms_ssk_units",
+      rationale:
+        "Organisational structure; the only link to a person is the created_by stamp, which anonymising the identity already severs."
+    }),
+    {
+      key: "ssk.office_holders",
+      tableName: "awcms_ssk_office_holders",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [
+        { column: "tenant_user_id", references: "tenant_user" },
+        { column: "created_by", references: "tenant_user" }
+      ],
+      exportable: true,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Records which login held which office, in which capacity, under which decree: the basis on which a duty letter was approved. It is kept as the administrative record of that authority; the retention period is the owner's decision (OD-09). The decree reference is an administrative identifier, not free text about a person."
+    },
+    stampOnly({
+      key: "agendas",
+      tableName: "awcms_ssk_agendas",
+      rationale:
+        "Planned activities; the only link to a person is the created_by stamp."
+    }),
+    stampOnly({
+      key: "agenda_events",
+      tableName: "awcms_ssk_agenda_events",
+      rationale:
+        "Append-only status history of an agenda; the only link to a person is the created_by stamp."
+    }),
+    stampOnly({
+      key: "duty_orders",
+      tableName: "awcms_ssk_duty_orders",
+      rationale:
+        "The duty order itself holds task text and dates; executors are in duty_order_members. The only link to a person is the created_by stamp."
+    }),
+    {
+      key: "ssk.duty_order_members",
+      tableName: "awcms_ssk_duty_order_members",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [],
+      subjectVia: {
+        column: "employment_id",
+        parentKey: "hr_workforce.employments",
+        parentColumns: ["profile_id"]
+      },
+      exportable: true,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Who was assigned to a duty order. The row reaches the person through the employment (never a copy of a name), so the employee's own assignments are part of their export and another person's are not. Retained as the administrative record of an issued duty letter; erasure does not follow the join, and the anonymised profile makes the record resolve to nobody."
+    },
+    stampOnly({
+      key: "duty_order_rounds",
+      tableName: "awcms_ssk_duty_order_rounds",
+      rationale:
+        "Append-only record of a submission (content hash and policy); the only link to a person is the created_by stamp."
+    }),
+    stampOnly({
+      key: "approval_steps",
+      tableName: "awcms_ssk_approval_steps",
+      rationale:
+        "Approval steps name an office role and a unit, not a person; the only link to a person is the created_by stamp."
+    }),
+    {
+      key: "ssk.approval_decisions",
+      tableName: "awcms_ssk_approval_decisions",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [
+        { column: "decided_by", references: "tenant_user" },
+        { column: "created_by", references: "tenant_user" }
+      ],
+      exportable: true,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Who decided what, in which office, on which content hash: the evidence that a duty letter was approved. Append-only by privilege and trigger and kept with the letter; the retention period is the owner's decision (OD-09). The free-text reason is the decider's own words about a duty order and is exported with the row."
+    },
+    {
+      key: "ssk.documents",
+      tableName: "awcms_ssk_documents",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [{ column: "created_by", references: "tenant_user" }],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Issued letters are administrative records; the content snapshot may name the executors and is a signed or numbered document, so it is retained and not part of a portability export. The link to a person is the created_by stamp (the issuer). The retention period is the owner's decision (OD-09)."
+    }
+  ]
+});

@@ -1,0 +1,67 @@
+/**
+ * What an SSK audit row may carry (REQ-036; TST-036-2: the audit record of an
+ * issuance holds no name and no employee number of an executor).
+ *
+ * The rule is structural, not a filter after the fact: an audit row is built from
+ * a closed list of attributes whose values are identifiers or short codes. A
+ * value that is anything else (a person's name has spaces and capital letters, an
+ * employee number is a long run of digits) is refused with an error, so a caller
+ * cannot pass one by accident and the row cannot be written.
+ *
+ * `recordAuditEvent` additionally redacts sensitive keys; this builder is the
+ * first line, that redaction the second.
+ */
+export const SSK_AUDIT_ATTRIBUTE_KEYS = [
+  "operationId",
+  "permissionKey",
+  "reason",
+  "scope",
+  "round",
+  "decision",
+  "documentType",
+  "count"
+] as const;
+
+export type SskAuditAttributeKey = (typeof SSK_AUDIT_ATTRIBUTE_KEYS)[number];
+
+export type SskAuditAttributes = Partial<
+  Record<SskAuditAttributeKey, string | number>
+>;
+
+const KEY_SET: ReadonlySet<string> = new Set(SSK_AUDIT_ATTRIBUTE_KEYS);
+
+/** A code: lower-case words joined by `_`, `.`, `:` or `-`, no spaces. */
+const CODE_PATTERN = /^[a-z][a-zA-Z0-9_.:-]{0,63}$/;
+
+/** Numbers are only counts and round numbers; a long number could be an employee number. */
+const MAX_NUMBER = 100000;
+
+export const SSK_AUDIT_MESSAGES = {
+  dutyOrderReadDenied: "SSK duty order read refused: not found in scope",
+  dutyOrderRead: "SSK duty order read"
+} as const;
+
+export const SSK_AUDIT_ACTIONS = {
+  dutyOrderReadDenied: "ssk.duty_order.read_denied"
+} as const;
+
+/** Returns the attributes unchanged, or throws naming the key (never the value). */
+export function assertSafeAuditAttributes(
+  attributes: SskAuditAttributes
+): SskAuditAttributes {
+  for (const [key, value] of Object.entries(attributes)) {
+    if (!KEY_SET.has(key)) {
+      throw new Error(`ssk audit: attribute "${key}" is not allowed`);
+    }
+
+    if (typeof value === "number") {
+      if (!Number.isInteger(value) || value < 0 || value > MAX_NUMBER) {
+        throw new Error(`ssk audit: attribute "${key}" is not a small count`);
+      }
+    } else if (typeof value !== "string" || !CODE_PATTERN.test(value)) {
+      throw new Error(`ssk audit: attribute "${key}" is not a code`);
+    }
+  }
+
+  return attributes;
+}

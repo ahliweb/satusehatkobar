@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Version: `v0.1.2`
+- Version: `v0.1.3`
 - Last updated: `2026-12-17`
-- Changeset: `Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
-Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Belum ada yang dibangun.** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
+Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Yang dibangun baru kerangka S1/01 (bagian 3).** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
 ## 1. Ringkasan
 
@@ -79,6 +79,17 @@ Diagram menunjukkan arah ketergantungan: aturan domain tidak mengenal database, 
 - **domain** berisi ALG-001 sampai ALG-011 sebagai fungsi murni. Ujinya tidak memerlukan database.
 - **application** membuka transaksi, memeriksa izin dan cakupan, memanggil domain, menulis, lalu mencatat audit.
 - **infrastructure** berisi kueri. Tidak ada kueri di rute atau layar.
+
+### Yang sudah dibangun (S1/01)
+
+Kerangka modul ada di `apps/cms/src/modules/ssk/` (peta kodenya di README modul): sepuluh tabel `awcms_ssk_*` (migrasi 9001), izin `ssk.duty_orders.read` (9000; izin lain disemai slice yang membangun operasinya, karena platform mengharuskan seed, deskriptor, dan penjaga sama), kebijakan dan pemicu (9002), tiga rute baca `/api/v1/ssk/duty-orders`, dan uji unit serta uji basis data. Belum ada penulisan, alur persetujuan, penomoran, dokumen, atau layar.
+
+Otorisasi bekerja di dua lapis yang memutuskan pertanyaan yang sama, "ST mana yang boleh dibaca aktor ini":
+
+- **API.** Peran tenant bernama `ssk_<id peran>` diubah menjadi cakupan (`all`, `unit` beserta turunannya dalam satu lembaga, `own`, `step`, `duty_order`) menurut `access.yaml`. Setiap kueri dipersempit ke cakupan itu. Id di luar cakupan dijawab 404 yang sama dengan id yang tidak ada, dan dicatat di audit tanpa nama atau NIP.
+- **Basis data.** Cakupan yang sama ditulis sebagai pengaturan lokal-transaksi dan dibaca kebijakan RLS (`FORCE`). Tanpa aktor, tabel mengembalikan nol baris. Pemicu menegakkan hal yang tidak bisa dilakukan kebijakan: peristiwa, putaran, dan keputusan hanya-tambah; pemisahan tugas SOD-01 sampai SOD-04; hash isi putaran; pengangkatan pejabat yang aktif.
+
+Uji TST-033-1, TST-033-2, TST-036-1, dan TST-036-2 menjalankan keduanya terhadap PostgreSQL nyata. Penyimpangan dari rancangan: tabel `awcms_ssk_approval_steps` memuat salinan `duty_order_id` supaya kebijakan memeriksa langkah tanpa memutar lewat tabel putaran (dicatat di [katalog model data](katalog/model-data.md), dari `spec/data-model.yaml`). Aturan retensi belum ditetapkan (OD-09), jadi tidak ada yang menghapus tabel itu.
 
 ## 4. Alur yang menentukan
 
@@ -339,6 +350,9 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 
 ## Changelog
 
+### 2026-12-18 - v0.1.3
+
+- Bagian 3: kerangka modul `ssk`, izin, dan dua lapis otorisasi dibangun (S1/01, ADR-SSK-0014).
 ### 2026-12-17 - v0.1.2
 
 - Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07).

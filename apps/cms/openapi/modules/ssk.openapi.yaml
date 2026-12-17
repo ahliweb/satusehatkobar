@@ -1,0 +1,395 @@
+# Source fragment for the "ssk" module (Satu Sehat Kobar, ADR-SSK-0002, issue S1/01).
+#
+# Owns the three read operations on duty orders built in this slice. The product
+# contract with every planned operation is docs/ssk/kontrak/openapi.yaml; this
+# file carries only what the code implements, with the platform's shared
+# parameters and responses. Every operation is gated by `ssk.duty_orders.read`
+# and applies the caller's scope twice (query and row level security).
+#
+# NOT independently valid OpenAPI: $ref targets pointing at shared components
+# only resolve after `bun run openapi:bundle` merges this file with the root
+# fragment and every sibling module fragment. Edit this file, never the bundle.
+paths:
+  /api/v1/ssk/duty-orders:
+    get:
+      operationId: sskDutyOrderList
+      tags:
+        - Satu Sehat Kobar
+      summary: List duty orders in the caller's scope
+      description: "Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SskDutyOrderStatus"
+        - name: mine
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - &id001
+          $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": &id002
+          $ref: "#/components/responses/Unauthorized"
+        "403": &id003
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of duty orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskDutyOrderItem"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+  /api/v1/ssk/duty-orders/{dutyOrderId}:
+    get:
+      operationId: sskDutyOrderGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Read one duty order, without cost figures
+      description: Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. Until the person directory and destination tables land (later slices) `members` and `destinations` are empty arrays; `memberCount` on the list is real. Tenant-scoped (withTenant + RLS FORCE).
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - &id004
+          name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - *id001
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": *id002
+        "403": *id003
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The duty order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDutyOrder"
+                  meta:
+                    type: object
+  /api/v1/ssk/duty-orders/{dutyOrderId}/timeline:
+    get:
+      operationId: sskDutyOrderTimeline
+      tags:
+        - Satu Sehat Kobar
+      summary: Timeline of a duty order, all rounds
+      description: "Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Steps and events carry role labels only: `holderName` is null and `actorLabel` names a kind of actor until the person directory lands, and no name or employee number is ever returned (TST-036-2). The `cancelled`, `signed` and `revoked` events are not derived yet."
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - *id004
+        - *id001
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401": *id002
+        "403": *id003
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The timeline.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskTimeline"
+                  meta:
+                    type: object
+components:
+  schemas:
+    SskDutyOrderStatus:
+      type: string
+      enum:
+        - draft
+        - in_review
+        - returned
+        - approved
+        - issued
+        - signed
+        - rejected
+        - cancelled
+        - revoked
+    SskDutyOrderItem:
+      type: object
+      required:
+        - id
+        - trackingCode
+        - title
+        - unitName
+        - startsOn
+        - endsOn
+        - memberCount
+        - hasCost
+        - status
+        - activeRoleLabel
+      properties:
+        id:
+          type: string
+          format: uuid
+        trackingCode:
+          type: string
+        title:
+          type: string
+        unitName:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        memberCount:
+          type: integer
+        hasCost:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/SskDutyOrderStatus"
+        activeRoleLabel:
+          type: string
+          nullable: true
+    SskUnitRef:
+      type: object
+      required:
+        - id
+        - name
+        - orgLevel
+        - letterCode
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        orgLevel:
+          type: string
+        letterCode:
+          type: string
+    SskActiveStep:
+      type: object
+      required:
+        - stepNo
+        - roleLabel
+        - openedAt
+      properties:
+        stepNo:
+          type: integer
+        roleLabel:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+    SskDutyOrder:
+      type: object
+      required:
+        - id
+        - trackingCode
+        - unit
+        - agendaId
+        - title
+        - taskText
+        - basisText
+        - startsOn
+        - endsOn
+        - members
+        - destinations
+        - hasCost
+        - status
+        - currentRound
+        - activeStep
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        trackingCode:
+          type: string
+        unit:
+          $ref: "#/components/schemas/SskUnitRef"
+        agendaId:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        taskText:
+          type: string
+        basisText:
+          type: string
+          nullable: true
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        members:
+          type: array
+          items:
+            type: object
+          description: Empty until the person directory lands (a later slice).
+        destinations:
+          type: array
+          items:
+            type: object
+          description: Empty until the destination table lands (a later slice).
+        hasCost:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/SskDutyOrderStatus"
+        currentRound:
+          type: integer
+        activeStep:
+          oneOf:
+            - $ref: "#/components/schemas/SskActiveStep"
+            - type: "null"
+        rowVersion:
+          type: integer
+    SskApprovalStep:
+      type: object
+      required:
+        - stepNo
+        - roleKey
+        - roleLabel
+        - unitName
+        - holderName
+        - capacity
+        - state
+        - skipReason
+        - isFinal
+      properties:
+        stepNo:
+          type: integer
+        roleKey:
+          type: string
+        roleLabel:
+          type: string
+        unitName:
+          type: string
+        holderName:
+          type: string
+          nullable: true
+          description: Always null until the person directory lands.
+        capacity:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum:
+            - waiting
+            - open
+            - approved
+            - returned
+            - rejected
+            - skipped
+            - closed
+        skipReason:
+          type: string
+          nullable: true
+        isFinal:
+          type: boolean
+    SskTimelineEvent:
+      type: object
+      required:
+        - at
+        - kind
+        - round
+        - actorLabel
+        - summary
+        - reason
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+            - created
+            - submitted
+            - decision
+            - issued
+        round:
+          type: integer
+          nullable: true
+        actorLabel:
+          type: string
+        summary:
+          type: string
+        reason:
+          type: string
+          nullable: true
+    SskTimeline:
+      type: object
+      required:
+        - steps
+        - events
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskApprovalStep"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskTimelineEvent"

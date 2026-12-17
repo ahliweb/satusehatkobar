@@ -382,6 +382,56 @@ export const BOUNDED_BY_DESIGN: readonly {
     table: "awcms_sensitive_read_windows",
     reason:
       "Issue #978 / hr-payroll.md PS-18. At most ONE row per (tenant, actor, module, kind), by primary key, and a later window OVERWRITES the row in place rather than adding one: the ceiling is actors x registered sensitive-read kinds (a handful), never a function of how many reads happen. It is a working counter, not evidence - the evidence is the audit row the same call writes to `awcms_audit_events`, which has its own retention - and it holds no amount, no name and no record id, only a count. An age-based purge would be actively WRONG rather than merely unnecessary: `executionMode: 'generic'` deletes by age with no status predicate, so it would delete the counter of an actor who is reading RIGHT NOW, the next read would see no window and write a fresh opening audit row, and the coalescing that stops the log flooding would break exactly for the heaviest readers. The application role holds no DELETE on it (sql/224)."
+  },
+  {
+    table: "awcms_ssk_units",
+    reason:
+      "One row per organisational unit of a health office, AUTHORED by an administrator from the tenant's own office tree; the ceiling is the number of offices a district has, never a function of traffic. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_office_holders",
+    reason:
+      "One row per appointment of an official to an office by decree, AUTHORED by an administrator; the ceiling is offices times the number of times a post changes hands. It is the record of the authority on which a duty letter was approved, so it is retained and never purged by age. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_agendas",
+    reason:
+      "One row per planned activity, AUTHORED by staff; the ceiling is the activities a district plans, a handful per unit per year. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_agenda_events",
+    reason:
+      "One append-only row per status change of an agenda, written in the same transaction as the change; the ceiling is agendas times their handful of transitions. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_duty_orders",
+    reason:
+      "One row per duty order (ST), AUTHORED by staff; the ceiling is the duty letters a district issues. A duty order is an administrative record whose retention period is the owner's decision (OD-09), so it is never purged by age. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_duty_order_members",
+    reason:
+      "One row per executor of a duty order, AUTHORED with the order; a unique key (duty order, employment) bounds it by the executors a letter names. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_duty_order_rounds",
+    reason:
+      "One append-only row per submission of a duty order for approval; a unique key (duty order, round number) bounds it by the rounds an order goes through (a return and resubmission each add one). It holds the snapshot that was reviewed, which is evidence. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_approval_steps",
+    reason:
+      "One row per approval step of a round, written when the round is submitted; a unique key (round, step number) bounds it to the handful of steps of the approval policy. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_approval_decisions",
+    reason:
+      "One append-only row per decision, and at most one per step and one per person per round (unique keys), so the ceiling is the steps of all rounds. It is the evidence that a duty letter was approved and by whom, kept with the letter. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+  },
+  {
+    table: "awcms_ssk_documents",
+    reason:
+      "One row per issued document (an ST, and one SPD per executor), bounded by a partial unique key over live rows; it holds the content snapshot of a numbered letter. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
   }
 ];
 

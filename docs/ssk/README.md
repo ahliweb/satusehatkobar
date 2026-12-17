@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.2`
-- Last updated: `2026-12-17`
-- Changeset: `Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
+- Version: `v0.2.3`
+- Last updated: `2026-12-18`
+- Changeset: `Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
@@ -28,6 +28,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Memahami hubungan dengan BSrE dan SRIKANDI | [integrasi.md](integrasi.md) |
 | Memahami buku tamu, kode QR, dan kata sandi titik | [buku-tamu.md](buku-tamu.md) |
 | Tahu modul template mana yang dinonaktifkan untuk SSK dan caranya | [modul-tenant.md](modul-tenant.md) |
+| Tahu berkas hulu mana yang diubah modul `ssk` | [penyimpangan-hulu.md](penyimpangan-hulu.md) |
 | Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
 | Memasang staging atau produksi di server Docker bersama | [penerapan.md](penerapan.md) |
 | Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
@@ -60,6 +61,10 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 Dokumen di direktori ini hanya berbahasa Indonesia karena pembacanya pegawai dinas. Kode, skema, dan nama teknis berbahasa Inggris. Alasannya ada di [ADR-SSK-0002](adr/0002-satu-modul-dan-pita-migrasi.md).
 
 ## Changelog
+
+### 2026-12-18 - v0.2.3
+
+- Tautan ke daftar penyimpangan hulu.
 
 ### 2026-12-17 - v0.2.2
 
