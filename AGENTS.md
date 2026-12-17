@@ -12,7 +12,7 @@ Satu Sehat Kobar (SSK) is an internal application for planning activities and is
 
 ## The rule that comes first
 
-**No SSK feature code before Gate 9.** No `awcms_ssk_*` table, `ssk.*` permission, `/api/v1/ssk` route or SSK admin screen may be added until the owner records that [Gate 9](docs/ssk/gerbang-9.md) has passed. Until then the work is specification, prototype, decisions and the foundation. Code that comes before its specification forces the specification to follow the code.
+**No SSK feature code before its specification.** The rule used to be "no feature code before Gate 9". On 2026-12-17 the owner made an exception ([ADR-SSK-0014](docs/ssk/adr/0014-pengecualian-gerbang-oleh-pemilik.md)): slice S1 is built now, in the order of [the S1 issue drafts](docs/ssk/riset/s1-draf-issue.md), although Gate 9 has not passed. Gate 9 stays recorded as not passed; its non-technical items moved to Gate 15. Code still follows the specification: a table, permission, route or screen that is not in `docs/ssk/spec/` or `docs/ssk/kontrak/` is specified there first. Slices other than S1 (T1, E1, E2) still wait for their own Gate 9 unless the owner extends the exception. Real users may only be added after an off-host backup exists and one restore drill has passed.
 
 ## Sources of truth
 
