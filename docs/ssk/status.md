@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.3`
+- Version: `v0.2.4`
 - Last updated: `2026-12-17`
-- Changeset: `Staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
+- Changeset: `Modul template dinonaktifkan di tenant staging; IP klien di belakang Cloudflare diukur dan menjadi penghalang produksi sampai Traefik memercayai Cloudflare. Sebelumnya: staging berjalan (platform dasar, tenant sintetis); DNS kedua domain dibuat. Sebelumnya: Domain produksi dan staging ditetapkan; DNS dan deploy belum ada. Sebelumnya: spesifikasi dan prototipe buku tamu (slice T1); status organisasi menurut OD-02, OD-04, OD-15, dan OD-16 (#152).`
 
 Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi ada di [docs/status.md](../status.md).
 
@@ -23,10 +23,11 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 | Prototipe dapat diklik | Ada, belum diuji pengguna | `design/prototype/index.html` |
 | Uji usabilitas dengan pegawai | **Belum dilakukan** | [ux.md](ux.md) §5 |
 | Gerbang 9, S1, E1, E2, dan T1 | **Belum lolos** | [gerbang-9.md](gerbang-9.md) |
-| Modul template yang tidak dipakai SSK, per tenant | Prosedur dan daftar 41 modul ada; 23 modul nonaktif terbukti di tenant lokal sintetis. Modul nonaktif dijawab 403, bukan 404. **Belum diterapkan** di staging atau produksi, karena belum ada | [modul-tenant.md](modul-tenant.md) |
+| Modul template yang tidak dipakai SSK, per tenant | Prosedur dan daftar 41 modul ada. **Diterapkan di tenant staging** 17 Desember 2026: 23 nonaktif, 18 aktif. Modul nonaktif dijawab 403, bukan 404. Produksi belum ada | [modul-tenant.md](modul-tenant.md) §10 |
 | Modul `ssk` (tabel, API, layar) | **Belum ada** | menunggu Gerbang 9 |
 | Staging | **Berjalan** sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top`: platform dasar template dengan satu tenant sintetis; fitur SSK belum ada kodenya | [penerapan.md](penerapan.md) |
 | Produksi | **Belum dipasang**; menunggu Gerbang 15 dan cadangan luar-host teruji | [penerapan.md](penerapan.md) |
+| IP klien untuk batas laju dan log | Diukur di staging 17 Desember 2026: aplikasi hanya menerima IP edge Cloudflare, sehingga pengguna lewat edge yang sama berbagi satu jatah. Keputusan pemilik: Traefik memercayai Cloudflare (eksekusi pemilik), lalu `TRUSTED_PROXY_HOP_COUNT=2`. **Belum selesai**; penghalang produksi | [penerapan.md](penerapan.md) §11 |
 | Domain produk | Ditetapkan pemilik 17 Desember 2026: `ssk.dinkes.top` (produksi), `ssk-staging.dinkes.top` (staging). Catatan DNS keduanya ada sejak 17 Desember 2026 (di-proxy Cloudflare); hanya staging yang sudah dipasang | [system-design.md](system-design.md) §8 |
 
 ## Yang tidak boleh diasumsikan
@@ -38,6 +39,11 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
 ## Changelog
+
+### 2026-12-17 - v0.2.4
+
+- Modul template dinonaktifkan di tenant staging (23 nonaktif, 18 aktif).
+- IP klien di belakang Cloudflare dan Traefik diukur; perbaikan diputuskan pemilik dan belum selesai.
 
 ### 2026-12-17 - v0.2.3
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.2.0`
 - Last updated: `2026-12-17`
-- Changeset: `Pelajaran pemasangan staging pertama: host DSN, izin skrip inisialisasi PostgreSQL, stdin pada compose run, dan inisialisasi tenant sebelum rute publik. Sebelumnya: dokumen awal.`
+- Changeset: `IP klien di belakang Cloudflare dan Traefik diukur di staging: hanya IP edge Cloudflare yang sampai, sehingga tidak ada nilai TRUSTED_PROXY_HOP_COUNT yang benar sebelum Traefik memercayai Cloudflare (keputusan pemilik). Sebelumnya: pelajaran pemasangan staging pertama.`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -94,7 +94,7 @@ Hapus berkas sementara itu setelah dipakai. Untuk membandingkan nilai, bandingka
   - `DATABASE_URL` dengan peran `awcms_app`, **bukan** pemilik atau superuser. `WORKER_DATABASE_URL` dengan peran `awcms_worker`. Biarkan `SETUP_DATABASE_URL` kosong di berkas itu (celah yang dicatat di [deployment.md](../deployment.md), bagian "A known gap").
   - `AUTH_IP_HASH_SECRET` dan `IDEMPOTENCY_HMAC_SECRET` (minimal 32 karakter; tanpa yang kedua mutasi idempoten ditolak).
   - `AUTH_COOKIE_SECURE=true`.
-  - `TRUSTED_PROXY_ENABLED=true` karena aplikasi di belakang Traefik dan Cloudflare. Jumlah lompatan (`TRUSTED_PROXY_HOP_COUNT`) harus diukur (lihat "Yang belum pasti").
+  - `TRUSTED_PROXY_ENABLED=true` karena aplikasi di belakang Traefik dan Cloudflare. `TRUSTED_PROXY_HOP_COUNT` dibiarkan kosong (bawaan 1) sampai Traefik memercayai Cloudflare, lalu `2`. Alasannya dan cara mengukurnya ada di bagian 11.
 - **Cek:** `ls -la .env apps/cms` menunjukkan kedua berkas `.env` berizin `-rw-------`; `git status --short` tidak memuat keduanya.
 - **Mundur:** hapus berkas. Rotasi rahasia adalah pekerjaan pemilik.
 
@@ -208,11 +208,34 @@ Pola dasarnya ada di `ops/awcms-one-backup.crontab`. Untuk pekerjaan terjadwal m
 - **`-v` hanya bila disengaja**, dan hanya untuk staging: `down -v` menghapus basis data dan cadangan lokal stack itu. Jangan untuk produksi tanpa keputusan pemilik dan cadangan luar-host yang teruji.
 - **Jangan** memakai `--remove-orphans`, dan jangan menghapus jaringan `coolify`.
 
+## 11. IP klien di belakang Cloudflare dan Traefik
+
+Pembatasan laju (termasuk batas percobaan login) dan log memakai IP klien dari `X-Forwarded-For`, diambil dari entri ke-`TRUSTED_PROXY_HOP_COUNT` dihitung dari kanan (`apps/cms/src/lib/security/rate-limit.ts`). Nilainya bergantung pada apakah Traefik bersama memercayai Cloudflare.
+
+**Hasil ukur di staging, 17 Desember 2026.** Wadah penguji sementara dipasang di belakang Traefik pada jalur `/__xff-probe` milik `ssk-staging.dinkes.top`. Wadah itu hanya melaporkan bentuk header: jumlah entri dan jenisnya, tanpa alamat. Wadah dihapus setelah pengukuran.
+
+- **Tanpa `X-Forwarded-For`:** 1 entri, alamat publik yang bukan IP klien (`CF-Connecting-IP` berbeda).
+- **Dengan `X-Forwarded-For` palsu, satu atau dua entri:** sama, 1 entri. Entri palsu dibuang.
+
+Artinya Traefik tidak memercayai header dari Cloudflare: Traefik membuang `X-Forwarded-For` yang datang lalu menulis alamat lawan bicaranya, yaitu edge Cloudflare. Header palsu memang tidak bisa dipakai menembus batas laju, tetapi **semua pengguna yang lewat edge Cloudflare yang sama berbagi satu jatah**, dan log mencatat IP Cloudflare. Tidak ada nilai `TRUSTED_PROXY_HOP_COUNT` yang memperbaikinya: dengan `2`, header satu entri dianggap tidak melewati rantai dan aplikasi memakai alamat Traefik, yang lebih buruk. Karena itu nilainya tetap kosong (bawaan 1) untuk sementara.
+
+**Keputusan pemilik, 17 Desember 2026 (dialog pilihan baku):** Traefik memercayai Cloudflare. Pilihan lain yang tidak dipilih: aplikasi membaca `CF-Connecting-IP` (perlu perubahan di hulu dan origin yang hanya menerima Cloudflare), atau membiarkannya dan menahan Gerbang 15.
+
+Langkah:
+
+1. **(eksekusi pemilik)** Tambahkan `forwardedHeaders.trustedIPs` berisi rentang IP Cloudflare (sumber: `https://www.cloudflare.com/ips/`) pada entrypoint `https` proxy bersama, lewat konfigurasi proxy di Coolify. Ini mengubah perilaku untuk semua aplikasi di host itu: mereka mulai menerima IP klien asli. Daftar Cloudflare berubah sesekali dan harus dirawat.
+2. Ukur ulang dengan wadah penguji yang sama. Hasil yang diharapkan: tanpa header palsu, 2 entri dengan entri kiri sama dengan `CF-Connecting-IP`; dengan header palsu, entri palsu hanya menambah di sebelah kiri, dan entri kedua dari kanan tetap sama dengan `CF-Connecting-IP`.
+3. Bila hasilnya sesuai, setel `TRUSTED_PROXY_HOP_COUNT=2` di berkas `.env` direktori `apps/cms`, lalu buat ulang `cms` (`docker compose -p "$P" $F up -d cms`; `restart` tidak membaca ulang `env_file`). Henti singkat staging saat wadah dibuat ulang.
+4. Cek: kesehatan `200`, dan login dari dua jaringan berbeda tidak saling menghabiskan jatah.
+
+Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Perubahan Traefik dikembalikan pemilik.
+
 ## Catatan produksi
 
 - Produksi **tidak dinyalakan** sebelum Gerbang 15 dan sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik).
 - Rahasia produksi berbeda dari staging. Data nyata tidak pernah masuk staging.
 - Langkah 1 untuk `ssk.dinkes.top` baru dikerjakan saat produksi akan dinyalakan.
+- `TRUSTED_PROXY_HOP_COUNT` produksi mengikuti bagian 11 dan diukur ulang di stack produksi sebelum dinyalakan; jangan menyalin nilai staging tanpa ukur.
 
 ## Langkah template yang tidak berlaku untuk SSK
 
@@ -223,12 +246,16 @@ Pola dasarnya ada di `ops/awcms-one-backup.crontab`. Untuk pekerjaan terjadwal m
 ## Yang belum pasti, harus dicek di server sebelum dijalankan
 
 - Terbukti pada staging 17 Desember 2026: Docker Compose v5.8.1 menerima override ini (`config -q` lolos), entrypoint `http`/`https` dan resolver `letsencrypt` sesuai, `https://ssk-staging.dinkes.top/api/v1/health` menjawab 200, dan HTTP dialihkan ke HTTPS.
-- Jumlah lompatan proxy (Cloudflare lalu Traefik) untuk `TRUSTED_PROXY_HOP_COUNT`; nilai yang salah merusak pembatasan laju dan log IP. `config:validate` menolak variabel itu bila `TRUSTED_PROXY_ENABLED` tidak `true`.
+- `TRUSTED_PROXY_HOP_COUNT`: diukur 17 Desember 2026 (bagian 11). Selama Traefik belum memercayai Cloudflare, aplikasi hanya melihat IP edge Cloudflare. Ini penghalang produksi sampai langkah bagian 11 selesai dan diukur ulang. `config:validate` menolak variabel itu bila `TRUSTED_PROXY_ENABLED` tidak `true`.
 - Kapasitas (memori, disk) untuk PostgreSQL 18 tambahan.
 - `docker compose ... run --rm jobs bun run config:validate` (skrip ada di `apps/cms/package.json`) belum dicoba; gunakan sebagai pemeriksaan tambahan, bukan syarat.
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-17 - v0.2.0
+
+- Bagian 11: IP klien diukur di staging. Hanya IP edge Cloudflare yang sampai ke aplikasi, header palsu dibuang. Pemilik memutuskan Traefik memercayai Cloudflare, lalu `TRUSTED_PROXY_HOP_COUNT=2` setelah diukur ulang. Sampai itu selesai, nilainya tetap bawaan 1.
 
 ### 2026-12-17 - v0.1.1
 
