@@ -17970,3 +17970,477 @@ msgstr "Agenda ini masih memiliki Surat Tugas aktif ({codes}). Selesaikan lebih 
 
 msgid "This agenda still has active duty orders. Resolve them first."
 msgstr "Agenda ini masih memiliki Surat Tugas aktif. Selesaikan lebih dulu."
+
+msgid "NIP"
+msgstr "NIP"
+
+msgid "Rank and grade"
+msgstr "Pangkat dan golongan"
+
+msgid "Job position"
+msgstr "Jabatan"
+
+msgid "Employee unit"
+msgstr "Unit kerja"
+
+msgid "Team lead"
+msgstr "Ketua tim"
+
+msgid "Returned"
+msgstr "Dikembalikan"
+
+msgid "Signed"
+msgstr "Ditandatangani"
+
+msgid "With cost"
+msgstr "Berbiaya"
+
+msgid "No cost"
+msgstr "Tanpa biaya"
+
+msgid "The duty order changed since you opened it. It was reloaded; check it and try again."
+msgstr "ST berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."
+
+msgid "Duty orders"
+msgstr "Surat Tugas"
+
+msgid "Find your duty orders, see who holds them now and start a new one."
+msgstr "Temukan ST Anda, lihat siapa yang memegangnya sekarang, dan mulai ST baru."
+
+msgid "You are not allowed to view duty orders."
+msgstr "Anda tidak berwenang melihat ST."
+
+msgid "Duty orders could not be loaded right now. Please try again later."
+msgstr "ST tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "The duty orders you can see, newest first."
+msgstr "ST yang dapat Anda lihat."
+
+msgid "Find duty orders"
+msgstr "Cari ST"
+
+msgid "Searches the title and the tracking code."
+msgstr "Mencari pada judul dan kode pelacakan."
+
+msgid "Only the duty orders I created or carry out"
+msgstr "Hanya ST yang saya buat atau saya laksanakan"
+
+msgid "Tracking code"
+msgstr "Kode pelacakan"
+
+msgid "Number of members"
+msgstr "Jumlah pelaksana"
+
+msgid "Cost"
+msgstr "Biaya"
+
+msgid "Now with"
+msgstr "Sekarang di meja"
+
+msgid "There are no duty orders yet."
+msgstr "Belum ada ST."
+
+msgid "No duty order matches your search."
+msgstr "Tidak ada ST yang cocok dengan pencarian Anda."
+
+msgid "The duty orders could not be loaded."
+msgstr "ST tidak dapat dimuat."
+
+msgid "Start a duty order as a draft from a confirmed agenda, or without an agenda."
+msgstr "Mulai ST sebagai draf dari agenda yang sudah dikonfirmasi, atau tanpa agenda."
+
+msgid "You are not allowed to create a duty order."
+msgstr "Anda tidak berwenang membuat ST."
+
+msgid "The form could not be loaded right now. Please try again later."
+msgstr "Formulir tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "Start a duty order"
+msgstr "Mulai ST"
+
+msgid "The draft copies the title, time and place of this agenda. A later change to the agenda does not change the duty order."
+msgstr "Draf menyalin judul, waktu, dan tempat agenda ini. Perubahan agenda sesudahnya tidak mengubah ST."
+
+msgid "A duty order without an agenda needs its own title, and its basis is asked in the next step."
+msgstr "ST tanpa agenda memerlukan judul sendiri, dan dasar penugasannya ditanyakan pada langkah berikutnya."
+
+msgid "From the agenda"
+msgstr "Dari agenda"
+
+msgid "The agenda could not be loaded, so a duty order cannot be started from it."
+msgstr "Agenda tidak dapat dimuat, sehingga ST tidak dapat dimulai darinya."
+
+msgid "Leave empty to use the title of the agenda."
+msgstr "Kosongkan untuk memakai judul agenda."
+
+msgid "Enter a title of 3 to 200 characters: there is no agenda to take it from."
+msgstr "Isi judul 3 sampai 200 karakter: tidak ada agenda yang menjadi sumbernya."
+
+msgid "The agenda must be confirmed before a duty order is created from it."
+msgstr "Agenda harus dikonfirmasi sebelum ST dibuat darinya."
+
+msgid "Create the draft"
+msgstr "Buat draf"
+
+msgid "Duty order"
+msgstr "Surat Tugas"
+
+msgid "Fill in a duty order step by step, or see where a submitted one stands."
+msgstr "Isi ST langkah demi langkah, atau lihat posisi ST yang sudah diajukan."
+
+msgid "You are not allowed to view this duty order."
+msgstr "Anda tidak berwenang melihat ST ini."
+
+msgid "The duty order could not be loaded right now. Please try again later."
+msgstr "ST tidak dapat dimuat saat ini. Coba lagi nanti."
+
+msgid "Back to the duty orders"
+msgstr "Kembali ke daftar ST"
+
+msgid "Steps of the duty order"
+msgstr "Langkah pengisian ST"
+
+msgid "Basis and period"
+msgstr "Dasar dan jangka waktu"
+
+msgid "Duty order members"
+msgstr "Pelaksana"
+
+msgid "Costs"
+msgstr "Biaya"
+
+msgid "Check and submit"
+msgstr "Periksa dan ajukan"
+
+msgid "Step {n} of {total}: {name}"
+msgstr "Langkah {n} dari {total}: {name}"
+
+msgid "Save and continue"
+msgstr "Simpan dan lanjut"
+
+msgid "Round {n}"
+msgstr "Putaran {n}"
+
+msgid "Now with: {role}"
+msgstr "Sekarang di meja: {role}"
+
+msgid "A draft can be changed until it is submitted."
+msgstr "Draf dapat diubah sampai diajukan."
+
+msgid "This duty order was returned for changes. Fix it and submit it again."
+msgstr "ST ini dikembalikan untuk diperbaiki. Perbaiki lalu ajukan lagi."
+
+msgid "This duty order can no longer be changed here. Its status is {status}."
+msgstr "ST ini tidak dapat diubah lagi di sini. Statusnya {status}."
+
+msgid "You can read this duty order but not change it."
+msgstr "Anda dapat membaca ST ini tetapi tidak dapat mengubahnya."
+
+msgid "This duty order comes from an agenda."
+msgstr "ST ini berasal dari agenda."
+
+msgid "This duty order has no agenda, so it needs a basis."
+msgstr "ST ini tidak punya agenda, jadi memerlukan dasar penugasan."
+
+msgid "Task of the duty order"
+msgstr "Uraian tugas"
+
+msgid "What the members are to do. No personal data."
+msgstr "Apa yang akan dikerjakan pelaksana. Tanpa data pribadi."
+
+msgid "Required before submission, because this duty order has no agenda."
+msgstr "Wajib sebelum pengajuan, karena ST ini tidak punya agenda."
+
+msgid "Optional: the duty order comes from an agenda."
+msgstr "Boleh kosong: ST ini berasal dari agenda."
+
+msgid "Starts on"
+msgstr "Mulai tanggal"
+
+msgid "Ends on"
+msgstr "Selesai tanggal"
+
+msgid "Enter 3 to 4000 characters."
+msgstr "Isi 3 sampai 4000 karakter."
+
+msgid "Enter at most 1000 characters."
+msgstr "Isi paling banyak 1000 karakter."
+
+msgid "Enter a valid date."
+msgstr "Isi tanggal yang valid."
+
+msgid "The end date must not be before the start date."
+msgstr "Tanggal selesai tidak boleh mendahului tanggal mulai."
+
+msgid "The basis and period were saved."
+msgstr "Dasar dan jangka waktu tersimpan."
+
+msgid "No task yet."
+msgstr "Belum ada uraian tugas."
+
+msgid "No basis."
+msgstr "Tanpa dasar penugasan."
+
+msgid "Find an employee"
+msgstr "Cari pegawai"
+
+msgid "Name of the employee"
+msgstr "Nama pegawai"
+
+msgid "The NIP is shown with only its last four characters. The position that applies on the day of submission is saved with the duty order."
+msgstr "NIP hanya tampil dengan empat karakter terakhir. Jabatan yang berlaku pada hari pengajuan disimpan bersama ST."
+
+msgid "Search employees"
+msgstr "Cari pegawai"
+
+msgid "No employee matches."
+msgstr "Tidak ada pegawai yang cocok."
+
+msgid "The employees could not be loaded."
+msgstr "Pegawai tidak dapat dimuat."
+
+msgid "Employees found"
+msgstr "Pegawai yang ditemukan"
+
+msgid "Add {name}"
+msgstr "Tambah {name}"
+
+msgid "Remove {name}"
+msgstr "Hapus {name}"
+
+msgid "Make lead"
+msgstr "Jadikan ketua"
+
+msgid "Members of the duty order"
+msgstr "Pelaksana ST"
+
+msgid "No member yet. Find an employee above and add them."
+msgstr "Belum ada pelaksana. Cari pegawai di atas lalu tambahkan."
+
+msgid "{name} is already a member."
+msgstr "{name} sudah menjadi pelaksana."
+
+msgid "A duty order has at most 100 members."
+msgstr "Satu ST memuat paling banyak 100 pelaksana."
+
+msgid "Choose at least one member."
+msgstr "Pilih paling sedikit satu pelaksana."
+
+msgid "The members were saved."
+msgstr "Pelaksana tersimpan."
+
+msgid "In the order of the journey. Every date must fall inside the period of the duty order."
+msgstr "Menurut urutan perjalanan. Setiap tanggal harus berada di dalam jangka waktu ST."
+
+msgid "Destination {n}"
+msgstr "Tujuan {n}"
+
+msgid "Arrives on"
+msgstr "Tiba tanggal"
+
+msgid "Leaves on"
+msgstr "Berangkat tanggal"
+
+msgid "Add a destination"
+msgstr "Tambah tujuan"
+
+msgid "Remove destination {n}"
+msgstr "Hapus tujuan {n}"
+
+msgid "The leaving date must not be before the arrival."
+msgstr "Tanggal berangkat tidak boleh mendahului tanggal tiba."
+
+msgid "The date must be inside the period of the duty order ({from} to {to})."
+msgstr "Tanggal harus berada di dalam jangka waktu ST ({from} sampai {to})."
+
+msgid "Add at least one destination."
+msgstr "Tambahkan paling sedikit satu tujuan."
+
+msgid "The destinations were saved."
+msgstr "Tujuan tersimpan."
+
+msgid "A duty order has at most 30 destinations."
+msgstr "Satu ST memuat paling banyak 30 tujuan."
+
+msgid "Add a line for each cost. The amounts and the total are computed by the server when you save."
+msgstr "Tambahkan satu baris untuk setiap biaya. Jumlah dan total dihitung server saat Anda menyimpan."
+
+msgid "This duty order has cost. The amounts are shown only to the people who work with them."
+msgstr "ST ini berbiaya. Angkanya hanya tampil bagi orang yang menanganinya."
+
+msgid "This duty order has no cost."
+msgstr "ST ini tidak berbiaya."
+
+msgid "You are not allowed to see the costs of this duty order."
+msgstr "Anda tidak berwenang melihat biaya ST ini."
+
+msgid "The costs could not be loaded."
+msgstr "Biaya tidak dapat dimuat."
+
+msgid "No cost line. Without a cost line the duty order has no cost, and the departure place and the means of transport are not asked."
+msgstr "Belum ada baris biaya. Tanpa baris biaya, ST tidak berbiaya dan tempat berangkat serta alat angkut tidak ditanyakan."
+
+msgid "Cost line {n}"
+msgstr "Baris biaya {n}"
+
+msgid "Daily allowance"
+msgstr "Uang harian"
+
+msgid "Lodging"
+msgstr "Penginapan"
+
+msgid "Representation"
+msgstr "Representasi"
+
+msgid "For"
+msgstr "Untuk"
+
+msgid "All members (shared)"
+msgstr "Semua pelaksana (bersama)"
+
+msgid "Funding source"
+msgstr "Sumber dana"
+
+msgid "The code of the funding source."
+msgstr "Kode sumber dana."
+
+msgid "Account code (optional)"
+msgstr "Kode rekening (boleh kosong)"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "For example: day, night, time, person."
+msgstr "Misalnya: hari, malam, kali, orang."
+
+msgid "Unit price (Rp)"
+msgstr "Harga satuan (Rp)"
+
+msgid "Amount (Rp)"
+msgstr "Jumlah (Rp)"
+
+msgid "Computed by the server"
+msgstr "Dihitung server"
+
+msgid "Shown after saving"
+msgstr "Tampil setelah disimpan"
+
+msgid "Total as saved (Rp)"
+msgstr "Total tersimpan (Rp)"
+
+msgid "Add a cost line"
+msgstr "Tambah baris biaya"
+
+msgid "Remove cost line {n}"
+msgstr "Hapus baris biaya {n}"
+
+msgid "Asked because this duty order has cost lines."
+msgstr "Ditanyakan karena ST ini punya baris biaya."
+
+msgid "Departs from"
+msgstr "Berangkat dari"
+
+msgid "Means of transport"
+msgstr "Alat angkut"
+
+msgid "Enter a number with at most two decimals, for example 100000 or 100000,50."
+msgstr "Isi angka dengan paling banyak dua desimal, misalnya 100000 atau 100000,50."
+
+msgid "The quantity must be more than zero."
+msgstr "Volume harus lebih dari nol."
+
+msgid "The costs were saved."
+msgstr "Biaya tersimpan."
+
+msgid "A duty order has at most 300 cost lines."
+msgstr "Satu ST memuat paling banyak 300 baris biaya."
+
+msgid "Cost lines of the duty order"
+msgstr "Baris biaya ST"
+
+msgid "Check before submitting"
+msgstr "Periksa sebelum mengajukan"
+
+msgid "Submitting sends the duty order for review. After that its content cannot be changed."
+msgstr "Pengajuan mengirim ST untuk ditinjau. Sesudah itu isinya tidak dapat diubah."
+
+msgid "Still missing"
+msgstr "Yang masih kurang"
+
+msgid "Go to this step"
+msgstr "Ke langkah ini"
+
+msgid "Everything required is filled in."
+msgstr "Semua isian wajib sudah terisi."
+
+msgid "The title."
+msgstr "Judul."
+
+msgid "The task."
+msgstr "Uraian tugas."
+
+msgid "The basis of the assignment (this duty order has no agenda)."
+msgstr "Dasar penugasan (ST ini tidak punya agenda)."
+
+msgid "The period."
+msgstr "Jangka waktu."
+
+msgid "At least one member."
+msgstr "Paling sedikit satu pelaksana."
+
+msgid "At least one destination."
+msgstr "Paling sedikit satu tujuan."
+
+msgid "The departure place (the duty order has cost)."
+msgstr "Tempat berangkat (ST ini berbiaya)."
+
+msgid "The means of transport (the duty order has cost)."
+msgstr "Alat angkut (ST ini berbiaya)."
+
+msgid "Clashes with other duty orders"
+msgstr "Bentrok dengan ST lain"
+
+msgid "A member who is on another duty order on the same dates is shown here. Two duty orders that both have cost cannot overlap."
+msgstr "Pelaksana yang tercantum pada ST lain di tanggal yang sama ditampilkan di sini. Dua ST berbiaya tidak boleh tumpang tindih."
+
+msgid "Check for clashes"
+msgstr "Periksa bentrok"
+
+msgid "No clash found."
+msgstr "Tidak ada bentrok."
+
+msgid "The clash check could not be run."
+msgstr "Pemeriksaan bentrok tidak dapat dijalankan."
+
+msgid "{name} is on {code} from {from} to {to}. Both duty orders have cost, so this one cannot be submitted."
+msgstr "{name} tercantum pada {code} dari {from} sampai {to}. Kedua ST berbiaya, sehingga ST ini tidak dapat diajukan."
+
+msgid "{name} is also on {code} from {from} to {to}. This is allowed, and the approver will see the warning."
+msgstr "{name} juga tercantum pada {code} dari {from} sampai {to}. Ini diperbolehkan, dan penyetuju akan melihat peringatannya."
+
+msgid "Submit the duty order"
+msgstr "Ajukan ST"
+
+msgid "Fill in what is missing before submitting."
+msgstr "Lengkapi yang masih kurang sebelum mengajukan."
+
+msgid "Resolve the clash that blocks submission."
+msgstr "Selesaikan bentrok yang menghalangi pengajuan."
+
+msgid "The duty order was submitted for review."
+msgstr "ST diajukan untuk ditinjau."
+
+msgid "It was submitted with these warnings, which the approver will see:"
+msgstr "ST diajukan dengan peringatan berikut, yang akan dilihat penyetuju:"
+
+msgid "A member is already on another duty order with cost on the same dates ({codes}). Change the members or the dates."
+msgstr "Seorang pelaksana sudah tercantum pada ST berbiaya lain di tanggal yang sama ({codes}). Ubah pelaksana atau tanggalnya."
+
+msgid "A member is already on another duty order with cost on the same dates. Change the members or the dates."
+msgstr "Seorang pelaksana sudah tercantum pada ST berbiaya lain di tanggal yang sama. Ubah pelaksana atau tanggalnya."
+
+msgid "The approval flow for this level has not been published yet. Ask the administrator."
+msgstr "Alur persetujuan untuk tingkat ini belum ditetapkan. Tanyakan ke administrator."
+
+msgid "No official can decide one of the steps. Ask the administrator."
+msgstr "Tidak ada pejabat yang dapat memutuskan salah satu langkah. Tanyakan ke administrator."

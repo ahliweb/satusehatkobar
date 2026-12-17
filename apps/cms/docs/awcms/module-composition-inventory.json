@@ -704,7 +704,7 @@
       "capabilitiesProvided": [],
       "capabilitiesConsumed": [],
       "permissionCount": 17,
-      "navigationCount": 4,
+      "navigationCount": 5,
       "jobCount": 0,
       "hasHealthCheck": false,
       "hasReadinessCheck": false,

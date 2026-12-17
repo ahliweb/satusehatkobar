@@ -143,13 +143,14 @@ export function showErrors(
       inline.hidden = false;
     }
     form.querySelector(`#${spec.id}`)?.setAttribute("aria-invalid", "true");
-    items.push(
-      el(
-        "li",
-        {},
-        el("a", { href: `#${spec.id}` }, `${spec.label}: ${message}`)
-      )
-    );
+    const link = el("a", { href: `#${spec.id}` }, `${spec.label}: ${message}`);
+
+    // The summary sits on the solid danger fill of `.admin-create-error`; the
+    // default link colour has a contrast of 1.07 on it. Take the box's own
+    // foreground colour and underline the link so it still reads as one.
+    link.style.setProperty("color", "inherit");
+    link.style.setProperty("text-decoration", "underline");
+    items.push(el("li", {}, link));
   }
 
   if (items.length === 0 && !general) {

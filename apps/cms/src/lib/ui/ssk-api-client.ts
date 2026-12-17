@@ -4,7 +4,9 @@
  * (REQ-030, REQ-031, REQ-038, REQ-039; screen UI-10), and the two versioned
  * configurations, approval policies and document templates (REQ-032 and
  * REQ-029; screens UI-11 and UI-12), and the agendas of an activity plan
- * (REQ-001 to REQ-004; screens UI-02 and UI-03).
+ * (REQ-001 to REQ-004; screens UI-02 and UI-03) and the duty order draft with its
+ * members, destinations and costs (REQ-005 to REQ-010, REQ-034, REQ-035, REQ-051;
+ * screens UI-04 to UI-06).
  *
  * ## One small module, one base URL
  *
@@ -329,6 +331,173 @@ export type SskAgenda = {
   rowVersion: number;
 };
 
+export type SskDutyOrderStatus =
+  | "draft"
+  | "in_review"
+  | "returned"
+  | "approved"
+  | "issued"
+  | "signed"
+  | "rejected"
+  | "cancelled"
+  | "revoked";
+export const SSK_DUTY_ORDER_STATUSES: readonly SskDutyOrderStatus[] = [
+  "draft",
+  "in_review",
+  "returned",
+  "approved",
+  "issued",
+  "signed",
+  "rejected",
+  "cancelled",
+  "revoked"
+];
+
+/** `DutyOrderItem` of the contract: one row of the duty order list (UI-04). */
+export type SskDutyOrderItem = {
+  id: string;
+  trackingCode: string;
+  title: string;
+  unitName: string;
+  /** A calendar day (`2027-02-08`), not an instant. */
+  startsOn: string;
+  endsOn: string;
+  memberCount: number;
+  /** Whether the order carries cost lines. The amounts are a separate read. */
+  hasCost: boolean;
+  status: SskDutyOrderStatus;
+  activeRoleLabel: string | null;
+};
+
+export type SskMember = {
+  id: string;
+  employmentId: string;
+  name: string;
+  /** Masked by the server (REQ-035): only the last four characters are readable. */
+  nipMasked: string | null;
+  rankGrade: string | null;
+  positionTitle: string;
+  unitName: string;
+  isLead: boolean;
+};
+
+/** `Staff` of the contract: an employee who can be chosen as a member. */
+export type SskStaff = Omit<SskMember, "id" | "isLead">;
+
+export type SskDestination = {
+  placeText: string;
+  regionCode?: string | null;
+  /** Calendar days; the server keeps them inside the order's own range (REQ-008). */
+  arriveOn: string;
+  leaveOn: string;
+};
+
+export type SskDutyOrder = {
+  id: string;
+  trackingCode: string;
+  unit: SskUnitRef;
+  agendaId: string | null;
+  title: string;
+  taskText: string;
+  basisText: string | null;
+  startsOn: string;
+  endsOn: string;
+  members: SskMember[];
+  destinations: SskDestination[];
+  hasCost: boolean;
+  status: SskDutyOrderStatus;
+  currentRound: number;
+  activeStep: {
+    stepNo: number;
+    roleLabel: string;
+    openedAt: string;
+  } | null;
+  rowVersion: number;
+};
+
+export type SskDutyOrderCreate = {
+  unitId: string;
+  agendaId?: string | null;
+  title?: string;
+};
+
+export type SskDutyOrderUpdate = {
+  rowVersion: number;
+  title?: string;
+  taskText?: string;
+  basisText?: string | null;
+  startsOn?: string;
+  endsOn?: string;
+  members?: { employmentId: string; isLead: boolean }[];
+  destinations?: SskDestination[];
+};
+
+export type SskCostComponent =
+  "daily_allowance" | "transport" | "lodging" | "representation" | "other";
+export const SSK_COST_COMPONENTS: readonly SskCostComponent[] = [
+  "daily_allowance",
+  "transport",
+  "lodging",
+  "representation",
+  "other"
+];
+
+/** Money and quantities travel as decimal strings with two places, never as numbers. */
+export type SskCostLine = {
+  id: string;
+  memberId: string | null;
+  component: SskCostComponent;
+  fundingSource: string;
+  accountCode: string | null;
+  quantity: string;
+  unitLabel: string;
+  unitPrice: string;
+  /** Computed by the server (REQ-009); a client never sends it. */
+  amount: string;
+};
+
+export type SskCostLineWrite = Omit<SskCostLine, "id" | "amount">;
+
+export type SskCosts = {
+  lines: SskCostLine[];
+  total: string;
+  departFrom: string | null;
+  transportMode: string | null;
+  rowVersion: number;
+};
+
+export type SskCostsWrite = {
+  lines: SskCostLineWrite[];
+  departFrom?: string | null;
+  transportMode?: string | null;
+  rowVersion: number;
+};
+
+export type SskConflict = {
+  employmentId: string;
+  name: string;
+  otherTrackingCode: string;
+  overlapFrom: string;
+  overlapTo: string;
+  severity: "block" | "warn";
+};
+
+export type SskConflictQuery = {
+  employmentIds: string[];
+  startsOn: string;
+  endsOn: string;
+  hasCost: boolean;
+  ignoreDutyOrderId?: string | null;
+};
+
+export type SskSubmission = {
+  status: SskDutyOrderStatus;
+  round: number;
+  contentSha256: string;
+  steps: unknown[];
+  warnings: SskConflict[];
+};
+
 export type SskAgendaWrite = {
   unitId: string;
   title: string;
@@ -588,6 +757,49 @@ export function createSskApi(options: SskApiOptions = {}) {
         `/agendas/${encodeURIComponent(agendaId)}/cancel`,
         { rowVersion, reason }
       ),
+    listDutyOrders: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+      status?: string;
+      mine?: string;
+    }) => read<SskPage<SskDutyOrderItem>>("/duty-orders", compact(query)),
+    getDutyOrder: (dutyOrderId: string) =>
+      read<SskDutyOrder>(`/duty-orders/${encodeURIComponent(dutyOrderId)}`),
+    createDutyOrder: (body: SskDutyOrderCreate) =>
+      write<SskDutyOrder>("POST", "/duty-orders", body),
+    updateDutyOrder: (dutyOrderId: string, body: SskDutyOrderUpdate) =>
+      write<SskDutyOrder>(
+        "PATCH",
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}`,
+        body
+      ),
+    /** `sskDutyCostsGet`: the amounts. Only a reader entitled to costs gets them (REQ-034). */
+    getDutyCosts: (dutyOrderId: string) =>
+      read<SskCosts>(`/duty-orders/${encodeURIComponent(dutyOrderId)}/costs`),
+    replaceDutyCosts: (dutyOrderId: string, body: SskCostsWrite) =>
+      write<SskCosts>(
+        "PUT",
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/costs`,
+        body
+      ),
+    checkDutyConflicts: (body: SskConflictQuery) =>
+      write<{ conflicts: SskConflict[] }>("POST", "/duty-conflicts", body),
+    submitDutyOrder: (dutyOrderId: string, rowVersion: number) =>
+      write<SskSubmission>(
+        "POST",
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/submit`,
+        { rowVersion }
+      ),
+    /** `sskStaffSearch`: employees by name, with the NIP already masked. */
+    searchStaff: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+    }) => read<SskPage<SskStaff>>("/staff", compact(query)),
+    /** The address of the print form of a document (UI-09). It opens in its own tab. */
+    documentPrintUrl: (documentId: string) =>
+      `${base}/api/v1/ssk/documents/${encodeURIComponent(documentId)}/print`,
     getServiceAreas: (unitId: string) =>
       read<SskServiceAreas>(
         `/units/${encodeURIComponent(unitId)}/service-areas`

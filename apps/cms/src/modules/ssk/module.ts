@@ -15,7 +15,7 @@
  * S1/06: approval flows and letter templates (draft, publish by a second
  * administrator behind a step-up, never edited afterwards; `sql/9006` to
  * `sql/9008`).
- * Five admin screens exist, all joined to a server: units and office holders (`/admin/ssk-units`, built in
+ * Five admin screens exist that are joined to a server: units and office holders (`/admin/ssk-units`, built in
  * S1/02 against the contract mock and joined to the server in S1/04), and the
  * approval flow and letter templates (`/admin/ssk-approval-policies` and
  * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joined
@@ -24,7 +24,11 @@
  * joined to the agenda server in S1/10. The agenda server
  * (S1/09, `sql/9009` and `sql/9010`) holds the eight agenda operations and the
  * ALG-001 state machine, enforced by the API and again by database triggers, with
- * one append-only history row written by the database for every change of status. The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
+ * one append-only history row written by the database for every change of status.
+ * The duty order draft screens (the list `/admin/ssk-duty-orders`, UI-04, and the wizard
+ * and detail `/admin/ssk-duty-orders/[id]`, UI-05 and UI-06, whose segment `new`
+ * starts a draft) were built in S1/11 against the contract mock; the server of S1/12
+ * and the joining of S1/13 follow. The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -106,6 +110,17 @@ export const sskModule = defineModule({
       path: "/admin/ssk-agendas",
       order: 10,
       requiredPermission: "ssk.agendas.read"
+    },
+    // The duty order screens (S1/11, built against the contract mock; S1/13 joins
+    // them to the server of S1/12) open from the list, `ssk.duty_orders.read` is
+    // enforced by the read routes already. The write controls stand in with the
+    // same key until S1/12 seeds `create`, `update`, the cost keys and
+    // `ssk.duty_submissions.create`.
+    {
+      labelKey: "admin.layout.nav_ssk_duty_orders",
+      path: "/admin/ssk-duty-orders",
+      order: 15,
+      requiredPermission: "ssk.duty_orders.read"
     },
     {
       labelKey: "admin.layout.nav_ssk_units",

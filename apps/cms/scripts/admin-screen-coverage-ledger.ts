@@ -400,12 +400,10 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // nothing, so a live-counts panel on `/admin/omnichannel-inbox` (reusing
   // `delivery-progress-client.ts`) is the recorded follow-up. It claims this key
   // and removes it from this ledger in that change.
-  "omnichannel_inbox.status.read",
+  "omnichannel_inbox.status.read"
 
-  // ssk (1) - Satu Sehat Kobar, issue S1/10. The five agenda keys left this list in
-  // that change: `/admin/ssk-agendas` and `/admin/ssk-agendas/[id]` claim them
-  // through their own permission reads. `ssk.duty_orders.read` is back because no
-  // screen claims it: the two agenda screens had stood in with it until now. The
-  // duty order screens (a later slice) claim it and remove the line then.
-  "ssk.duty_orders.read"
+  // ssk (0) - Satu Sehat Kobar, issue S1/11. `ssk.duty_orders.read` left this list:
+  // `/admin/ssk-duty-orders` and `/admin/ssk-duty-orders/[id]` claim it through
+  // their own permission reads. S1/10 had put it back because no screen claimed it
+  // after the agenda screens moved to their own keys.
 ];
