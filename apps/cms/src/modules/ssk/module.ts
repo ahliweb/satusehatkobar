@@ -20,9 +20,12 @@
  * approval flow and letter templates (`/admin/ssk-approval-policies` and
  * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joined
  * them to the server of S1/06). Two more exist since S1/08, built against the
- * contract mock and not yet joined to a server (S1/09 builds it, S1/10 joins
- * the screens to it): the agenda list and calendar (`/admin/ssk-agendas`, UI-02)
- * and one agenda (`/admin/ssk-agendas/[id]`, UI-03). The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
+ * contract mock and not yet joined to the agenda server that S1/09 built (S1/10
+ * joins the screens to it): the agenda list and calendar (`/admin/ssk-agendas`,
+ * UI-02) and one agenda (`/admin/ssk-agendas/[id]`, UI-03). The agenda server
+ * (S1/09, `sql/9009` and `sql/9010`) holds the eight agenda operations and the
+ * ALG-001 state machine, enforced by the API and again by database triggers, with
+ * one append-only history row written by the database for every change of status. The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -193,6 +196,31 @@ export const sskModule = defineModule({
       activityCode: "document_templates",
       action: "publish",
       description: "Menerbitkan versi templat"
+    },
+    {
+      activityCode: "agendas",
+      action: "read",
+      description: "Membaca agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "create",
+      description: "Membuat agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "update",
+      description: "Mengubah draf agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "approve",
+      description: "Mengonfirmasi atau mengembalikan agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "cancel",
+      description: "Membatalkan agenda"
     }
   ],
   // Retention: the fourteen tables answer in `BOUNDED_BY_DESIGN`

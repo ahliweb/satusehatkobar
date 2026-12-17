@@ -135,6 +135,25 @@ paths:
                   nextCursor: null
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: from
+                            message: "Tanggal harus berformat TTTT-BB-HH."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -369,6 +388,21 @@ paths:
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: agendaId harus berupa pengenal yang sah.
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -665,6 +699,25 @@ paths:
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: rowVersion
+                            message: "Nomor versi tidak sah."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -827,6 +880,25 @@ paths:
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: rowVersion
+                            message: "Nomor versi tidak sah."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -1173,6 +1245,25 @@ paths:
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: "Alasan wajib diisi, paling sedikit 10 karakter."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:

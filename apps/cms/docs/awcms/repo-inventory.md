@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 446   |
+| Migrations                          | 448   |
 | `awcms_*` tables                    | 399   |
 | Tables with `FORCE` RLS             | 378   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1169  |
-| Route files                         | 999   |
+| Test files                          | 1172  |
+| Route files                         | 1005  |
 | ADR                                 | 348   |
 
 ### Modules
@@ -513,6 +513,8 @@
 | 444 | `sql/9006_awcms_ssk_approval_template_permissions.sql`                      |
 | 445 | `sql/9007_awcms_ssk_approval_template_schema.sql`                           |
 | 446 | `sql/9008_awcms_ssk_approval_template_policies_and_guards.sql`              |
+| 447 | `sql/9009_awcms_ssk_agenda_permissions.sql`                                 |
+| 448 | `sql/9010_awcms_ssk_agenda_policies_and_guards.sql`                         |
 
 ### Tables & Row-Level Security
 
@@ -922,9 +924,9 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 820        |
+| `(root)`      | 821        |
 | `e2e`         | 37         |
-| `integration` | 307        |
+| `integration` | 309        |
 | `ssk-mock`    | 3          |
 | `unit`        | 2          |
 
@@ -932,7 +934,7 @@
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 835   |
+| `/api/v1/**`    | 841   |
 | `/admin/**`     | 133   |
 | publik / anonim | 31    |
 

@@ -1,7 +1,9 @@
 # Source fragment for the "ssk" module (Satu Sehat Kobar, ADR-SSK-0002, issue S1/01).
 #
-# Owns the operations built so far: the three reads on duty orders (S1/01) and the
-# master data operations of S1/03 (units, office holders, work areas, two pickers).
+# Owns the operations built so far: the three reads on duty orders (S1/01), the
+# master data operations of S1/03 (units, office holders, work areas, two pickers),
+# the approval flow and letter template operations of S1/06 and the eight agenda
+# operations of S1/09.
 # The product contract with every planned operation is docs/ssk/kontrak/openapi.yaml;
 # this file carries only what the code implements, with the platform's shared
 # parameters and responses. Every operation is gated by an `ssk.*` permission and
@@ -1039,6 +1041,447 @@ paths:
                     $ref: "#/components/schemas/SskTemplate"
                   meta:
                     type: object
+  /api/v1/ssk/agendas:
+    get:
+      operationId: sskAgendaList
+      tags:
+        - Satu Sehat Kobar
+      summary: List agendas in the caller's scope
+      description: "Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) and how many duty orders are active on it (`activeDutyOrders`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml."
+      x-permission: ssk.agendas.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SskAgendaStatus"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of agendas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskAgenda"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+    post:
+      operationId: sskAgendaCreate
+      tags:
+        - Satu Sehat Kobar
+      summary: Write a draft agenda
+      description: "Gated by `ssk.agendas.create`. The creator is the caller and must belong to the unit: a unit outside the caller's scope is `403 ACCESS_DENIED`, an unknown or inactive unit is `400 VALIDATION_ERROR` on `unitId`, and an end that is not after the start is `400 VALIDATION_ERROR` on `endsAt`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.agendas.create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskAgendaWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
+  "/api/v1/ssk/agendas/{agendaId}":
+    get:
+      operationId: sskAgendaGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Read one agenda
+      description: "Gated by `ssk.agendas.read`. An agenda outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist."
+      x-permission: ssk.agendas.read
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The agenda.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
+    patch:
+      operationId: sskAgendaUpdate
+      tags:
+        - Satu Sehat Kobar
+      summary: Change a draft agenda
+      description: "Gated by `ssk.agendas.update`. Only the creator changes a draft, and only while it is a draft: any other status is `409 STATE_CONFLICT`. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). Moving the draft to another unit needs that unit in the caller's `ssk.agendas.create` scope (`403 ACCESS_DENIED`). An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.agendas.update
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskAgendaWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The changed draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
+  "/api/v1/ssk/agendas/{agendaId}/propose":
+    post:
+      operationId: sskAgendaPropose
+      tags:
+        - Satu Sehat Kobar
+      summary: Propose a draft agenda
+      description: "Gated by `ssk.agendas.update`. The creator proposes a draft with its required fields filled; someone else is `403 ACCESS_DENIED`. Any status but draft is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.agendas.update
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskVersionOnly"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The proposed agenda.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
+  "/api/v1/ssk/agendas/{agendaId}/confirm":
+    post:
+      operationId: sskAgendaConfirm
+      tags:
+        - Satu Sehat Kobar
+      summary: Confirm a proposed agenda
+      description: "Gated by `ssk.agendas.approve`. Only a current office holder of the agenda's unit confirms (`403 NOT_OFFICE_HOLDER`), and never the person who created it (`403 SELF_DECISION`, SOD-07); both refusals are audited. Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.agendas.approve
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskVersionOnly"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The confirmed agenda.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
+  "/api/v1/ssk/agendas/{agendaId}/return":
+    post:
+      operationId: sskAgendaReturn
+      tags:
+        - Satu Sehat Kobar
+      summary: Return a proposed agenda to a draft
+      description: "Gated by `ssk.agendas.approve`. A current office holder of the unit sends a proposed agenda back to its creator as a draft, with a reason of 10 to 1000 characters stored on the agenda's event (`403 NOT_OFFICE_HOLDER` otherwise). Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.agendas.approve
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskReasonRequired"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The agenda, as a draft again.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
+  "/api/v1/ssk/agendas/{agendaId}/cancel":
+    post:
+      operationId: sskAgendaCancel
+      tags:
+        - Satu Sehat Kobar
+      summary: Cancel an agenda
+      description: "Gated by `ssk.agendas.cancel`. The creator or an office holder of the unit cancels a draft, proposed or confirmed agenda with a reason of 10 to 1000 characters, stored on the agenda's event. An agenda with an active duty order (one not rejected, cancelled or revoked) is not cancelled: `409 AGENDA_HAS_ACTIVE_ORDER` with the tracking codes in `details.trackingCodes`. A completed or already cancelled agenda is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.agendas.cancel
+      parameters:
+        - name: agendaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskReasonRequired"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STALE_VERSION, STATE_CONFLICT, AGENDA_HAS_ACTIVE_ORDER or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The cancelled agenda.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskAgenda"
+                  meta:
+                    type: object
 components:
   schemas:
     SskDutyOrderStatus:
@@ -1767,3 +2210,122 @@ components:
           maxItems: 60
           items:
             $ref: "#/components/schemas/SskTemplateBlock"
+    SskAgendaStatus:
+      type: string
+      enum:
+        - draft
+        - proposed
+        - confirmed
+        - cancelled
+        - completed
+    SskAgenda:
+      type: object
+      required:
+        - id
+        - unit
+        - title
+        - description
+        - startsAt
+        - endsAt
+        - locationText
+        - regionCode
+        - status
+        - activeDutyOrders
+        - createdByMe
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        unit:
+          $ref: "#/components/schemas/SskUnitRef"
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        locationText:
+          type: string
+        regionCode:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/SskAgendaStatus"
+        activeDutyOrders:
+          type: integer
+          minimum: 0
+          description: Duty orders on this agenda that are not rejected, cancelled or revoked.
+        createdByMe:
+          type: boolean
+          description: True when the caller created the agenda, who cannot confirm it (SOD-07).
+        rowVersion:
+          type: integer
+          minimum: 1
+    SskAgendaWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - unitId
+        - title
+        - startsAt
+        - endsAt
+        - locationText
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        locationText:
+          type: string
+          minLength: 2
+          maxLength: 200
+        regionCode:
+          type: string
+          nullable: true
+          maxLength: 20
+        rowVersion:
+          type: integer
+          minimum: 1
+          description: Required when changing a draft; ignored when writing one.
+    SskVersionOnly:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+      properties:
+        rowVersion:
+          type: integer
+          minimum: 1
+    SskReasonRequired:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+        - reason
+      properties:
+        rowVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000

@@ -21725,6 +21725,230 @@ Gated by `ssk.units.manage` (`ssk.office_holders.assign` demands a step-up that 
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/agendas` — List agendas in the caller's scope
+
+- **operationId**: `sskAgendaList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) and how many duty orders are active on it (`activeDutyOrders`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml.
+
+**Parameters**
+
+| Name               | In     | Required | Type                                         | Description |
+| ------------------ | ------ | -------- | -------------------------------------------- | ----------- |
+| `search`           | query  | no       | string                                       |             |
+| `cursor`           | query  | no       | string                                       |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`)                       |             |
+| `status`           | query  | no       | [`SskAgendaStatus`](#schema-sskagendastatus) |             |
+| `from`             | query  | no       | string (date)                                |             |
+| `to`               | query  | no       | string (date)                                |             |
+| `X-Correlation-ID` | header | no       | string                                       |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of agendas.          | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/agendas` — Write a draft agenda
+
+- **operationId**: `sskAgendaCreate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.create`. The creator is the caller and must belong to the unit: a unit outside the caller's scope is `403 ACCESS_DENIED`, an unknown or inactive unit is `400 VALIDATION_ERROR` on `unitId`, and an end that is not after the start is `400 VALIDATION_ERROR` on `endsAt`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskAgendaWrite`](#schema-sskagendawrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The new draft.                                                                                                 | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT.                                                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/agendas/{agendaId}` — Read one agenda
+
+- **operationId**: `sskAgendaGet`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.read`. An agenda outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `agendaId`         | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The agenda.                 | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `PATCH /api/v1/ssk/agendas/{agendaId}` — Change a draft agenda
+
+- **operationId**: `sskAgendaUpdate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.update`. Only the creator changes a draft, and only while it is a draft: any other status is `409 STATE_CONFLICT`. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). Moving the draft to another unit needs that unit in the caller's `ssk.agendas.create` scope (`403 ACCESS_DENIED`). An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agendaId`         | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskAgendaWrite`](#schema-sskagendawrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The changed draft.                                                                                             | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/agendas/{agendaId}/cancel` — Cancel an agenda
+
+- **operationId**: `sskAgendaCancel`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.cancel`. The creator or an office holder of the unit cancels a draft, proposed or confirmed agenda with a reason of 10 to 1000 characters, stored on the agenda's event. An agenda with an active duty order (one not rejected, cancelled or revoked) is not cancelled: `409 AGENDA_HAS_ACTIVE_ORDER` with the tracking codes in `details.trackingCodes`. A completed or already cancelled agenda is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agendaId`         | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskReasonRequired`](#schema-sskreasonrequired)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The cancelled agenda.                                                                                          | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT, AGENDA_HAS_ACTIVE_ORDER or IDEMPOTENCY_CONFLICT.                                | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/agendas/{agendaId}/confirm` — Confirm a proposed agenda
+
+- **operationId**: `sskAgendaConfirm`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.approve`. Only a current office holder of the agenda's unit confirms (`403 NOT_OFFICE_HOLDER`), and never the person who created it (`403 SELF_DECISION`, SOD-07); both refusals are audited. Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agendaId`         | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskVersionOnly`](#schema-sskversiononly)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The confirmed agenda.                                                                                          | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/agendas/{agendaId}/propose` — Propose a draft agenda
+
+- **operationId**: `sskAgendaPropose`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.update`. The creator proposes a draft with its required fields filled; someone else is `403 ACCESS_DENIED`. Any status but draft is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agendaId`         | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskVersionOnly`](#schema-sskversiononly)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The proposed agenda.                                                                                           | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/agendas/{agendaId}/return` — Return a proposed agenda to a draft
+
+- **operationId**: `sskAgendaReturn`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.agendas.approve`. A current office holder of the unit sends a proposed agenda back to its creator as a draft, with a reason of 10 to 1000 characters stored on the agenda's event (`403 NOT_OFFICE_HOLDER` otherwise). Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agendaId`         | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskReasonRequired`](#schema-sskreasonrequired)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The agenda, as a draft again.                                                                                  | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/approval-policies` — List approval flow versions
 
 - **operationId**: `sskApprovalPolicyList`
@@ -31801,6 +32025,44 @@ Enum values: `post_published`, `scheduled_published`, `manual_editor_action`.
 }
 ```
 
+### Schema: SskAgendaStatus
+
+Enum values: `draft`, `proposed`, `confirmed`, `cancelled`, `completed`.
+
+**Example**
+
+```json
+"draft"
+```
+
+### Schema: SskAgendaWrite
+
+| Field          | Type               | Required | Nullable | Description                                               |
+| -------------- | ------------------ | -------- | -------- | --------------------------------------------------------- |
+| `unitId`       | string (uuid)      | yes      | no       |                                                           |
+| `title`        | string             | yes      | no       |                                                           |
+| `description`  | string             | no       | yes      |                                                           |
+| `startsAt`     | string (date-time) | yes      | no       |                                                           |
+| `endsAt`       | string (date-time) | yes      | no       |                                                           |
+| `locationText` | string             | yes      | no       |                                                           |
+| `regionCode`   | string             | no       | yes      |                                                           |
+| `rowVersion`   | integer            | no       | no       | Required when changing a draft; ignored when writing one. |
+
+**Example**
+
+```json
+{
+  "unitId": "00000000-0000-0000-0000-000000000000",
+  "title": "string",
+  "description": "string",
+  "startsAt": "2026-01-01T00:00:00.000Z",
+  "endsAt": "2026-01-01T00:00:00.000Z",
+  "locationText": "string",
+  "regionCode": "string",
+  "rowVersion": 1
+}
+```
+
 ### Schema: SskApprovalPolicyWrite
 
 | Field      | Type                                              | Required | Nullable | Description |
@@ -31956,6 +32218,22 @@ Enum values: `dinas`, `puskesmas`, `rumah_sakit`, `uptd`.
 }
 ```
 
+### Schema: SskReasonRequired
+
+| Field        | Type    | Required | Nullable | Description |
+| ------------ | ------- | -------- | -------- | ----------- |
+| `rowVersion` | integer | yes      | no       |             |
+| `reason`     | string  | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "rowVersion": 1,
+  "reason": "string"
+}
+```
+
 ### Schema: SskServiceAreasWrite
 
 | Field          | Type            | Required | Nullable | Description |
@@ -32050,6 +32328,20 @@ Enum values: `dinas`, `sekretariat`, `subbagian`, `bidang`, `puskesmas`, `tata_u
   "letterheadAddress": "string",
   "letterheadContact": "string",
   "status": "active",
+  "rowVersion": 1
+}
+```
+
+### Schema: SskVersionOnly
+
+| Field        | Type    | Required | Nullable | Description |
+| ------------ | ------- | -------- | -------- | ----------- |
+| `rowVersion` | integer | yes      | no       |             |
+
+**Example**
+
+```json
+{
   "rowVersion": 1
 }
 ```

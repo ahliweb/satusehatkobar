@@ -607,11 +607,43 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.approval_policies.publish",
   "ssk.document_templates.read",
   "ssk.document_templates.configure",
-  "ssk.document_templates.publish"
+  "ssk.document_templates.publish",
+  "ssk.agendas.read",
+  "ssk.agendas.create",
+  "ssk.agendas.update",
+  "ssk.agendas.approve",
+  "ssk.agendas.cancel"
 ];
 
 /** Guards of the operations built so far; literal objects, see the header. */
 export const SSK_GUARDS = {
+  agendas: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "read" as const
+    },
+    create: {
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "create" as const
+    },
+    update: {
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "update" as const
+    },
+    approve: {
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "approve" as const
+    },
+    cancel: {
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "cancel" as const
+    }
+  },
   dutyOrders: {
     read: {
       moduleKey: "ssk",

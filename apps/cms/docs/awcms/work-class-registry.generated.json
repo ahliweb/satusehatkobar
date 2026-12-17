@@ -3137,6 +3137,36 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/agendas/[agendaId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/agendas/[agendaId]/cancel.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/agendas/[agendaId]/confirm.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/agendas/[agendaId]/propose.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/agendas/[agendaId]/return.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/agendas/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/approval-policies/[policyId]/publish.ts",
       "workClass": "interactive",
       "source": "factory"
