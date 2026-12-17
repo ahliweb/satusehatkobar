@@ -2265,10 +2265,25 @@ export const READER_BUDGET_BYTES = 39_000;
  * not additive across lineages). A measurement of the merged build, rounded up
  * to the next 100 B plus a 100 B margin for the local/CI build difference.
  *
+ * **Satu Sehat Kobar S1/02 (derived product) then raises it to 594,400 B**,
+ * MEASURED 594,215 B by `local-ci/check-cms` on the stacked S1/03 head, which
+ * carries no browser byte beyond S1/02 (574,365 B before it, so +19,850 B).
+ * The whole delta is the new `/admin/ssk-units` screen script (19,850 B):
+ * the units, office-holder and work-area controller, its API client and its
+ * text table, with no hand-copied form lifecycle (it binds through
+ * `admin-form-client.ts`). Rounded up to the next 100 B plus a 100 B margin,
+ * the same rule as the raises above.
+ *
+ * **Satu Sehat Kobar S1/04 then raises it to 598,600 B**, MEASURED 598,407 B
+ * on a local build of the S1/04 head (+4,192 B). The `/admin/ssk-units` script
+ * grows from 19,850 to 24,048 B for the office and account pickers, the
+ * step-up dialog wiring (it reuses `commerce-stepup-client`'s prompt) and the
+ * server error-code texts. Same rounding rule.
+ *
  * **Satu Sehat Kobar S1/05 (derived product) then raises it to 628,600 B**,
  * MEASURED 628,454 B on a local build of the S1/05 head. That head stacks the
- * S1/02 to S1/04 screen (598,407 B at S1/04's head, whose own raises to 594,400 B
- * and 598,600 B arrive when the stack is merged), so the S1/05 delta is about
+ * S1/02 to S1/04 screen (598,407 B at S1/04's head, whose raises to 594,400 B
+ * and 598,600 B are recorded above), so the S1/05 delta is about
  * +30,047 B. The delta is the two new screens, `/admin/ssk-approval-policies`
  * (11,337 B) and `/admin/ssk-document-templates` (12,103 B), plus the DOM helper
  * module they share (`ssk-ui-kit`, 5,365 B, one chunk and not a copy in each
