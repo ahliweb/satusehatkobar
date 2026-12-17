@@ -3,7 +3,8 @@
  * (`docs/ssk/kontrak/openapi.yaml`): units, office holders and unit work areas
  * (REQ-030, REQ-031, REQ-038, REQ-039; screen UI-10), and the two versioned
  * configurations, approval policies and document templates (REQ-032 and
- * REQ-029; screens UI-11 and UI-12).
+ * REQ-029; screens UI-11 and UI-12), and the agendas of an activity plan
+ * (REQ-001 to REQ-004; screens UI-02 and UI-03).
  *
  * ## One small module, one base URL
  *
@@ -292,6 +293,64 @@ export type SskTemplateWrite = {
   blocks: SskTemplateBlock[];
 };
 
+export type SskAgendaStatus =
+  "draft" | "proposed" | "confirmed" | "cancelled" | "completed";
+export const SSK_AGENDA_STATUSES: readonly SskAgendaStatus[] = [
+  "draft",
+  "proposed",
+  "confirmed",
+  "cancelled",
+  "completed"
+];
+
+/** `UnitRef` of the contract: the unit an agenda belongs to. */
+export type SskUnitRef = {
+  id: string;
+  name: string;
+  orgLevel: SskOrgLevel;
+  letterCode: string;
+};
+
+export type SskAgenda = {
+  id: string;
+  unit: SskUnitRef;
+  title: string;
+  description: string | null;
+  /** An instant in UTC (`2027-02-08T01:00:00Z`); the screens show it in WIB. */
+  startsAt: string;
+  endsAt: string;
+  locationText: string;
+  regionCode: string | null;
+  status: SskAgendaStatus;
+  /** Duty orders of this agenda that are not rejected, cancelled or revoked. */
+  activeDutyOrders: number;
+  /** true when the reader created the agenda (SOD-07: its creator does not confirm it). */
+  createdByMe: boolean;
+  rowVersion: number;
+};
+
+export type SskAgendaWrite = {
+  unitId: string;
+  title: string;
+  description?: string | null;
+  startsAt: string;
+  endsAt: string;
+  locationText: string;
+  regionCode?: string | null;
+  rowVersion?: number;
+};
+
+export type SskAgendaListQuery = {
+  search?: string;
+  cursor?: string;
+  limit?: string;
+  status?: string;
+  /** A calendar day (`2027-02-01`) in WIB: the agenda ends on or after it. */
+  from?: string;
+  /** A calendar day in WIB: the agenda starts on or before it. */
+  to?: string;
+};
+
 export type SskPage<T> = { items: T[]; nextCursor: string | null };
 
 /** `OfficeCandidate` of the contract: an office that can still be registered as a unit. */
@@ -492,6 +551,42 @@ export function createSskApi(options: SskApiOptions = {}) {
         `/document-templates/${encodeURIComponent(templateId)}/publish`,
         { effectiveFrom },
         { stepUp: true }
+      ),
+    listAgendas: (query?: SskAgendaListQuery) =>
+      read<SskPage<SskAgenda>>("/agendas", compact(query)),
+    getAgenda: (agendaId: string) =>
+      read<SskAgenda>(`/agendas/${encodeURIComponent(agendaId)}`),
+    createAgenda: (body: SskAgendaWrite) =>
+      write<SskAgenda>("POST", "/agendas", body),
+    updateAgenda: (agendaId: string, body: SskAgendaWrite) =>
+      write<SskAgenda>(
+        "PATCH",
+        `/agendas/${encodeURIComponent(agendaId)}`,
+        body
+      ),
+    proposeAgenda: (agendaId: string, rowVersion: number) =>
+      write<SskAgenda>(
+        "POST",
+        `/agendas/${encodeURIComponent(agendaId)}/propose`,
+        { rowVersion }
+      ),
+    confirmAgenda: (agendaId: string, rowVersion: number) =>
+      write<SskAgenda>(
+        "POST",
+        `/agendas/${encodeURIComponent(agendaId)}/confirm`,
+        { rowVersion }
+      ),
+    returnAgenda: (agendaId: string, rowVersion: number, reason: string) =>
+      write<SskAgenda>(
+        "POST",
+        `/agendas/${encodeURIComponent(agendaId)}/return`,
+        { rowVersion, reason }
+      ),
+    cancelAgenda: (agendaId: string, rowVersion: number, reason: string) =>
+      write<SskAgenda>(
+        "POST",
+        `/agendas/${encodeURIComponent(agendaId)}/cancel`,
+        { rowVersion, reason }
       ),
     getServiceAreas: (unitId: string) =>
       read<SskServiceAreas>(

@@ -60,7 +60,12 @@ const ALLOWED_OTHER_GUCS = new Set<string>([
   "awcms.realtime_wake",
   // Satu Sehat Kobar (derived product, sql/9002): the fail-closed SSK actor
   // context, set per transaction next to the tenant GUC, never instead of it.
-  "ssk.actor_id"
+  "ssk.actor_id",
+  // Satu Sehat Kobar (sql/9010, issue S1/09): the agenda whose duty orders one
+  // count may read, and the reason of the status change being written. Both are
+  // transaction-local, set by the application or by one guard function, and cleared.
+  "ssk.agenda_probe",
+  "ssk.agenda_reason"
 ]);
 
 /**

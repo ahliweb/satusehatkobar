@@ -2291,8 +2291,21 @@ export const READER_BUDGET_BYTES = 39_000;
  * carries a hand-copied form lifecycle (they bind through
  * `admin-form-client.ts`); the dictionary of both is rendered into the page, not
  * into a script. Same rounding rule as the raises above.
+ *
+ * **Satu Sehat Kobar S1/08 (derived product) then raises it to 650,600 B**,
+ * MEASURED 650,438 B on a local build of the S1/08 head (+21,838 B over the
+ * 628,454 B of S1/05; the S1/06 and S1/07 heads added no client script). The delta
+ * is the two agenda screens: `/admin/ssk-agendas` (the list, the month calendar
+ * and the planning form; its chunk `ssk-agenda-screen` is 13,940 B and holds the
+ * form and the pure rules they share) and the dynamic page
+ * `/admin/ssk-agendas/[id]` (the detail with its edit form and reason dialog,
+ * about 6,500 B, which imports the form chunk instead of copying it), plus the
+ * eight new methods of the shared API client. Neither screen carries a
+ * hand-copied form lifecycle (they bind through `admin-form-client.ts`); the
+ * dictionary of both is rendered into the page, not into a script. Same rounding
+ * rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 628_600;
+export const APP_BUDGET_BYTES = 650_600;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

@@ -3,7 +3,8 @@
  * for development and for the Playwright suites of this folder: `/` is the units
  * screen (UI-10, `ssk-master-data.e2e.ts`), `/policies` the approval flow (UI-11)
  * and `/templates` the letter templates (UI-12, both in
- * `ssk-approval-template.e2e.ts`).
+ * `ssk-approval-template.e2e.ts`), `/agendas` the agenda list and calendar (UI-02)
+ * and `/agenda?id=...` one agenda (UI-03, both in `ssk-agenda.e2e.ts`).
  *
  *   bun tests/ssk-mock/harness.ts [--port 4325]
  *
@@ -34,6 +35,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { getTranslatorFor } from "../../src/lib/i18n";
+import { buildSskAgendaText } from "../../src/lib/ui/ssk-agenda-text";
 import { buildSskUiText } from "../../src/lib/ui/ssk-master-data-text";
 import { buildSskVersionedText } from "../../src/lib/ui/ssk-versioned-text";
 import { createHandler } from "../../../../tools/ssk/mock";
@@ -73,7 +75,9 @@ export async function startHarness(port = 0) {
   const scripts = {
     "/entry.js": await bundle("harness-entry.ts"),
     "/policy-entry.js": await bundle("harness-policy-entry.ts"),
-    "/template-entry.js": await bundle("harness-template-entry.ts")
+    "/template-entry.js": await bundle("harness-template-entry.ts"),
+    "/agenda-entry.js": await bundle("harness-agenda-entry.ts"),
+    "/agenda-detail-entry.js": await bundle("harness-agenda-detail-entry.ts")
   } as Record<string, string>;
 
   const css = ["tokens", "motion", "admin", "admin-screens"]
@@ -114,6 +118,18 @@ export async function startHarness(port = 0) {
       "ssk-template-root",
       buildSskVersionedText(t),
       "/template-entry.js"
+    ),
+    "/agendas": shell(
+      t("Agendas"),
+      "ssk-agenda-root",
+      buildSskAgendaText(t),
+      "/agenda-entry.js"
+    ),
+    "/agenda": shell(
+      t("Agenda detail"),
+      "ssk-agenda-detail-root",
+      buildSskAgendaText(t),
+      "/agenda-detail-entry.js"
     )
   };
 

@@ -74,7 +74,9 @@ export async function clearSskActorContext(tx: Bun.SQL): Promise<void> {
     "ssk.scope_unit_offices",
     "ssk.scope_own",
     "ssk.scope_duty_orders",
-    "ssk.probe"
+    "ssk.probe",
+    "ssk.agenda_probe",
+    "ssk.agenda_reason"
   ]) {
     await setSetting(tx, name, "");
   }

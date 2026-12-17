@@ -59,7 +59,14 @@ export const SSK_AUDIT_MESSAGES = {
   documentTemplateCreated: "SSK letter template draft created",
   documentTemplatePublished: "SSK letter template version published",
   documentTemplateStepUpRefused:
-    "SSK letter template publication refused: step-up required"
+    "SSK letter template publication refused: step-up required",
+  agendaCreated: "SSK agenda draft created",
+  agendaUpdated: "SSK agenda draft updated",
+  agendaProposed: "SSK agenda proposed",
+  agendaConfirmed: "SSK agenda confirmed",
+  agendaReturned: "SSK agenda returned as a draft",
+  agendaCancelled: "SSK agenda cancelled",
+  agendaDecisionRefused: "SSK agenda decision refused"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
@@ -75,7 +82,14 @@ export const SSK_AUDIT_ACTIONS = {
   approvalPolicyStepUpRefused: "ssk.approval_policy.step_up_refused",
   documentTemplateCreated: "ssk.document_template.created",
   documentTemplatePublished: "ssk.document_template.published",
-  documentTemplateStepUpRefused: "ssk.document_template.step_up_refused"
+  documentTemplateStepUpRefused: "ssk.document_template.step_up_refused",
+  agendaCreated: "ssk.agenda.created",
+  agendaUpdated: "ssk.agenda.updated",
+  agendaProposed: "ssk.agenda.proposed",
+  agendaConfirmed: "ssk.agenda.confirmed",
+  agendaReturned: "ssk.agenda.returned",
+  agendaCancelled: "ssk.agenda.cancelled",
+  agendaDecisionRefused: "ssk.agenda.decision_refused"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */

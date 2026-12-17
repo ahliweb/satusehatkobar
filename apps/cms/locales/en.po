@@ -17805,3 +17805,252 @@ msgstr ""
 
 msgid "Enter at most 80 characters."
 msgstr ""
+
+msgid "Organizing unit"
+msgstr ""
+
+msgid "Starts (WIB)"
+msgstr ""
+
+msgid "Ends (WIB)"
+msgstr ""
+
+msgid "Place"
+msgstr ""
+
+msgid "Proposed"
+msgstr ""
+
+msgid "Enter 3 to 200 characters."
+msgstr ""
+
+msgid "Enter at most 2000 characters."
+msgstr ""
+
+msgid "Enter 2 to 200 characters."
+msgstr ""
+
+msgid "Enter a valid date and time."
+msgstr ""
+
+msgid "The end must be after the start."
+msgstr ""
+
+msgid "This request was already sent with different content. Reload and try again."
+msgstr ""
+
+msgid "The agenda changed since you opened it. It was reloaded; check it and try again."
+msgstr ""
+
+msgid "The units could not be loaded. Reload the page to choose one."
+msgstr ""
+
+msgid "No personal data: no names, phone numbers or patient details."
+msgstr ""
+
+msgid "Agendas"
+msgstr ""
+
+msgid "Plan the activities of your unit, propose them to your unit head and find them again."
+msgstr ""
+
+msgid "You are not allowed to view agendas."
+msgstr ""
+
+msgid "Agendas could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "The agendas of your unit. A confirmed agenda is the basis for a duty order."
+msgstr ""
+
+msgid "Agendas of {month}"
+msgstr ""
+
+msgid "All agendas"
+msgstr ""
+
+msgid "Find agendas"
+msgstr ""
+
+msgid "Searches the title and the place."
+msgstr ""
+
+msgid "Clear search"
+msgstr ""
+
+msgid "Previous month"
+msgstr ""
+
+msgid "Next month"
+msgstr ""
+
+msgid "This month"
+msgstr ""
+
+msgid "Show all dates"
+msgstr ""
+
+msgid "Show by month"
+msgstr ""
+
+msgid "Calendar of {month}: days that have agendas"
+msgstr ""
+
+msgid "{day}: {count} agendas"
+msgstr ""
+
+msgid "Showing the agendas of {day}."
+msgstr ""
+
+msgid "Show the whole period"
+msgstr ""
+
+msgid "The calendar counts the agendas loaded so far. Load more to complete it."
+msgstr ""
+
+msgid "Agendas in the selected period"
+msgstr ""
+
+msgid "Time of the activity"
+msgstr ""
+
+msgid "Open {title}"
+msgstr ""
+
+msgid "There are no agendas yet."
+msgstr ""
+
+msgid "Use the form below to plan the first one."
+msgstr ""
+
+msgid "No agenda matches your search."
+msgstr ""
+
+msgid "There is no agenda in this period."
+msgstr ""
+
+msgid "The agendas could not be loaded."
+msgstr ""
+
+msgid "Plan an agenda"
+msgstr ""
+
+msgid "An agenda starts as a draft that only you can change. Propose it to your unit head to have it confirmed."
+msgstr ""
+
+msgid "Save as draft"
+msgstr ""
+
+msgid "The agenda was saved as a draft."
+msgstr ""
+
+msgid "Agenda detail"
+msgstr ""
+
+msgid "See where an agenda stands and what comes next."
+msgstr ""
+
+msgid "You are not allowed to view this agenda."
+msgstr ""
+
+msgid "The agenda could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "Back to the agendas"
+msgstr ""
+
+msgid "Active duty orders: {count}"
+msgstr ""
+
+msgid "No description."
+msgstr ""
+
+msgid "A draft can be changed. Propose it when it is ready."
+msgstr ""
+
+msgid "Waiting for an officer of the unit to confirm or return it."
+msgstr ""
+
+msgid "Confirmed. A duty order can now be created from it."
+msgstr ""
+
+msgid "Cancelled. A cancelled agenda no longer changes."
+msgstr ""
+
+msgid "Completed. A completed agenda no longer changes."
+msgstr ""
+
+msgid "You created this agenda, so another officer of the unit confirms it."
+msgstr ""
+
+msgid "Edit draft"
+msgstr ""
+
+msgid "Propose to the unit head"
+msgstr ""
+
+msgid "Confirm agenda"
+msgstr ""
+
+msgid "Return for changes"
+msgstr ""
+
+msgid "Cancel agenda"
+msgstr ""
+
+msgid "Create duty order"
+msgstr ""
+
+msgid "Edit the draft"
+msgstr ""
+
+msgid "Save the draft"
+msgstr ""
+
+msgid "Discard changes"
+msgstr ""
+
+msgid "The draft was saved."
+msgstr ""
+
+msgid "Return the agenda"
+msgstr ""
+
+msgid "Cancel the agenda"
+msgstr ""
+
+msgid "The reason goes back with the agenda so its author can fix it."
+msgstr ""
+
+msgid "The reason is kept with the agenda."
+msgstr ""
+
+msgid "At least 10 characters."
+msgstr ""
+
+msgid "Enter a reason of 10 to 1000 characters."
+msgstr ""
+
+msgid "The agenda was proposed to the unit head."
+msgstr ""
+
+msgid "The agenda is confirmed."
+msgstr ""
+
+msgid "The agenda was returned as a draft."
+msgstr ""
+
+msgid "The agenda was cancelled."
+msgstr ""
+
+msgid "You cannot confirm an agenda you created. Ask another authorized officer of this unit to confirm it."
+msgstr ""
+
+msgid "You do not currently hold an office in this unit, so you cannot confirm its agenda."
+msgstr ""
+
+msgid "This agenda still has active duty orders ({codes}). Resolve them first."
+msgstr ""
+
+msgid "This agenda still has active duty orders. Resolve them first."
+msgstr ""

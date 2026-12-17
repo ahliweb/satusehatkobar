@@ -130,10 +130,30 @@ paths:
                       regionCode: null
                       status: confirmed
                       activeDutyOrders: 1
+                      createdByMe: false
                       rowVersion: 3
                   nextCursor: null
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: from
+                            message: "Tanggal harus berformat TTTT-BB-HH."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -223,6 +243,7 @@ paths:
                   regionCode: null
                   status: draft
                   activeDutyOrders: 0
+                  createdByMe: true
                   rowVersion: 1
                 meta:
                   correlationId: corr-contoh-0001
@@ -363,9 +384,25 @@ paths:
                   regionCode: null
                   status: confirmed
                   activeDutyOrders: 1
+                  createdByMe: false
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: agendaId harus berupa pengenal yang sah.
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -477,6 +514,7 @@ paths:
                   regionCode: null
                   status: draft
                   activeDutyOrders: 1
+                  createdByMe: true
                   rowVersion: 2
                 meta:
                   correlationId: corr-contoh-0001
@@ -657,9 +695,29 @@ paths:
                   regionCode: null
                   status: proposed
                   activeDutyOrders: 1
+                  createdByMe: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: rowVersion
+                            message: "Nomor versi tidak sah."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -818,9 +876,29 @@ paths:
                   regionCode: null
                   status: confirmed
                   activeDutyOrders: 1
+                  createdByMe: false
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: rowVersion
+                            message: "Nomor versi tidak sah."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -988,6 +1066,7 @@ paths:
                   regionCode: null
                   status: draft
                   activeDutyOrders: 1
+                  createdByMe: false
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -1162,9 +1241,29 @@ paths:
                   regionCode: null
                   status: cancelled
                   activeDutyOrders: 0
+                  createdByMe: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: reason
+                            message: "Alasan wajib diisi, paling sedikit 10 karakter."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -13446,6 +13545,7 @@ components:
         - regionCode
         - status
         - activeDutyOrders
+        - createdByMe
         - rowVersion
       properties:
         id:
@@ -13481,6 +13581,9 @@ components:
             - completed
         activeDutyOrders:
           type: integer
+        createdByMe:
+          type: boolean
+          description: "true bila pembaca membuat agenda ini; pembuatnya tidak mengonfirmasinya (SOD-07) dan hanya pembuatnya mengubah drafnya."
         rowVersion:
           type: integer
     AgendaWrite:

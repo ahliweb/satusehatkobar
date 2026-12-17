@@ -1,0 +1,127 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-03 "Detail agenda" (issue S1/08): where one agenda
+ * stands and what can be done with it next (REQ-001, REQ-002, REQ-004).
+ *
+ * A DYNAMIC page (`[id].astro`) under `ssk-agendas/`, not a query-string page:
+ * `tests/admin-navigation-registry.test.ts` requires a static page to be a
+ * `navigation` target, and one agenda is not a sidebar link. The dynamic shape it
+ * carves out instead needs only that the PARENT page exist, `/admin/ssk-agendas`,
+ * which links to this page from each row.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-agenda-detail-screen.ts` renders into
+ * the root element and talks to `/api/v1/ssk/agendas/{id}` through
+ * `ssk-api-client.ts`. The id is the path segment; a value that is not a UUID is
+ * answered as "not found" without calling the API.
+ *
+ * ## Access
+ *
+ * As the list: the entry asks for `ssk.agendas.read`. The controls the screen
+ * offers follow `ssk.agendas.update` (change a draft, propose it),
+ * `ssk.agendas.approve` (confirm, return) and `ssk.agendas.cancel`; the API and the
+ * database enforce every key and rule again, and a creator who holds `approve`
+ * still cannot confirm their own agenda (SOD-07).
+ */
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import "../../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../../lib/logging/error-log";
+import { getTranslatorFor } from "../../../lib/i18n";
+import { buildSskAgendaText } from "../../../lib/ui/ssk-agenda-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskAgendaText(t);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const agendaId =
+  typeof Astro.params.id === "string" && UUID.test(Astro.params.id)
+    ? Astro.params.id.toLowerCase()
+    : null;
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "agendas",
+    action: "read"
+  },
+  load: async ({ can }) => ({
+    update: await can({
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "update"
+    }),
+    approve: await can({
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "approve"
+    }),
+    cancel: await can({
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "cancel"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-agendas/[id].astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.detailTitle} description={text.detailDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-agenda-denied">
+      {text.detailDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-agenda-error">
+      {text.detailLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && !agendaId && (
+    <p class="state-notice fade-in-up" id="ssk-agenda-missing">
+      {text.errNotFound}
+    </p>
+  )}
+  {screen.state === "allowed" && agendaId && (
+    <div
+      id="ssk-agenda-detail-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+      data-agenda-id={agendaId}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // Bundled as an external file for the CSP, see ssk-agendas.astro.
+  import { createSskApi } from "../../../lib/ui/ssk-api-client";
+  import { mountSskAgendaDetail } from "../../../lib/ui/ssk-agenda-detail-screen";
+  import type { SskAgendaCapabilities } from "../../../lib/ui/ssk-agenda-logic";
+  import type { SskAgendaText } from "../../../lib/ui/ssk-agenda-text";
+
+  const root = document.getElementById("ssk-agenda-detail-root");
+
+  if (root) {
+    mountSskAgendaDetail(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskAgendaText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskAgendaCapabilities>,
+      agendaId: root.dataset.agendaId ?? "",
+      listHref: "/admin/ssk-agendas",
+      createDutyOrderHref: (agendaId) =>
+        `/admin/ssk-duty-orders/new?agendaId=${encodeURIComponent(agendaId)}`,
+      api: createSskApi()
+    });
+  }
+</script>

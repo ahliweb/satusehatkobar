@@ -402,11 +402,10 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and removes it from this ledger in that change.
   "omnichannel_inbox.status.read",
 
-  // ssk (1) - Satu Sehat Kobar, issue S1/07. The six approval flow and letter
-  // template keys left this list in that change: `/admin/ssk-approval-policies` and
-  // `/admin/ssk-document-templates` claim them through their own permission reads.
-  // `ssk.duty_orders.read` is back because no screen claims it: the two screens had
-  // stood in with it until now. The duty order screens (slice S1/10 onward) claim
-  // it and remove the line then.
+  // ssk (1) - Satu Sehat Kobar, issue S1/10. The five agenda keys left this list in
+  // that change: `/admin/ssk-agendas` and `/admin/ssk-agendas/[id]` claim them
+  // through their own permission reads. `ssk.duty_orders.read` is back because no
+  // screen claims it: the two agenda screens had stood in with it until now. The
+  // duty order screens (a later slice) claim it and remove the line then.
   "ssk.duty_orders.read"
 ];

@@ -66,7 +66,14 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   approvalPolicyStepUpRefused: "ssk_approval_policy",
   documentTemplateCreated: "ssk_document_template",
   documentTemplatePublished: "ssk_document_template",
-  documentTemplateStepUpRefused: "ssk_document_template"
+  documentTemplateStepUpRefused: "ssk_document_template",
+  agendaCreated: "ssk_agenda",
+  agendaUpdated: "ssk_agenda",
+  agendaProposed: "ssk_agenda",
+  agendaConfirmed: "ssk_agenda",
+  agendaReturned: "ssk_agenda",
+  agendaCancelled: "ssk_agenda",
+  agendaDecisionRefused: "ssk_agenda"
 };
 
 /**

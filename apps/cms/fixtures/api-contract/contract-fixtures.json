@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "46d699e30eec0dbeac93a6d38f3594c937823fb9ac4cd7fca4a8bd75ad69a2f7",
+  "contractSha256": "39c00ef08a76a135cbcbdf28764d709da459b55b84c207b368f1fc17f8fb5e3a",
   "summary": {
-    "operations": 1093,
-    "fixtures": 2656,
+    "operations": 1101,
+    "fixtures": 2676,
     "declared": 13,
-    "generated": 2643,
+    "generated": 2663,
     "skipped": 19
   },
   "sharedResponses": {
@@ -57879,6 +57879,523 @@
         }
       },
       "operationId": "sskAccountSearch"
+    },
+    "GET /api/v1/ssk/agendas": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "unit": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "name": "example",
+                    "orgLevel": "example",
+                    "letterCode": "example"
+                  },
+                  "title": "example",
+                  "description": "example",
+                  "startsAt": "2026-01-01T00:00:00Z",
+                  "endsAt": "2026-01-01T00:00:00Z",
+                  "locationText": "example",
+                  "regionCode": "example",
+                  "status": "draft",
+                  "activeDutyOrders": 1,
+                  "createdByMe": true,
+                  "rowVersion": 1
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskAgendaList"
+    },
+    "POST /api/v1/ssk/agendas": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskAgendaCreate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "unitId": "00000000-0000-4000-8000-000000000000",
+          "title": "example",
+          "description": "example",
+          "startsAt": "2026-01-01T00:00:00Z",
+          "endsAt": "2026-01-01T00:00:00Z",
+          "locationText": "example",
+          "regionCode": "example",
+          "rowVersion": 1
+        }
+      }
+    },
+    "GET /api/v1/ssk/agendas/{agendaId}": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskAgendaGet"
+    },
+    "PATCH /api/v1/ssk/agendas/{agendaId}": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskAgendaUpdate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "unitId": "00000000-0000-4000-8000-000000000000",
+          "title": "example",
+          "description": "example",
+          "startsAt": "2026-01-01T00:00:00Z",
+          "endsAt": "2026-01-01T00:00:00Z",
+          "locationText": "example",
+          "regionCode": "example",
+          "rowVersion": 1
+        }
+      }
+    },
+    "POST /api/v1/ssk/agendas/{agendaId}/cancel": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskAgendaCancel",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "rowVersion": 1,
+          "reason": "examplexxx"
+        }
+      }
+    },
+    "POST /api/v1/ssk/agendas/{agendaId}/confirm": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskAgendaConfirm",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "rowVersion": 1
+        }
+      }
+    },
+    "POST /api/v1/ssk/agendas/{agendaId}/propose": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskAgendaPropose",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "rowVersion": 1
+        }
+      }
+    },
+    "POST /api/v1/ssk/agendas/{agendaId}/return": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "title": "example",
+              "description": "example",
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2026-01-01T00:00:00Z",
+              "locationText": "example",
+              "regionCode": "example",
+              "status": "draft",
+              "activeDutyOrders": 1,
+              "createdByMe": true,
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskAgendaReturn",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "rowVersion": 1,
+          "reason": "examplexxx"
+        }
+      }
     },
     "GET /api/v1/ssk/approval-policies": {
       "responses": {

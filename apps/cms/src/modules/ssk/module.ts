@@ -15,11 +15,16 @@
  * S1/06: approval flows and letter templates (draft, publish by a second
  * administrator behind a step-up, never edited afterwards; `sql/9006` to
  * `sql/9008`).
- * Three admin screens exist: units and office holders (`/admin/ssk-units`, built in
+ * Five admin screens exist, all joined to a server: units and office holders (`/admin/ssk-units`, built in
  * S1/02 against the contract mock and joined to the server in S1/04), and the
  * approval flow and letter templates (`/admin/ssk-approval-policies` and
  * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joined
- * them to the server of S1/06). The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
+ * them to the server of S1/06), and the agenda list and calendar
+ * (`/admin/ssk-agendas`, UI-02) and one agenda (`/admin/ssk-agendas/[id]`, UI-03), built in S1/08 against the contract mock and
+ * joined to the agenda server in S1/10. The agenda server
+ * (S1/09, `sql/9009` and `sql/9010`) holds the eight agenda operations and the
+ * ALG-001 state machine, enforced by the API and again by database triggers, with
+ * one append-only history row written by the database for every change of status. The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -93,6 +98,15 @@ export const sskModule = defineModule({
   // whoever holds `ssk.units.read`; which controls it shows follows the other
   // `ssk.*` keys it asks for itself, and the API enforces every key again.
   navigation: [
+    // The agenda screens (S1/08, joined to the server in S1/10) are visible to whoever
+    // holds `ssk.agendas.read`; which controls they show follows `create`,
+    // `update`, `approve` and `cancel`, and the API enforces every key again.
+    {
+      labelKey: "admin.layout.nav_ssk_agendas",
+      path: "/admin/ssk-agendas",
+      order: 10,
+      requiredPermission: "ssk.agendas.read"
+    },
     {
       labelKey: "admin.layout.nav_ssk_units",
       path: "/admin/ssk-units",
@@ -178,6 +192,31 @@ export const sskModule = defineModule({
       activityCode: "document_templates",
       action: "publish",
       description: "Menerbitkan versi templat"
+    },
+    {
+      activityCode: "agendas",
+      action: "read",
+      description: "Membaca agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "create",
+      description: "Membuat agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "update",
+      description: "Mengubah draf agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "approve",
+      description: "Mengonfirmasi atau mengembalikan agenda"
+    },
+    {
+      activityCode: "agendas",
+      action: "cancel",
+      description: "Membatalkan agenda"
     }
   ],
   // Retention: the fourteen tables answer in `BOUNDED_BY_DESIGN`
