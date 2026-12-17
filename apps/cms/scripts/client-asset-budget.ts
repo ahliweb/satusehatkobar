@@ -2273,8 +2273,14 @@ export const READER_BUDGET_BYTES = 39_000;
  * text table, with no hand-copied form lifecycle (it binds through
  * `admin-form-client.ts`). Rounded up to the next 100 B plus a 100 B margin,
  * the same rule as the raises above.
+ *
+ * **Satu Sehat Kobar S1/04 then raises it to 598,600 B**, MEASURED 598,407 B
+ * on a local build of the S1/04 head (+4,192 B). The `/admin/ssk-units` script
+ * grows from 19,850 to 24,048 B for the office and account pickers, the
+ * step-up dialog wiring (it reuses `commerce-stepup-client`'s prompt) and the
+ * server error-code texts. Same rounding rule.
  */
-export const APP_BUDGET_BYTES = 594_400;
+export const APP_BUDGET_BYTES = 598_600;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
