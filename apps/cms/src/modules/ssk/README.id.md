@@ -1,10 +1,10 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:999d536e6fa3b331b09560fa123830180320e21cd8988f895a321b542d53a64b -->
+<!-- i18n-source-hash: sha256:d2d0896811bbb0b796ccaba383d3f9d299a0d9c7b9d6cba52c8f95828ac884d1 -->
 
 # `ssk`
 
-Modul **Satu Sehat Kobar**, produk turunan untuk merencanakan kegiatan dan menerbitkan surat tugas (ST) yang disetujui di sebuah dinas kesehatan kabupaten. Kebutuhan, model data, dan matriks akses ada di [spesifikasi SSK](../../../../../docs/ssk/spec/) di akar repositori; berkas ini adalah peta kodenya. Modul berstatus `experimental` dan belum punya layar admin.
+Modul **Satu Sehat Kobar**, produk turunan untuk merencanakan kegiatan dan menerbitkan surat tugas (ST) yang disetujui di sebuah dinas kesehatan kabupaten. Kebutuhan, model data, dan matriks akses ada di [spesifikasi SSK](../../../../../docs/ssk/spec/) di akar repositori; berkas ini adalah peta kodenya. Modul berstatus `experimental`. Satu-satunya layar admin sejauh ini, `/admin/ssk-units` (unit, pejabat, dan wilayah kerja, slice S1/02), dibangun terhadap mock kontrak dan belum membaca server.
 
 Slice S1/01 membangun kerangkanya: modul, sepuluh tabel, katalog izin, dua lapis otorisasi, dan tiga rute baca. Semua yang lain (membuat, menyetujui, menomori, dokumen) datang pada slice berikutnya di rencana slice S1 di [dokumen SSK](../../../../../docs/ssk/README.md).
 
@@ -29,7 +29,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 ## Belum dibangun
 
-Penulisan apa pun; alur persetujuan; penomoran dan templat (`policy_id`, `number_id`, dan `template_id` masih uuid biasa sampai S1/06 dan S1/19 menambah kunci asingnya); aturan tak-tumpang-tindih pemegang jabatan (S1/03); layar; jadwal retensi (OD-09: kesepuluh tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail menjawab `members` dan `destinations` sebagai daftar kosong dan `holderName` sebagai `null`, dengan label peran generik, sampai slice pemilik data itu selesai.
+Penulisan apa pun; alur persetujuan; penomoran dan templat (`policy_id`, `number_id`, dan `template_id` masih uuid biasa sampai S1/06 dan S1/19 menambah kunci asingnya); aturan tak-tumpang-tindih pemegang jabatan (S1/03); layar lain (yang sudah ada hanya `/admin/ssk-units`, yang menjangkau mock sampai slice S1/04 menyatukannya dengan rute); jadwal retensi (OD-09: kesepuluh tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail menjawab `members` dan `destinations` sebagai daftar kosong dan `holderName` sebagai `null`, dengan label peran generik, sampai slice pemilik data itu selesai.
 
 ## Penyimpangan dari hulu
 

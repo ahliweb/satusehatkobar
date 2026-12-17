@@ -2,7 +2,7 @@
 
 # `ssk`
 
-The module of **Satu Sehat Kobar**, a derived product that plans activities and issues approved duty letters (ST) in a district health office. Requirements, data model and access matrix are in [the SSK specification](../../../../../docs/ssk/spec/) at the repository root; this file is the map of the code. The module is `experimental` and has no admin screen yet.
+The module of **Satu Sehat Kobar**, a derived product that plans activities and issues approved duty letters (ST) in a district health office. Requirements, data model and access matrix are in [the SSK specification](../../../../../docs/ssk/spec/) at the repository root; this file is the map of the code. The module is `experimental`. Its one admin screen so far, `/admin/ssk-units` (units, office holders and work areas, slice S1/02), is built against the contract mock and does not read the server yet.
 
 Slice S1/01 built the frame: the module, ten tables, the permission catalog, the two authorization layers and three read routes. Everything else (creating, approving, numbering, documents) arrives in the later slices of the S1 slice plan in [the SSK documents](../../../../../docs/ssk/README.md).
 
@@ -27,7 +27,7 @@ Triggers (`SECURITY INVOKER`, pinned `search_path`) enforce what no policy can: 
 
 ## Not built yet
 
-Writes of any kind; approval flows; numbering and templates (`policy_id`, `number_id` and `template_id` are plain uuids until S1/06 and S1/19 add their foreign keys); the non-overlap rule of office holders (S1/03); screens; the retention schedule (OD-09: the ten tables are argued in `BOUNDED_BY_DESIGN` and nothing purges them); MFA enrolment (OD-11, `requiresMfaEnrolment` is not set). The detail answers `members` and `destinations` as empty lists and `holderName` as `null`, with generic role labels, until the slices that own that data land.
+Writes of any kind; approval flows; numbering and templates (`policy_id`, `number_id` and `template_id` are plain uuids until S1/06 and S1/19 add their foreign keys); the non-overlap rule of office holders (S1/03); the other screens (the one that exists is `/admin/ssk-units`, which reaches the mock until slice S1/04 joins it to the routes); the retention schedule (OD-09: the ten tables are argued in `BOUNDED_BY_DESIGN` and nothing purges them); MFA enrolment (OD-11, `requiresMfaEnrolment` is not set). The detail answers `members` and `destinations` as empty lists and `holderName` as `null`, with generic role labels, until the slices that own that data land.
 
 ## Divergences from upstream
 
