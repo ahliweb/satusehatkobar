@@ -22111,6 +22111,57 @@ Gated by `ssk.document_templates.publish`. A published version never changes; a 
 | 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/documents/{documentId}/print` — Print view of a document snapshot
+
+- **operationId**: `sskDocumentPrint`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's frozen snapshot and from nothing else. It carries the FULL employee number (REQ-035: the one place that does), so every opening is audited. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, also audited. The page has no script and no external resource (CSP `default-src 'none'`, `nosniff`, `no-store`).
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `documentId`       | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A print-ready page.         | string                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/duty-conflicts` — Check executors for overlapping duty orders
+
+- **operationId**: `sskDutyConflictCheck`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.read`. Which other submitted duty orders share a day with these executors (ALG-005, REQ-010), asked before submitting. A conflict where both orders have a cost is `severity: block`; any other is `warn`. The check reads orders outside the caller's scope on purpose (a conflict is a conflict whoever wrote the other letter) and returns only the tracking code, the days of the overlap and the executor's name; it writes nothing and stores nothing. `Idempotency-Key` is required. A provisional per-actor ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskConflictCheck`](#schema-sskconflictcheck)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The conflicts.                                                                                                 | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT.                                                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/duty-orders` — List duty orders in the caller's scope
 
 - **operationId**: `sskDutyOrderList`
@@ -22138,12 +22189,39 @@ Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller'
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 
+### `POST /api/v1/ssk/duty-orders` — Write a draft duty order
+
+- **operationId**: `sskDutyOrderCreate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.create`. From a confirmed agenda (REQ-005: the title, the time and the place are COPIED into the draft, so a later change of the agenda does not change the letter) or without one (REQ-006: the title is then required and the basis is asked for at submission). The creator is the caller and must belong to the unit: a unit outside the caller's scope is `403 ACCESS_DENIED`; an unknown or inactive unit, or an agenda that is not found or not confirmed, is `400 VALIDATION_ERROR` on the field. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskDutyOrderCreate`](#schema-sskdutyordercreate)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The new draft.                                                                                                 | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT.                                                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/duty-orders/{dutyOrderId}` — Read one duty order, without cost figures
 
 - **operationId**: `sskDutyOrderGet`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. Until the person directory and destination tables land (later slices) `members` and `destinations` are empty arrays; `memberCount` on the list is real. Tenant-scoped (withTenant + RLS FORCE).
+Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. The executors are read from the workforce register with the employee number MASKED (REQ-035), and the destinations are listed in order. No cost figure is returned (REQ-034); the cost lines are `sskDutyCostsGet`. Tenant-scoped (withTenant + RLS FORCE).
 
 **Parameters**
 
@@ -22161,6 +22239,117 @@ Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 | 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `PATCH /api/v1/ssk/duty-orders/{dutyOrderId}` — Change a draft duty order
+
+- **operationId**: `sskDutyOrderUpdate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.update`. Changes a draft or a returned duty order: the basics, the executors and the destinations, each set REPLACED whole when it is sent. Only the creator changes it (`403 ACCESS_DENIED` for anyone else who can see it) and only while it is a draft or returned (`409 STATE_CONFLICT`). `rowVersion` is the optimistic lock (`409 STALE_VERSION`). A destination outside the dates of the order is `400 VALIDATION_ERROR` on `destinations.<row>.<field>` (REQ-008); an executor who is unknown, no longer active or outside the caller's staff search reach is `400` on `members.<row>.employmentId`; removing an executor who still has cost lines is `400` on `members`. An order outside the caller's scope answers `404 NOT_FOUND` and the attempt is audited. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskDutyOrderUpdate`](#schema-sskdutyorderupdate)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The changed draft.                                                                                             | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs` — Read the cost lines of a duty order
+
+- **operationId**: `sskDutyCostsGet`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_costs.read`, which the letter office does NOT hold (REQ-034). The amount of every line and the total are computed by the server (REQ-009). The cost lines are also closed by the database to any request that did not open its context with a cost permission. An order outside the caller's cost scope answers `404 NOT_FOUND`, identical to one that does not exist, and the attempt is audited. `rowVersion` is the version of the duty order.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The cost lines.             | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs` — Replace the cost lines of a draft duty order
+
+- **operationId**: `sskDutyCostsReplace`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_costs.update`. Replaces the whole set of cost lines of a draft or returned order and the departure place and means of transport (REQ-009, REQ-051). The client sends the volume and the unit price as text; `amount` and `total` are computed by the server and a value the client sends for them is ignored (TST-009-2). Money is text with two decimals and no amount may exceed twelve digits (`400 VALIDATION_ERROR` on `lines.<row>.<field>`); a cost needs the departure place and the means of transport (`400` on `departFrom` and `transportMode`); a line may name an executor of this order only. Only the creator writes (`403 ACCESS_DENIED`); `rowVersion` is the optimistic lock (`409 STALE_VERSION`) and the order moves to the next version. Funding sources and rates are not checked yet: the rate rules wait for an owner decision (OD-05). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. The body may be up to 128 KB.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskCostsWrite`](#schema-sskcostswrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The cost lines as stored.                                                                                      | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit` — Submit or resubmit a duty order
+
+- **operationId**: `sskDutyOrderSubmit`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the approval slice (ALG-003): `steps` is empty until then and `NO_ELIGIBLE_APPROVER` is not raised yet. Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskVersionOnly`](#schema-sskversiononly)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The submission.                                                                                                | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT, MEMBER_CONFLICT, POLICY_NOT_PUBLISHED or IDEMPOTENCY_CONFLICT.                  | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
 ### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline` — Timeline of a duty order, all rounds
 
@@ -22289,6 +22478,31 @@ Gated by `ssk.units.manage`. The picker of the add-unit form: active offices tha
 | Status | Description                 | Schema                                 |
 | ------ | --------------------------- | -------------------------------------- |
 | 200    | Candidate offices.          | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/staff` — Search employees for assignment
+
+- **operationId**: `sskStaffSearch`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.read`. Employees by name inside the units the caller's `ssk.units.read` reaches, name ascending, keyset paginated (REQ-007). The employee number is MASKED (REQ-035) and the search matches the name only. Not the picker of office holders: that is `sskAccountSearch`, which returns a tenant user id.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description                     |
+| ------------------ | ------ | -------- | ---------------------- | ------------------------------- |
+| `search`           | query  | no       | string                 | Keyword, two to 100 characters. |
+| `cursor`           | query  | no       | string                 | Keyset cursor from nextCursor.  |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) | Rows per page.                  |
+| `X-Correlation-ID` | header | no       | string                 |                                 |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of employees.        | object                                 |
 | 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
@@ -32098,6 +32312,118 @@ Enum values: `definitive`, `acting_vacant`, `acting_absent`.
 "definitive"
 ```
 
+### Schema: SskConflictCheck
+
+| Field               | Type                   | Required | Nullable | Description |
+| ------------------- | ---------------------- | -------- | -------- | ----------- |
+| `employmentIds`     | array of string (uuid) | yes      | no       |             |
+| `startsOn`          | string (date)          | yes      | no       |             |
+| `endsOn`            | string (date)          | yes      | no       |             |
+| `hasCost`           | boolean                | yes      | no       |             |
+| `ignoreDutyOrderId` | string (uuid)          | no       | yes      |             |
+
+**Example**
+
+```json
+{
+  "employmentIds": ["00000000-0000-0000-0000-000000000000"],
+  "startsOn": "2026-01-01",
+  "endsOn": "2026-01-01",
+  "hasCost": false,
+  "ignoreDutyOrderId": "00000000-0000-0000-0000-000000000000"
+}
+```
+
+### Schema: SskCostComponent
+
+Enum values: `daily_allowance`, `transport`, `lodging`, `representation`, `other`.
+
+**Example**
+
+```json
+"daily_allowance"
+```
+
+### Schema: SskCostLineWrite
+
+`amount` and `id` are computed or assigned by the server: a value the client sends for either is ignored (TST-009-2).
+
+| Field           | Type                                           | Required | Nullable | Description                        |
+| --------------- | ---------------------------------------------- | -------- | -------- | ---------------------------------- |
+| `memberId`      | string (uuid)                                  | no       | yes      |                                    |
+| `component`     | [`SskCostComponent`](#schema-sskcostcomponent) | yes      | no       |                                    |
+| `fundingSource` | string                                         | yes      | no       |                                    |
+| `accountCode`   | string                                         | no       | yes      |                                    |
+| `quantity`      | string                                         | yes      | no       | Volume with two decimals, as text. |
+| `unitLabel`     | string                                         | yes      | no       |                                    |
+| `unitPrice`     | string                                         | yes      | no       |                                    |
+
+**Example**
+
+```json
+{
+  "memberId": "00000000-0000-0000-0000-000000000000",
+  "component": "daily_allowance",
+  "fundingSource": "string",
+  "accountCode": "string",
+  "quantity": "string",
+  "unitLabel": "string",
+  "unitPrice": "string"
+}
+```
+
+### Schema: SskCostsWrite
+
+`total` is computed by the server and ignored when sent. `departFrom` and `transportMode` are required when there is at least one line.
+
+| Field           | Type                                                    | Required | Nullable | Description |
+| --------------- | ------------------------------------------------------- | -------- | -------- | ----------- |
+| `lines`         | array of [`SskCostLineWrite`](#schema-sskcostlinewrite) | yes      | no       |             |
+| `departFrom`    | string                                                  | no       | yes      |             |
+| `transportMode` | string                                                  | no       | yes      |             |
+| `rowVersion`    | integer                                                 | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "lines": [
+    {
+      "memberId": "00000000-0000-0000-0000-000000000000",
+      "component": "daily_allowance",
+      "fundingSource": "string",
+      "accountCode": "string",
+      "quantity": "string",
+      "unitLabel": "string",
+      "unitPrice": "string"
+    }
+  ],
+  "departFrom": "string",
+  "transportMode": "string",
+  "rowVersion": 0
+}
+```
+
+### Schema: SskDestination
+
+| Field        | Type          | Required | Nullable | Description |
+| ------------ | ------------- | -------- | -------- | ----------- |
+| `placeText`  | string        | yes      | no       |             |
+| `regionCode` | string        | no       | yes      |             |
+| `arriveOn`   | string (date) | yes      | no       |             |
+| `leaveOn`    | string (date) | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "placeText": "string",
+  "regionCode": "string",
+  "arriveOn": "2026-01-01",
+  "leaveOn": "2026-01-01"
+}
+```
+
 ### Schema: SskDocumentType
 
 Enum values: `st`, `spd`.
@@ -32108,6 +32434,24 @@ Enum values: `st`, `spd`.
 "st"
 ```
 
+### Schema: SskDutyOrderCreate
+
+| Field      | Type          | Required | Nullable | Description |
+| ---------- | ------------- | -------- | -------- | ----------- |
+| `unitId`   | string (uuid) | yes      | no       |             |
+| `agendaId` | string (uuid) | no       | yes      |             |
+| `title`    | string        | no       | no       |             |
+
+**Example**
+
+```json
+{
+  "unitId": "00000000-0000-0000-0000-000000000000",
+  "agendaId": "00000000-0000-0000-0000-000000000000",
+  "title": "string"
+}
+```
+
 ### Schema: SskDutyOrderStatus
 
 Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `rejected`, `cancelled`, `revoked`.
@@ -32116,6 +32460,46 @@ Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `
 
 ```json
 "draft"
+```
+
+### Schema: SskDutyOrderUpdate
+
+| Field          | Type                                                | Required | Nullable | Description |
+| -------------- | --------------------------------------------------- | -------- | -------- | ----------- |
+| `title`        | string                                              | no       | no       |             |
+| `taskText`     | string                                              | no       | no       |             |
+| `basisText`    | string                                              | no       | yes      |             |
+| `startsOn`     | string (date)                                       | no       | no       |             |
+| `endsOn`       | string (date)                                       | no       | no       |             |
+| `members`      | array of object                                     | no       | no       |             |
+| `destinations` | array of [`SskDestination`](#schema-sskdestination) | no       | no       |             |
+| `rowVersion`   | integer                                             | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "title": "string",
+  "taskText": "string",
+  "basisText": "string",
+  "startsOn": "2026-01-01",
+  "endsOn": "2026-01-01",
+  "members": [
+    {
+      "employmentId": "00000000-0000-0000-0000-000000000000",
+      "isLead": false
+    }
+  ],
+  "destinations": [
+    {
+      "placeText": "string",
+      "regionCode": "string",
+      "arriveOn": "2026-01-01",
+      "leaveOn": "2026-01-01"
+    }
+  ],
+  "rowVersion": 0
+}
 ```
 
 ### Schema: SskOfficeHolderRevoke

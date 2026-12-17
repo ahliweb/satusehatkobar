@@ -977,7 +977,15 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   awcms_ssk_agendas: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_agenda_events: ["SELECT", "INSERT"],
   awcms_ssk_duty_orders: ["SELECT", "INSERT", "UPDATE"],
-  awcms_ssk_duty_order_members: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9012` (issue S1/12): the executors are replaced as a set while the order
+  // is a draft or returned, so the runtime role may also DELETE them (a guard of
+  // `sql/9013` refuses any other state).
+  awcms_ssk_duty_order_members: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+  // `sql/9012`: destinations and cost lines are replaced as sets and never changed
+  // in place (a trigger refuses UPDATE); the staff positions are read only.
+  awcms_ssk_duty_order_destinations: ["SELECT", "INSERT", "DELETE"],
+  awcms_ssk_duty_order_cost_lines: ["SELECT", "INSERT", "DELETE"],
+  awcms_ssk_staff_positions: ["SELECT"],
   awcms_ssk_duty_order_rounds: ["SELECT", "INSERT"],
   awcms_ssk_approval_steps: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_approval_decisions: ["SELECT", "INSERT"],

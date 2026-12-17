@@ -19,6 +19,7 @@
  * called this function carries no actor, so every policy answers with zero rows.
  */
 import { activeRoleGrants } from "../../identity-access/application/grant-source";
+import { SSK_COST_ACCESS_PERMISSIONS } from "../domain/ssk-permissions";
 import {
   resolveVisibility,
   scopesForPermission,
@@ -76,7 +77,9 @@ export async function clearSskActorContext(tx: Bun.SQL): Promise<void> {
     "ssk.scope_duty_orders",
     "ssk.probe",
     "ssk.agenda_probe",
-    "ssk.agenda_reason"
+    "ssk.agenda_reason",
+    "ssk.conflict_probe",
+    "ssk.cost_access"
   ]) {
     await setSetting(tx, name, "");
   }
@@ -213,6 +216,23 @@ export async function enterSskActorContext(
   await setSetting(tx, "ssk.scope_unit_offices", scopeUnitOffices);
   await setSetting(tx, "ssk.scope_own", visibility.own ? "on" : "");
   await setSetting(tx, "ssk.scope_duty_orders", scopeDutyOrders);
+
+  // The cost lines open only to a request made with a cost permission, and only when
+  // that permission reaches something at all (REQ-034: the letter office reads an
+  // order and never its amounts).
+  const reachesSomething =
+    visibility.all ||
+    visibility.unitIds.length > 0 ||
+    visibility.own ||
+    visibility.step;
+
+  await setSetting(
+    tx,
+    "ssk.cost_access",
+    reachesSomething && SSK_COST_ACCESS_PERMISSIONS.includes(permissionKey)
+      ? "on"
+      : ""
+  );
 
   return {
     tenantId,

@@ -66,7 +66,14 @@ export const SSK_AUDIT_MESSAGES = {
   agendaConfirmed: "SSK agenda confirmed",
   agendaReturned: "SSK agenda returned as a draft",
   agendaCancelled: "SSK agenda cancelled",
-  agendaDecisionRefused: "SSK agenda decision refused"
+  agendaDecisionRefused: "SSK agenda decision refused",
+  dutyOrderCreated: "SSK duty order draft created",
+  dutyOrderUpdated: "SSK duty order draft updated",
+  dutyCostsReplaced: "SSK duty order cost lines replaced",
+  dutyOrderSubmitted: "SSK duty order submitted",
+  dutyOrderSubmitRefused: "SSK duty order submission refused",
+  documentPrinted: "SSK document print form opened",
+  documentReadDenied: "SSK document read refused: not found in scope"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
@@ -89,7 +96,14 @@ export const SSK_AUDIT_ACTIONS = {
   agendaConfirmed: "ssk.agenda.confirmed",
   agendaReturned: "ssk.agenda.returned",
   agendaCancelled: "ssk.agenda.cancelled",
-  agendaDecisionRefused: "ssk.agenda.decision_refused"
+  agendaDecisionRefused: "ssk.agenda.decision_refused",
+  dutyOrderCreated: "ssk.duty_order.created",
+  dutyOrderUpdated: "ssk.duty_order.updated",
+  dutyCostsReplaced: "ssk.duty_order.costs_replaced",
+  dutyOrderSubmitted: "ssk.duty_order.submitted",
+  dutyOrderSubmitRefused: "ssk.duty_order.submit_refused",
+  documentPrinted: "ssk.document.printed",
+  documentReadDenied: "ssk.document.read_denied"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */

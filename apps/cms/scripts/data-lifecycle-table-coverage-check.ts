@@ -416,7 +416,17 @@ export const BOUNDED_BY_DESIGN: readonly {
   {
     table: "awcms_ssk_duty_order_members",
     reason:
-      "One row per executor of a duty order, AUTHORED with the order; a unique key (duty order, employment) bounds it by the executors a letter names. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
+      "One row per executor of a duty order, AUTHORED with the order; a unique key (duty order, employment) bounds it by the executors a letter names. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds DELETE only while the order is a draft or returned, so that an editor can replace the set of executors (sql/9012, guarded by sql/9013)."
+  },
+  {
+    table: "awcms_ssk_duty_order_destinations",
+    reason:
+      "One row per place a duty order sends staff to, at most thirty per order by a check, AUTHORED with the order; the ceiling is the duty letters a district issues times thirty. awcms-one derived product SSK, issue S1/12. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds INSERT and DELETE only, and a guard allows both only while the order is a draft or returned (sql/9013)."
+  },
+  {
+    table: "awcms_ssk_duty_order_cost_lines",
+    reason:
+      "One row per cost line of a duty order, at most three hundred per order by a check, AUTHORED with the order; the ceiling is the duty letters a district issues times three hundred. awcms-one derived product SSK, issue S1/12. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for a financial record. The application role holds INSERT and DELETE only, and a guard allows both only while the order is a draft or returned (sql/9013)."
   },
   {
     table: "awcms_ssk_duty_order_rounds",

@@ -232,11 +232,43 @@ export const sskModule = defineModule({
       activityCode: "agendas",
       action: "cancel",
       description: "Membatalkan agenda"
+    },
+    {
+      activityCode: "duty_orders",
+      action: "create",
+      description: "Membuat draf ST"
+    },
+    {
+      activityCode: "duty_orders",
+      action: "update",
+      description: "Mengubah draf ST"
+    },
+    {
+      activityCode: "duty_costs",
+      action: "read",
+      description: "Membaca rincian biaya"
+    },
+    {
+      activityCode: "duty_costs",
+      action: "update",
+      description: "Mengubah rincian biaya pada draf"
+    },
+    {
+      activityCode: "duty_submissions",
+      action: "create",
+      description: "Mengajukan dan mengajukan ulang ST"
+    },
+    {
+      activityCode: "documents",
+      action: "read",
+      description: "Membaca, mencetak, dan mengunduh dokumen"
     }
   ],
-  // Retention: the fourteen tables answer in `BOUNDED_BY_DESIGN`
+  // Retention: the sixteen tables answer in `BOUNDED_BY_DESIGN`
   // (scripts/data-lifecycle-table-coverage-check.ts), because nothing may purge
-  // them until the owner decides the retention schedule (OD-09).
+  // them until the owner decides the retention schedule (OD-09). The staff
+  // positions table is answered by the subject data entry below and holds a
+  // reference list the administrator edits at the database level for now.
   subjectData: [
     stampOnly({
       key: "units",
@@ -307,6 +339,33 @@ export const sskModule = defineModule({
       erasure: "retain_under_obligation",
       rationale:
         "Who was assigned to a duty order. The row reaches the person through the employment (never a copy of a name), so the employee's own assignments are part of their export and another person's are not. Retained as the administrative record of an issued duty letter; erasure does not follow the join, and the anonymised profile makes the record resolve to nobody."
+    },
+    stampOnly({
+      key: "duty_order_destinations",
+      tableName: "awcms_ssk_duty_order_destinations",
+      rationale:
+        "The places of a duty order and the days spent there; a place is an organisation or a village, never a person. The only link to a person is the created_by stamp."
+    }),
+    stampOnly({
+      key: "duty_order_cost_lines",
+      tableName: "awcms_ssk_duty_order_cost_lines",
+      rationale:
+        "The cost lines of a duty order (volume, unit price and the computed amount). A line may name an executor by a member id of the same order, which reaches the person only through the employment (never a copy of a name); the stamp is the only direct link to a person. Readable only with a cost permission."
+    }),
+    {
+      key: "ssk.staff_positions",
+      tableName: "awcms_ssk_staff_positions",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [],
+      subjectVia: {
+        column: "employment_id",
+        parentKey: "hr_workforce.employments",
+        parentColumns: ["profile_id"]
+      },
+      exportable: true,
+      erasure: "retain_under_obligation",
+      rationale:
+        "The rank, position and travel class an employee held over a period, kept so a letter can show them as of its date. The row reaches the person through the employment, so the employee's own history is part of their export. Retained as the administrative record behind issued duty letters; the retention period is the owner's decision (OD-09)."
     },
     stampOnly({
       key: "duty_order_rounds",

@@ -65,7 +65,12 @@ const ALLOWED_OTHER_GUCS = new Set<string>([
   // count may read, and the reason of the status change being written. Both are
   // transaction-local, set by the application or by one guard function, and cleared.
   "ssk.agenda_probe",
-  "ssk.agenda_reason"
+  "ssk.agenda_reason",
+  // Satu Sehat Kobar (sql/9013, issue S1/12): the one-read opening of the duty order
+  // policy for the assignment conflict check (set and restored by one function), and
+  // the flag a cost permission sets so that the cost lines can be read (REQ-034).
+  "ssk.conflict_probe",
+  "ssk.cost_access"
 ]);
 
 /**

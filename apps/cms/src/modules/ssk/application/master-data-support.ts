@@ -116,10 +116,15 @@ export function validationFailed(
   );
 }
 
-/** The key, then the capped and validated JSON body. */
+/**
+ * The key, then the capped and validated JSON body. The cap is the master data
+ * operations' 16 KB unless the caller names a larger one (the cost lines of a duty
+ * order, up to 300 rows).
+ */
 export async function prepareWrite<T>(
   request: Request,
-  validate: (raw: unknown) => Validated<T>
+  validate: (raw: unknown) => Validated<T>,
+  limitBytes: number = MASTER_DATA_BODY_LIMIT_BYTES
 ): Promise<{ idempotencyKey: string; input: T } | Response> {
   const idempotencyKey = readIdempotencyKey(request);
 
@@ -127,10 +132,10 @@ export async function prepareWrite<T>(
     return idempotencyKey;
   }
 
-  const read = await readCappedText(request, MASTER_DATA_BODY_LIMIT_BYTES);
+  const read = await readCappedText(request, limitBytes);
 
   if (read.tooLarge) {
-    return bodyTooLargeResponse(MASTER_DATA_BODY_LIMIT_BYTES);
+    return bodyTooLargeResponse(limitBytes);
   }
 
   let raw: unknown = null;

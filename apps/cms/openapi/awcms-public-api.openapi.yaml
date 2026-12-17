@@ -48819,6 +48819,91 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/documents/{documentId}/print:
+    get:
+      operationId: sskDocumentPrint
+      tags:
+        - Satu Sehat Kobar
+      summary: Print view of a document snapshot
+      description: "Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's frozen snapshot and from nothing else. It carries the FULL employee number (REQ-035: the one place that does), so every opening is audited. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, also audited. The page has no script and no external resource (CSP `default-src 'none'`, `nosniff`, `no-store`)."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: A print-ready page.
+          content:
+            text/html:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/ssk/duty-conflicts:
+    post:
+      operationId: sskDutyConflictCheck
+      tags:
+        - Satu Sehat Kobar
+      summary: Check executors for overlapping duty orders
+      description: "Gated by `ssk.duty_orders.read`. Which other submitted duty orders share a day with these executors (ALG-005, REQ-010), asked before submitting. A conflict where both orders have a cost is `severity: block`; any other is `warn`. The check reads orders outside the caller's scope on purpose (a conflict is a conflict whoever wrote the other letter) and returns only the tracking code, the days of the overlap and the executor's name; it writes nothing and stores nothing. `Idempotency-Key` is required. A provisional per-actor ceiling answers `429`."
+      x-permission: ssk.duty_orders.read
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskConflictCheck"
+      responses:
+        "200":
+          description: The conflicts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - conflicts
+                    properties:
+                      conflicts:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskConflict"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/ssk/duty-orders:
     get:
       operationId: sskDutyOrderList
@@ -48894,13 +48979,59 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403": &a15
           $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: sskDutyOrderCreate
+      tags:
+        - Satu Sehat Kobar
+      summary: Write a draft duty order
+      description: "Gated by `ssk.duty_orders.create`. From a confirmed agenda (REQ-005: the title, the time and the place are COPIED into the draft, so a later change of the agenda does not change the letter) or without one (REQ-006: the title is then required and the basis is asked for at submission). The creator is the caller and must belong to the unit: a unit outside the caller's scope is `403 ACCESS_DENIED`; an unknown or inactive unit, or an agenda that is not found or not confirmed, is `400 VALIDATION_ERROR` on the field. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.duty_orders.create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskDutyOrderCreate"
+      responses:
+        "201":
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDutyOrder"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/ssk/duty-orders/{dutyOrderId}:
     get:
       operationId: sskDutyOrderGet
       tags:
         - Satu Sehat Kobar
       summary: Read one duty order, without cost figures
-      description: Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. Until the person directory and destination tables land (later slices) `members` and `destinations` are empty arrays; `memberCount` on the list is real. Tenant-scoped (withTenant + RLS FORCE).
+      description: Gated by `ssk.duty_orders.read`. A duty order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, so the answer never confirms that an id exists (TST-033-1); the refused attempt is written to the audit log with the id and the permission only. The executors are read from the workforce register with the employee number MASKED (REQ-035), and the destinations are listed in order. No cost figure is returned (REQ-034); the cost lines are `sskDutyCostsGet`. Tenant-scoped (withTenant + RLS FORCE).
       x-permission: ssk.duty_orders.read
       parameters:
         - &a16
@@ -48933,6 +49064,209 @@ paths:
         "403": *a15
         "404":
           $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: sskDutyOrderUpdate
+      tags:
+        - Satu Sehat Kobar
+      summary: Change a draft duty order
+      description: "Gated by `ssk.duty_orders.update`. Changes a draft or a returned duty order: the basics, the executors and the destinations, each set REPLACED whole when it is sent. Only the creator changes it (`403 ACCESS_DENIED` for anyone else who can see it) and only while it is a draft or returned (`409 STATE_CONFLICT`). `rowVersion` is the optimistic lock (`409 STALE_VERSION`). A destination outside the dates of the order is `400 VALIDATION_ERROR` on `destinations.<row>.<field>` (REQ-008); an executor who is unknown, no longer active or outside the caller's staff search reach is `400` on `members.<row>.employmentId`; removing an executor who still has cost lines is `400` on `members`. An order outside the caller's scope answers `404 NOT_FOUND` and the attempt is audited. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.duty_orders.update
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskDutyOrderUpdate"
+      responses:
+        "200":
+          description: The changed draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDutyOrder"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/duty-orders/{dutyOrderId}/costs:
+    get:
+      operationId: sskDutyCostsGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Read the cost lines of a duty order
+      description: Gated by `ssk.duty_costs.read`, which the letter office does NOT hold (REQ-034). The amount of every line and the total are computed by the server (REQ-009). The cost lines are also closed by the database to any request that did not open its context with a cost permission. An order outside the caller's cost scope answers `404 NOT_FOUND`, identical to one that does not exist, and the attempt is audited. `rowVersion` is the version of the duty order.
+      x-permission: ssk.duty_costs.read
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The cost lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskCosts"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: sskDutyCostsReplace
+      tags:
+        - Satu Sehat Kobar
+      summary: Replace the cost lines of a draft duty order
+      description: "Gated by `ssk.duty_costs.update`. Replaces the whole set of cost lines of a draft or returned order and the departure place and means of transport (REQ-009, REQ-051). The client sends the volume and the unit price as text; `amount` and `total` are computed by the server and a value the client sends for them is ignored (TST-009-2). Money is text with two decimals and no amount may exceed twelve digits (`400 VALIDATION_ERROR` on `lines.<row>.<field>`); a cost needs the departure place and the means of transport (`400` on `departFrom` and `transportMode`); a line may name an executor of this order only. Only the creator writes (`403 ACCESS_DENIED`); `rowVersion` is the optimistic lock (`409 STALE_VERSION`) and the order moves to the next version. Funding sources and rates are not checked yet: the rate rules wait for an owner decision (OD-05). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. The body may be up to 128 KB."
+      x-permission: ssk.duty_costs.update
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskCostsWrite"
+      responses:
+        "200":
+          description: The cost lines as stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskCosts"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/duty-orders/{dutyOrderId}/submit:
+    post:
+      operationId: sskDutyOrderSubmit
+      tags:
+        - Satu Sehat Kobar
+      summary: Submit or resubmit a duty order
+      description: "Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the approval slice (ALG-003): `steps` is empty until then and `NO_ELIGIBLE_APPROVER` is not raised yet. Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.duty_submissions.create
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskVersionOnly"
+      responses:
+        "200":
+          description: The submission.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskSubmission"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STALE_VERSION, STATE_CONFLICT, MEMBER_CONFLICT, POLICY_NOT_PUBLISHED or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/ssk/duty-orders/{dutyOrderId}/timeline:
     get:
       operationId: sskDutyOrderTimeline
@@ -49192,6 +49526,73 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/SskOfficeCandidate"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/ssk/staff:
+    get:
+      operationId: sskStaffSearch
+      tags:
+        - Satu Sehat Kobar
+      summary: Search employees for assignment
+      description: "Gated by `ssk.units.read`. Employees by name inside the units the caller's `ssk.units.read` reaches, name ascending, keyset paginated (REQ-007). The employee number is MASKED (REQ-035) and the search matches the name only. Not the picker of office holders: that is `sskAccountSearch`, which returns a tenant user id."
+      x-permission: ssk.units.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Keyword, two to 100 characters.
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          description: Keyset cursor from nextCursor.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Rows per page.
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: A page of employees.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskStaff"
+                      nextCursor:
+                        type: string
+                        nullable: true
                   meta:
                     type: object
         "400":
@@ -77199,6 +77600,232 @@ components:
         - definitive
         - acting_vacant
         - acting_absent
+    SskConflict:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentId
+        - name
+        - otherTrackingCode
+        - overlapFrom
+        - overlapTo
+        - severity
+      properties:
+        employmentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        otherTrackingCode:
+          type: string
+        overlapFrom:
+          type: string
+          format: date
+        overlapTo:
+          type: string
+          format: date
+        severity:
+          type: string
+          enum:
+            - block
+            - warn
+    SskConflictCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentIds
+        - startsOn
+        - endsOn
+        - hasCost
+      properties:
+        employmentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 100
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        hasCost:
+          type: boolean
+        ignoreDutyOrderId:
+          type: string
+          format: uuid
+          nullable: true
+    SskCostComponent:
+      type: string
+      enum:
+        - daily_allowance
+        - transport
+        - lodging
+        - representation
+        - other
+    SskCostLine:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - memberId
+        - component
+        - fundingSource
+        - accountCode
+        - quantity
+        - unitLabel
+        - unitPrice
+        - amount
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+          nullable: true
+        component:
+          $ref: "#/components/schemas/SskCostComponent"
+        fundingSource:
+          type: string
+        accountCode:
+          type: string
+          nullable: true
+        quantity:
+          type: string
+          pattern: ^\d{1,6}\.\d{2}$
+        unitLabel:
+          type: string
+        unitPrice:
+          type: string
+          pattern: ^\d{1,12}\.\d{2}$
+        amount:
+          type: string
+          pattern: ^\d{1,12}\.\d{2}$
+    SskCostLineWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - component
+        - fundingSource
+        - quantity
+        - unitLabel
+        - unitPrice
+      properties:
+        memberId:
+          type: string
+          format: uuid
+          nullable: true
+        component:
+          $ref: "#/components/schemas/SskCostComponent"
+        fundingSource:
+          type: string
+          minLength: 1
+          maxLength: 80
+        accountCode:
+          type: string
+          nullable: true
+          maxLength: 40
+        quantity:
+          type: string
+          pattern: ^\d{1,6}\.\d{2}$
+          description: Volume with two decimals, as text.
+        unitLabel:
+          type: string
+          minLength: 1
+          maxLength: 40
+        unitPrice:
+          type: string
+          pattern: ^\d{1,12}\.\d{2}$
+      description: "`amount` and `id` are computed or assigned by the server: a value the client sends for either is ignored (TST-009-2)."
+    SskCosts:
+      type: object
+      additionalProperties: false
+      required:
+        - lines
+        - total
+        - departFrom
+        - transportMode
+        - rowVersion
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskCostLine"
+        total:
+          type: string
+          pattern: ^\d{1,12}\.\d{2}$
+        departFrom:
+          type: string
+          nullable: true
+        transportMode:
+          type: string
+          nullable: true
+        rowVersion:
+          type: integer
+    SskCostsWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - lines
+        - rowVersion
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskCostLineWrite"
+          maxItems: 300
+        departFrom:
+          type: string
+          maxLength: 160
+          nullable: true
+        transportMode:
+          type: string
+          maxLength: 80
+          nullable: true
+        rowVersion:
+          type: integer
+      if:
+        properties:
+          lines:
+            type: array
+            minItems: 1
+      then:
+        required:
+          - departFrom
+          - transportMode
+        properties:
+          departFrom:
+            type: string
+            minLength: 1
+          transportMode:
+            type: string
+            minLength: 1
+      description: "`total` is computed by the server and ignored when sent. `departFrom` and `transportMode` are required when there is at least one line."
+    SskDestination:
+      type: object
+      additionalProperties: false
+      required:
+        - placeText
+        - arriveOn
+        - leaveOn
+      properties:
+        placeText:
+          type: string
+          minLength: 2
+          maxLength: 200
+        regionCode:
+          type: string
+          nullable: true
+          maxLength: 20
+        arriveOn:
+          type: string
+          format: date
+        leaveOn:
+          type: string
+          format: date
     SskDocumentType:
       type: string
       enum:
@@ -77251,13 +77878,12 @@ components:
         members:
           type: array
           items:
-            type: object
-          description: Empty until the person directory lands (a later slice).
+            $ref: "#/components/schemas/SskMember"
+          description: The executors in the order they were entered, the employee number masked.
         destinations:
           type: array
           items:
-            type: object
-          description: Empty until the destination table lands (a later slice).
+            $ref: "#/components/schemas/SskDestination"
         hasCost:
           type: boolean
         status:
@@ -77270,6 +77896,23 @@ components:
             - type: "null"
         rowVersion:
           type: integer
+    SskDutyOrderCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - unitId
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        agendaId:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
     SskDutyOrderItem:
       type: object
       required:
@@ -77320,6 +77963,87 @@ components:
         - rejected
         - cancelled
         - revoked
+    SskDutyOrderUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        taskText:
+          type: string
+          minLength: 3
+          maxLength: 4000
+        basisText:
+          type: string
+          maxLength: 1000
+          nullable: true
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+        members:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - employmentId
+              - isLead
+            properties:
+              employmentId:
+                type: string
+                format: uuid
+              isLead:
+                type: boolean
+          minItems: 1
+          maxItems: 100
+        destinations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskDestination"
+          minItems: 1
+          maxItems: 30
+        rowVersion:
+          type: integer
+    SskMember:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - employmentId
+        - name
+        - nipMasked
+        - rankGrade
+        - positionTitle
+        - unitName
+        - isLead
+      properties:
+        id:
+          type: string
+          format: uuid
+        employmentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nipMasked:
+          type: string
+          nullable: true
+        rankGrade:
+          type: string
+          nullable: true
+        positionTitle:
+          type: string
+        unitName:
+          type: string
+        isLead:
+          type: boolean
     SskOfficeCandidate:
       type: object
       required:
@@ -77549,6 +78273,56 @@ components:
         rowVersion:
           type: integer
           minimum: 1
+    SskStaff:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentId
+        - name
+        - nipMasked
+        - rankGrade
+        - positionTitle
+        - unitName
+      properties:
+        employmentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nipMasked:
+          type: string
+          nullable: true
+        rankGrade:
+          type: string
+          nullable: true
+        positionTitle:
+          type: string
+        unitName:
+          type: string
+    SskSubmission:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - round
+        - contentSha256
+        - steps
+        - warnings
+      properties:
+        status:
+          $ref: "#/components/schemas/SskDutyOrderStatus"
+        round:
+          type: integer
+        contentSha256:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskApprovalStep"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskConflict"
     SskTemplate:
       type: object
       required:

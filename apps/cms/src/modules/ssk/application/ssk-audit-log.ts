@@ -73,7 +73,14 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   agendaConfirmed: "ssk_agenda",
   agendaReturned: "ssk_agenda",
   agendaCancelled: "ssk_agenda",
-  agendaDecisionRefused: "ssk_agenda"
+  agendaDecisionRefused: "ssk_agenda",
+  dutyOrderCreated: "ssk_duty_order",
+  dutyOrderUpdated: "ssk_duty_order",
+  dutyCostsReplaced: "ssk_duty_order",
+  dutyOrderSubmitted: "ssk_duty_order",
+  dutyOrderSubmitRefused: "ssk_duty_order",
+  documentPrinted: "ssk_document",
+  documentReadDenied: "ssk_document"
 };
 
 /**
