@@ -1,0 +1,950 @@
+/**
+ * The scan of the signed scans of Satu Sehat Kobar (issue S1/21; REQ-027, THR-011,
+ * ADR-SSK-0008).
+ *
+ * The scan runs as the real `awcms_worker` role of an ephemeral, fully migrated
+ * database, with FORCE row level security in force, an in-memory `SskFileStore` behind
+ * the port and a fake scanner behind `SskFileScanner` (no product is chosen, OD-26).
+ * The data of each test is committed, because the job opens transactions of its own,
+ * and is removed again after the test.
+ *
+ * Tests, by catalogue id (docs/ssk/katalog/kebutuhan.md):
+ *   TST-027-1  a 2 MB PDF is uploaded, the scan reports clean, the document becomes
+ *              `signed` and shows the fingerprint; a file that is not clean is never
+ *              served and never signs the document.
+ *   TST-027-2  a file that is not a PDF is refused and nothing is stored; a PDF with a
+ *              script is rejected by the scan and its document stays `issued`.
+ * And what the database decides about the scanner's seat (`sql/9025`): the worker's
+ * exact privileges, a document signed only by that seat and only with a clean file, a
+ * clean file superseded only when another is live, and the evidence of a scan written
+ * once.
+ *
+ * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test
+} from "bun:test";
+
+import {
+  getAdminSql,
+  getWorkerRoleSql,
+  integrationEnabled,
+  resetDatabase,
+  setupIntegrationDatabase,
+  teardownIntegrationDatabase,
+  workerRoleActivated
+} from "./harness";
+import {
+  approveAllAs,
+  enter,
+  readyOrder,
+  refusedInSavepoint,
+  Rollback,
+  seedApprovalWorld,
+  submit,
+  TENANT,
+  type ApprovalWorld
+} from "./ssk-approval-fixtures";
+import { seedPublishedTemplate } from "./ssk-version-fixtures";
+import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { getDocumentView } from "../../src/modules/ssk/application/document-directory";
+import {
+  issueDocuments,
+  revokeDocument
+} from "../../src/modules/ssk/application/document-issue";
+import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
+import type { SskFileScanner } from "../../src/modules/ssk/application/file-scanner";
+import {
+  SskFileStoreError,
+  type SskFileStore
+} from "../../src/modules/ssk/application/file-store";
+import {
+  readSignedFile,
+  uploadSignedFile
+} from "../../src/modules/ssk/application/signed-file";
+import { clearSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
+import {
+  judgeSignedFile,
+  MAX_SIGNED_FILE_BYTES,
+  sha256Hex
+} from "../../src/modules/ssk/domain/signed-file";
+import { unconfiguredFileScanner } from "../../src/modules/ssk/infrastructure/file-scanner-resolver";
+
+const suite = integrationEnabled ? describe : describe.skip;
+
+const DATED_ON = "2027-02-03";
+const encoder = new TextEncoder();
+
+let world: ApprovalWorld;
+
+function memoryStore() {
+  const objects = new Map<string, Uint8Array>();
+  let broken = false;
+  const store: SskFileStore = {
+    async put(key, bytes) {
+      if (objects.has(key)) {
+        throw new SskFileStoreError("exists", "taken");
+      }
+
+      objects.set(key, bytes);
+    },
+    async get(key) {
+      if (broken) {
+        throw new SskFileStoreError("unavailable", "down");
+      }
+
+      return objects.get(key) ?? null;
+    },
+    async remove(key) {
+      objects.delete(key);
+    }
+  };
+
+  return {
+    store,
+    objects,
+    break: () => {
+      broken = true;
+    }
+  };
+}
+
+const pdf = (label: string, padding = 0): Uint8Array =>
+  new Uint8Array([
+    ...encoder.encode(`%PDF-1.7\n% ${label}\n`),
+    ...new Uint8Array(padding).fill(0x20),
+    ...encoder.encode("\ntrailer\n%%EOF\n")
+  ]);
+
+const scannerSaying = (
+  answer: Awaited<ReturnType<SskFileScanner["scan"]>>
+): SskFileScanner & { calls: number } => {
+  const scanner = {
+    name: "fake",
+    calls: 0,
+    async scan() {
+      scanner.calls += 1;
+
+      return answer;
+    }
+  };
+
+  return scanner;
+};
+
+const cleanScanner = () => scannerSaying({ verdict: "clean" });
+
+/** A transaction on the superuser connection that is rolled back, for statement attacks. */
+async function adminRolledBack<T>(
+  fn: (tx: Bun.TransactionSQL) => Promise<T>
+): Promise<T> {
+  let result: T | undefined;
+
+  try {
+    await getAdminSql().begin(async (tx) => {
+      result = await fn(tx);
+      throw new Rollback("rollback");
+    });
+  } catch (error) {
+    if (!(error instanceof Rollback)) {
+      throw error;
+    }
+  }
+
+  return result as T;
+}
+
+async function approvedAndIssued(tx: Bun.TransactionSQL) {
+  const order = await readyOrder(
+    tx,
+    world.users.creatorBidang,
+    world.units.bidang,
+    [world.employments.execBidang],
+    false
+  );
+  const submitted = await submit(
+    tx,
+    world.users.creatorBidang,
+    order.id,
+    order.rowVersion
+  );
+
+  if (submitted.outcome !== "ok") {
+    throw new Error(`submit refused: ${JSON.stringify(submitted)}`);
+  }
+
+  await approveAllAs(tx, order.id, [
+    world.users.headBidang,
+    world.users.sekretaris,
+    world.users.kadis
+  ]);
+
+  const rows = (await tx`
+    SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+  `) as { row_version: number }[];
+  const ctx = await enter(
+    tx,
+    world.users.operatorDinas,
+    "ssk.documents.publish"
+  );
+  const result = await issueDocuments(tx, ctx, order.id, {
+    datedOn: DATED_ON,
+    rowVersion: rows[0]!.row_version
+  });
+
+  if (result.outcome !== "ok") {
+    throw new Error(`issue refused: ${JSON.stringify(result)}`);
+  }
+
+  const [document] = (await tx`
+    SELECT id, content_sha256 FROM awcms_ssk_documents WHERE id = ${result.documents[0]!.id}::uuid
+  `) as { id: string; content_sha256: string }[];
+
+  return { orderId: order.id, document: document! };
+}
+
+/** An issued document whose data stays committed, so the job can see it. */
+async function issuedDocument() {
+  let issued: Awaited<ReturnType<typeof approvedAndIssued>> | undefined;
+
+  await getAdminSql().begin(async (tx) => {
+    issued = await approvedAndIssued(tx);
+  });
+
+  return issued!.document;
+}
+
+async function upload(
+  store: SskFileStore,
+  documentId: string,
+  bytes: Uint8Array,
+  by = world.users.operatorDinas
+) {
+  return getAdminSql().begin(async (tx) => {
+    const ctx = await enter(tx, by, "ssk.documents.update");
+
+    return uploadSignedFile(tx, ctx, store, documentId, {
+      bytes,
+      fileSha256: await sha256Hex(bytes)
+    });
+  });
+}
+
+const fileIdOf = (result: Awaited<ReturnType<typeof upload>>) =>
+  (result as { file: { id: string } }).file.id;
+
+const runScan = (
+  store: SskFileStore,
+  scanner: SskFileScanner,
+  batchLimit = 50
+) =>
+  scanPendingFilesForTenant(getWorkerRoleSql(), TENANT, {
+    store,
+    scanner,
+    batchLimit
+  });
+
+async function fileRow(id: string) {
+  const rows = (await getAdminSql()`
+    SELECT scan_status, scan_reason, scanned_at, superseded_at
+    FROM awcms_ssk_document_files WHERE id = ${id}::uuid
+  `) as {
+    scan_status: string;
+    scan_reason: string | null;
+    scanned_at: Date | null;
+    superseded_at: Date | null;
+  }[];
+
+  return rows[0]!;
+}
+
+async function statusOf(documentId: string) {
+  const rows = (await getAdminSql()`
+    SELECT status FROM awcms_ssk_documents WHERE id = ${documentId}::uuid
+  `) as { status: string }[];
+
+  return rows[0]!.status;
+}
+
+suite("ssk file scan (S1/21)", () => {
+  beforeAll(async () => {
+    await setupIntegrationDatabase();
+    await resetDatabase();
+
+    if (!workerRoleActivated) {
+      throw new Error(
+        "awcms_worker is not activated; the scan cannot be tested"
+      );
+    }
+
+    world = await seedApprovalWorld();
+    await seedPublishedTemplate(getAdminSql(), {
+      tenantId: TENANT,
+      drafter: world.users.auditor,
+      publisher: world.users.kadis,
+      effectiveFrom: "2026-01-01"
+    });
+  });
+
+  afterEach(async () => {
+    resetDatabaseCircuitBreakerForTests();
+    // The documents stay; their files go, so one test never scans another's.
+    await getAdminSql()`DELETE FROM awcms_ssk_document_files`;
+  });
+
+  afterAll(async () => {
+    await teardownIntegrationDatabase();
+  });
+
+  describe("the scan of a file (REQ-027)", () => {
+    test("TST-027-1: a 2 MB PDF scanned clean signs the document, which shows the fingerprint, and the file is then served", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const bytes = pdf("tst-027-1", 2 * 1024 * 1024);
+      const uploaded = await upload(memory.store, document.id, bytes);
+
+      expect(uploaded.outcome).toBe("ok");
+
+      const fileId = fileIdOf(uploaded);
+
+      // Before the scan: pending, the document is still `issued`.
+      expect(await statusOf(document.id)).toBe("issued");
+
+      const scanner = cleanScanner();
+      const counts = await runScan(memory.store, scanner);
+
+      expect(counts).toMatchObject({
+        examined: 1,
+        clean: 1,
+        signed: 1,
+        rejected: 0,
+        held: 0,
+        storeUnavailable: false
+      });
+      expect(scanner.calls).toBe(1);
+      expect(await statusOf(document.id)).toBe("signed");
+      expect(await fileRow(fileId)).toMatchObject({
+        scan_status: "clean",
+        scan_reason: null,
+        superseded_at: null
+      });
+      expect((await fileRow(fileId)).scanned_at).toBeInstanceOf(Date);
+
+      await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(
+          tx,
+          world.users.creatorBidang,
+          "ssk.documents.read"
+        );
+        const view = await getDocumentView(tx, ctx, document.id);
+
+        expect(view!.status).toBe("signed");
+        expect(view!.signedFile).toMatchObject({
+          id: fileId,
+          scanStatus: "clean",
+          fileSha256: await sha256Hex(bytes)
+        });
+
+        const served = await readSignedFile(
+          tx,
+          ctx,
+          memory.store,
+          document.id,
+          fileId
+        );
+
+        expect(served.outcome).toBe("ok");
+        expect((served as { bytes: Uint8Array }).bytes).toEqual(bytes);
+      });
+
+      // A second run finds nothing to do: idempotent.
+      expect(await runScan(memory.store, scanner)).toMatchObject({
+        examined: 0,
+        signed: 0
+      });
+    });
+
+    test("TST-027-2: a text file named .pdf is refused by the type check, and a text file that got past it is rejected by the scan", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const text = encoder.encode("just text, not a PDF");
+
+      // The route judges the type from the content before it stores anything (the HTTP
+      // answer, 415, is proved in ssk-signed-file-api); nothing reaches the store.
+      expect(judgeSignedFile(text)).toEqual({ ok: false, reason: "not_pdf" });
+      expect(memory.objects.size).toBe(0);
+      expect(await runScan(memory.store, cleanScanner())).toMatchObject({
+        examined: 0
+      });
+
+      // Defence in depth: bytes that bypassed the route are judged again by the scan.
+      const fileId = fileIdOf(await upload(memory.store, document.id, text));
+      const scanner = cleanScanner();
+
+      expect(await runScan(memory.store, scanner)).toMatchObject({
+        examined: 1,
+        rejected: 1
+      });
+      expect(scanner.calls).toBe(0);
+      expect(await fileRow(fileId)).toMatchObject({
+        scan_status: "rejected",
+        scan_reason: "type_not_pdf"
+      });
+      expect(await statusOf(document.id)).toBe("issued");
+    });
+
+    test("a PDF with a script is rejected by the pre-check, the scanner is never asked, and the document stays issued", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const bad = encoder.encode(
+        "%PDF-1.7\n1 0 obj\n<< /S /JavaScript /JS (app.alert(1)) >>\nendobj\n%%EOF\n"
+      );
+      const fileId = fileIdOf(await upload(memory.store, document.id, bad));
+      const scanner = cleanScanner();
+      const counts = await runScan(memory.store, scanner);
+
+      expect(counts).toMatchObject({ examined: 1, rejected: 1, clean: 0 });
+      expect(scanner.calls).toBe(0);
+      expect(await fileRow(fileId)).toMatchObject({
+        scan_status: "rejected",
+        scan_reason: "script"
+      });
+      expect(await statusOf(document.id)).toBe("issued");
+
+      await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(
+          tx,
+          world.users.creatorBidang,
+          "ssk.documents.read"
+        );
+
+        expect(
+          (await readSignedFile(tx, ctx, memory.store, document.id, fileId))
+            .outcome
+        ).toBe("rejected");
+      });
+    });
+
+    test("an infected answer rejects the file with a code", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const fileId = fileIdOf(
+        await upload(memory.store, document.id, pdf("infected"))
+      );
+
+      await runScan(
+        memory.store,
+        scannerSaying({ verdict: "infected", reason: "sig_found" })
+      );
+
+      expect(await fileRow(fileId)).toMatchObject({
+        scan_status: "rejected",
+        scan_reason: "sig_found"
+      });
+      expect(await statusOf(document.id)).toBe("issued");
+    });
+
+    test("fails closed: with no scanner configured, an unavailable or a failing scanner, the file stays pending, unserved, and the document stays issued", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const fileId = fileIdOf(
+        await upload(memory.store, document.id, pdf("quarantine"))
+      );
+      const throwing: SskFileScanner = {
+        name: "throws",
+        async scan() {
+          throw new Error("socket closed");
+        }
+      };
+
+      for (const scanner of [
+        unconfiguredFileScanner,
+        scannerSaying({ verdict: "unavailable", reason: "timeout" }),
+        throwing
+      ]) {
+        const counts = await runScan(memory.store, scanner);
+
+        expect(counts).toMatchObject({
+          examined: 1,
+          held: 1,
+          clean: 0,
+          rejected: 0,
+          signed: 0
+        });
+        expect(await fileRow(fileId)).toMatchObject({
+          scan_status: "pending",
+          scan_reason: null,
+          scanned_at: null
+        });
+        expect(await statusOf(document.id)).toBe("issued");
+      }
+
+      await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(
+          tx,
+          world.users.creatorBidang,
+          "ssk.documents.read"
+        );
+
+        expect(
+          (await readSignedFile(tx, ctx, memory.store, document.id, fileId))
+            .outcome
+        ).toBe("not_ready");
+      });
+
+      // When a scanner finally answers, the held file is the one that is judged.
+      expect(await runScan(memory.store, cleanScanner())).toMatchObject({
+        clean: 1,
+        signed: 1
+      });
+      expect(await statusOf(document.id)).toBe("signed");
+    });
+
+    test("a missing object and a changed object are rejected; an unreachable store changes nothing", async () => {
+      const first = await issuedDocument();
+      const second = await issuedDocument();
+      const memory = memoryStore();
+      const missingId = fileIdOf(
+        await upload(memory.store, first.id, pdf("missing"))
+      );
+      const changedId = fileIdOf(
+        await upload(memory.store, second.id, pdf("changed"))
+      );
+      const keys = (await getAdminSql()`
+        SELECT id, storage_key FROM awcms_ssk_document_files
+      `) as { id: string; storage_key: string }[];
+      const keyOf = (id: string) => keys.find((k) => k.id === id)!.storage_key;
+
+      memory.objects.delete(keyOf(missingId));
+      memory.objects.set(keyOf(changedId), pdf("tampered"));
+
+      const scanner = cleanScanner();
+
+      expect(await runScan(memory.store, scanner)).toMatchObject({
+        examined: 2,
+        rejected: 2,
+        clean: 0
+      });
+      expect(scanner.calls).toBe(0);
+      expect((await fileRow(missingId)).scan_reason).toBe("object_missing");
+      expect((await fileRow(changedId)).scan_reason).toBe(
+        "fingerprint_mismatch"
+      );
+
+      const third = await issuedDocument();
+      const thirdId = fileIdOf(
+        await upload(memory.store, third.id, pdf("store-down"))
+      );
+
+      memory.break();
+
+      expect(await runScan(memory.store, scanner)).toMatchObject({
+        storeUnavailable: true,
+        examined: 0,
+        clean: 0
+      });
+      expect((await fileRow(thirdId)).scan_status).toBe("pending");
+    });
+
+    test("a file of a revoked document is left alone", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const fileId = fileIdOf(
+        await upload(memory.store, document.id, pdf("before-revoke"))
+      );
+      const revoked = await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(tx, world.users.kadis, "ssk.documents.revoke");
+
+        return revokeDocument(tx, ctx, document.id, "Tanggal salah tercetak.");
+      });
+
+      expect(revoked.outcome).toBe("ok");
+      expect(await statusOf(document.id)).toBe("revoked");
+
+      const scanner = cleanScanner();
+
+      expect(await runScan(memory.store, scanner)).toMatchObject({
+        examined: 0
+      });
+      expect(scanner.calls).toBe(0);
+      expect((await fileRow(fileId)).scan_status).toBe("pending");
+    });
+
+    test("a replacement that turns clean supersedes the older clean file; the document stays signed and shows the newest", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const firstId = fileIdOf(
+        await upload(memory.store, document.id, pdf("first"))
+      );
+
+      await runScan(memory.store, cleanScanner());
+      expect(await statusOf(document.id)).toBe("signed");
+
+      // The replacement is uploaded: the clean file stays live until the new one is clean.
+      const secondId = fileIdOf(
+        await upload(memory.store, document.id, pdf("second"))
+      );
+
+      expect((await fileRow(firstId)).superseded_at).toBeNull();
+
+      // A replacement the scanner cannot judge changes nothing.
+      await runScan(memory.store, unconfiguredFileScanner);
+      expect((await fileRow(firstId)).superseded_at).toBeNull();
+      expect((await fileRow(secondId)).scan_status).toBe("pending");
+
+      const counts = await runScan(memory.store, cleanScanner());
+
+      expect(counts).toMatchObject({ clean: 1, signed: 0 });
+      expect((await fileRow(firstId)).superseded_at).toBeInstanceOf(Date);
+      expect((await fileRow(secondId)).superseded_at).toBeNull();
+      expect(await statusOf(document.id)).toBe("signed");
+
+      await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(
+          tx,
+          world.users.creatorBidang,
+          "ssk.documents.read"
+        );
+        const view = await getDocumentView(tx, ctx, document.id);
+
+        expect(view!.signedFile!.id).toBe(secondId);
+      });
+    });
+
+    test("the batch is bounded, and a run for another tenant touches nothing here", async () => {
+      const memory = memoryStore();
+      const a = await issuedDocument();
+      const b = await issuedDocument();
+
+      await upload(memory.store, a.id, pdf("batch-a"));
+      await upload(memory.store, b.id, pdf("batch-b"));
+
+      const other = await scanPendingFilesForTenant(
+        getWorkerRoleSql(),
+        "a1920000-0000-4000-8000-0000000000ff",
+        { store: memory.store, scanner: cleanScanner() }
+      );
+
+      expect(other).toMatchObject({ examined: 0, clean: 0 });
+
+      expect(await runScan(memory.store, cleanScanner(), 1)).toMatchObject({
+        examined: 1,
+        clean: 1
+      });
+      expect(await runScan(memory.store, cleanScanner(), 1)).toMatchObject({
+        examined: 1,
+        clean: 1
+      });
+      expect(await runScan(memory.store, cleanScanner(), 1)).toMatchObject({
+        examined: 0
+      });
+    });
+
+    test("the largest accepted file is scanned within the ceiling", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const filler = MAX_SIGNED_FILE_BYTES - pdf("ceiling").length;
+      const bytes = pdf("ceiling", filler);
+
+      expect(bytes.length).toBe(MAX_SIGNED_FILE_BYTES);
+
+      await upload(memory.store, document.id, bytes);
+      expect(await runScan(memory.store, cleanScanner())).toMatchObject({
+        clean: 1,
+        signed: 1
+      });
+    });
+  });
+
+  describe("the scanner's seat, decided by the database (sql/9025)", () => {
+    test("the worker holds exactly the scanner's privileges", async () => {
+      const rows = (await getAdminSql()`
+        SELECT
+          has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'SELECT') AS f_select,
+          has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'INSERT') AS f_insert,
+          has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'DELETE') AS f_delete,
+          has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'UPDATE') AS f_update_table,
+          has_table_privilege('awcms_worker', 'awcms_ssk_documents', 'SELECT') AS d_select,
+          has_table_privilege('awcms_worker', 'awcms_ssk_documents', 'INSERT') AS d_insert,
+          has_table_privilege('awcms_worker', 'awcms_ssk_documents', 'DELETE') AS d_delete,
+          has_table_privilege('awcms_worker', 'awcms_ssk_documents', 'UPDATE') AS d_update_table,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'scan_status', 'UPDATE') AS c_scan,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'scanned_at', 'UPDATE') AS c_at,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'scan_reason', 'UPDATE') AS c_reason,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'superseded_at', 'UPDATE') AS c_super,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'storage_key', 'UPDATE') AS c_key,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'file_sha256', 'UPDATE') AS c_sha,
+          has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'status', 'UPDATE') AS dc_status,
+          has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'content_sha256', 'UPDATE') AS dc_content,
+          has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'revoke_reason', 'UPDATE') AS dc_reason
+      `) as Record<string, boolean>[];
+
+      expect(rows[0]).toEqual({
+        f_select: true,
+        f_insert: false,
+        f_delete: false,
+        f_update_table: false,
+        d_select: true,
+        d_insert: false,
+        d_delete: false,
+        d_update_table: false,
+        c_scan: true,
+        c_at: true,
+        c_reason: true,
+        c_super: true,
+        c_key: false,
+        c_sha: false,
+        dc_status: true,
+        dc_content: false,
+        dc_reason: false
+      });
+    });
+
+    test("as the worker role, an insert, a delete and a change of a frozen column are refused", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+      const fileId = fileIdOf(
+        await upload(memory.store, document.id, pdf("worker-attack"))
+      );
+      const worker = getWorkerRoleSql();
+
+      for (const attempt of [
+        () =>
+          worker.begin(async (tx) => {
+            await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+            await tx`DELETE FROM awcms_ssk_document_files WHERE id = ${fileId}::uuid`;
+          }),
+        () =>
+          worker.begin(async (tx) => {
+            await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+            await tx`UPDATE awcms_ssk_document_files SET storage_key = 'x' WHERE id = ${fileId}::uuid`;
+          }),
+        () =>
+          worker.begin(async (tx) => {
+            await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+            await tx`UPDATE awcms_ssk_documents SET content_sha256 = ${"0".repeat(64)} WHERE id = ${document.id}::uuid`;
+          }),
+        () =>
+          worker.begin(async (tx) => {
+            await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+            await tx`DELETE FROM awcms_ssk_documents WHERE id = ${document.id}::uuid`;
+          })
+      ]) {
+        await expect(attempt()).rejects.toThrow(/permission denied/);
+        resetDatabaseCircuitBreakerForTests();
+      }
+    });
+
+    test("the worker sees the files of its tenant and nothing of another", async () => {
+      const document = await issuedDocument();
+      const memory = memoryStore();
+
+      await upload(memory.store, document.id, pdf("rls"));
+
+      const count = async (tenant: string) =>
+        getWorkerRoleSql().begin(async (tx) => {
+          await tx`SELECT set_config('app.current_tenant_id', ${tenant}, true)`;
+
+          return (
+            (await tx`SELECT count(*)::int AS n FROM awcms_ssk_document_files`) as {
+              n: number;
+            }[]
+          )[0]!.n;
+        });
+
+      expect(await count(TENANT)).toBe(1);
+      expect(await count("a1920000-0000-4000-8000-0000000000ff")).toBe(0);
+    });
+
+    test("a document is signed only by the scanner's seat and only with a clean file bound to its content", async () => {
+      await adminRolledBack(async (tx) => {
+        const { document } = await approvedAndIssued(tx);
+        const memory = memoryStore();
+        const ctx = await enter(
+          tx,
+          world.users.operatorDinas,
+          "ssk.documents.update"
+        );
+        const up = await uploadSignedFile(tx, ctx, memory.store, document.id, {
+          bytes: pdf("guard"),
+          fileSha256: await sha256Hex(pdf("guard"))
+        });
+        const fileId = (up as { file: { id: string } }).file.id;
+
+        // A request cannot sign, with or without a clean file.
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_documents SET status = 'signed' WHERE id = ${document.id}::uuid`,
+          /SIGN_RESERVED/
+        );
+
+        // The scanner's seat (no actor) cannot sign while the file is still pending.
+        await clearSskActorContext(tx);
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_documents SET status = 'signed' WHERE id = ${document.id}::uuid`,
+          /NO_CLEAN_FILE/
+        );
+
+        // Nor with a clean file that is not bound to the issued content.
+        await tx`SET CONSTRAINTS ALL DEFERRED`;
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET document_content_sha256 = ${"9".repeat(64)} WHERE id = ${fileId}::uuid`,
+          /FILE_FROZEN/
+        );
+
+        // Clean and bound: now it may, and only that edge, touching nothing else.
+        await tx`UPDATE awcms_ssk_document_files SET scan_status = 'clean', scanned_at = now() WHERE id = ${fileId}::uuid`;
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_documents SET status = 'signed', revoke_reason = 'x' WHERE id = ${document.id}::uuid`,
+          /STATE_CONFLICT|CHECK|check/
+        );
+        await tx`UPDATE awcms_ssk_documents SET status = 'signed' WHERE id = ${document.id}::uuid`;
+
+        const rows = (await tx`
+          SELECT status FROM awcms_ssk_documents WHERE id = ${document.id}::uuid
+        `) as { status: string }[];
+
+        expect(rows[0]!.status).toBe("signed");
+
+        // Signed is not a way back: only a revocation leaves it.
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_documents SET status = 'issued' WHERE id = ${document.id}::uuid`,
+          /STATE_CONFLICT/
+        );
+      });
+    });
+
+    test("the evidence of a scan is written once, with its result, and a clean file is superseded only when another is live", async () => {
+      await adminRolledBack(async (tx) => {
+        const { document } = await approvedAndIssued(tx);
+        const memory = memoryStore();
+        const ctx = await enter(
+          tx,
+          world.users.operatorDinas,
+          "ssk.documents.update"
+        );
+        const up = await uploadSignedFile(tx, ctx, memory.store, document.id, {
+          bytes: pdf("evidence"),
+          fileSha256: await sha256Hex(pdf("evidence"))
+        });
+        const id = (up as { file: { id: string } }).file.id;
+
+        await clearSskActorContext(tx);
+
+        // A result without its time, and a time without its result, are refused.
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET scan_status = 'clean' WHERE id = ${id}::uuid`,
+          /scanned_check|check constraint/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET scanned_at = now() WHERE id = ${id}::uuid`,
+          /FILE_FROZEN/
+        );
+        // A reason that is not a short code is refused.
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET scan_status = 'rejected', scanned_at = now(), scan_reason = 'Has Spaces And /path' WHERE id = ${id}::uuid`,
+          /reason_check|check constraint/
+        );
+
+        await tx`UPDATE awcms_ssk_document_files SET scan_status = 'clean', scanned_at = now() WHERE id = ${id}::uuid`;
+
+        // The evidence is frozen once written.
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET scan_reason = 'later' WHERE id = ${id}::uuid`,
+          /FILE_FROZEN/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET scanned_at = now() + interval '1 day' WHERE id = ${id}::uuid`,
+          /FILE_FROZEN/
+        );
+
+        // The only live clean file cannot be superseded: a document keeps its file.
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET superseded_at = now() WHERE id = ${id}::uuid`,
+          /NO_REPLACEMENT/
+        );
+      });
+    });
+
+    test("a request cannot supersede a clean file even when another is clean", async () => {
+      await adminRolledBack(async (tx) => {
+        const { document } = await approvedAndIssued(tx);
+        const memory = memoryStore();
+        const ctx = await enter(
+          tx,
+          world.users.operatorDinas,
+          "ssk.documents.update"
+        );
+        const first = await uploadSignedFile(
+          tx,
+          ctx,
+          memory.store,
+          document.id,
+          {
+            bytes: pdf("a"),
+            fileSha256: await sha256Hex(pdf("a"))
+          }
+        );
+        const firstId = (first as { file: { id: string } }).file.id;
+
+        await clearSskActorContext(tx);
+        await tx`UPDATE awcms_ssk_document_files SET scan_status = 'clean', scanned_at = now() WHERE id = ${firstId}::uuid`;
+
+        const again = await enter(
+          tx,
+          world.users.operatorDinas,
+          "ssk.documents.update"
+        );
+        const second = await uploadSignedFile(
+          tx,
+          again,
+          memory.store,
+          document.id,
+          { bytes: pdf("b"), fileSha256: await sha256Hex(pdf("b")) }
+        );
+        const secondId = (second as { file: { id: string } }).file.id;
+
+        await clearSskActorContext(tx);
+        await tx`UPDATE awcms_ssk_document_files SET scan_status = 'clean', scanned_at = now() WHERE id = ${secondId}::uuid`;
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.update");
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_document_files SET superseded_at = now() WHERE id = ${firstId}::uuid`,
+          /CLEAN_FILE_LIVE/
+        );
+
+        // The scanner's seat may, because the replacement is clean.
+        await clearSskActorContext(tx);
+        await tx`UPDATE awcms_ssk_document_files SET superseded_at = now() WHERE id = ${firstId}::uuid`;
+      });
+    });
+  });
+});

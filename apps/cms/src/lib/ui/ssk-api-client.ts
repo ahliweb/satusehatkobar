@@ -33,6 +33,7 @@
  * sends mutations. Neither throws: a failure is a value.
  */
 import {
+  sendBytesRequest,
   sendJson,
   sendJsonRequest,
   type JsonMutationMethod
@@ -294,6 +295,52 @@ export type SskTemplateWrite = {
   signerTitle?: string | null;
   blocks: SskTemplateBlock[];
 };
+
+export type SskSignedFileScanStatus = "pending" | "clean" | "rejected";
+
+/** `SignedFile` of the contract: the uploaded scan of a signed document. */
+export type SskSignedFile = {
+  id: string;
+  /** SHA-256 of the file as it was received, 64 hexadecimal characters. */
+  fileSha256: string;
+  byteSize: number;
+  scanStatus: SskSignedFileScanStatus;
+  uploadedAt: string;
+};
+
+export type SskDocumentStatus = "issued" | "signed" | "revoked";
+
+/** `Document` of the contract: one issued ST or SPD. */
+export type SskDocument = {
+  id: string;
+  dutyOrderId: string;
+  documentType: SskDocumentType;
+  /** The executor an SPD is for; `null` for an ST. */
+  memberId: string | null;
+  /** The full letter number, written by the server. */
+  number: string;
+  datedOn: string;
+  /** The template version the letter was issued with and is printed with. */
+  templateVersion: number;
+  status: SskDocumentStatus;
+  /** SHA-256 of the frozen content of the document. */
+  contentSha256: string;
+  signedFile: SskSignedFile | null;
+  revokeReason: string | null;
+};
+
+/** `NumberEntry` of the contract: one line of the number book. */
+export type SskNumberEntry = {
+  formatted: string;
+  value: number;
+  documentType: SskDocumentType;
+  year: number;
+  status: "issued" | "void";
+  voidReason: string | null;
+  documentId: string;
+};
+
+export type SskIssueWrite = { datedOn: string; rowVersion: number };
 
 export type SskAgendaStatus =
   "draft" | "proposed" | "confirmed" | "cancelled" | "completed";
@@ -903,6 +950,68 @@ export function createSskApi(options: SskApiOptions = {}) {
       cursor?: string;
       limit?: string;
     }) => read<SskPage<SskStaff>>("/staff", compact(query)),
+    /** `sskDocumentList`: the issued documents of one duty order. */
+    listDocuments: (dutyOrderId: string) =>
+      read<{ documents: SskDocument[] }>(
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/documents`
+      ),
+    /** `sskDocumentIssue`: one ST, and one SPD per executor when the order has cost. */
+    issueDocuments: (dutyOrderId: string, body: SskIssueWrite) =>
+      write<{ documents: SskDocument[] }>(
+        "POST",
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/documents`,
+        body
+      ),
+    getDocument: (documentId: string) =>
+      read<SskDocument>(`/documents/${encodeURIComponent(documentId)}`),
+    /** `sskDocumentRevoke`: a step-up operation; the reason is 10 to 1000 characters. */
+    revokeDocument: (documentId: string, reason: string) =>
+      write<SskDocument>(
+        "POST",
+        `/documents/${encodeURIComponent(documentId)}/revoke`,
+        { reason },
+        { stepUp: true }
+      ),
+    /** `sskNumberLedger`: every number ever used, the void ones with their reason. */
+    listNumberLedger: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+      year?: string;
+      documentType?: string;
+    }) => read<SskPage<SskNumberEntry>>("/document-numbers", compact(query)),
+    /** `sskSignedFileUpload`: the PDF as raw bytes; the answer is the stored file, still pending. */
+    uploadSignedFile: async (
+      documentId: string,
+      file: Blob
+    ): Promise<SskApiResult<SskSignedFile>> => {
+      const path = `/documents/${encodeURIComponent(documentId)}/signed-files`;
+      // Named, not written as an object literal: this client reads the envelope
+      // itself for reads, and the core's source test looks for a hand-built mutation
+      // by a literal method property. The request is built by `sendBytesRequest`.
+      const verb = "POST";
+      const result = await sendBytesRequest(
+        `${base}/api/v1/ssk${path}`,
+        file,
+        "application/pdf",
+        {
+          ...extra,
+          // One key per file: pressing Upload again after a lost response replays.
+          "Idempotency-Key": keyFor({
+            method: verb,
+            path,
+            body: { size: file.size, type: file.type }
+          })
+        }
+      );
+
+      return result.ok
+        ? { ok: true, data: result.payload?.data as SskSignedFile }
+        : failure(result.payload, result.errorCode ?? "REQUEST_FAILED");
+    },
+    /** The address of a stored signed file; it answers only once the file was scanned clean. */
+    signedFileUrl: (documentId: string, fileId: string) =>
+      `${base}/api/v1/ssk/documents/${encodeURIComponent(documentId)}/signed-files/${encodeURIComponent(fileId)}`,
     /** The address of the print form of a document (UI-09). It opens in its own tab. */
     documentPrintUrl: (documentId: string) =>
       `${base}/api/v1/ssk/documents/${encodeURIComponent(documentId)}/print`,

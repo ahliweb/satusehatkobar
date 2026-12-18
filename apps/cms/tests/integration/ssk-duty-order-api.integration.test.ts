@@ -42,6 +42,7 @@ import {
   seedPublishedPolicy,
   seedPublishedTemplate
 } from "./ssk-version-fixtures";
+import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
@@ -409,11 +410,16 @@ async function seedFixture(): Promise<Fixture> {
     FROM awcms_ssk_approval_policies WHERE org_level = 'puskesmas' LIMIT 1
     RETURNING id
   `);
+  const numberId = await seedDocumentNumber(admin(), {
+    tenantId,
+    unitId: units.a,
+    createdBy: operator.userId
+  });
   const documentId = await one(admin()`
     INSERT INTO awcms_ssk_documents
       (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
        content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-    VALUES (${tenantId}, ${orderId}::uuid, ${roundId}::uuid, 'st', gen_random_uuid(),
+    VALUES (${tenantId}, ${orderId}::uuid, ${roundId}::uuid, 'st', ${numberId}::uuid,
             ${templateId}::uuid,
             ${{
               v: 1,

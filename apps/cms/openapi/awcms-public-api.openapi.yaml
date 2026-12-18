@@ -48776,6 +48776,80 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/document-numbers:
+    get:
+      operationId: sskNumberLedger
+      tags:
+        - Satu Sehat Kobar
+      summary: The number book
+      description: Gated by `ssk.documents.read`. Every number ever used, newest first, keyset paginated; a void number carries the reason its document was revoked (REQ-024). A number is visible to whoever can see its document. `year` is 2000 to 2100.
+      x-permission: ssk.documents.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - name: year
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: documentType
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SskDocumentType"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: A page of numbers.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskNumberEntry"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/v1/ssk/document-templates:
     get:
       operationId: sskTemplateList
@@ -48942,6 +49016,46 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/documents/{documentId}:
+    get:
+      operationId: sskDocumentGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Metadata of a document
+      description: Gated by `ssk.documents.read`. Number, date, template version, status, content fingerprint, signed file and revocation reason. Never the content, which only the print form shows. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, and the refusal is audited.
+      x-permission: ssk.documents.read
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDocument"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/ssk/documents/{documentId}/print:
     get:
       operationId: sskDocumentPrint
@@ -48973,6 +49087,186 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/ssk/documents/{documentId}/revoke:
+    post:
+      operationId: sskDocumentRevoke
+      tags:
+        - Satu Sehat Kobar
+      summary: Revoke an issued document
+      description: Gated by `ssk.documents.revoke`. Revokes an issued or signed document (REQ-028, ALG-002). The caller must hold the final approver office of the order's flow today (`403 NOT_OFFICE_HOLDER`; the database asks again) and needs a fresh step-up (`403 STEP_UP_REQUIRED`; complete it at `POST /api/v1/auth/mfa/step-up`). The reason (10 to 1000 characters) is kept on the document and on its number, which turns void and is never reused; it is never written to the audit log. Revoking an ST revokes its travel orders and the duty order with it; revoking one SPD touches nothing else. A document that is revoked already is `409 STATE_CONFLICT`. A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+      x-permission: ssk.documents.revoke
+      x-step-up: true
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskOfficeHolderRevoke"
+      responses:
+        "200":
+          description: The revoked document.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDocument"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STATE_CONFLICT or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/documents/{documentId}/signed-files:
+    post:
+      operationId: sskSignedFileUpload
+      tags:
+        - Satu Sehat Kobar
+      summary: Upload the signed scan of a document
+      description: "Gated by `ssk.documents.update`. The body is the PDF (`application/pdf`), at most 10 MiB (NFR-07), read under that ceiling (`413 PAYLOAD_TOO_LARGE`). The type is decided from the CONTENT, not from the name or the header: a body that is not shaped like a PDF is `415 UNSUPPORTED_FILE` and nothing is stored. The answer is `201` with the SHA-256 and `scanStatus: pending`; the file cannot be downloaded until the scanner says it is clean. The file is bound to the content fingerprint of the exact issued document. The same bytes for the same document, and a revoked document, are `409 STATE_CONFLICT`. With no private file store configured the answer is `503 STORAGE_UNAVAILABLE` and nothing is kept anywhere (fail closed). A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.documents.update
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The file, waiting for the scanner.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskSignedFile"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STATE_CONFLICT or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: more than 10 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: "UNSUPPORTED_FILE: not sent as application/pdf, or the content is not a PDF."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: "STORAGE_UNAVAILABLE: no private file store is configured or it cannot be reached. Nothing was saved."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/v1/ssk/documents/{documentId}/signed-files/{fileId}:
+    get:
+      operationId: sskSignedFileDownload
+      tags:
+        - Satu Sehat Kobar
+      summary: Download a signed scan
+      description: "Gated by `ssk.documents.read`. The bytes of the scan, only when its scan is clean: a file still being scanned is `409 FILE_NOT_READY`, a rejected one is `404 NOT_FOUND` and is never served. The bytes come through the application only, are checked against the SHA-256 on record before a byte leaves (a mismatch is `503 STORAGE_UNAVAILABLE`), and are sent as an attachment with `Cache-Control: no-store` and `nosniff`. Every download is audited. A file outside the caller's scope answers `404 NOT_FOUND`, also audited."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "FILE_NOT_READY: the file is still being scanned."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "STORAGE_UNAVAILABLE: no private file store is configured, it cannot be reached, or the stored bytes do not match their fingerprint."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/v1/ssk/duty-conflicts:
     post:
       operationId: sskDutyConflictCheck
@@ -49430,6 +49724,100 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/duty-orders/{dutyOrderId}/documents:
+    get:
+      operationId: sskDocumentList
+      tags:
+        - Satu Sehat Kobar
+      summary: Documents issued for a duty order
+      description: "Gated by `ssk.documents.read`. The documents issued for one duty order: the ST first, then the travel orders in the order of their executors. Metadata only; the content is read through the print form. An order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, and the refusal is audited."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskIssueResult"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: sskDocumentIssue
+      tags:
+        - Satu Sehat Kobar
+      summary: Issue the ST and the travel orders of an approved duty order
+      description: "Gated by `ssk.documents.publish`. In ONE transaction (ALG-004): issues the ST, and one SPD per executor when the order has a cost, each with the next number of its series (gap-free per unit, type and year, enforced by the database), each frozen from the approved round and the template in force on `datedOn`, and moves the order to `issued`. Refused with `409 NOT_APPROVED` when the order is not approved or was issued already, `409 STALE_VERSION` on a stale `rowVersion`, `409 TEMPLATE_NOT_PUBLISHED` when no template is in force, `409 NO_SPD_ISSUER` when no commitment officer is registered for the institution (these refusals come before any number is taken, so no number is lost) and `403 SELF_DECISION` when the caller decided on the order (SOD-04). An order outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.documents.publish
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskIssueWrite"
+      responses:
+        "201":
+          description: The documents, issued and numbered.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskIssueResult"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STALE_VERSION, NOT_APPROVED, TEMPLATE_NOT_PUBLISHED, NO_SPD_ISSUER or IDEMPOTENCY_CONFLICT.
           content:
             application/json:
               schema:
@@ -78129,6 +78517,57 @@ components:
         leaveOn:
           type: string
           format: date
+    SskDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - dutyOrderId
+        - documentType
+        - memberId
+        - number
+        - datedOn
+        - templateVersion
+        - status
+        - contentSha256
+        - signedFile
+        - revokeReason
+      properties:
+        id:
+          type: string
+          format: uuid
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentType:
+          $ref: "#/components/schemas/SskDocumentType"
+        memberId:
+          type: string
+          format: uuid
+          nullable: true
+        number:
+          type: string
+        datedOn:
+          type: string
+          format: date
+        templateVersion:
+          type: integer
+        status:
+          type: string
+          enum:
+            - issued
+            - signed
+            - revoked
+        contentSha256:
+          type: string
+        signedFile:
+          description: The file the document shows (the clean one, else the newest that is not superseded); null before any upload.
+          oneOf:
+            - $ref: "#/components/schemas/SskSignedFile"
+            - type: "null"
+        revokeReason:
+          type: string
+          nullable: true
     SskDocumentType:
       type: string
       enum:
@@ -78314,6 +78753,28 @@ components:
           maxItems: 30
         rowVersion:
           type: integer
+    SskIssueResult:
+      type: object
+      required:
+        - documents
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskDocument"
+    SskIssueWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - datedOn
+        - rowVersion
+      properties:
+        datedOn:
+          type: string
+          format: date
+        rowVersion:
+          type: integer
+          minimum: 1
     SskMember:
       type: object
       additionalProperties: false
@@ -78347,6 +78808,37 @@ components:
           type: string
         isLead:
           type: boolean
+    SskNumberEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - formatted
+        - value
+        - documentType
+        - year
+        - status
+        - voidReason
+        - documentId
+      properties:
+        formatted:
+          type: string
+        value:
+          type: integer
+        documentType:
+          $ref: "#/components/schemas/SskDocumentType"
+        year:
+          type: integer
+        status:
+          type: string
+          enum:
+            - issued
+            - void
+        voidReason:
+          type: string
+          nullable: true
+        documentId:
+          type: string
+          format: uuid
     SskOfficeCandidate:
       type: object
       required:
@@ -78437,7 +78929,8 @@ components:
         - admin_head
         - finance_verifier
         - final_approver
-      description: The contract also lists `commitment_officer` (the SPD issuer, a later slice); the register takes the five approval roles until the owner decides how that role is stored.
+        - commitment_officer
+      description: The five roles of the approval flow and the commitment officer, who signs the travel orders (OD-04). Only the five take a step of an approval policy; the commitment officer is registered for the unit of the institution and is never a step.
     SskOfficeHolderWrite:
       type: object
       additionalProperties: false
@@ -78576,6 +79069,35 @@ components:
         rowVersion:
           type: integer
           minimum: 1
+    SskSignedFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - fileSha256
+        - byteSize
+        - scanStatus
+        - uploadedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileSha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        byteSize:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        scanStatus:
+          type: string
+          enum:
+            - pending
+            - clean
+            - rejected
+        uploadedAt:
+          type: string
+          format: date-time
     SskStaff:
       type: object
       additionalProperties: false

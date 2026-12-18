@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 456   |
-| `awcms_*` tables                    | 403   |
-| Tables with `FORCE` RLS             | 382   |
+| Migrations                          | 463   |
+| `awcms_*` tables                    | 406   |
+| Tables with `FORCE` RLS             | 385   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1187  |
-| Route files                         | 1018  |
+| Test files                          | 1198  |
+| Route files                         | 1027  |
 | ADR                                 | 348   |
 
 ### Modules
@@ -523,6 +523,13 @@
 | 454 | `sql/9016_awcms_ssk_submission_policies_and_guards.sql`                     |
 | 455 | `sql/9017_awcms_ssk_decision_permissions.sql`                               |
 | 456 | `sql/9018_awcms_ssk_decision_policies_and_guards.sql`                       |
+| 457 | `sql/9019_awcms_ssk_issuance_permissions.sql`                               |
+| 458 | `sql/9020_awcms_ssk_issuance_schema.sql`                                    |
+| 459 | `sql/9021_awcms_ssk_issuance_policies_and_guards.sql`                       |
+| 460 | `sql/9022_awcms_ssk_signed_file_permissions.sql`                            |
+| 461 | `sql/9023_awcms_ssk_signed_file_schema.sql`                                 |
+| 462 | `sql/9024_awcms_ssk_signed_file_policies_and_guards.sql`                    |
+| 463 | `sql/9025_awcms_ssk_file_scanning.sql`                                      |
 
 ### Tables & Row-Level Security
 
@@ -867,6 +874,8 @@
 | `awcms_ssk_approval_policies`                    | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_approval_policy_steps`                | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_approval_steps`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_document_files`                       | `sql/9023_awcms_ssk_signed_file_schema.sql`                   | yes | yes   |
+| `awcms_ssk_document_numbers`                     | `sql/9020_awcms_ssk_issuance_schema.sql`                      | yes | yes   |
 | `awcms_ssk_document_templates`                   | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_documents`                            | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_order_cost_lines`                | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`              | yes | yes   |
@@ -875,6 +884,7 @@
 | `awcms_ssk_duty_order_round_parts`               | `sql/9015_awcms_ssk_submission_schema.sql`                    | yes | yes   |
 | `awcms_ssk_duty_order_rounds`                    | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_orders`                          | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_number_sequences`                     | `sql/9020_awcms_ssk_issuance_schema.sql`                      | yes | yes   |
 | `awcms_ssk_office_holders`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_staff_positions`                      | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`              | yes | yes   |
 | `awcms_ssk_unit_service_areas`                   | `sql/9004_awcms_ssk_master_data_schema.sql`                   | yes | yes   |
@@ -936,18 +946,18 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 826        |
-| `e2e`         | 40         |
-| `integration` | 314        |
-| `ssk-mock`    | 5          |
+| `(root)`      | 830        |
+| `e2e`         | 41         |
+| `integration` | 319        |
+| `ssk-mock`    | 6          |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 850   |
-| `/admin/**`     | 137   |
+| `/api/v1/**`    | 856   |
+| `/admin/**`     | 140   |
 | publik / anonim | 31    |
 
 <!-- END GENERATED: repo-inventory -->

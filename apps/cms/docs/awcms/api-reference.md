@@ -22084,6 +22084,33 @@ Gated by `ssk.duty_decisions.approve`; a rejection also needs `ssk.duty_decision
 | 409    | STALE_ROUND, ALREADY_DECIDED or IDEMPOTENCY_CONFLICT.                                                          | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/document-numbers` — The number book
+
+- **operationId**: `sskNumberLedger`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.read`. Every number ever used, newest first, keyset paginated; a void number carries the reason its document was revoked (REQ-024). A number is visible to whoever can see its document. `year` is 2000 to 2100.
+
+**Parameters**
+
+| Name               | In     | Required | Type                                         | Description |
+| ------------------ | ------ | -------- | -------------------------------------------- | ----------- |
+| `search`           | query  | no       | string                                       |             |
+| `cursor`           | query  | no       | string                                       |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`)                       |             |
+| `year`             | query  | no       | integer                                      |             |
+| `documentType`     | query  | no       | [`SskDocumentType`](#schema-sskdocumenttype) |             |
+| `X-Correlation-ID` | header | no       | string                                       |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | A page of numbers.          | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/document-templates` — List letter template versions
 
 - **operationId**: `sskTemplateList`
@@ -22165,6 +22192,30 @@ Gated by `ssk.document_templates.publish`. A published version never changes; a 
 | 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/documents/{documentId}` — Metadata of a document
+
+- **operationId**: `sskDocumentGet`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.read`. Number, date, template version, status, content fingerprint, signed file and revocation reason. Never the content, which only the print form shows. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, and the refusal is audited.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `documentId`       | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The document.               | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/documents/{documentId}/print` — Print view of a document snapshot
 
 - **operationId**: `sskDocumentPrint`
@@ -22188,6 +22239,94 @@ Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 | 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/documents/{documentId}/revoke` — Revoke an issued document
+
+- **operationId**: `sskDocumentRevoke`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.revoke`. Revokes an issued or signed document (REQ-028, ALG-002). The caller must hold the final approver office of the order's flow today (`403 NOT_OFFICE_HOLDER`; the database asks again) and needs a fresh step-up (`403 STEP_UP_REQUIRED`; complete it at `POST /api/v1/auth/mfa/step-up`). The reason (10 to 1000 characters) is kept on the document and on its number, which turns void and is never reused; it is never written to the audit log. Revoking an ST revokes its travel orders and the duty order with it; revoking one SPD touches nothing else. A document that is revoked already is `409 STATE_CONFLICT`. A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documentId`       | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskOfficeHolderRevoke`](#schema-sskofficeholderrevoke)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The revoked document.                                                                                          | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/documents/{documentId}/signed-files` — Upload the signed scan of a document
+
+- **operationId**: `sskSignedFileUpload`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.update`. The body is the PDF (`application/pdf`), at most 10 MiB (NFR-07), read under that ceiling (`413 PAYLOAD_TOO_LARGE`). The type is decided from the CONTENT, not from the name or the header: a body that is not shaped like a PDF is `415 UNSUPPORTED_FILE` and nothing is stored. The answer is `201` with the SHA-256 and `scanStatus: pending`; the file cannot be downloaded until the scanner says it is clean. The file is bound to the content fingerprint of the exact issued document. The same bytes for the same document, and a revoked document, are `409 STATE_CONFLICT`. With no private file store configured the answer is `503 STORAGE_UNAVAILABLE` and nothing is kept anywhere (fail closed). A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documentId`       | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): string (binary)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The file, waiting for the scanner.                                                                             | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 413    | PAYLOAD_TOO_LARGE: more than 10 MiB.                                                                           | [`ApiError`](#standard-error-envelope) |
+| 415    | UNSUPPORTED_FILE: not sent as application/pdf, or the content is not a PDF.                                    | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+| 503    | STORAGE_UNAVAILABLE: no private file store is configured or it cannot be reached. Nothing was saved.           | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/documents/{documentId}/signed-files/{fileId}` — Download a signed scan
+
+- **operationId**: `sskSignedFileDownload`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.read`. The bytes of the scan, only when its scan is clean: a file still being scanned is `409 FILE_NOT_READY`, a rejected one is `404 NOT_FOUND` and is never served. The bytes come through the application only, are checked against the SHA-256 on record before a byte leaves (a mismatch is `503 STORAGE_UNAVAILABLE`), and are sent as an attachment with `Cache-Control: no-store` and `nosniff`. Every download is audited. A file outside the caller's scope answers `404 NOT_FOUND`, also audited.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `documentId`       | path   | yes      | string (uuid) |             |
+| `fileId`           | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                                                                                                                         | Schema                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The PDF.                                                                                                                            | string (binary)                        |
+| 400    | Validation error.                                                                                                                   | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                                                 | [`ApiError`](#standard-error-envelope) |
+| 409    | FILE_NOT_READY: the file is still being scanned.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 503    | STORAGE_UNAVAILABLE: no private file store is configured, it cannot be reached, or the stored bytes do not match their fingerprint. | [`ApiError`](#standard-error-envelope) |
 
 ### `POST /api/v1/ssk/duty-conflicts` — Check executors for overlapping duty orders
 
@@ -22428,6 +22567,59 @@ Gated by `ssk.duty_costs.update`. Replaces the whole set of cost lines of a draf
 | 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
 | 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
 | 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/documents` — Documents issued for a duty order
+
+- **operationId**: `sskDocumentList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.read`. The documents issued for one duty order: the ST first, then the travel orders in the order of their executors. Metadata only; the content is read through the print form. An order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, and the refusal is audited.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The documents.              | object                                 |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents` — Issue the ST and the travel orders of an approved duty order
+
+- **operationId**: `sskDocumentIssue`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.publish`. In ONE transaction (ALG-004): issues the ST, and one SPD per executor when the order has a cost, each with the next number of its series (gap-free per unit, type and year, enforced by the database), each frozen from the approved round and the template in force on `datedOn`, and moves the order to `issued`. Refused with `409 NOT_APPROVED` when the order is not approved or was issued already, `409 STALE_VERSION` on a stale `rowVersion`, `409 TEMPLATE_NOT_PUBLISHED` when no template is in force, `409 NO_SPD_ISSUER` when no commitment officer is registered for the institution (these refusals come before any number is taken, so no number is lost) and `403 SELF_DECISION` when the caller decided on the order (SOD-04). An order outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskIssueWrite`](#schema-sskissuewrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The documents, issued and numbered.                                                                            | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, NOT_APPROVED, TEMPLATE_NOT_PUBLISHED, NO_SPD_ISSUER or IDEMPOTENCY_CONFLICT.                    | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
 ### `POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit` — Submit or resubmit a duty order
@@ -32628,6 +32820,22 @@ Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `
 }
 ```
 
+### Schema: SskIssueWrite
+
+| Field        | Type          | Required | Nullable | Description |
+| ------------ | ------------- | -------- | -------- | ----------- |
+| `datedOn`    | string (date) | yes      | no       |             |
+| `rowVersion` | integer       | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "datedOn": "2026-01-01",
+  "rowVersion": 1
+}
+```
+
 ### Schema: SskOfficeHolderRevoke
 
 | Field    | Type   | Required | Nullable | Description |
@@ -32644,9 +32852,9 @@ Enum values: `draft`, `in_review`, `returned`, `approved`, `issued`, `signed`, `
 
 ### Schema: SskOfficeHolderRoleKey
 
-The contract also lists `commitment_officer` (the SPD issuer, a later slice); the register takes the five approval roles until the owner decides how that role is stored.
+The five roles of the approval flow and the commitment officer, who signs the travel orders (OD-04). Only the five take a step of an approval policy; the commitment officer is registered for the unit of the institution and is never a step.
 
-Enum values: `unit_head`, `secretary`, `admin_head`, `finance_verifier`, `final_approver`.
+Enum values: `unit_head`, `secretary`, `admin_head`, `finance_verifier`, `final_approver`, `commitment_officer`.
 
 **Example**
 

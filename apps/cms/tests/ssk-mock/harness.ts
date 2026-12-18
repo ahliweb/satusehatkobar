@@ -9,7 +9,10 @@
  * (the wizard UI-05 and the detail UI-06) and `/duty-order-new?agendaId=...` the
  * form that starts a draft (all in `ssk-duty-order.e2e.ts`), `/approvals?task=...`
  * the approvals queue and review (UI-07) and `/home` the home screen (UI-01, both in
- * `ssk-approval-decision.e2e.ts`).
+ * `ssk-approval-decision.e2e.ts`), `/documents` the letters list and number book
+ * (UI-08), `/document-order?id=...` the letters of one duty order (UI-08) and
+ * `/document-print?id=...` the print preview (UI-09), all three in
+ * `ssk-document.e2e.ts`.
  *
  *   bun tests/ssk-mock/harness.ts [--port 4325]
  *
@@ -41,6 +44,7 @@ import { join, resolve } from "node:path";
 
 import { getTranslatorFor } from "../../src/lib/i18n";
 import { buildSskAgendaText } from "../../src/lib/ui/ssk-agenda-text";
+import { buildSskDocumentText } from "../../src/lib/ui/ssk-document-text";
 import { buildSskDutyOrderText } from "../../src/lib/ui/ssk-duty-order-text";
 import { buildSskUiText } from "../../src/lib/ui/ssk-master-data-text";
 import { buildSskVersionedText } from "../../src/lib/ui/ssk-versioned-text";
@@ -64,7 +68,7 @@ export async function startHarness(port = 0) {
     method: string;
     path: string;
     code?: string;
-    response?: { status: number; body: unknown };
+    response?: { status: number; body: unknown; html?: boolean };
   }[] = [];
   const log: HarnessRequest[] = [];
 
@@ -88,7 +92,10 @@ export async function startHarness(port = 0) {
     "/duty-entry.js": await bundle("harness-duty-entry.ts"),
     "/duty-new-entry.js": await bundle("harness-duty-new-entry.ts"),
     "/approvals-entry.js": await bundle("harness-approvals-entry.ts"),
-    "/home-entry.js": await bundle("harness-home-entry.ts")
+    "/home-entry.js": await bundle("harness-home-entry.ts"),
+    "/documents-entry.js": await bundle("harness-documents-entry.ts"),
+    "/document-order-entry.js": await bundle("harness-document-order-entry.ts"),
+    "/document-print-entry.js": await bundle("harness-document-print-entry.ts")
   } as Record<string, string>;
 
   const css = ["tokens", "motion", "admin", "admin-screens"]
@@ -171,6 +178,24 @@ export async function startHarness(port = 0) {
       "ssk-home-root",
       buildSskDutyOrderText(t),
       "/home-entry.js"
+    ),
+    "/documents": shell(
+      t("Letters"),
+      "ssk-doc-list-root",
+      buildSskDocumentText(t),
+      "/documents-entry.js"
+    ),
+    "/document-order": shell(
+      t("Letters of a duty order"),
+      "ssk-doc-issue-root",
+      buildSskDocumentText(t),
+      "/document-order-entry.js"
+    ),
+    "/document-print": shell(
+      t("Print preview"),
+      "ssk-print-root",
+      buildSskDocumentText(t),
+      "/document-print-entry.js"
     )
   };
 
@@ -258,6 +283,12 @@ export async function startHarness(port = 0) {
 
       const [entry] = forced.splice(index, 1);
 
+      if (entry!.response?.html) {
+        return new Response(String(entry!.response.body), {
+          status: entry!.response.status,
+          headers: { "Content-Type": "text/html; charset=utf-8" }
+        });
+      }
       if (entry!.response) {
         return Response.json(entry!.response.body, {
           status: entry!.response.status

@@ -57,7 +57,10 @@ import {
   TENANT,
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
-import { seedPublishedPolicy } from "./ssk-version-fixtures";
+import {
+  seedPublishedPolicy,
+  seedPublishedTemplate
+} from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import {
@@ -68,6 +71,7 @@ import {
   getDutyOrder,
   getDutyOrderTimeline
 } from "../../src/modules/ssk/application/duty-order-directory";
+import { issueDocuments } from "../../src/modules/ssk/application/document-issue";
 import { previewApprovalSteps } from "../../src/modules/ssk/application/duty-order-approval";
 import {
   changedSections,
@@ -89,6 +93,12 @@ suite(
       await setupIntegrationDatabase();
       await resetDatabase();
       world = await seedApprovalWorld();
+      await seedPublishedTemplate(getAdminSql(), {
+        tenantId: TENANT,
+        drafter: world.users.auditor,
+        publisher: world.users.kadis,
+        effectiveFrom: "2026-01-01"
+      });
     });
 
     afterEach(() => {
@@ -411,24 +421,27 @@ suite(
 
           await submitOk(tx, world.users.creatorBidang, order);
 
-          // The order is approved by its three officials (S1/16). Issuing a document
-          // belongs to the slice of the documents (S1/18); until then the table lets
-          // the creator's context take an approved order to `issued`.
+          // The order is approved by its three officials (S1/16) and issued by the
+          // letter office (S1/19): an order cannot be `issued` without its ST.
           await approveAllAs(tx, order.id, [
             world.users.headBidang,
             world.users.sekretaris,
             world.users.kadis
           ]);
-          await enter(
+
+          const approved = await getDutyOrder(
             tx,
-            world.users.creatorBidang,
-            "ssk.duty_submissions.create"
+            await enter(tx, world.users.operatorDinas, "ssk.duty_orders.read"),
+            order.id
           );
-          await tx`
-          UPDATE awcms_ssk_duty_orders
-          SET status = 'issued', row_version = row_version + 1
-          WHERE id = ${order.id}::uuid
-        `;
+          const issued = await issueDocuments(
+            tx,
+            await enter(tx, world.users.operatorDinas, "ssk.documents.publish"),
+            order.id,
+            { datedOn: "2027-02-03", rowVersion: approved?.rowVersion ?? 0 }
+          );
+
+          expect(issued.outcome).toBe("ok");
 
           const ctx = await enter(
             tx,

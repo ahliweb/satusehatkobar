@@ -16,7 +16,7 @@
 import {
   SSK_CAPACITIES,
   SSK_ORG_LEVELS,
-  SSK_ROLE_KEYS,
+  SSK_HOLDER_ROLE_KEYS,
   capacityNeedsEnd,
   unitKindRule,
   type SskCapacity,
@@ -324,7 +324,7 @@ export function validateOfficeHolderWrite(
 
   if (
     typeof raw.roleKey !== "string" ||
-    !(SSK_ROLE_KEYS as readonly string[]).includes(raw.roleKey)
+    !(SSK_HOLDER_ROLE_KEYS as readonly string[]).includes(raw.roleKey)
   ) {
     errors.push({
       field: "roleKey",

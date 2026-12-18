@@ -1,0 +1,91 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-08 "Penerbitan dokumen", the entry (issue S1/18): the
+ * duty orders that wait for their letters or already have them, and the number
+ * book with every number ever used, the void ones with their reason (REQ-023,
+ * REQ-024, REQ-026).
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-document-list-screen.ts` renders into
+ * the root element and talks to `/api/v1/ssk/duty-orders` and
+ * `/api/v1/ssk/document-numbers` through `ssk-api-client.ts`, the same client the
+ * contract mock serves in the Playwright suite (`tests/ssk-mock/`). The server
+ * narrows the rows to what the reader may see; the screen never filters by unit.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.documents.read`. The API and the database enforce every
+ * key and the scope of rows again, so a hidden control protects nothing.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskDocumentText } from "../../lib/ui/ssk-document-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDocumentText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "documents",
+    action: "read"
+  },
+  load: async () => ({}),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-documents.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.listTitle} description={text.listDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-doc-denied">
+      {text.listDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-doc-error">
+      {text.listLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-doc-list-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // The import is deliberate: it makes Astro bundle this script as an external
+  // file, because an import-free script is inlined and this app's CSP blocks
+  // inline scripts (see admin-form-client.ts).
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import { mountSskDocumentList } from "../../lib/ui/ssk-document-list-screen";
+  import type { SskDocumentText } from "../../lib/ui/ssk-document-text";
+
+  const root = document.getElementById("ssk-doc-list-root");
+
+  if (root) {
+    mountSskDocumentList(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskDocumentText,
+      orderHref: (dutyOrderId) =>
+        `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}/documents`,
+      printHref: (documentId) =>
+        `/admin/ssk-documents/${encodeURIComponent(documentId)}`,
+      api: createSskApi()
+    });
+  }
+</script>

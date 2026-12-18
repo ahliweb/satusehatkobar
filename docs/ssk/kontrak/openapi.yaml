@@ -4126,6 +4126,21 @@ paths:
                       message: Kunci ini sudah dipakai untuk permintaan lain.
                     meta:
                       correlationId: corr-contoh-0001
+        "503":
+          description: STORAGE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STORAGE_UNAVAILABLE:
+                  value:
+                    success: false
+                    error:
+                      code: STORAGE_UNAVAILABLE
+                      message: Penyimpanan berkas tidak tersedia. Tidak ada yang disimpan.
+                    meta:
+                      correlationId: corr-contoh-0001
         "413":
           description: PAYLOAD_TOO_LARGE
           content:
@@ -4250,6 +4265,21 @@ paths:
                     error:
                       code: NOT_FOUND
                       message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "503":
+          description: STORAGE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STORAGE_UNAVAILABLE:
+                  value:
+                    success: false
+                    error:
+                      code: STORAGE_UNAVAILABLE
+                      message: Penyimpanan berkas tidak tersedia. Berkas tidak diberikan.
                     meta:
                       correlationId: corr-contoh-0001
         "409":

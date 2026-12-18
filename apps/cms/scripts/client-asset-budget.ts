@@ -142,6 +142,12 @@ export const PUBLIC_ASSET_AUDIENCE: Readonly<
   "icons/icon-512.png": "app",
   "icons/icon-maskable-512.png": "app",
   "icons/apple-touch-icon.png": "app",
+  // Satu Sehat Kobar S1/19 (derived product): the static stylesheet of the print form
+  // of an issued letter, linked by `ssk/domain/document-print.ts` (`PRINT_STYLESHEET_PATH`) and served
+  // as a file because the platform middleware replaces the page's own CSP with
+  // `style-src 'self'`, so an inline style is refused. The form is the API's HTML
+  // for a signed-in clerk (`GET .../documents/{id}/print`). A reader never fetches it.
+  "css/ssk-print.css": "app",
 
   /*
    * ADR-0120 — the self-hosted typeface, `font` audience.
@@ -2333,8 +2339,33 @@ export const READER_BUDGET_BYTES = 39_000;
  * carries a hand-copied form lifecycle (they bind through `admin-form-client.ts`);
  * the dictionary is rendered into the page, not into a script. Same rounding rule
  * as the raises above.
+ *
+ * **Satu Sehat Kobar S1/18 (derived product) then raises it to 732,700 B**,
+ * MEASURED 732,555 B on a local build of the S1/18 head (+24,565 B over the
+ * 707,990 B of S1/14; S1/15 to S1/17 added no client script of their own). The
+ * delta is the document screens: `/admin/ssk-duty-orders/[id]/documents` (the letters
+ * of one duty order: the checks, the issue form, the letters with their signed files, and
+ * the upload and revoke panels, 14,481 B), `/admin/ssk-documents` (the list and the
+ * number book, 5,514 B), `/admin/ssk-documents/[id]` (the print preview,
+ * 2,880 B), and what the shared code gained for them: the seven document methods
+ * and the types of the shared API client, the `sendBytesRequest` binary sibling of
+ * `sendTextRequest` in `admin-form-client.ts` (a scan is a PDF, never JSON), and
+ * the link from the duty order to its letters. The controller chunk of the duty
+ * order screen is unchanged in size class. No screen carries a hand-copied form
+ * lifecycle (they bind through `admin-form-client.ts`); the dictionary is rendered
+ * into the page, not into a script. Same rounding rule as the raises above.
+ *
+ * **Satu Sehat Kobar S1/22 (derived product) then raises it to 734,000 B**,
+ * MEASURED 733,946 B on a local build of the S1/22 head (+1,391 B over the 732,555 B
+ * of S1/18). The delta is one file and no script: `css/ssk-print.css`, the static
+ * stylesheet of the print form of an issued letter (S1/19), declared `app` in
+ * `PUBLIC_ASSET_AUDIENCE` (the form is the API's HTML for a signed-in clerk, and
+ * a reader never fetches it). S1/19 added the file without that declaration, so a
+ * build failed the audience check; S1/20 to S1/22 added no client script of their own
+ * (S1/22 changes which permission each existing control asks, in server-rendered
+ * pages). Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 708_100;
+export const APP_BUDGET_BYTES = 734_000;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

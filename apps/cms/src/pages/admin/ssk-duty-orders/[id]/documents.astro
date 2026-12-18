@@ -1,0 +1,137 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-08 "Penerbitan dokumen" for one duty order (issue
+ * S1/18): what is needed before the letters can be issued, the issuing, the letters
+ * with their numbers, the signed scan of each and the revocation (REQ-023 to
+ * REQ-028, REQ-050). It also reads the templates in force (UI-12) and the signer of
+ * the travel orders (UI-10), and links to both.
+ *
+ * A DYNAMIC page (`[id]/documents.astro`) under `ssk-duty-orders/`: the letters of
+ * one order are not a sidebar link, and `tests/admin-navigation-registry.test.ts`
+ * only needs the PARENT page to exist, `/admin/ssk-duty-orders/[id]`, which links to
+ * this page for an order that is approved or later; `/admin/ssk-documents` links to
+ * it from each row of its list. A segment that is not a UUID is answered as "not
+ * found" without calling the API.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-document-issue-screen.ts` renders into
+ * the root element and talks to the document operations of the contract through
+ * `ssk-api-client.ts`. The number of a letter is what the server returned and
+ * nothing the screen builds.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.documents.read`. Since S1/22 the issue control follows
+ * `ssk.documents.publish`, the upload control `ssk.documents.update` and the revoke
+ * control `ssk.documents.revoke`, one question each. A control that is shown is not
+ * an authorization: the API and the database enforce every key again, and a reader
+ * who holds only `ssk.documents.read` sees the letters and no control.
+ */
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import "../../../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../../../lib/logging/error-log";
+import { getTranslatorFor } from "../../../../lib/i18n";
+import { buildSskDocumentText } from "../../../../lib/ui/ssk-document-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDocumentText(t);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const segment = typeof Astro.params.id === "string" ? Astro.params.id : "";
+const orderId = UUID.test(segment) ? segment.toLowerCase() : null;
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "documents",
+    action: "read"
+  },
+  load: async ({ can }) => ({
+    publish: await can({
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "publish"
+    }),
+    update: await can({
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "update"
+    }),
+    revoke: await can({
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "revoke"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-duty-orders/[id]/documents.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.issueTitle} description={text.issueDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-doc-denied">
+      {text.issueDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-doc-error">
+      {text.issueLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && !orderId && (
+    <p class="state-notice fade-in-up" id="ssk-doc-missing">
+      {text.errNotFound}
+    </p>
+  )}
+  {screen.state === "allowed" && orderId && (
+    <div
+      id="ssk-doc-issue-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+      data-order-id={orderId}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // Bundled as an external file for the CSP, see ssk-documents.astro.
+  import { createSskApi } from "../../../../lib/ui/ssk-api-client";
+  import {
+    askSskDocumentStepUpCode,
+    mountSskDocumentIssue,
+    type SskDocumentCapabilities
+  } from "../../../../lib/ui/ssk-document-issue-screen";
+  import type { SskDocumentText } from "../../../../lib/ui/ssk-document-text";
+
+  const root = document.getElementById("ssk-doc-issue-root");
+
+  if (root) {
+    mountSskDocumentIssue(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskDocumentText,
+      orderId: root.dataset.orderId ?? "",
+      listHref: "/admin/ssk-documents",
+      orderHref: `/admin/ssk-duty-orders/${encodeURIComponent(root.dataset.orderId ?? "")}`,
+      printHref: (documentId) =>
+        `/admin/ssk-documents/${encodeURIComponent(documentId)}`,
+      templatesHref: "/admin/ssk-document-templates",
+      unitsHref: "/admin/ssk-units",
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskDocumentCapabilities>,
+      // Revoking is a step-up operation: a refusal opens the authenticator code
+      // dialog the screen renders.
+      api: createSskApi({ askStepUpCode: askSskDocumentStepUpCode })
+    });
+  }
+</script>

@@ -327,6 +327,11 @@ export const JOB_WORK_CLASS_REGISTRY: Readonly<
     rationale:
       "One-shot reference-data import (idn-regions:import, ADR-0046) — 91,599 rows written in a single transaction on deploy, not on a timer. Tolerant of delay and never latency-sensitive, but deliberately NOT background_sync: it is a long single write, so it belongs in the class sized for sweeps rather than the one sized for recurring dispatchers competing with request traffic."
   },
+  "scripts/ssk-files-scan.ts": {
+    workClass: "background_sync",
+    rationale:
+      "Operator-run scan of the pending signed scans of Satu Sehat Kobar (ssk:files:scan, issue S1/21) - a bounded batch per tenant (50 files), each result written in its own short transaction and the scanner called outside any transaction. Recurring-dispatcher shape once the owner schedules it (OD-26), tolerant of delay and never latency-sensitive; same class as the other dispatchers."
+  },
   "scripts/idn-population-import.ts": {
     workClass: "maintenance",
     rationale:

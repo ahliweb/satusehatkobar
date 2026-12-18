@@ -462,6 +462,13 @@ AWCMS_LOCK=/opt/awcms-jobs/locks
 #   reports no row under a non-active key id, and only then is the old key
 #   removed. A timer would re-scan an unchanged table forever.
 
+# ssk:files:scan
+#   No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed).
+#   Without one the job can only reject files that fail the structural pre-check
+#   and report the others as held in quarantine, so a timer would repeat that
+#   for nothing. The owner schedules it, every few minutes, when a product is
+#   configured.
+
 # telegram:chat:rekey
 #   A key-rotation action (Issue #1098): run by an operator after adding a new
 #   first key to TELEGRAM_CHAT_ENCRYPTION_KEYS, until `security:readiness`

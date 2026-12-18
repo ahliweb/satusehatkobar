@@ -18,6 +18,7 @@ if (root) {
     orderId: params.get("id") ?? "",
     capabilities: Object.fromEntries(without.map((name) => [name, false])),
     listHref: "/duty-orders",
+    documentsHref: (id) => `/document-order?id=${encodeURIComponent(id)}`,
     api: createSskApi()
   });
 }

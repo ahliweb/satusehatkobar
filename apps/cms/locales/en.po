@@ -18735,3 +18735,315 @@ msgstr ""
 
 msgid "SSK home"
 msgstr ""
+
+msgid "Dated"
+msgstr ""
+
+msgid "Signed file"
+msgstr ""
+
+msgid "Year"
+msgstr ""
+
+msgid "Duty order (ST)"
+msgstr ""
+
+msgid "Travel order (SPD) for {name}"
+msgstr ""
+
+msgid "Version {n}"
+msgstr ""
+
+msgid "This request was already received with different content. Reload and check."
+msgstr ""
+
+msgid "The duty order changed since you opened it. The page was reloaded; check it and try again."
+msgstr ""
+
+msgid "The server could not be reached. Try again."
+msgstr ""
+
+msgid "Letters"
+msgstr ""
+
+msgid "Issue the approved duty orders, follow the letter numbers and upload the signed scans."
+msgstr ""
+
+msgid "The letters could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "An approved duty order waits here for its letters. Open one to issue, print, upload the signed scan or revoke."
+msgstr ""
+
+msgid "Duty orders by status"
+msgstr ""
+
+msgid "No duty order has this status."
+msgstr ""
+
+msgid "Number book"
+msgstr ""
+
+msgid "Every number ever used, including the ones that were revoked. A number is never used twice."
+msgstr ""
+
+msgid "Letter numbers of the selected year"
+msgstr ""
+
+msgid "No letter number matches."
+msgstr ""
+
+msgid "Search a number"
+msgstr ""
+
+msgid "Show numbers"
+msgstr ""
+
+msgid "In use"
+msgstr ""
+
+msgid "Enter a year of four digits."
+msgstr ""
+
+msgid "Letters of a duty order"
+msgstr ""
+
+msgid "Issue the letters of one approved duty order, print them and upload the signed scans."
+msgstr ""
+
+msgid "Back to the letters"
+msgstr ""
+
+msgid "Open the duty order"
+msgstr ""
+
+msgid "Before you issue"
+msgstr ""
+
+msgid "The letters take the template version and the signers that are in force when you issue. They never change afterwards."
+msgstr ""
+
+msgid "Duty order (ST) template: version {n}, from {date}."
+msgstr ""
+
+msgid "Travel order (SPD) template: version {n}, from {date}."
+msgstr ""
+
+msgid "No published template is in force for {kind}. Issuing is refused until one is published."
+msgstr ""
+
+msgid "The templates could not be read."
+msgstr ""
+
+msgid "Open the letter templates"
+msgstr ""
+
+msgid "Signer of the travel orders"
+msgstr ""
+
+msgid "No commitment officer is registered. A duty order with cost cannot be issued until one is."
+msgstr ""
+
+msgid "This duty order has no cost, so only the ST is issued."
+msgstr ""
+
+msgid "The register of office holders could not be read."
+msgstr ""
+
+msgid "Open the units and office holders"
+msgstr ""
+
+msgid "Date of the letters"
+msgstr ""
+
+msgid "The numbers are taken when you press Issue, in one step, and cannot be taken back."
+msgstr ""
+
+msgid "Issuing makes 1 ST."
+msgstr ""
+
+msgid "Issuing makes 1 ST and {n} SPD, one for each executor."
+msgstr ""
+
+msgid "Issue the letters"
+msgstr ""
+
+msgid "Enter a date."
+msgstr ""
+
+msgid "Only an approved duty order can be issued. This one is {status}, so no number is taken."
+msgstr ""
+
+msgid "Your role cannot issue letters."
+msgstr ""
+
+msgid "The letters were issued: {st} ST and {spd} SPD."
+msgstr ""
+
+msgid "The duty order is not approved, so no number was taken. Reload and check."
+msgstr ""
+
+msgid "No template is in force for a letter of this order. Publish one first; no number was taken."
+msgstr ""
+
+msgid "No commitment officer is registered for the travel orders. Register one first; no number was taken."
+msgstr ""
+
+msgid "You decided on this duty order, so you cannot issue its letters. Another letter officer has to."
+msgstr ""
+
+msgid "Letters issued for this duty order"
+msgstr ""
+
+msgid "No letter was issued for this duty order yet."
+msgstr ""
+
+msgid "No signed file"
+msgstr ""
+
+msgid "Upload signed PDF"
+msgstr ""
+
+msgid "Upload another file"
+msgstr ""
+
+msgid "Revoked: {reason}"
+msgstr ""
+
+msgid "Revoked together with its ST."
+msgstr ""
+
+msgid "Being checked"
+msgstr ""
+
+msgid "Checked, clean"
+msgstr ""
+
+msgid "Rejected by the check"
+msgstr ""
+
+msgid "Fingerprint (SHA-256)"
+msgstr ""
+
+msgid "The file is being checked. It cannot be opened until the check is clean; this page looks again by itself."
+msgstr ""
+
+msgid "The check rejected this file. The letter is not signed yet; upload another file."
+msgstr ""
+
+msgid "Upload the signed scan of {number}"
+msgstr ""
+
+msgid "A PDF of at most 10 MB. It is stored privately and can be opened only after it passed the check."
+msgstr ""
+
+msgid "PDF file"
+msgstr ""
+
+msgid "The file must be a real PDF; a renamed file is refused."
+msgstr ""
+
+msgid "Choose a PDF file."
+msgstr ""
+
+msgid "The file is empty."
+msgstr ""
+
+msgid "The file is larger than 10 MB."
+msgstr ""
+
+msgid "This is not a PDF file, so nothing was uploaded."
+msgstr ""
+
+msgid "This letter cannot take a signed file now, for example because it was revoked."
+msgstr ""
+
+msgid "The file was uploaded and is being checked. The letter is signed once the check is clean."
+msgstr ""
+
+msgid "Revoke {number}"
+msgstr ""
+
+msgid "Revoking is for the final approver. Every travel order of this duty order is revoked with it, the number stays in the book as void and the printout is marked REVOKED."
+msgstr ""
+
+msgid "10 to 1000 characters. It is kept in the number book."
+msgstr ""
+
+msgid "Revoke the letter"
+msgstr ""
+
+msgid "Enter 10 to 1000 characters."
+msgstr ""
+
+msgid "Only the final approver of this duty order can revoke its letters."
+msgstr ""
+
+msgid "The letter was revoked. Its number stays in the book as void."
+msgstr ""
+
+msgid "Enter the code of your authenticator app to continue."
+msgstr ""
+
+msgid "This needs a recent confirmation of your identity. Try again and enter the code."
+msgstr ""
+
+msgid "Nothing was changed because the confirmation was cancelled."
+msgstr ""
+
+msgid "Two-step verification is not set up on your account, so this cannot be confirmed."
+msgstr ""
+
+msgid "Too many wrong codes. Wait a while and try again."
+msgstr ""
+
+msgid "Print preview"
+msgstr ""
+
+msgid "Check the letter, then print it on paper."
+msgstr ""
+
+msgid "The letter could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "This letter was not found."
+msgstr ""
+
+msgid "The letter"
+msgstr ""
+
+msgid "Open the print form"
+msgstr ""
+
+msgid "The print form opens in its own tab."
+msgstr ""
+
+msgid "This letter is revoked. The printout is marked REVOKED and is not a valid letter."
+msgstr ""
+
+msgid "Before you print"
+msgstr ""
+
+msgid "Use plain A4 paper of at least 70 grams."
+msgstr ""
+
+msgid "Sign and initial in dark blue ink; the stamp is purple."
+msgstr ""
+
+msgid "The ST is one sheet. Sign it and, if it has initials, collect them."
+msgstr ""
+
+msgid "The SPD prints on two A4 sheets, front and back. The back has the arrival and departure columns for the places visited."
+msgstr ""
+
+msgid "The SPD is signed on paper."
+msgstr ""
+
+msgid "Other letters of this duty order"
+msgstr ""
+
+msgid "Open the letters"
+msgstr ""
+
+msgid "Open the letters of this order"
+msgstr ""

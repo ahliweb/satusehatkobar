@@ -63,6 +63,7 @@ import {
   TENANT,
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
+import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { decodeKeysetCursor } from "../../src/modules/_shared/keyset-pagination";
@@ -1168,11 +1169,21 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
     test("TST-016-2: an operator cannot issue a document while the order is not approved, and can once it is", async () => {
       await rolledBack(async (tx) => {
         const order = await submitFlow(tx);
-        const insert = (sp: Bun.SQL) => sp`
+        const insert = async (sp: Bun.SQL) => {
+          const unit = (await sp`
+            SELECT unit_id FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+          `) as { unit_id: string }[];
+          const numberId = await seedDocumentNumber(sp, {
+            tenantId: TENANT,
+            unitId: unit[0]!.unit_id,
+            createdBy: world.users.operatorDinas
+          });
+
+          return sp`
           INSERT INTO awcms_ssk_documents
             (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
              content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-          SELECT ${TENANT}, d.id, r.id, 'st', gen_random_uuid(), ${templateId}::uuid,
+          SELECT ${TENANT}, d.id, r.id, 'st', ${numberId}::uuid, ${templateId}::uuid,
                  '{"nomor":"CONTOH/001"}'::jsonb, r.content_sha256, '2027-02-01',
                  'paper', ${world.users.operatorDinas}::uuid
           FROM awcms_ssk_duty_orders d
@@ -1180,6 +1191,7 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
             ON r.duty_order_id = d.id AND r.round_no = d.current_round
           WHERE d.id = ${order.id}::uuid
         `;
+        };
 
         await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
         await refusedInSavepoint(tx, insert, /ORDER_NOT_APPROVED/);

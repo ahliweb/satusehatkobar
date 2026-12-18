@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.4.0`
-- Last updated: `2026-12-17`
-- Changeset: `Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Version: `v0.6.0`
+- Last updated: `2026-12-18`
+- Changeset: `Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -242,6 +242,53 @@ Dua pelajaran dari proxy bersama:
 
 Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Mengembalikan Traefik berarti menghapus argumen `trustedIPs` dari konfigurasi proxy di Coolify dan menyalakan ulang proxy (operasi layanan, pilihan pemilik); itu berlaku untuk semua aplikasi di host.
 
+## 12. Penyimpanan privat untuk pindaian bertanda tangan (S1/20)
+
+Isi pindaian memuat nama, NIP, dan tanda tangan (THR-012), jadi tidak disimpan di basis data dan tidak pernah dilayani dari alamat publik. Basis data hanya memegang sidik jari, ukuran, status pemindaian, dan **kunci acak**; isinya ada di penyimpanan privat di belakang `SskFileStore` (`apps/cms/src/modules/ssk/application/file-store.ts`). Yang ditulis baru satu adaptor: **sistem berkas** di satu direktori. Penyimpanan objek privat (bucket) belum ditulis dan pilihannya belum ditetapkan pemilik (OD-25 di [keputusan-terbuka.md](keputusan-terbuka.md)); adaptornya akan memakai antarmuka yang sama.
+
+**Gagal tertutup.** Tanpa `SSK_FILE_STORE_DIR` (atau dengan jalur relatif), unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE` dan tidak ada yang disimpan di mana pun. Tidak ada direktori bawaan, direktori sementara, atau penyimpanan di memori sebagai pengganti.
+
+**Langkah-langkah ini dikerjakan pemilik atau operator server; kode ini tidak memasang apa pun dan tidak menyentuh server.**
+
+- **Pelaku:** pemilik memutuskan tempat penyimpanan (OD-25); operator server memasang dan memeriksa.
+- **Direktori:** pilih satu jalur mutlak **di luar** direktori yang dilayani web server, misalnya `/var/lib/ssk/files`, pada volume yang masuk cadangan host. Buat dengan pemilik pengguna layanan `cms`, mode `0700`. Aplikasi menulis berkas dengan mode `0600` dan direktori anak dengan `0700`.
+- **Pada stack compose:** pasang volume bernama (atau bind mount) ke jalur itu di layanan `cms`. Perubahan ini pada berkas override per lingkungan, bukan pada `compose.production.yaml`, dan baru dikerjakan saat pemilik memutuskan; uji `tests/ssk-deploy-compose.test.mjs` perlu disesuaikan pada perubahan itu.
+- **Variabel:** `SSK_FILE_STORE_DIR=<jalur mutlak>` di berkas `.env` direktori `apps/cms` (nama saja; contoh dan akibat bila kosong ada di `apps/cms/.env.example`). Mulai ulang `cms` dengan `docker compose -p "$P" $F up -d cms`.
+- **Cadangan:** direktori itu **harus ikut cadangan** bersama basis data. Basis data tanpa berkasnya hanya menyisakan sidik jari; berkas tanpa basis data tidak bisa dihubungkan ke dokumennya. Cadangan basis data dan direktori diambil dalam jendela yang sama; pemulihan menempatkan keduanya dari waktu yang sama. Untuk produksi, ini syarat sebelum pindaian nyata diunggah.
+- **Berkas yatim:** bila permintaan unggah dibatalkan setelah berkas ditulis, objeknya tinggal tanpa baris. Jangan menghapus manual; daftar `ssk-files/<tenant>/<kunci>` yang tidak ada di kolom `storage_key` tabel `awcms_ssk_document_files` ditinjau operator bersama pemilik sebelum dibersihkan. Pembersih terjadwal belum ada (dicatat di [status.md](status.md)).
+- **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: jawabannya `201`, `scanStatus: pending`, dan satu berkas bermode `0600` ada di direktori. Mengunduhnya menjawab `409 FILE_NOT_READY` sampai pemindai (S1/21) menandainya bersih. Hapus `SSK_FILE_STORE_DIR` sementara di staging: unggah menjawab `503`.
+- **Mundur:** kosongkan variabel dan mulai ulang `cms`; unggah kembali `503`. Berkas dan baris yang sudah ada tidak berubah.
+
+## 13. Pemindaian berkas unggahan (S1/21)
+
+Pindaian yang diunggah tidak boleh dilayani sebelum diperiksa (THR-011), dan dokumen baru menjadi `signed` setelah pemindaian bersih, bukan saat unggah ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)). Pemeriksaannya dikerjakan satu pekerjaan latar, `bun run ssk:files:scan`, yang berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna). Produk pemindainya **belum dipilih**: itu keputusan pemilik (OD-26 di [keputusan-terbuka.md](keputusan-terbuka.md)), dan ADR-SSK-0008 masih berstatus "Diusulkan". Kode tidak membawa produk apa pun; ia hanya punya **port** `SskFileScanner` (`apps/cms/src/modules/ssk/application/file-scanner.ts`) dan satu adaptor yang **gagal tertutup**.
+
+**Apa yang sudah terjadi sekarang, tanpa produk apa pun:**
+
+- Pemeriksaan struktur (pilihan B di ADR-SSK-0008): tipe dinilai ulang dari isi, lalu berkas PDF yang memuat skrip (`/JavaScript`, `/JS`), aksi peluncuran (`/Launch`), berkas tertanam, media kaya, pengiriman formulir, atau enkripsi **ditolak** (`rejected`) dengan kode alasan. Pemeriksaan ini tidak mengenali perangkat lunak berbahaya dan tidak dapat melihat ke dalam aliran terkompresi; ia hanya menyaring serangan paling murah.
+- Sidik jari (SHA-256) isi di penyimpanan dibandingkan dengan yang tercatat; objek yang hilang atau berubah ditolak.
+- Pemindai yang **tidak dikonfigurasi** (keadaan sekarang) menjawab "tidak tersedia" untuk semua berkas lain. Berkas itu tetap `pending`: **ditahan (karantina)**, tidak pernah dilayani, dan tidak pernah membuat dokumen menjadi `signed`. Pekerjaan berakhir `partial` dan mencatat jumlah berkas yang ditahan, supaya operator melihat bahwa ada yang menunggu. Pemindai yang melempar galat diperlakukan sama. Tidak ada jalur yang menandai berkas bersih tanpa jawaban "bersih" dari pemindai.
+- Tanpa `SSK_FILE_STORE_DIR` pekerjaan gagal (`failed`) dan tidak menyentuh apa pun.
+
+**Penjadwalan.** Pekerjaan ini dideklarasikan sebagai **manual** di deskriptor modul. Selama tidak ada produk pemindai, penjadwalan otomatis hanya akan mengulang penahanan, jadi tidak ada entri cron (`ops/awcms-jobs.crontab` hanya memuat komentar hasil generator yang menyebut alasannya) dan tidak ada perubahan pada compose. Operator dapat menjalankannya sendiri di staging dengan data sintetis:
+
+```
+docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan -- --dry-run
+docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan
+```
+
+Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan yang sama** dengan `cms` (volume bersama, bagian 12); itu perubahan override per lingkungan yang dikerjakan pemilik bersama bagian 12, dan belum dilakukan.
+
+**Langkah pemilik untuk memilih dan memasang pemindai (belum dikerjakan; tidak satu pun dikerjakan oleh kode ini):**
+
+1. **Putuskan produknya (OD-26).** ADR-SSK-0008 mengusulkan pilihan A: daemon ClamAV (`clamd`) yang dijalankan di server sendiri, ditambah pemeriksaan struktur di atas. Pemilik menyetujui ADR itu, memilih lain, atau memilih jalur berbayar; biaya apa pun adalah keputusan pemilik. Sampai itu terjadi, status quo (berkas ditahan) adalah keadaan aman yang disengaja.
+2. **Pasang produknya** di server (bukan oleh agent): bila `clamd`, sebagai layanan di stack SSK atau di host dengan soket yang hanya terjangkau dari layanan `jobs`, dengan pembaruan basis data tanda tangan yang dijadwalkan dan dipantau. Ukur memori dan disk lebih dulu (server dipakai bersama).
+3. **Tulis adaptornya.** Adaptor baru mengimplementasikan `SskFileScanner` (`scan(bytes)` menjawab `clean`, `infected` dengan kode alasan, atau `unavailable`), memetakan **setiap** kegagalan (soket tertutup, waktu habis, jawaban tak dikenal) ke `unavailable`, dan didaftarkan di `infrastructure/file-scanner-resolver.ts` dengan variabel lingkungan baru yang dicatat di `apps/cms/.env.example` beserta akibat bila kosong (kosong harus tetap berarti adaptor yang gagal tertutup). Ini pekerjaan kode terpisah setelah keputusan.
+4. **Jadwalkan pekerjaannya** (ganti `manual` dengan jadwal di deskriptor, jalankan `bun run jobs:crontab:generate` atau generator setara, dan tinjau env per pekerjaan), mulai dari tiap 1 sampai 5 menit; pekerjaan sudah idempoten, memakai batas 50 berkas per tenant per jalan, dan berkas yang ditahan diperiksa lagi pada jalan berikutnya.
+5. **Pantau.** Satu berkas `pending` yang lebih tua dari beberapa menit berarti pemindai tidak menjawab; pekerjaan `partial` dengan jumlah `held` yang tidak turun adalah gejalanya. Pemantauan terjadwal belum ada (dicatat di [status.md](status.md)).
+
+**Cek di staging (data sintetis):** unggah satu PDF sintetis dengan akun operator surat; jalankan `ssk:files:scan`; hasil yang diharapkan sekarang adalah `partial` dengan `held: 1`, berkas tetap `pending`, dokumen tetap `issued`, unduhan `409 FILE_NOT_READY`. Unggah PDF sintetis yang memuat `/JavaScript` dan jalankan lagi: berkas menjadi `rejected` dengan alasan `script`. **Mundur:** pekerjaan manual; tidak menjalankannya mengembalikan keadaan semula. Migrasi `9025` tidak punya langkah mundur terpisah; berkas yang sudah dinilai tidak diubah.
+
 ## Catatan produksi
 
 - Produksi **tidak dinyalakan** sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik). Syarat Gerbang 15 dikecualikan pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)).
@@ -264,6 +311,14 @@ Mundur: hapus baris `TRUSTED_PROXY_HOP_COUNT`, buat ulang `cms`. Mengembalikan T
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-18 - v0.6.0
+
+- Bagian 13: pemindaian berkas unggahan (S1/21): pemeriksaan struktur, pemindai gagal tertutup dengan karantina, pekerjaan manual `ssk:files:scan`, dan langkah pemilik untuk memilih dan memasang produk pemindai (OD-26).
+
+### 2026-12-18 - v0.5.0
+
+- Bagian 12: penyimpanan privat pindaian bertanda tangan (S1/20): gagal tertutup, direktori di luar web, izin 0700 dan 0600, ikut cadangan, berkas yatim, langkah pemilik.
 
 ### 2026-12-17 - v0.4.0
 

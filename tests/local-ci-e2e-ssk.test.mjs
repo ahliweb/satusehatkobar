@@ -5,7 +5,7 @@
 import { describe, test } from "bun:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
-import { passedCount, listSskAdminSpecs } from "../tools/ci/runners/e2e-ssk.ts";
+import { passedCount, skippedCount, listSskAdminSpecs } from "../tools/ci/runners/e2e-ssk.ts";
 
 const cmsDir = new URL("../apps/cms", import.meta.url).pathname;
 
@@ -14,6 +14,11 @@ describe("tools/ci/runners/e2e-ssk.ts", () => {
     assert.equal(passedCount("  3 skipped\n  41 passed (2.1m)\n"), 41);
     assert.equal(passedCount("  1 failed\n  2 passed (5s)"), 2);
     assert.equal(passedCount("Error: browser not found"), 0);
+  });
+
+  test("skippedCount reads Playwright's summary line, because a skipped spec fails the leg", () => {
+    assert.equal(skippedCount("  9 skipped\n  39 passed (28.6s)\n"), 9);
+    assert.equal(skippedCount("  41 passed (2.1m)"), 0);
   });
 
   test("the admin spec list is every admin-ssk-*.e2e.ts and only those", () => {

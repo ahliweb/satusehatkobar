@@ -184,6 +184,17 @@ export const SSK_ROLE_KEYS = [
 
 export type SskRoleKey = (typeof SSK_ROLE_KEYS)[number];
 
+/**
+ * The roles the office holder register accepts: the five of the approval flow and the
+ * commitment officer, who signs the travel orders (OD-04). The commitment officer is
+ * never a step of an approval policy, so `SSK_ROLE_KEYS` stays the list of policy
+ * steps (`sql/9020` widens only the register's CHECK).
+ */
+export const SSK_HOLDER_ROLE_KEYS = [
+  ...SSK_ROLE_KEYS,
+  "commitment_officer"
+] as const;
+
 export const SSK_CAPACITIES = [
   "definitive",
   "acting_vacant",

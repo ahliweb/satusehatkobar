@@ -12,6 +12,7 @@ export type PrintableDocument = {
   id: string;
   documentType: string;
   dutyOrderId: string;
+  status: string;
   snapshot: unknown;
 };
 
@@ -21,7 +22,8 @@ export async function readDocumentForPrint(
   documentId: string
 ): Promise<PrintableDocument | null> {
   const rows = (await tx`
-    SELECT doc.id, doc.document_type, doc.duty_order_id, doc.content_snapshot
+    SELECT doc.id, doc.document_type, doc.duty_order_id, doc.status,
+           doc.content_snapshot
     FROM awcms_ssk_documents doc
     JOIN awcms_ssk_duty_orders d
       ON d.tenant_id = doc.tenant_id AND d.id = doc.duty_order_id
@@ -31,6 +33,7 @@ export async function readDocumentForPrint(
     id: string;
     document_type: string;
     duty_order_id: string;
+    status: string;
     content_snapshot: unknown;
   }[];
   const row = rows[0];
@@ -40,6 +43,7 @@ export async function readDocumentForPrint(
         id: row.id,
         documentType: row.document_type,
         dutyOrderId: row.duty_order_id,
+        status: row.status,
         snapshot: row.content_snapshot
       }
     : null;

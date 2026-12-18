@@ -993,6 +993,15 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   awcms_ssk_approval_steps: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_approval_decisions: ["SELECT", "INSERT"],
   awcms_ssk_documents: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9020` (issue S1/19): the counter of a number series rises by one (column
+  // grant on `last_value`, a trigger refuses any other change) and a number turns
+  // void with its document (column grant on `status`, `void_reason`, `voided_at`).
+  awcms_ssk_number_sequences: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_document_numbers: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9023` (issue S1/20): the metadata of the signed scans. A row is inserted,
+  // and only `superseded_at` is ever written by a request; the guard of `sql/9024`
+  // freezes every other column and keeps the scan result away from requests.
+  awcms_ssk_document_files: ["SELECT", "INSERT", "UPDATE"],
   // `sql/9004` (issue S1/03): a unit's villages are replaced as a set, so the
   // runtime role may INSERT and DELETE rows; a row is never changed in place (a
   // trigger refuses UPDATE for every role and the privilege is revoked).
@@ -2517,6 +2526,12 @@ export const WORKER_ROLE_GRANTS: Record<string, string[]> = {
   // bare `ON CONFLICT DO NOTHING` (no arbiter), which is why INSERT alone is
   // enough here, unlike the `ON CONFLICT ON CONSTRAINT` rows sql/127 repaired.
   awcms_hr_commission_intents: ["INSERT"],
+  // `sql/9025` (Satu Sehat Kobar, issue S1/21): the scanner of `ssk:files:scan` runs as
+  // `awcms_worker` with no acting user. It reads the files and documents of a tenant
+  // (the restrictive scope policies are limited to `awcms_app`) and writes only the
+  // result columns pinned in WORKER_COLUMN_GRANTS; it has no INSERT and no DELETE.
+  awcms_ssk_document_files: ["SELECT"],
+  awcms_ssk_documents: ["SELECT"],
   // ADR-0159 / `sql/369` (Issue #1165). The `crm_follow_up.lead_signals`
   // consumer (in `domain-events:dispatch`) and `crm-follow-up:dispatch` both run
   // as `awcms_worker`: they READ the configuration (settings, rules, revisions;
@@ -2621,6 +2636,13 @@ export const WORKER_COLUMN_GRANTS: Record<
   awcms_inventory_locations: {
     UPDATE: ["updated_at"]
   },
+  // `sql/9025` (issue S1/21): the scanner writes the four result columns of a file and
+  // the `status` of a document (`issued` to `signed`, guarded by a trigger that wants
+  // a clean file and no acting user). Nothing else of either row.
+  awcms_ssk_document_files: {
+    UPDATE: ["scan_status", "scanned_at", "scan_reason", "superseded_at"]
+  },
+  awcms_ssk_documents: { UPDATE: ["status"] },
   awcms_hr_attendance_corrections: {
     SELECT: [
       "id",

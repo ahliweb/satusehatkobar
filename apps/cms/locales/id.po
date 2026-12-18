@@ -18651,3 +18651,315 @@ msgstr "Diajukan"
 
 msgid "SSK home"
 msgstr "Beranda SSK"
+
+msgid "Dated"
+msgstr "Bertanggal"
+
+msgid "Signed file"
+msgstr "Berkas bertanda tangan"
+
+msgid "Year"
+msgstr "Tahun"
+
+msgid "Duty order (ST)"
+msgstr "Surat Tugas (ST)"
+
+msgid "Travel order (SPD) for {name}"
+msgstr "Surat Perintah Perjalanan Dinas (SPD) untuk {name}"
+
+msgid "Version {n}"
+msgstr "Versi {n}"
+
+msgid "This request was already received with different content. Reload and check."
+msgstr "Permintaan ini sudah diterima dengan isi yang berbeda. Muat ulang dan periksa."
+
+msgid "The duty order changed since you opened it. The page was reloaded; check it and try again."
+msgstr "Surat tugas berubah sejak Anda membukanya. Halaman dimuat ulang; periksa lalu coba lagi."
+
+msgid "The server could not be reached. Try again."
+msgstr "Server tidak dapat dihubungi. Coba lagi."
+
+msgid "Letters"
+msgstr "Surat"
+
+msgid "Issue the approved duty orders, follow the letter numbers and upload the signed scans."
+msgstr "Terbitkan surat tugas yang sudah disetujui, ikuti nomor suratnya, dan unggah pindaian yang sudah ditandatangani."
+
+msgid "The letters could not be loaded right now. Please try again later."
+msgstr "Surat tidak dapat dimuat saat ini. Silakan coba lagi nanti."
+
+msgid "An approved duty order waits here for its letters. Open one to issue, print, upload the signed scan or revoke."
+msgstr "Surat tugas yang disetujui menunggu suratnya di sini. Buka satu untuk menerbitkan, mencetak, mengunggah pindaian bertanda tangan, atau mencabut."
+
+msgid "Duty orders by status"
+msgstr "Surat tugas menurut status"
+
+msgid "No duty order has this status."
+msgstr "Tidak ada surat tugas dengan status ini."
+
+msgid "Number book"
+msgstr "Buku nomor"
+
+msgid "Every number ever used, including the ones that were revoked. A number is never used twice."
+msgstr "Setiap nomor yang pernah dipakai, termasuk yang dicabut. Satu nomor tidak pernah dipakai dua kali."
+
+msgid "Letter numbers of the selected year"
+msgstr "Nomor surat pada tahun terpilih"
+
+msgid "No letter number matches."
+msgstr "Tidak ada nomor surat yang cocok."
+
+msgid "Search a number"
+msgstr "Cari nomor"
+
+msgid "Show numbers"
+msgstr "Tampilkan nomor"
+
+msgid "In use"
+msgstr "Terpakai"
+
+msgid "Enter a year of four digits."
+msgstr "Masukkan tahun empat angka."
+
+msgid "Letters of a duty order"
+msgstr "Surat dari satu surat tugas"
+
+msgid "Issue the letters of one approved duty order, print them and upload the signed scans."
+msgstr "Terbitkan surat dari satu surat tugas yang sudah disetujui, cetak, lalu unggah pindaian yang sudah ditandatangani."
+
+msgid "Back to the letters"
+msgstr "Kembali ke daftar surat"
+
+msgid "Open the duty order"
+msgstr "Buka surat tugas"
+
+msgid "Before you issue"
+msgstr "Sebelum menerbitkan"
+
+msgid "The letters take the template version and the signers that are in force when you issue. They never change afterwards."
+msgstr "Surat memakai versi templat dan penandatangan yang berlaku saat Anda menerbitkan. Isinya tidak berubah sesudahnya."
+
+msgid "Duty order (ST) template: version {n}, from {date}."
+msgstr "Templat Surat Tugas (ST): versi {n}, berlaku sejak {date}."
+
+msgid "Travel order (SPD) template: version {n}, from {date}."
+msgstr "Templat Surat Perintah Perjalanan Dinas (SPD): versi {n}, berlaku sejak {date}."
+
+msgid "No published template is in force for {kind}. Issuing is refused until one is published."
+msgstr "Tidak ada templat terbit yang berlaku untuk {kind}. Penerbitan ditolak sampai ada yang diterbitkan."
+
+msgid "The templates could not be read."
+msgstr "Templat tidak dapat dibaca."
+
+msgid "Open the letter templates"
+msgstr "Buka templat naskah"
+
+msgid "Signer of the travel orders"
+msgstr "Penandatangan SPD"
+
+msgid "No commitment officer is registered. A duty order with cost cannot be issued until one is."
+msgstr "Belum ada pejabat pembuat komitmen yang terdaftar. Surat tugas berbiaya tidak dapat diterbitkan sampai ada."
+
+msgid "This duty order has no cost, so only the ST is issued."
+msgstr "Surat tugas ini tanpa biaya, sehingga hanya ST yang diterbitkan."
+
+msgid "The register of office holders could not be read."
+msgstr "Register pejabat tidak dapat dibaca."
+
+msgid "Open the units and office holders"
+msgstr "Buka unit dan pejabat"
+
+msgid "Date of the letters"
+msgstr "Tanggal surat"
+
+msgid "The numbers are taken when you press Issue, in one step, and cannot be taken back."
+msgstr "Nomor diambil saat Anda menekan Terbitkan, dalam satu langkah, dan tidak dapat ditarik kembali."
+
+msgid "Issuing makes 1 ST."
+msgstr "Penerbitan menghasilkan 1 ST."
+
+msgid "Issuing makes 1 ST and {n} SPD, one for each executor."
+msgstr "Penerbitan menghasilkan 1 ST dan {n} SPD, satu untuk tiap pelaksana."
+
+msgid "Issue the letters"
+msgstr "Terbitkan surat"
+
+msgid "Enter a date."
+msgstr "Isi tanggal."
+
+msgid "Only an approved duty order can be issued. This one is {status}, so no number is taken."
+msgstr "Hanya surat tugas yang sudah disetujui yang dapat diterbitkan. Yang ini berstatus {status}, sehingga tidak ada nomor yang diambil."
+
+msgid "Your role cannot issue letters."
+msgstr "Peran Anda tidak dapat menerbitkan surat."
+
+msgid "The letters were issued: {st} ST and {spd} SPD."
+msgstr "Surat diterbitkan: {st} ST dan {spd} SPD."
+
+msgid "The duty order is not approved, so no number was taken. Reload and check."
+msgstr "Surat tugas belum disetujui, sehingga tidak ada nomor yang diambil. Muat ulang dan periksa."
+
+msgid "No template is in force for a letter of this order. Publish one first; no number was taken."
+msgstr "Tidak ada templat yang berlaku untuk surat dari surat tugas ini. Terbitkan dulu; tidak ada nomor yang diambil."
+
+msgid "No commitment officer is registered for the travel orders. Register one first; no number was taken."
+msgstr "Belum ada pejabat pembuat komitmen untuk SPD. Daftarkan dulu; tidak ada nomor yang diambil."
+
+msgid "You decided on this duty order, so you cannot issue its letters. Another letter officer has to."
+msgstr "Anda ikut memutuskan surat tugas ini, sehingga tidak dapat menerbitkan suratnya. Petugas surat lain yang harus melakukannya."
+
+msgid "Letters issued for this duty order"
+msgstr "Surat yang diterbitkan untuk surat tugas ini"
+
+msgid "No letter was issued for this duty order yet."
+msgstr "Belum ada surat yang diterbitkan untuk surat tugas ini."
+
+msgid "No signed file"
+msgstr "Belum ada berkas bertanda tangan"
+
+msgid "Upload signed PDF"
+msgstr "Unggah PDF bertanda tangan"
+
+msgid "Upload another file"
+msgstr "Unggah berkas lain"
+
+msgid "Revoked: {reason}"
+msgstr "Dicabut: {reason}"
+
+msgid "Revoked together with its ST."
+msgstr "Dicabut bersama ST-nya."
+
+msgid "Being checked"
+msgstr "Sedang diperiksa"
+
+msgid "Checked, clean"
+msgstr "Diperiksa, bersih"
+
+msgid "Rejected by the check"
+msgstr "Ditolak oleh pemeriksaan"
+
+msgid "Fingerprint (SHA-256)"
+msgstr "Sidik berkas (SHA-256)"
+
+msgid "The file is being checked. It cannot be opened until the check is clean; this page looks again by itself."
+msgstr "Berkas sedang diperiksa. Berkas belum dapat dibuka sampai pemeriksaan bersih; halaman ini memeriksa lagi dengan sendirinya."
+
+msgid "The check rejected this file. The letter is not signed yet; upload another file."
+msgstr "Pemeriksaan menolak berkas ini. Surat belum bertanda tangan; unggah berkas lain."
+
+msgid "Upload the signed scan of {number}"
+msgstr "Unggah pindaian bertanda tangan {number}"
+
+msgid "A PDF of at most 10 MB. It is stored privately and can be opened only after it passed the check."
+msgstr "PDF sebesar-besarnya 10 MB. Disimpan secara privat dan baru dapat dibuka setelah lolos pemeriksaan."
+
+msgid "PDF file"
+msgstr "Berkas PDF"
+
+msgid "The file must be a real PDF; a renamed file is refused."
+msgstr "Berkas harus PDF yang sebenarnya; berkas yang hanya diganti namanya ditolak."
+
+msgid "Choose a PDF file."
+msgstr "Pilih berkas PDF."
+
+msgid "The file is empty."
+msgstr "Berkas kosong."
+
+msgid "The file is larger than 10 MB."
+msgstr "Berkas lebih besar dari 10 MB."
+
+msgid "This is not a PDF file, so nothing was uploaded."
+msgstr "Ini bukan berkas PDF, sehingga tidak ada yang diunggah."
+
+msgid "This letter cannot take a signed file now, for example because it was revoked."
+msgstr "Surat ini tidak dapat menerima berkas bertanda tangan sekarang, misalnya karena sudah dicabut."
+
+msgid "The file was uploaded and is being checked. The letter is signed once the check is clean."
+msgstr "Berkas diunggah dan sedang diperiksa. Surat menjadi bertanda tangan setelah pemeriksaan bersih."
+
+msgid "Revoke {number}"
+msgstr "Cabut {number}"
+
+msgid "Revoking is for the final approver. Every travel order of this duty order is revoked with it, the number stays in the book as void and the printout is marked REVOKED."
+msgstr "Pencabutan hanya oleh pemberi persetujuan akhir. Semua SPD dari surat tugas ini ikut dicabut, nomor tetap di buku sebagai batal, dan hasil cetak diberi tanda DICABUT."
+
+msgid "10 to 1000 characters. It is kept in the number book."
+msgstr "10 sampai 1000 karakter. Disimpan di buku nomor."
+
+msgid "Revoke the letter"
+msgstr "Cabut surat"
+
+msgid "Enter 10 to 1000 characters."
+msgstr "Isi 10 sampai 1000 karakter."
+
+msgid "Only the final approver of this duty order can revoke its letters."
+msgstr "Hanya pemberi persetujuan akhir surat tugas ini yang dapat mencabut suratnya."
+
+msgid "The letter was revoked. Its number stays in the book as void."
+msgstr "Surat dicabut. Nomornya tetap di buku sebagai batal."
+
+msgid "Enter the code of your authenticator app to continue."
+msgstr "Masukkan kode aplikasi autentikator Anda untuk melanjutkan."
+
+msgid "This needs a recent confirmation of your identity. Try again and enter the code."
+msgstr "Ini memerlukan konfirmasi identitas Anda yang baru. Coba lagi dan masukkan kodenya."
+
+msgid "Nothing was changed because the confirmation was cancelled."
+msgstr "Tidak ada yang diubah karena konfirmasi dibatalkan."
+
+msgid "Two-step verification is not set up on your account, so this cannot be confirmed."
+msgstr "Verifikasi dua langkah belum diatur di akun Anda, sehingga ini tidak dapat dikonfirmasi."
+
+msgid "Too many wrong codes. Wait a while and try again."
+msgstr "Terlalu banyak kode salah. Tunggu sebentar lalu coba lagi."
+
+msgid "Print preview"
+msgstr "Pratinjau cetak"
+
+msgid "Check the letter, then print it on paper."
+msgstr "Periksa surat, lalu cetak di atas kertas."
+
+msgid "The letter could not be loaded right now. Please try again later."
+msgstr "Surat tidak dapat dimuat saat ini. Silakan coba lagi nanti."
+
+msgid "This letter was not found."
+msgstr "Surat ini tidak ditemukan."
+
+msgid "The letter"
+msgstr "Surat"
+
+msgid "Open the print form"
+msgstr "Buka naskah cetak"
+
+msgid "The print form opens in its own tab."
+msgstr "Naskah cetak terbuka di tab sendiri."
+
+msgid "This letter is revoked. The printout is marked REVOKED and is not a valid letter."
+msgstr "Surat ini dicabut. Hasil cetak diberi tanda DICABUT dan bukan surat yang sah."
+
+msgid "Before you print"
+msgstr "Sebelum mencetak"
+
+msgid "Use plain A4 paper of at least 70 grams."
+msgstr "Gunakan kertas A4 polos minimal 70 gram."
+
+msgid "Sign and initial in dark blue ink; the stamp is purple."
+msgstr "Tanda tangan dan paraf dengan tinta biru tua; stempel berwarna ungu."
+
+msgid "The ST is one sheet. Sign it and, if it has initials, collect them."
+msgstr "ST satu lembar. Tandatangani dan, bila ada paraf, kumpulkan parafnya."
+
+msgid "The SPD prints on two A4 sheets, front and back. The back has the arrival and departure columns for the places visited."
+msgstr "SPD dicetak pada dua lembar A4, depan dan belakang. Halaman belakang memuat kolom tiba dan berangkat untuk tempat yang dikunjungi."
+
+msgid "The SPD is signed on paper."
+msgstr "SPD ditandatangani di atas kertas."
+
+msgid "Other letters of this duty order"
+msgstr "Surat lain dari surat tugas ini"
+
+msgid "Open the letters"
+msgstr "Buka surat-surat"
+
+msgid "Open the letters of this order"
+msgstr "Buka surat dari surat tugas ini"

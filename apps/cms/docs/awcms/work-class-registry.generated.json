@@ -3187,6 +3187,11 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/document-numbers.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/document-templates/[templateId]/publish.ts",
       "workClass": "interactive",
       "source": "factory"
@@ -3197,7 +3202,27 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/documents/[documentId]/print.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/revoke.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/signed-files.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/signed-files/[fileId].ts",
       "workClass": "interactive",
       "source": "factory"
     },
@@ -3223,6 +3248,11 @@
     },
     {
       "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/costs.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/documents.ts",
       "workClass": "interactive",
       "source": "factory"
     },
@@ -4065,6 +4095,12 @@
       "workClass": "maintenance",
       "source": "registry",
       "rationale": "Scheduled retention purge (social-publishing:retention:purge, ADR-0157, Issue #1145) — same tolerant-of-delay profile as whatsapp:queue:purge; purgeSocialPublishing passes workClass: \"maintenance\" explicitly."
+    },
+    {
+      "path": "scripts/ssk-files-scan.ts",
+      "workClass": "background_sync",
+      "source": "registry",
+      "rationale": "Operator-run scan of the pending signed scans of Satu Sehat Kobar (ssk:files:scan, issue S1/21) - a bounded batch per tenant (50 files), each result written in its own short transaction and the scanner called outside any transaction. Recurring-dispatcher shape once the owner schedules it (OD-26), tolerant of delay and never latency-sensitive; same class as the other dispatchers."
     },
     {
       "path": "scripts/telegram-dispatch.ts",

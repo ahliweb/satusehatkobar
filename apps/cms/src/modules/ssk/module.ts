@@ -164,6 +164,17 @@ export const sskModule = defineModule({
       path: "/admin/ssk-document-templates",
       order: 40,
       requiredPermission: "ssk.document_templates.read"
+    },
+    // The document screens (UI-08 and UI-09, S1/18, built against the mock): the
+    // duty orders waiting for their letters, the number book, the letters of one
+    // order and the print preview. Visible to whoever holds `ssk.documents.read`;
+    // which controls they show follows `publish`, `update` and `revoke` once S1/19
+    // and S1/20 seed them, and the API enforces every key again.
+    {
+      labelKey: "admin.layout.nav_ssk_documents",
+      path: "/admin/ssk-documents",
+      order: 50,
+      requiredPermission: "ssk.documents.read"
     }
   ],
   // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept
@@ -299,6 +310,21 @@ export const sskModule = defineModule({
       activityCode: "documents",
       action: "read",
       description: "Membaca, mencetak, dan mengunduh dokumen"
+    },
+    {
+      activityCode: "documents",
+      action: "publish",
+      description: "Menerbitkan dokumen dan memakai nomor"
+    },
+    {
+      activityCode: "documents",
+      action: "update",
+      description: "Mengunggah pindaian bertanda tangan"
+    },
+    {
+      activityCode: "documents",
+      action: "revoke",
+      description: "Mencabut dokumen terbit"
     }
   ],
   // Retention: the sixteen tables answer in `BOUNDED_BY_DESIGN`
@@ -306,6 +332,27 @@ export const sskModule = defineModule({
   // them until the owner decides the retention schedule (OD-09). The staff
   // positions table is answered by the subject data entry below and holds a
   // reference list the administrator edits at the database level for now.
+  // The scan of uploaded signed scans (S1/21). Manual until the owner chooses a scanner
+  // product (OD-26): with no scanner configured the job only rejects files that fail the
+  // structural pre-check and reports the rest as held, so a timer would do nothing
+  // useful. When a product is chosen, the schedule is a one-line change here.
+  jobs: [
+    {
+      command: "bun run ssk:files:scan",
+      schedule: {
+        mode: "manual",
+        because:
+          "No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed). Without one the job can only reject files that fail the structural pre-check and report the others as held in quarantine, so a timer would repeat that for nothing. The owner schedules it, every few minutes, when a product is configured."
+      },
+      purpose:
+        "Examine every pending signed scan of every active tenant: read the bytes from the private store, check the fingerprint and the type from content, refuse scripts, launch actions, embedded files and encryption, then ask the scanner. A clean file supersedes the older live files of its document and moves the document from `issued` to `signed` in the same transaction; a bad or missing file is `rejected`; a file the scanner cannot judge stays `pending`, never served. Fails closed: with no private store the run fails and touches nothing, with no scanner every file that passes the pre-check stays held and the run is `partial`. Idempotent: a file already judged is absent from the next scan.",
+      recommendedSchedule:
+        "manually by an operator until a scanner is chosen (OD-26); then every 1-5 minutes via cron/systemd timer",
+      environmentNotes:
+        "Runs as `awcms_worker` (grants in `sql/9025`: SELECT on the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+      safeInOfflineLan: true
+    }
+  ],
   subjectData: [
     stampOnly({
       key: "units",
@@ -443,11 +490,40 @@ export const sskModule = defineModule({
       key: "ssk.documents",
       tableName: "awcms_ssk_documents",
       ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [
+        { column: "created_by", references: "tenant_user" },
+        { column: "revoked_by", references: "tenant_user" }
+      ],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Issued letters are administrative records; the content snapshot may name the executors and is a signed or numbered document, so it is retained and not part of a portability export. The links to a person are the created_by stamp (the issuer) and the revoked_by stamp (the final approver who revoked it). The retention period is the owner's decision (OD-09)."
+    },
+    stampOnly({
+      key: "number_sequences",
+      tableName: "awcms_ssk_number_sequences",
+      rationale:
+        "A counter per unit, document type and year; the only link to a person is the created_by stamp. It is retained, never purged: its last value is what keeps the numbers gap-free."
+    }),
+    {
+      key: "ssk.document_numbers",
+      tableName: "awcms_ssk_document_numbers",
+      ownerModuleKey: SSK_MODULE_KEY,
       subjectColumns: [{ column: "created_by", references: "tenant_user" }],
       exportable: false,
       erasure: "retain_under_obligation",
       rationale:
-        "Issued letters are administrative records; the content snapshot may name the executors and is a signed or numbered document, so it is retained and not part of a portability export. The link to a person is the created_by stamp (the issuer). The retention period is the owner's decision (OD-09)."
+        "The number book: every number ever used, void ones with the reason a document was revoked. A number is never reused or deleted (REQ-024), so the row is retained under the numbering obligation and is not part of a portability export. The link to a person is the created_by stamp (the issuer). The retention period is the owner's decision (OD-09)."
+    },
+    {
+      key: "ssk.document_files",
+      tableName: "awcms_ssk_document_files",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [{ column: "created_by", references: "tenant_user" }],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Metadata of the scan of a signed document: the SHA-256, the size, the scan result and a random key to a private object. The object holds names, employee numbers and signatures, so it is retained with the document it proves and is not part of a portability export; the metadata names nobody but the uploader (the created_by stamp). The retention period is the owner's decision (OD-09)."
     }
   ]
 });

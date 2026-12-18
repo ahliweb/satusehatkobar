@@ -78,7 +78,7 @@ Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
-| `role_key` | text | wajib | S1 | unit_head, secretary, admin_head, finance_verifier, final_approver |
+| `role_key` | text | wajib | S1 | unit_head, secretary, admin_head, finance_verifier, final_approver, commitment_officer (penanda tangan SPD; OD-04) |
 | `tenant_user_id` | uuid | wajib | S2 | FK awcms_tenant_users |
 | `capacity` | text | wajib | S1 | definitive, acting_vacant (Plt), acting_absent (Plh) |
 | `decree_ref` | text | wajib | S1 | nomor keputusan atau surat perintah |
@@ -328,11 +328,12 @@ Pencacah nomor per unit, jenis, dan tahun.
 
 - **Kelas:** S1
 - **Retensi:** RET-LEDGER
-- **Aturan:** UNIQUE (tenant_id, unit_id, document_type, year). Baris dikunci FOR UPDATE saat penerbitan.
+- **Aturan:** UNIQUE (tenant_id, unit_id, document_type, year). Baris diambil lewat upsert yang menaikkan last_value satu per satu sehingga dua penerbitan serentak bergiliran. Trigger menolak kenaikan selain satu, penurunan, penghapusan, dan perubahan pola; pemeriksaan tertunda saat commit menolak pencacah yang tidak sama dengan nomor tertinggi yang tertulis (tanpa celah).
 - **Kebutuhan:** REQ-023
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
+| `created_by` | uuid | wajib | S1 | FK awcms_tenant_users; hanya id pembuat deret, bukan nama |
 | `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units |
 | `document_type` | text | wajib | S1 | st atau spd |
 | `year` | smallint | wajib | S1 | tahun WIB saat terbit |
@@ -345,12 +346,15 @@ Buku nomor; setiap nomor yang pernah dipakai, termasuk yang batal.
 
 - **Kelas:** S1
 - **Retensi:** RET-LEDGER
-- **Aturan:** UNIQUE (sequence_id, value) dan UNIQUE (tenant_id, formatted). Tidak ada DELETE; hanya issued ke void.
+- **Aturan:** UNIQUE (sequence_id, value) dan UNIQUE (tenant_id, formatted). Tidak ada DELETE; hanya issued ke void, bersama pencabutan naskahnya dengan alasan yang sama. Trigger menolak nomor yang melompati pencacah ([NUMBER_GAP]) dan perubahan selain itu ([NUMBER_FROZEN]).
 - **Kebutuhan:** REQ-023, REQ-024, REQ-028, REQ-060
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `sequence_id` | uuid | wajib | S1 | FK awcms_ssk_number_sequences |
+| `unit_id` | uuid | wajib | S1 | salinan unit deret; dijaga sama oleh kunci komposit agar kebijakan menjangkau unit |
+| `created_by` | uuid | wajib | S1 | FK awcms_tenant_users; hanya id pengambil nomor, bukan nama |
+| `voided_at` | timestamptz | opsional | S1 | waktu batal; terisi bersama void_reason |
 | `value` | integer | wajib | S1 | nomor urut |
 | `formatted` | text | wajib | S1 | nomor surat lengkap |
 | `status` | text | wajib | S1 | issued atau void |
@@ -400,7 +404,9 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 | `issuance_mode` | text | wajib | S1 | paper, ssk_sign, atau srikandi; dibekukan saat terbit |
 | `verification_code` | text | opsional | S1 | 128 bit acak untuk kode QR; wajib pada ssk_sign |
 | `status` | text | wajib | S1 | issued, signed, revoked |
-| `revoke_reason` | text | opsional | S1 | wajib bila revoked |
+| `revoke_reason` | text | opsional | S1 | wajib bila revoked; 10 sampai 1000 karakter |
+| `revoked_by` | uuid | opsional | S2 | FK awcms_tenant_users; pemegang jabatan penyetuju akhir yang mencabut |
+| `revoked_at` | timestamptz | opsional | S1 | terisi bersama revoked_by dan status revoked |
 
 ## awcms_ssk_document_files
 
@@ -408,18 +414,23 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean.
+- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali empat kolom hasil pemindaian (scan_status, scanned_at, scan_reason, superseded_at); tanpa DELETE. Pemindai adalah peran worker tanpa pengguna; ia hanya dapat mengubah keempat kolom itu (sql/9025).
 - **Kebutuhan:** REQ-027, REQ-053, REQ-057
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `document_id` | uuid | wajib | S1 | FK awcms_ssk_documents |
 | `storage_key` | text | wajib | S2 | kunci acak ke bucket privat; isi berkasnya memuat nama, NIP, dan tanda tangan |
-| `file_sha256` | text | wajib | S1 | sidik jari isi asli |
+| `document_content_sha256` | text | wajib | S1 | content_sha256 dokumen saat berkas diunggah; mengikat berkas ke isi persis yang diterbitkan, dijaga trigger |
+| `file_sha256` | text | wajib | S1 | sidik jari isi asli; UNIQUE (document_id, file_sha256) menolak unggahan ulang isi yang sama |
 | `byte_size` | integer | wajib | S1 | paling besar 10485760 |
-| `file_kind` | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf |
-| `scan_status` | text | wajib | S1 | pending, clean, rejected |
-| `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru |
+| `file_kind` | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf; unggahan lewat API selalu scan |
+| `scan_status` | text | wajib | S1 | pending, clean, rejected; lahir pending, hanya pemindai yang mengubahnya, sekali |
+| `scanned_at` | timestamptz | opsional | S1 | waktu hasil pemindaian; terisi bersama scan_status selain pending, ditulis sekali |
+| `scan_reason` | text | opsional | S1 | kode pendek alasan penolakan atau penahanan (misalnya script, object_missing); bukan isi, nama berkas, atau tanda tangan |
+| `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru; berkas bersih hanya digantikan pemindai, dan hanya selama ada berkas bersih lain yang berlaku |
+| `created_by` | uuid | wajib | S1 | FK awcms_tenant_users; hanya id pengunggah, bukan nama |
+| `created_at` | timestamptz | wajib | S1 | waktu unggah |
 
 ## awcms_ssk_unit_service_areas
 

@@ -156,6 +156,8 @@ const description = isNew ? text.newDescription : text.detailDescription;
         text,
         orderId: root.dataset.orderId ?? "",
         listHref: "/admin/ssk-duty-orders",
+        documentsHref: (dutyOrderId) =>
+          `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}/documents`,
         capabilities: JSON.parse(
           root.dataset.capabilities ?? "{}"
         ) as Partial<DutyOrderCapabilities>,
