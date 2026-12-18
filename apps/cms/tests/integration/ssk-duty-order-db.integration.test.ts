@@ -50,6 +50,7 @@ import {
   seedPublishedTemplate
 } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import {
   createAgenda,
@@ -1613,11 +1614,16 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
         FROM awcms_ssk_approval_policies WHERE org_level = 'puskesmas' LIMIT 1
         RETURNING id
       `);
+      const numberId = await seedDocumentNumber(sql, {
+        tenantId: TENANT,
+        unitId: world.units.a,
+        createdBy: world.users.operator
+      });
       const documentId = await one(sql`
         INSERT INTO awcms_ssk_documents
           (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
            content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-        VALUES (${TENANT}, ${orderId}::uuid, ${roundId}::uuid, 'st', gen_random_uuid(),
+        VALUES (${TENANT}, ${orderId}::uuid, ${roundId}::uuid, 'st', ${numberId}::uuid,
                 ${templateId}::uuid,
                 ${{ v: 1, title: "ST Cetak Contoh", blocks: [{ kind: "text", text: "Isi" }] }}::jsonb,
                 ${"1".repeat(64)}, '2027-02-12', 'paper', ${world.users.operator}::uuid)

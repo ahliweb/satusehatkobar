@@ -77,7 +77,13 @@ export const SSK_AUDIT_MESSAGES = {
   approvalDecided: "SSK approval step decided",
   approvalDecisionRefused: "SSK approval decision refused",
   documentPrinted: "SSK document print form opened",
-  documentReadDenied: "SSK document read refused: not found in scope"
+  documentReadDenied: "SSK document read refused: not found in scope",
+  documentIssued: "SSK documents issued with numbers",
+  documentIssueRefused: "SSK document issue refused",
+  documentRevoked: "SSK document revoked",
+  documentRevokeRefused: "SSK document revocation refused",
+  documentRevokeStepUpRefused:
+    "SSK document revocation refused: step-up required"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
@@ -111,7 +117,12 @@ export const SSK_AUDIT_ACTIONS = {
   approvalDecided: "ssk.approval.decided",
   approvalDecisionRefused: "ssk.approval.decision_refused",
   documentPrinted: "ssk.document.printed",
-  documentReadDenied: "ssk.document.read_denied"
+  documentReadDenied: "ssk.document.read_denied",
+  documentIssued: "ssk.document.issued",
+  documentIssueRefused: "ssk.document.issue_refused",
+  documentRevoked: "ssk.document.revoked",
+  documentRevokeRefused: "ssk.document.revoke_refused",
+  documentRevokeStepUpRefused: "ssk.document.revoke_step_up_refused"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */

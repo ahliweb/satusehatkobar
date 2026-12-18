@@ -46,6 +46,7 @@ import {
   type SskActorContext
 } from "../../src/modules/ssk/application/ssk-actor-context";
 import { recordDutyOrderReadDenied } from "../../src/modules/ssk/application/ssk-audit-log";
+import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 
 const suite = integrationEnabled ? describe : describe.skip;
 
@@ -126,8 +127,11 @@ type World = {
     creatorUnitHead: string;
   };
   agendas: { a1: string; a3: string; c0: string };
-  orders: Record<"d1" | "d2" | "d3" | "d4" | "d5" | "d6" | "c1" | "b1", string>;
-  rounds: { d1: string; d4: string; d5: string; d6: string };
+  orders: Record<
+    "d1" | "d2" | "d3" | "d4" | "d5" | "d6" | "d7" | "c1" | "b1",
+    string
+  >;
+  rounds: { d1: string; d4: string; d5: string; d6: string; d7: string };
   steps: { d1s1: string; d1s2: string; d4s1: string; d5s1: string };
 };
 
@@ -463,6 +467,9 @@ async function seedWorld(): Promise<World> {
     d5: await seedOrder(TENANT_A, units.a1, other.userId, "CONTOH-D5"),
     // d6: created by other, already approved by head (a recorded decision) and issued.
     d6: await seedOrder(TENANT_A, units.a1, other.userId, "CONTOH-D6"),
+    // d7: created by other, approved by head and NOT issued: the order the tests of
+    // issuing write a document for (a document is written once per order).
+    d7: await seedOrder(TENANT_A, units.a1, other.userId, "CONTOH-D7"),
     c1: await seedOrder(TENANT_A, units.c0, other.userId, "CONTOH-C1"),
     b1: await seedOrder(TENANT_B, unitB, bUser.userId, "CONTOH-B1")
   };
@@ -550,12 +557,45 @@ async function seedWorld(): Promise<World> {
     UPDATE awcms_ssk_duty_orders SET status = 'approved', row_version = row_version + 1
     WHERE id = ${orders.d6}
   `;
+  const d6Number = await seedDocumentNumber(getAdminSql(), {
+    tenantId: TENANT_A,
+    unitId: units.a1,
+    createdBy: other.userId
+  });
   await getAdminSql()`
     INSERT INTO awcms_ssk_documents
       (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
        content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-    VALUES (${TENANT_A}, ${orders.d6}, ${d6Round}, 'st', gen_random_uuid(), ${fixtureTemplateId},
+    VALUES (${TENANT_A}, ${orders.d6}, ${d6Round}, 'st', ${d6Number}::uuid, ${fixtureTemplateId},
             '{"nomor":"CONTOH/006"}'::jsonb, ${HASH_1}, '2027-02-01', 'paper', ${other.userId})
+  `;
+
+  // d7: the same approval as d6 (head decided), and no document yet.
+  const d7Round = await seedRound(TENANT_A, orders.d7, other.userId);
+  const d7Step = await seedStep(
+    TENANT_A,
+    d7Round,
+    orders.d7,
+    1,
+    "unit_head",
+    units.a1,
+    "open",
+    other.userId
+  );
+
+  await getAdminSql()`
+    INSERT INTO awcms_ssk_approval_decisions
+      (tenant_id, round_id, step_id, decided_by, office_holder_id, decision,
+       content_sha256, created_by)
+    VALUES (${TENANT_A}, ${d7Round}, ${d7Step}, ${head.userId},
+            ${holders.head}, 'approve', ${HASH_1}, ${head.userId})
+  `;
+  await getAdminSql()`
+    UPDATE awcms_ssk_approval_steps SET state = 'approved' WHERE id = ${d7Step}
+  `;
+  await getAdminSql()`
+    UPDATE awcms_ssk_duty_orders SET status = 'approved', row_version = row_version + 1
+    WHERE id = ${orders.d7}
   `;
 
   return {
@@ -572,7 +612,7 @@ async function seedWorld(): Promise<World> {
     holders,
     agendas,
     orders,
-    rounds: { ...rounds, d6: d6Round },
+    rounds: { ...rounds, d6: d6Round, d7: d7Round },
     steps
   };
 }
@@ -763,6 +803,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
           world.orders.d2,
           world.orders.d5,
           world.orders.d6,
+          world.orders.d7,
           world.orders.c1
         ])
       );
@@ -771,9 +812,14 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
     test("a step holder reads the duty orders whose step they hold, and no others", async () => {
       const head = await readAsActor(TENANT_A, world.users.head);
 
-      // head holds unit_head of a1: d1 and d4 (open) and d6 (decided). Not d2, d3, d5, c1.
+      // head holds unit_head of a1: d1 and d4 (open) and d6, d7 (decided). Not d2, d3, d5, c1.
       expect(head.viaApi).toEqual(
-        sorted([world.orders.d1, world.orders.d4, world.orders.d6])
+        sorted([
+          world.orders.d1,
+          world.orders.d4,
+          world.orders.d6,
+          world.orders.d7
+        ])
       );
     });
 
@@ -788,6 +834,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
           world.orders.d4,
           world.orders.d5,
           world.orders.d6,
+          world.orders.d7,
           world.orders.c1
         ])
       );
@@ -1247,34 +1294,38 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
       );
     });
 
-    const insertDocument = (
+    const insertDocument = async (
       tx: Bun.TransactionSQL,
       by: string,
       orderId: string,
       roundId: string
-    ) => tx`
-      INSERT INTO awcms_ssk_documents
-        (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
-         content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
-      VALUES (${TENANT_A}, ${orderId}, ${roundId}, 'st', gen_random_uuid(), ${fixtureTemplateId},
-              '{"nomor":"CONTOH/001"}'::jsonb, ${HASH_1}, '2027-02-01', 'paper', ${by})
-    `;
+    ) => {
+      const unit = (await tx`
+        SELECT unit_id FROM awcms_ssk_duty_orders WHERE id = ${orderId}
+      `) as { unit_id: string }[];
+      const numberId = await seedDocumentNumber(tx, {
+        tenantId: TENANT_A,
+        unitId: unit[0]!.unit_id,
+        createdBy: by
+      });
 
-    // The one issued order of the world is D6 (approved, already issued). To issue
-    // again, the earlier document is revoked first, as a revocation would be.
-    const reissueD6 = async (tx: Bun.TransactionSQL, by: string) => {
-      await tx`
-        UPDATE awcms_ssk_documents
-        SET status = 'revoked', revoke_reason = 'salah ketik'
-        WHERE duty_order_id = ${world.orders.d6}
+      return tx`
+        INSERT INTO awcms_ssk_documents
+          (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
+           content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
+        VALUES (${TENANT_A}, ${orderId}, ${roundId}, 'st', ${numberId}::uuid, ${fixtureTemplateId},
+                '{"nomor":"CONTOH/001"}'::jsonb, ${HASH_1}, '2027-02-01', 'paper', ${by})
       `;
-      await insertDocument(tx, by, world.orders.d6, world.rounds.d6);
     };
+
+    // The approved order that has no document yet is D7 (D6 was issued by the world).
+    const issueD7 = (tx: Bun.TransactionSQL, by: string) =>
+      insertDocument(tx, by, world.orders.d7, world.rounds.d7);
 
     test("positive control: an operator who decided nothing issues the document of an approved order", async () => {
       await rolledBack(TENANT_A, async (tx) => {
         await setContext(tx, { actor: world.users.other, all: true });
-        await reissueD6(tx, world.users.other);
+        await issueD7(tx, world.users.other);
       });
     });
 
@@ -1297,31 +1348,36 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
       await assertRejected(
         rolledBack(TENANT_A, async (tx) => {
           await setContext(tx, { actor: world.users.head, all: true });
-          await reissueD6(tx, world.users.head);
+          await issueD7(tx, world.users.head);
         }),
         /SOD-04/
       );
     });
 
-    test("an issued document's content cannot change, its status can", async () => {
+    test("an issued document's content cannot change, and only the final approver revokes it", async () => {
       await assertRejected(
         rolledBack(TENANT_A, async (tx) => {
           await setContext(tx, { actor: world.users.other, all: true });
-          await reissueD6(tx, world.users.other);
+          await issueD7(tx, world.users.other);
           await tx`UPDATE awcms_ssk_documents SET content_snapshot = '{"nomor":"X"}'::jsonb WHERE status = 'issued'`;
         }),
         /content of an issued document/
       );
 
-      await rolledBack(TENANT_A, async (tx) => {
-        await setContext(tx, { actor: world.users.other, all: true });
-        await reissueD6(tx, world.users.other);
-        await tx`
-          UPDATE awcms_ssk_documents
-          SET status = 'revoked', revoke_reason = 'salah ketik'
-          WHERE status = 'issued'
-        `;
-      });
+      // The operator who issued it is not the holder of the final office (REQ-028).
+      await assertRejected(
+        rolledBack(TENANT_A, async (tx) => {
+          await setContext(tx, { actor: world.users.other, all: true });
+          await issueD7(tx, world.users.other);
+          await tx`
+            UPDATE awcms_ssk_documents
+            SET status = 'revoked', revoke_reason = 'salah ketik tanggal',
+                revoked_by = ${world.users.other}, revoked_at = now()
+            WHERE status = 'issued' AND duty_order_id = ${world.orders.d7}
+          `;
+        }),
+        /NOT_OFFICE_HOLDER/
+      );
     });
   });
 

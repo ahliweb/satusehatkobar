@@ -12,7 +12,8 @@ export const SSK_ROLE_LABELS: Readonly<Record<string, string>> = {
   secretary: "Sekretaris",
   admin_head: "Kepala tata usaha",
   finance_verifier: "Verifikator keuangan",
-  final_approver: "Penyetuju akhir"
+  final_approver: "Penyetuju akhir",
+  commitment_officer: "Pejabat pembuat komitmen"
 };
 
 export function roleLabel(roleKey: string): string {

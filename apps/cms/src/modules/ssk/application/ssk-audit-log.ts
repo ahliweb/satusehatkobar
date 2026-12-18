@@ -84,7 +84,12 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   approvalDecided: "ssk_approval_step",
   approvalDecisionRefused: "ssk_approval_step",
   documentPrinted: "ssk_document",
-  documentReadDenied: "ssk_document"
+  documentReadDenied: "ssk_document",
+  documentIssued: "ssk_duty_order",
+  documentIssueRefused: "ssk_duty_order",
+  documentRevoked: "ssk_document",
+  documentRevokeRefused: "ssk_document",
+  documentRevokeStepUpRefused: "ssk_document"
 };
 
 /**

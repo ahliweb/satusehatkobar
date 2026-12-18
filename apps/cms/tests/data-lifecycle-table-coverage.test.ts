@@ -670,7 +670,10 @@ describe("the real repository", () => {
       // **+1 (cap 75) since Satu Sehat Kobar (issue S1/15).** The parts of a
       // round (full employee numbers and cost lines, apart from the masked
       // snapshot): at most two per round, retained until OD-09 is decided.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(75);
+      // **+2 (cap 77) since Satu Sehat Kobar (issue S1/19).** The number
+      // counters and the number book: bounded by the counters, never purged
+      // because a purge would reuse numbers, retained until OD-09 is decided.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(77);
     });
 
     test("every entry names a table that really exists in sql/", () => {

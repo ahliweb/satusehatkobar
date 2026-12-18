@@ -76,18 +76,22 @@ export async function seedPublishedTemplate(
     publisher: string;
     documentType?: string;
     effectiveFrom?: string;
+    /** The blocks of the template; default: a heading and the number. */
+    blocks?: readonly Record<string, unknown>[];
+    signerTitle?: string | null;
   }
 ): Promise<string> {
   const documentType = input.documentType ?? "st";
-  const blocks = [
+  const blocks = input.blocks ?? [
     { kind: "heading", text: "Surat Tugas" },
     { kind: "field", placeholder: "document.number" }
   ];
   const rows = (await sql`
     INSERT INTO awcms_ssk_document_templates
-      (tenant_id, document_type, version, body, legal_basis, created_by)
+      (tenant_id, document_type, version, body, legal_basis, signer_title, created_by)
     SELECT ${input.tenantId}, ${documentType}, coalesce(max(version), 0) + 1,
-           ${blocks}::jsonb, 'Dasar Hukum Contoh', ${input.drafter}::uuid
+           ${blocks}::jsonb, 'Dasar Hukum Contoh', ${input.signerTitle ?? null},
+           ${input.drafter}::uuid
     FROM awcms_ssk_document_templates
     WHERE tenant_id = ${input.tenantId} AND document_type = ${documentType}
     RETURNING id

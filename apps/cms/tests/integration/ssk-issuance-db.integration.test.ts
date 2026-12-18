@@ -1,0 +1,1350 @@
+/**
+ * Issuing, numbering and revoking documents of Satu Sehat Kobar, database layer
+ * (issue S1/19).
+ *
+ * Runs the application code of issuing and revoking as the runtime role of an
+ * ephemeral, fully migrated database with FORCE row level security in force, and
+ * attacks the same tables with statements that skip the application, to prove the
+ * database refuses what the application never sends. Tests that change the world of
+ * offices run in a superuser transaction that is rolled back, with the same
+ * application code and the same guards.
+ *
+ * Tests, by catalogue id (docs/ssk/katalog/kebutuhan.md):
+ *   TST-023-1  two operators issue two ST of the same unit at the same time: two
+ *              different numbers (a real concurrency test, two committed transactions).
+ *   TST-023-2  an order that is not approved issues nothing and spends no number.
+ *   TST-024-1  the number of a revoked ST is not reused: the next one follows it.
+ *   TST-024-2  the number book shows the revoked number as void, with its reason.
+ *   TST-025-1  an ST keeps the template version it was issued with.
+ *   TST-025-2  the application role cannot change the content of an issued document.
+ *   TST-026-1  an order with a cost and three executors: one ST and three SPD.
+ *   TST-026-2  an order without a cost: only the ST.
+ *   TST-028-1  the final approver revokes with a reason; the print form says DICABUT.
+ *   TST-028-2  an operator without the final office cannot revoke.
+ *   TST-049-1  the letterhead of a puskesmas ST names the government, the health
+ *              office and the puskesmas, the last one in bold.
+ *   TST-049-2  an SPD has a back sheet with the arrival and departure columns.
+ *   TST-050-1  an SPD names the registered signer and the ST names the head.
+ *   TST-050-2  without a registered signer nothing is issued and no number is spent.
+ * And every guard of `sql/9021` attacked with a statement that must fail: a gap, a
+ * counter that goes down, a number deleted or changed or reused, a number void
+ * without its revoked document, a revocation by someone else, SOD-04.
+ *
+ * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test
+} from "bun:test";
+
+import {
+  getAdminSql,
+  getRuntimeSql,
+  integrationEnabled,
+  resetDatabase,
+  setupIntegrationDatabase,
+  teardownIntegrationDatabase
+} from "./harness";
+import {
+  approveAllAs,
+  enter,
+  readyOrder,
+  refusedInSavepoint,
+  Rollback,
+  rolledBack,
+  seedApprovalWorld,
+  seedOfficeHolder,
+  submit,
+  TENANT,
+  type ApprovalWorld
+} from "./ssk-approval-fixtures";
+import { seedDocumentNumber } from "./ssk-issuance-fixtures";
+import { seedPublishedTemplate } from "./ssk-version-fixtures";
+import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
+import {
+  getDocumentView,
+  listDocumentsOfOrder,
+  listNumberLedger
+} from "../../src/modules/ssk/application/document-directory";
+import {
+  issueDocuments,
+  revokeDocument,
+  type IssueOutcome
+} from "../../src/modules/ssk/application/document-issue";
+import { readDocumentForPrint } from "../../src/modules/ssk/application/document-print";
+import { renderDocumentHtml } from "../../src/modules/ssk/domain/document-print";
+
+const suite = integrationEnabled ? describe : describe.skip;
+
+const DATED_ON = "2027-02-03";
+const REASON = "Tanggal pelaksanaan salah tercetak.";
+
+const ST_BLOCKS = [
+  { kind: "letterhead" },
+  { kind: "heading", text: "SURAT TUGAS" },
+  { kind: "field", placeholder: "document.number" },
+  { kind: "field", placeholder: "duty_order.purpose" },
+  { kind: "members" },
+  { kind: "initials" },
+  { kind: "signature" }
+];
+const SPD_BLOCKS = [
+  { kind: "letterhead" },
+  { kind: "heading", text: "SURAT PERJALANAN DINAS" },
+  { kind: "field", placeholder: "document.number" },
+  { kind: "members" },
+  { kind: "destinations" },
+  { kind: "signature" },
+  { kind: "itinerary" }
+];
+
+let world: ApprovalWorld;
+let stTemplateId = "";
+let spdTemplateId = "";
+/** Employees of the bidang who are neither officials nor creators: executors of an order. */
+let bidangExecutors: string[] = [];
+
+async function seedBidangExecutor(
+  name: string,
+  employeeNo: string
+): Promise<string> {
+  const sql = getAdminSql();
+  const office = (await sql`
+    SELECT id FROM awcms_offices WHERE tenant_id = ${TENANT} AND office_code = 'bidang'
+  `) as { id: string }[];
+  const profile = (await sql`
+    INSERT INTO awcms_profiles (tenant_id, profile_type, display_name)
+    VALUES (${TENANT}, 'person', ${name})
+    RETURNING id
+  `) as { id: string }[];
+  const employment = (await sql`
+    INSERT INTO awcms_hr_employments (tenant_id, profile_id, employee_no, hired_on)
+    VALUES (${TENANT}, ${profile[0]!.id}::uuid, ${employeeNo}, '2026-01-01')
+    RETURNING id
+  `) as { id: string }[];
+
+  await sql`
+    INSERT INTO awcms_hr_employment_terms
+      (tenant_id, employment_id, office_id, employment_type, status, effective_from, job_title)
+    VALUES (${TENANT}, ${employment[0]!.id}::uuid, ${office[0]!.id}::uuid, 'permanent',
+            'active', '2026-01-01', 'Pengelola Program Contoh')
+  `;
+
+  return employment[0]!.id;
+}
+
+/** A superuser transaction that is always rolled back, for the tests that change the offices. */
+async function adminRolledBack<T>(
+  fn: (tx: Bun.TransactionSQL) => Promise<T>
+): Promise<T> {
+  let result: T | undefined;
+
+  try {
+    await getAdminSql().begin(async (tx) => {
+      result = await fn(tx);
+      throw new Rollback("rollback");
+    });
+  } catch (error) {
+    if (!(error instanceof Rollback)) {
+      throw error;
+    }
+  }
+
+  return result as T;
+}
+
+/**
+ * A complete order written, submitted and approved by the whole flow of its unit.
+ * The flow of a bidang is: head, secretary, (finance when there is a cost), final.
+ */
+async function approvedOrder(
+  tx: Bun.TransactionSQL,
+  options: { withCost?: boolean; executors?: string[]; title?: string } = {}
+): Promise<{ id: string; rowVersion: number }> {
+  const executors = options.executors ?? [world.employments.execBidang];
+  const order = await readyOrder(
+    tx,
+    world.users.creatorBidang,
+    world.units.bidang,
+    executors,
+    options.withCost ?? false,
+    options.title
+  );
+  const submitted = await submit(
+    tx,
+    world.users.creatorBidang,
+    order.id,
+    order.rowVersion
+  );
+
+  if (submitted.outcome !== "ok") {
+    throw new Error(`submit refused: ${JSON.stringify(submitted)}`);
+  }
+
+  const chain = [world.users.headBidang, world.users.sekretaris];
+
+  if (options.withCost) {
+    chain.push(world.users.keuanganDinas);
+  }
+
+  chain.push(world.users.kadis);
+  await approveAllAs(tx, order.id, chain);
+
+  const rows = (await tx`
+    SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+  `) as { row_version: number }[];
+
+  return { id: order.id, rowVersion: rows[0]!.row_version };
+}
+
+async function issue(
+  tx: Bun.TransactionSQL,
+  order: { id: string; rowVersion: number },
+  by = world.users.operatorDinas
+): Promise<IssueOutcome> {
+  const ctx = await enter(tx, by, "ssk.documents.publish");
+
+  return issueDocuments(tx, ctx, order.id, {
+    datedOn: DATED_ON,
+    rowVersion: order.rowVersion
+  });
+}
+
+async function issued(
+  tx: Bun.TransactionSQL,
+  options: Parameters<typeof approvedOrder>[1] = {}
+) {
+  const order = await approvedOrder(tx, options);
+  const result = await issue(tx, order);
+
+  if (result.outcome !== "ok") {
+    throw new Error(`issue refused: ${JSON.stringify(result)}`);
+  }
+
+  return { order, documents: result.documents };
+}
+
+async function revoke(
+  tx: Bun.TransactionSQL,
+  by: string,
+  documentId: string,
+  reason = REASON
+) {
+  const ctx = await enter(tx, by, "ssk.documents.revoke");
+
+  return revokeDocument(tx, ctx, documentId, reason);
+}
+
+async function numberCount(tx: Bun.SQL): Promise<number> {
+  const rows = (await tx`
+    SELECT count(*)::int AS n FROM awcms_ssk_document_numbers
+  `) as { n: number }[];
+
+  return rows[0]!.n;
+}
+
+async function printHtml(
+  tx: Bun.TransactionSQL,
+  by: string,
+  documentId: string
+): Promise<string> {
+  const ctx = await enter(tx, by, "ssk.documents.read");
+  const document = await readDocumentForPrint(tx, ctx, documentId);
+
+  if (!document) {
+    throw new Error("document not readable");
+  }
+
+  return renderDocumentHtml(document.snapshot, {
+    revoked: document.status === "revoked"
+  });
+}
+
+suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
+  beforeAll(async () => {
+    await setupIntegrationDatabase();
+    await resetDatabase();
+    world = await seedApprovalWorld();
+    stTemplateId = await seedPublishedTemplate(getAdminSql(), {
+      tenantId: TENANT,
+      drafter: world.users.auditor,
+      publisher: world.users.kadis,
+      effectiveFrom: "2026-01-01",
+      blocks: ST_BLOCKS
+    });
+    spdTemplateId = await seedPublishedTemplate(getAdminSql(), {
+      tenantId: TENANT,
+      drafter: world.users.auditor,
+      publisher: world.users.kadis,
+      documentType: "spd",
+      effectiveFrom: "2026-01-01",
+      blocks: SPD_BLOCKS,
+      signerTitle: "Pejabat Pembuat Komitmen"
+    });
+    bidangExecutors = [
+      world.employments.execBidang,
+      await seedBidangExecutor("Pelaksana Contoh 11", "990000000000000111"),
+      await seedBidangExecutor("Pelaksana Contoh 12", "990000000000000112")
+    ];
+    // The signer of the travel orders of the dinas (OD-04): the commitment officer.
+    await seedOfficeHolder(
+      world.units.d0,
+      world.users.plhBidang,
+      world.users.auditor,
+      "commitment_officer"
+    );
+  });
+
+  afterEach(() => {
+    resetDatabaseCircuitBreakerForTests();
+  });
+
+  afterAll(async () => {
+    await teardownIntegrationDatabase();
+  });
+
+  // --- TST-026: what an issue writes ------------------------------------------------------
+
+  describe("what issuing writes (REQ-023, REQ-026)", () => {
+    test("TST-026-2: an order without a cost has the ST and nothing else; the order is issued", async () => {
+      await rolledBack(async (tx) => {
+        const { order, documents } = await issued(tx);
+
+        expect(documents).toHaveLength(1);
+        expect(documents[0]).toMatchObject({
+          documentType: "st",
+          memberId: null,
+          status: "issued",
+          datedOn: DATED_ON,
+          templateVersion: 1,
+          signedFile: null,
+          revokeReason: null
+        });
+        expect(documents[0]!.number).toMatch(
+          /^CONTOH\/\d{3}\/DNS\/\d{4}$|^CONTOH\/\d{3}\/BID\/\d{4}$/
+        );
+
+        const rows = (await tx`
+          SELECT status, row_version::int AS row_version
+          FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+        `) as { status: string; row_version: number }[];
+
+        expect(rows[0]).toEqual({
+          status: "issued",
+          row_version: order.rowVersion + 1
+        });
+      });
+    });
+
+    test("TST-026-1: an order with a cost and three executors has one ST and three SPD, numbered in sequence", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx, {
+          withCost: true,
+          executors: bidangExecutors
+        });
+
+        expect(documents.map((document) => document.documentType)).toEqual([
+          "st",
+          "spd",
+          "spd",
+          "spd"
+        ]);
+        expect(
+          new Set(documents.slice(1).map((document) => document.memberId)).size
+        ).toBe(3);
+        expect(new Set(documents.map((document) => document.number)).size).toBe(
+          4
+        );
+
+        // The three travel orders take consecutive values of their own series.
+        const values = (await tx`
+          SELECT n.value::int AS value
+          FROM awcms_ssk_documents d
+          JOIN awcms_ssk_document_numbers n ON n.id = d.number_id
+          WHERE d.duty_order_id = ${documents[0]!.dutyOrderId}::uuid
+            AND d.document_type = 'spd'
+          ORDER BY n.value
+        `) as { value: number }[];
+
+        expect(values[2]!.value - values[0]!.value).toBe(2);
+      });
+    });
+  });
+
+  // --- TST-023 ------------------------------------------------------------------------------
+
+  describe("numbering (REQ-023, REQ-024; ALG-004)", () => {
+    test("TST-023-1: two operators issue two ST of the same unit at the same time and get two different numbers", async () => {
+      // Two committed orders, then two committed transactions that run together.
+      const orders = [
+        await withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
+          approvedOrder(tx, { title: "Perjalanan Contoh Satu" })
+        ),
+        await withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
+          approvedOrder(tx, { title: "Perjalanan Contoh Dua" })
+        )
+      ];
+      const results = await Promise.all(
+        orders.map((order) =>
+          withTenantOrThrow(getRuntimeSql(), TENANT, (tx) => issue(tx, order))
+        )
+      );
+
+      for (const result of results) {
+        expect(result.outcome).toBe("ok");
+      }
+
+      const numbers = results.map((result) =>
+        result.outcome === "ok" ? result.documents[0]!.number : ""
+      );
+
+      expect(new Set(numbers).size).toBe(2);
+
+      // The series has no gap: its counter is its highest number and every value
+      // from one to the counter exists exactly once.
+      const series = (await getAdminSql()`
+        SELECT s.last_value::int AS last_value,
+               count(n.id)::int AS written,
+               count(DISTINCT n.value)::int AS distinct_values,
+               min(n.value)::int AS first_value, max(n.value)::int AS highest
+        FROM awcms_ssk_number_sequences s
+        JOIN awcms_ssk_document_numbers n ON n.sequence_id = s.id
+        WHERE s.tenant_id = ${TENANT} AND s.document_type = 'st'
+        GROUP BY s.id, s.last_value
+      `) as {
+        last_value: number;
+        written: number;
+        distinct_values: number;
+        first_value: number;
+        highest: number;
+      }[];
+
+      for (const row of series) {
+        expect(row.first_value).toBe(1);
+        expect(row.highest).toBe(row.last_value);
+        expect(row.written).toBe(row.last_value);
+        expect(row.distinct_values).toBe(row.written);
+      }
+    });
+
+    test("TST-023-2: an order that is not approved issues nothing and spends no number", async () => {
+      await rolledBack(async (tx) => {
+        const order = await readyOrder(
+          tx,
+          world.users.creatorBidang,
+          world.units.bidang,
+          [world.employments.execBidang],
+          false
+        );
+        const submitted = await submit(
+          tx,
+          world.users.creatorBidang,
+          order.id,
+          order.rowVersion
+        );
+
+        expect(submitted.outcome).toBe("ok");
+
+        const before = await numberCount(tx);
+        const result = await issue(tx, {
+          id: order.id,
+          rowVersion: order.rowVersion + 1
+        });
+
+        expect(result.outcome).not.toBe("ok");
+        expect(await numberCount(tx)).toBe(before);
+      });
+    });
+
+    test("a stale row version is refused and spends no number", async () => {
+      await rolledBack(async (tx) => {
+        const order = await approvedOrder(tx);
+        const before = await numberCount(tx);
+        const result = await issue(tx, {
+          id: order.id,
+          rowVersion: order.rowVersion - 1
+        });
+
+        expect(result.outcome).toBe("stale");
+        expect(await numberCount(tx)).toBe(before);
+      });
+    });
+
+    test("an order cannot be issued twice", async () => {
+      await rolledBack(async (tx) => {
+        const { order } = await issued(tx);
+        const again = await issue(tx, {
+          id: order.id,
+          rowVersion: order.rowVersion + 1
+        });
+
+        expect(again.outcome).toBe("not_approved");
+      });
+    });
+
+    test("SOD-04: whoever decided on the order cannot issue its documents, and no number is spent", async () => {
+      await adminRolledBack(async (tx) => {
+        // The final approver also holds the letter office's role in this test.
+        await tx`
+          INSERT INTO awcms_access_policies (tenant_id, tenant_user_id, role_id, scope_id)
+          SELECT ${TENANT}, ${world.users.kadis}::uuid, r.id, ${TENANT}
+          FROM awcms_roles r
+          WHERE r.tenant_id = ${TENANT} AND r.role_code = 'ssk_operator_surat'
+        `;
+
+        const order = await approvedOrder(tx);
+        const before = await numberCount(tx);
+        const result = await issue(tx, order, world.users.kadis);
+
+        expect(result.outcome).toBe("self_decision");
+        expect(await numberCount(tx)).toBe(before);
+      });
+    });
+
+    test("TST-024-1: the number of a revoked ST is not reused; the next ST follows it", async () => {
+      await rolledBack(async (tx) => {
+        const first = await issued(tx, { title: "Perjalanan Contoh Pertama" });
+        const second = await issued(tx, { title: "Perjalanan Contoh Kedua" });
+        const valueOf = async (documentId: string) =>
+          (
+            (await tx`
+              SELECT n.value::int AS value FROM awcms_ssk_documents d
+              JOIN awcms_ssk_document_numbers n ON n.id = d.number_id
+              WHERE d.id = ${documentId}::uuid
+            `) as { value: number }[]
+          )[0]!.value;
+        const firstValue = await valueOf(first.documents[0]!.id);
+
+        expect(await valueOf(second.documents[0]!.id)).toBe(firstValue + 1);
+
+        const revoked = await revoke(
+          tx,
+          world.users.kadis,
+          first.documents[0]!.id
+        );
+
+        expect(revoked.outcome).toBe("ok");
+
+        const third = await issued(tx, { title: "Perjalanan Contoh Ketiga" });
+
+        expect(await valueOf(third.documents[0]!.id)).toBe(firstValue + 2);
+        expect(third.documents[0]!.number).not.toBe(first.documents[0]!.number);
+      });
+    });
+
+    test("TST-024-2: the auditor reads the revoked number as void, with its reason", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+        const revoked = await revoke(tx, world.users.kadis, documents[0]!.id);
+
+        expect(revoked.outcome).toBe("ok");
+
+        const ctx = await enter(tx, world.users.auditor, "ssk.documents.read");
+        const page = await listNumberLedger(
+          tx,
+          ctx,
+          { search: null, year: null, documentType: "st", limit: 50 },
+          null
+        );
+        const entry = page.items.find(
+          (item) => item.formatted === documents[0]!.number
+        );
+
+        expect(entry).toMatchObject({
+          status: "void",
+          voidReason: REASON,
+          documentType: "st",
+          documentId: documents[0]!.id
+        });
+      });
+    });
+  });
+
+  // --- TST-025 ------------------------------------------------------------------------------
+
+  describe("a document is frozen (REQ-025)", () => {
+    test("TST-025-1: an ST keeps the template version it was issued with", async () => {
+      await adminRolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+        const before = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+
+        expect(documents[0]!.templateVersion).toBe(1);
+
+        // A second version of the template is published afterwards.
+        await seedPublishedTemplate(tx, {
+          tenantId: TENANT,
+          drafter: world.users.auditor,
+          publisher: world.users.kadis,
+          effectiveFrom: "2027-01-01",
+          blocks: [{ kind: "heading", text: "SURAT TUGAS BARU" }]
+        });
+
+        const view = await getDocumentView(
+          tx,
+          await enter(tx, world.users.operatorDinas, "ssk.documents.read"),
+          documents[0]!.id
+        );
+        const after = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+
+        expect(view!.templateVersion).toBe(1);
+        expect(after).toBe(before);
+        expect(after).not.toContain("SURAT TUGAS BARU");
+      });
+    });
+
+    test("TST-025-2: the application role cannot change the content of an issued document", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents
+            SET content_snapshot = '{"nomor":"X"}'::jsonb
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /content of an issued document/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents SET dated_on = '2027-03-01'
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /content of an issued document/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents SET template_id = ${spdTemplateId}::uuid
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /content of an issued document/
+        );
+      });
+    });
+  });
+
+  // --- TST-028 ------------------------------------------------------------------------------
+
+  describe("revocation (REQ-028; ALG-002)", () => {
+    test("TST-028-1: the final approver revokes an ST with a reason; the order is revoked and the print says DICABUT", async () => {
+      await rolledBack(async (tx) => {
+        const { order, documents } = await issued(tx, { withCost: true });
+
+        const revoked = await revoke(tx, world.users.kadis, documents[0]!.id);
+
+        expect(revoked.outcome).toBe("ok");
+
+        if (revoked.outcome === "ok") {
+          expect(revoked.document).toMatchObject({
+            status: "revoked",
+            revokeReason: REASON
+          });
+        }
+
+        // The travel orders and the duty order went with the ST.
+        const ctx = await enter(tx, world.users.auditor, "ssk.documents.read");
+        const all = await listDocumentsOfOrder(tx, ctx, order.id);
+
+        expect(all!.map((document) => document.status)).toEqual([
+          "revoked",
+          "revoked"
+        ]);
+
+        const orderRow = (await tx`
+          SELECT status, row_version::int AS row_version
+          FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+        `) as { status: string; row_version: number }[];
+
+        expect(orderRow[0]!.status).toBe("revoked");
+        expect(orderRow[0]!.row_version).toBe(order.rowVersion + 2);
+
+        const html = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+
+        expect(html).toContain("DICABUT");
+
+        // The revoked document cannot be revoked again.
+        const again = await revoke(tx, world.users.kadis, documents[0]!.id);
+
+        expect(again.outcome).toBe("state_conflict");
+      });
+    });
+
+    test("revoking one SPD touches nothing else", async () => {
+      await rolledBack(async (tx) => {
+        const { order, documents } = await issued(tx, { withCost: true });
+        const revoked = await revoke(tx, world.users.kadis, documents[1]!.id);
+
+        expect(revoked.outcome).toBe("ok");
+
+        const ctx = await enter(tx, world.users.auditor, "ssk.documents.read");
+        const all = await listDocumentsOfOrder(tx, ctx, order.id);
+
+        expect(all!.map((document) => document.status)).toEqual([
+          "issued",
+          "revoked"
+        ]);
+
+        const orderRow = (await tx`
+          SELECT status FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+        `) as { status: string }[];
+
+        expect(orderRow[0]!.status).toBe("issued");
+      });
+    });
+
+    test("TST-028-2: an operator without the final office cannot revoke, in the application or in the database", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+        const refused = await revoke(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+
+        expect(["not_office_holder", "not_found"]).toContain(refused.outcome);
+
+        // The same revocation written straight to the table, by an official who is
+        // in scope of the order but does not hold the final office, is refused.
+        await enter(tx, world.users.headBidang, "ssk.documents.revoke");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents
+            SET status = 'revoked', revoke_reason = ${REASON},
+                revoked_by = ${world.users.headBidang}::uuid, revoked_at = now()
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /NOT_OFFICE_HOLDER/
+        );
+      });
+    });
+
+    test("the head of a unit who is not the final approver cannot revoke either", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+        const refused = await revoke(
+          tx,
+          world.users.headBidang,
+          documents[0]!.id
+        );
+
+        expect(refused.outcome).toBe("not_office_holder");
+      });
+    });
+
+    test("a revocation needs a reason of ten characters, written by the person who signs it", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+
+        await enter(tx, world.users.kadis, "ssk.documents.revoke");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents
+            SET status = 'revoked', revoke_reason = 'salah',
+                revoked_by = ${world.users.kadis}::uuid, revoked_at = now()
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /REASON_REQUIRED/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents
+            SET status = 'revoked', revoke_reason = ${REASON},
+                revoked_by = ${world.users.sekretaris}::uuid, revoked_at = now()
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /NOT_OFFICE_HOLDER/
+        );
+      });
+    });
+
+    test("revocation is append-only: a revoked document never changes again, and nothing leads back to issued", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+        const revoked = await revoke(tx, world.users.kadis, documents[0]!.id);
+
+        expect(revoked.outcome).toBe("ok");
+
+        await enter(tx, world.users.kadis, "ssk.documents.revoke");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents SET status = 'issued'
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /STATE_CONFLICT/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_documents SET revoke_reason = 'alasan yang lain sekali'
+            WHERE id = ${documents[0]!.id}::uuid
+          `,
+          /STATE_CONFLICT/
+        );
+      });
+    });
+
+    test("a document is never deleted", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+
+        await enter(tx, world.users.kadis, "ssk.documents.revoke");
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`DELETE FROM awcms_ssk_documents WHERE id = ${documents[0]!.id}::uuid`,
+          /permission denied|cannot|never/i
+        );
+      });
+    });
+  });
+
+  // --- TST-049, TST-050 -----------------------------------------------------------------------
+
+  describe("the print form (REQ-049, REQ-050)", () => {
+    test("TST-049-1: the letterhead of a puskesmas ST names the government, the health office and the puskesmas, the last one in bold", async () => {
+      await adminRolledBack(async (tx) => {
+        // A government above the health office: the first line of the letterhead.
+        const government = (await tx`
+          INSERT INTO awcms_offices (tenant_id, office_code, office_name)
+          VALUES (${TENANT}, 'pemkab', 'Pemerintah Kabupaten Contoh')
+          RETURNING id
+        `) as { id: string }[];
+
+        await tx`
+          UPDATE awcms_offices SET parent_office_id = ${government[0]!.id}::uuid
+          WHERE tenant_id = ${TENANT} AND office_code = 'd0'
+        `;
+        // The letter office of the puskesmas: a user of the puskesmas with the
+        // operator role (the world has one operator, at the dinas).
+        await tx`
+          INSERT INTO awcms_access_policies (tenant_id, tenant_user_id, role_id, scope_id)
+          SELECT ${TENANT}, ${world.users.otherPkm}::uuid, r.id, ${TENANT}
+          FROM awcms_roles r
+          WHERE r.tenant_id = ${TENANT} AND r.role_code = 'ssk_operator_surat'
+        `;
+
+        const order = await readyOrder(
+          tx,
+          world.users.creatorPkm,
+          world.units.pkm,
+          [world.employments.execPkm],
+          false
+        );
+        const submitted = await submit(
+          tx,
+          world.users.creatorPkm,
+          order.id,
+          order.rowVersion
+        );
+
+        expect(submitted.outcome).toBe("ok");
+        await approveAllAs(tx, order.id, [
+          world.users.kepalaTu,
+          world.users.kapus
+        ]);
+
+        const rows = (await tx`
+          SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders
+          WHERE id = ${order.id}::uuid
+        `) as { row_version: number }[];
+        const result = await issue(
+          tx,
+          { id: order.id, rowVersion: rows[0]!.row_version },
+          world.users.otherPkm
+        );
+
+        expect(result.outcome).toBe("ok");
+
+        if (result.outcome !== "ok") {
+          return;
+        }
+
+        const html = await printHtml(
+          tx,
+          world.users.otherPkm,
+          result.documents[0]!.id
+        );
+
+        expect(html).toContain("<p>Pemerintah Kabupaten Contoh</p>");
+        expect(html).toContain("<p>Kantor d0</p>");
+        expect(html).toContain("<p><strong>Kantor pkm</strong></p>");
+        expect(html.indexOf("Pemerintah Kabupaten Contoh")).toBeLessThan(
+          html.indexOf("Kantor d0")
+        );
+        expect(html.indexOf("Kantor d0")).toBeLessThan(
+          html.indexOf("<strong>Kantor pkm</strong>")
+        );
+        // The head of the puskesmas signs.
+        expect(html).toContain("Kepala Kantor pkm");
+      });
+    });
+
+    test("TST-050-1: the ST names the head of the institution and the SPD names the registered signer", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx, { withCost: true });
+        const st = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+        const spd = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[1]!.id
+        );
+
+        // The ST is signed by the final approver, titled as the head of the dinas.
+        expect(st).toContain("Pejabat Contoh 04");
+        expect(st).toContain("Kepala Kantor d0");
+        // The SPD is signed by the registered commitment officer.
+        expect(spd).toContain("Pejabat Contoh 09");
+        expect(spd).toContain("Pejabat Pembuat Komitmen");
+        expect(spd).not.toContain("Pejabat Contoh 04");
+      });
+    });
+
+    test("TST-050-2: with no registered signer of the travel orders nothing is issued and no number is spent", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await approvedOrder(tx, { withCost: true });
+
+        await tx`
+          UPDATE awcms_ssk_office_holders
+          SET revoked_at = now(), revoke_reason = 'Masa jabatan berakhir.'
+          WHERE role_key = 'commitment_officer'
+        `;
+
+        const before = await numberCount(tx);
+        const result = await issue(tx, order);
+
+        expect(result.outcome).toBe("no_spd_issuer");
+        expect(await numberCount(tx)).toBe(before);
+
+        const orderRow = (await tx`
+          SELECT status FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+        `) as { status: string }[];
+
+        expect(orderRow[0]!.status).toBe("approved");
+      });
+    });
+
+    test("TST-049-2: an SPD has a back sheet with the arrival and departure columns", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx, { withCost: true });
+        const html = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[1]!.id
+        );
+
+        expect(html).toContain('class="back-sheet"');
+        expect(html).toContain("Tiba (tanggal, nama, NIP)");
+        expect(html).toContain("Berangkat (tanggal, nama, NIP)");
+        expect(html).toContain(
+          '<link rel="stylesheet" href="/css/ssk-print.css">'
+        );
+        expect(html).not.toContain("<style");
+        expect(html).not.toContain("<script");
+      });
+    });
+  });
+
+  // --- RLS across units ------------------------------------------------------------------------
+
+  describe("scope across units (THR-001)", () => {
+    test("an official of another unit reads neither the documents nor the numbers of the order", async () => {
+      await rolledBack(async (tx) => {
+        const { order, documents } = await issued(tx);
+        const stranger = await enter(
+          tx,
+          world.users.headBidang2,
+          "ssk.documents.read"
+        );
+
+        expect(
+          await getDocumentView(tx, stranger, documents[0]!.id)
+        ).toBeNull();
+        expect(await listDocumentsOfOrder(tx, stranger, order.id)).toBeNull();
+
+        const page = await listNumberLedger(
+          tx,
+          stranger,
+          { search: null, year: null, documentType: null, limit: 50 },
+          null
+        );
+
+        expect(
+          page.items.some((item) => item.documentId === documents[0]!.id)
+        ).toBe(false);
+
+        // The creator of the order reads its documents (scope: own).
+        const creator = await enter(
+          tx,
+          world.users.creatorBidang,
+          "ssk.documents.read"
+        );
+
+        expect(
+          await getDocumentView(tx, creator, documents[0]!.id)
+        ).not.toBeNull();
+      });
+    });
+
+    test("the worker role has no access to the number tables", async () => {
+      const rows = (await getAdminSql()`
+        SELECT has_table_privilege('awcms_worker', 'awcms_ssk_number_sequences', 'SELECT') AS seq,
+               has_table_privilege('awcms_worker', 'awcms_ssk_document_numbers', 'SELECT') AS num,
+               has_table_privilege('awcms_app', 'awcms_ssk_number_sequences', 'DELETE') AS seq_del,
+               has_table_privilege('awcms_app', 'awcms_ssk_document_numbers', 'DELETE') AS num_del
+      `) as {
+        seq: boolean;
+        num: boolean;
+        seq_del: boolean;
+        num_del: boolean;
+      }[];
+
+      expect(rows[0]).toEqual({
+        seq: false,
+        num: false,
+        seq_del: false,
+        num_del: false
+      });
+    });
+  });
+
+  // --- the guards of sql/9021, attacked ------------------------------------------------------
+
+  describe("the number book guards (sql/9021)", () => {
+    const sequenceOf = async (tx: Bun.TransactionSQL, by: string) => {
+      const numberId = await seedDocumentNumber(tx, {
+        tenantId: TENANT,
+        unitId: world.units.bidang,
+        createdBy: by,
+        year: 2031
+      });
+      const rows = (await tx`
+        SELECT s.id AS sequence_id, n.id AS number_id, s.last_value::int AS last_value
+        FROM awcms_ssk_document_numbers n
+        JOIN awcms_ssk_number_sequences s ON s.id = n.sequence_id
+        WHERE n.id = ${numberId}::uuid
+      `) as { sequence_id: string; number_id: string; last_value: number }[];
+
+      return rows[0]!;
+    };
+
+    test("a number that skips the counter is refused (gap)", async () => {
+      await rolledBack(async (tx) => {
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+
+        const series = await sequenceOf(tx, world.users.operatorDinas);
+
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            INSERT INTO awcms_ssk_document_numbers
+              (tenant_id, sequence_id, unit_id, value, formatted, created_by)
+            VALUES (${TENANT}, ${series.sequence_id}::uuid, ${world.units.bidang}::uuid,
+                    ${series.last_value + 1}, 'CONTOH/GAP/1', ${world.users.operatorDinas}::uuid)
+          `,
+          /NUMBER_GAP/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_number_sequences SET last_value = last_value + 2
+            WHERE id = ${series.sequence_id}::uuid
+          `,
+          /NUMBER_GAP/
+        );
+      });
+    });
+
+    test("the counter never goes down and a counter that moved without a number is refused at commit", async () => {
+      await rolledBack(async (tx) => {
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+
+        const series = await sequenceOf(tx, world.users.operatorDinas);
+
+        await seedDocumentNumber(tx, {
+          tenantId: TENANT,
+          unitId: world.units.bidang,
+          createdBy: world.users.operatorDinas,
+          year: 2031
+        });
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_number_sequences SET last_value = last_value - 1
+            WHERE id = ${series.sequence_id}::uuid
+          `,
+          /NUMBER_GAP/
+        );
+
+        // A counter raised by one with no number behind it passes the row guard and
+        // is caught when the transaction closes.
+        await tx`
+          UPDATE awcms_ssk_number_sequences SET last_value = last_value + 1
+          WHERE id = ${series.sequence_id}::uuid
+        `;
+        await refusedInSavepoint(
+          tx,
+          async (sp) => {
+            await sp`SET CONSTRAINTS ALL IMMEDIATE`;
+          },
+          /NUMBER_GAP/
+        );
+      });
+    });
+
+    test("a number is never deleted, changed or reused, and a series is never deleted", async () => {
+      await rolledBack(async (tx) => {
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+
+        const series = await sequenceOf(tx, world.users.operatorDinas);
+
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`DELETE FROM awcms_ssk_document_numbers WHERE id = ${series.number_id}::uuid`,
+          /permission denied|NUMBER_FROZEN/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`DELETE FROM awcms_ssk_number_sequences WHERE id = ${series.sequence_id}::uuid`,
+          /permission denied|NUMBER_FROZEN/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_document_numbers SET formatted = 'CONTOH/UBAH/1'
+            WHERE id = ${series.number_id}::uuid
+          `,
+          /NUMBER_FROZEN/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_number_sequences SET pattern = 'CONTOH/{seq}/BARU/{year}'
+            WHERE id = ${series.sequence_id}::uuid
+          `,
+          /NUMBER_FROZEN/
+        );
+        // The same written number twice in a tenant is refused by its unique key.
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            INSERT INTO awcms_ssk_number_sequences
+              (tenant_id, unit_id, document_type, year, last_value, pattern, created_by)
+            VALUES (${TENANT}, ${world.units.bidang}::uuid, 'st', 2031, 1,
+                    'CONTOH/{seq}/{year}', ${world.users.operatorDinas}::uuid)
+          `,
+          /duplicate key|unique/i
+        );
+      });
+    });
+
+    test("a number turns void only with its revoked document and the same reason, and never goes back", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx);
+        const numberId = (
+          (await tx`
+            SELECT number_id AS id FROM awcms_ssk_documents WHERE id = ${documents[0]!.id}::uuid
+          `) as { id: string }[]
+        )[0]!.id;
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_document_numbers
+            SET status = 'void', void_reason = ${REASON}, voided_at = now()
+            WHERE id = ${numberId}::uuid
+          `,
+          /NUMBER_FROZEN/
+        );
+
+        const revoked = await revoke(tx, world.users.kadis, documents[0]!.id);
+
+        expect(revoked.outcome).toBe("ok");
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_document_numbers SET status = 'issued', void_reason = NULL, voided_at = NULL
+            WHERE id = ${numberId}::uuid
+          `,
+          /NUMBER_FROZEN/
+        );
+      });
+    });
+  });
+
+  describe("the document guards (sql/9021)", () => {
+    const insertDocument = async (
+      sp: Bun.SQL,
+      input: {
+        orderId: string;
+        by: string;
+        documentType?: "st" | "spd";
+        memberId?: string | null;
+        numberType?: "st" | "spd";
+        numberId?: string;
+      }
+    ) => {
+      const rounds = (await sp`
+        SELECT r.id FROM awcms_ssk_duty_order_rounds r
+        JOIN awcms_ssk_duty_orders d ON d.id = r.duty_order_id AND d.current_round = r.round_no
+        WHERE d.id = ${input.orderId}::uuid
+      `) as { id: string }[];
+      const numberId =
+        input.numberId ??
+        (await seedDocumentNumber(sp, {
+          tenantId: TENANT,
+          unitId: world.units.bidang,
+          createdBy: input.by,
+          documentType: input.numberType ?? input.documentType ?? "st"
+        }));
+      const type = input.documentType ?? "st";
+
+      return sp`
+        INSERT INTO awcms_ssk_documents
+          (tenant_id, duty_order_id, round_id, document_type, member_id, number_id,
+           template_id, content_snapshot, content_sha256, dated_on, issuance_mode, created_by)
+        VALUES (${TENANT}, ${input.orderId}::uuid, ${rounds[0]!.id}::uuid, ${type},
+                ${input.memberId ?? null}::uuid, ${numberId}::uuid,
+                ${type === "st" ? stTemplateId : spdTemplateId}::uuid,
+                '{"v":1}'::jsonb, ${"1".repeat(64)}, ${DATED_ON}, 'paper', ${input.by}::uuid)
+      `;
+    };
+
+    test("SOD-04 at the table: a decider cannot write the document, an operator can", async () => {
+      await rolledBack(async (tx) => {
+        const order = await approvedOrder(tx);
+
+        await enter(tx, world.users.kadis, "ssk.documents.publish");
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            insertDocument(sp, { orderId: order.id, by: world.users.kadis }),
+          /SELF_DECISION|SOD-04|row-level security/
+        );
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await insertDocument(tx, {
+          orderId: order.id,
+          by: world.users.operatorDinas
+        });
+      });
+    });
+
+    test("a document needs an approved order, a number of its own type and a template of its own type", async () => {
+      await rolledBack(async (tx) => {
+        const order = await approvedOrder(tx);
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            insertDocument(sp, {
+              orderId: order.id,
+              by: world.users.operatorDinas,
+              numberType: "spd"
+            }),
+          /NUMBER_MISMATCH/
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`
+            UPDATE awcms_ssk_duty_orders SET status = 'issued', row_version = row_version + 1
+            WHERE id = ${order.id}::uuid
+          `,
+          /DOCUMENT_MISSING/
+        );
+      });
+    });
+
+    test("one number carries one document, and a live ST is unique per order", async () => {
+      await rolledBack(async (tx) => {
+        const order = await approvedOrder(tx);
+        const other = await approvedOrder(tx, {
+          title: "Perjalanan Contoh Lain"
+        });
+
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+
+        const numberId = await seedDocumentNumber(tx, {
+          tenantId: TENANT,
+          unitId: world.units.bidang,
+          createdBy: world.users.operatorDinas
+        });
+
+        await insertDocument(tx, {
+          orderId: order.id,
+          by: world.users.operatorDinas,
+          numberId
+        });
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            insertDocument(sp, {
+              orderId: other.id,
+              by: world.users.operatorDinas,
+              numberId
+            }),
+          /duplicate key|unique/i
+        );
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            insertDocument(sp, {
+              orderId: order.id,
+              by: world.users.operatorDinas
+            }),
+          /duplicate key|unique/i
+        );
+      });
+    });
+
+    test("a revoked order is written with its revoked ST, by the same person", async () => {
+      await rolledBack(async (tx) => {
+        const { order } = await issued(tx);
+
+        await enter(tx, world.users.kadis, "ssk.documents.revoke");
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            UPDATE awcms_ssk_duty_orders SET status = 'revoked', row_version = row_version + 1
+            WHERE id = ${order.id}::uuid
+          `,
+          /DOCUMENT_MISSING/
+        );
+      });
+    });
+  });
+});

@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "8a15bcd8da36fbd63c5bf626bb895eb368e95fce25c679403755d7f67255eb3b",
+  "contractSha256": "f8e283865e7c2ada47e03e12fac8096bae89dd503db15167df8b577e64f3f753",
   "summary": {
-    "operations": 1113,
-    "fixtures": 2703,
+    "operations": 1118,
+    "fixtures": 2712,
     "declared": 13,
-    "generated": 2690,
+    "generated": 2699,
     "skipped": 20
   },
   "sharedResponses": {
@@ -58701,6 +58701,42 @@
         }
       }
     },
+    "GET /api/v1/ssk/document-numbers": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "formatted": "example",
+                  "value": 1,
+                  "documentType": "st",
+                  "year": 1,
+                  "status": "issued",
+                  "voidReason": "example",
+                  "documentId": "00000000-0000-4000-8000-000000000000"
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskNumberLedger"
+    },
     "GET /api/v1/ssk/document-templates": {
       "responses": {
         "200": {
@@ -58885,6 +58921,44 @@
         }
       }
     },
+    "GET /api/v1/ssk/documents/{documentId}": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "dutyOrderId": "00000000-0000-4000-8000-000000000000",
+              "documentType": "st",
+              "memberId": "00000000-0000-4000-8000-000000000000",
+              "number": "example",
+              "datedOn": "2026-01-01",
+              "templateVersion": 1,
+              "status": "issued",
+              "contentSha256": "example",
+              "signedFile": {},
+              "revokeReason": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskDocumentGet"
+    },
     "GET /api/v1/ssk/documents/{documentId}/print": {
       "responses": {
         "400": {
@@ -58901,6 +58975,69 @@
         }
       },
       "operationId": "sskDocumentPrint"
+    },
+    "POST /api/v1/ssk/documents/{documentId}/revoke": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "dutyOrderId": "00000000-0000-4000-8000-000000000000",
+              "documentType": "st",
+              "memberId": "00000000-0000-4000-8000-000000000000",
+              "number": "example",
+              "datedOn": "2026-01-01",
+              "templateVersion": 1,
+              "status": "issued",
+              "contentSha256": "example",
+              "signedFile": {},
+              "revokeReason": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDocumentRevoke",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "reason": "examplexxx"
+        }
+      }
     },
     "POST /api/v1/ssk/duty-conflicts": {
       "responses": {
@@ -59509,6 +59646,116 @@
           "lines": [],
           "departFrom": "example",
           "transportMode": "example",
+          "rowVersion": 1
+        }
+      }
+    },
+    "GET /api/v1/ssk/duty-orders/{dutyOrderId}/documents": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "documents": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "dutyOrderId": "00000000-0000-4000-8000-000000000000",
+                  "documentType": "st",
+                  "memberId": "00000000-0000-4000-8000-000000000000",
+                  "number": "example",
+                  "datedOn": "2026-01-01",
+                  "templateVersion": 1,
+                  "status": "issued",
+                  "contentSha256": "example",
+                  "signedFile": {},
+                  "revokeReason": "example"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskDocumentList"
+    },
+    "POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "documents": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "dutyOrderId": "00000000-0000-4000-8000-000000000000",
+                  "documentType": "st",
+                  "memberId": "00000000-0000-4000-8000-000000000000",
+                  "number": "example",
+                  "datedOn": "2026-01-01",
+                  "templateVersion": 1,
+                  "status": "issued",
+                  "contentSha256": "example",
+                  "signedFile": {},
+                  "revokeReason": "example"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDocumentIssue",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "datedOn": "2026-01-01",
           "rowVersion": 1
         }
       }

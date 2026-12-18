@@ -993,6 +993,11 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   awcms_ssk_approval_steps: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_approval_decisions: ["SELECT", "INSERT"],
   awcms_ssk_documents: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9020` (issue S1/19): the counter of a number series rises by one (column
+  // grant on `last_value`, a trigger refuses any other change) and a number turns
+  // void with its document (column grant on `status`, `void_reason`, `voided_at`).
+  awcms_ssk_number_sequences: ["SELECT", "INSERT", "UPDATE"],
+  awcms_ssk_document_numbers: ["SELECT", "INSERT", "UPDATE"],
   // `sql/9004` (issue S1/03): a unit's villages are replaced as a set, so the
   // runtime role may INSERT and DELETE rows; a row is never changed in place (a
   // trigger refuses UPDATE for every role and the privilege is revoked).

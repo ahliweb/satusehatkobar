@@ -310,6 +310,16 @@ export const sskModule = defineModule({
       activityCode: "documents",
       action: "read",
       description: "Membaca, mencetak, dan mengunduh dokumen"
+    },
+    {
+      activityCode: "documents",
+      action: "publish",
+      description: "Menerbitkan dokumen dan memakai nomor"
+    },
+    {
+      activityCode: "documents",
+      action: "revoke",
+      description: "Mencabut dokumen terbit"
     }
   ],
   // Retention: the sixteen tables answer in `BOUNDED_BY_DESIGN`
@@ -454,11 +464,30 @@ export const sskModule = defineModule({
       key: "ssk.documents",
       tableName: "awcms_ssk_documents",
       ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [
+        { column: "created_by", references: "tenant_user" },
+        { column: "revoked_by", references: "tenant_user" }
+      ],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Issued letters are administrative records; the content snapshot may name the executors and is a signed or numbered document, so it is retained and not part of a portability export. The links to a person are the created_by stamp (the issuer) and the revoked_by stamp (the final approver who revoked it). The retention period is the owner's decision (OD-09)."
+    },
+    stampOnly({
+      key: "number_sequences",
+      tableName: "awcms_ssk_number_sequences",
+      rationale:
+        "A counter per unit, document type and year; the only link to a person is the created_by stamp. It is retained, never purged: its last value is what keeps the numbers gap-free."
+    }),
+    {
+      key: "ssk.document_numbers",
+      tableName: "awcms_ssk_document_numbers",
+      ownerModuleKey: SSK_MODULE_KEY,
       subjectColumns: [{ column: "created_by", references: "tenant_user" }],
       exportable: false,
       erasure: "retain_under_obligation",
       rationale:
-        "Issued letters are administrative records; the content snapshot may name the executors and is a signed or numbered document, so it is retained and not part of a portability export. The link to a person is the created_by stamp (the issuer). The retention period is the owner's decision (OD-09)."
+        "The number book: every number ever used, void ones with the reason a document was revoked. A number is never reused or deleted (REQ-024), so the row is retained under the numbering obligation and is not part of a portability export. The link to a person is the created_by stamp (the issuer). The retention period is the owner's decision (OD-09)."
     }
   ]
 });

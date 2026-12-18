@@ -17,8 +17,15 @@
  * does not know, or one that is malformed, is skipped rather than guessed at, and a
  * snapshot that is not an object of this shape prints the title alone.
  *
- * Every text is escaped, the page carries no script and no external resource, and
- * the full employee number appears only because the snapshot holds it (REQ-035: a
+ * A table block may carry `head`, the titles of its columns. The block `itinerary`
+ * is the back of a travel order and starts a new sheet (ALG-009: two A4 sheets).
+ *
+ * Every text is escaped, the page carries no script, and its one resource is the
+ * same-origin style sheet below: the page policy of the platform is `style-src
+ * 'self'`, which an inline `<style>` would break (finding of S1/18). A revoked
+ * document prints with the word DICABUT across it (TST-028-1); the revocation is
+ * read from the document's own row, never from the snapshot, which does not change.
+ * The full employee number appears only because the snapshot holds it (REQ-035: a
  * print is the one place that shows it, and each opening is audited).
  *
  * Pure: no database, no clock.
@@ -27,8 +34,14 @@ type Block = {
   kind: string;
   text?: string;
   lines?: string[];
+  head?: string[];
   rows?: string[][];
+  /** The index of the line printed in bold: the name of the institution on a letterhead. */
+  strong?: number;
 };
+
+/** The style sheet of the print form, served by the application itself. */
+export const PRINT_STYLESHEET_PATH = "/css/ssk-print.css";
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "&": "&amp;",
@@ -84,7 +97,12 @@ function readBlocks(value: unknown): Block[] {
       kind: entry.kind,
       text: textOf(entry.text),
       lines: stringList(entry.lines),
-      rows: rowList(entry.rows)
+      head: stringList(entry.head),
+      rows: rowList(entry.rows),
+      strong:
+        typeof entry.strong === "number" && Number.isInteger(entry.strong)
+          ? entry.strong
+          : undefined
     });
   }
 
@@ -94,7 +112,13 @@ function readBlocks(value: unknown): Block[] {
 function paragraphs(block: Block): string {
   const lines = block.lines ?? (block.text !== undefined ? [block.text] : []);
 
-  return lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
+  return lines
+    .map((line, index) =>
+      index === block.strong
+        ? `<p><strong>${escapeHtml(line)}</strong></p>`
+        : `<p>${escapeHtml(line)}</p>`
+    )
+    .join("");
 }
 
 function renderBlock(block: Block): string {
@@ -113,8 +137,12 @@ function renderBlock(block: Block): string {
     case "destinations":
     case "itinerary": {
       const rows = block.rows ?? [];
+      const head = block.head
+        ? `<thead><tr>${block.head.map((cell) => `<th>${escapeHtml(cell)}</th>`).join("")}</tr></thead>`
+        : "";
+      const sheet = block.kind === "itinerary" ? ' class="back-sheet"' : "";
 
-      return `<table><tbody>${rows
+      return `<table${sheet}>${head}<tbody>${rows
         .map(
           (row) =>
             `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`
@@ -126,24 +154,23 @@ function renderBlock(block: Block): string {
   }
 }
 
-const STYLE =
-  "body{font:12pt/1.4 'Times New Roman',serif;margin:2cm;color:#000}" +
-  "h1{font-size:14pt;text-align:center;text-decoration:underline;margin:1em 0}" +
-  ".letterhead{text-align:center;font-weight:bold;border-bottom:2px solid #000;margin-bottom:1em}" +
-  "p{margin:.25em 0}table{border-collapse:collapse;width:100%;margin:.5em 0}" +
-  "td{border:1px solid #000;padding:.2em .4em;vertical-align:top}" +
-  ".signature{margin-top:2em;margin-left:55%}.initials{font-size:10pt}";
-
 /** The whole HTML page of a document snapshot. */
-export function renderDocumentHtml(snapshot: unknown): string {
+export function renderDocumentHtml(
+  snapshot: unknown,
+  options: { revoked?: boolean } = {}
+): string {
   const record = isRecord(snapshot) ? snapshot : {};
   const title = textOf(record.title) ?? "Dokumen";
   const number = textOf(record.number);
   const body = readBlocks(record.blocks).map(renderBlock).join("");
+  const mark = options.revoked
+    ? '<div class="revoked-mark" role="note">DICABUT</div>'
+    : "";
 
   return (
     '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
     `<title>${escapeHtml(number ? `${title} ${number}` : title)}</title>` +
-    `<style>${STYLE}</style></head><body>${body}</body></html>`
+    `<link rel="stylesheet" href="${PRINT_STYLESHEET_PATH}"></head>` +
+    `<body${options.revoked ? ' class="revoked"' : ""}>${mark}${body}</body></html>`
   );
 }

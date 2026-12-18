@@ -614,7 +614,9 @@ export const SSK_COST_ACCESS_PERMISSIONS: readonly string[] = [
  * see the masked number.
  */
 export const SSK_DOCUMENT_ACCESS_PERMISSIONS: readonly string[] = [
-  "ssk.documents.read"
+  "ssk.documents.read",
+  // Issuing freezes the full employee numbers into the letter (S1/19).
+  "ssk.documents.publish"
 ];
 
 export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
@@ -643,7 +645,9 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_orders.cancel",
   "ssk.duty_decisions.approve",
   "ssk.duty_decisions.reject",
-  "ssk.documents.read"
+  "ssk.documents.read",
+  "ssk.documents.publish",
+  "ssk.documents.revoke"
 ];
 
 /** Guards of the operations built so far; literal objects, see the header. */
@@ -733,6 +737,16 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "documents",
       action: "read" as const
+    },
+    publish: {
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "publish" as const
+    },
+    revoke: {
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "revoke" as const
     }
   },
   units: {

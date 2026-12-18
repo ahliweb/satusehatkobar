@@ -5,7 +5,8 @@
 # the approval flow and letter template operations of S1/06, the eight agenda
 # operations of S1/09, the duty order draft operations of S1/12 (create, update,
 # costs, conflict check, submit, staff search, print view), the cancellation and the
-# approval preview of S1/15 and the queue and the decision of S1/16.
+# approval preview of S1/15, the queue and the decision of S1/16 and the five
+# issuance operations of S1/19 (issue, list, get, revoke, number book).
 # The product contract with every planned operation is docs/ssk/kontrak/openapi.yaml;
 # this file carries only what the code implements, with the platform's shared
 # parameters and responses. Every operation is gated by an `ssk.*` permission and
@@ -787,6 +788,270 @@ paths:
             text/html:
               schema:
                 type: string
+  /api/v1/ssk/duty-orders/{dutyOrderId}/documents:
+    get:
+      operationId: sskDocumentList
+      tags:
+        - Satu Sehat Kobar
+      summary: Documents issued for a duty order
+      description: "Gated by `ssk.documents.read`. The documents issued for one duty order: the ST first, then the travel orders in the order of their executors. Metadata only; the content is read through the print form. An order outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, and the refusal is audited."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskIssueResult"
+                  meta:
+                    type: object
+    post:
+      operationId: sskDocumentIssue
+      tags:
+        - Satu Sehat Kobar
+      summary: Issue the ST and the travel orders of an approved duty order
+      description: "Gated by `ssk.documents.publish`. In ONE transaction (ALG-004): issues the ST, and one SPD per executor when the order has a cost, each with the next number of its series (gap-free per unit, type and year, enforced by the database), each frozen from the approved round and the template in force on `datedOn`, and moves the order to `issued`. Refused with `409 NOT_APPROVED` when the order is not approved or was issued already, `409 STALE_VERSION` on a stale `rowVersion`, `409 TEMPLATE_NOT_PUBLISHED` when no template is in force, `409 NO_SPD_ISSUER` when no commitment officer is registered for the institution (these refusals come before any number is taken, so no number is lost) and `403 SELF_DECISION` when the caller decided on the order (SOD-04). An order outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.documents.publish
+      parameters:
+        - name: dutyOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskIssueWrite"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STALE_VERSION, NOT_APPROVED, TEMPLATE_NOT_PUBLISHED, NO_SPD_ISSUER or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The documents, issued and numbered.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskIssueResult"
+                  meta:
+                    type: object
+  /api/v1/ssk/documents/{documentId}:
+    get:
+      operationId: sskDocumentGet
+      tags:
+        - Satu Sehat Kobar
+      summary: Metadata of a document
+      description: "Gated by `ssk.documents.read`. Number, date, template version, status, content fingerprint, signed file and revocation reason. Never the content, which only the print form shows. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, and the refusal is audited."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDocument"
+                  meta:
+                    type: object
+  /api/v1/ssk/documents/{documentId}/revoke:
+    post:
+      operationId: sskDocumentRevoke
+      tags:
+        - Satu Sehat Kobar
+      summary: Revoke an issued document
+      description: "Gated by `ssk.documents.revoke`. Revokes an issued or signed document (REQ-028, ALG-002). The caller must hold the final approver office of the order's flow today (`403 NOT_OFFICE_HOLDER`; the database asks again) and needs a fresh step-up (`403 STEP_UP_REQUIRED`; complete it at `POST /api/v1/auth/mfa/step-up`). The reason (10 to 1000 characters) is kept on the document and on its number, which turns void and is never reused; it is never written to the audit log. Revoking an ST revokes its travel orders and the duty order with it; revoking one SPD touches nothing else. A document that is revoked already is `409 STATE_CONFLICT`. A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.documents.revoke
+      x-step-up: true
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskOfficeHolderRevoke"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The revoked document.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDocument"
+                  meta:
+                    type: object
+  /api/v1/ssk/document-numbers:
+    get:
+      operationId: sskNumberLedger
+      tags:
+        - Satu Sehat Kobar
+      summary: The number book
+      description: "Gated by `ssk.documents.read`. Every number ever used, newest first, keyset paginated; a void number carries the reason its document was revoked (REQ-024). A number is visible to whoever can see its document. `year` is 2000 to 2100."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - name: year
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: documentType
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SskDocumentType"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: A page of numbers.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskNumberEntry"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
   /api/v1/ssk/units:
     get:
       operationId: sskUnitList
@@ -2544,7 +2809,8 @@ components:
         - admin_head
         - finance_verifier
         - final_approver
-      description: The contract also lists `commitment_officer` (the SPD issuer, a later slice); the register takes the five approval roles until the owner decides how that role is stored.
+        - commitment_officer
+      description: The five roles of the approval flow and the commitment officer, who signs the travel orders (OD-04). Only the five take a step of an approval policy; the commitment officer is registered for the unit of the institution and is never a step.
     SskCapacity:
       type: string
       enum:
@@ -3419,3 +3685,106 @@ components:
           type: string
         unitName:
           type: string
+    SskDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - dutyOrderId
+        - documentType
+        - memberId
+        - number
+        - datedOn
+        - templateVersion
+        - status
+        - contentSha256
+        - signedFile
+        - revokeReason
+      properties:
+        id:
+          type: string
+          format: uuid
+        dutyOrderId:
+          type: string
+          format: uuid
+        documentType:
+          $ref: "#/components/schemas/SskDocumentType"
+        memberId:
+          type: string
+          format: uuid
+          nullable: true
+        number:
+          type: string
+        datedOn:
+          type: string
+          format: date
+        templateVersion:
+          type: integer
+        status:
+          type: string
+          enum:
+            - issued
+            - signed
+            - revoked
+        contentSha256:
+          type: string
+        signedFile:
+          nullable: true
+          description: Always null until the upload slice (S1/20) gives a document a signed file.
+          type: object
+        revokeReason:
+          type: string
+          nullable: true
+    SskIssueWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - datedOn
+        - rowVersion
+      properties:
+        datedOn:
+          type: string
+          format: date
+        rowVersion:
+          type: integer
+          minimum: 1
+    SskIssueResult:
+      type: object
+      required:
+        - documents
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/SskDocument"
+    SskNumberEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - formatted
+        - value
+        - documentType
+        - year
+        - status
+        - voidReason
+        - documentId
+      properties:
+        formatted:
+          type: string
+        value:
+          type: integer
+        documentType:
+          $ref: "#/components/schemas/SskDocumentType"
+        year:
+          type: integer
+        status:
+          type: string
+          enum:
+            - issued
+            - void
+        voidReason:
+          type: string
+          nullable: true
+        documentId:
+          type: string
+          format: uuid
