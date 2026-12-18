@@ -142,6 +142,12 @@ export const PUBLIC_ASSET_AUDIENCE: Readonly<
   "icons/icon-512.png": "app",
   "icons/icon-maskable-512.png": "app",
   "icons/apple-touch-icon.png": "app",
+  // Satu Sehat Kobar S1/19 (derived product): the static stylesheet of the print form
+  // of an issued letter, linked by `ssk/domain/document-print.ts` (`PRINT_STYLESHEET_PATH`) and served
+  // as a file because the platform middleware replaces the page's own CSP with
+  // `style-src 'self'`, so an inline style is refused. The form is the API's HTML
+  // for a signed-in clerk (`GET .../documents/{id}/print`). A reader never fetches it.
+  "css/ssk-print.css": "app",
 
   /*
    * ADR-0120 — the self-hosted typeface, `font` audience.
@@ -2348,8 +2354,18 @@ export const READER_BUDGET_BYTES = 39_000;
  * order screen is unchanged in size class. No screen carries a hand-copied form
  * lifecycle (they bind through `admin-form-client.ts`); the dictionary is rendered
  * into the page, not into a script. Same rounding rule as the raises above.
+ *
+ * **Satu Sehat Kobar S1/22 (derived product) then raises it to 734,000 B**,
+ * MEASURED 733,946 B on a local build of the S1/22 head (+1,391 B over the 732,555 B
+ * of S1/18). The delta is one file and no script: `css/ssk-print.css`, the static
+ * stylesheet of the print form of an issued letter (S1/19), declared `app` in
+ * `PUBLIC_ASSET_AUDIENCE` (the form is the API's HTML for a signed-in clerk, and
+ * a reader never fetches it). S1/19 added the file without that declaration, so a
+ * build failed the audience check; S1/20 to S1/22 added no client script of their own
+ * (S1/22 changes which permission each existing control asks, in server-rendered
+ * pages). Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 732_700;
+export const APP_BUDGET_BYTES = 734_000;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

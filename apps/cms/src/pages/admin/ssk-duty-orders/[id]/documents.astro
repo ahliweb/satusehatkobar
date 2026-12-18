@@ -22,13 +22,11 @@
  *
  * ## Access
  *
- * The entry asks for `ssk.documents.read`. Until the document server exists
- * (S1/19, S1/20) the controls that issue, upload and revoke follow that same key.
- *
- * TODO(S1/22): the issue control follows `ssk.documents.publish`, the upload
- * control `ssk.documents.update` and the revoke control `ssk.documents.revoke`,
- * once S1/19 and S1/20 seed them. A control that is shown is not an authorization:
- * the API and the database enforce every key again.
+ * The entry asks for `ssk.documents.read`. Since S1/22 the issue control follows
+ * `ssk.documents.publish`, the upload control `ssk.documents.update` and the revoke
+ * control `ssk.documents.revoke`, one question each. A control that is shown is not
+ * an authorization: the API and the database enforce every key again, and a reader
+ * who holds only `ssk.documents.read` sees the letters and no control.
  */
 import AdminLayout from "../../../../layouts/AdminLayout.astro";
 import "../../../../styles/admin-screens.css";
@@ -52,16 +50,23 @@ const screen = await loadAdminScreen({
     activityCode: "documents",
     action: "read"
   },
-  // TODO(S1/22): one question per control, with the keys named above.
-  load: async ({ can }) => {
-    const allowed = await can({
+  load: async ({ can }) => ({
+    publish: await can({
       moduleKey: "ssk",
       activityCode: "documents",
-      action: "read"
-    });
-
-    return { publish: allowed, update: allowed, revoke: allowed };
-  },
+      action: "publish"
+    }),
+    update: await can({
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "update"
+    }),
+    revoke: await can({
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "revoke"
+    })
+  }),
   onError: (error) => {
     logAdminPageError(
       "admin/ssk-duty-orders/[id]/documents.astro: the entry decision could not be made",

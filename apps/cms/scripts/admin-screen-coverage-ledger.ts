@@ -400,22 +400,14 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // nothing, so a live-counts panel on `/admin/omnichannel-inbox` (reusing
   // `delivery-progress-client.ts`) is the recorded follow-up. It claims this key
   // and removes it from this ledger in that change.
-  "omnichannel_inbox.status.read",
+  "omnichannel_inbox.status.read"
 
-  // ssk (2) - Satu Sehat Kobar, issue S1/19. The issuance server seeds
-  // `ssk.documents.publish` and `ssk.documents.revoke`, but the document screens
-  // built against the mock in S1/18 claim `ssk.documents.read` with stand-ins
-  // (`TODO(S1/22)` in `ssk-duty-orders/[id]/documents.astro` and
-  // `ssk-documents/[id].astro`). S1/22 (issue 199) switches them to the real keys
-  // and removes these two entries in that change.
-  "ssk.documents.publish",
-  "ssk.documents.revoke",
-
-  // ssk (1) - Satu Sehat Kobar, issue S1/20. The upload server seeds
-  // `ssk.documents.update`; the upload control built against the mock in S1/18 still
-  // claims `ssk.documents.read` (`TODO(S1/22)`). S1/22 (issue 199) switches it and
-  // removes this entry in that change.
-  "ssk.documents.update"
+  // ssk - Satu Sehat Kobar, issue S1/22. `ssk.documents.publish`, `ssk.documents.update`
+  // and `ssk.documents.revoke` left this list: the issue screen
+  // (`/admin/ssk-duty-orders/[id]/documents`) claims them through its own permission
+  // reads, one question per control. The issuance, upload and revoke servers seeded
+  // them in S1/19 and S1/20 and the screens used `ssk.documents.read` as a stand-in
+  // until then.
 
   // ssk - Satu Sehat Kobar, issue S1/18. `ssk.documents.read` left this list: the
   // print preview (UI-09, `/admin/ssk-documents/[id]`) and the document

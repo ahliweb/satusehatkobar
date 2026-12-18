@@ -147,6 +147,12 @@ export const WRITE_WAVE: readonly string[] = [
   // employee and officials: submits, returns, approves, rejects and cancels. It
   // appoints officials and publishes a flow for the `uptd` level, so it writes.
   "admin-ssk-decisions.e2e.ts",
+  // Issue S1/22 (Satu Sehat Kobar) - drives `/admin/ssk-duty-orders/[id]/documents`,
+  // `/admin/ssk-documents` and `/admin/ssk-documents/[id]` as a seeded letter office,
+  // a final approver and a reader: issues, uploads a signed scan, revokes and reads the
+  // number book. It needs `SSK_FILE_STORE_DIR` (the directory the app was started with),
+  // publishes a flow for the `uptd` level and a letter template, so it writes.
+  "admin-ssk-documents.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with
