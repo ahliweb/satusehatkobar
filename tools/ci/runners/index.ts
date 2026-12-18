@@ -4,6 +4,7 @@ import type { LegContext, LegOutcome } from "../lib/types.ts";
 import { runCheckLeg } from "./check.ts";
 import { runCheckCmsLeg } from "./check-cms.ts";
 import { runE2eLeg } from "./e2e.ts";
+import { runE2eSskLeg } from "./e2e-ssk.ts";
 import { runSecurityLeg } from "./security.ts";
 import { runTemplateLeg, runTemplateRootLeg } from "./template.ts";
 
@@ -20,6 +21,8 @@ export async function runLeg(leg: LegDefinition, ctx: LegContext): Promise<LegOu
     case "e2e":
       if (!leg.profile) throw new Error(`e2e leg ${leg.context} has no profile`);
       return runE2eLeg(leg.context, leg.profile, ctx);
+    case "e2e-ssk":
+      return runE2eSskLeg(leg.context, ctx);
     case "security":
       return runSecurityLeg(leg.context, ctx);
     default:

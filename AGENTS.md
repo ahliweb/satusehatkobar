@@ -44,7 +44,7 @@ Satu Sehat Kobar (SSK) is an internal application for planning activities and is
 ## Where Part II does not apply
 
 - **"This repository must never become the shared runtime backend"** and the other template-only rules describe the template. This is the product repository that they send work to.
-- **Twelve CI contexts are eight here.** The `template-*` legs are off ([ADR-SSK-0007](docs/ssk/adr/0007-leg-template-dimatikan.md)).
+- **Twelve CI contexts are nine here.** The `template-*` legs are off ([ADR-SSK-0007](docs/ssk/adr/0007-leg-template-dimatikan.md)), and `local-ci/e2e-ssk` is added (issue #207).
 - **UAT is run here**, not upstream.
 - **Part II's "Orchestrator & agents (AI models)" is replaced** by the owner's rules in "Pedoman Eksekusi Wajib" below. They are copied word for word, in Indonesian, so that drift from their source can be checked. Do not translate or shorten them.
 - **There is no root knowledge graph yet.** `graphify-out/` left with the template's brand, and `audit:graf` passes because an absent graph is a valid state. Read the files directly until someone runs `bun run knowledge:graph:update` and names its communities.
