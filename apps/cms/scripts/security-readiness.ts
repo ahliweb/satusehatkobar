@@ -998,6 +998,10 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   // void with its document (column grant on `status`, `void_reason`, `voided_at`).
   awcms_ssk_number_sequences: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_document_numbers: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9023` (issue S1/20): the metadata of the signed scans. A row is inserted,
+  // and only `superseded_at` is ever written by a request; the guard of `sql/9024`
+  // freezes every other column and keeps the scan result away from requests.
+  awcms_ssk_document_files: ["SELECT", "INSERT", "UPDATE"],
   // `sql/9004` (issue S1/03): a unit's villages are replaced as a set, so the
   // runtime role may INSERT and DELETE rows; a row is never changed in place (a
   // trigger refuses UPDATE for every role and the privilege is revoked).

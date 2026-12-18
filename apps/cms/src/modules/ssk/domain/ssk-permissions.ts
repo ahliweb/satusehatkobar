@@ -647,6 +647,7 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_decisions.reject",
   "ssk.documents.read",
   "ssk.documents.publish",
+  "ssk.documents.update",
   "ssk.documents.revoke"
 ];
 
@@ -742,6 +743,11 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "documents",
       action: "publish" as const
+    },
+    update: {
+      moduleKey: "ssk",
+      activityCode: "documents",
+      action: "update" as const
     },
     revoke: {
       moduleKey: "ssk",

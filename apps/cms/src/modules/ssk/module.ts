@@ -318,6 +318,11 @@ export const sskModule = defineModule({
     },
     {
       activityCode: "documents",
+      action: "update",
+      description: "Mengunggah pindaian bertanda tangan"
+    },
+    {
+      activityCode: "documents",
       action: "revoke",
       description: "Mencabut dokumen terbit"
     }
@@ -488,6 +493,16 @@ export const sskModule = defineModule({
       erasure: "retain_under_obligation",
       rationale:
         "The number book: every number ever used, void ones with the reason a document was revoked. A number is never reused or deleted (REQ-024), so the row is retained under the numbering obligation and is not part of a portability export. The link to a person is the created_by stamp (the issuer). The retention period is the owner's decision (OD-09)."
+    },
+    {
+      key: "ssk.document_files",
+      tableName: "awcms_ssk_document_files",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [{ column: "created_by", references: "tenant_user" }],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "Metadata of the scan of a signed document: the SHA-256, the size, the scan result and a random key to a private object. The object holds names, employee numbers and signatures, so it is retained with the document it proves and is not part of a portability export; the metadata names nobody but the uploader (the created_by stamp). The retention period is the owner's decision (OD-09)."
     }
   ]
 });

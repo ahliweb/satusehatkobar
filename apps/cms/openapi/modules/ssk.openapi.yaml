@@ -978,6 +978,130 @@ paths:
                     $ref: "#/components/schemas/SskDocument"
                   meta:
                     type: object
+  /api/v1/ssk/documents/{documentId}/signed-files:
+    post:
+      operationId: sskSignedFileUpload
+      tags:
+        - Satu Sehat Kobar
+      summary: Upload the signed scan of a document
+      description: "Gated by `ssk.documents.update`. The body is the PDF (`application/pdf`), at most 10 MiB (NFR-07), read under that ceiling (`413 PAYLOAD_TOO_LARGE`). The type is decided from the CONTENT, not from the name or the header: a body that is not shaped like a PDF is `415 UNSUPPORTED_FILE` and nothing is stored. The answer is `201` with the SHA-256 and `scanStatus: pending`; the file cannot be downloaded until the scanner says it is clean. The file is bound to the content fingerprint of the exact issued document. The same bytes for the same document, and a revoked document, are `409 STATE_CONFLICT`. With no private file store configured the answer is `503 STORAGE_UNAVAILABLE` and nothing is kept anywhere (fail closed). A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.documents.update
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: more than 10 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: "UNSUPPORTED_FILE: not sent as application/pdf, or the content is not a PDF."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: "STORAGE_UNAVAILABLE: no private file store is configured or it cannot be reached. Nothing was saved."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "201":
+          description: The file, waiting for the scanner.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskSignedFile"
+                  meta:
+                    type: object
+  /api/v1/ssk/documents/{documentId}/signed-files/{fileId}:
+    get:
+      operationId: sskSignedFileDownload
+      tags:
+        - Satu Sehat Kobar
+      summary: Download a signed scan
+      description: "Gated by `ssk.documents.read`. The bytes of the scan, only when its scan is clean: a file still being scanned is `409 FILE_NOT_READY`, a rejected one is `404 NOT_FOUND` and is never served. The bytes come through the application only, are checked against the SHA-256 on record before a byte leaves (a mismatch is `503 STORAGE_UNAVAILABLE`), and are sent as an attachment with `Cache-Control: no-store` and `nosniff`. Every download is audited. A file outside the caller's scope answers `404 NOT_FOUND`, also audited."
+      x-permission: ssk.documents.read
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "FILE_NOT_READY: the file is still being scanned."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: "STORAGE_UNAVAILABLE: no private file store is configured, it cannot be reached, or the stored bytes do not match their fingerprint."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "200":
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
   /api/v1/ssk/document-numbers:
     get:
       operationId: sskNumberLedger
@@ -3729,12 +3853,42 @@ components:
         contentSha256:
           type: string
         signedFile:
-          nullable: true
-          description: Always null until the upload slice (S1/20) gives a document a signed file.
-          type: object
+          description: The file the document shows (the clean one, else the newest that is not superseded); null before any upload.
+          oneOf:
+            - $ref: "#/components/schemas/SskSignedFile"
+            - type: "null"
         revokeReason:
           type: string
           nullable: true
+    SskSignedFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - fileSha256
+        - byteSize
+        - scanStatus
+        - uploadedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileSha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        byteSize:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        scanStatus:
+          type: string
+          enum:
+            - pending
+            - clean
+            - rejected
+        uploadedAt:
+          type: string
+          format: date-time
     SskIssueWrite:
       type: object
       additionalProperties: false

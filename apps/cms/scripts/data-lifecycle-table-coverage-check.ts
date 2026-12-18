@@ -477,6 +477,11 @@ export const BOUNDED_BY_DESIGN: readonly {
     table: "awcms_ssk_document_numbers",
     reason:
       "One row per number ever used, bounded by the counters it belongs to (one row per counter step; void numbers are kept). awcms-one derived product SSK, issue S1/19. RETAINED and never purged: a number is never reused or deleted (REQ-024), a void number keeps the reason its document was revoked, and no retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). An age-based purge (`executionMode: 'generic'`) would open gaps in the number book. The application role holds no DELETE (sql/9020) and a trigger refuses one (sql/9021)."
+  },
+  {
+    table: "awcms_ssk_document_files",
+    reason:
+      "Metadata of the signed scans of issued documents, bounded by the documents (one live row per upload; replacements add rows, the older ones are marked superseded and kept). awcms-one derived product SSK, issue S1/20. RETAINED and never purged by the generic engine: a row is the only record that ties a stored object to the exact issued content it proves, the object itself lives in a private store the engine cannot reach, and no retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). A generic purge would orphan the objects. The application role holds no DELETE (sql/9023) and the guard of sql/9024 freezes every column but the scan result and the supersede stamp."
   }
 ];
 

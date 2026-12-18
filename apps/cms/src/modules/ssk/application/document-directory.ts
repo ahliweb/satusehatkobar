@@ -6,8 +6,8 @@
  * predicate of the duty order to its own SQL: a document is as visible as the order
  * it belongs to (the API's copy; the policy of `sql/9002` is the second). The answer
  * carries metadata only: never the snapshot, which holds the full employee numbers
- * and is read by the print form alone (REQ-035). `signedFile` is `null` until the
- * upload slice (S1/20) gives a document a file.
+ * and is read by the print form alone (REQ-035). `signedFile` is the file a document shows
+ * (the clean one, else the newest that is not superseded), `null` before any upload.
  */
 import {
   encodeKeysetCursor,
@@ -15,6 +15,7 @@ import {
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
 import { likePattern } from "./master-data-support";
+import { liveSignedFiles, type SignedFileView } from "./signed-file";
 import { scopePredicate } from "./duty-order-directory";
 import type { SskActorContext } from "./ssk-actor-context";
 
@@ -30,7 +31,7 @@ export type DocumentView = {
   templateVersion: number;
   status: DocumentStatus;
   contentSha256: string;
-  signedFile: null;
+  signedFile: SignedFileView | null;
   revokeReason: string | null;
 };
 
@@ -54,7 +55,7 @@ const DOCUMENT_COLUMNS = (tx: Bun.SQL) => tx`
   doc.revoke_reason
 `;
 
-function viewOf(row: DocumentRow): DocumentView {
+function viewOf(row: DocumentRow, file: SignedFileView | null): DocumentView {
   return {
     id: row.id,
     dutyOrderId: row.duty_order_id,
@@ -65,7 +66,7 @@ function viewOf(row: DocumentRow): DocumentView {
     templateVersion: row.template_version,
     status: row.status,
     contentSha256: row.content_sha256,
-    signedFile: null,
+    signedFile: file,
     revokeReason: row.revoke_reason
   };
 }
@@ -101,7 +102,14 @@ export async function listDocumentsOfOrder(
     return null;
   }
 
-  return rows.filter((row): row is DocumentRow => row.id !== null).map(viewOf);
+  const documents = rows.filter((row): row is DocumentRow => row.id !== null);
+  const files = await liveSignedFiles(
+    tx,
+    ctx.tenantId,
+    documents.map((row) => row.id)
+  );
+
+  return documents.map((row) => viewOf(row, files.get(row.id) ?? null));
 }
 
 /** One document if its duty order is in the actor's scope, otherwise `null`. */
@@ -123,7 +131,13 @@ export async function getDocumentView(
       AND ${scopePredicate(tx, ctx)}
   `) as DocumentRow[];
 
-  return rows[0] ? viewOf(rows[0]) : null;
+  if (!rows[0]) {
+    return null;
+  }
+
+  const files = await liveSignedFiles(tx, ctx.tenantId, [rows[0].id]);
+
+  return viewOf(rows[0], files.get(rows[0].id) ?? null);
 }
 
 // --- the number book ------------------------------------------------------------------------

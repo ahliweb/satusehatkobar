@@ -89,7 +89,11 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   documentIssueRefused: "ssk_duty_order",
   documentRevoked: "ssk_document",
   documentRevokeRefused: "ssk_document",
-  documentRevokeStepUpRefused: "ssk_document"
+  documentRevokeStepUpRefused: "ssk_document",
+  signedFileUploaded: "ssk_document_file",
+  signedFileUploadRefused: "ssk_document",
+  signedFileDownloaded: "ssk_document_file",
+  signedFileDownloadRefused: "ssk_document_file"
 };
 
 /**

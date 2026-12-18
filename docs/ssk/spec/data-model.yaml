@@ -291,15 +291,18 @@ tables:
     purpose: Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
     class: S2
     retention: RET-ST
-    rules: "Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean."
+    rules: "Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali scan_status dan superseded_at; tanpa DELETE."
     columns:
       - "document_id | uuid | wajib | S1 | FK awcms_ssk_documents"
       - "storage_key | text | wajib | S2 | kunci acak ke bucket privat; isi berkasnya memuat nama, NIP, dan tanda tangan"
-      - "file_sha256 | text | wajib | S1 | sidik jari isi asli"
+      - "document_content_sha256 | text | wajib | S1 | content_sha256 dokumen saat berkas diunggah; mengikat berkas ke isi persis yang diterbitkan, dijaga trigger"
+      - "file_sha256 | text | wajib | S1 | sidik jari isi asli; UNIQUE (document_id, file_sha256) menolak unggahan ulang isi yang sama"
       - "byte_size | integer | wajib | S1 | paling besar 10485760"
-      - "file_kind | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf"
-      - "scan_status | text | wajib | S1 | pending, clean, rejected"
-      - "superseded_at | timestamptz | opsional | S1 | digantikan unggahan baru"
+      - "file_kind | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf; unggahan lewat API selalu scan"
+      - "scan_status | text | wajib | S1 | pending, clean, rejected; lahir pending, hanya pemindai yang mengubahnya, sekali"
+      - "superseded_at | timestamptz | opsional | S1 | digantikan unggahan baru; berkas bersih hanya digantikan pemindai"
+      - "created_by | uuid | wajib | S1 | FK awcms_tenant_users; hanya id pengunggah, bukan nama"
+      - "created_at | timestamptz | wajib | S1 | waktu unggah"
   - name: awcms_ssk_unit_service_areas
     purpose: Desa atau kelurahan yang menjadi wilayah kerja puskesmas, pustu, atau poskesdes.
     class: S1

@@ -22269,6 +22269,65 @@ Gated by `ssk.documents.revoke`. Revokes an issued or signed document (REQ-028, 
 | 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `POST /api/v1/ssk/documents/{documentId}/signed-files` — Upload the signed scan of a document
+
+- **operationId**: `sskSignedFileUpload`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.update`. The body is the PDF (`application/pdf`), at most 10 MiB (NFR-07), read under that ceiling (`413 PAYLOAD_TOO_LARGE`). The type is decided from the CONTENT, not from the name or the header: a body that is not shaped like a PDF is `415 UNSUPPORTED_FILE` and nothing is stored. The answer is `201` with the SHA-256 and `scanStatus: pending`; the file cannot be downloaded until the scanner says it is clean. The file is bound to the content fingerprint of the exact issued document. The same bytes for the same document, and a revoked document, are `409 STATE_CONFLICT`. With no private file store configured the answer is `503 STORAGE_UNAVAILABLE` and nothing is kept anywhere (fail closed). A document outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documentId`       | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): string (binary)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The file, waiting for the scanner.                                                                             | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 413    | PAYLOAD_TOO_LARGE: more than 10 MiB.                                                                           | [`ApiError`](#standard-error-envelope) |
+| 415    | UNSUPPORTED_FILE: not sent as application/pdf, or the content is not a PDF.                                    | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+| 503    | STORAGE_UNAVAILABLE: no private file store is configured or it cannot be reached. Nothing was saved.           | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/documents/{documentId}/signed-files/{fileId}` — Download a signed scan
+
+- **operationId**: `sskSignedFileDownload`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.documents.read`. The bytes of the scan, only when its scan is clean: a file still being scanned is `409 FILE_NOT_READY`, a rejected one is `404 NOT_FOUND` and is never served. The bytes come through the application only, are checked against the SHA-256 on record before a byte leaves (a mismatch is `503 STORAGE_UNAVAILABLE`), and are sent as an attachment with `Cache-Control: no-store` and `nosniff`. Every download is audited. A file outside the caller's scope answers `404 NOT_FOUND`, also audited.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `documentId`       | path   | yes      | string (uuid) |             |
+| `fileId`           | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                                                                                                                         | Schema                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The PDF.                                                                                                                            | string (binary)                        |
+| 400    | Validation error.                                                                                                                   | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                                                 | [`ApiError`](#standard-error-envelope) |
+| 409    | FILE_NOT_READY: the file is still being scanned.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 503    | STORAGE_UNAVAILABLE: no private file store is configured, it cannot be reached, or the stored bytes do not match their fingerprint. | [`ApiError`](#standard-error-envelope) |
+
 ### `POST /api/v1/ssk/duty-conflicts` — Check executors for overlapping duty orders
 
 - **operationId**: `sskDutyConflictCheck`

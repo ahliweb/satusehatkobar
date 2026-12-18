@@ -3217,6 +3217,16 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/signed-files.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/signed-files/[fileId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/duty-conflicts.ts",
       "workClass": "interactive",
       "source": "factory"
