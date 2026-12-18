@@ -48653,6 +48653,129 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /api/v1/ssk/approval-tasks:
+    get:
+      operationId: sskApprovalTaskList
+      tags:
+        - Satu Sehat Kobar
+      summary: The queue of steps that wait for the caller
+      description: "Gated by `ssk.duty_decisions.approve`. The open steps the caller can decide today, oldest first, keyset paginated (REQ-021, REQ-022, TST-021, TST-022). A step is the caller's when they hold its office now (the register of office holders, read at request time) and may decide it: not the creator, not the submitter, not an executor and not someone who already decided another step of the round. A step that was skipped is never open and a step that has not opened yet is not listed, so the officer of a skipped step sees no task for it. `isLate` is true when the step has been open for more than its limit of working days, Monday to Friday in Asia/Jakarta (`maxWaitWorkDays` of the step of the flow, or 2 when empty; OD-07, public holidays are not counted); it is only a mark and opens no shortcut. `hasOverlapWarning` is true when an executor is also on another submitted order on the same days (ALG-005). `contentSha256` is the content the decision must cite. The scope is applied by the query and again by the database row level security policies."
+      x-permission: ssk.duty_decisions.approve
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: A page of tasks, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskApprovalTask"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/ssk/approval-tasks/{taskId}/decisions:
+    post:
+      operationId: sskApprovalDecide
+      tags:
+        - Satu Sehat Kobar
+      summary: Approve, return or reject an open step
+      description: "Gated by `ssk.duty_decisions.approve`; a rejection also needs `ssk.duty_decisions.reject` (`403 ACCESS_DENIED`). One transaction records the decision, moves its step and opens the next step or ends the review: the last approval makes the order `approved`, a return makes it `returned`, a rejection `rejected` (REQ-016, REQ-019; ALG-002, ALG-003). A return or a rejection needs a `reason` of 10 to 1000 characters (`400 VALIDATION_ERROR` on `reason`, TST-019-1). `contentSha256` is the content the official was shown: a different one, a round that a resubmission replaced or an order that is no longer in review is `409 STALE_ROUND`; a step already decided is `409 ALREADY_DECIDED`, and two simultaneous requests on one step are settled by the row lock (one answers 200, the other 409). `403 NOT_OFFICE_HOLDER` is a person who does not hold the office of the step today, checked again at the moment of the decision (REQ-017, TST-017-2); the decision records the capacity of the office used (definitive, Plt or Plh, TST-017-1). `403 SELF_DECISION` is the creator, the submitter, an executor, or someone who already decided another step of the round (SOD-01 to SOD-03, TST-018); a step the scope does not reach is `404 NOT_FOUND`. Every refusal is audited. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      x-permission: ssk.duty_decisions.approve
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskDecisionWrite"
+      responses:
+        "200":
+          description: The decision is recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskDecisionResult"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: ACCESS_DENIED, SELF_DECISION or NOT_OFFICE_HOLDER.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: STALE_ROUND, ALREADY_DECIDED or IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/ssk/document-templates:
     get:
       operationId: sskTemplateList
@@ -77695,6 +77818,38 @@ components:
           nullable: true
         isFinal:
           type: boolean
+    SskApprovalTask:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - dutyOrder
+        - stepNo
+        - roleLabel
+        - openedAt
+        - isLate
+        - contentSha256
+        - hasOverlapWarning
+      properties:
+        id:
+          type: string
+          format: uuid
+        dutyOrder:
+          $ref: "#/components/schemas/SskDutyOrderItem"
+        stepNo:
+          type: integer
+        roleLabel:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+        isLate:
+          type: boolean
+          description: True when the step has been open for more than its limit of working days (OD-07). Only a mark; no shortcut.
+        contentSha256:
+          type: string
+        hasOverlapWarning:
+          type: boolean
     SskCapacity:
       type: string
       enum:
@@ -77905,6 +78060,53 @@ components:
             type: string
             minLength: 1
       description: "`total` is computed by the server and ignored when sent. `departFrom` and `transportMode` are required when there is at least one line."
+    SskDecisionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - dutyOrderStatus
+        - nextRoleLabel
+      properties:
+        dutyOrderStatus:
+          $ref: "#/components/schemas/SskDutyOrderStatus"
+        nextRoleLabel:
+          type: string
+          nullable: true
+    SskDecisionWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - decision
+        - contentSha256
+      properties:
+        decision:
+          type: string
+          enum:
+            - approve
+            - return
+            - reject
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        contentSha256:
+          type: string
+          minLength: 64
+          maxLength: 64
+      if:
+        properties:
+          decision:
+            enum:
+              - return
+              - reject
+      then:
+        required:
+          - reason
+        properties:
+          reason:
+            type: string
+            minLength: 10
+            maxLength: 1000
     SskDestination:
       type: object
       additionalProperties: false

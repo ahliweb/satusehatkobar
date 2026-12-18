@@ -285,6 +285,16 @@ export const sskModule = defineModule({
       description: "Mengajukan dan mengajukan ulang ST"
     },
     {
+      activityCode: "duty_decisions",
+      action: "approve",
+      description: "Menyetujui atau mengembalikan"
+    },
+    {
+      activityCode: "duty_decisions",
+      action: "reject",
+      description: "Menolak ST"
+    },
+    {
       activityCode: "documents",
       action: "read",
       description: "Membaca, mencetak, dan mengunduh dokumen"

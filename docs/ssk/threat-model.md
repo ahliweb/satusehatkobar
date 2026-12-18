@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.1`
+- Version: `v0.3.2`
 - Last updated: `2026-12-18`
-- Changeset: `Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Changeset: `Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -49,21 +49,22 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 2, 4. **Jenis:** pemalsuan identitas. **Risiko:** tinggi.
 - **Cara:** peran lama belum dicabut, masa Plt sudah lewat, atau admin menunjuk dirinya sendiri.
-- **Mitigasi:** wewenang dibaca dari register pejabat pada saat keputusan; penetapan pejabat perlu verifikasi ulang, nomor keputusan, dan diaudit.
+- **Mitigasi:** wewenang dibaca dari register pejabat pada saat keputusan; penetapan pejabat perlu verifikasi ulang, nomor keputusan, dan diaudit. Di server (S1/16) pemeriksaan itu ada dua kali: aplikasi menolak dengan `NOT_OFFICE_HOLDER`, dan trigger tabel keputusan menolak lagi bila jabatan itu sudah dicabut atau masa Plt-nya lewat; kapasitas (definitif, Plt, Plh) tercatat pada keputusan.
+- **Bukti yang dituntut:** TST-017-1, TST-017-2.
 - **Sisa risiko:** admin lembaga masih dapat menetapkan pejabat palsu. Tinjauan register berkala oleh auditor diusulkan di [proses-dan-sop.md](proses-dan-sop.md).
 
 ### THR-004 Menyetujui perjalanan sendiri
 
 - **Aliran:** 2. **Jenis:** peningkatan hak. **Risiko:** tinggi.
 - **Cara:** kepala unit menjadi pelaksana, atau satu orang memegang dua jabatan.
-- **Mitigasi:** tiga larangan (SOD-01, SOD-02, SOD-03) ditegakkan trigger database, bukan hanya layar.
+- **Mitigasi:** tiga larangan (SOD-01, SOD-02, SOD-03) ditegakkan trigger database, bukan hanya layar; antrean tidak memuat ST yang dibuat, diajukan, atau dilaksanakan pemegang jabatan itu, dan keputusan dengan nomor langkah dari ST lain ditolak. Dicoba dengan pernyataan yang melewati aplikasi (TST-018-1, TST-018-2).
 - **Sisa risiko:** unit kecil mungkin kehabisan pejabat. Jalan keluarnya OD-06, bukan pengecualian diam-diam.
 
 ### THR-005 Isi berubah setelah dilihat
 
 - **Aliran:** 2, 3. **Jenis:** pengubahan data. **Risiko:** tinggi.
 - **Cara:** pemohon mengajukan ulang saat pejabat sedang membaca; dokumen diubah setelah terbit.
-- **Mitigasi:** keputusan menyertakan SHA-256 isi yang dilihat; putaran dan dokumen terbit tidak dapat diubah.
+- **Mitigasi:** keputusan menyertakan SHA-256 isi yang dilihat; putaran dan dokumen terbit tidak dapat diubah. Keputusan atas putaran yang sudah diganti pengajuan ulang, atau dengan sidik jari lain, ditolak aplikasi dan trigger dengan `STALE_ROUND`.
 - **Bukti yang dituntut:** TST-011-2, TST-025-2.
 
 ### THR-006 Biaya dimanipulasi atau ganda
@@ -77,13 +78,13 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 4. **Jenis:** peningkatan hak. **Risiko:** tinggi.
 - **Cara:** admin menerbitkan kebijakan tanpa pejabat akhir, atau mengganti alur ST yang berjalan.
-- **Mitigasi:** kebijakan tanpa langkah akhir tak bersyarat tidak dapat diterbitkan; penerbit berbeda dari penyusun; ST berjalan memakai versi lama.
+- **Mitigasi:** kebijakan tanpa langkah akhir tak bersyarat tidak dapat diterbitkan; penerbit berbeda dari penyusun; ST berjalan memakai versi lama. ST hanya menjadi `approved` bila langkah akhir kebijakan itu disetujui dan tidak ada langkah tersisa (trigger, S1/16), dan dokumen hanya ditulis untuk ST `approved` (TST-016-2).
 
 ### THR-008 Menyangkal keputusan
 
 - **Aliran:** 2, 3. **Jenis:** penyangkalan. **Risiko:** sedang.
 - **Cara:** pejabat mengatakan tidak pernah menolak atau mencabut.
-- **Mitigasi:** buku keputusan hanya tambah, memuat jabatan, kapasitas, alasan, waktu, dan sidik jari isi; aplikasi tidak punya hak UPDATE atau DELETE.
+- **Mitigasi:** buku keputusan hanya tambah, memuat jabatan, kapasitas, alasan, waktu, dan sidik jari isi; aplikasi tidak punya hak UPDATE atau DELETE. Setiap keputusan dan setiap penolakannya diaudit dengan kode saja (`ssk.approval.decided` dan `ssk.approval.decision_refused`).
 - **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA wajib untuk pejabat dan admin lembaga (OD-11). Akun operator surat tidak wajib MFA, jadi peminjaman akun operator hanya ditahan kebijakan dan verifikasi ulang pada tindakan berisiko.
 
 ### THR-009 Pemberitahuan membocorkan isi
@@ -247,6 +248,10 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-18 - v0.3.2
+
+- THR-003, THR-004, THR-005, THR-007, THR-008: mitigasi yang dijalankan server keputusan (S1/16), dengan bukti uji.
 
 ### 2026-12-18 - v0.3.1
 

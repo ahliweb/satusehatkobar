@@ -9,12 +9,12 @@
  * Tests, by catalogue id (docs/ssk/katalog/kebutuhan.md):
  *   TST-011-1  a complete draft is submitted: in review, content frozen, one round.
  *   TST-011-2  a resubmission is the next round with steps of its own; the earlier
- *              round keeps its steps. (The refusal of a decision on the old round is
- *              proved with the decision slice, S1/16.)
+ *              round keeps its steps. The order is returned by a real decision. (The
+ *              refusal of a decision on the old round: ssk-decision-db.)
  *   TST-012-1  the creator cancels with a reason; the order stays readable.
  *   TST-012-2  an issued order is not cancelled; it is revoked.
  *   TST-013-1  the timeline names the steps of the round under review and, after a
- *              cancellation, the cancellation. (Names of decisions: S1/16.)
+ *              cancellation, the cancellation. (Decisions: ssk-decision-db.)
  *   TST-013-2  somebody who is not the creator, an executor or a step holder finds
  *              nothing.
  *   TST-014-1  a round is formed from the flow in force on the day of submission.
@@ -45,6 +45,8 @@ import {
   teardownIntegrationDatabase
 } from "./harness";
 import {
+  approveAllAs,
+  decideAs,
   enter,
   readyOrder,
   refusedInSavepoint,
@@ -194,20 +196,26 @@ suite(
 
           expect(first.round).toBe(1);
 
-          // The slice of the decisions (S1/16) returns an order by a decision. Until
-          // then the creator's own context is the one the table lets through.
+          // The first official returns the order by a real decision.
+          const returned = await decideAs(
+            tx,
+            world.users.headBidang,
+            order.id,
+            "return",
+            "Lengkapi dasar penugasan sebelum diajukan lagi."
+          );
+
+          expect(returned).toMatchObject({
+            outcome: "ok",
+            dutyOrderStatus: "returned"
+          });
+
           const ctx = await enter(
             tx,
             world.users.creatorBidang,
             "ssk.duty_submissions.create"
           );
           const current = await getDutyOrder(tx, ctx, order.id);
-
-          await tx`
-          UPDATE awcms_ssk_duty_orders
-          SET status = 'returned', row_version = row_version + 1
-          WHERE id = ${order.id}::uuid
-        `;
 
           const edited = await updateDutyOrder(
             tx,
@@ -218,7 +226,7 @@ suite(
             ),
             order.id,
             {
-              rowVersion: (current?.rowVersion ?? 0) + 1,
+              rowVersion: current?.rowVersion ?? 0,
               title: "Supervisi program Contoh, diperbaiki"
             } as Parameters<typeof updateDutyOrder>[3]
           );
@@ -258,7 +266,7 @@ suite(
           expect(
             rows.map((row) => [row.round_no, row.steps, row.open_steps])
           ).toEqual([
-            [1, 4, 1],
+            [1, 4, 0],
             [2, 4, 1]
           ]);
           expect(rows[0]!.changed).toBe("{}");
@@ -403,18 +411,19 @@ suite(
 
           await submitOk(tx, world.users.creatorBidang, order);
 
-          // The slices of the decisions and of the issue (S1/16, S1/18) take an order
-          // to `issued`; the table lets its creator's context do it until then.
+          // The order is approved by its three officials (S1/16). Issuing a document
+          // belongs to the slice of the documents (S1/18); until then the table lets
+          // the creator's context take an approved order to `issued`.
+          await approveAllAs(tx, order.id, [
+            world.users.headBidang,
+            world.users.sekretaris,
+            world.users.kadis
+          ]);
           await enter(
             tx,
             world.users.creatorBidang,
             "ssk.duty_submissions.create"
           );
-          await tx`
-          UPDATE awcms_ssk_duty_orders
-          SET status = 'approved', row_version = row_version + 1
-          WHERE id = ${order.id}::uuid
-        `;
           await tx`
           UPDATE awcms_ssk_duty_orders
           SET status = 'issued', row_version = row_version + 1

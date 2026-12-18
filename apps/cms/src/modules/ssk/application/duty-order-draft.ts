@@ -76,6 +76,11 @@ export type DraftDbFailure =
   | { kind: "POLICY_NOT_PUBLISHED" }
   | { kind: "NO_ELIGIBLE_APPROVER"; stepNo: number; roleKey: string }
   | { kind: "REASON_REQUIRED" }
+  | { kind: "SELF_DECISION" }
+  | { kind: "NOT_OFFICE_HOLDER" }
+  | { kind: "STALE_ROUND" }
+  | { kind: "ALREADY_DECIDED" }
+  | { kind: "ORDER_NOT_APPROVED" }
   | { kind: "SCOPE_DENIED" };
 
 type PgErrorShape = {
@@ -141,8 +146,31 @@ export function classifyDraftError(error: unknown): DraftDbFailure | null {
     }
     case "REASON_REQUIRED":
       return { kind: "REASON_REQUIRED" };
+    case "SELF_DECISION":
+      return { kind: "SELF_DECISION" };
+    case "NOT_OFFICE_HOLDER":
+      return { kind: "NOT_OFFICE_HOLDER" };
+    case "STALE_ROUND":
+      return { kind: "STALE_ROUND" };
+    case "ALREADY_DECIDED":
+      return { kind: "ALREADY_DECIDED" };
+    case "ORDER_NOT_APPROVED":
+      return { kind: "ORDER_NOT_APPROVED" };
     default:
       break;
+  }
+
+  // The backstops of `sql/9001`: one decision per step, one per person per round.
+  if (errno === "23505") {
+    if ((pg.constraint ?? "") === "awcms_ssk_approval_decisions_step_key") {
+      return { kind: "ALREADY_DECIDED" };
+    }
+
+    if (
+      (pg.constraint ?? "") === "awcms_ssk_approval_decisions_round_person_key"
+    ) {
+      return { kind: "SELF_DECISION" };
+    }
   }
 
   if (

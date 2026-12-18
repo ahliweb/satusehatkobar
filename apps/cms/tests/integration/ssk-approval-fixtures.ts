@@ -27,6 +27,11 @@ import {
   submitDutyOrder,
   updateDutyOrder
 } from "../../src/modules/ssk/application/duty-order-draft";
+import {
+  decideApprovalStep,
+  listApprovalTasks,
+  type DecideOutcome
+} from "../../src/modules/ssk/application/approval-tasks";
 import { enterSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
 import {
   validateCostsWrite,
@@ -618,4 +623,72 @@ export async function readyOrder(
   }
 
   return order;
+}
+
+/** The queue of `userId`, as the API reads it. */
+export async function queueOf(tx: Bun.TransactionSQL, userId: string) {
+  const ctx = await enter(tx, userId, "ssk.duty_decisions.approve");
+
+  return listApprovalTasks(tx, ctx, { limit: 50 });
+}
+
+/**
+ * `userId` decides the open step of `orderId` that is in their queue. Throws when the
+ * step is not in the queue (use `decideTask` to attempt a step that is not).
+ */
+export async function decideAs(
+  tx: Bun.TransactionSQL,
+  userId: string,
+  orderId: string,
+  decision: "approve" | "return" | "reject",
+  reason: string | null = null
+): Promise<DecideOutcome> {
+  const task = (await queueOf(tx, userId)).items.find(
+    (item) => item.dutyOrder.id === orderId
+  );
+
+  if (!task) {
+    throw new Error(`no task of ${orderId} in the queue of ${userId}`);
+  }
+
+  return decideTask(tx, userId, task.id, {
+    decision,
+    reason,
+    contentSha256: task.contentSha256
+  });
+}
+
+export async function decideTask(
+  tx: Bun.TransactionSQL,
+  userId: string,
+  taskId: string,
+  input: {
+    decision: "approve" | "return" | "reject";
+    reason: string | null;
+    contentSha256: string;
+  },
+  permissionKey = "ssk.duty_decisions.approve"
+): Promise<DecideOutcome> {
+  const ctx = await enter(tx, userId, permissionKey);
+
+  return decideApprovalStep(tx, ctx, taskId, input);
+}
+
+/** Approves every step that is left, one official after the other. Returns the last outcome. */
+export async function approveAllAs(
+  tx: Bun.TransactionSQL,
+  orderId: string,
+  officials: readonly string[]
+): Promise<DecideOutcome> {
+  let last: DecideOutcome = { outcome: "not_found" };
+
+  for (const official of officials) {
+    last = await decideAs(tx, official, orderId, "approve");
+
+    if (last.outcome !== "ok") {
+      throw new Error(`approval refused: ${JSON.stringify(last)}`);
+    }
+  }
+
+  return last;
 }

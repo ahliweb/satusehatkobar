@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "8964857053adb885ea0a99b4f0857c489016ca934a20bf5cab266d7c57944261",
+  "contractSha256": "8a15bcd8da36fbd63c5bf626bb895eb368e95fce25c679403755d7f67255eb3b",
   "summary": {
-    "operations": 1111,
-    "fixtures": 2698,
+    "operations": 1113,
+    "fixtures": 2703,
     "declared": 13,
-    "generated": 2685,
+    "generated": 2690,
     "skipped": 20
   },
   "sharedResponses": {
@@ -58582,6 +58582,122 @@
         "source": "generated",
         "value": {
           "effectiveFrom": "2026-01-01"
+        }
+      }
+    },
+    "GET /api/v1/ssk/approval-tasks": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "dutyOrder": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "trackingCode": "example",
+                    "title": "example",
+                    "unitName": "example",
+                    "startsOn": "2026-01-01",
+                    "endsOn": "2026-01-01",
+                    "memberCount": 1,
+                    "hasCost": true,
+                    "status": "draft",
+                    "activeRoleLabel": "example"
+                  },
+                  "stepNo": 1,
+                  "roleLabel": "example",
+                  "openedAt": "2026-01-01T00:00:00Z",
+                  "isLate": true,
+                  "contentSha256": "example",
+                  "hasOverlapWarning": true
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskApprovalTaskList"
+    },
+    "POST /api/v1/ssk/approval-tasks/{taskId}/decisions": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "dutyOrderStatus": "draft",
+              "nextRoleLabel": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskApprovalDecide",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "decision": "approve",
+          "reason": "examplexxx",
+          "contentSha256": "examplexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         }
       }
     },

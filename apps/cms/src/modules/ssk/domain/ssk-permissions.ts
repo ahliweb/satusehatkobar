@@ -641,6 +641,8 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_costs.update",
   "ssk.duty_submissions.create",
   "ssk.duty_orders.cancel",
+  "ssk.duty_decisions.approve",
+  "ssk.duty_decisions.reject",
   "ssk.documents.read"
 ];
 
@@ -705,6 +707,18 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "duty_costs",
       action: "update" as const
+    }
+  },
+  dutyDecisions: {
+    approve: {
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "approve" as const
+    },
+    reject: {
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "reject" as const
     }
   },
   dutySubmissions: {
