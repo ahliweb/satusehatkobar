@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.6.0`
+- Version: `v0.7.0`
 - Last updated: `2026-12-18`
-- Changeset: `Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Changeset: `Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -289,6 +289,30 @@ Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan 
 
 **Cek di staging (data sintetis):** unggah satu PDF sintetis dengan akun operator surat; jalankan `ssk:files:scan`; hasil yang diharapkan sekarang adalah `partial` dengan `held: 1`, berkas tetap `pending`, dokumen tetap `issued`, unduhan `409 FILE_NOT_READY`. Unggah PDF sintetis yang memuat `/JavaScript` dan jalankan lagi: berkas menjadi `rejected` dengan alasan `script`. **Mundur:** pekerjaan manual; tidak menjalankannya mengembalikan keadaan semula. Migrasi `9025` tidak punya langkah mundur terpisah; berkas yang sudah dinilai tidak diubah.
 
+## 14. Ekspor keluar (S1/24)
+
+Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan data dapat dibawa keluar dalam bentuk yang terbuka dan teruji. Perintahnya `bun run ssk:export` berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna) dan menulis satu folder baru per tenant. Perintah itu manual: tidak ada jadwal dan tidak ada entri cron.
+
+**Isi folder:** `tables/<tabel>.csv` (18 tabel, UTF-8, CRLF; sel yang diawali `=`, `+`, `-`, `@` dinetralkan dan dipulihkan oleh pembaca CSV di `domain/exit-export.ts`), `snapshots/<jenis>/<id>.json` (cuplikan beku surat, putaran, agenda, dan templat), `files/<id dokumen>/<id berkas>.pdf` (hanya pindaian bertanda tangan yang sudah `clean`, persis sama bajtnya), `manifest.json` (baris, ukuran, SHA-256, dan apa yang tidak dibawa) dan `SHA256SUMS`.
+
+**Yang sengaja tidak keluar:** rincian biaya, bagian putaran (biaya dan NIP lengkap), dan posisi staf. Peran worker tidak memiliki hak baca atas tiga tabel itu (`sql/9026`), jadi ini bukan sekadar pilihan di kode. NIP di dalam cuplikan surat disamarkan. **PDF asli bertanda tangan masih memuat nama dan NIP**, jadi seluruh folder diperlakukan sebagai rahasia. Apakah biaya dan NIP lengkap boleh pernah keluar adalah **OD-27** (belum diputuskan).
+
+**Langkah operator (bukan oleh agent; belum dikerjakan):**
+
+1. Pastikan `SSK_FILE_STORE_DIR` terlihat oleh layanan `jobs` (bagian 12) dan `awcms_worker` aktif (bagian 13).
+2. Pilih tujuan di volume yang **terenkripsi** dan hanya terbaca operator; folder tujuan harus belum ada:
+
+```
+docker compose -p "$P" $F run --rm jobs bun run ssk:export -- --tenant-id=<id tenant> --out=/export/ssk-<tanggal>
+```
+
+3. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
+4. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
+5. Status `partial` (kode keluar 1) berarti ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya; manifest menyebut berkasnya satu per satu. Selesaikan dulu penyebabnya, lalu ulangi ke folder baru.
+6. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
+
+Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, hanya dengan kode dan hitungan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
+
 ## Catatan produksi
 
 - Produksi **tidak dinyalakan** sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik). Syarat Gerbang 15 dikecualikan pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)).
@@ -311,6 +335,10 @@ Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan 
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-18 - v0.7.0
+
+- Bagian 14: ekspor keluar (S1/24): `ssk:export` dan `ssk:export:verify`, isi folder, apa yang tidak keluar (biaya, NIP lengkap; OD-27), dan langkah operator termasuk uji ke lingkungan kosong yang sebenarnya.
 
 ### 2026-12-18 - v0.6.0
 

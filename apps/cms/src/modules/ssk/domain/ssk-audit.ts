@@ -87,7 +87,10 @@ export const SSK_AUDIT_MESSAGES = {
   signedFileUploaded: "SSK signed scan uploaded and waiting for the scanner",
   signedFileUploadRefused: "SSK signed scan upload refused",
   signedFileDownloaded: "SSK signed scan downloaded",
-  signedFileDownloadRefused: "SSK signed scan download refused"
+  signedFileDownloadRefused: "SSK signed scan download refused",
+  exportStarted: "SSK exit export started",
+  exportFinished: "SSK exit export finished",
+  exportFailed: "SSK exit export failed"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
@@ -130,7 +133,10 @@ export const SSK_AUDIT_ACTIONS = {
   signedFileUploaded: "ssk.signed_file.uploaded",
   signedFileUploadRefused: "ssk.signed_file.upload_refused",
   signedFileDownloaded: "ssk.signed_file.downloaded",
-  signedFileDownloadRefused: "ssk.signed_file.download_refused"
+  signedFileDownloadRefused: "ssk.signed_file.download_refused",
+  exportStarted: "ssk.export.started",
+  exportFinished: "ssk.export.finished",
+  exportFailed: "ssk.export.failed"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */

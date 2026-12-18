@@ -338,6 +338,21 @@ export const sskModule = defineModule({
   // useful. When a product is chosen, the schedule is a one-line change here.
   jobs: [
     {
+      command: "bun run ssk:export",
+      schedule: {
+        mode: "manual",
+        because:
+          "The exit export (EXIT-001, issue S1/24) is run by an operator, for one tenant, into a new folder that is then handed over or tested; it is never periodic, and a timer would pile up confidential copies of the whole tenant."
+      },
+      purpose:
+        "Write the exit export of one tenant (`--tenant-id`, `--out`): a CSV per table, a JSON file per frozen snapshot with employee numbers masked, the clean signed originals byte for byte, a manifest and a `SHA256SUMS` list, into a folder that must not exist. Reads in one repeatable-read, read-only transaction; verifies the folder before it gets its final name; audits its start and its end. Costs, the full employee numbers and the staff positions are not readable by its role and are not exported.",
+      recommendedSchedule:
+        "manually by an operator: before Gate 15 as the EXIT-001 test, then on the owner's schedule for an off-host copy",
+      environmentNotes:
+        "Runs as `awcms_worker` (column-level SELECT from `sql/9026`, plus the audit insert it already holds). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder holds names and signed originals, so it is confidential and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+      safeInOfflineLan: true
+    },
+    {
       command: "bun run ssk:files:scan",
       schedule: {
         mode: "manual",

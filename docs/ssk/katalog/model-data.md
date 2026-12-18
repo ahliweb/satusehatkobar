@@ -53,7 +53,7 @@ Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforc
 
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
-- **Aturan:** Masa berlaku tidak tumpang tindih per employment_id (EXCLUDE). Hanya tambah; perubahan menutup baris lama.
+- **Aturan:** Masa berlaku tidak tumpang tindih per employment_id (EXCLUDE). Hanya tambah; perubahan menutup baris lama. Tidak dapat dibaca peran worker, jadi ekspor keluar tidak membawanya (sql/9026).
 - **Kebutuhan:** REQ-007, REQ-051, REQ-035
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
@@ -232,7 +232,7 @@ Rincian rencana biaya SPD.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** quantity > 0; unit_price >= 0; amount = round(quantity * unit_price, 2) sebagai kolom GENERATED.
+- **Aturan:** quantity > 0; unit_price >= 0; amount = round(quantity * unit_price, 2) sebagai kolom GENERATED. Tidak dapat dibaca peran worker, jadi ekspor keluar tidak membawa biaya (REQ-034, sql/9026).
 - **Kebutuhan:** REQ-009, REQ-034
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
@@ -272,7 +272,7 @@ Isi putaran yang dipisah dari cuplikan karena dibaca dengan izin sendiri (REQ-03
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** UNIQUE (round_id, part_kind). Ditulis bersama putarannya pada transaksi yang sama oleh pembuat putaran, tidak diubah dan tidak dihapus. Bagian costs hanya terbaca bila permintaan membuka konteks dengan izin biaya; bagian identities hanya dengan ssk.documents.read.
+- **Aturan:** UNIQUE (round_id, part_kind). Ditulis bersama putarannya pada transaksi yang sama oleh pembuat putaran, tidak diubah dan tidak dihapus. Bagian costs hanya terbaca bila permintaan membuka konteks dengan izin biaya; bagian identities hanya dengan ssk.documents.read. Tidak dapat dibaca peran worker, jadi ekspor keluar tidak membawa biaya maupun NIP lengkap (REQ-034, REQ-035, sql/9026).
 - **Kebutuhan:** REQ-034, REQ-035
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |

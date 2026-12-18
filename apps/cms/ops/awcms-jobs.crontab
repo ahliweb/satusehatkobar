@@ -462,6 +462,11 @@ AWCMS_LOCK=/opt/awcms-jobs/locks
 #   reports no row under a non-active key id, and only then is the old key
 #   removed. A timer would re-scan an unchanged table forever.
 
+# ssk:export
+#   The exit export (EXIT-001, issue S1/24) is run by an operator, for one
+#   tenant, into a new folder that is then handed over or tested; it is never
+#   periodic, and a timer would pile up confidential copies of the whole tenant.
+
 # ssk:files:scan
 #   No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed).
 #   Without one the job can only reject files that fail the structural pre-check

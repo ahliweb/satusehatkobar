@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
+- Version: `v0.1.2`
 - Last updated: `2026-12-17`
-- Changeset: `Bagian 6 dan 7: sasaran kualitas dan kekritisan important ditetapkan pemilik (OD-12), belum diukur. Sebelumnya: langkah 1.`
+- Changeset: `Bagian 8: perintah ekspor ada (S1/24). Sebelumnya: Bagian 6 dan 7: sasaran kualitas dan kekritisan important ditetapkan pemilik (OD-12), belum diukur. Sebelumnya: langkah 1.`
 
 ## 1. Masalah dan tujuan
 
@@ -14,13 +14,13 @@ Tujuan slice pertama (S1): satu ST dapat berjalan dari agenda sampai pindaian be
 
 ## 2. Batas
 
-| Di dalam SSK | Di luar SSK |
-| --- | --- |
-| Agenda, ST, SPD, persetujuan, penomoran, pindaian bertanda tangan | Rekam medis dan data pasien dalam bentuk apa pun |
-| Rencana biaya perjalanan | Pembayaran, penatausahaan, dan pertanggungjawaban anggaran (sistem keuangan daerah) |
-| Register pejabat untuk kebutuhan alur | Data induk kepegawaian resmi |
-| Salinan kerja dokumen terbit | Pengelolaan arsip resmi nasional |
-| Jadwal dan rekap untuk mitra wilayah yang punya akun (slice E1) | Informasi kegiatan untuk umum (slice S5) |
+| Di dalam SSK                                                      | Di luar SSK                                                                         |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Agenda, ST, SPD, persetujuan, penomoran, pindaian bertanda tangan | Rekam medis dan data pasien dalam bentuk apa pun                                    |
+| Rencana biaya perjalanan                                          | Pembayaran, penatausahaan, dan pertanggungjawaban anggaran (sistem keuangan daerah) |
+| Register pejabat untuk kebutuhan alur                             | Data induk kepegawaian resmi                                                        |
+| Salinan kerja dokumen terbit                                      | Pengelolaan arsip resmi nasional                                                    |
+| Jadwal dan rekap untuk mitra wilayah yang punya akun (slice E1)   | Informasi kegiatan untuk umum (slice S5)                                            |
 
 **Hubungan dengan SRIKANDI.** SRIKANDI ditetapkan sebagai aplikasi umum kearsipan dinamis yang berlaku nasional lewat Keputusan Menteri PANRB 679/2020, dan pemerintah daerah diminta menerapkannya. SSK karena itu **tidak** memosisikan diri sebagai pengganti tata naskah atau arsip resmi. Pembagian tugas keduanya, terutama sistem mana yang memberi nomor surat, adalah keputusan terbuka OD-01 dan harus selesai sebelum Gerbang 9.
 
@@ -78,16 +78,16 @@ Peramban tidak pernah mendapat alamat langsung ke penyimpanan objek. Setiap undu
 
 ## 5. Pemetaan ke modul AWCMS
 
-| Kebutuhan | Modul yang dipakai | Cara |
-| --- | --- | --- |
-| Akun, sesi, MFA, peran, izin | `identity_access` | dipakai langsung |
-| Tenant dan unit | `tenant_admin` | `awcms_offices`, dilapisi `awcms_ssk_units` |
-| Pegawai | `hr_workforce`, `profile_identity` | dibaca lewat port, tidak disalin |
-| Peristiwa dan pekerja | `domain_event_runtime` | outbox |
-| Notifikasi perangkat | `push_delivery` | Web Push, opsional, mati sejak awal |
-| Audit | `logging` | `recordAuditEvent` |
-| Retensi | `data_lifecycle` | deskriptor per tabel |
-| Agenda, ST, persetujuan, dokumen | modul baru `ssk` | satu modul aditif |
+| Kebutuhan                        | Modul yang dipakai                 | Cara                                        |
+| -------------------------------- | ---------------------------------- | ------------------------------------------- |
+| Akun, sesi, MFA, peran, izin     | `identity_access`                  | dipakai langsung                            |
+| Tenant dan unit                  | `tenant_admin`                     | `awcms_offices`, dilapisi `awcms_ssk_units` |
+| Pegawai                          | `hr_workforce`, `profile_identity` | dibaca lewat port, tidak disalin            |
+| Peristiwa dan pekerja            | `domain_event_runtime`             | outbox                                      |
+| Notifikasi perangkat             | `push_delivery`                    | Web Push, opsional, mati sejak awal         |
+| Audit                            | `logging`                          | `recordAuditEvent`                          |
+| Retensi                          | `data_lifecycle`                   | deskriptor per tabel                        |
+| Agenda, ST, persetujuan, dokumen | modul baru `ssk`                   | satu modul aditif                           |
 
 `workflow_approval` sengaja tidak dipakai; alasannya di [ADR-SSK-0003](adr/0003-ssk-memiliki-alur-persetujuan.md).
 
@@ -95,16 +95,16 @@ Peramban tidak pernah mendapat alamat langsung ke penyimpanan objek. Setiap undu
 
 Angka di bawah **ditetapkan pemilik** pada 17 Desember 2026 (OD-12) sebagai sasaran. Tidak satu pun sudah diukur; masing-masing dibuktikan dengan cara di kolom terakhir sebelum Gerbang 15.
 
-| ID | Kualitas | Sasaran | Cara mengukur |
-| --- | --- | --- | --- |
-| NFR-01 | Waktu jawab API baca, p95 | 500 ms pada 200 pengguna aktif | uji beban di staging |
-| NFR-02 | Ketersediaan jam kerja | 99,5% per bulan | pemantau luar |
-| NFR-03 | RPO | 24 jam | umur cadangan terakhir |
-| NFR-04 | RTO | 8 jam kerja | latihan pemulihan |
-| NFR-05 | Aksesibilitas | WCAG 2.2 AA | axe dan uji papan ketik |
-| NFR-06 | Lebar layar terkecil | 360 piksel tanpa gulir mendatar | uji Playwright |
-| NFR-07 | Ukuran pindaian | paling besar 10 MB | ditolak server |
-| NFR-08 | Jejak | setiap tulis punya correlation ID | uji kontrak |
+| ID     | Kualitas                  | Sasaran                           | Cara mengukur           |
+| ------ | ------------------------- | --------------------------------- | ----------------------- |
+| NFR-01 | Waktu jawab API baca, p95 | 500 ms pada 200 pengguna aktif    | uji beban di staging    |
+| NFR-02 | Ketersediaan jam kerja    | 99,5% per bulan                   | pemantau luar           |
+| NFR-03 | RPO                       | 24 jam                            | umur cadangan terakhir  |
+| NFR-04 | RTO                       | 8 jam kerja                       | latihan pemulihan       |
+| NFR-05 | Aksesibilitas             | WCAG 2.2 AA                       | axe dan uji papan ketik |
+| NFR-06 | Lebar layar terkecil      | 360 piksel tanpa gulir mendatar   | uji Playwright          |
+| NFR-07 | Ukuran pindaian           | paling besar 10 MB                | ditolak server          |
+| NFR-08 | Jejak                     | setiap tulis punya correlation ID | uji kontrak             |
 
 ## 7. Kekritisan dan layanan
 
@@ -112,17 +112,21 @@ Kekritisan: **important** (ditetapkan pemilik 17 Desember 2026, OD-12). Bila SSK
 
 ## 8. Rencana keluar (EXIT-001)
 
-| Pertanyaan | Jawaban rancangan |
-| --- | --- |
-| Data apa yang harus bisa dibawa | Unit, pejabat, agenda, ST, keputusan, buku nomor, cuplikan dokumen, pindaian |
-| Bentuknya | CSV UTF-8 per tabel, JSON per cuplikan, PDF asli dengan daftar SHA-256 |
+| Pertanyaan                        | Jawaban rancangan                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| Data apa yang harus bisa dibawa   | Unit, pejabat, agenda, ST, keputusan, buku nomor, cuplikan dokumen, pindaian       |
+| Bentuknya                         | CSV UTF-8 per tabel, JSON per cuplikan, PDF asli dengan daftar SHA-256             |
 | Ketergantungan yang sulit diganti | PostgreSQL (RLS dan trigger). Penyimpanan objek dapat diganti selama kompatibel S3 |
-| Siapa yang bisa melanjutkan | Siapa pun dengan repo ini: lisensi MIT, tanpa layanan berlisensi |
-| Kapan diuji | Sebelum Gerbang 15 rilis pertama, dengan ekspor ke lingkungan kosong |
+| Siapa yang bisa melanjutkan       | Siapa pun dengan repo ini: lisensi MIT, tanpa layanan berlisensi                   |
+| Kapan diuji                       | Sebelum Gerbang 15 rilis pertama, dengan ekspor ke lingkungan kosong               |
 
-Perintah ekspornya belum ada dan tercatat di [backlog.md](backlog.md).
+Perintah ekspornya ada sejak S1/24: `bun run ssk:export` menulis folder berisi CSV per tabel, JSON per cuplikan, PDF asli, `manifest.json`, dan `SHA256SUMS`, dan `bun run ssk:export:verify` memeriksa salinannya tanpa sambungan ke basis data. Pengujiannya ke lingkungan kosong ada di `ssk-export.integration.test.ts` (tabel dibaca kembali dari CSV ke skema kosong dan disamakan baris demi baris); **uji ke lingkungan kosong yang sebenarnya, sebelum Gerbang 15, tetap langkah operator** ([penerapan.md](penerapan.md) bagian 14). Apa yang boleh keluar (biaya, NIP lengkap) menunggu OD-27.
 
 ## Changelog
+
+### 2026-12-18 - v0.1.2
+
+- Bagian 8: perintah ekspor sudah ada sejak S1/24; baris yang menyebut belum ada diganti dengan keadaan nyata dan OD-27.
 
 ### 2026-12-17 - v0.1.1
 
