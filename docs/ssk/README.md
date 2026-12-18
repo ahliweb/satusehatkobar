@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.3`
+- Version: `v0.2.4`
 - Last updated: `2026-12-18`
-- Changeset: `Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
+- Changeset: `Tautan ke hasil uji beban dan ponsel (S1/23). Sebelumnya: Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
@@ -12,30 +12,31 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 
 ## Baca menurut kebutuhan
 
-| Anda ingin | Baca |
-| --- | --- |
-| Tahu apa yang sudah dan belum ada | [status.md](status.md) |
-| Memahami produk dan batasnya | [blueprint.md](blueprint.md), [prd.md](prd.md) |
-| Tahu apa yang diambil dari konsep lama | [asal-konsep.md](asal-konsep.md) |
-| Memutuskan hal yang masih terbuka | [keputusan-terbuka.md](keputusan-terbuka.md) |
-| Menguji prototipe dengan pegawai | [ux.md](ux.md), [bahan uji K/02](riset/k02-bahan-uji-usabilitas.md) |
-| Menyiapkan pengukuran proses ST manual | [bahan pengukuran K/01](riset/k01-pengukuran-st-manual.md) |
-| Mengirim permintaan ke instansi dan membaca temuan peraturan | [draf surat](riset/surat-permintaan-fase-k.md), [K/04 harga satuan](riset/k04-standar-harga-satuan.md), [K/04 tata kearsipan](riset/k04-tata-kearsipan.md), [sumber publik K/09, K/10, K/12](riset/k09-k10-k12-sumber-publik.md) |
-| Menilai keamanan dan data pribadi | [threat-model.md](threat-model.md), [dpia.md](dpia.md) |
-| Memeriksa rancangan data dan akses | [data-model.md](data-model.md), [access-control.md](access-control.md) |
-| Melihat hierarki dinas, puskesmas, rumah sakit, dan UPTD lain | [katalog organisasi](katalog/organisasi.md) |
-| Tahu siapa di luar dinas yang dapat melihat apa | [access-control.md](access-control.md) bagian 8 |
-| Memahami hubungan dengan BSrE dan SRIKANDI | [integrasi.md](integrasi.md) |
-| Memahami buku tamu, kode QR, dan kata sandi titik | [buku-tamu.md](buku-tamu.md) |
-| Tahu modul template mana yang dinonaktifkan untuk SSK dan caranya | [modul-tenant.md](modul-tenant.md) |
-| Tahu berkas hulu mana yang diubah modul `ssk` | [penyimpangan-hulu.md](penyimpangan-hulu.md) |
-| Memahami cara sistem dibangun dan dijalankan | [system-design.md](system-design.md) |
-| Memasang staging atau produksi di server Docker bersama | [penerapan.md](penerapan.md) |
-| Memeriksa aturan bisnis dan proses | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md) |
-| Memeriksa bentuk cetak ST dan SPD terhadap tata naskah daerah | [naskah-cetak.md](naskah-cetak.md) |
-| Memeriksa dasar aturan dan standar | [regulasi-dan-standar.md](regulasi-dan-standar.md) |
-| Tahu urutan pekerjaan berikutnya | [roadmap.md](roadmap.md), [backlog.md](backlog.md) |
-| Tahu alasan sebuah pilihan teknis | [adr/README.md](adr/README.md) |
+| Anda ingin                                                        | Baca                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tahu apa yang sudah dan belum ada                                 | [status.md](status.md)                                                                                                                                                                                                           |
+| Melihat angka uji beban dan pemakaian di ponsel                   | [hasil-uji-beban.md](hasil-uji-beban.md)                                                                                                                                                                                         |
+| Memahami produk dan batasnya                                      | [blueprint.md](blueprint.md), [prd.md](prd.md)                                                                                                                                                                                   |
+| Tahu apa yang diambil dari konsep lama                            | [asal-konsep.md](asal-konsep.md)                                                                                                                                                                                                 |
+| Memutuskan hal yang masih terbuka                                 | [keputusan-terbuka.md](keputusan-terbuka.md)                                                                                                                                                                                     |
+| Menguji prototipe dengan pegawai                                  | [ux.md](ux.md), [bahan uji K/02](riset/k02-bahan-uji-usabilitas.md)                                                                                                                                                              |
+| Menyiapkan pengukuran proses ST manual                            | [bahan pengukuran K/01](riset/k01-pengukuran-st-manual.md)                                                                                                                                                                       |
+| Mengirim permintaan ke instansi dan membaca temuan peraturan      | [draf surat](riset/surat-permintaan-fase-k.md), [K/04 harga satuan](riset/k04-standar-harga-satuan.md), [K/04 tata kearsipan](riset/k04-tata-kearsipan.md), [sumber publik K/09, K/10, K/12](riset/k09-k10-k12-sumber-publik.md) |
+| Menilai keamanan dan data pribadi                                 | [threat-model.md](threat-model.md), [dpia.md](dpia.md)                                                                                                                                                                           |
+| Memeriksa rancangan data dan akses                                | [data-model.md](data-model.md), [access-control.md](access-control.md)                                                                                                                                                           |
+| Melihat hierarki dinas, puskesmas, rumah sakit, dan UPTD lain     | [katalog organisasi](katalog/organisasi.md)                                                                                                                                                                                      |
+| Tahu siapa di luar dinas yang dapat melihat apa                   | [access-control.md](access-control.md) bagian 8                                                                                                                                                                                  |
+| Memahami hubungan dengan BSrE dan SRIKANDI                        | [integrasi.md](integrasi.md)                                                                                                                                                                                                     |
+| Memahami buku tamu, kode QR, dan kata sandi titik                 | [buku-tamu.md](buku-tamu.md)                                                                                                                                                                                                     |
+| Tahu modul template mana yang dinonaktifkan untuk SSK dan caranya | [modul-tenant.md](modul-tenant.md)                                                                                                                                                                                               |
+| Tahu berkas hulu mana yang diubah modul `ssk`                     | [penyimpangan-hulu.md](penyimpangan-hulu.md)                                                                                                                                                                                     |
+| Memahami cara sistem dibangun dan dijalankan                      | [system-design.md](system-design.md)                                                                                                                                                                                             |
+| Memasang staging atau produksi di server Docker bersama           | [penerapan.md](penerapan.md)                                                                                                                                                                                                     |
+| Memeriksa aturan bisnis dan proses                                | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md)                                                                                                                                                             |
+| Memeriksa bentuk cetak ST dan SPD terhadap tata naskah daerah     | [naskah-cetak.md](naskah-cetak.md)                                                                                                                                                                                               |
+| Memeriksa dasar aturan dan standar                                | [regulasi-dan-standar.md](regulasi-dan-standar.md)                                                                                                                                                                               |
+| Tahu urutan pekerjaan berikutnya                                  | [roadmap.md](roadmap.md), [backlog.md](backlog.md)                                                                                                                                                                               |
+| Tahu alasan sebuah pilihan teknis                                 | [adr/README.md](adr/README.md)                                                                                                                                                                                                   |
 
 Prototipe mempersingkat dua hal. Pindaian langsung dianggap bersih, sedangkan di produk dokumen baru berstatus ditandatangani setelah pemindaian selesai. BSrE dan SRIKANDI hanya ditirukan; tidak ada layanan yang dihubungi.
 
@@ -61,6 +62,10 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 Dokumen di direktori ini hanya berbahasa Indonesia karena pembacanya pegawai dinas. Kode, skema, dan nama teknis berbahasa Inggris. Alasannya ada di [ADR-SSK-0002](adr/0002-satu-modul-dan-pita-migrasi.md).
 
 ## Changelog
+
+### 2026-12-18 - v0.2.4
+
+- Tautan ke hasil uji beban dan pemakaian di ponsel (S1/23).
 
 ### 2026-12-18 - v0.2.3
 

@@ -13,3 +13,4 @@ Satu Sehat Kobar gains its own additive module in `apps/cms/src/modules/ssk/`, b
 - New `/api/v1/ssk/*` operations, documented in `apps/cms/openapi/modules/ssk.openapi.yaml`.
 - An existing tenant must run `bun run identity-access:permissions:backfill` in `apps/cms` after migrating, so its roles receive the new permissions.
 - Submission, official decisions, documents and numbering are not here yet. No production deployment happened.
+- A local load test (`bun run ssk:load`, loopback only) and a phone e2e spec measure NFR-01 and REQ-037. The admin topbar no longer makes the page 20 px wider than a 360 px screen (the account cluster may now shrink); this edits `apps/cms/src/styles/admin.css`, an upstream file.

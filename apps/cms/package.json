@@ -70,6 +70,7 @@
     "whatsapp:queue:purge": "bun scripts/whatsapp-queue-purge.ts",
     "social-publishing:dispatch": "bun scripts/social-publishing-dispatch.ts",
     "ssk:files:scan": "bun scripts/ssk-files-scan.ts",
+    "ssk:load": "bun scripts/ssk-load-test.ts",
     "social-publishing:retention:purge": "bun scripts/social-publishing-retention-purge.ts",
     "telegram-engagement:dispatch": "bun scripts/telegram-engagement-dispatch.ts",
     "telegram:dispatch": "bun scripts/telegram-dispatch.ts",
