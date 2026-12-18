@@ -366,6 +366,17 @@ export const sskModule = defineModule({
       environmentNotes:
         "Runs as `awcms_worker` (grants in `sql/9025`: SELECT on the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
+    },
+    {
+      command: "bun run ssk:metrics:check",
+      schedule: { mode: "cron", expression: "*/5 * * * *", backlog: "bounded" },
+      purpose:
+        "Read the S1 operating signals of every active tenant (an approval step open past its limit, a signed scan still pending, an old domain event delivery, refused reads in a burst, a number ledger that disagrees with the letters), judge them against the limits of the system design, log one warning per signal past its limit and end `partial` with a non-zero exit code. Read-only; the numbers become `job_run_item_count` gauges through the platform metrics port. Carries no name, employee number or user id. Idempotent and bounded: a handful of aggregate queries in one read-only snapshot.",
+      recommendedSchedule:
+        'Every 5 minutes via cron/systemd timer, with the exit code or the `job_run_total{status="partial"}` signal wired to an alert channel the operator chooses (none is configured by this repository).',
+      environmentNotes:
+        "Runs as `awcms_worker` with no migration of its own: it reads the column grants of `sql/9026`, and the worker's existing privileges on the audit trail and the domain event deliveries. Sends no message. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+      safeInOfflineLan: true
     }
   ],
   subjectData: [

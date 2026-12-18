@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:a234d7e51a5ba34bb69a2334b74b26cb940725b4ff45d28d15a4ad6182d7304b -->
+<!-- i18n-source-hash: sha256:0d3a5e2b74e96848133991806d10ca83913758abd6828f1f58b702a2b1f243e3 -->
 
 # Scripts AWCMS
 
@@ -27,7 +27,7 @@ lalu membangun duplikatnya.
 
 <!-- Dihasilkan `bun run scripts:inventory:generate`. JANGAN diedit tangan. -->
 
-197 target menjalankan berkas di `scripts/`; 70 di antaranya
+198 target menjalankan berkas di `scripts/`; 70 di antaranya
 ada di rantai `bun run check` (kolom **Gate**), sisanya dijalankan manual,
 terjadwal, atau oleh workflow CI tertentu.
 
@@ -213,6 +213,7 @@ terjadwal, atau oleh workflow CI tertentu.
 | `ssk:export:verify`                       | `ssk-export-verify.ts`                         | —    |
 | `ssk:files:scan`                          | `ssk-files-scan.ts`                            | —    |
 | `ssk:load`                                | `ssk-load-test.ts`                             | —    |
+| `ssk:metrics:check`                       | `ssk-metrics-check.ts`                         | —    |
 | `subject-data:coverage:check`             | `subject-data-coverage-check.ts`               | ✅   |
 | `subject-data:registry:check`             | `subject-data-registry-check.ts`               | ✅   |
 | `sync:objects:dispatch`                   | `object-sync-dispatch.ts`                      | —    |

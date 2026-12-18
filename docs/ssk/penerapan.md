@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.7.0`
+- Version: `v0.8.0`
 - Last updated: `2026-12-18`
-- Changeset: `Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Changeset: `Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -313,6 +313,29 @@ docker compose -p "$P" $F run --rm jobs bun run ssk:export -- --tenant-id=<id te
 
 Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, hanya dengan kode dan hitungan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
 
+## 15. Metrik dan peringatan (S1/25)
+
+Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9). Tidak ada layanan pemantauan baru dan **tidak ada saluran peringatan atau penerima yang disetel di repositori ini**; memilih saluran dan penerimanya adalah keputusan pemilik: (ditetapkan pemilik; belum ditetapkan). Semuanya di bawah adalah langkah operator dan belum dikerjakan.
+
+**Yang sudah ada di kode:**
+
+- `bun run ssk:metrics:check`: pekerjaan hanya-baca, berjalan sebagai `awcms_worker`, tanpa migrasi baru. Untuk tiap tenant aktif ia membaca umur langkah `open` terlama (dan berapa yang lewat batas tunggu alurnya, bawaan 2 hari kerja, OD-07), umur pindaian `pending` terlama, umur pengiriman peristiwa domain `pending` terlama, penolakan `MEMBER_CONFLICT` seminggu terakhir, penolakan baca terbanyak oleh satu pengguna dalam 10 menit, dan selisih buku nomor dengan dokumen. Hasilnya angka saja, tanpa nama, NIP, atau ID pengguna.
+- Bila ada sinyal yang melewati batas: satu baris log `warning` per sinyal (`signal`, `value`, `limit`, `unit`), status pekerjaan `partial`, dan kode keluar 1. Pekerjaan yang sehat berakhir `success` dan kode keluar 0. Pekerjaan sudah tercantum di `apps/cms/ops/awcms-jobs.crontab` setiap 5 menit.
+- `ops/ssk-backup-age-check.sh`: umur cadangan berhasil terakhir, gagal bila lebih dari 26 jam (`SSK_BACKUP_MAX_AGE_HOURS`), dari waktu ubah penanda `.last-object-count` yang hanya diperbarui skrip cadangan setelah lolos pemeriksaannya.
+- Kesiapan basis data: `/api/v1/health` tetap liveness (restart tidak memperbaiki database). `ops/synthetic-check.sh` yang sudah ada membaca `/api/v1/database/pool/health` (`databaseReachable`, `circuitBreakerState`) dan mengabarkan kegagalan pertama dan pemulihannya sekali.
+
+**Langkah operator:**
+
+1. **Pilih saluran dan penerima peringatan** (pemilik). Hanya pemilik yang memutuskannya; jangan menaruh token atau alamat di repositori.
+2. **Jadwalkan pekerjaan.** Salin entri `ssk:metrics:check` dari `ops/awcms-jobs.crontab` ke jadwal server, dengan `ops/run-job.sh` dan file env hasil bangkitan yang sama dengan pekerjaan lain (tidak memerlukan `DATABASE_URL`).
+3. **Pasang pemeriksa host.** Jadwalkan `ops/ssk-backup-age-check.sh` (misalnya tiap jam) di host yang sama dengan skrip cadangan, dengan `AWCMS_BACKUP_DEST` yang sama, dan `ops/synthetic-check.sh` (tiap 10 menit, `AWCMS_BASE_URL` ke alamat lingkungan). Keduanya hanya mengirim pesan bila operator menyediakan pustaka lewat `AWCMS_NOTIFY_LIB` yang mendefinisikan `notify_telegram`; tanpa itu hasilnya hanya log dan kode keluar.
+4. **Sambungkan kode keluar atau log ke saluran pilihan pemilik.** Pilihan yang tidak menambah layanan: pembungkus cron yang mengabarkan kode keluar bukan nol, atau pengirim log yang ada (`ops/ship-logs.sh`) dengan penyaring atas `"signal"`. Memakai gauge `job_run_item_count` atau `job_run_total{status="partial"}` memerlukan adaptor metrik yang didaftarkan penerapan (hulu tidak mendaftarkan satu pun secara bawaan; `apps/cms/docs/awcms/observability-metrics.md`), dan itu keputusan penerapan terpisah.
+5. **Baca p95 waktu jawab baca (NFR-01, 500 ms)** hanya bila ada penggores metrik: p95 `http_request_duration_ms` per pola rute, misalnya
+   `histogram_quantile(0.95, sum by (le, routePattern) (rate(http_request_duration_ms_bucket[5m])))`. Tanpa penggores, angkanya hanya dapat diukur dengan `bun run ssk:load` (hasil-uji-beban.md), bukan dipantau.
+6. **Uji alurnya di staging dengan data sintetis**, bukan di produksi: jalankan `ssk:metrics:check` (harus `success`), lalu buat satu keadaan yang melewati batas (misalnya pengajuan sintetis yang dibiarkan lebih dari 2 hari kerja) dan pastikan peringatannya sampai ke saluran yang dipilih.
+
+**Yang belum ada:** metrik antrean SRIKANDI dan tanda tangan `unknown` (E2), batas tunggu bila pemilik mengubah OD-07, dan saluran peringatan. **Mundur:** hapus entri jadwalnya; pekerjaan tidak mengubah apa pun.
+
 ## Catatan produksi
 
 - Produksi **tidak dinyalakan** sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik). Syarat Gerbang 15 dikecualikan pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)).
@@ -335,6 +358,10 @@ Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-18 - v0.8.0
+
+- Bagian 15: metrik dan peringatan (S1/25): `ssk:metrics:check`, `ssk-backup-age-check.sh`, kesiapan basis data lewat pemeriksaan sintetik yang ada, dan langkah operator; saluran dan penerima peringatan belum ditetapkan pemilik.
 
 ### 2026-12-18 - v0.7.0
 

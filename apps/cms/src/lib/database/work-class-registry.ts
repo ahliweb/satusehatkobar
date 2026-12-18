@@ -337,6 +337,11 @@ export const JOB_WORK_CLASS_REGISTRY: Readonly<
     rationale:
       "Operator-run scan of the pending signed scans of Satu Sehat Kobar (ssk:files:scan, issue S1/21) - a bounded batch per tenant (50 files), each result written in its own short transaction and the scanner called outside any transaction. Recurring-dispatcher shape once the owner schedules it (OD-26), tolerant of delay and never latency-sensitive; same class as the other dispatchers."
   },
+  "scripts/ssk-metrics-check.ts": {
+    workClass: "reporting",
+    rationale:
+      "Scheduled read-only check of the operating signals of Satu Sehat Kobar (ssk:metrics:check, issue S1/25) - a handful of aggregate queries per tenant in one repeatable-read, read-only snapshot, every five minutes. It only reads and aggregates, never writes and never sits on a request path, so it belongs with the reports rather than in the class that dispatchers use; tolerant of delay."
+  },
   "scripts/idn-population-import.ts": {
     workClass: "maintenance",
     rationale:
