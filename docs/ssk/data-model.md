@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-15`
-- Changeset: `Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
+- Version: `v0.3.0`
+- Last updated: `2026-12-18`
+- Changeset: `Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
 
-Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Belum ada satu pun tabel ini di database.
+Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Sebagian tabel ini sudah ada di database (lihat [status.md](status.md)).
 
 ## 1. ERD
 
@@ -95,7 +95,7 @@ Satu-satunya pengecualian dari aturan tanpa kolom rahasia adalah `password_hash`
 
 ## 3. Mengapa putaran menyimpan cuplikan
 
-Pegawai pindah, jabatan berubah, dan templat diperbarui. Pejabat menyetujui keadaan pada saat itu, sehingga isi lengkapnya disimpan bersama sidik jarinya. Biayanya: NIP tersalin ke cuplikan. Karena itu tabel putaran dan dokumen berkelas S2 dan mengikuti retensi ST.
+Pegawai pindah, jabatan berubah, dan templat diperbarui. Pejabat menyetujui keadaan pada saat itu, sehingga isi lengkapnya disimpan bersama sidik jarinya. Biayanya: NIP dan angka biaya tersalin. Karena yang membaca ST belum tentu berhak melihat NIP lengkap (REQ-035) atau biaya (REQ-034), putaran menyimpan cuplikan yang tersamar (`nipMasked`, tanpa biaya) dan database menolak cuplikan yang memuat `employeeNumber` atau `costs`; NIP lengkap dan biaya tersimpan di tabel bagian putaran yang hanya terbaca dengan izin biaya atau `ssk.documents.read`, ditulis bersama putarannya dan tidak pernah diubah. Sidik jari tetap sidik jari isi lengkap: ketiga bagian disatukan kembali lalu dihitung. Karena itu tabel putaran, bagian putaran, dan dokumen berkelas S2 dan mengikuti retensi ST.
 
 ### Wilayah
 
@@ -103,20 +103,25 @@ Provinsi sampai desa atau kelurahan memakai data wilayah nasional di platform (`
 
 ## 4. Tabel yang ditolak
 
-| Usulan lama | Alasan tidak dibuat |
-| --- | --- |
-| Tabel pegawai SSK | Sudah ada `awcms_hr_employments`; salinan akan menyimpang |
-| Tabel log SSK | Audit memakai `recordAuditEvent` |
-| Tabel notifikasi SSK | Penanda tugas dihitung langsung dari antrean, jadi tidak dapat basi. Notifikasi perangkat memakai antrean `push_delivery` |
-| Tabel khusus untuk setiap jenjang mitra | Tujuh jenjang berbagi aturan yang sama; bedanya hanya panjang jalur |
-| Kolom "terlihat mitra" di agenda | Satu centang yang salah membuka seluruh agenda; lihat [ADR-SSK-0009](adr/0009-ringkasan-terpisah-untuk-mitra.md) |
-| Kolom total biaya di ST | Dapat dihitung; dua sumber angka berarti dua kebenaran |
+| Usulan lama                             | Alasan tidak dibuat                                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Tabel pegawai SSK                       | Sudah ada `awcms_hr_employments`; salinan akan menyimpang                                                                 |
+| Tabel log SSK                           | Audit memakai `recordAuditEvent`                                                                                          |
+| Tabel notifikasi SSK                    | Penanda tugas dihitung langsung dari antrean, jadi tidak dapat basi. Notifikasi perangkat memakai antrean `push_delivery` |
+| Tabel khusus untuk setiap jenjang mitra | Tujuh jenjang berbagi aturan yang sama; bedanya hanya panjang jalur                                                       |
+| Kolom "terlihat mitra" di agenda        | Satu centang yang salah membuka seluruh agenda; lihat [ADR-SSK-0009](adr/0009-ringkasan-terpisah-untuk-mitra.md)          |
+| Kolom total biaya di ST                 | Dapat dihitung; dua sumber angka berarti dua kebenaran                                                                    |
 
 ## 5. Data awal
 
 Tidak ada data nyata di repo. Unit, pejabat, dan templat daerah dimasukkan admin lewat layar, atau lewat impor yang dirancang bila jumlahnya membutuhkan. Uji memakai nama seperti "Pegawai Contoh 01".
 
 ## Changelog
+
+### 2026-12-18 - v0.3.0
+
+- Bagian 3: cuplikan putaran tersamar dan bagian putaran terpisah (S1/15).
+- Kalimat pembuka tidak lagi menyatakan bahwa belum ada tabel di database.
 
 ### 2026-12-15 - v0.2.0
 

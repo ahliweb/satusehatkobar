@@ -1,0 +1,113 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-07 "Antrean dan tinjauan persetujuan" (issue S1/14):
+ * the duty orders that wait for the reader's decision, the longest waiting first,
+ * and, with `?task=<id>`, the review of one step and the decision on it (REQ-016
+ * to REQ-022).
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-approval-queue-screen.ts` renders
+ * into the root element and talks to `/api/v1/ssk/approval-tasks` through
+ * `ssk-api-client.ts`, the same client the contract mock serves in the Playwright
+ * suite (`tests/ssk-mock/`). Which rows the reader may decide, and whether they
+ * may decide now, is the server's and the database's; the screen infers neither.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.duty_decisions.approve`; the reject control follows
+ * `ssk.duty_decisions.reject` and the amounts follow `ssk.duty_costs.read`. A
+ * control that is shown is not an authorization: the API and the database enforce
+ * every key again, and a refusal is worded on the screen.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDutyOrderText(t);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const requested = Astro.url.searchParams.get("task") ?? "";
+const taskId = UUID.test(requested) ? requested.toLowerCase() : "";
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "duty_decisions",
+    action: "approve"
+  },
+  load: async ({ can }) => ({
+    costsRead: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
+      action: "read"
+    }),
+    reject: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "reject"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-approvals.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.queueTitle} description={text.queueDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-approval-denied">
+      {text.queueDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-approval-error">
+      {text.queueLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-approval-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+      data-task-id={taskId}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // Bundled as an external file for the CSP, see ssk-duty-orders.astro.
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import {
+    mountSskApprovals,
+    type SskApprovalQueueCapabilities
+  } from "../../lib/ui/ssk-approval-queue-screen";
+  import type { SskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
+
+  const root = document.getElementById("ssk-approval-root");
+
+  if (root) {
+    mountSskApprovals(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskDutyOrderText,
+      taskId: root.dataset.taskId ? root.dataset.taskId : null,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskApprovalQueueCapabilities>,
+      reviewHref: (taskId) =>
+        `/admin/ssk-approvals?task=${encodeURIComponent(taskId)}`,
+      queueHref: "/admin/ssk-approvals",
+      api: createSskApi()
+    });
+  }
+</script>

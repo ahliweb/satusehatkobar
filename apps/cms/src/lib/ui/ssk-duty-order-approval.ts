@@ -1,0 +1,250 @@
+/**
+ * What UI-05 and UI-06 add for the approval of a duty order: the steps that will
+ * apply before submitting (REQ-014, REQ-015, REQ-040), and, once the order exists,
+ * its timeline with every round and the way to cancel it (REQ-012, REQ-013,
+ * REQ-020).
+ *
+ * It is a chunk of its own, loaded by the controller after the order is read: the
+ * controller (`ssk-duty-order-screen.ts`) is close to the per-file budget of the
+ * client bundle, and a reader who only edits a draft never needs the timeline.
+ *
+ * ## What the screen shows, and what it does not decide
+ *
+ * - **The server forms the steps.** The preview and the timeline print the steps
+ *   the server returned: who holds each, in which capacity, and why one was
+ *   skipped. The screen never works out a flow, a holder or a skip (ALG-003).
+ * - **Cancel is a reason and a version.** It sends the version the order was read
+ *   at and a reason of 10 to 1000 characters; the server decides whether the order
+ *   can still be cancelled. An issued order is not offered the control, and the
+ *   note says an official revokes it instead (TST-012-2).
+ * - **The timeline is for readers of the order.** A caller the server refuses is
+ *   told so in words; the screen never infers the timeline from the order.
+ *
+ * Text nodes are built with DOM calls, never `innerHTML`.
+ */
+import { onAction, onSubmitAll } from "./admin-form-client";
+import type { SskApi, SskDutyOrder } from "./ssk-api-client";
+import { isCancellable, isIssued, reasonIsValid } from "./ssk-approval-logic";
+import {
+  createReasonDialog,
+  stepsTable,
+  timelineSection,
+  type ReasonDialog
+} from "./ssk-approval-parts";
+import { dutyOrderFailureText } from "./ssk-duty-order-failure";
+import type { SayDutyOrder } from "./ssk-duty-order-text";
+import { el, fill, section } from "./ssk-ui-kit";
+
+export type ApprovalPanelOptions = {
+  say: SayDutyOrder;
+  api: SskApi;
+  order: SskDutyOrder;
+  /** The reader holds `ssk.duty_orders.cancel`. */
+  canCancel: boolean;
+  /** Reads the order again and redraws the screen. */
+  reload: () => Promise<unknown>;
+  notify: (message: string) => void;
+  complain: (message: string) => void;
+};
+
+let current: { options: ApprovalPanelOptions; dialog: ReasonDialog } | null =
+  null;
+let bound = false;
+
+function bindOnce(): void {
+  if (bound) return;
+  bound = true;
+  onAction("[data-ssk-cancel-order]", () => {
+    if (!current) return;
+    const { say } = current.options;
+
+    current.dialog.open(
+      say("cancelTitle"),
+      say("cancelMessage"),
+      say("cancelConfirm")
+    );
+  });
+  onAction("[data-ssk-close-reason]", () => current?.dialog.close());
+  onSubmitAll("form[data-ssk-cancel-form]", async () => {
+    if (!current) return;
+    const { dialog, options } = current;
+    const { say, api, order } = options;
+    const reason = dialog.value();
+
+    if (!reasonIsValid(reason)) {
+      dialog.show(undefined, say("errReason"));
+
+      return;
+    }
+    const result = await api.cancelDutyOrder(
+      order.id,
+      order.rowVersion,
+      reason
+    );
+
+    if (result.ok) {
+      dialog.close();
+      await options.reload();
+      options.notify(say("cancelDone"));
+
+      return;
+    }
+    if (result.code === "VALIDATION_ERROR") {
+      dialog.show(undefined, say("errReason"));
+
+      return;
+    }
+    if (
+      result.code === "STALE_VERSION" ||
+      result.code === "NOT_FOUND" ||
+      result.code === "STATE_CONFLICT"
+    ) {
+      dialog.close();
+      await options.reload();
+      options.complain(
+        result.code === "STATE_CONFLICT"
+          ? say("cancelIssued")
+          : dutyOrderFailureText(result, say)
+      );
+
+      return;
+    }
+    dialog.show(dutyOrderFailureText(result, say));
+  });
+}
+
+/**
+ * Draws the timeline of an order and, when the reader may and the status allows,
+ * the control that cancels it.
+ */
+export async function mountApprovalPanel(
+  host: HTMLElement,
+  options: ApprovalPanelOptions
+): Promise<void> {
+  const { say, api, order } = options;
+  const dialog = createReasonDialog(say, "ssk-cancel");
+
+  dialog.form.setAttribute("data-ssk-cancel-form", "");
+  current = { options, dialog };
+  bindOnce();
+
+  const cancellable = isCancellable(order.status);
+  const issued = isIssued(order.status);
+  const control = el("div", { id: "ssk-duty-cancel" });
+
+  if (options.canCancel && cancellable) {
+    fill(
+      control,
+      el(
+        "button",
+        {
+          type: "button",
+          class: "module-toggle",
+          id: "ssk-duty-cancel-open",
+          "data-ssk-cancel-order": ""
+        },
+        say("cancelOrder")
+      )
+    );
+  } else if (options.canCancel && issued) {
+    fill(
+      control,
+      el(
+        "p",
+        { id: "ssk-duty-cancel-note", class: "cell-muted" },
+        say("cancelIssued")
+      )
+    );
+  }
+  const timeline = el(
+    "div",
+    { id: "ssk-duty-timeline-host" },
+    el("p", { class: "cell-muted", role: "status" }, say("loading"))
+  );
+
+  fill(host, control, timeline, dialog.dialog);
+
+  const result = await api.getDutyOrderTimeline(order.id);
+
+  if (!result.ok) {
+    fill(
+      timeline,
+      el(
+        "p",
+        {
+          id: "ssk-duty-timeline-problem",
+          class: "state-notice state-notice--error",
+          role: "alert"
+        },
+        result.code === "ACCESS_DENIED"
+          ? say("timelineDenied")
+          : say("timelineFailed")
+      )
+    );
+
+    return;
+  }
+  fill(timeline, timelineSection(say, result.data));
+}
+
+/**
+ * Draws the steps that would apply if the order were submitted now (UI-05, the
+ * review step). A refusal the server gives is worded: no flow published for the
+ * level (TST-014-2) and no official who can decide a step (TST-018-1).
+ */
+export async function mountApprovalPreview(
+  host: HTMLElement,
+  options: { say: SayDutyOrder; api: SskApi; orderId: string }
+): Promise<void> {
+  const { say, api, orderId } = options;
+
+  fill(
+    host,
+    el("p", { class: "cell-muted", role: "status" }, say("previewLoading"))
+  );
+  const result = await api.getApprovalPreview(orderId);
+
+  if (!result.ok) {
+    const stepNo = result.details?.stepNo;
+    const role = result.details?.roleLabel;
+    const text =
+      result.code === "POLICY_NOT_PUBLISHED"
+        ? say("errPolicyNotPublished")
+        : result.code === "NO_ELIGIBLE_APPROVER"
+          ? typeof stepNo === "number" && typeof role === "string"
+            ? say("previewNoApprover", { n: String(stepNo), role })
+            : say("errNoApprover")
+          : result.code === "ACCESS_DENIED"
+            ? say("errAccessDenied")
+            : say("previewFailed");
+
+    fill(
+      host,
+      el(
+        "p",
+        {
+          id: "ssk-duty-preview-problem",
+          class: "state-notice state-notice--error",
+          role: "alert"
+        },
+        text
+      )
+    );
+
+    return;
+  }
+  fill(
+    host,
+    section(
+      "ssk-duty-preview-section",
+      say("previewTitle"),
+      el("p", { class: "cell-muted" }, say("previewIntro")),
+      stepsTable(
+        say,
+        "ssk-duty-preview-table",
+        say("previewTitle"),
+        result.data.steps
+      )
+    )
+  );
+}

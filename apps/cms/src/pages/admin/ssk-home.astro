@@ -1,0 +1,99 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-01 "Beranda" (issue S1/14): what waits for the reader
+ * today, which for an official is the approval steps that became active for them
+ * (REQ-022). More panels (agendas, duty orders, documents) join it in later slices.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-home-screen.ts` renders into the root
+ * element and talks to `/api/v1/ssk/approval-tasks` through `ssk-api-client.ts`.
+ * A skipped step never reaches that list, so it is never shown as a task.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.duty_orders.read` (every employee has it) and the tasks
+ * panel is shown by `ssk.duty_decisions.approve`. The API and the database enforce
+ * the key again.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDutyOrderText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "duty_orders",
+    action: "read"
+  },
+  load: async ({ can }) => ({
+    tasks: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "approve"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-home.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.homeTitle} description={text.homeDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-home-denied">
+      {text.homeDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-home-error">
+      {text.homeLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-home-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // Bundled as an external file for the CSP, see ssk-duty-orders.astro.
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import {
+    mountSskHome,
+    type SskHomeCapabilities
+  } from "../../lib/ui/ssk-home-screen";
+  import type { SskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
+
+  const root = document.getElementById("ssk-home-root");
+
+  if (root) {
+    mountSskHome(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskDutyOrderText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskHomeCapabilities>,
+      reviewHref: (taskId) =>
+        `/admin/ssk-approvals?task=${encodeURIComponent(taskId)}`,
+      queueHref: "/admin/ssk-approvals",
+      api: createSskApi()
+    });
+  }
+</script>

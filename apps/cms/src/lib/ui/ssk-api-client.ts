@@ -490,12 +490,84 @@ export type SskConflictQuery = {
   ignoreDutyOrderId?: string | null;
 };
 
+export type SskStepState =
+  | "waiting"
+  | "open"
+  | "approved"
+  | "returned"
+  | "rejected"
+  | "skipped"
+  | "closed";
+export type SskSkipReason = "no_cost" | "not_subunit" | "same_officer";
+
+/** `ApprovalStep` of the contract: one step of an approval round. */
+export type SskApprovalStep = {
+  stepNo: number;
+  roleKey: SskRoleKey;
+  roleLabel: string;
+  unitName: string;
+  holderName: string | null;
+  capacity: SskCapacity | null;
+  state: SskStepState;
+  skipReason: SskSkipReason | null;
+  isFinal: boolean;
+};
+
 export type SskSubmission = {
   status: SskDutyOrderStatus;
   round: number;
   contentSha256: string;
-  steps: unknown[];
+  steps: SskApprovalStep[];
   warnings: SskConflict[];
+};
+
+export type SskTimelineEvent = {
+  at: string;
+  kind:
+    | "created"
+    | "submitted"
+    | "decision"
+    | "issued"
+    | "signed"
+    | "revoked"
+    | "cancelled";
+  round: number | null;
+  actorLabel: string;
+  summary: string;
+  reason: string | null;
+};
+
+/** The parts of a duty order a round can change (REQ-020). */
+export type SskChangedSection = "basics" | "members" | "destinations" | "costs";
+
+/** `Timeline` of the contract: the steps of the running round and every event of every round. */
+export type SskTimeline = {
+  steps: SskApprovalStep[];
+  events: SskTimelineEvent[];
+  changedSections: SskChangedSection[];
+};
+
+/** `ApprovalTask` of the contract: one step that waits for the reader's decision. */
+export type SskApprovalTask = {
+  id: string;
+  dutyOrder: SskDutyOrderItem;
+  stepNo: number;
+  roleLabel: string;
+  openedAt: string;
+  isLate: boolean;
+  contentSha256: string;
+  hasOverlapWarning: boolean;
+};
+
+export type SskDecision = "approve" | "return" | "reject";
+export type SskDecisionWrite = {
+  decision: SskDecision;
+  reason?: string;
+  contentSha256: string;
+};
+export type SskDecisionResult = {
+  dutyOrderStatus: SskDutyOrderStatus;
+  nextRoleLabel: string | null;
 };
 
 export type SskAgendaWrite = {
@@ -790,6 +862,40 @@ export function createSskApi(options: SskApiOptions = {}) {
         "POST",
         `/duty-orders/${encodeURIComponent(dutyOrderId)}/submit`,
         { rowVersion }
+      ),
+    /** `sskApprovalPreview`: the steps that would apply if the order were submitted now. */
+    getApprovalPreview: (dutyOrderId: string) =>
+      read<{ steps: SskApprovalStep[] }>(
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/approval-preview`
+      ),
+    /** `sskDutyOrderCancel`: an order that is not issued yet, with the reason. */
+    cancelDutyOrder: (
+      dutyOrderId: string,
+      rowVersion: number,
+      reason: string
+    ) =>
+      write<SskDutyOrder>(
+        "POST",
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/cancel`,
+        { rowVersion, reason }
+      ),
+    /** `sskDutyOrderTimeline`: the steps of the running round and every event. */
+    getDutyOrderTimeline: (dutyOrderId: string) =>
+      read<SskTimeline>(
+        `/duty-orders/${encodeURIComponent(dutyOrderId)}/timeline`
+      ),
+    /** `sskApprovalTaskList`: the steps that wait for the reader, oldest first. */
+    listApprovalTasks: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+    }) => read<SskPage<SskApprovalTask>>("/approval-tasks", compact(query)),
+    /** `sskApprovalDecide`: approve, return or reject one step. */
+    decideApproval: (taskId: string, body: SskDecisionWrite) =>
+      write<SskDecisionResult>(
+        "POST",
+        `/approval-tasks/${encodeURIComponent(taskId)}/decisions`,
+        body
       ),
     /** `sskStaffSearch`: employees by name, with the NIP already masked. */
     searchStaff: (query?: {

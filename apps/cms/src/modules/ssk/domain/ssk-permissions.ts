@@ -607,6 +607,16 @@ export const SSK_COST_ACCESS_PERMISSIONS: readonly string[] = [
   "ssk.duty_submissions.create"
 ];
 
+/**
+ * The permissions whose request may read the `identities` part of a round, the
+ * full employee numbers (`ssk.document_access`, `sql/9016`). Only the print form
+ * needs them (REQ-035); a reviewer, a finance officer and the letter office's list
+ * see the masked number.
+ */
+export const SSK_DOCUMENT_ACCESS_PERMISSIONS: readonly string[] = [
+  "ssk.documents.read"
+];
+
 export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_orders.read",
   "ssk.units.read",
@@ -630,6 +640,9 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_costs.read",
   "ssk.duty_costs.update",
   "ssk.duty_submissions.create",
+  "ssk.duty_orders.cancel",
+  "ssk.duty_decisions.approve",
+  "ssk.duty_decisions.reject",
   "ssk.documents.read"
 ];
 
@@ -677,6 +690,11 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "duty_orders",
       action: "update" as const
+    },
+    cancel: {
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "cancel" as const
     }
   },
   dutyCosts: {
@@ -689,6 +707,18 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "duty_costs",
       action: "update" as const
+    }
+  },
+  dutyDecisions: {
+    approve: {
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "approve" as const
+    },
+    reject: {
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "reject" as const
     }
   },
   dutySubmissions: {

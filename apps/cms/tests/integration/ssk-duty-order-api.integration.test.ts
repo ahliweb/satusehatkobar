@@ -55,6 +55,9 @@ import {
   GET as getCosts,
   PUT as putCosts
 } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/costs";
+import { GET as previewApproval } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/approval-preview";
+import { POST as cancelOrder } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/cancel";
+import { GET as timelineOrder } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/timeline";
 import { POST as submitOrder } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/submit";
 import { POST as createOrder } from "../../src/pages/api/v1/ssk/duty-orders/index";
 import { GET as searchStaff } from "../../src/pages/api/v1/ssk/staff";
@@ -85,6 +88,7 @@ const PEGAWAI_KEYS = [
   "ssk.duty_orders.read",
   "ssk.duty_orders.create",
   "ssk.duty_orders.update",
+  "ssk.duty_orders.cancel",
   "ssk.duty_costs.read",
   "ssk.duty_costs.update",
   "ssk.duty_submissions.create",
@@ -279,6 +283,7 @@ type Submission = {
 type Fixture = {
   empA1: Actor;
   empA2: Actor;
+  empA3: Actor;
   empB1: Actor;
   operator: Actor;
   noRole: Actor;
@@ -339,6 +344,9 @@ async function seedFixture(): Promise<Fixture> {
 
   const empA1 = await seedActor("empa1", [pegawai], "Pegawai Contoh 01", oA);
   const empA2 = await seedActor("empa2", [pegawai], "Pegawai Contoh 02", oA);
+  // Writes of the cancellation tests are counted on this person, apart from `empA1`,
+  // whose writes already come near the provisional ceiling of 60 a minute.
+  const empA3 = await seedActor("empa3", [pegawai], "Pegawai Contoh 05", oA);
   const empB1 = await seedActor("empb1", [pegawai], "Pegawai Contoh 03", oB);
   const operator = await seedActor(
     "operator",
@@ -364,6 +372,15 @@ async function seedFixture(): Promise<Fixture> {
     orgLevel: "puskesmas",
     effectiveFrom: "2026-01-01"
   });
+  // A submission forms its steps (S1/15): the one step of the flow above needs a
+  // final approver at the unit, which is its own institution here.
+  await admin()`
+    INSERT INTO awcms_ssk_office_holders
+      (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+       effective_from, created_by)
+    VALUES (${tenantId}, ${units.a}::uuid, 'final_approver', ${empA2.userId}::uuid,
+            'definitive', 'SK Contoh 01', '2026-01-01T00:00:00Z', ${operator.userId}::uuid)
+  `;
 
   const employments = {
     execA1: await seedExecutor("Pelaksana Contoh 01", oA, "990000000000000021"),
@@ -418,6 +435,7 @@ async function seedFixture(): Promise<Fixture> {
   return {
     empA1,
     empA2,
+    empA3,
     empB1,
     operator,
     noRole,
@@ -524,6 +542,21 @@ const suiteBody = () => {
       { params: { dutyOrderId: id }, body: { rowVersion } }
     );
 
+  const cancel = (
+    actor: Actor,
+    id: string,
+    rowVersion: number,
+    reason: string,
+    key?: string
+  ) =>
+    call<Order>(
+      cancelOrder,
+      "POST",
+      `/api/v1/ssk/duty-orders/${id}/cancel`,
+      actor.token,
+      { params: { dutyOrderId: id }, body: { rowVersion, reason }, key }
+    );
+
   const draftBody = (over: Record<string, unknown> = {}) => ({
     unitId: fx.units.a,
     title: "Supervisi program Contoh",
@@ -581,11 +614,12 @@ const suiteBody = () => {
 
   async function made(
     over: Record<string, unknown> = {},
-    fill: Record<string, unknown> = {}
+    fill: Record<string, unknown> = {},
+    actor: Actor = fx.empA1
   ): Promise<Order> {
-    const created = await create(fx.empA1, draftBody(over));
+    const created = await create(actor, draftBody(over));
     const filled = await patch(
-      fx.empA1,
+      actor,
       created.body.data!.id,
       fillBody(created.body.data!.rowVersion, fill)
     );
@@ -597,7 +631,7 @@ const suiteBody = () => {
 
   // --- default-deny --------------------------------------------------------------------------
 
-  test("default-deny: no token is 401 and no SSK role is 403, on all eight operations", async () => {
+  test("default-deny: no token is 401 and no SSK role is 403, on all ten operations", async () => {
     if (!handlerReady) return;
     const id = "00000000-0000-4000-8000-000000000201";
     const calls: Array<(token: string | null) => Promise<{ status: number }>> =
@@ -627,6 +661,19 @@ const suiteBody = () => {
           call(checkConflict, "POST", "/api/v1/ssk/duty-conflicts", t, {
             body: {}
           }),
+        (t) =>
+          call(cancelOrder, "POST", `/api/v1/ssk/duty-orders/${id}/cancel`, t, {
+            params: { dutyOrderId: id },
+            body: {}
+          }),
+        (t) =>
+          call(
+            previewApproval,
+            "GET",
+            `/api/v1/ssk/duty-orders/${id}/approval-preview`,
+            t,
+            { params: { dutyOrderId: id } }
+          ),
         (t) => call(searchStaff, "GET", "/api/v1/ssk/staff", t),
         (t) =>
           call(printDocument, "GET", `/api/v1/ssk/documents/${id}/print`, t, {
@@ -1001,7 +1048,17 @@ const suiteBody = () => {
       expect(response.body.data).toMatchObject({
         status: "in_review",
         round: 1,
-        steps: [],
+        steps: [
+          {
+            stepNo: 1,
+            roleKey: "final_approver",
+            state: "open",
+            skipReason: null,
+            holderName: "Pegawai Contoh 02",
+            capacity: "definitive",
+            isFinal: true
+          }
+        ],
         warnings: []
       });
       expect(response.body.data!.contentSha256).toMatch(/^[0-9a-f]{64}$/);
@@ -1113,6 +1170,157 @@ const suiteBody = () => {
       expect((await submit(fx.empA2, order.id, order.rowVersion)).status).toBe(
         404
       );
+    });
+
+    test("TST-014, TST-015: the approval preview forms nothing and shows the steps the submission would form", async () => {
+      if (!handlerReady) return;
+      const order = await made({}, {}, fx.empA3);
+      const response = await call<{
+        steps: { stepNo: number; roleKey: string; state: string }[];
+      }>(
+        previewApproval,
+        "GET",
+        `/api/v1/ssk/duty-orders/${order.id}/approval-preview`,
+        fx.empA3.token,
+        { params: { dutyOrderId: order.id } }
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.data!.steps).toMatchObject([
+        { stepNo: 1, roleKey: "final_approver", state: "open" }
+      ]);
+
+      const rounds = (await admin()`
+        SELECT id FROM awcms_ssk_duty_order_rounds WHERE duty_order_id = ${order.id}::uuid
+      `) as unknown[];
+
+      expect(rounds).toHaveLength(0);
+
+      // An order of another unit is not found, as the detail is not.
+      const foreign = await call(
+        previewApproval,
+        "GET",
+        `/api/v1/ssk/duty-orders/${order.id}/approval-preview`,
+        fx.empB1.token,
+        { params: { dutyOrderId: order.id } }
+      );
+
+      expect(foreign.status).toBe(404);
+    });
+
+    test("TST-012-1: the creator cancels with a reason; the order stays readable and the timeline names the cancellation", async () => {
+      if (!handlerReady) return;
+      const order = await made({}, {}, fx.empA3);
+      const sent = await submit(fx.empA3, order.id, order.rowVersion);
+
+      expect(sent.status).toBe(200);
+
+      const cancelled = await cancel(
+        fx.empA3,
+        order.id,
+        order.rowVersion + 1,
+        "Kegiatan ditunda oleh pimpinan."
+      );
+
+      expect(cancelled.status).toBe(200);
+      expect(cancelled.body.data!.status).toBe("cancelled");
+      expect((await read(fx.empA3, order.id)).body.data!.status).toBe(
+        "cancelled"
+      );
+
+      const timeline = await call<{
+        steps: { state: string }[];
+        events: { kind: string; reason: string | null }[];
+        changedSections: string[];
+      }>(
+        timelineOrder,
+        "GET",
+        `/api/v1/ssk/duty-orders/${order.id}/timeline`,
+        fx.empA3.token,
+        { params: { dutyOrderId: order.id } }
+      );
+
+      expect(timeline.status).toBe(200);
+      expect(timeline.body.data!.steps.map((step) => step.state)).toEqual([
+        "closed"
+      ]);
+      expect(
+        timeline.body.data!.events.find((event) => event.kind === "cancelled")
+          ?.reason
+      ).toBe("Kegiatan ditunda oleh pimpinan.");
+      expect(timeline.body.data!.changedSections).toEqual([]);
+      expect(
+        (await auditRows("ssk.duty_order.cancelled", order.id)).length
+      ).toBe(1);
+
+      // A cancelled order is not cancelled twice.
+      const again = await cancel(
+        fx.empA3,
+        order.id,
+        order.rowVersion + 2,
+        "Kegiatan ditunda oleh pimpinan."
+      );
+
+      expect(again.status).toBe(409);
+      expect(again.body.error?.code).toBe("STATE_CONFLICT");
+    });
+
+    test("TST-012-2: an issued order is 409 STATE_CONFLICT pointing to revocation; a short reason is 400; a stale version is 409; another user is 404", async () => {
+      if (!handlerReady) return;
+      const order = await made({}, {}, fx.empA3);
+
+      await submit(fx.empA3, order.id, order.rowVersion);
+
+      const short = await cancel(
+        fx.empA3,
+        order.id,
+        order.rowVersion + 1,
+        "Batal"
+      );
+
+      expect(short.status).toBe(400);
+      expect(fieldsOf(short.body)).toEqual(["reason"]);
+
+      const stale = await cancel(
+        fx.empA3,
+        order.id,
+        order.rowVersion,
+        "Kegiatan ditunda oleh pimpinan."
+      );
+
+      expect(stale.status).toBe(409);
+      expect(stale.body.error?.code).toBe("STALE_VERSION");
+
+      const other = await cancel(
+        fx.empA2,
+        order.id,
+        order.rowVersion + 1,
+        "Kegiatan ditunda oleh pimpinan."
+      );
+
+      expect(other.status).toBe(404);
+
+      // The slices of the decisions and of the issue take an order to `issued`;
+      // the fixture does it with the superuser connection, which no guard holds.
+      await admin()`
+        UPDATE awcms_ssk_duty_orders SET status = 'approved', row_version = row_version + 1
+        WHERE id = ${order.id}::uuid
+      `;
+      await admin()`
+        UPDATE awcms_ssk_duty_orders SET status = 'issued', row_version = row_version + 1
+        WHERE id = ${order.id}::uuid
+      `;
+
+      const issued = await cancel(
+        fx.empA3,
+        order.id,
+        order.rowVersion + 3,
+        "Kegiatan ditunda oleh pimpinan."
+      );
+
+      expect(issued.status).toBe(409);
+      expect(issued.body.error?.code).toBe("STATE_CONFLICT");
+      expect(JSON.stringify(issued.body)).toMatch(/pencabut|revo/i);
     });
 
     test("TST-010-1: an executor on another submitted order with a cost is 409 MEMBER_CONFLICT naming it; TST-010-2: without a cost it is a warning", async () => {

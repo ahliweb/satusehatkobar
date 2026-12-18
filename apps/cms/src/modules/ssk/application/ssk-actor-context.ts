@@ -19,7 +19,10 @@
  * called this function carries no actor, so every policy answers with zero rows.
  */
 import { activeRoleGrants } from "../../identity-access/application/grant-source";
-import { SSK_COST_ACCESS_PERMISSIONS } from "../domain/ssk-permissions";
+import {
+  SSK_COST_ACCESS_PERMISSIONS,
+  SSK_DOCUMENT_ACCESS_PERMISSIONS
+} from "../domain/ssk-permissions";
 import {
   resolveVisibility,
   scopesForPermission,
@@ -79,7 +82,8 @@ export async function clearSskActorContext(tx: Bun.SQL): Promise<void> {
     "ssk.agenda_probe",
     "ssk.agenda_reason",
     "ssk.conflict_probe",
-    "ssk.cost_access"
+    "ssk.cost_access",
+    "ssk.document_access"
   ]) {
     await setSetting(tx, name, "");
   }
@@ -230,6 +234,16 @@ export async function enterSskActorContext(
     tx,
     "ssk.cost_access",
     reachesSomething && SSK_COST_ACCESS_PERMISSIONS.includes(permissionKey)
+      ? "on"
+      : ""
+  );
+
+  // The full employee numbers of the rounds open only to a request made with the
+  // permission of the print form (REQ-035).
+  await setSetting(
+    tx,
+    "ssk.document_access",
+    reachesSomething && SSK_DOCUMENT_ACCESS_PERMISSIONS.includes(permissionKey)
       ? "on"
       : ""
   );

@@ -70,7 +70,10 @@ const ALLOWED_OTHER_GUCS = new Set<string>([
   // policy for the assignment conflict check (set and restored by one function), and
   // the flag a cost permission sets so that the cost lines can be read (REQ-034).
   "ssk.conflict_probe",
-  "ssk.cost_access"
+  "ssk.cost_access",
+  // Satu Sehat Kobar (sql/9016, issue S1/15): the flag `ssk.documents.read` sets so
+  // that the full employee numbers of a round can be read (REQ-035).
+  "ssk.document_access"
 ]);
 
 /**

@@ -354,6 +354,15 @@ async function seedWorld(): Promise<World> {
   );
 
   await seedOfficeHolder(TENANT, units.a, users.headA, users.auditor);
+  // A submission forms its steps (S1/15): the one step of the flow below needs a
+  // final approver at the unit that is the institution.
+  await seedOfficeHolder(
+    TENANT,
+    units.a,
+    users.headA,
+    users.auditor,
+    "final_approver"
+  );
   // The level of a unit is derived from its kind; unit B is a hospital and has NO
   // flow in force, which the "not published" test relies on.
   for (const orgLevel of ["dinas", "puskesmas"]) {
@@ -1121,7 +1130,12 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
         expect(result.submission.status).toBe("in_review");
         expect(result.submission.round).toBe(1);
         expect(result.submission.contentSha256).toMatch(/^[0-9a-f]{64}$/);
-        expect(result.submission.steps).toEqual([]);
+        // The steps of the round are formed with it (S1/15): one step, open.
+        expect(result.submission.steps).toHaveLength(1);
+        expect(result.submission.steps[0]).toMatchObject({
+          stepNo: 1,
+          state: "open"
+        });
 
         const rounds = (await tx`
           SELECT round_no, content_sha256, snapshot FROM awcms_ssk_duty_order_rounds
@@ -1260,15 +1274,22 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
             SELECT snapshot FROM awcms_ssk_duty_order_rounds WHERE duty_order_id = ${draft.id}::uuid
           `) as {
             snapshot: {
-              members: { rankGrade: string; employeeNumber: string }[];
+              members: {
+                rankGrade: string;
+                employeeNumber?: string;
+                nipMasked: string;
+              }[];
             };
           }[];
 
           expect(round[0]!.snapshot.members[0]!.rankGrade).toBe(
             "Penata, III/c"
           );
-          expect(round[0]!.snapshot.members[0]!.employeeNumber).toBe(
-            "990000000000000011"
+          // The snapshot a round keeps is masked (S1/15, REQ-035): the full number
+          // is a part of its own, read only with `ssk.documents.read`.
+          expect(round[0]!.snapshot.members[0]!.employeeNumber).toBeUndefined();
+          expect(round[0]!.snapshot.members[0]!.nipMasked).toBe(
+            `${"•".repeat(14)}0011`
           );
         });
       } finally {
@@ -1345,8 +1366,13 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
             await sp`
               INSERT INTO awcms_ssk_duty_order_rounds
                 (tenant_id, duty_order_id, round_no, policy_id, snapshot, content_sha256, created_by)
-              SELECT ${TENANT}, ${second.id}::uuid, 1, id, '{}'::jsonb, ${"0".repeat(64)}, ${A()}::uuid
-              FROM awcms_ssk_approval_policies WHERE tenant_id = ${TENANT} LIMIT 1
+              SELECT ${TENANT}, ${second.id}::uuid, 1,
+                     awcms_ssk_effective_policy(
+                       ${TENANT}::uuid,
+                       (SELECT u.org_level FROM awcms_ssk_units u
+                        WHERE u.id = ${world.units.a}::uuid),
+                       (now() AT TIME ZONE 'Asia/Jakarta')::date),
+                     '{}'::jsonb, ${"0".repeat(64)}, ${A()}::uuid
             `;
             await sp`
               UPDATE awcms_ssk_duty_orders SET status = 'in_review', current_round = 1,
@@ -1398,7 +1424,10 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
 
         await enter(tx, A(), "ssk.duty_submissions.create");
         await tx`
-          UPDATE awcms_ssk_duty_orders SET status = 'cancelled', row_version = row_version + 1
+          UPDATE awcms_ssk_duty_orders
+          SET status = 'cancelled', row_version = row_version + 1,
+              cancel_reason = 'Dibatalkan oleh pembuatnya untuk uji.',
+              cancelled_at = now(), cancelled_by = ${A()}::uuid
           WHERE id = ${first.id}::uuid
         `;
 

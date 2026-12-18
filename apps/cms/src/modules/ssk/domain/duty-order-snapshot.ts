@@ -86,3 +86,138 @@ export function maskEmployeeNumber(value: string | null): string | null {
 
   return `${"•".repeat(text.length - 4)}${text.slice(-4)}`;
 }
+
+// --- the parts of a round (REQ-034, REQ-035, sql/9015) --------------------------------------
+
+type Json = { readonly [key: string]: CanonicalValue | undefined };
+
+function asRecord(value: CanonicalValue | undefined): Json {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Json)
+    : {};
+}
+
+function asList(value: CanonicalValue | undefined): readonly CanonicalValue[] {
+  return Array.isArray(value) ? (value as readonly CanonicalValue[]) : [];
+}
+
+/** What a round keeps apart: the masked snapshot, and the two parts that are read under their own permission. */
+export type RoundParts = {
+  /** The snapshot with no full employee number (`members[].nipMasked`) and no cost (`costs` is absent). Readable with the duty order. */
+  masked: CanonicalValue;
+  /** `[{ sortNo, employeeNumber }]`: read only with `ssk.documents.read`. */
+  identities: CanonicalValue;
+  /** `{ lines, total }`: read only with a cost permission. */
+  costs: CanonicalValue;
+};
+
+/**
+ * Splits the FULL snapshot into the three stored pieces. `awcms_ssk_split_round_
+ * snapshot` of `sql/9015` does the same in the database for the rounds written
+ * before the split; `tests/integration/ssk-submission-db.integration.test.ts` holds
+ * the two equal.
+ */
+export function splitSnapshot(full: CanonicalValue): RoundParts {
+  const record = asRecord(full);
+  const members = asList(record.members).map((member) => asRecord(member));
+  const { costs, ...rest } = record;
+
+  return {
+    masked: {
+      ...rest,
+      members: members.map((member) => {
+        const { employeeNumber, ...others } = member;
+
+        return {
+          ...others,
+          nipMasked: maskEmployeeNumber(
+            typeof employeeNumber === "string" ? employeeNumber : null
+          )
+        };
+      })
+    },
+    identities: members.map((member) => ({
+      sortNo: member.sortNo ?? null,
+      employeeNumber: member.employeeNumber ?? null
+    })),
+    costs: asRecord(costs ?? { lines: [], total: "0.00" })
+  };
+}
+
+/**
+ * Puts the three pieces back into the full snapshot whose SHA-256 the round
+ * records. A reader that holds both permissions can check a decision's hash against
+ * the stored round; nobody else needs to.
+ */
+export function reconstructRoundSnapshot(parts: RoundParts): CanonicalValue {
+  const masked = asRecord(parts.masked);
+  const identities = asList(parts.identities).map((row) => asRecord(row));
+  const employeeNumberOf = new Map(
+    identities.map((row) => [row.sortNo, row.employeeNumber ?? null])
+  );
+
+  return {
+    ...masked,
+    members: asList(masked.members).map((member) => {
+      const { nipMasked: _nipMasked, ...others } = asRecord(member);
+
+      return {
+        ...others,
+        employeeNumber: employeeNumberOf.get(others.sortNo) ?? null
+      };
+    }),
+    costs: parts.costs
+  };
+}
+
+export const SNAPSHOT_SECTIONS = [
+  "basics",
+  "members",
+  "destinations",
+  "costs"
+] as const;
+
+export type SnapshotSection = (typeof SNAPSHOT_SECTIONS)[number];
+
+/**
+ * The sections of the content that differ from the previous round (TST-020-2).
+ * It compares the masked snapshot and the costs part, which is all the creator of
+ * a resubmission may read; the employee number of the same person is not compared
+ * (a person is the same by `employmentId`). The first round changes nothing.
+ */
+export function changedSections(
+  previous: { masked: CanonicalValue; costs: CanonicalValue } | null,
+  next: { masked: CanonicalValue; costs: CanonicalValue }
+): SnapshotSection[] {
+  if (!previous) {
+    return [];
+  }
+
+  const before = asRecord(previous.masked);
+  const after = asRecord(next.masked);
+  const differs = (
+    a: CanonicalValue | undefined,
+    b: CanonicalValue | undefined
+  ) =>
+    canonicalJson((a ?? null) as CanonicalValue) !==
+    canonicalJson((b ?? null) as CanonicalValue);
+  const changed: SnapshotSection[] = [];
+
+  if (differs(before.order, after.order)) {
+    changed.push("basics");
+  }
+
+  if (differs(before.members, after.members)) {
+    changed.push("members");
+  }
+
+  if (differs(before.destinations, after.destinations)) {
+    changed.push("destinations");
+  }
+
+  if (differs(previous.costs, next.costs)) {
+    changed.push("costs");
+  }
+
+  return changed;
+}

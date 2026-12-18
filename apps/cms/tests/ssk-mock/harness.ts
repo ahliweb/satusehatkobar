@@ -7,7 +7,9 @@
  * and `/agenda?id=...` one agenda (UI-03, both in `ssk-agenda.e2e.ts`),
  * `/duty-orders` the duty order list (UI-04), `/duty-order?id=...` one duty order
  * (the wizard UI-05 and the detail UI-06) and `/duty-order-new?agendaId=...` the
- * form that starts a draft (all in `ssk-duty-order.e2e.ts`).
+ * form that starts a draft (all in `ssk-duty-order.e2e.ts`), `/approvals?task=...`
+ * the approvals queue and review (UI-07) and `/home` the home screen (UI-01, both in
+ * `ssk-approval-decision.e2e.ts`).
  *
  *   bun tests/ssk-mock/harness.ts [--port 4325]
  *
@@ -84,7 +86,9 @@ export async function startHarness(port = 0) {
     "/agenda-detail-entry.js": await bundle("harness-agenda-detail-entry.ts"),
     "/duty-list-entry.js": await bundle("harness-duty-list-entry.ts"),
     "/duty-entry.js": await bundle("harness-duty-entry.ts"),
-    "/duty-new-entry.js": await bundle("harness-duty-new-entry.ts")
+    "/duty-new-entry.js": await bundle("harness-duty-new-entry.ts"),
+    "/approvals-entry.js": await bundle("harness-approvals-entry.ts"),
+    "/home-entry.js": await bundle("harness-home-entry.ts")
   } as Record<string, string>;
 
   const css = ["tokens", "motion", "admin", "admin-screens"]
@@ -155,6 +159,18 @@ export async function startHarness(port = 0) {
       "ssk-duty-root",
       buildSskDutyOrderText(t),
       "/duty-new-entry.js"
+    ),
+    "/approvals": shell(
+      t("Approvals"),
+      "ssk-approval-root",
+      buildSskDutyOrderText(t),
+      "/approvals-entry.js"
+    ),
+    "/home": shell(
+      t("Satu Sehat Kobar"),
+      "ssk-home-root",
+      buildSskDutyOrderText(t),
+      "/home-entry.js"
     )
   };
 

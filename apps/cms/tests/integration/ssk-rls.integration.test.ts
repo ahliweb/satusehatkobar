@@ -127,7 +127,7 @@ type World = {
   };
   agendas: { a1: string; a3: string; c0: string };
   orders: Record<"d1" | "d2" | "d3" | "d4" | "d5" | "d6" | "c1" | "b1", string>;
-  rounds: { d1: string; d4: string; d5: string };
+  rounds: { d1: string; d4: string; d5: string; d6: string };
   steps: { d1s1: string; d1s2: string; d4s1: string; d5s1: string };
 };
 
@@ -545,6 +545,11 @@ async function seedWorld(): Promise<World> {
   await getAdminSql()`
     UPDATE awcms_ssk_approval_steps SET state = 'approved' WHERE id = ${d6Step}
   `;
+  // A document is written only for an approved order (sql/9018, TST-016-2).
+  await getAdminSql()`
+    UPDATE awcms_ssk_duty_orders SET status = 'approved', row_version = row_version + 1
+    WHERE id = ${orders.d6}
+  `;
   await getAdminSql()`
     INSERT INTO awcms_ssk_documents
       (tenant_id, duty_order_id, round_id, document_type, number_id, template_id,
@@ -567,7 +572,7 @@ async function seedWorld(): Promise<World> {
     holders,
     agendas,
     orders,
-    rounds,
+    rounds: { ...rounds, d6: d6Round },
     steps
   };
 }
@@ -997,7 +1002,9 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
           "decision",
           "issued"
         ]);
-        expect(JSON.stringify(timeline)).not.toContain("Pejabat Contoh");
+        // The steps name the official who holds or decided them (S1/15, contract
+        // `holderName`); an employee number never appears.
+        expect(timeline.steps[0]!.holderName).toBe("Pejabat Contoh 01");
         expect(JSON.stringify(timeline)).not.toMatch(/99\d{6}/);
       });
 
@@ -1095,7 +1102,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
             holder: world.holders.headAdmin
           });
         }),
-        /duplicate key|round_person/i
+        /SOD-03|duplicate key|round_person/i
       );
     });
 
@@ -1253,40 +1260,25 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
               '{"nomor":"CONTOH/001"}'::jsonb, ${HASH_1}, '2027-02-01', 'paper', ${by})
     `;
 
-    test("positive control: an operator who decided nothing issues the document", async () => {
+    // The one issued order of the world is D6 (approved, already issued). To issue
+    // again, the earlier document is revoked first, as a revocation would be.
+    const reissueD6 = async (tx: Bun.TransactionSQL, by: string) => {
+      await tx`
+        UPDATE awcms_ssk_documents
+        SET status = 'revoked', revoke_reason = 'salah ketik'
+        WHERE duty_order_id = ${world.orders.d6}
+      `;
+      await insertDocument(tx, by, world.orders.d6, world.rounds.d6);
+    };
+
+    test("positive control: an operator who decided nothing issues the document of an approved order", async () => {
       await rolledBack(TENANT_A, async (tx) => {
         await setContext(tx, { actor: world.users.other, all: true });
-        await insertDocument(
-          tx,
-          world.users.other,
-          world.orders.d1,
-          world.rounds.d1
-        );
+        await reissueD6(tx, world.users.other);
       });
     });
 
-    test("SOD-04: a decider of the duty order cannot issue its document", async () => {
-      await assertRejected(
-        rolledBack(TENANT_A, async (tx) => {
-          await setContext(tx, { actor: world.users.head, all: true });
-          await decide(tx, {
-            round: world.rounds.d1,
-            step: world.steps.d1s1,
-            by: world.users.head,
-            holder: world.holders.head
-          });
-          await insertDocument(
-            tx,
-            world.users.head,
-            world.orders.d1,
-            world.rounds.d1
-          );
-        }),
-        /SOD-04/
-      );
-    });
-
-    test("an issued document's content cannot change, its status can", async () => {
+    test("a document is written only for an approved order: an order in review is refused (TST-016-2)", async () => {
       await assertRejected(
         rolledBack(TENANT_A, async (tx) => {
           await setContext(tx, { actor: world.users.other, all: true });
@@ -1296,22 +1288,38 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
             world.orders.d1,
             world.rounds.d1
           );
-          await tx`UPDATE awcms_ssk_documents SET content_snapshot = '{"nomor":"X"}'::jsonb`;
+        }),
+        /ORDER_NOT_APPROVED/
+      );
+    });
+
+    test("SOD-04: a decider of the duty order cannot issue its document", async () => {
+      await assertRejected(
+        rolledBack(TENANT_A, async (tx) => {
+          await setContext(tx, { actor: world.users.head, all: true });
+          await reissueD6(tx, world.users.head);
+        }),
+        /SOD-04/
+      );
+    });
+
+    test("an issued document's content cannot change, its status can", async () => {
+      await assertRejected(
+        rolledBack(TENANT_A, async (tx) => {
+          await setContext(tx, { actor: world.users.other, all: true });
+          await reissueD6(tx, world.users.other);
+          await tx`UPDATE awcms_ssk_documents SET content_snapshot = '{"nomor":"X"}'::jsonb WHERE status = 'issued'`;
         }),
         /content of an issued document/
       );
 
       await rolledBack(TENANT_A, async (tx) => {
         await setContext(tx, { actor: world.users.other, all: true });
-        await insertDocument(
-          tx,
-          world.users.other,
-          world.orders.d1,
-          world.rounds.d1
-        );
+        await reissueD6(tx, world.users.other);
         await tx`
           UPDATE awcms_ssk_documents
           SET status = 'revoked', revoke_reason = 'salah ketik'
+          WHERE status = 'issued'
         `;
       });
     });

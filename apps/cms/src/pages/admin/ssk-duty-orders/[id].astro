@@ -76,6 +76,11 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "duty_submissions",
       action: "create"
+    }),
+    cancel: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "cancel"
     })
   }),
   onError: (error) => {

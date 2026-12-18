@@ -3149,6 +3149,7 @@ paths:
                       actorLabel: Kepala Bidang Contoh A
                       summary: Disetujui
                       reason: null
+                  changedSections: []
                 meta:
                   correlationId: corr-contoh-0001
         "401":
@@ -14206,6 +14207,7 @@ components:
       required:
         - steps
         - events
+        - changedSections
       properties:
         steps:
           type: array
@@ -14215,6 +14217,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TimelineEvent"
+        changedSections:
+          description: "Bagian isi yang berubah pada putaran berjalan dibanding putaran sebelumnya (REQ-020). Kosong pada putaran 1. Yang dikirim hanya nama bagiannya, bukan isinya."
+          type: array
+          items:
+            type: string
+            enum:
+              - basics
+              - members
+              - destinations
+              - costs
     TimelineEvent:
       type: object
       additionalProperties: false

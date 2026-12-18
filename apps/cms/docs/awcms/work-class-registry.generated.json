@@ -3177,6 +3177,16 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/approval-tasks/[taskId]/decisions.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/approval-tasks/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/document-templates/[templateId]/publish.ts",
       "workClass": "interactive",
       "source": "factory"
@@ -3198,6 +3208,16 @@
     },
     {
       "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/approval-preview.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/cancel.ts",
       "workClass": "interactive",
       "source": "factory"
     },

@@ -106,6 +106,15 @@ export const sskModule = defineModule({
   // whoever holds `ssk.units.read`; which controls it shows follows the other
   // `ssk.*` keys it asks for itself, and the API enforces every key again.
   navigation: [
+    // The home screen (UI-01, S1/14) lists what waits for the reader, today the
+    // approval steps that are theirs to decide. It is visible to whoever holds
+    // `ssk.duty_orders.read`; the panel it shows follows `ssk.duty_decisions.approve`.
+    {
+      labelKey: "admin.layout.nav_ssk_home",
+      path: "/admin/ssk-home",
+      order: 5,
+      requiredPermission: "ssk.duty_orders.read"
+    },
     // The agenda screens (S1/08, joined to the server in S1/10) are visible to whoever
     // holds `ssk.agendas.read`; which controls they show follows `create`,
     // `update`, `approve` and `cancel`, and the API enforces every key again.
@@ -124,6 +133,16 @@ export const sskModule = defineModule({
       path: "/admin/ssk-duty-orders",
       order: 15,
       requiredPermission: "ssk.duty_orders.read"
+    },
+    // The approvals screen (UI-07, S1/14, joined to the server in S1/17) shows the
+    // queue and the review of one step to whoever holds
+    // `ssk.duty_decisions.approve`; the reject control follows `.reject`, and the
+    // API enforces every key again.
+    {
+      labelKey: "admin.layout.nav_ssk_approvals",
+      path: "/admin/ssk-approvals",
+      order: 17,
+      requiredPermission: "ssk.duty_decisions.approve"
     },
     {
       labelKey: "admin.layout.nav_ssk_units",
@@ -247,6 +266,11 @@ export const sskModule = defineModule({
       description: "Mengubah draf ST"
     },
     {
+      activityCode: "duty_orders",
+      action: "cancel",
+      description: "Membatalkan ST yang belum terbit"
+    },
+    {
       activityCode: "duty_costs",
       action: "read",
       description: "Membaca rincian biaya"
@@ -260,6 +284,16 @@ export const sskModule = defineModule({
       activityCode: "duty_submissions",
       action: "create",
       description: "Mengajukan dan mengajukan ulang ST"
+    },
+    {
+      activityCode: "duty_decisions",
+      action: "approve",
+      description: "Menyetujui atau mengembalikan"
+    },
+    {
+      activityCode: "duty_decisions",
+      action: "reject",
+      description: "Menolak ST"
     },
     {
       activityCode: "documents",
@@ -376,6 +410,16 @@ export const sskModule = defineModule({
       rationale:
         "Append-only record of a submission (content hash and policy); the only link to a person is the created_by stamp."
     }),
+    {
+      key: "ssk.duty_order_round_parts",
+      tableName: "awcms_ssk_duty_order_round_parts",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [{ column: "created_by", references: "tenant_user" }],
+      exportable: false,
+      erasure: "retain_under_obligation",
+      rationale:
+        "What a round keeps apart from its masked snapshot: the full employee numbers of the executors and the cost lines, each read only with its own permission (REQ-034, REQ-035). It is the frozen content the round's hash covers, so it is evidence and retained with the round; it is not part of a portability export because it is administrative content of a letter, not the person's own data. The link to a person is the created_by stamp (the submitter). The retention period is the owner's decision (OD-09)."
+    },
     stampOnly({
       key: "approval_steps",
       tableName: "awcms_ssk_approval_steps",

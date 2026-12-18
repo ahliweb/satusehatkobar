@@ -434,6 +434,11 @@ export const BOUNDED_BY_DESIGN: readonly {
       "One append-only row per submission of a duty order for approval; a unique key (duty order, round number) bounds it by the rounds an order goes through (a return and resubmission each add one). It holds the snapshot that was reviewed, which is evidence. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
   },
   {
+    table: "awcms_ssk_duty_order_round_parts",
+    reason:
+      "At most two append-only rows per round (the unique key (round, kind) over the two kinds, identities and costs), so the ceiling is twice the rounds of all duty orders. They hold what a round keeps apart from its masked snapshot: the full employee numbers and the cost lines the round's hash covers, which is evidence. awcms-one derived product SSK, issue S1/15. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for evidence. The application role holds INSERT and SELECT only, and a trigger refuses UPDATE and DELETE (sql/9016)."
+  },
+  {
     table: "awcms_ssk_approval_steps",
     reason:
       "One row per approval step of a round, written when the round is submitted; a unique key (round, step number) bounds it to the handful of steps of the approval policy. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."

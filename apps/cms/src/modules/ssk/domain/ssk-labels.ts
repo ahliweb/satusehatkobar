@@ -22,6 +22,7 @@ export function roleLabel(roleKey: string): string {
 export const SSK_TIMELINE_TEXT = {
   created: { actor: "Penyusun", summary: "ST dibuat" },
   submitted: { actor: "Pengaju", summary: "ST diajukan" },
+  cancelled: { actor: "Pembuat", summary: "ST dibatalkan" },
   issued: { actor: "Operator surat", summary: "Dokumen diterbitkan" },
   decision: {
     approve: "Disetujui",

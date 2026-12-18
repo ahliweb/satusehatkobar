@@ -167,6 +167,7 @@ export async function mountSskDutyOrder(
     costsRead: true,
     costsUpdate: true,
     submit: true,
+    cancel: true,
     ...options.capabilities
   };
   const say = sayDutyOrder(text);
@@ -215,6 +216,10 @@ export async function mountSskDutyOrder(
     "aria-label": say("stepsLabel")
   });
   const panel = el("div", { id: "ssk-duty-panel" });
+  // The timeline and the cancel control (UI-06) and the preview of the approval
+  // steps (UI-05, review step) are drawn by a chunk of their own.
+  const approvalHost = el("div", { id: "ssk-duty-approval" });
+  const previewHost = el("div", { id: "ssk-duty-preview" });
 
   const notify = (message: string, extra: Node[] = []): void => {
     problem.hidden = true;
@@ -323,6 +328,7 @@ export async function mountSskDutyOrder(
     await loadCosts(result.data);
     state.conflicts = null;
     state.conflictsFailed = false;
+    previewHost.dataset.loaded = "";
     renderAll();
 
     return true;
@@ -368,7 +374,8 @@ export async function mountSskDutyOrder(
     const order = state.order;
 
     if (!order) return;
-    fill(body, nav, panel);
+    fill(body, nav, panel, approvalHost);
+    void mountApproval(order);
     if (!editable()) {
       renderReadOnly(order);
 
@@ -376,6 +383,31 @@ export async function mountSskDutyOrder(
     }
     renderNav();
     renderStep();
+  }
+
+  async function mountApproval(order: SskDutyOrder): Promise<void> {
+    const chunk = await import("./ssk-duty-order-approval");
+
+    await chunk.mountApprovalPanel(approvalHost, {
+      say,
+      api,
+      order,
+      canCancel: caps.cancel,
+      reload,
+      notify,
+      complain
+    });
+  }
+
+  async function showPreview(): Promise<void> {
+    previewHost.dataset.loaded = "1";
+    const chunk = await import("./ssk-duty-order-approval");
+
+    await chunk.mountApprovalPreview(previewHost, {
+      say,
+      api,
+      orderId: orderId
+    });
   }
 
   function renderNav(): void {
@@ -441,6 +473,8 @@ export async function mountSskDutyOrder(
               : reviewPanel();
 
     fill(panel, heading, intro, content);
+    if (state.step === "review" && previewHost.dataset.loaded !== "1")
+      void showPreview();
     const pending = state.pendingErrors;
 
     state.pendingErrors = {};
@@ -513,6 +547,7 @@ export async function mountSskDutyOrder(
     harvest();
     clearNotices();
     state.step = step;
+    if (step === "review") previewHost.dataset.loaded = "";
     renderNav();
     renderStep();
     if (step === "review") void runConflicts();
@@ -1569,6 +1604,7 @@ export async function mountSskDutyOrder(
           say("checkConflicts")
         )
       ),
+      previewHost,
       el(
         "p",
         {},

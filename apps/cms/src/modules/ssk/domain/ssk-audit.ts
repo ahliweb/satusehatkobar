@@ -72,6 +72,10 @@ export const SSK_AUDIT_MESSAGES = {
   dutyCostsReplaced: "SSK duty order cost lines replaced",
   dutyOrderSubmitted: "SSK duty order submitted",
   dutyOrderSubmitRefused: "SSK duty order submission refused",
+  dutyOrderCancelled: "SSK duty order cancelled",
+  dutyOrderCancelRefused: "SSK duty order cancellation refused",
+  approvalDecided: "SSK approval step decided",
+  approvalDecisionRefused: "SSK approval decision refused",
   documentPrinted: "SSK document print form opened",
   documentReadDenied: "SSK document read refused: not found in scope"
 } as const;
@@ -102,6 +106,10 @@ export const SSK_AUDIT_ACTIONS = {
   dutyCostsReplaced: "ssk.duty_order.costs_replaced",
   dutyOrderSubmitted: "ssk.duty_order.submitted",
   dutyOrderSubmitRefused: "ssk.duty_order.submit_refused",
+  dutyOrderCancelled: "ssk.duty_order.cancelled",
+  dutyOrderCancelRefused: "ssk.duty_order.cancel_refused",
+  approvalDecided: "ssk.approval.decided",
+  approvalDecisionRefused: "ssk.approval.decision_refused",
   documentPrinted: "ssk.document.printed",
   documentReadDenied: "ssk.document.read_denied"
 } as const;

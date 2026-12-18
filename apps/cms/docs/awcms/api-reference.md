@@ -22030,6 +22030,60 @@ Gated by `ssk.approval_policies.publish`. A published version never changes; a l
 | 409    | STATE_CONFLICT, FINAL_STEP_INVALID or IDEMPOTENCY_CONFLICT.                                                    | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/approval-tasks` — The queue of steps that wait for the caller
+
+- **operationId**: `sskApprovalTaskList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_decisions.approve`. The open steps the caller can decide today, oldest first, keyset paginated (REQ-021, REQ-022, TST-021, TST-022). A step is the caller's when they hold its office now (the register of office holders, read at request time) and may decide it: not the creator, not the submitter, not an executor and not someone who already decided another step of the round. A step that was skipped is never open and a step that has not opened yet is not listed, so the officer of a skipped step sees no task for it. `isLate` is true when the step has been open for more than its limit of working days, Monday to Friday in Asia/Jakarta (`maxWaitWorkDays` of the step of the flow, or 2 when empty; OD-07, public holidays are not counted); it is only a mark and opens no shortcut. `hasOverlapWarning` is true when an executor is also on another submitted order on the same days (ALG-005). `contentSha256` is the content the decision must cite. The scope is applied by the query and again by the database row level security policies.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description |
+| ------------------ | ------ | -------- | ---------------------- | ----------- |
+| `search`           | query  | no       | string                 |             |
+| `cursor`           | query  | no       | string                 |             |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
+| `X-Correlation-ID` | header | no       | string                 |             |
+
+**Responses**
+
+| Status | Description                        | Schema                                 |
+| ------ | ---------------------------------- | -------------------------------------- |
+| 200    | A page of tasks, the oldest first. | object                                 |
+| 400    | Validation error.                  | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.        | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.        | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/approval-tasks/{taskId}/decisions` — Approve, return or reject an open step
+
+- **operationId**: `sskApprovalDecide`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_decisions.approve`; a rejection also needs `ssk.duty_decisions.reject` (`403 ACCESS_DENIED`). One transaction records the decision, moves its step and opens the next step or ends the review: the last approval makes the order `approved`, a return makes it `returned`, a rejection `rejected` (REQ-016, REQ-019; ALG-002, ALG-003). A return or a rejection needs a `reason` of 10 to 1000 characters (`400 VALIDATION_ERROR` on `reason`, TST-019-1). `contentSha256` is the content the official was shown: a different one, a round that a resubmission replaced or an order that is no longer in review is `409 STALE_ROUND`; a step already decided is `409 ALREADY_DECIDED`, and two simultaneous requests on one step are settled by the row lock (one answers 200, the other 409). `403 NOT_OFFICE_HOLDER` is a person who does not hold the office of the step today, checked again at the moment of the decision (REQ-017, TST-017-2); the decision records the capacity of the office used (definitive, Plt or Plh, TST-017-1). `403 SELF_DECISION` is the creator, the submitter, an executor, or someone who already decided another step of the round (SOD-01 to SOD-03, TST-018); a step the scope does not reach is `404 NOT_FOUND`. Every refusal is audited. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taskId`           | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskDecisionWrite`](#schema-sskdecisionwrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The decision is recorded.                                                                                      | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | ACCESS_DENIED, SELF_DECISION or NOT_OFFICE_HOLDER.                                                             | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_ROUND, ALREADY_DECIDED or IDEMPOTENCY_CONFLICT.                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/document-templates` — List letter template versions
 
 - **operationId**: `sskTemplateList`
@@ -22269,6 +22323,60 @@ Gated by `ssk.duty_orders.update`. Changes a draft or a returned duty order: the
 | 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview` — Preview the approval steps a submission would form
+
+- **operationId**: `sskApprovalPreview`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Applies ALG-003 to the flow in force today for the level of the order's unit and returns the steps that would be formed, each with the holder planned, the capacity, and whether it is skipped and why (REQ-014, REQ-015, REQ-018, REQ-040). It writes nothing; the submission runs the same database function. No flow in force is `409 POLICY_NOT_PUBLISHED`; a step that has to run and has nobody who may decide it is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                                   | Schema                                 |
+| ------ | --------------------------------------------- | -------------------------------------- |
+| 200    | The steps a submission would form.            | object                                 |
+| 400    | Validation error.                             | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                   | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                   | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                           | [`ApiError`](#standard-error-envelope) |
+| 409    | POLICY_NOT_PUBLISHED or NO_ELIGIBLE_APPROVER. | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel` — Cancel a duty order that is not issued
+
+- **operationId**: `sskDutyOrderCancel`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.duty_orders.cancel`. The creator cancels a draft, in review, returned or approved duty order with a reason of 10 to 1000 characters (REQ-012, TST-012-1); the order stays readable and its timeline names the cancellation. The steps still waiting or open are closed with it. An issued or signed order is `409 STATE_CONFLICT`: it is revoked by the final approver, never cancelled (TST-012-2). A user the scope reaches who is not the creator is `403 ACCESS_DENIED`; one it does not reach is `404 NOT_FOUND`. A stale `rowVersion` is `409 STALE_VERSION`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dutyOrderId`      | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskReasonRequired`](#schema-sskreasonrequired)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The cancelled duty order.                                                                                      | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs` — Read the cost lines of a duty order
 
 - **operationId**: `sskDutyCostsGet`
@@ -22327,7 +22435,7 @@ Gated by `ssk.duty_costs.update`. Replaces the whole set of cost lines of a draf
 - **operationId**: `sskDutyOrderSubmit`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the approval slice (ALG-003): `steps` is empty until then and `NO_ELIGIBLE_APPROVER` is not raised yet. Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the database in the same transaction from the flow in force on that day (ALG-003, TST-014, TST-015, TST-040) and returned in `steps`; a step that has to run and has nobody who may decide it (the creator and the executors are left out) is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`. The round keeps a masked snapshot; the full employee numbers and the cost lines are stored apart and read only with `ssk.documents.read` and a cost permission (REQ-034, REQ-035). Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
 
 **Parameters**
 
@@ -22341,22 +22449,22 @@ Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned
 
 **Responses**
 
-| Status | Description                                                                                                    | Schema                                 |
-| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 200    | The submission.                                                                                                | object                                 |
-| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
-| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
-| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
-| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
-| 409    | STALE_VERSION, STATE_CONFLICT, MEMBER_CONFLICT, POLICY_NOT_PUBLISHED or IDEMPOTENCY_CONFLICT.                  | [`ApiError`](#standard-error-envelope) |
-| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+| Status | Description                                                                                                         | Schema                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The submission.                                                                                                     | object                                 |
+| 400    | Validation error.                                                                                                   | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                                 | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, STATE_CONFLICT, MEMBER_CONFLICT, POLICY_NOT_PUBLISHED, NO_ELIGIBLE_APPROVER or IDEMPOTENCY_CONFLICT. | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`.      | [`ApiError`](#standard-error-envelope) |
 
 ### `GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline` — Timeline of a duty order, all rounds
 
 - **operationId**: `sskDutyOrderTimeline`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Steps and events carry role labels only: `holderName` is null and `actorLabel` names a kind of actor until the person directory lands, and no name or employee number is ever returned (TST-036-2). The `cancelled`, `signed` and `revoked` events are not derived yet.
+Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. `steps` are the steps of the round under review (the last round of a returned, rejected or cancelled order), each with the holder planned or, once decided, the one who decided, and the capacity; the decisions of earlier rounds stay in `events`, whose `actorLabel` names the office of a decision and the kind of actor otherwise (TST-013-1, TST-020-1). `changedSections` names the sections of the content that differ from the previous round and never their content (TST-020-2); it is empty for round 1. No employee number is ever returned (TST-036-2). The `cancelled` event is derived from the cancellation; the `signed` and `revoked` events are not derived yet.
 
 **Parameters**
 
@@ -32401,6 +32509,24 @@ Enum values: `daily_allowance`, `transport`, `lodging`, `representation`, `other
   "departFrom": "string",
   "transportMode": "string",
   "rowVersion": 0
+}
+```
+
+### Schema: SskDecisionWrite
+
+| Field           | Type                                | Required | Nullable | Description |
+| --------------- | ----------------------------------- | -------- | -------- | ----------- |
+| `decision`      | enum(`approve`, `return`, `reject`) | yes      | no       |             |
+| `reason`        | string                              | no       | no       |             |
+| `contentSha256` | string                              | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "decision": "approve",
+  "reason": "string",
+  "contentSha256": "string"
 }
 ```
 

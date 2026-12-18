@@ -2,22 +2,22 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
-- Last updated: `2026-12-17`
-- Changeset: `ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Version: `v0.3.1`
+- Last updated: `2026-12-18`
+- Changeset: `ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
 ### ALG-001 Status agenda
 
-| Dari | Peristiwa | Syarat | Ke |
-| --- | --- | --- | --- |
-| - | buat | pembuat anggota unit | draft |
-| draft | ajukan | isian wajib lengkap | proposed |
-| proposed | konfirmasi | pejabat unit yang berlaku (pejabat langkah pertama ALG-003 untuk unit itu), bukan pembuat | confirmed |
-| proposed | kembalikan | pejabat unit, alasan diisi | draft |
-| draft, proposed, confirmed | batalkan | tidak ada ST aktif, alasan diisi | cancelled |
-| confirmed | selesai | waktu selesai sudah lewat | completed |
+| Dari                       | Peristiwa  | Syarat                                                                                    | Ke        |
+| -------------------------- | ---------- | ----------------------------------------------------------------------------------------- | --------- |
+| -                          | buat       | pembuat anggota unit                                                                      | draft     |
+| draft                      | ajukan     | isian wajib lengkap                                                                       | proposed  |
+| proposed                   | konfirmasi | pejabat unit yang berlaku (pejabat langkah pertama ALG-003 untuk unit itu), bukan pembuat | confirmed |
+| proposed                   | kembalikan | pejabat unit, alasan diisi                                                                | draft     |
+| draft, proposed, confirmed | batalkan   | tidak ada ST aktif, alasan diisi                                                          | cancelled |
+| confirmed                  | selesai    | waktu selesai sudah lewat                                                                 | completed |
 
 **Invarian:** agenda `cancelled` dan `completed` tidak berubah lagi. ST hanya dapat dibuat dari `confirmed`. ST aktif berarti status selain `rejected`, `cancelled`, dan `revoked`.
 
@@ -68,17 +68,19 @@ Masukan: kebijakan terbit untuk tingkat organisasi dengan `effective_from` terbe
 
 Pada setiap keputusan, pemegang jabatan diperiksa **lagi**, karena pejabat dapat berganti di antara pengajuan dan keputusan.
 
-| Kasus | Biaya | Pelaksana | Hasil |
-| --- | --- | --- | --- |
-| Dinas, biasa | ya | staf | kepala bidang, sekretaris, keuangan, kepala dinas |
-| Dinas, tanpa biaya | tidak | staf | kepala bidang, sekretaris, keuangan dilewati, kepala dinas |
-| Kepala bidang bertugas | ya | kepala bidang | langkah 1 butuh Plh; tanpa Plh pengajuan ditolak |
-| Puskesmas | ya | staf | pimpinan subunit dilewati, kepala TU, keuangan, kepala puskesmas |
-| Tata usaha puskesmas | tidak | staf | pimpinan subunit dilewati karena orangnya sama, kepala TU, keuangan dilewati, kepala puskesmas |
-| Pustu atau poskesdes | tidak | staf | penanggung jawab pustu, kepala TU, keuangan dilewati, kepala puskesmas |
-| Seksi rumah sakit | ya | staf | kepala seksi, kepala subbagian TU, direktur |
-| UPTD farmasi atau laboratorium | ya | staf | kepala subbagian TU, kepala UPTD |
-| Kepala UPTD bertugas | ya | kepala puskesmas, direktur, atau kepala UPTD | usulan: kepala dinas, atasan langsungnya (OD-06) |
+**Menjalankan keputusan (S1/16).** Satu transaksi mengunci baris ST lalu baris langkah (urutan yang sama dengan pembatalan, supaya tidak saling menunggu), membaca ulang pemegang jabatan yang berlaku untuk jabatan dan unit langkah itu (Plt dan Plh didahulukan bila orangnya memegang lebih dari satu baris), menulis keputusan dengan baris pejabat itu sebagai bukti kapasitas, memindahkan langkah, lalu membuka langkah berikutnya yang masih menunggu atau, bila tidak ada, menyetujui ST. Pengembalian dan penolakan mengakhiri peninjauan dan menutup langkah yang tersisa. Keputusan yang menyebut sidik jari selain milik putaran berjalan ditolak sebagai `STALE_ROUND`, begitu pula langkah yang tidak lagi terbuka; langkah yang sudah diputuskan dijawab `ALREADY_DECIDED`. Pengajuan ulang menyusun putaran baru dari langkah 1; keputusan putaran lama tetap terbaca di garis waktu.
+
+| Kasus                          | Biaya | Pelaksana                                    | Hasil                                                                                          |
+| ------------------------------ | ----- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Dinas, biasa                   | ya    | staf                                         | kepala bidang, sekretaris, keuangan, kepala dinas                                              |
+| Dinas, tanpa biaya             | tidak | staf                                         | kepala bidang, sekretaris, keuangan dilewati, kepala dinas                                     |
+| Kepala bidang bertugas         | ya    | kepala bidang                                | langkah 1 butuh Plh; tanpa Plh pengajuan ditolak                                               |
+| Puskesmas                      | ya    | staf                                         | pimpinan subunit dilewati, kepala TU, keuangan, kepala puskesmas                               |
+| Tata usaha puskesmas           | tidak | staf                                         | pimpinan subunit dilewati karena orangnya sama, kepala TU, keuangan dilewati, kepala puskesmas |
+| Pustu atau poskesdes           | tidak | staf                                         | penanggung jawab pustu, kepala TU, keuangan dilewati, kepala puskesmas                         |
+| Seksi rumah sakit              | ya    | staf                                         | kepala seksi, kepala subbagian TU, direktur                                                    |
+| UPTD farmasi atau laboratorium | ya    | staf                                         | kepala subbagian TU, kepala UPTD                                                               |
+| Kepala UPTD bertugas           | ya    | kepala puskesmas, direktur, atau kepala UPTD | usulan: kepala dinas, atasan langsungnya (OD-06)                                               |
 
 Susunan langkah di tabel adalah data awal usulan, bukan aturan kode (OD-02). Bentuk lengkapnya ada di [katalog organisasi](katalog/organisasi.md).
 
@@ -104,12 +106,12 @@ Perbup 7/2025 Pasal 22 menyerahkan penomoran ke aturan lain, sehingga pola resmi
 
 Dua rentang tanggal tertutup bentrok bila `a.mulai <= b.selesai` dan `b.mulai <= a.selesai`, untuk pegawai yang sama dan dua ST yang berbeda. Yang dihitung hanya ST yang sudah pernah diajukan dan belum ditolak, dibatalkan, atau dicabut. Draf yang belum diajukan tidak memblokir siapa pun.
 
-| ST pertama | ST kedua | Akibat |
-| --- | --- | --- |
-| berbiaya | berbiaya | tolak, `MEMBER_CONFLICT` |
-| berbiaya | tidak | peringatan di tinjauan |
-| tidak | berbiaya | peringatan di tinjauan |
-| tidak | tidak | peringatan di tinjauan |
+| ST pertama | ST kedua | Akibat                   |
+| ---------- | -------- | ------------------------ |
+| berbiaya   | berbiaya | tolak, `MEMBER_CONFLICT` |
+| berbiaya   | tidak    | peringatan di tinjauan   |
+| tidak      | berbiaya | peringatan di tinjauan   |
+| tidak      | tidak    | peringatan di tinjauan   |
 
 Tanggal yang bersentuhan dihitung bentrok: ST tanggal 12 sampai 14 bentrok dengan ST yang mulai tanggal 14. Kebijakan daerah mungkin membolehkan rangkaian seperti itu (OD-08).
 
@@ -122,11 +124,11 @@ Tanggal yang bersentuhan dihitung bentrok: ST tanggal 12 sampai 14 bentrok denga
 - Nilai yang tidak sesuai pola `^\d{1,12}\.\d{2}$` ditolak. Angka pecahan biner tidak pernah dipakai.
 - `has_cost` benar bila ada baris dengan jumlah lebih dari nol.
 
-| Volume | Harga satuan | Jumlah |
-| --- | --- | --- |
-| 3.00 | 100000.00 | 300000.00 |
-| 1.00 | 250000.00 | 250000.00 |
-| 0.33 | 100.01 | 33.00 |
+| Volume | Harga satuan | Jumlah    |
+| ------ | ------------ | --------- |
+| 3.00   | 100000.00    | 300000.00 |
+| 1.00   | 250000.00    | 250000.00 |
+| 0.33   | 100.01       | 33.00     |
 
 Baris ketiga memastikan pembulatan: 33,0033 menjadi 33,00.
 
@@ -138,12 +140,12 @@ Baris ketiga memastikan pembulatan: 33,0033 menjadi 33,00.
 4. Satu desa atau kelurahan hanya milik satu puskesmas (`AREA_TAKEN`).
 5. Wilayah pustu dan poskesdes harus bagian dari wilayah puskesmas induknya (`OUTSIDE_PARENT_AREA`). Menghapus desa dari puskesmas ditolak selama pustu di bawahnya masih memakainya.
 
-| Unit | Induk | Hasil |
-| --- | --- | --- |
-| Pustu | puskesmas | diterima, tingkat puskesmas |
-| Pustu | UPTD laboratorium | ditolak |
-| Puskesmas | dinas | diterima |
-| Puskesmas | puskesmas lain | ditolak |
+| Unit      | Induk             | Hasil                       |
+| --------- | ----------------- | --------------------------- |
+| Pustu     | puskesmas         | diterima, tingkat puskesmas |
+| Pustu     | UPTD laboratorium | ditolak                     |
+| Puskesmas | dinas             | diterima                    |
+| Puskesmas | puskesmas lain    | ditolak                     |
 
 Desa tanpa puskesmas bukan galat, tetapi ditampilkan sebagai daftar yang perlu dilengkapi.
 
@@ -158,11 +160,11 @@ Sebuah jadwal tampil bagi satu akun bila **semua** syarat terpenuhi:
 3. Ada target yang jalurnya sama dengan jalur akun, di atasnya, atau di bawahnya. Perbandingan dilakukan per ruas, sehingga `RT01` tidak cocok dengan `RT010`.
 4. Jadwal `published`, atau `withdrawn` dan tanggal kegiatannya belum lewat.
 
-| Dibagikan ke | RT 02 (RW 01) | RT 04 (RW 02) | RW 01 | Desa itu | Desa lain | Kecamatan | Provinsi |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Seluruh desa | ya | ya | ya | ya | tidak | ya | rekap |
-| RT 02 saja | ya | tidak | ya | ya | tidak | ya | rekap |
-| Seluruh kecamatan | ya | ya | ya | ya | ya | ya | rekap |
+| Dibagikan ke      | RT 02 (RW 01) | RT 04 (RW 02) | RW 01 | Desa itu | Desa lain | Kecamatan | Provinsi |
+| ----------------- | ------------- | ------------- | ----- | -------- | --------- | --------- | -------- |
+| Seluruh desa      | ya            | ya            | ya    | ya       | tidak     | ya        | rekap    |
+| RT 02 saja        | ya            | tidak         | ya    | ya       | tidak     | ya        | rekap    |
+| Seluruh kecamatan | ya            | ya            | ya    | ya       | ya        | ya        | rekap    |
 
 Aturan tambahan:
 
@@ -182,12 +184,12 @@ Aturan tambahan:
 6. **Halaman belakang SPD** mencetak nama tempat berurutan: kedudukan, setiap tujuan, lalu kembali ke kedudukan. Tanggal, nama, dan NIP pejabat setempat dibiarkan kosong karena merekalah yang mengesahkannya.
 7. Rincian biaya **tidak** dicetak pada SPD, karena formulirnya tidak memuatnya.
 
-| Keadaan | Kop | Penanda tangan ST | Penanda tangan SPD |
-| --- | --- | --- | --- |
-| ST bidang, kepala dinas definitif | Dinas | Kepala Dinas Kesehatan Contoh | penerbit SPD dinas |
-| ST bidang, sekretaris menjadi Plh. | Dinas | Plh. Kepala Dinas Kesehatan Contoh | penerbit SPD dinas |
-| ST pustu | Puskesmas | Kepala Puskesmas Contoh 1 | penerbit SPD puskesmas |
-| ST seksi rumah sakit | RSUD | Direktur RSUD Pratama Contoh | penerbit SPD RSUD |
+| Keadaan                            | Kop       | Penanda tangan ST                  | Penanda tangan SPD     |
+| ---------------------------------- | --------- | ---------------------------------- | ---------------------- |
+| ST bidang, kepala dinas definitif  | Dinas     | Kepala Dinas Kesehatan Contoh      | penerbit SPD dinas     |
+| ST bidang, sekretaris menjadi Plh. | Dinas     | Plh. Kepala Dinas Kesehatan Contoh | penerbit SPD dinas     |
+| ST pustu                           | Puskesmas | Kepala Puskesmas Contoh 1          | penerbit SPD puskesmas |
+| ST seksi rumah sakit               | RSUD      | Direktur RSUD Pratama Contoh       | penerbit SPD RSUD      |
 
 Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan lembar tambahan, yang belum dirancang.
 
@@ -195,26 +197,26 @@ Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan
 
 **Jalur.** Saat terbit, jalur yang berlaku bagi lembaga dan jenis naskah dibekukan pada dokumen. Tanpa jalur terbit, yang dipakai `paper`. SPD selalu `paper` (OD-18, keputusan pemilik 17 Desember 2026).
 
-| Jalur | Nomor diambil saat | Dokumen `signed` setelah |
-| --- | --- | --- |
-| `paper` | terbit | pindaian lolos pemeriksaan |
-| `ssk_sign` | terbit, karena nomor harus ada di berkas | TTE diverifikasi |
-| `srikandi` | nomor SRIKANDI dicatat operator | nomor dicatat, karena naskah sudah ditandatangani di sana |
+| Jalur      | Nomor diambil saat                       | Dokumen `signed` setelah                                  |
+| ---------- | ---------------------------------------- | --------------------------------------------------------- |
+| `paper`    | terbit                                   | pindaian lolos pemeriksaan                                |
+| `ssk_sign` | terbit, karena nomor harus ada di berkas | TTE diverifikasi                                          |
+| `srikandi` | nomor SRIKANDI dicatat operator          | nomor dicatat, karena naskah sudah ditandatangani di sana |
 
 **Permintaan tanda tangan.**
 
-| Dari | Peristiwa | Syarat | Ke |
-| --- | --- | --- | --- |
-| - | PDF dibuat | dokumen terbit di jalur `ssk_sign` | ready |
-| ready | minta OTP | penanda tangan hari ini; sertifikat ISSUE | otp_sent |
-| otp_sent | kirim kode | sidik jari sama dengan berkas tersimpan | signing |
-| signing | berkas diterima | - | verifying |
-| verifying | utuh, dipercaya, nama cocok | - | signed |
-| verifying | tidak cocok | - | failed |
-| signing | kode ditolak | - | ready |
-| signing | tidak ada jawaban dalam 60 detik | - | unknown |
-| unknown, failed | coba lagi | berkas belum dicabut | ready |
-| ready, otp_sent, unknown, failed | alihkan ke kertas | operator, alasan diisi | cancelled |
+| Dari                             | Peristiwa                        | Syarat                                    | Ke        |
+| -------------------------------- | -------------------------------- | ----------------------------------------- | --------- |
+| -                                | PDF dibuat                       | dokumen terbit di jalur `ssk_sign`        | ready     |
+| ready                            | minta OTP                        | penanda tangan hari ini; sertifikat ISSUE | otp_sent  |
+| otp_sent                         | kirim kode                       | sidik jari sama dengan berkas tersimpan   | signing   |
+| signing                          | berkas diterima                  | -                                         | verifying |
+| verifying                        | utuh, dipercaya, nama cocok      | -                                         | signed    |
+| verifying                        | tidak cocok                      | -                                         | failed    |
+| signing                          | kode ditolak                     | -                                         | ready     |
+| signing                          | tidak ada jawaban dalam 60 detik | -                                         | unknown   |
+| unknown, failed                  | coba lagi                        | berkas belum dicabut                      | ready     |
+| ready, otp_sent, unknown, failed | alihkan ke kertas                | operator, alasan diisi                    | cancelled |
 
 **Penanda tangan hari ini** adalah pemegang jabatan akhir pada tanggal tanda tangan, Plt atau Plh mendahului definitif. Bila pejabatnya berganti setelah terbit, berkas dibuat ulang dengan nama baru dan nomor yang sama, karena nama tercetak di berkas.
 
@@ -228,11 +230,11 @@ Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan
 4. Adaptor `api`: pekerja mengirim satu kali dengan `correlation_key` yang tetap. Bila jawaban hilang, keadaannya `unknown`, dan percobaan berikutnya **mencari** dengan kunci itu sebelum mengirim lagi. Bila antarmukanya tidak menyediakan pencarian, baris `unknown` hanya boleh diselesaikan manusia.
 5. Percobaan diulang paling banyak tujuh kali dengan jeda yang membesar, lalu menjadi `failed` dan masuk Beranda operator.
 
-| Keadaan | Yang dilihat operator |
-| --- | --- |
-| menunggu kurang dari 7 hari | baris di antrean |
-| menunggu lebih dari 7 hari | tugas di Beranda |
-| ST dicabut sebelum terdaftar | baris dibatalkan |
+| Keadaan                      | Yang dilihat operator                    |
+| ---------------------------- | ---------------------------------------- |
+| menunggu kurang dari 7 hari  | baris di antrean                         |
+| menunggu lebih dari 7 hari   | tugas di Beranda                         |
+| ST dicabut sebelum terdaftar | baris dibatalkan                         |
 | ST dicabut setelah terdaftar | tugas untuk mencabutnya juga di SRIKANDI |
 
 ### ALG-012 Buku tamu, kode QR, dan kata sandi titik
@@ -266,19 +268,23 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 11. **Koreksi** menyimpan nama kolom dan nilai lama di `awcms_ssk_guest_visit_events`. Waktu datang, saluran, tanda tangan, dan foto tidak dapat dikoreksi; foto yang salah orang berarti kunjungan dibatalkan dan dicatat ulang.
 12. **Siapa melihat apa.**
 
-| Peran | Daftar kunjungan | Nomor HP utuh dan tanda tangan | Foto tamu | Rekap | Cetak atau ekspor |
-| --- | --- | --- | --- | --- | --- |
-| Petugas buku tamu | titik di unitnya | ya, tercatat di jejak audit | ya, tercatat di jejak audit | ya | ya, nomor utuh hanya bila diminta |
-| Pegawai yang dituju | hanya yang menyebut dirinya | tidak | ya, hanya kunjungan yang menyebut dirinya, tercatat di jejak audit | tidak | tidak |
-| Pejabat unit | unitnya | tidak | tidak | ya | tidak |
-| Admin lembaga | lembaganya | tidak | tidak | ya | ya, tanpa kontak |
-| Auditor | semua | ya, tercatat di jejak audit | ya, tercatat di jejak audit | ya | tidak |
-| Tamu lewat QR | hanya tanda terimanya | tidak | tidak | tidak | tidak |
-| Mitra wilayah | tidak | tidak | tidak | tidak | tidak |
+| Peran               | Daftar kunjungan            | Nomor HP utuh dan tanda tangan | Foto tamu                                                          | Rekap | Cetak atau ekspor                 |
+| ------------------- | --------------------------- | ------------------------------ | ------------------------------------------------------------------ | ----- | --------------------------------- |
+| Petugas buku tamu   | titik di unitnya            | ya, tercatat di jejak audit    | ya, tercatat di jejak audit                                        | ya    | ya, nomor utuh hanya bila diminta |
+| Pegawai yang dituju | hanya yang menyebut dirinya | tidak                          | ya, hanya kunjungan yang menyebut dirinya, tercatat di jejak audit | tidak | tidak                             |
+| Pejabat unit        | unitnya                     | tidak                          | tidak                                                              | ya    | tidak                             |
+| Admin lembaga       | lembaganya                  | tidak                          | tidak                                                              | ya    | ya, tanpa kontak                  |
+| Auditor             | semua                       | ya, tercatat di jejak audit    | ya, tercatat di jejak audit                                        | ya    | tidak                             |
+| Tamu lewat QR       | hanya tanda terimanya       | tidak                          | tidak                                                              | tidak | tidak                             |
+| Mitra wilayah       | tidak                       | tidak                          | tidak                                                              | tidak | tidak                             |
 
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-18 - v0.3.1
+
+- ALG-003: paragraf menjalankan keputusan (S1/16): wewenang dibaca ulang dari register, kapasitas tercatat, kunci ST lalu langkah, dan akhir peninjauan.
 
 ### 2026-12-17 - v0.3.0
 
