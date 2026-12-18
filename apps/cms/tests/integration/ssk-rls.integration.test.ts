@@ -83,6 +83,12 @@ const DELETABLE_BY_RUNTIME_ROLE = new Set<string>([
  * signed scans (`ssk:files:scan`, sql/9025) reads the files and their documents. Every
  * other SSK table stays unreadable to it; the exact column grants are pinned in
  * `WORKER_COLUMN_GRANTS` and proved in ssk-file-scan.integration.test.ts.
+ *
+ * Since `sql/9026` (S1/24) the exit export also reads the exported columns of sixteen
+ * more tables, by COLUMN grant only (never a table-wide privilege, so this probe, which
+ * asks for the table-wide one, stays false for them). Which columns, and that the cost
+ * lines, the round parts and the staff positions stay closed, is proved in
+ * ssk-export.integration.test.ts.
  */
 const READABLE_BY_WORKER_ROLE = new Set<string>([
   "awcms_ssk_document_files",

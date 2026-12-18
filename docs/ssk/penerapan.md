@@ -2,16 +2,16 @@
 
 ## Metadata
 
-- Version: `v0.6.0`
+- Version: `v0.9.0`
 - Last updated: `2026-12-18`
-- Changeset: `Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Changeset: `Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
 - **Staging**, `https://ssk-staging.dinkes.top`, data sintetis, dinyalakan lebih dulu.
 - **Produksi**, `https://ssk.dinkes.top`, disiapkan sama. Menurut [ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md) (keputusan pemilik 17 Desember 2026), produksi dibuka untuk semua pengguna setelah slice S1 selesai, tanpa menunggu Gerbang 15, tetapi **hanya setelah** cadangan luar-host dibuat dan satu latihan pemulihan berhasil.
 
-**Keadaan sekarang:** staging berjalan sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top` dengan platform dasar template dan satu tenant sintetis. Produksi belum dipasang. Fitur SSK belum ada kodenya (lihat [status.md](status.md)).
+**Keadaan sekarang:** staging berjalan sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top` dengan platform dasar template dan satu tenant sintetis. Produksi belum dipasang. Keadaan kode SSK ada di [status.md](status.md); urutan kerja operator ada di [runbook-operasi.md](runbook-operasi.md).
 
 ## Berkas yang dipakai
 
@@ -166,7 +166,7 @@ Yang pertama `200`. Yang kedua menjawab `301` ke alamat `https://`.
 
 ## 8. Data awal staging
 
-- Belum ada skrip data awal SSK; fitur SSK belum ada kodenya. **Dilewati:** `bun run db:seed:cms` adalah seed toko dan profil landing dari template dan tidak dipakai untuk SSK.
+- Tidak ada seed data SSK. **Dilewati:** `bun run db:seed:cms` adalah seed toko dan profil landing dari template dan tidak dipakai untuk SSK. Unit pertama (dinas, UPTD, puskesmas) dan admin lembaga pertama dibuat dengan `bun run ssk:bootstrap` dari rencana milik operator, setelah tenant dan pemilik awal ada: [runbook-operasi.md](runbook-operasi.md) bagian 5.
 - Tenant dan pemilik awal dibuat lewat `POST /api/v1/setup/initialize`, jalur yang sama dengan skrip seed template ([deployment.md](../deployment.md), "Local database"). **Endpoint itu terbuka tanpa login sampai dipakai sekali**, jadi jangan biarkan ia terjangkau publik sebelum tenant ada:
   1. Nyalakan `cms` pertama kali dengan `SSK_HOST` berisi nama yang tidak punya catatan DNS (mis. `ssk-staging-init.dinkes.top`).
   2. Panggil endpoint dari dalam server: `docker exec -i <nama-project>-cms bun -e '<skrip fetch ke http://localhost:4321/api/v1/setup/initialize>'`, dengan kata sandi pemilik dibaca dari berkas berizin 600 lewat stdin (tidak pernah di argumen atau keluaran).
@@ -289,6 +289,53 @@ Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan 
 
 **Cek di staging (data sintetis):** unggah satu PDF sintetis dengan akun operator surat; jalankan `ssk:files:scan`; hasil yang diharapkan sekarang adalah `partial` dengan `held: 1`, berkas tetap `pending`, dokumen tetap `issued`, unduhan `409 FILE_NOT_READY`. Unggah PDF sintetis yang memuat `/JavaScript` dan jalankan lagi: berkas menjadi `rejected` dengan alasan `script`. **Mundur:** pekerjaan manual; tidak menjalankannya mengembalikan keadaan semula. Migrasi `9025` tidak punya langkah mundur terpisah; berkas yang sudah dinilai tidak diubah.
 
+## 14. Ekspor keluar (S1/24)
+
+Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan data dapat dibawa keluar dalam bentuk yang terbuka dan teruji. Perintahnya `bun run ssk:export` berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna) dan menulis satu folder baru per tenant. Perintah itu manual: tidak ada jadwal dan tidak ada entri cron.
+
+**Isi folder:** `tables/<tabel>.csv` (18 tabel, UTF-8, CRLF; sel yang diawali `=`, `+`, `-`, `@` dinetralkan dan dipulihkan oleh pembaca CSV di `domain/exit-export.ts`), `snapshots/<jenis>/<id>.json` (cuplikan beku surat, putaran, agenda, dan templat), `files/<id dokumen>/<id berkas>.pdf` (hanya pindaian bertanda tangan yang sudah `clean`, persis sama bajtnya), `manifest.json` (baris, ukuran, SHA-256, dan apa yang tidak dibawa) dan `SHA256SUMS`.
+
+**Yang sengaja tidak keluar:** rincian biaya, bagian putaran (biaya dan NIP lengkap), dan posisi staf. Peran worker tidak memiliki hak baca atas tiga tabel itu (`sql/9026`), jadi ini bukan sekadar pilihan di kode. NIP di dalam cuplikan surat disamarkan. **PDF asli bertanda tangan masih memuat nama dan NIP**, jadi seluruh folder diperlakukan sebagai rahasia. Apakah biaya dan NIP lengkap boleh pernah keluar adalah **OD-27** (belum diputuskan).
+
+**Langkah operator (bukan oleh agent; belum dikerjakan):**
+
+1. Pastikan `SSK_FILE_STORE_DIR` terlihat oleh layanan `jobs` (bagian 12) dan `awcms_worker` aktif (bagian 13).
+2. Pilih tujuan di volume yang **terenkripsi** dan hanya terbaca operator; folder tujuan harus belum ada:
+
+```
+docker compose -p "$P" $F run --rm jobs bun run ssk:export -- --tenant-id=<id tenant> --out=/export/ssk-<tanggal>
+```
+
+3. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
+4. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
+5. Status `partial` (kode keluar 1) berarti ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya; manifest menyebut berkasnya satu per satu. Selesaikan dulu penyebabnya, lalu ulangi ke folder baru.
+6. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
+
+Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, hanya dengan kode dan hitungan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
+
+## 15. Metrik dan peringatan (S1/25)
+
+Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9). Tidak ada layanan pemantauan baru dan **tidak ada saluran peringatan atau penerima yang disetel di repositori ini**; memilih saluran dan penerimanya adalah keputusan pemilik: (ditetapkan pemilik; belum ditetapkan). Semuanya di bawah adalah langkah operator dan belum dikerjakan.
+
+**Yang sudah ada di kode:**
+
+- `bun run ssk:metrics:check`: pekerjaan hanya-baca, berjalan sebagai `awcms_worker`, tanpa migrasi baru. Untuk tiap tenant aktif ia membaca umur langkah `open` terlama (dan berapa yang lewat batas tunggu alurnya, bawaan 2 hari kerja, OD-07), umur pindaian `pending` terlama, umur pengiriman peristiwa domain `pending` terlama, penolakan `MEMBER_CONFLICT` seminggu terakhir, penolakan baca terbanyak oleh satu pengguna dalam 10 menit, dan selisih buku nomor dengan dokumen. Hasilnya angka saja, tanpa nama, NIP, atau ID pengguna.
+- Bila ada sinyal yang melewati batas: satu baris log `warning` per sinyal (`signal`, `value`, `limit`, `unit`), status pekerjaan `partial`, dan kode keluar 1. Pekerjaan yang sehat berakhir `success` dan kode keluar 0. Pekerjaan sudah tercantum di `apps/cms/ops/awcms-jobs.crontab` setiap 5 menit.
+- `ops/ssk-backup-age-check.sh`: umur cadangan berhasil terakhir, gagal bila lebih dari 26 jam (`SSK_BACKUP_MAX_AGE_HOURS`), dari waktu ubah penanda `.last-object-count` yang hanya diperbarui skrip cadangan setelah lolos pemeriksaannya.
+- Kesiapan basis data: `/api/v1/health` tetap liveness (restart tidak memperbaiki database). `ops/synthetic-check.sh` yang sudah ada membaca `/api/v1/database/pool/health` (`databaseReachable`, `circuitBreakerState`) dan mengabarkan kegagalan pertama dan pemulihannya sekali.
+
+**Langkah operator:**
+
+1. **Pilih saluran dan penerima peringatan** (pemilik). Hanya pemilik yang memutuskannya; jangan menaruh token atau alamat di repositori.
+2. **Jadwalkan pekerjaan.** Salin entri `ssk:metrics:check` dari `ops/awcms-jobs.crontab` ke jadwal server, dengan `ops/run-job.sh` dan file env hasil bangkitan yang sama dengan pekerjaan lain (tidak memerlukan `DATABASE_URL`).
+3. **Pasang pemeriksa host.** Jadwalkan `ops/ssk-backup-age-check.sh` (misalnya tiap jam) di host yang sama dengan skrip cadangan, dengan `AWCMS_BACKUP_DEST` yang sama, dan `ops/synthetic-check.sh` (tiap 10 menit, `AWCMS_BASE_URL` ke alamat lingkungan). Keduanya hanya mengirim pesan bila operator menyediakan pustaka lewat `AWCMS_NOTIFY_LIB` yang mendefinisikan `notify_telegram`; tanpa itu hasilnya hanya log dan kode keluar.
+4. **Sambungkan kode keluar atau log ke saluran pilihan pemilik.** Pilihan yang tidak menambah layanan: pembungkus cron yang mengabarkan kode keluar bukan nol, atau pengirim log yang ada (`ops/ship-logs.sh`) dengan penyaring atas `"signal"`. Memakai gauge `job_run_item_count` atau `job_run_total{status="partial"}` memerlukan adaptor metrik yang didaftarkan penerapan (hulu tidak mendaftarkan satu pun secara bawaan; `apps/cms/docs/awcms/observability-metrics.md`), dan itu keputusan penerapan terpisah.
+5. **Baca p95 waktu jawab baca (NFR-01, 500 ms)** hanya bila ada penggores metrik: p95 `http_request_duration_ms` per pola rute, misalnya
+   `histogram_quantile(0.95, sum by (le, routePattern) (rate(http_request_duration_ms_bucket[5m])))`. Tanpa penggores, angkanya hanya dapat diukur dengan `bun run ssk:load` (hasil-uji-beban.md), bukan dipantau.
+6. **Uji alurnya di staging dengan data sintetis**, bukan di produksi: jalankan `ssk:metrics:check` (harus `success`), lalu buat satu keadaan yang melewati batas (misalnya pengajuan sintetis yang dibiarkan lebih dari 2 hari kerja) dan pastikan peringatannya sampai ke saluran yang dipilih.
+
+**Yang belum ada:** metrik antrean SRIKANDI dan tanda tangan `unknown` (E2), batas tunggu bila pemilik mengubah OD-07, dan saluran peringatan. **Mundur:** hapus entri jadwalnya; pekerjaan tidak mengubah apa pun.
+
 ## Catatan produksi
 
 - Produksi **tidak dinyalakan** sebelum cadangan luar-host teruji (langkah 9 dengan `OFFSITE_SSH_TARGET` yang ditetapkan pemilik). Syarat Gerbang 15 dikecualikan pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)).
@@ -311,6 +358,18 @@ Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan 
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-18 - v0.9.0
+
+- Bagian 8: bootstrap unit pertama dan rujukan ke [runbook-operasi.md](runbook-operasi.md) (S1/26); kalimat usang bahwa fitur SSK belum ada kodenya dihapus.
+
+### 2026-12-18 - v0.8.0
+
+- Bagian 15: metrik dan peringatan (S1/25): `ssk:metrics:check`, `ssk-backup-age-check.sh`, kesiapan basis data lewat pemeriksaan sintetik yang ada, dan langkah operator; saluran dan penerima peringatan belum ditetapkan pemilik.
+
+### 2026-12-18 - v0.7.0
+
+- Bagian 14: ekspor keluar (S1/24): `ssk:export` dan `ssk:export:verify`, isi folder, apa yang tidak keluar (biaya, NIP lengkap; OD-27), dan langkah operator termasuk uji ke lingkungan kosong yang sebenarnya.
 
 ### 2026-12-18 - v0.6.0
 

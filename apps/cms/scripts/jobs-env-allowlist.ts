@@ -1188,6 +1188,20 @@ export const OPERATOR_ONLY_TARGETS: readonly {
     reason:
       "a load benchmark that boots the integration-test harness (it uses the setup database client to create a throwaway schema); never a job"
   },
+  // Satu Sehat Kobar (issue S1/23).
+  {
+    target: "ssk:load",
+    kind: "tooling",
+    reason:
+      "the load test of NFR-01: it seeds a superuser DATABASE_URL of a local disposable database and refuses any address that is not loopback; never a job"
+  },
+  // Satu Sehat Kobar (issue S1/26).
+  {
+    target: "ssk:bootstrap",
+    kind: "needs-web-only",
+    reason:
+      "the one-time creation of a tenant's first units and first institution administrator: it needs the owner connection of the deployment (the migrate service), which no job container receives; it refuses the application and worker roles; never a job"
+  },
   {
     target: "commerce:deploy:preflight",
     kind: "needs-web-only",

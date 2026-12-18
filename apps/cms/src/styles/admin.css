@@ -361,11 +361,18 @@
   min-width: 0;
 }
 
+/*
+ * awcms-one (Satu Sehat Kobar, issue S1/23): `flex: none` here kept the account
+ * cluster at its full width, so the ellipsis of the role line below never applied
+ * and the topbar of a 360px phone was 20px wider than the screen (the page scrolled
+ * sideways, REQ-037). The cluster may shrink; the avatar and the name still ellipsize.
+ */
 .admin-user-menu {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* Vertical hairline separating the account cluster from the toggles. */
@@ -439,6 +446,7 @@
   align-items: center;
   gap: 9px;
   height: 34px;
+  min-width: 0;
   padding: 0 9px 0 4px;
   border: 1px solid transparent;
   border-radius: 9px;

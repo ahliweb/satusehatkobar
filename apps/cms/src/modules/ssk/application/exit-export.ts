@@ -1,0 +1,520 @@
+/**
+ * The exit export of one tenant (EXIT-001, `docs/ssk/blueprint.md` section 8; issue
+ * S1/24). It writes the records a district health office would need to carry on without
+ * this application into one folder:
+ *
+ *   tables/<table>.csv                 one CSV per table (UTF-8, header row, CRLF)
+ *   snapshots/<kind>/<row id>.json     one JSON file per frozen snapshot
+ *   files/<document id>/<file id>.pdf  the signed originals, byte for byte
+ *   manifest.json                      what was written: rows, bytes, SHA-256, what was left out
+ *   SHA256SUMS                         `sha256sum -c` compatible, covers every file above
+ *
+ * It runs as the background role `awcms_worker` (a job with no acting user), so what it
+ * may read is decided by the database: the tenant isolation policy plus the column-level
+ * grants of `sql/9026`. It cannot read cost lines, the round parts that hold the costs and
+ * the full employee numbers, or the staff positions; `EXIT_NOT_EXPORTED` says so in the
+ * manifest. The letters it can read carry employee numbers in their printed form, and
+ * those are masked in the exported snapshots (REQ-035); the signed originals are written
+ * unchanged because they are the signed record, so the folder as a whole is confidential
+ * and the manifest says that too.
+ *
+ * Reads happen in one `REPEATABLE READ`, read-only transaction, so the tables agree with
+ * each other. The folder is written under a `.partial` name, checked by the same
+ * verification the operator can run offline (`application/exit-export-verify.ts`), and
+ * renamed to its final name only when the check passes; a failure removes it. Nothing is
+ * ever written over an existing folder. Every export is audited: one row when it starts
+ * and one when it ends (`ssk.export.*`), with codes and counts only (REQ-036).
+ */
+import { randomUUID } from "node:crypto";
+import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { fetchActiveTenants } from "../../../lib/jobs/batching";
+import { withTenantOrThrow } from "../../../lib/database/tenant-context";
+import type { CanonicalValue } from "../domain/duty-order-snapshot";
+import {
+  checksumList,
+  CSV_NEUTRALISATION_NOTE,
+  csvDocument,
+  EXIT_FORMAT,
+  EXIT_FORMAT_VERSION,
+  EXIT_SCOPE_CODE,
+  isUuid,
+  maskEmployeeNumbers,
+  sha256OfBytes,
+  sha256OfText,
+  snapshotText,
+  type ExitManifest,
+  type ManifestFile,
+  type ManifestSnapshot,
+  type ManifestTable
+} from "../domain/exit-export";
+import {
+  EXIT_NOT_EXPORTED,
+  EXIT_TABLES,
+  exitReadableColumns,
+  type ExitTable
+} from "../domain/exit-tables";
+import { MAX_SIGNED_FILE_BYTES } from "../domain/signed-file";
+import { recordExportAudit } from "./ssk-audit-log";
+import { SskFileStoreError, type SskFileStore } from "./file-store";
+import { verifyExportDirectory } from "./exit-export-verify";
+
+export type ExitExportFailureCode =
+  | "tenant_not_active"
+  | "output_exists"
+  | "output_invalid"
+  | "store_unavailable"
+  | "verification_failed";
+
+export class ExitExportError extends Error {
+  constructor(
+    readonly code: ExitExportFailureCode,
+    message: string
+  ) {
+    super(message);
+    this.name = "ExitExportError";
+  }
+}
+
+export type ExitExportInput = {
+  store: SskFileStore;
+  /** The folder to create. It must not exist, and its parent must. */
+  outDir: string;
+  exportId?: string;
+  now?: () => Date;
+};
+
+export type ExitExportResult = {
+  exportId: string;
+  /** `partial` when a clean original could not be written or a scan still waits for the scanner. */
+  status: "complete" | "partial";
+  outDir: string;
+  manifestSha256: string;
+  counts: {
+    tables: number;
+    rows: number;
+    snapshots: number;
+    maskedValues: number;
+    files: number;
+    filesWritten: number;
+    filesWithheldNotClean: number;
+    filesMissing: number;
+    filesMismatched: number;
+    pendingLive: number;
+  };
+};
+
+type RowText = Record<string, string | null>;
+type TableData = { table: ExitTable; rows: RowText[] };
+
+const IDENTIFIER = /^[a-z][a-z0-9_]*$/;
+
+for (const entry of EXIT_TABLES) {
+  for (const name of [entry.table, ...exitReadableColumns(entry)]) {
+    if (!IDENTIFIER.test(name)) {
+      throw new Error(`ssk exit export: "${name}" is not a plain identifier`);
+    }
+  }
+}
+
+/** Reads every exported table of one tenant in one consistent, read-only transaction. */
+async function readTenantTables(
+  sql: Bun.SQL,
+  tenantId: string
+): Promise<TableData[]> {
+  return withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) => {
+      await tx.unsafe(
+        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+      );
+      await tx.unsafe("SET LOCAL TIME ZONE 'UTC'");
+
+      const result: TableData[] = [];
+
+      for (const table of EXIT_TABLES) {
+        const select = exitReadableColumns(table)
+          .map((column) => `"${column}"::text AS "${column}"`)
+          .join(", ");
+        // The table, the columns and the order are constants of `domain/exit-tables.ts`
+        // checked against a plain identifier pattern above; only the tenant is a value.
+        const rows = (await tx.unsafe(
+          `SELECT ${select} FROM ${table.table} WHERE tenant_id = $1::uuid ORDER BY ${table.orderBy}`,
+          [tenantId]
+        )) as RowText[];
+
+        result.push({ table, rows });
+      }
+
+      return result;
+    },
+    { workClass: "maintenance" }
+  );
+}
+
+async function pathExists(target: string): Promise<boolean> {
+  try {
+    await lstat(target);
+
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return false;
+    }
+
+    throw error;
+  }
+}
+
+async function auditSafely(
+  sql: Bun.SQL,
+  tenantId: string,
+  correlationId: string,
+  event: Parameters<typeof recordExportAudit>[2]
+): Promise<void> {
+  await withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) => recordExportAudit(tx, { tenantId, correlationId }, event),
+    { workClass: "maintenance" }
+  );
+}
+
+/** Writes a file below `root`, creating the folders it needs; the file is private to its owner. */
+async function writeBelow(
+  root: string,
+  relative: string,
+  content: string | Uint8Array
+): Promise<{ bytes: number; sha256: string }> {
+  const target = path.join(root, relative);
+
+  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+  await writeFile(target, content, { mode: 0o600, flag: "wx" });
+
+  return typeof content === "string"
+    ? {
+        bytes: Buffer.byteLength(content, "utf8"),
+        sha256: sha256OfText(content)
+      }
+    : { bytes: content.length, sha256: sha256OfBytes(content) };
+}
+
+export async function exportTenant(
+  sql: Bun.SQL,
+  tenantId: string,
+  input: ExitExportInput
+): Promise<ExitExportResult> {
+  if (!isUuid(tenantId)) {
+    throw new ExitExportError(
+      "tenant_not_active",
+      "The tenant id is not a UUID."
+    );
+  }
+
+  const exportId = input.exportId ?? randomUUID();
+  const now = input.now ?? (() => new Date());
+  const outDir = path.resolve(input.outDir);
+  const staging = `${outDir}.partial`;
+
+  if (await pathExists(outDir)) {
+    throw new ExitExportError(
+      "output_exists",
+      "The output folder already exists; an export never writes over anything."
+    );
+  }
+
+  if (await pathExists(staging)) {
+    throw new ExitExportError(
+      "output_exists",
+      "A leftover `.partial` folder of an earlier export sits next to the output; remove it yourself after looking at it."
+    );
+  }
+
+  const parent = await lstat(path.dirname(outDir)).catch(() => null);
+
+  if (!parent || !parent.isDirectory()) {
+    throw new ExitExportError(
+      "output_invalid",
+      "The parent of the output folder does not exist."
+    );
+  }
+
+  const active = await fetchActiveTenants(sql);
+
+  if (!active.some((tenant) => tenant.id === tenantId)) {
+    throw new ExitExportError(
+      "tenant_not_active",
+      "The tenant is not active; nothing was read."
+    );
+  }
+
+  await auditSafely(sql, tenantId, exportId, {
+    action: "exportStarted",
+    exportId,
+    attributes: {
+      operationId: "sskExport",
+      scope: EXIT_SCOPE_CODE,
+      count: EXIT_TABLES.length
+    }
+  });
+
+  let stagingCreated = false;
+
+  try {
+    const data = await readTenantTables(sql, tenantId);
+
+    await mkdir(staging, { mode: 0o700 });
+    stagingCreated = true;
+
+    const tables: ManifestTable[] = [];
+    const snapshots: ManifestSnapshot[] = [];
+    const files: ManifestFile[] = [];
+    const written: { path: string; sha256: string }[] = [];
+    let maskedTotal = 0;
+
+    const track = async (
+      relative: string,
+      content: string | Uint8Array
+    ): Promise<{ bytes: number; sha256: string }> => {
+      const result = await writeBelow(staging, relative, content);
+
+      written.push({ path: relative, sha256: result.sha256 });
+
+      return result;
+    };
+
+    for (const { table, rows } of data) {
+      const relative = `tables/${table.table}.csv`;
+      const csv = csvDocument(
+        table.columns,
+        rows.map((row) => table.columns.map((column) => row[column] ?? null))
+      );
+      const result = await track(relative, csv);
+
+      tables.push({
+        table: table.table,
+        file: relative,
+        columns: [...table.columns],
+        rows: rows.length,
+        bytes: result.bytes,
+        sha256: result.sha256,
+        jsonColumns: (table.json ?? []).map((json) => ({
+          column: json.column,
+          directory: `snapshots/${json.directory}`
+        }))
+      });
+
+      for (const json of table.json ?? []) {
+        for (const row of rows) {
+          const raw = row[json.column] ?? null;
+
+          if (raw === null) {
+            continue;
+          }
+
+          const id = row.id;
+
+          if (!id || !isUuid(id)) {
+            throw new Error("ssk exit export: a row has no id");
+          }
+
+          const masked = maskEmployeeNumbers(JSON.parse(raw) as CanonicalValue);
+          const file = `snapshots/${json.directory}/${id}.json`;
+          const stored = await track(file, snapshotText(masked.value));
+
+          maskedTotal += masked.maskedValues;
+          snapshots.push({
+            table: table.table,
+            column: json.column,
+            rowId: id,
+            path: file,
+            bytes: stored.bytes,
+            sha256: stored.sha256,
+            // Only a letter's own fingerprint can be recomputed from what is exported: a
+            // round's `content_sha256` covers the full snapshot with the costs and the
+            // full numbers, which are not here.
+            recordedContentSha256:
+              table.table === "awcms_ssk_documents"
+                ? (row.content_sha256 ?? null)
+                : null,
+            redacted: masked.maskedValues > 0,
+            maskedValues: masked.maskedValues
+          });
+        }
+      }
+    }
+
+    const fileRows = data.find(
+      (entry) => entry.table.table === "awcms_ssk_document_files"
+    )!.rows;
+    let missing = 0;
+    let mismatched = 0;
+    let pendingLive = 0;
+    let notClean = 0;
+
+    for (const row of fileRows) {
+      const fileId = row.id!;
+      const documentId = row.document_id!;
+      const scanStatus = row.scan_status!;
+      const recordedSha256 = row.file_sha256!;
+      const superseded = row.superseded_at !== null;
+      const entry: ManifestFile = {
+        fileId,
+        documentId,
+        scanStatus,
+        superseded,
+        recordedSha256,
+        byteSize: Number(row.byte_size),
+        path: null,
+        withheld: null
+      };
+
+      if (scanStatus !== "clean") {
+        // A file that is not clean has not been checked: its bytes are never handed on.
+        entry.withheld = "not_clean";
+        notClean += 1;
+        pendingLive += scanStatus === "pending" && !superseded ? 1 : 0;
+        files.push(entry);
+        continue;
+      }
+
+      let bytes: Uint8Array | null;
+
+      try {
+        bytes = await input.store.get(row.storage_key!, MAX_SIGNED_FILE_BYTES);
+      } catch (error) {
+        if (error instanceof SskFileStoreError) {
+          throw new ExitExportError(
+            "store_unavailable",
+            "The private file store could not be read."
+          );
+        }
+
+        throw error;
+      }
+
+      if (bytes === null) {
+        entry.withheld = "object_missing";
+        missing += 1;
+      } else if (sha256OfBytes(bytes) !== recordedSha256) {
+        entry.withheld = "fingerprint_mismatch";
+        mismatched += 1;
+      } else {
+        entry.path = `files/${documentId}/${fileId}.pdf`;
+        await track(entry.path, bytes);
+      }
+
+      files.push(entry);
+    }
+
+    const rowsTotal = tables.reduce((sum, table) => sum + table.rows, 0);
+    const filesWritten = files.filter((file) => file.path !== null).length;
+    const manifest: ExitManifest = {
+      format: EXIT_FORMAT,
+      formatVersion: EXIT_FORMAT_VERSION,
+      exportId,
+      tenantId,
+      exportedAt: now().toISOString(),
+      scope: EXIT_SCOPE_CODE,
+      csv: {
+        encoding: "UTF-8",
+        lineEnding: "CRLF",
+        nullCell: "empty",
+        emptyTextCell: '""',
+        formulaNeutralisation: CSV_NEUTRALISATION_NOTE
+      },
+      tables,
+      snapshots,
+      files,
+      notExported: Object.entries(EXIT_NOT_EXPORTED).map(([table, reason]) => ({
+        table,
+        reason
+      })),
+      totals: {
+        rows: rowsTotal,
+        snapshots: snapshots.length,
+        files: files.length,
+        filesWritten
+      }
+    };
+    const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
+    const manifestResult = await writeBelow(
+      staging,
+      "manifest.json",
+      manifestText
+    );
+
+    written.push({ path: "manifest.json", sha256: manifestResult.sha256 });
+    await writeBelow(staging, "SHA256SUMS", checksumList(written));
+
+    const verification = await verifyExportDirectory(staging);
+
+    if (!verification.ok) {
+      throw new ExitExportError(
+        "verification_failed",
+        `The folder written does not verify (${verification.issues.length} issue(s)); it was removed.`
+      );
+    }
+
+    await rename(staging, outDir);
+    stagingCreated = false;
+
+    const status =
+      missing > 0 || mismatched > 0 || pendingLive > 0 ? "partial" : "complete";
+
+    await auditSafely(sql, tenantId, exportId, {
+      action: "exportFinished",
+      exportId,
+      attributes: {
+        operationId: "sskExport",
+        scope: EXIT_SCOPE_CODE,
+        status,
+        count: tables.length
+      }
+    });
+
+    return {
+      exportId,
+      status,
+      outDir,
+      manifestSha256: manifestResult.sha256,
+      counts: {
+        tables: tables.length,
+        rows: rowsTotal,
+        snapshots: snapshots.length,
+        maskedValues: maskedTotal,
+        files: files.length,
+        filesWritten,
+        filesWithheldNotClean: notClean,
+        filesMissing: missing,
+        filesMismatched: mismatched,
+        pendingLive
+      }
+    };
+  } catch (error) {
+    if (stagingCreated) {
+      // Our own half-written folder, created by this run a moment ago: confidential data
+      // must not be left behind by a failure.
+      await rm(staging, { recursive: true, force: true });
+    }
+
+    const code: string =
+      error instanceof ExitExportError ? error.code : "export_failed";
+
+    try {
+      await auditSafely(sql, tenantId, exportId, {
+        action: "exportFailed",
+        exportId,
+        attributes: { operationId: "sskExport", reason: code }
+      });
+    } catch {
+      // tx-swallow-ok: this handle is the pooled client, not a transaction; the audit
+      // write above ran in a transaction of its own that has already ended. The
+      // original error is the one to report.
+    }
+
+    throw error;
+  }
+}

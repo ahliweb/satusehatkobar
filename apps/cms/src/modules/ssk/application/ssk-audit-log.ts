@@ -49,9 +49,16 @@ export async function recordDutyOrderReadDenied(
   });
 }
 
+/** The exit export (S1/24) runs as a job with no acting user; its rows are written by {@link recordExportAudit}. */
+export type SskExportAuditAction =
+  "exportStarted" | "exportFinished" | "exportFailed";
+
+/** The first-units bootstrap (S1/26) is run by an operator with no acting user; its rows are written by {@link recordBootstrapAudit}. */
+export type SskBootstrapAuditAction = "bootstrapApplied" | "bootstrapRefused";
+
 export type SskMasterDataAuditAction = Exclude<
   keyof typeof SSK_AUDIT_ACTIONS,
-  "dutyOrderReadDenied"
+  "dutyOrderReadDenied" | SskExportAuditAction | SskBootstrapAuditAction
 >;
 
 const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
@@ -123,6 +130,63 @@ export async function recordMasterDataAudit(
     resourceType: MASTER_DATA_RESOURCE_TYPES[event.action],
     resourceId: event.resourceId,
     severity: event.severity ?? "info",
+    message: SSK_AUDIT_MESSAGES[event.action],
+    attributes: assertSafeAuditAttributes(event.attributes),
+    correlationId: context.correlationId
+  });
+}
+
+/**
+ * One audit row of the exit export (EXIT-001; S1/24). The export is run by an operator
+ * as a background job, so the row has no acting user: it names the export by its id and
+ * the tenant by the row's own tenant, and carries codes and counts only (`scope` says
+ * what the export left out, `status` how it ended, `count` the tables written). No name
+ * and no employee number ever reaches it (REQ-036).
+ */
+export async function recordExportAudit(
+  tx: Bun.SQL,
+  context: { tenantId: string; correlationId?: string },
+  event: {
+    action: SskExportAuditAction;
+    exportId: string;
+    attributes: SskAuditAttributes;
+  }
+): Promise<void> {
+  await recordAuditEvent(tx, {
+    tenantId: context.tenantId,
+    moduleKey: SSK_MODULE_KEY,
+    action: SSK_AUDIT_ACTIONS[event.action],
+    resourceType: "ssk_export",
+    resourceId: event.exportId,
+    severity: event.action === "exportFailed" ? "warning" : "info",
+    message: SSK_AUDIT_MESSAGES[event.action],
+    attributes: assertSafeAuditAttributes(event.attributes),
+    correlationId: context.correlationId
+  });
+}
+
+/**
+ * One audit row of the first-units bootstrap (S1/26). An operator runs it, so the row has
+ * no acting user and names the run by its own id. `count` is the rows written (applied) or
+ * the conflicts found (refused), `reason` the first conflict code. Never an office name, a
+ * letter code or a user id (REQ-036).
+ */
+export async function recordBootstrapAudit(
+  tx: Bun.SQL,
+  context: { tenantId: string; correlationId?: string },
+  event: {
+    action: SskBootstrapAuditAction;
+    runId: string;
+    attributes: SskAuditAttributes;
+  }
+): Promise<void> {
+  await recordAuditEvent(tx, {
+    tenantId: context.tenantId,
+    moduleKey: SSK_MODULE_KEY,
+    action: SSK_AUDIT_ACTIONS[event.action],
+    resourceType: "ssk_bootstrap",
+    resourceId: event.runId,
+    severity: event.action === "bootstrapRefused" ? "warning" : "info",
     message: SSK_AUDIT_MESSAGES[event.action],
     attributes: assertSafeAuditAttributes(event.attributes),
     correlationId: context.correlationId

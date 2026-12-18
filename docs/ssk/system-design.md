@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.3`
-- Last updated: `2026-12-17`
-- Changeset: `Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.5`
+- Last updated: `2026-12-18`
+- Changeset: `Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Yang dibangun baru kerangka S1/01 (bagian 3).** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -296,7 +296,7 @@ Urutan rilis memakai skrip platform: cadangkan, migrasi dengan peran pemilik, ga
 
 ## 9. Pengamatan
 
-Setiap permintaan membawa correlation ID ke log dan audit. Metrik berikut belum ada dan menjadi bagian issue kesiapan.
+Setiap permintaan membawa correlation ID ke log dan audit. Sejak S1/25 (isu #202) metrik S1 di bawah ini ada, kecuali yang dijelaskan di bawah tabel. Pembacanya `bun run ssk:metrics:check` (pekerjaan terjadwal, hanya-baca, berjalan sebagai `awcms_worker`); angka dan peringatannya dihitung oleh `domain/ssk-metrics.ts`, dan langkah operator ada di [penerapan.md](penerapan.md) bagian 15.
 
 | Metrik | Peringatan bila | Artinya |
 | --- | --- | --- |
@@ -313,6 +313,14 @@ Setiap permintaan membawa correlation ID ke log dan audit. Metrik berikut belum 
 
 Metrik tidak memuat nama, NIP, atau ID pegawai.
 
+**Keadaan nyata tiap baris pada S1/25:**
+
+- **Umur langkah `open` terlama**, **umur `scan_status` pending terlama**, **umur outbox terlama**, **`MEMBER_CONFLICT` per minggu**, **`ACCESS_DENIED` per pengguna**, dan **selisih buku nomor dan dokumen** dibaca oleh `ssk:metrics:check` setiap 5 menit. Hasilnya angka bulat (hitungan dan umur dalam detik) di `itemCounts` pekerjaan, yang oleh pelari pekerjaan platform menjadi gauge `job_run_item_count{jobName="ssk:metrics:check"}`; setiap peringatan menjadi satu baris log `warning` berisi id sinyal, bacaan, dan batasnya, dan pekerjaan berakhir `partial` dengan kode keluar bukan nol. Batas tunggu langkah dibaca dari `max_wait_work_days` langkah alurnya, bawaan 2 hari kerja (OD-07), tanpa kalender libur, sama dengan antrean persetujuan. Peringatan `ACCESS_DENIED` terjadi pada 20 penolakan baca atau lebih oleh satu pengguna dalam 10 menit; penghitungan per pengguna selesai di dalam kueri sehingga hanya angka tertinggi dan jumlah pengguna yang mencapai batas yang keluar. Selisih buku nomor adalah nomor tanpa dokumen, ditambah dokumen dan nomor yang tidak sepakat soal pencabutan (pagar basis data mencegah keduanya; sinyal ini menangkap apa yang lolos dari pagar).
+- **Umur cadangan berhasil terakhir** dibaca `ops/ssk-backup-age-check.sh` di host, dari waktu ubah penanda yang hanya diperbarui `ops/backup-awcms.sh` setelah cadangan lolos pemeriksaan. Ia tidak menyatakan salinan sampai ke luar host dan tidak menyatakan restore pernah dicoba.
+- **p95 waktu jawab baca** adalah kuantil histogram `http_request_duration_ms` milik platform, dihitung penggores (scraper), bukan satu kali jalan pekerjaan; kueri PromQL-nya ada di [penerapan.md](penerapan.md) bagian 15 dan batasnya (NFR-01, 500 ms) ditetapkan pemilik di blueprint.md.
+- **Antrean SRIKANDI dan tanda tangan `unknown`** milik E2 dan belum ada.
+- **Tidak ada saluran peringatan dan penerima yang disetel.** Kode hanya mencatat log, mengembalikan kode keluar, dan memanggil pustaka pemberitahuan milik operator bila `AWCMS_NOTIFY_LIB` menunjuk satu (hanya skrip cadangan dan pemeriksaan sintetik). Memilih saluran dan penerimanya adalah keputusan pemilik: (ditetapkan pemilik; belum ditetapkan).
+
 ## 10. Celah platform yang harus ditutup
 
 Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir hanya menyangkut slice E1 dan E2.
@@ -322,10 +330,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 | Tidak ada pemindai berkas | THR-011 tidak termitigasi | S1/21, ADR-SSK-0008 |
 | `media_library` hanya menerima gambar | Pindaian PDF tidak tersimpan | S1/20 |
 | Tidak ada notifikasi dalam aplikasi | Pejabat tidak tahu ada tugas | Penanda tugas dari kueri, §4.5 |
-| `/api/v1/health` tidak memeriksa database | Server tampak sehat saat database mati | S1/25, bersama `/api/v1/database/pool/health` |
-| Metrik dikumpulkan tetapi bawaannya tidak dikirim ke mana pun | Tidak ada peringatan | S1/25 |
-| Batas memori kontainer tidak ditetapkan | Satu kontainer dapat menghabiskan server | S1/26 |
-| Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26 |
+| `/api/v1/health` tidak memeriksa database | Server tampak sehat saat database mati | S1/25, bersama `/api/v1/database/pool/health`. **Bukan perubahan kode**: `/api/v1/health` memang liveness (restart tidak memperbaiki database) dan tetap begitu; kesiapan dibaca `/api/v1/database/pool/health` (`databaseReachable`, `circuitBreakerState`) oleh `ops/synthetic-check.sh` yang sudah ada. Yang tersisa adalah menjadwalkannya di server (penerapan.md bagian 15) |
+| Metrik dikumpulkan tetapi bawaannya tidak dikirim ke mana pun | Tidak ada peringatan | S1/25: sinyal S1 kini ada sebagai baris log, kode keluar, dan gauge `job_run_item_count`. **Belum terkirim ke mana pun**: adaptor metrik dan rute pengambilannya adalah keputusan penerapan yang dibiarkan hulu kepada tiap penerapan, dan saluran peringatan adalah keputusan pemilik |
+| Batas memori kontainer tidak ditetapkan | Satu kontainer dapat menghabiskan server | S1/26: langkah mengukur dan memasangnya ada di [runbook-operasi.md](runbook-operasi.md) bagian 9; **nilainya (ditetapkan pemilik; belum ditetapkan)** dan belum dipasang |
+| Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26: usulan 18.00 UTC dan langkahnya ada di [runbook-operasi.md](runbook-operasi.md) bagian 7; belum diputuskan pemilik dan belum dijadwalkan |
 | Undangan akun mensyaratkan e-mail | Ketua RT tanpa e-mail tidak dapat masuk | OD-13, lalu E1/04 |
 | Setelah masuk, semua akun tiba di kerangka admin | Mitra melihat menu yang bukan untuknya | E1/05 |
 | Tidak ada pembuat PDF di server | ST tidak dapat ditandatangani elektronik | E2/04, ADR-SSK-0013 |
@@ -349,6 +357,14 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-18 - v0.1.5
+
+- Bagian 10: dua celah S1/26 (batas memori, jam cadangan) menunjuk ke runbook operasi; keduanya masih menunggu keputusan pemilik.
+
+### 2026-12-18 - v0.1.4
+
+- Bagian 9 dan 10: metrik S1 dan peringatannya dibangun (S1/25): `ssk:metrics:check`, `ssk-backup-age-check.sh`, keadaan nyata tiap baris; celah `/api/v1/health` dicatat sebagai bukan perubahan kode; saluran peringatan tetap keputusan pemilik.
 
 ### 2026-12-18 - v0.1.3
 

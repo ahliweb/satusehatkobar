@@ -153,6 +153,10 @@ export const WRITE_WAVE: readonly string[] = [
   // number book. It needs `SSK_FILE_STORE_DIR` (the directory the app was started with),
   // publishes a flow for the `uptd` level and a letter template, so it writes.
   "admin-ssk-documents.e2e.ts",
+  // Issue S1/23 (Satu Sehat Kobar) - drives `/admin/ssk-approvals` and `/admin/ssk-home`
+  // on a 360 px phone as a seeded head: submits orders, reads the review by touch layout
+  // and by keyboard, decides one, and measures the load time. It writes, so it is here.
+  "admin-ssk-mobile.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with

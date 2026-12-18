@@ -80,6 +80,10 @@ import {
   resolveWebsiteEngagementLegacyHashKeysUnchecked
 } from "../src/modules/website-engagement/domain/engagement-config";
 import { hashPassword } from "../src/lib/auth/password";
+import {
+  EXIT_TABLES,
+  exitReadableColumns
+} from "../src/modules/ssk/domain/exit-tables";
 import { listModules } from "../src/modules";
 import {
   collectRequiredEntitlementKeys,
@@ -2643,6 +2647,18 @@ export const WORKER_COLUMN_GRANTS: Record<
     UPDATE: ["scan_status", "scanned_at", "scan_reason", "superseded_at"]
   },
   awcms_ssk_documents: { UPDATE: ["status"] },
+  // `sql/9026` (issue S1/24): the exit export of `ssk:export` runs as `awcms_worker` and
+  // reads exactly the columns it writes, per table, from the one list that also drives
+  // the export (`domain/exit-tables.ts`). Never the cost lines, the round parts or the
+  // staff positions; `tests/integration/ssk-export.integration.test.ts` proves it.
+  // The documents and the files are granted table-wide above and are not repeated.
+  ...Object.fromEntries(
+    EXIT_TABLES.filter(
+      (entry) =>
+        entry.table !== "awcms_ssk_documents" &&
+        entry.table !== "awcms_ssk_document_files"
+    ).map((entry) => [entry.table, { SELECT: [...exitReadableColumns(entry)] }])
+  ),
   awcms_hr_attendance_corrections: {
     SELECT: [
       "id",

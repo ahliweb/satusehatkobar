@@ -1,0 +1,100 @@
+# Hasil uji beban dan pemakaian di ponsel
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-18`
+- Changeset: `Dokumen awal (S1/23): alat uji beban `ssk:load`, spesifikasi e2e `admin-ssk-mobile.e2e.ts`, angka terukur secara lokal, temuan topbar 20 piksel terlalu lebar pada layar 360 piksel, dan langkah pemilik untuk staging dan ponsel nyata.`
+
+Dokumen ini mencatat **pengukuran**, bukan klaim. Semua angka berasal dari satu mesin dan satu build, dengan aplikasi, PostgreSQL, dan pembangkit beban di mesin yang sama. Angka ini **bukan kapasitas staging atau produksi**. NFR-01 menyebut "uji beban di staging" sebagai cara mengukur ([blueprint.md](blueprint.md) bagian 6); pengukuran di staging adalah langkah operator di bagian "Langkah pemilik dan operator" di bawah, dan belum dilakukan.
+
+## Apa yang diukur dan terhadap apa
+
+- **NFR-01** (OD-12, ditetapkan pemilik 17 Desember 2026): p95 waktu jawab API baca 500 ms pada 200 pengguna aktif. Hanya angka ini yang menjadi sasaran. Laporan tidak menyatakan lulus atau gagal pada tahap yang bukan beban yang disepakati.
+- **REQ-037** (TST-037-1, TST-037-2): dapat dipakai di ponsel pada lebar 360 piksel tanpa gulir mendatar, dan dapat diputuskan hanya dengan papan ketik. Ukurannya menurut spesifikasi adalah "keberhasilan tugas pada uji usabilitas di ponsel"; uji usabilitas itu pekerjaan pemilik (K/02) dan belum dilakukan.
+- **Waktu muat di ponsel:** tidak ada angka sasaran yang diputuskan. Nilainya `(ditetapkan pemilik; belum ditetapkan)`; yang tercatat hanya angka terukur.
+
+## Cara mengulang
+
+Semuanya hanya terhadap build lokal dan basis data sekali pakai milik sendiri. Alat uji menolak alamat yang bukan loopback dan basis data yang bukan lokal, tanpa tombol untuk melonggarkannya.
+
+```bash
+# 1. PostgreSQL sekali pakai (contoh), lalu migrasi dan build di apps/cms
+docker run -d --name ssk-uji --cpus=1 -e POSTGRES_USER=awcms -e POSTGRES_PASSWORD=<sandi-lokal> \
+  -e POSTGRES_DB=awcms -p 127.0.0.1:<port>:5432 postgres:18.7
+export DATABASE_URL=postgres://awcms:<sandi-lokal>@127.0.0.1:<port>/awcms
+cd apps/cms && bun run db:migrate && bun run build
+
+# 2. Jalankan aplikasi hasil build di loopback
+APP_URL=http://127.0.0.1:4390 HOST=127.0.0.1 PORT=4390 bun ./dist/standalone-entry.mjs
+
+# 3. Uji beban (membuat tenant sekali pakai lewat setup/initialize, atau --tenant-id)
+bun run ssk:load -- --base-url http://127.0.0.1:4390 --json hasil.json
+
+# 4. Uji ponsel (butuh E2E_TENANT_ID dari tenant yang sama)
+E2E_BASE_URL=http://127.0.0.1:4390 E2E_TENANT_ID=<id> \
+  bun --bun playwright test --project=write --no-deps tests/e2e/admin-ssk-mobile.e2e.ts
+```
+
+`bun run ssk:load` menyemai 20 lembaga (UPTD laboratorium sintetis), masing-masing dengan satu kepala, satu penyetuju akhir, satu operator surat, dan tujuh pegawai: tepat 200 pengguna aktif. Ia lalu menulis 15 ST per lembaga lewat API sebenarnya (buat, isi, ajukan, putuskan, terbitkan), supaya bacaan bertemu baris dalam setiap keadaan: menunggu kepala, menunggu penyetuju akhir, disetujui, terbit. Semua nama sintetis ("Pegawai Contoh ...").
+
+Beban dibangkitkan **terbuka** (arrival tetap per detik, tidak menunggu jawaban) dengan tiga tahap yang berasal dari [system-design.md](system-design.md) bagian 6: jam tersibuk (1,5 per detik), lonjakan sepuluh kali (15 per detik), dan sepuluh kali lonjakan (150 per detik, batas yang diperkirakan di sana). Tiap kedatangan memilih satu dari 200 pengguna dan satu bacaan yang boleh dilakukan perannya. **Bobot campuran bacaan adalah penilaian, bukan hasil ukur**: pegawai membaca daftar dan detail STnya sendiri, pejabat membaca antrean dan detail, operator surat membaca buku nomor dan dokumen. Hanya bacaan yang sah menurut cakupan yang dipilih, supaya 404 dari cakupan tidak ikut terhitung sebagai waktu jawab layar.
+
+## Hasil uji beban (satu kali jalan)
+
+Diukur 18 Desember 2026, 04.46 UTC. Build dari commit `180ed6b3b` ditambah perubahan irisan ini (satu perubahan CSS topbar, lihat temuan di bawah). Bun 1.4.5. Mesin: 4 CPU logis (Intel Xeon E-2324G), RAM 15 GiB, dipakai bersama pekerjaan lain; PostgreSQL 18.7 dalam kontainer dibatasi 1 CPU; aplikasi dan pembangkit beban di mesin yang sama.
+
+Isi basis data saat tahap dimulai (seluruh tenant, termasuk beberapa jalan percobaan sebelumnya): 337 ST, 674 langkah persetujuan, 331 keputusan, 44 dokumen, 1.395 peristiwa audit. Itu **sekitar 1% dari volume satu tahun** menurut [system-design.md](system-design.md) bagian 6 (4.000 ST dan 224.000 baris per tahun). Volume satu tahun belum diuji; bacaan daftar memakai keyset, tetapi pengaruh volume yang lebih besar belum terukur.
+
+Pemanasan 10 detik, tidak dihitung. Satu jalan penuh; tidak diulang, sehingga sebaran antar jalan belum diketahui.
+
+| Tahap                 | Laju      | Lama     | Terjadwal | Berhasil | Gagal | p50     | p95      | p99      | Maks     |
+| --------------------- | --------- | -------- | --------- | -------- | ----- | ------- | -------- | -------- | -------- |
+| jam tersibuk          | 1,5/detik | 60 detik | 90        | 90       | 0     | 7,5 ms  | 29,2 ms  | 162,9 ms | 162,9 ms |
+| lonjakan              | 15/detik  | 30 detik | 450       | 450      | 0     | 18,5 ms | 102,7 ms | 183,8 ms | 251,1 ms |
+| sepuluh kali lonjakan | 150/detik | 30 detik | 4.500     | 4.475    | 25    | 12,4 ms | 182,8 ms | 294,2 ms | 400,4 ms |
+
+- **NFR-01, tahap jam tersibuk dan lonjakan:** p95 terukur 29,2 ms dan 102,7 ms, di bawah sasaran 500 ms **pada pengukuran lokal ini**, dengan nol galat. Itu belum menjawab NFR-01 di staging.
+- **Tahap sepuluh kali lonjakan:** 25 dari 4.500 permintaan dijawab 503. Log aplikasi mencatat `database.pool.rejected` untuk kelas kerja `interactive`: delapan permintaan aktif dan antrean penuh 32. Itu perilaku pelindung platform (batas koneksi dan antrean), sesuai perkiraan [system-design.md](system-design.md) bahwa antrean kerja interaktif habis di sekitar 160 permintaan per detik. Karena ada galat, p95 182,8 ms **tidak dibandingkan** dengan sasaran; laju galat yang dapat diterima `(ditetapkan pemilik; belum ditetapkan)`.
+- **Bacaan per operasi** (p95, tahap lonjakan 15/detik): daftar ST 111,7 ms, detail ST 82,8 ms, antrean persetujuan 79,8 ms, jejak ST 124,5 ms, daftar agenda 118,5 ms, buku nomor 107,6 ms, dokumen 178,6 ms. Tabel lengkap per operasi dan tiap tahap dicetak oleh `bun run ssk:load`.
+- **Tulis saat penyemaian** (20 lembaga paralel, bukan beban terukur): median 80 sampai 196 ms; p95 124 sampai 498 ms (dicatat per operasi oleh alat uji). NFR-01 hanya menyebut API baca, jadi ini keterangan, bukan hasil.
+
+### Yang belum diukur
+
+- Staging, dan jaringan nyata antara pengguna dan server (Cloudflare, Traefik).
+- Volume satu tahun, dan beban saat pemindai berkas, pekerja, dan cadangan berjalan.
+- Penulisan di bawah beban (menyetujui, menerbitkan) dan nomor surat di bawah persaingan; yang terakhir dibuktikan oleh uji integrasi, bukan oleh angka waktu.
+- Memori dan CPU aplikasi per tahap: tidak direkam oleh alat ini.
+- Pengguna "aktif" di sini dimodelkan lewat laju kedatangan sistem-design (1,5 per detik pada jam tersibuk), bukan 200 orang yang menekan tombol bersamaan. Model lain (misalnya waktu berpikir lima detik per pengguna, sekitar 40 per detik) belum dijalankan; tahap lonjakan 15 per detik dan sepuluh kali lonjakan melingkupi rentang itu sebagian.
+
+## Hasil pemakaian di ponsel (Chromium, emulasi 360 x 800, sentuh, skala 3)
+
+Spesifikasi: `apps/cms/tests/e2e/admin-ssk-mobile.e2e.ts`, terhadap server dan PostgreSQL nyata, empat uji, semuanya lulus pada build ini.
+
+| ID         | Yang diperiksa                                                                                                                                                                                                                                                                                                                                               | Hasil                                                                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TST-037-1  | Kepala membuka tinjauan UI-07 pada 360 piksel: halaman tidak bergulir mendatar, tidak ada elemen yang menjorok keluar kecuali di dalam kotak gulirnya sendiri, dan ringkasan, pilihan setujui dan kembalikan, kolom alasan, serta tombol kirim terjangkau hanya dengan menggulir ke bawah dan berada di dalam layar; tombol kirim sekurangnya 24 x 24 piksel | Lulus (setelah perbaikan topbar di bawah)                                                                                                                                                                                                                                              |
+| TST-037-2  | Hanya papan ketik: dari dalam tinjauan, Tab mencapai pilihan setujui, lalu tombol kirim, setiap perhentian menunjukkan penanda fokus yang terlihat, Spasi memilih dan Enter mengirim, dan basis data memuat satu keputusan `approve` oleh kepala                                                                                                             | Lulus                                                                                                                                                                                                                                                                                  |
+| UI-01      | Beranda kepala pada 360 piksel: tidak bergulir mendatar, tautan tugas terjangkau, dicapai dengan Tab dengan penanda fokus, dan Enter membuka tinjauan                                                                                                                                                                                                        | Lulus                                                                                                                                                                                                                                                                                  |
+| Pengukuran | Waktu dari permintaan tinjauan sampai tombol keputusan dapat dipakai, tiga kali muat dingin (cache peramban dikosongkan)                                                                                                                                                                                                                                     | Tanpa pembatasan: 177, 205, 201 ms (median 201 ms). Profil "Slow 4G" ala Lighthouse (jeda 150 ms, 1,6 Mbit/detik turun, 0,75 Mbit/detik naik): 1.733, 1.732, 1.784 ms (median 1.733 ms). Server lokal dan hangat, jadi ini batas bawah, dan profil itu rujukan terbitan, bukan sasaran |
+
+**Temuan yang diperbaiki di irisan ini.** Pada pengujian pertama, TST-037-1 gagal pada server nyata: lebar halaman 380 piksel pada layar 360. Penyebabnya bukan layar SSK tetapi kerangka admin hulu: `.admin-user-menu` memakai `flex: none`, sehingga gugus akun (avatar, nama, baris peran) tidak pernah menyusut dan baris peran, yang sudah diberi elipsis, tidak pernah memakainya. Topbar menjadi 20 piksel lebih lebar daripada layar untuk pengguna dengan satu peran. Suite mock tidak melihatnya karena harness-nya tidak memuat kerangka admin. Perbaikannya dua deklarasi di `apps/cms/src/styles/admin.css` (`.admin-user-menu` boleh menyusut, `.admin-account-link` `min-width: 0`) dan tercatat di [penyimpangan-hulu.md](penyimpangan-hulu.md). Itu mengubah berkas hulu; pemilik dapat memilih mengusulkannya ke hulu atau menggantinya.
+
+### Yang tidak dibuktikan oleh uji ini
+
+- **Ponsel nyata.** Emulasi tidak menunjukkan papan ketik layar yang menutupi kolom alasan, GPU lambat, bilah alamat, atau jaringan kantor sebenarnya. Pemeriksaan di ponsel nyata adalah langkah pemilik.
+- **Keberhasilan tugas pada uji usabilitas** (ukuran REQ-037): belum dilakukan ([ux.md](ux.md), bahan K/02).
+- Hanya UI-01 dan UI-07 yang diperiksa pada server nyata di irisan ini; layar lain di 360 piksel diperiksa di suite mock, yang tidak memuat kerangka admin.
+- Aplikasi tersambung sebagai superuser basis data di spesifikasi e2e (kebiasaan suite); RLS dibuktikan oleh uji integrasi.
+
+## Langkah pemilik dan operator
+
+1. **Staging:** jalankan `ssk:load` hanya setelah pemilik memilih jendelanya. Alat ini sengaja menolak alamat selain loopback; pengukuran di staging dilakukan operator dengan pembangkit beban terpisah dan data sintetis, dan hasilnya dicatat di dokumen ini sebagai tabel baru bertanggal.
+2. **Ponsel nyata:** minimal satu ponsel Android baru dan satu yang lama, pada jaringan kantor, membuka UI-01 dan UI-07 dan memutuskan satu ST sintetis. Catat apa yang terlihat (papan ketik menutupi kolom alasan? tombol terjangkau?) dan lampirkan tangkapan layar bila boleh.
+3. **Angka sasaran** yang masih `(ditetapkan pemilik; belum ditetapkan)`: waktu muat di ponsel, laju galat yang dapat diterima pada beban puncak, dan batas pengguna serentak.
+
+## Changelog
+
+### 2026-12-18 - v0.1.0
+
+- Dokumen awal (S1/23, isu #200): alat `bun run ssk:load`, spesifikasi `admin-ssk-mobile.e2e.ts`, satu jalan pengukuran lokal, dan temuan topbar kerangka admin.
