@@ -73,6 +73,7 @@
     "ssk:export:verify": "bun scripts/ssk-export-verify.ts",
     "ssk:files:scan": "bun scripts/ssk-files-scan.ts",
     "ssk:metrics:check": "bun scripts/ssk-metrics-check.ts",
+    "ssk:bootstrap": "bun scripts/ssk-bootstrap.ts",
     "ssk:load": "bun scripts/ssk-load-test.ts",
     "social-publishing:retention:purge": "bun scripts/social-publishing-retention-purge.ts",
     "telegram-engagement:dispatch": "bun scripts/telegram-engagement-dispatch.ts",

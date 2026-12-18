@@ -2,16 +2,16 @@
 
 ## Metadata
 
-- Version: `v0.8.0`
+- Version: `v0.9.0`
 - Last updated: `2026-12-18`
-- Changeset: `Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Changeset: `Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
 - **Staging**, `https://ssk-staging.dinkes.top`, data sintetis, dinyalakan lebih dulu.
 - **Produksi**, `https://ssk.dinkes.top`, disiapkan sama. Menurut [ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md) (keputusan pemilik 17 Desember 2026), produksi dibuka untuk semua pengguna setelah slice S1 selesai, tanpa menunggu Gerbang 15, tetapi **hanya setelah** cadangan luar-host dibuat dan satu latihan pemulihan berhasil.
 
-**Keadaan sekarang:** staging berjalan sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top` dengan platform dasar template dan satu tenant sintetis. Produksi belum dipasang. Fitur SSK belum ada kodenya (lihat [status.md](status.md)).
+**Keadaan sekarang:** staging berjalan sejak 17 Desember 2026 di `https://ssk-staging.dinkes.top` dengan platform dasar template dan satu tenant sintetis. Produksi belum dipasang. Keadaan kode SSK ada di [status.md](status.md); urutan kerja operator ada di [runbook-operasi.md](runbook-operasi.md).
 
 ## Berkas yang dipakai
 
@@ -166,7 +166,7 @@ Yang pertama `200`. Yang kedua menjawab `301` ke alamat `https://`.
 
 ## 8. Data awal staging
 
-- Belum ada skrip data awal SSK; fitur SSK belum ada kodenya. **Dilewati:** `bun run db:seed:cms` adalah seed toko dan profil landing dari template dan tidak dipakai untuk SSK.
+- Tidak ada seed data SSK. **Dilewati:** `bun run db:seed:cms` adalah seed toko dan profil landing dari template dan tidak dipakai untuk SSK. Unit pertama (dinas, UPTD, puskesmas) dan admin lembaga pertama dibuat dengan `bun run ssk:bootstrap` dari rencana milik operator, setelah tenant dan pemilik awal ada: [runbook-operasi.md](runbook-operasi.md) bagian 5.
 - Tenant dan pemilik awal dibuat lewat `POST /api/v1/setup/initialize`, jalur yang sama dengan skrip seed template ([deployment.md](../deployment.md), "Local database"). **Endpoint itu terbuka tanpa login sampai dipakai sekali**, jadi jangan biarkan ia terjangkau publik sebelum tenant ada:
   1. Nyalakan `cms` pertama kali dengan `SSK_HOST` berisi nama yang tidak punya catatan DNS (mis. `ssk-staging-init.dinkes.top`).
   2. Panggil endpoint dari dalam server: `docker exec -i <nama-project>-cms bun -e '<skrip fetch ke http://localhost:4321/api/v1/setup/initialize>'`, dengan kata sandi pemilik dibaca dari berkas berizin 600 lewat stdin (tidak pernah di argumen atau keluaran).
@@ -358,6 +358,10 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-18 - v0.9.0
+
+- Bagian 8: bootstrap unit pertama dan rujukan ke [runbook-operasi.md](runbook-operasi.md) (S1/26); kalimat usang bahwa fitur SSK belum ada kodenya dihapus.
 
 ### 2026-12-18 - v0.8.0
 

@@ -53,9 +53,12 @@ export async function recordDutyOrderReadDenied(
 export type SskExportAuditAction =
   "exportStarted" | "exportFinished" | "exportFailed";
 
+/** The first-units bootstrap (S1/26) is run by an operator with no acting user; its rows are written by {@link recordBootstrapAudit}. */
+export type SskBootstrapAuditAction = "bootstrapApplied" | "bootstrapRefused";
+
 export type SskMasterDataAuditAction = Exclude<
   keyof typeof SSK_AUDIT_ACTIONS,
-  "dutyOrderReadDenied" | SskExportAuditAction
+  "dutyOrderReadDenied" | SskExportAuditAction | SskBootstrapAuditAction
 >;
 
 const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
@@ -156,6 +159,34 @@ export async function recordExportAudit(
     resourceType: "ssk_export",
     resourceId: event.exportId,
     severity: event.action === "exportFailed" ? "warning" : "info",
+    message: SSK_AUDIT_MESSAGES[event.action],
+    attributes: assertSafeAuditAttributes(event.attributes),
+    correlationId: context.correlationId
+  });
+}
+
+/**
+ * One audit row of the first-units bootstrap (S1/26). An operator runs it, so the row has
+ * no acting user and names the run by its own id. `count` is the rows written (applied) or
+ * the conflicts found (refused), `reason` the first conflict code. Never an office name, a
+ * letter code or a user id (REQ-036).
+ */
+export async function recordBootstrapAudit(
+  tx: Bun.SQL,
+  context: { tenantId: string; correlationId?: string },
+  event: {
+    action: SskBootstrapAuditAction;
+    runId: string;
+    attributes: SskAuditAttributes;
+  }
+): Promise<void> {
+  await recordAuditEvent(tx, {
+    tenantId: context.tenantId,
+    moduleKey: SSK_MODULE_KEY,
+    action: SSK_AUDIT_ACTIONS[event.action],
+    resourceType: "ssk_bootstrap",
+    resourceId: event.runId,
+    severity: event.action === "bootstrapRefused" ? "warning" : "info",
     message: SSK_AUDIT_MESSAGES[event.action],
     attributes: assertSafeAuditAttributes(event.attributes),
     correlationId: context.correlationId

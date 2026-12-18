@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.4`
+- Version: `v0.3.0`
 - Last updated: `2026-12-18`
-- Changeset: `Tautan ke hasil uji beban dan ponsel (S1/23). Sebelumnya: Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
+- Changeset: `Tautan ke runbook operasi (S1/26). Sebelumnya: Tautan ke hasil uji beban dan ponsel (S1/23). Sebelumnya: Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
@@ -32,6 +32,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabu
 | Tahu berkas hulu mana yang diubah modul `ssk`                     | [penyimpangan-hulu.md](penyimpangan-hulu.md)                                                                                                                                                                                     |
 | Memahami cara sistem dibangun dan dijalankan                      | [system-design.md](system-design.md)                                                                                                                                                                                             |
 | Memasang staging atau produksi di server Docker bersama           | [penerapan.md](penerapan.md)                                                                                                                                                                                                     |
+| Menjalankan SSK sehari-hari (rilis, bootstrap, cadangan, peringatan, insiden)| [runbook-operasi.md](runbook-operasi.md)                                                                                                                                                                                         |
 | Memeriksa aturan bisnis dan proses                                | [algoritma.md](algoritma.md), [proses-dan-sop.md](proses-dan-sop.md)                                                                                                                                                             |
 | Memeriksa bentuk cetak ST dan SPD terhadap tata naskah daerah     | [naskah-cetak.md](naskah-cetak.md)                                                                                                                                                                                               |
 | Memeriksa dasar aturan dan standar                                | [regulasi-dan-standar.md](regulasi-dan-standar.md)                                                                                                                                                                               |
@@ -62,6 +63,10 @@ Diagram menunjukkan bahwa spesifikasi dan kontrak adalah sumber, sedangkan katal
 Dokumen di direktori ini hanya berbahasa Indonesia karena pembacanya pegawai dinas. Kode, skema, dan nama teknis berbahasa Inggris. Alasannya ada di [ADR-SSK-0002](adr/0002-satu-modul-dan-pita-migrasi.md).
 
 ## Changelog
+
+### 2026-12-18 - v0.3.0
+
+- Baris tautan ke [runbook-operasi.md](runbook-operasi.md) (S1/26).
 
 ### 2026-12-18 - v0.2.4
 

@@ -1,0 +1,260 @@
+# Runbook operasi SSK
+
+## Metadata
+
+- Version: `v0.1.0`
+- Last updated: `2026-12-18`
+- Changeset: `Versi awal (S1/26): urutan sebelum produksi dibuka, rilis dan migrasi, bootstrap unit pertama dan admin lembaga pertama, izin, cadangan dan latihan pemulihan, berkas dan pemindai, batas memori, rollback, tanggapan peringatan S1/25, insiden, dukungan pengguna, pemulihan, nomor manual darurat, pencabutan. OD-25, OD-26, OD-27 dan saluran peringatan tetap terbuka.`
+
+Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
+
+## 0. Aturan sebelum memakai dokumen ini
+
+- **Pelaku.** Setiap langkah bertanda salah satu: **operator** (menjalankan perintah di server) atau **pemilik** (memutuskan, membuat atau memutar rahasia, membuat dan mengunggah cadangan luar-host, memilih saluran peringatan). Kode di repositori ini tidak menyentuh server mana pun; semua yang tertulis di sini belum dijalankan terhadap produksi.
+- **Server bersama.** Setiap perintah compose memakai `-p <nama-project>`. Jangan memakai `--remove-orphans`, `down -v` di produksi, atau menyentuh wadah, jaringan, dan volume stack lain ([penerapan.md](penerapan.md), "Aturan server bersama").
+- **Rahasia** tidak pernah dicetak, disalin ke obrolan atau isu, atau di-commit. Nilai dibaca dari berkas berizin 600 dan diberikan ke perintah lewat nama variabel, bukan di argumen.
+- **Data.** Staging berisi data sintetis saja ("Pegawai Contoh 01", nomor berawalan `99`, nomor dokumen berawalan `CONTOH/`). Data pasien tidak pernah masuk SSK. Berkas rencana bootstrap (bagian 5) berisi nama kantor yang sebenarnya dan tidak pernah masuk repositori.
+- **Nilai yang belum diputuskan** ditulis `(ditetapkan pemilik; belum ditetapkan)`. Jangan mengisinya sendiri dari kebiasaan.
+
+## 1. Keputusan yang masih terbuka dan akibatnya pada operasi
+
+| Butir                                              | Keadaan                                | Akibat bagi operator                                                                                                                                                                                                                      |
+| -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OD-25: tempat penyimpanan pindaian bertanda tangan | (ditetapkan pemilik; belum ditetapkan) | Yang ada adalah adaptor direktori (`SSK_FILE_STORE_DIR`). Tanpa variabel itu unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Direktori itu wajib ikut cadangan (bagian 6 dan 7)                                             |
+| OD-26: produk pemindai berkas                      | (ditetapkan pemilik; belum ditetapkan) | Tidak ada pemindai sungguhan: berkas unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh. Peringatan `scan_pending` akan menyala 15 menit setelah setiap unggahan sampai produk dipasang (bagian 10) |
+| OD-27: apa yang boleh keluar dari ekspor keluar    | (ditetapkan pemilik; belum ditetapkan) | Ekspor berjalan dengan usulan terketat: tanpa biaya, NIP di surat disamarkan. Jangan mengubah hak baca `awcms_worker` untuk melonggarkannya                                                                                               |
+| OD-03: pola nomor resmi                            | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi                                                                                                                         |
+| Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
+| Batas memori kontainer                             | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
+| Jam cadangan                                       | Usulan: 18.00 UTC                      | Bawaan template (02.00 UTC) jatuh pada 09.00 WIB, jam kantor (bagian 7)                                                                                                                                                                   |
+
+## 2. Urutan pertama kali, sebelum produksi dibuka
+
+Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar-host dibuat dan satu latihan pemulihan berhasil ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)). Urutan yang aman:
+
+1. **Pemilik:** DNS dan sertifikat ([penerapan.md](penerapan.md) langkah 1), rahasia produksi yang berbeda dari staging (langkah 3).
+2. **Operator:** direktori stack dan commit tertentu (langkah 2), build image (langkah 4).
+3. **Operator:** `migrate` (bagian 4 di bawah), lalu menyalakan `postgres` dan `cms` (langkah 6) dengan nama host yang belum punya catatan DNS, dan tenant serta pemilik awal lewat `POST /api/v1/setup/initialize` dari dalam server (langkah 8). Endpoint itu terbuka sampai dipakai sekali.
+4. **Operator:** bootstrap unit pertama dan admin lembaga pertama (bagian 5).
+5. **Pemilik dan operator:** penyimpanan berkas dan variabelnya (bagian 8), jadwal cadangan pada jam usulan, cadangan luar-host pertama, dan latihan pemulihan yang berhasil (bagian 7).
+6. **Operator dan pemilik:** peringatan (bagian 10) dan batas memori (bagian 9).
+7. **Operator:** ganti `SSK_HOST` ke alamat sebenarnya dan nyalakan ulang `cms`; periksa kesehatan (langkah 7 dan 11).
+8. **Pemilik:** MFA berlaku bagi pejabat dan admin lembaga (OD-11); minta admin lembaga pertama masuk dan mengaktifkannya sebelum membuka untuk pengguna lain.
+
+## 3. Rilis biasa
+
+- **Operator.** Ikuti [penerapan.md](penerapan.md) langkah 2, 4, 5, 6, dan 7: tarik commit yang ditetapkan, bangun image, jalankan `migrate`, nyalakan ulang `cms`, periksa kesehatan.
+- **Urutan platform:** cadangkan, migrasi dengan peran pemilik, ganti `cms` dan `jobs` ke versi yang sama, periksa kesehatan, catat ([system-design.md](system-design.md) bagian 10). Cadangan segar dan lolos sebelum migrasi adalah syarat, bukan saran.
+- **Sesudah rilis** yang menambah izin SSK (rilis slice berikutnya): jalankan ulang rencana bootstrap yang sama (bagian 5); izin baru diberikan pada peran admin lembaga dan tidak ada yang lain berubah. Untuk peran lain lihat bagian 6.
+- **Cek:** `cms` berstatus `healthy`, `GET /api/v1/health` menjawab 200, `ops/synthetic-check.sh` tidak melaporkan `databaseReachable: false`, dan `bun run ssk:metrics:check` berakhir `success` di staging.
+
+## 4. Migrasi
+
+- Migrasi hanya maju. Berkas yang sudah diterapkan tidak boleh diubah isinya (checksum menolaknya); kesalahan diperbaiki dengan migrasi baru. Migrasi SSK bernomor 9000 sampai 9999 dan hanya menambah.
+- **Operator:** `docker compose -p "$P" $F --profile migrate run --rm migrate` ([penerapan.md](penerapan.md) langkah 5). `migrate` memakai DSN pemilik dari `SETUP_DATABASE_URL`.
+- **Bila gagal:** baca `docker compose -p "$P" $F logs --no-color --tail 50 migrate`, jangan menjalankannya berulang-ulang, dan jangan menyunting basis data dengan tangan. Bila sebagian migrasi sudah berlaku, berhenti dan **pemilik memutuskan**: pulihkan dari cadangan sebelum migrasi (bagian 11) atau perbaiki maju dengan migrasi baru.
+- **Cek:** `migrate` keluar dengan status 0 dan lognya tanpa galat.
+
+## 5. Bootstrap unit pertama dan admin lembaga pertama
+
+**Mengapa perlu.** Tidak ada peran yang memegang cakupan "semua" untuk `ssk.units.manage` ([access-control.md](access-control.md)), jadi dinas, UPTD, dan puskesmas pertama tidak dapat dibuat lewat layar atau API. Perintah `bun run ssk:bootstrap` membuatnya sekali per tenant. Sesudah itu admin lembaga membuat unit di bawahnya lewat layar biasa.
+
+**Sifatnya:**
+
+- **Idempoten.** Menjalankan rencana yang sama lagi tidak mengubah apa pun dan melaporkan `unchanged`.
+- **Semua atau tidak sama sekali.** Satu transaksi. Satu konflik (kode surat sudah dipakai unit lain, kantor sudah ada di bawah induk lain, kantor sudah punya unit dengan jenis lain) menolak seluruh rencana dan tidak menulis apa pun. Tidak ada yang ditimpa atau dipindahkan.
+- **Latihan kering bawaan.** Tanpa `--apply`, pernyataan yang sama dijalankan lalu dibatalkan, sehingga laporannya sama dengan yang akan terjadi.
+- **Gagal tertutup pada sambungan salah.** Ia menolak berjalan sebagai peran aplikasi atau peran pekerja (kode keluar 78); ia butuh sambungan pemilik yang mengabaikan keamanan tingkat baris (superuser atau `BYPASSRLS`).
+- **Dicatat.** Setiap `--apply` yang berhasil menulis satu baris audit `ssk.bootstrap.applied`, dan yang ditolak menulis `ssk.bootstrap.refused`, hanya berisi kode dan hitungan (bukan nama kantor, kode surat, atau ID). Kantor, peran, izin peran, dan penugasan peran ditulis lewat penulis milik modul `tenant_admin` dan `identity_access`, sehingga ikut meninggalkan baris audit dan peristiwa penugasan platform dengan `recordedBy` sebagai pelakunya (baris platform itu menyebut kode kantor dan kode peran; itu catatan platform, bukan audit SSK).
+- **Tidak membuat orang.** Pengguna dan penempatannya di sebuah unit (data kepegawaian) dibuat lewat layar platform dan SDM. Bootstrap hanya memberi pengguna yang sudah ada peran `ssk_admin_lembaga` dan izin yang diberikan spesifikasi kepada peran itu, tidak lebih.
+
+**Langkah (operator).**
+
+1. **Siapkan rencana** sebagai berkas di server, berizin 600, di luar repositori. Satu objek JSON; bentuknya (contoh sintetis; kantor nyata hanya ada di berkas operator):
+
+```json
+{
+  "tenantCode": "kode-tenant",
+  "recordedBy": "<id pengguna tenant yang tercatat sebagai pembuat>",
+  "units": [
+    {
+      "key": "dinas",
+      "kind": "dinas",
+      "officeCode": "DINAS-CONTOH",
+      "name": "Dinas Contoh",
+      "letterCode": "DNS-CTH",
+      "parent": null
+    },
+    {
+      "key": "uptd1",
+      "kind": "laboratorium_kesehatan",
+      "officeCode": "UPTD-CONTOH-01",
+      "name": "UPTD Contoh Satu",
+      "letterCode": "UPTD-CTH-01",
+      "parent": "dinas"
+    },
+    {
+      "key": "pkm1",
+      "kind": "puskesmas",
+      "officeCode": "PKM-CONTOH-01",
+      "name": "Puskesmas Contoh Satu",
+      "letterCode": "PKM-CTH-01",
+      "parent": "dinas"
+    }
+  ],
+  "institutionAdmin": { "tenantUserId": "<id pengguna tenant admin lembaga>" }
+}
+```
+
+`kind` dan induknya mengikuti ALG-007 ([algoritma.md](algoritma.md)): dinas tanpa induk; puskesmas, rumah sakit, dan UPTD di bawah dinas; unit di dalam lembaga di bawah lembaganya. `letterCode` 2 sampai 20 karakter huruf kapital, angka, atau `-`. `institutionAdmin` boleh dihilangkan. `recordedBy` dan `tenantUserId` adalah pengguna tenant yang **sudah ada** (misalnya pemilik awal dari langkah setup); tidak ada nama orang di berkas.
+
+2. **Latihan kering**, dengan DSN akun pemilik basis data (superuser) dalam variabel `DATABASE_URL` yang dibaca dari berkas berizin 600. Bila `SETUP_DATABASE_URL` menunjuk peran `awcms_setup`, perintah menolak (kode 78); pakai DSN akun `POSTGRES_USER`:
+
+```bash
+export DATABASE_URL="$(cat .secrets/owner-dsn)"    # berkas 600, tidak dicetak
+docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate \
+  bun scripts/ssk-bootstrap.ts --plan=- < /jalur/rencana.json
+```
+
+`-T` dan `<` diperlukan agar rencana terbaca dari stdin; `-e DATABASE_URL` meneruskan nilai lewat nama. Hasil yang benar: `DRY-RUN: no conflict; nothing was written` dan satu baris per unit (`create`, `attach`, atau `unchanged`).
+
+3. **Terapkan** dengan perintah yang sama ditambah `--apply`. Hasil: `APPLY: <n> row(s) written`. Kode keluar 0 selesai; 1 ditolak karena konflik (tidak ada yang ditulis; kodenya tercetak: `office_parent_mismatch`, `unit_differs`, `letter_code_taken`, `recorded_by_not_found`, `admin_user_not_found`, `permission_missing`); 64 rencana tidak lolos pemeriksaan bentuk (setiap masalah dicetak tanpa nilainya); 78 sambungan salah atau tenant tidak ada atau tidak aktif.
+4. **Ulangi untuk memeriksa idempoten:** semua baris `unchanged`, `0 row(s) written`.
+5. **Tempatkan admin lembaga di unitnya** lewat layar SDM (masa kerja aktif di kantor dinas). Bila belum, bootstrap mencetak peringatan: peran itu belum menjangkau apa pun karena cakupan "lembaga" dibaca dari unit tempat pengguna bekerja.
+6. **Cek di layar:** admin lembaga masuk (MFA aktif), membuka daftar unit, melihat unit yang dibuat, dan dapat membuat satu unit anak (misalnya bidang) di bawah dinas.
+
+- **Mundur:** tidak ada perintah pembatal; data yang salah diperbaiki lewat layar unit (nama, kode surat, status) karena kantor dan unit yang dibuat bootstrap adalah data biasa. Rencana yang konflik tidak menulis apa pun.
+- **`permission_missing`:** katalog izin di basis data belum memuat izin SSK; `migrate` belum dijalankan pada rilis ini.
+
+## 6. Izin dan peran
+
+- **Peran produk** adalah peran tenant dengan `role_code` `ssk_<id peran>` ([access-control.md](access-control.md)); izin platform dan cakupan SSK adalah dua lapis. Admin tenant membuat peran lain (misalnya `ssk_pegawai`, `ssk_pejabat`, `ssk_operator_surat`), memberinya izin yang dibutuhkan, dan menugaskannya lewat layar peran. Peran `ssk_admin_lembaga` dibuat dan diisi oleh bootstrap.
+- **Backfill izin pemilik:** katalog izin global bertambah pada setiap rilis yang memuat migrasi izin, sedangkan peran `owner` tenant yang sudah ada tidak otomatis menerimanya. `bun run identity-access:permissions:backfill` (latihan kering bawaan; `--commit` untuk menulis; `--tenant <kode>` untuk satu tenant) melengkapi peran `owner` dengan izin yang lebih baru dari peran itu. Jalankan latihan kering lebih dulu dan baca daftarnya sebelum `--commit`: ia memperluas otorisasi. Ia tidak menyentuh peran `ssk_*`.
+- **Peran `ssk_admin_lembaga`** dilengkapi dengan menjalankan ulang rencana bootstrap sesudah rilis (bagian 3).
+- **Cek:** pengguna dengan peran yang benar melihat menu SSK; pengguna tanpa peran menerima `403 ACCESS_DENIED`.
+
+## 7. Cadangan, latihan pemulihan, dan pemulihan
+
+- **Cadangan harian dan salinan luar-host:** [penerapan.md](penerapan.md) langkah 9. Pembuatan dan pengunggahan cadangan luar-host adalah pekerjaan **pemilik**; operator menjalankan layanan `backup` dan `offsite-copy` dan memeriksa hasilnya.
+- **Jam (usulan, menunggu keputusan pemilik):** cadangan 18.00 UTC (01.00 WIB), salinan luar-host 18.15 UTC, latihan pemulihan mingguan. Bawaan template, 02.00 UTC, jatuh pada 09.00 WIB. Jadwal pekerja tidak menetapkan zona waktu dan mengikuti zona server; tetapkan dan catat saat memasang. Contoh baris cron ada di penerapan.md langkah 9.
+- **Direktori berkas harus ikut cadangan** bersama basis data, dalam jendela yang sama (bagian 8). Basis data tanpa berkasnya hanya menyisakan sidik jari.
+- **Latihan pemulihan:** `docker compose -p "$P" $F --profile restore-drill run --rm restore-drill`. Ia memulihkan ke basis data sementara, memeriksa, lalu membuangnya; ia tidak dapat menyentuh basis data hidup. Berhasil bila keluar dengan status 0 dan menambah bukti di volume cadangan. **Produksi tidak dibuka sebelum satu latihan berhasil.** Latihan menguji basis data; ia tidak menguji direktori berkas, jadi periksa secara terpisah bahwa isi direktori pada salinan cadangan dapat dibaca.
+- **Umur cadangan:** `ops/ssk-backup-age-check.sh` gagal bila cadangan berhasil terakhir lebih tua dari 26 jam (bagian 10).
+- **Pemulihan sungguhan** (basis data rusak, migrasi gagal separuh, data terhapus): pekerjaan yang diputuskan **pemilik**, bukan otomatis. Prosedur ada di [deployment.md](../deployment.md): bagian "Restore drills default to isolated/disposable" untuk perintah pemulihan ke basis data yang ditentukan, dan paragraf "DB recovery when a rollback is not schema-compatible" untuk keputusan memulihkan atau memperbaiki maju. Urutannya: (1) hentikan `cms` agar tidak ada tulisan baru; (2) pulihkan **dulu ke basis data sementara** dan periksa; (3) pemilik memutuskan memulihkan ke basis data hidup; (4) pulihkan direktori berkas dari jendela cadangan yang sama; (5) nyalakan `cms`.
+- **Sesudah pemulihan, periksa:** `bun run ssk:metrics:check` berakhir `success` (khususnya selisih buku nomor dan dokumen 0), tiga atau empat surat contoh dapat dibuka dan pindaiannya dapat diunduh.
+- **Kehilangan data sejak cadangan terakhir** dilaporkan ke pemilik apa adanya (waktu cadangan terakhir dan perkiraan jumlah surat yang terbit sesudahnya, dari buku nomor surat yang masih tercetak atau tersalin). Nomor yang terbit sesudah cadangan dan hilang **tidak boleh dipakai ulang** untuk surat lain tanpa keputusan pemilik; lihat bagian 13.
+
+## 8. Berkas pindaian dan pemindai
+
+- **Direktori (operator, atas keputusan pemilik, OD-25):** satu jalur mutlak di luar direktori yang dilayani web server, pada volume yang masuk cadangan host, pemilik pengguna layanan `cms`, mode `0700`. Variabel `SSK_FILE_STORE_DIR=<jalur mutlak>` ([penerapan.md](penerapan.md) bagian 12); mulai ulang `cms`. Tanpa variabel itu unggah dan unduh menjawab `503` dan **tidak ada** yang disimpan di mana pun.
+- **Layanan `jobs` juga membutuhkannya** untuk ekspor keluar dan pemindaian.
+- **Pemindai (OD-26):** belum dipilih. Tanpa pemindai sungguhan, `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur dan **menahan** sisanya (`pending`). Unggahan berhasil dengan `scanStatus: pending`; mengunduhnya menjawab `409 FILE_NOT_READY`. Itu keadaan aman yang disengaja, bukan galat. Pekerjaan ini manual sampai pemilik memilih produk; langkah memilih dan memasangnya ada di penerapan.md bagian 13.
+- **Berkas yatim** (unggah dibatalkan setelah berkas ditulis): jangan menghapus sendiri. Daftar kunci yang tidak ada di kolom `storage_key` tabel `awcms_ssk_document_files` ditinjau bersama pemilik. Pembersih terjadwal belum ada.
+- **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: `201`, `scanStatus: pending`, satu berkas bermode `0600` di direktori.
+
+## 9. Batas memori kontainer
+
+- **Keadaan:** tidak ada batas memori pada layanan `postgres`, `cms`, dan `jobs` di `compose.production.yaml` maupun di `ops/ssk/traefik.override.yaml`. Satu proses yang tumbuh dapat menghabiskan memori server bersama dan menjatuhkan stack lain.
+- **Nilai batas** adalah `(ditetapkan pemilik; belum ditetapkan)`. Hasil uji beban lokal ([hasil-uji-beban.md](hasil-uji-beban.md)) diukur pada mesin lain dan **bukan** dasar kapasitas; jangan menyalin angkanya.
+- **Langkah (operator, sebelum produksi):**
+  1. Ukur pemakaian nyata staging pada jam sibuk: `docker stats --no-stream` untuk wadah stack itu, dan `free -h` di server. Catat puncaknya.
+  2. Usulkan batas per layanan kepada pemilik dengan dasar ukuran itu dan sisakan ruang untuk stack lain.
+  3. Setelah pemilik menetapkan, tambahkan batas di berkas override per lingkungan (bukan di `compose.production.yaml`), misalnya `mem_limit` per layanan, dan sesuaikan `tests/ssk-deploy-compose.test.mjs`, yang menjaga isi override.
+  4. Terapkan dengan `docker compose -p "$P" $F up -d <layanan>` (perintah `restart` tidak menerapkan perubahan konfigurasi compose). Itu mengganti wadah: rencanakan henti singkat.
+- **Cek:** `docker inspect` menunjukkan batas pada wadah yang baru (tanpa mencetak environment) dan `cms` kembali `healthy`.
+- **Mundur:** kembalikan salinan override sebelumnya dan buat ulang wadahnya dengan `up -d`.
+
+## 10. Tanggapan peringatan (S1/25)
+
+Sumbernya `bun run ssk:metrics:check` (tiap 5 menit, sebagai `awcms_worker`): satu baris log `warning` per sinyal dengan `signal`, `value`, `limit`, `unit`; status `partial`, kode keluar 1. Angka saja, tanpa nama, NIP, atau ID pengguna. Pemasangan jadwal, pemeriksa host, dan **pemilihan saluran dan penerima oleh pemilik** ada di [penerapan.md](penerapan.md) bagian 15; sampai itu dikerjakan, peringatan hanya terbaca di log pekerjaan (`$AWCMS_JOB_LOG/ssk-metrics-check.log`) dan di kode keluar.
+
+| Sinyal                | Batas                                                                            | Arti                                                       | Cek pertama                                                                                                                                                           | Tindakan                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `step_late`           | langkah `open` lebih lama dari batas tunggu alurnya (bawaan 2 hari kerja, OD-07) | Ada antrean persetujuan yang tidak dibuka                  | Beranda dan antrean persetujuan di layar (angka `lateOpenSteps` memberi jumlahnya, bukan siapa)                                                                       | Sampaikan ke unit yang bersangkutan; bila pejabat berhalangan, Plh ditetapkan admin dengan dasar tertulis (SOP-002). Bukan galat sistem |
+| `scan_pending`        | berkas `pending` lebih dari 15 menit                                             | Pemindai atau pekerja tidak berjalan                       | Selama OD-26 terbuka: **diharapkan** untuk setiap unggahan. Bila pemindai sudah dipasang: jalankan `bun run ssk:files:scan` sekali secara manual dan baca keluarannya | Pulihkan pemindai atau pekerjanya; berkas tetap ditahan dan tidak hilang                                                                |
+| `outbox_old`          | pengiriman peristiwa domain `pending` lebih dari 10 menit                        | Pekerja peristiwa mati                                     | Log `domain-events-dispatch` dan apakah entri cron `domain-events:dispatch` berjalan                                                                                  | Pulihkan pekerja; pengiriman mengejar sendiri                                                                                           |
+| `access_denied_burst` | satu pengguna 20 penolakan baca atau lebih dalam 10 menit                        | Coba-coba akses atau layar yang salah                      | Baris audit `ssk.duty_order.read_denied` dan `ssk.document.read_denied` pada rentang itu (berisi ID sumber, bukan isi)                                                | Hubungi pengguna lewat unitnya; bila tidak wajar, perlakukan sebagai insiden (bagian 11). Jangan memblokir akun tanpa keputusan pemilik |
+| `ledger_mismatch`     | selisih buku nomor dan dokumen lebih dari 0                                      | **Cacat serius**: nomor tanpa surat atau surat tanpa nomor | Jangan menerbitkan lagi di unit itu; amankan log dan baris audit; jalankan ulang sinyalnya sekali untuk memastikan bukan pembacaan di tengah transaksi                | Laporkan ke pemilik segera. Jangan menyunting buku nomor dengan tangan. Pemulihannya keputusan pemilik (bagian 7)                       |
+
+Peringatan di luar basis data:
+
+- **Umur cadangan** (`ops/ssk-backup-age-check.sh`, gagal bila lebih dari 26 jam): periksa log layanan `backup` dan ruang disk; jalankan cadangan manual; kabari pemilik bila cadangan luar-host juga tertinggal. Artinya RPO terancam.
+- **Kesiapan basis data** (`ops/synthetic-check.sh`, `databaseReachable` atau `circuitBreakerState`): `/api/v1/health` sengaja hanya liveness dan tetap menjawab 200 saat basis data mati; kesiapan dibaca dari `/api/v1/database/pool/health`. Periksa kontainer `postgres`, lalu log `cms`.
+- **p95 waktu jawab baca** (NFR-01, 500 ms) hanya terukur bila ada penggores metrik (kueri di penerapan.md bagian 15); jika tidak, hanya `bun run ssk:load` di mesin lokal yang dapat mengukurnya, bukan di produksi.
+
+Sinyal SRIKANDI dan tanda tangan `unknown` milik slice E2 dan belum ada.
+
+## 11. Insiden
+
+Pada kecurigaan kebocoran data pribadi, rahasia, atau berkas pindaian: **hentikan, laporkan ke pemilik, amankan bukti**. Rotasi rahasia dan pemberitahuan kepada pihak luar adalah pekerjaan pemilik.
+
+1. **Jangan** menghapus, menimpa, atau merapikan log, baris audit, atau berkas yang terlibat. Salin baris log yang relevan ke berkas berizin 600 dengan waktu dan sumbernya.
+2. **Batasi** hanya bila perlu dan hanya atas keputusan pemilik: menghentikan `cms` (`docker compose -p "$P" $F stop cms`) memutus semua pengguna; mencabut satu peran lebih sempit.
+3. **Ukur** dari audit: tindakan dan ID sumber di `awcms_audit_events` (modul `ssk`) menunjukkan siapa membuka apa tanpa isinya. Pindaian memuat nama dan NIP (THR-012); anggap seluruh isi direktori berkas sebagai rahasia.
+4. **Catat** garis waktu: kapan terdeteksi, oleh sinyal apa, apa yang dilakukan, siapa yang memutuskan. Sertakan versi rilis yang berjalan.
+5. **Laporkan** ke pemilik dengan fakta terukur dan yang belum diketahui, tanpa dugaan. Penilaian dampak dan kewajiban pemberitahuan ada pada pemilik ([dpia.md](dpia.md), [threat-model.md](threat-model.md)).
+6. Setelah selesai, perbaikan ditulis sebagai isu terpisah; runbook ini diperbarui bila prosedurnya ternyata kurang.
+
+## 12. Dukungan pengguna
+
+Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari peran, penempatan, dan keadaan alur.
+
+| Keluhan                                             | Penyebab yang paling mungkin                                                                                  | Cek                                                                                  | Tindakan                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Menu SSK tidak muncul atau `403 ACCESS_DENIED`      | Pengguna belum diberi peran `ssk_<peran>` atau peran itu belum memegang izinnya                               | Layar peran dan penugasan pengguna                                                   | Admin tenant menugaskan peran (bagian 6)                                                                    |
+| Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja aktif di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
+| Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
+| Pejabat atau admin tidak dapat masuk                | MFA belum diaktifkan atau perangkat hilang                                                                    | Layar keamanan akun                                                                  | Prosedur pemulihan MFA platform; jangan menurunkan syarat MFA                                               |
+| `503` saat mengunggah pindaian                      | `SSK_FILE_STORE_DIR` belum diset atau direktori tidak dapat ditulis                                           | Bagian 8                                                                             | Operator memperbaiki variabel atau izin direktori                                                           |
+| Pindaian tidak dapat diunduh (`409 FILE_NOT_READY`) | Berkas masih `pending` di pemindaian                                                                          | Bagian 8 dan 10                                                                      | Menunggu pemindai (OD-26); bukan galat                                                                      |
+| Pengajuan ditolak `MEMBER_CONFLICT`                 | Seorang pegawai sudah ditugaskan pada waktu yang sama di ST lain                                              | Penolakan dicatat di audit sebagai pengajuan ditolak dengan alasan `member_conflict` | Pembuat mengubah tanggal atau anggota; ini fungsi sistem (REQ-010)                                          |
+| Surat terbit salah                                  | Isi atau pegawai salah                                                                                        | SOP-003                                                                              | Pejabat akhir mencabut (bagian 14), lalu ST baru                                                            |
+| Permohonan data pribadi (akses, koreksi, hapus)     | Hak subjek data                                                                                               | SOP-004                                                                              | Ikuti SOP-004; batas waktu menunggu OD-10                                                                   |
+
+## 13. Aplikasi tidak dapat dipakai, dan nomor manual darurat
+
+- **Pada gangguan singkat** pekerjaan tugas menunggu; jangan menerbitkan surat resmi di luar SSK hanya karena sistem lambat. Pastikan dulu kesehatan (bagian 3, cek) dan baca log `cms`.
+- **Pada gangguan panjang** surat dibuat dengan cara manual ([proses-dan-sop.md](proses-dan-sop.md), "Pengecualian": "Cara manual, dicatat menyusul"). Keputusan OD-03: **nomor manual harus dari urutan terpisah** dari urutan SSK, supaya tidak pernah ada dua surat bernomor sama.
+  - **Awalan dan buku nomor darurat** belum ditetapkan: `(ditetapkan pemilik; belum ditetapkan)`. Pemilik menetapkannya **sebelum** produksi dibuka; jangan memakai nomor dari awalan SSK (`CONTOH/...` pada keadaan sekarang) dan jangan memilih awalan sendiri.
+  - Buku nomor darurat adalah buku fisik atau berkas terpisah yang dipegang satu orang yang ditunjuk pemilik; tiap nomor dicatat dengan tanggal, jenis, dan unit.
+  - **SSK belum dapat mencatat nomor manual** (pencatatan nomor SRIKANDI adalah slice E2). Sesudah pulih, naskah yang sudah bernomor darurat tidak dimasukkan ulang agar tidak mendapat nomor kedua; ia dicatat di buku darurat dan, bila perlu, diarsipkan lewat jalur arsip biasa. Cara menautkannya ke SSK adalah celah yang dicatat, bukan sesuatu yang dikerjakan operator dengan menulis ke basis data.
+  - Buku nomor SSK menolak nomor yang sama dua kali (`UNIQUE` pada teks nomor), jadi urutan terpisah dengan awalan yang tidak pernah dipakai SSK juga melindungi dari bentrok.
+- **Sesudah pulih:** lihat pemeriksaan di bagian 7; pastikan selisih buku nomor dan dokumen 0.
+
+## 14. Pencabutan surat
+
+- **Pelaku:** pejabat akhir, di layar dokumen (SOP-003). Pencabutan meminta alasan dan kode MFA sekali lagi; operator tidak mencabut lewat basis data.
+- **Akibat teknis:** dokumen berstatus `revoked` dan nomornya menjadi `void` dengan alasannya di buku nomor. Nomor yang batal **tidak dipakai ulang**; ST pengganti mendapat nomor baru. Basis data menolak nomor batal tanpa dokumen yang dicabut, dan sebaliknya. Pencabutan tercatat sebagai `ssk.document.revoked` dengan kode dan hitungan saja.
+- **Operator surat** menarik cetakan yang beredar dan memberi tahu pihak penerima; sistem tidak melakukannya.
+- **Bila pencabutan lewat layar tidak mungkin** (misalnya pejabat akhir tidak dapat masuk): jangan mengubah baris. Pejabat pengganti ditetapkan lebih dulu (SOP-002), lalu ia mencabut.
+- **Bila ST sudah terdaftar di SRIKANDI** (E2) pencabutan di sana pekerjaan terpisah; belum ada pada S1.
+
+## 15. Ekspor keluar
+
+Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) bagian 14. Ringkasnya: `bun run ssk:export -- --tenant-id=<id> --out=<folder baru>` oleh operator ke volume terenkripsi, catat SHA-256 manifest di tempat lain, dan `bun run ssk:export:verify -- --dir=<folder>`. Folder berisi data pribadi dan diperlakukan sebagai rahasia. Apa yang boleh keluar adalah OD-27 yang belum diputuskan.
+
+## 16. Rollback
+
+| Keadaan                                      | Tindakan                                                                                                                                            | Pelaku        |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Rilis gagal sebelum migrasi                  | Kembali ke commit sebelumnya, bangun ulang, `up -d cms` ([penerapan.md](penerapan.md) langkah 10)                                                   | Operator      |
+| Migrasi sudah berjalan lalu rilis bermasalah | **Berhenti.** Jangan mundur otomatis. Pemilik memutuskan: perbaiki maju dengan migrasi baru, atau pulihkan dari cadangan sebelum migrasi (bagian 7) | Pemilik       |
+| Konfigurasi salah (variabel, batas memori)   | Kembalikan salinan sebelumnya, `up -d <layanan>` (bukan `restart`)                                                                                  | Operator      |
+| Bootstrap salah isi                          | Perbaiki lewat layar unit; bukan dengan basis data                                                                                                  | Admin lembaga |
+| Peringatan salah atau terlalu berisik        | Hapus entri jadwal `ssk:metrics:check`; pekerjaan tidak mengubah apa pun                                                                            | Operator      |
+
+## 17. Yang belum ada
+
+- Pembersih terjadwal untuk berkas yatim.
+- Adaptor penyimpanan objek (OD-25) dan pemindai sungguhan (OD-26).
+- Saluran dan penerima peringatan, penggores metrik, dan batas memori.
+- Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK.
+- Keputusan isi ekspor keluar (OD-27) dan uji ke lingkungan kosong yang sebenarnya.
+- Cadangan luar-host pertama dan satu latihan pemulihan yang berhasil di produksi: syarat membuka produksi, dikerjakan pemilik.
+- Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
+
+## Changelog
+
+### 2026-12-18 - v0.1.0
+
+- Versi awal (S1/26, isu #203): runbook operasi untuk rilis dan migrasi, bootstrap unit pertama dan admin lembaga pertama (`bun run ssk:bootstrap`), izin dan peran, cadangan, latihan dan pemulihan, berkas dan pemindai, batas memori, tanggapan peringatan S1/25, insiden, dukungan pengguna, nomor manual darurat, pencabutan, ekspor, dan rollback. OD-25, OD-26, OD-27, pola nomor resmi, saluran peringatan, batas memori, dan jam cadangan tetap terbuka.

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.4`
-- Last updated: `2026-12-17`
-- Changeset: `Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.5`
+- Last updated: `2026-12-18`
+- Changeset: `Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Yang dibangun baru kerangka S1/01 (bagian 3).** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -332,8 +332,8 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 | Tidak ada notifikasi dalam aplikasi | Pejabat tidak tahu ada tugas | Penanda tugas dari kueri, §4.5 |
 | `/api/v1/health` tidak memeriksa database | Server tampak sehat saat database mati | S1/25, bersama `/api/v1/database/pool/health`. **Bukan perubahan kode**: `/api/v1/health` memang liveness (restart tidak memperbaiki database) dan tetap begitu; kesiapan dibaca `/api/v1/database/pool/health` (`databaseReachable`, `circuitBreakerState`) oleh `ops/synthetic-check.sh` yang sudah ada. Yang tersisa adalah menjadwalkannya di server (penerapan.md bagian 15) |
 | Metrik dikumpulkan tetapi bawaannya tidak dikirim ke mana pun | Tidak ada peringatan | S1/25: sinyal S1 kini ada sebagai baris log, kode keluar, dan gauge `job_run_item_count`. **Belum terkirim ke mana pun**: adaptor metrik dan rute pengambilannya adalah keputusan penerapan yang dibiarkan hulu kepada tiap penerapan, dan saluran peringatan adalah keputusan pemilik |
-| Batas memori kontainer tidak ditetapkan | Satu kontainer dapat menghabiskan server | S1/26 |
-| Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26 |
+| Batas memori kontainer tidak ditetapkan | Satu kontainer dapat menghabiskan server | S1/26: langkah mengukur dan memasangnya ada di [runbook-operasi.md](runbook-operasi.md) bagian 9; **nilainya (ditetapkan pemilik; belum ditetapkan)** dan belum dipasang |
+| Jam cadangan jatuh di jam kantor | Server melambat pukul 09.00 WIB | S1/26: usulan 18.00 UTC dan langkahnya ada di [runbook-operasi.md](runbook-operasi.md) bagian 7; belum diputuskan pemilik dan belum dijadwalkan |
 | Undangan akun mensyaratkan e-mail | Ketua RT tanpa e-mail tidak dapat masuk | OD-13, lalu E1/04 |
 | Setelah masuk, semua akun tiba di kerangka admin | Mitra melihat menu yang bukan untuknya | E1/05 |
 | Tidak ada pembuat PDF di server | ST tidak dapat ditandatangani elektronik | E2/04, ADR-SSK-0013 |
@@ -357,6 +357,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-18 - v0.1.5
+
+- Bagian 10: dua celah S1/26 (batas memori, jam cadangan) menunjuk ke runbook operasi; keduanya masih menunggu keputusan pemilik.
 
 ### 2026-12-18 - v0.1.4
 

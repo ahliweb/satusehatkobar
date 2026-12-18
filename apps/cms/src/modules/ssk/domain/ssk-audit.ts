@@ -90,7 +90,9 @@ export const SSK_AUDIT_MESSAGES = {
   signedFileDownloadRefused: "SSK signed scan download refused",
   exportStarted: "SSK exit export started",
   exportFinished: "SSK exit export finished",
-  exportFailed: "SSK exit export failed"
+  exportFailed: "SSK exit export failed",
+  bootstrapApplied: "SSK bootstrap applied",
+  bootstrapRefused: "SSK bootstrap refused"
 } as const;
 
 export const SSK_AUDIT_ACTIONS = {
@@ -136,7 +138,9 @@ export const SSK_AUDIT_ACTIONS = {
   signedFileDownloadRefused: "ssk.signed_file.download_refused",
   exportStarted: "ssk.export.started",
   exportFinished: "ssk.export.finished",
-  exportFailed: "ssk.export.failed"
+  exportFailed: "ssk.export.failed",
+  bootstrapApplied: "ssk.bootstrap.applied",
+  bootstrapRefused: "ssk.bootstrap.refused"
 } as const;
 
 /** Returns the attributes unchanged, or throws naming the key (never the value). */
