@@ -19,10 +19,15 @@
  * signalled. Nothing else is ever stopped or removed.
  *
  * The leg fails closed: any setup step that does not succeed fails the leg,
- * and so does a run that finds no `admin-ssk-*.e2e.ts` spec or no passed test.
+ * and so does a run that finds no `admin-ssk-*.e2e.ts` spec, no passed test, or
+ * any skipped test: a spec that skips itself when its environment is missing
+ * (the documents spec needs `SSK_FILE_STORE_DIR`) would otherwise pass unseen.
+ * The leg gives the app and the specs one private file store, created in the
+ * system temp directory and removed with the container.
  */
 import { randomBytes } from "node:crypto";
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describeFailure, run, runOrThrow, stepBudgetMs } from "../lib/exec.ts";
 import { freePort } from "../lib/net.ts";
@@ -61,6 +66,12 @@ export function passedCount(output: string): number {
   return match ? Number.parseInt(match[1], 10) : 0;
 }
 
+/** `N skipped` from Playwright's summary line, or 0 when absent. */
+export function skippedCount(output: string): number {
+  const match = /(\d+)\s+skipped\b/.exec(output);
+  return match ? Number.parseInt(match[1], 10) : 0;
+}
+
 /** Repo-relative paths of the SSK admin e2e specs, sorted. */
 export function listSskAdminSpecs(cmsDir: string): string[] {
   const dir = join(cmsDir, "tests", "e2e");
@@ -76,6 +87,9 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
   const log = (name: string) => join(evidenceDir, `${name}.log`);
   const cmsDir = join(worktreeRoot, "apps", "cms");
   const containerName = `ssk-ci-e2e-ssk-${randomBytes(4).toString("hex")}`;
+  // The private file store of the SSK signed scans (SSK_FILE_STORE_DIR). The app and
+  // the documents spec must share it; this leg creates it and removes only it.
+  const fileStoreDir = mkdtempSync(join(tmpdir(), "ssk-ci-e2e-ssk-files-"));
 
   let containerStarted = false;
   let serverPid: number | undefined;
@@ -145,7 +159,8 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
       }
     );
     const mockPassed = passedCount(mock.stdout + mock.stderr);
-    const mockOk = mock.exitCode === 0 && mockPassed > 0;
+    const mockSkipped = skippedCount(mock.stdout + mock.stderr);
+    const mockOk = mock.exitCode === 0 && mockPassed > 0 && mockSkipped === 0;
 
     // 2. The admin e2e specs against a real database and a built app.
     const port = await freePort();
@@ -186,7 +201,8 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
       E2E_BASE_URL: baseUrl,
       E2E_LOGIN_IDENTIFIER: OWNER.loginIdentifier,
       E2E_PASSWORD: OWNER.password,
-      E2E_OFFICE_CODE: OWNER.officeCode
+      E2E_OFFICE_CODE: OWNER.officeCode,
+      SSK_FILE_STORE_DIR: fileStoreDir
     };
 
     const migrate = await run(["bun", "run", "db:migrate"], {
@@ -266,14 +282,15 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
       }
     );
     const e2ePassed = passedCount(e2e.stdout + e2e.stderr);
-    const e2eOk = e2e.exitCode === 0 && e2ePassed > 0;
+    const e2eSkipped = skippedCount(e2e.stdout + e2e.stderr);
+    const e2eOk = e2e.exitCode === 0 && e2ePassed > 0 && e2eSkipped === 0;
 
     const traces = join(cmsDir, "test-results", "e2e-ssk");
     if (existsSync(traces)) cpSync(traces, join(evidenceDir, "test-results"), { recursive: true });
 
     const parts = [
-      `mock ${mockOk ? "green" : "FAILED"} (${mockPassed} passed)`,
-      `admin e2e ${e2eOk ? "green" : "FAILED"} (${e2ePassed} passed, ${specs.length} files)`
+      `mock ${mockOk ? "green" : "FAILED"} (${mockPassed} passed, ${mockSkipped} skipped)`,
+      `admin e2e ${e2eOk ? "green" : "FAILED"} (${e2ePassed} passed, ${e2eSkipped} skipped, ${specs.length} files)`
     ];
     const ok = mockOk && e2eOk;
     const durationMs = performance.now() - start;
@@ -289,6 +306,7 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
   } finally {
     stopServer();
     removeContainer();
+    rmSync(fileStoreDir, { recursive: true, force: true });
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
     // The server log was written by the child directly; redact it like every other log.
