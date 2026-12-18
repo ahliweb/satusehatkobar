@@ -142,6 +142,11 @@ export const WRITE_WAVE: readonly string[] = [
   // mutates through the app.
   "admin-ssk-agendas.e2e.ts",
   "admin-ssk-duty-orders.e2e.ts",
+  // Issue S1/17 (Satu Sehat Kobar) - drives `/admin/ssk-approvals`, `/admin/ssk-home`
+  // and the timeline and cancel control of `/admin/ssk-duty-orders/[id]` as a seeded
+  // employee and officials: submits, returns, approves, rejects and cancels. It
+  // appoints officials and publishes a flow for the `uptd` level, so it writes.
+  "admin-ssk-decisions.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with

@@ -12,10 +12,9 @@
  *
  * ## Access
  *
- * The entry asks for `ssk.duty_orders.read` and the tasks panel follows it too
- * until S1/16 seeds `ssk.duty_decisions.approve` and S1/17 switches this page to
- * it. The API and the database enforce the key again.
- * TODO(S1/17, issue 194): show the panel by `ssk.duty_decisions.approve`.
+ * The entry asks for `ssk.duty_orders.read` (every employee has it) and the tasks
+ * panel is shown by `ssk.duty_decisions.approve`. The API and the database enforce
+ * the key again.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
@@ -39,8 +38,8 @@ const screen = await loadAdminScreen({
   load: async ({ can }) => ({
     tasks: await can({
       moduleKey: "ssk",
-      activityCode: "duty_orders",
-      action: "read"
+      activityCode: "duty_decisions",
+      action: "approve"
     })
   }),
   onError: (error) => {

@@ -411,18 +411,7 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and numbered, and no duty order field carries a document id. S1/18 builds the
   // document screens (UI-09 among them) against the mock and S1/22 joins them,
   // and removes this entry in that change.
-  "ssk.documents.read",
-
-  // ssk (3) - Satu Sehat Kobar, issue S1/16. The decision server seeds
-  // `ssk.duty_decisions.approve` and `.reject`, and S1/15 seeded
-  // `ssk.duty_orders.cancel`, but the three screens that will claim them were built
-  // against the mock in S1/14 with `ssk.duty_orders.read` and `.update` as stand-ins
-  // (`TODO(S1/17)` in `ssk-approvals.astro`, `ssk-home.astro` and
-  // `ssk-duty-orders/[id].astro`). S1/17 (issue 194) switches those pages to the
-  // real keys and removes these three entries in that change.
-  "ssk.duty_orders.cancel",
-  "ssk.duty_decisions.approve",
-  "ssk.duty_decisions.reject"
+  "ssk.documents.read"
 
   // ssk - Satu Sehat Kobar, issue S1/11. `ssk.duty_orders.read` left this list:
   // `/admin/ssk-duty-orders` and `/admin/ssk-duty-orders/[id]` claim it through

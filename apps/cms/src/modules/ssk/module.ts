@@ -108,7 +108,7 @@ export const sskModule = defineModule({
   navigation: [
     // The home screen (UI-01, S1/14) lists what waits for the reader, today the
     // approval steps that are theirs to decide. It is visible to whoever holds
-    // `ssk.duty_orders.read` until S1/17 asks for the decision key.
+    // `ssk.duty_orders.read`; the panel it shows follows `ssk.duty_decisions.approve`.
     {
       labelKey: "admin.layout.nav_ssk_home",
       path: "/admin/ssk-home",
@@ -134,14 +134,15 @@ export const sskModule = defineModule({
       order: 15,
       requiredPermission: "ssk.duty_orders.read"
     },
-    // The approvals screen (UI-07, S1/14) shows the queue and the review of one
-    // step; it follows `ssk.duty_orders.read` until S1/16 seeds the decision keys
-    // and S1/17 switches it to them. The API enforces every key again.
+    // The approvals screen (UI-07, S1/14, joined to the server in S1/17) shows the
+    // queue and the review of one step to whoever holds
+    // `ssk.duty_decisions.approve`; the reject control follows `.reject`, and the
+    // API enforces every key again.
     {
       labelKey: "admin.layout.nav_ssk_approvals",
       path: "/admin/ssk-approvals",
       order: 17,
-      requiredPermission: "ssk.duty_orders.read"
+      requiredPermission: "ssk.duty_decisions.approve"
     },
     {
       labelKey: "admin.layout.nav_ssk_units",

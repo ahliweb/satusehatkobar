@@ -15,12 +15,10 @@
  *
  * ## Access
  *
- * The entry asks for `ssk.duty_orders.read`, the one key seeded for duty orders
- * so far, and the controls follow it too until S1/16 seeds
- * `ssk.duty_decisions.approve` and `.reject` and S1/17 switches this page to
- * them. A control that is shown is not an authorization: the API and the database
- * enforce every key again, and a refusal is worded on the screen.
- * TODO(S1/17, issue 194): ask for the decision keys instead of the stand-in.
+ * The entry asks for `ssk.duty_decisions.approve`; the reject control follows
+ * `ssk.duty_decisions.reject` and the amounts follow `ssk.duty_costs.read`. A
+ * control that is shown is not an authorization: the API and the database enforce
+ * every key again, and a refusal is worded on the screen.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
@@ -41,18 +39,21 @@ const screen = await loadAdminScreen({
   workClass: "interactive",
   authorize: {
     moduleKey: "ssk",
-    activityCode: "duty_orders",
-    action: "read"
+    activityCode: "duty_decisions",
+    action: "approve"
   },
-  load: async ({ can }) => {
-    const standIn = await can({
+  load: async ({ can }) => ({
+    costsRead: await can({
       moduleKey: "ssk",
-      activityCode: "duty_orders",
+      activityCode: "duty_costs",
       action: "read"
-    });
-
-    return { costsRead: standIn, reject: standIn };
-  },
+    }),
+    reject: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_decisions",
+      action: "reject"
+    })
+  }),
   onError: (error) => {
     logAdminPageError(
       "admin/ssk-approvals.astro: the entry decision could not be made",

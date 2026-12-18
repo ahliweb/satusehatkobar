@@ -77,13 +77,10 @@ const screen = await loadAdminScreen({
       activityCode: "duty_submissions",
       action: "create"
     }),
-    // Stands in with `ssk.duty_orders.update` until S1/15 seeds
-    // `ssk.duty_orders.cancel` and S1/17 switches this line to it.
-    // TODO(S1/17, issue 194): ask for `ssk.duty_orders.cancel`.
     cancel: await can({
       moduleKey: "ssk",
       activityCode: "duty_orders",
-      action: "update"
+      action: "cancel"
     })
   }),
   onError: (error) => {

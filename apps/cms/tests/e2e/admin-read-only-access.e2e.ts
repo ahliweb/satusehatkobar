@@ -149,7 +149,14 @@ test.describe("admin screens for a tenant read-only operator", () => {
         "new entry here means some screen now demands more than a read to be " +
         "OPENED — which may be right, but it is a product decision and it " +
         "belongs in an ADR rather than in a diff nobody reads."
-    ).toEqual(["/admin/partner-registry", "/admin/tenants"]);
+    ).toEqual([
+      "/admin/partner-registry",
+      // Satu Sehat Kobar (S1/17): the queue of decisions asks for
+      // `ssk.duty_decisions.approve` to be opened, and no read key opens it,
+      // because only a person who may decide has anything to see there.
+      "/admin/ssk-approvals",
+      "/admin/tenants"
+    ]);
   });
 
   test("each screen either serves this user or refuses them, per its own gate", async ({

@@ -28,8 +28,11 @@
  *   runtime role by `tests/integration/ssk-duty-order-db.integration.test.ts`.
  *   The scope of rows is therefore the API's own predicate, which is what the
  *   "another unit's order is not found" scenario relies on.
- * - Approval of a submitted order is a later slice: submitting writes one round and
- *   sets the order in review, and no approval step is formed yet.
+ * - Approval of a submitted order is the subject of `admin-ssk-decisions.e2e.ts`.
+ *   Submitting here writes one round, sets the order in review and forms the steps
+ *   of the flow in force, so each health center needs a holder of the final step
+ *   (since S1/15 a submit with a step no official can decide is refused); the
+ *   holders are appointed in `beforeAll` and never decide anything in this file.
  * - The print form (`ssk.documents.read`, TST-035-2) has no screen yet: a document
  *   exists only after approval and numbering. Its opening, the full number and the
  *   audit row are proved by `tests/integration/ssk-duty-order-api.integration.test.ts`.
@@ -117,6 +120,29 @@ test.beforeAll(async () => {
     roles: [{ roleCode: "ssk_keuangan", keys: FINANCE_KEYS }],
     officeId: pkm2
   });
+
+  // The flow of a health center has one final step, and a submission is refused
+  // when nobody holds it (S1/15). One definitive holder per health center.
+  for (const [label, officeId, unitId] of [
+    ["duty-final-a", pkm1, world.units.pkm1],
+    ["duty-final-b", pkm2, world.units.pkm2]
+  ] as const) {
+    const holder = await world.addActor({
+      label,
+      displayName: `Pejabat Contoh ${label} ${world.run}`,
+      roles: [],
+      officeId
+    });
+
+    await world.sql`
+      INSERT INTO awcms_ssk_office_holders
+        (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+         effective_from, effective_to, created_by)
+      VALUES (${world.tenantId}, ${unitId}, 'final_approver',
+              ${holder.tenantUserId}, 'definitive', 'SK Contoh 01',
+              '2026-01-01T00:00:00Z', NULL, ${world.admin.tenantUserId})
+    `;
+  }
 
   // Two people the staff search will find, employed at unit A.
   for (const [index, label] of ["satu", "dua"].entries()) {
