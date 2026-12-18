@@ -4,7 +4,10 @@
  * screen (UI-10, `ssk-master-data.e2e.ts`), `/policies` the approval flow (UI-11)
  * and `/templates` the letter templates (UI-12, both in
  * `ssk-approval-template.e2e.ts`), `/agendas` the agenda list and calendar (UI-02)
- * and `/agenda?id=...` one agenda (UI-03, both in `ssk-agenda.e2e.ts`).
+ * and `/agenda?id=...` one agenda (UI-03, both in `ssk-agenda.e2e.ts`),
+ * `/duty-orders` the duty order list (UI-04), `/duty-order?id=...` one duty order
+ * (the wizard UI-05 and the detail UI-06) and `/duty-order-new?agendaId=...` the
+ * form that starts a draft (all in `ssk-duty-order.e2e.ts`).
  *
  *   bun tests/ssk-mock/harness.ts [--port 4325]
  *
@@ -36,6 +39,7 @@ import { join, resolve } from "node:path";
 
 import { getTranslatorFor } from "../../src/lib/i18n";
 import { buildSskAgendaText } from "../../src/lib/ui/ssk-agenda-text";
+import { buildSskDutyOrderText } from "../../src/lib/ui/ssk-duty-order-text";
 import { buildSskUiText } from "../../src/lib/ui/ssk-master-data-text";
 import { buildSskVersionedText } from "../../src/lib/ui/ssk-versioned-text";
 import { createHandler } from "../../../../tools/ssk/mock";
@@ -77,7 +81,10 @@ export async function startHarness(port = 0) {
     "/policy-entry.js": await bundle("harness-policy-entry.ts"),
     "/template-entry.js": await bundle("harness-template-entry.ts"),
     "/agenda-entry.js": await bundle("harness-agenda-entry.ts"),
-    "/agenda-detail-entry.js": await bundle("harness-agenda-detail-entry.ts")
+    "/agenda-detail-entry.js": await bundle("harness-agenda-detail-entry.ts"),
+    "/duty-list-entry.js": await bundle("harness-duty-list-entry.ts"),
+    "/duty-entry.js": await bundle("harness-duty-entry.ts"),
+    "/duty-new-entry.js": await bundle("harness-duty-new-entry.ts")
   } as Record<string, string>;
 
   const css = ["tokens", "motion", "admin", "admin-screens"]
@@ -130,6 +137,24 @@ export async function startHarness(port = 0) {
       "ssk-agenda-detail-root",
       buildSskAgendaText(t),
       "/agenda-detail-entry.js"
+    ),
+    "/duty-orders": shell(
+      t("Duty orders"),
+      "ssk-duty-list-root",
+      buildSskDutyOrderText(t),
+      "/duty-list-entry.js"
+    ),
+    "/duty-order": shell(
+      t("Duty order"),
+      "ssk-duty-root",
+      buildSskDutyOrderText(t),
+      "/duty-entry.js"
+    ),
+    "/duty-order-new": shell(
+      t("Create duty order"),
+      "ssk-duty-root",
+      buildSskDutyOrderText(t),
+      "/duty-new-entry.js"
     )
   };
 

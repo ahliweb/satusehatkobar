@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 448   |
-| `awcms_*` tables                    | 399   |
-| Tables with `FORCE` RLS             | 378   |
+| Migrations                          | 451   |
+| `awcms_*` tables                    | 402   |
+| Tables with `FORCE` RLS             | 381   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1173  |
-| Route files                         | 1005  |
+| Test files                          | 1179  |
+| Route files                         | 1012  |
 | ADR                                 | 348   |
 
 ### Modules
@@ -515,6 +515,9 @@
 | 446 | `sql/9008_awcms_ssk_approval_template_policies_and_guards.sql`              |
 | 447 | `sql/9009_awcms_ssk_agenda_permissions.sql`                                 |
 | 448 | `sql/9010_awcms_ssk_agenda_policies_and_guards.sql`                         |
+| 449 | `sql/9011_awcms_ssk_duty_order_permissions.sql`                             |
+| 450 | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`                            |
+| 451 | `sql/9013_awcms_ssk_duty_order_draft_policies_and_guards.sql`               |
 
 ### Tables & Row-Level Security
 
@@ -861,10 +864,13 @@
 | `awcms_ssk_approval_steps`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_document_templates`                   | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_documents`                            | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_duty_order_cost_lines`                | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`              | yes | yes   |
+| `awcms_ssk_duty_order_destinations`              | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`              | yes | yes   |
 | `awcms_ssk_duty_order_members`                   | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_order_rounds`                    | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_orders`                          | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_office_holders`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_staff_positions`                      | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`              | yes | yes   |
 | `awcms_ssk_unit_service_areas`                   | `sql/9004_awcms_ssk_master_data_schema.sql`                   | yes | yes   |
 | `awcms_ssk_units`                                | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_subject_requests`                         | `sql/125_awcms_subject_requests.sql`                          | yes | yes   |
@@ -924,18 +930,18 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 821        |
-| `e2e`         | 38         |
-| `integration` | 309        |
-| `ssk-mock`    | 3          |
+| `(root)`      | 823        |
+| `e2e`         | 39         |
+| `integration` | 311        |
+| `ssk-mock`    | 4          |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 841   |
-| `/admin/**`     | 133   |
+| `/api/v1/**`    | 846   |
+| `/admin/**`     | 135   |
 | publik / anonim | 31    |
 
 <!-- END GENERATED: repo-inventory -->

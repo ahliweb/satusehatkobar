@@ -402,10 +402,19 @@ export const NOT_YET_SCREENED: readonly string[] = [
   // and removes it from this ledger in that change.
   "omnichannel_inbox.status.read",
 
-  // ssk (1) - Satu Sehat Kobar, issue S1/10. The five agenda keys left this list in
-  // that change: `/admin/ssk-agendas` and `/admin/ssk-agendas/[id]` claim them
-  // through their own permission reads. `ssk.duty_orders.read` is back because no
-  // screen claims it: the two agenda screens had stood in with it until now. The
-  // duty order screens (a later slice) claim it and remove the line then.
-  "ssk.duty_orders.read"
+  // ssk (1) - Satu Sehat Kobar, issue S1/13. The duty order screens claim
+  // `ssk.duty_orders.create` and `.update`, `ssk.duty_costs.read` and `.update` and
+  // `ssk.duty_submissions.create` through their own permission reads (and the
+  // agenda detail claims `.create` for its "Create duty order" link). The print
+  // form (UI-09, `ssk.documents.read`) is served by the API since S1/12, but no
+  // screen opens it yet: a document exists only once the duty order is approved
+  // and numbered, and no duty order field carries a document id. S1/18 builds the
+  // document screens (UI-09 among them) against the mock and S1/22 joins them,
+  // and removes this entry in that change.
+  "ssk.documents.read"
+
+  // ssk - Satu Sehat Kobar, issue S1/11. `ssk.duty_orders.read` left this list:
+  // `/admin/ssk-duty-orders` and `/admin/ssk-duty-orders/[id]` claim it through
+  // their own permission reads. S1/10 had put it back because no screen claimed it
+  // after the agenda screens moved to their own keys.
 ];

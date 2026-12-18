@@ -28,7 +28,8 @@ const ALL: SskAgendaCapabilities = {
   create: true,
   update: true,
   approve: true,
-  cancel: true
+  cancel: true,
+  createDutyOrder: true
 };
 
 describe("WIB time", () => {
@@ -132,6 +133,15 @@ describe("what an agenda offers (ALG-001)", () => {
     ]);
   });
 
+  test("a confirmed agenda offers the duty order only to a reader who may create one", () => {
+    expect(
+      planAgendaActions(
+        { status: "confirmed", createdByMe: false },
+        { ...ALL, createDutyOrder: false }
+      ).offered
+    ).not.toContain("createDutyOrder");
+  });
+
   test("a confirmed agenda offers the duty order, and a cancelled one nothing", () => {
     expect(
       planAgendaActions({ status: "confirmed", createdByMe: false }, ALL)
@@ -150,7 +160,8 @@ describe("what an agenda offers (ALG-001)", () => {
       create: false,
       update: false,
       approve: false,
-      cancel: false
+      cancel: false,
+      createDutyOrder: false
     };
 
     expect(

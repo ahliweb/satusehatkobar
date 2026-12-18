@@ -10,11 +10,12 @@
  * agree, and `tests/integration/ssk-rls.integration.test.ts` runs the same query
  * with and without the policies to prove it.
  *
- * No function here returns a person's name or employee number. The contract's
- * `members`, `destinations`, `holderName` and `actorLabel` are filled from tables
- * of later issues or from the person directory; until then `members` and
- * `destinations` are empty, `holderName` is `null` and `actorLabel` names the
- * kind of actor (see `domain/ssk-labels.ts`).
+ * The list returns no person at all. The detail returns the executors with the
+ * name read from the workforce register and the employee number MASKED (REQ-035),
+ * and the destinations (`duty-order-parts.ts`); it never returns a cost figure
+ * (REQ-034; the cost lines have their own operation and permission). `holderName`
+ * is still `null` and `actorLabel` names the kind of actor (see
+ * `domain/ssk-labels.ts`), until the approval slices fill them.
  */
 import {
   decodeKeysetCursor,
@@ -23,6 +24,12 @@ import {
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
 import { roleLabel, SSK_TIMELINE_TEXT } from "../domain/ssk-labels";
+import {
+  readDestinations,
+  readMembers,
+  type DestinationView,
+  type MemberView
+} from "./duty-order-parts";
 import type { SskActorContext } from "./ssk-actor-context";
 
 export const DUTY_ORDER_STATUSES = [
@@ -69,8 +76,8 @@ export type DutyOrder = {
   basisText: string | null;
   startsOn: string;
   endsOn: string;
-  members: never[];
-  destinations: never[];
+  members: MemberView[];
+  destinations: DestinationView[];
   hasCost: boolean;
   status: DutyOrderStatus;
   currentRound: number;
@@ -107,7 +114,7 @@ export type DutyOrderFilters = {
 };
 
 /** The API's copy of the duty order policy, spliced into each query. */
-function scopePredicate(tx: Bun.SQL, ctx: SskActorContext) {
+export function scopePredicate(tx: Bun.SQL, ctx: SskActorContext) {
   const s = ctx.settings;
 
   return tx`(
@@ -297,8 +304,8 @@ export async function getDutyOrder(
     basisText: row.basis_text,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
-    members: [],
-    destinations: [],
+    members: await readMembers(tx, ctx.tenantId, row.id),
+    destinations: await readDestinations(tx, ctx.tenantId, row.id),
     hasCost: row.has_cost,
     status: row.status,
     currentRound: row.current_round,

@@ -235,6 +235,7 @@ Rincian rencana biaya SPD.
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
+| `line_no` | smallint | wajib | S1 | urutan baris dalam rincian; UNIQUE (duty_order_id, line_no) |
 | `member_id` | uuid | opsional | S2 | FK awcms_ssk_duty_order_members; kosong = biaya bersama |
 | `component` | text | wajib | S1 | daily_allowance, transport, lodging, representation, other |
 | `funding_source` | text | wajib | S1 | kode sumber dana dari daftar yang ditetapkan (OD-05) |

@@ -1,0 +1,105 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-04 "Daftar Surat Tugas" (issue S1/11): the duty
+ * orders the reader can see, who holds each one now, and the way into a new
+ * draft (REQ-005, REQ-006).
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-duty-order-list-screen.ts` renders
+ * into the root element and talks to `/api/v1/ssk/duty-orders` through
+ * `ssk-api-client.ts`, the same client the contract mock serves in the Playwright
+ * suite (`tests/ssk-mock/`). The server narrows the rows to what the reader may
+ * see; the screen never filters by unit.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.duty_orders.read`; the "Create duty order" link follows
+ * `ssk.duty_orders.create`. The API and the database enforce every key and the
+ * scope of rows again, so a hidden link protects nothing.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDutyOrderText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "duty_orders",
+    action: "read"
+  },
+  // No rows are read here: the screen reads through the API. Only the question
+  // that decides which controls exist is asked.
+  load: async ({ can }) => ({
+    create: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "create"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-duty-orders.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.listTitle} description={text.listDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-duty-denied">
+      {text.listDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-duty-error">
+      {text.listLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-duty-list-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // The import is deliberate: it makes Astro bundle this script as an external
+  // file, because an import-free script is inlined and this app's CSP blocks
+  // inline scripts (see admin-form-client.ts).
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import {
+    mountSskDutyOrderList,
+    type SskDutyOrderListCapabilities
+  } from "../../lib/ui/ssk-duty-order-list-screen";
+  import type { SskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
+
+  const root = document.getElementById("ssk-duty-list-root");
+
+  if (root) {
+    mountSskDutyOrderList(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskDutyOrderText,
+      capabilities: JSON.parse(
+        root.dataset.capabilities ?? "{}"
+      ) as Partial<SskDutyOrderListCapabilities>,
+      detailHref: (dutyOrderId) =>
+        `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}`,
+      newHref: "/admin/ssk-duty-orders/new",
+      api: createSskApi()
+    });
+  }
+</script>

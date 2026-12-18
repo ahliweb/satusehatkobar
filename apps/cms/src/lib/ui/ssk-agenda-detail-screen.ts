@@ -96,6 +96,7 @@ export function mountSskAgendaDetail(
     update: true,
     approve: true,
     cancel: true,
+    createDutyOrder: true,
     ...options.capabilities
   };
   const say = sayWith(text);

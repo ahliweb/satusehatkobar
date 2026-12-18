@@ -3187,7 +3187,27 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/documents/[documentId]/print.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-conflicts.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/costs.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/submit.ts",
       "workClass": "interactive",
       "source": "factory"
     },
@@ -3213,6 +3233,11 @@
     },
     {
       "path": "src/pages/api/v1/ssk/offices.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/staff.ts",
       "workClass": "interactive",
       "source": "factory"
     },

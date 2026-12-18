@@ -67,6 +67,16 @@ const SSK_TABLES = [
   "awcms_ssk_documents"
 ] as const;
 
+/**
+ * The one table of the list above the runtime role may delete from (S1/12): the
+ * executors of a draft are replaced as a set. A guard of `sql/9013` refuses the
+ * delete unless the order is a draft or returned and the caller is its creator; the
+ * test `ssk-duty-order-db` proves that refusal.
+ */
+const DELETABLE_BY_RUNTIME_ROLE = new Set<string>([
+  "awcms_ssk_duty_order_members"
+]);
+
 /** Pins WHY the database refused, so a test cannot pass on an unrelated failure. */
 async function assertRejected(
   promise: Promise<unknown>,
@@ -847,7 +857,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
       });
     });
 
-    test("the detail response carries no name or employee number", async () => {
+    test("the detail response masks the employee number and carries no cost figure", async () => {
       await withTenantOrThrow(getRuntimeSql(), TENANT_A, async (tx) => {
         const ctx = await enterSskActorContext(tx, {
           tenantId: TENANT_A,
@@ -857,9 +867,14 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
         const order = await getDutyOrder(tx, ctx, world.orders.d1);
         const text = JSON.stringify(order);
 
-        expect(order?.members).toEqual([]);
-        expect(text).not.toContain("Pegawai Contoh");
+        // Since S1/12 the detail names the executors (REQ-007) but the employee
+        // number is masked (REQ-035) and no cost figure is ever in it (REQ-034).
+        expect(order?.members.length).toBeGreaterThan(0);
         expect(text).not.toMatch(/99\d{6}/);
+        expect(text).not.toMatch(/unitPrice|amount|costLines/);
+        for (const member of order?.members ?? []) {
+          expect(member.nipMasked ?? "").not.toMatch(/\d/);
+        }
       });
     });
 
@@ -1336,7 +1351,10 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
                has_table_privilege('awcms_worker', ${`public.${table}`}, 'SELECT') AS worker
       `) as { del: boolean; worker: boolean }[];
 
-      expect(privileges[0]).toEqual({ del: false, worker: false });
+      expect(privileges[0]).toEqual({
+        del: DELETABLE_BY_RUNTIME_ROLE.has(table),
+        worker: false
+      });
     }
   });
 });

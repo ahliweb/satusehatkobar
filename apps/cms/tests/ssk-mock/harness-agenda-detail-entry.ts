@@ -1,6 +1,6 @@
 /**
  * Browser entry of the harness page of UI-03 (agenda detail): `?id=` names the
- * agenda and `?without=update,approve,cancel` mounts the screen as a caller who
+ * agenda and `?without=update,approve,cancel,createDutyOrder` mounts the screen as a caller who
  * does not hold those permissions.
  */
 import { createSskApi } from "../../src/lib/ui/ssk-api-client";

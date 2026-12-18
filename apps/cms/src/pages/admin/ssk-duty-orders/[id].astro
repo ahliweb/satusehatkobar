@@ -1,0 +1,163 @@
+---
+/**
+ * Satu Sehat Kobar, screens UI-05 "Wizard Surat Tugas" and UI-06 "Detail" (issue
+ * S1/11): one duty order, filled in step by step while it is a draft or was
+ * returned, and read as a whole once it has been submitted (REQ-005 to REQ-010,
+ * REQ-034, REQ-035, REQ-051). The path segment `new` is the form that starts a
+ * draft (`?agendaId=` names the agenda it starts from).
+ *
+ * A DYNAMIC page (`[id].astro`) under `ssk-duty-orders/`: one order, and the form
+ * that starts one, are not sidebar links, and `tests/admin-navigation-registry.test.ts`
+ * only needs the PARENT page to exist, `/admin/ssk-duty-orders`, which links to
+ * this page from each row and from its "Create duty order" button. `new` is a value
+ * of the segment, not a second page, so the registry has nothing more to claim.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-duty-order-screen.ts` (or
+ * `ssk-duty-order-new-screen.ts`) renders into the root element and talks to
+ * `/api/v1/ssk/duty-orders/{id}` through `ssk-api-client.ts`. A segment that is
+ * neither `new` nor a UUID is answered as "not found" without calling the API.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.duty_orders.read`. The controls follow their own keys:
+ * starting a draft `ssk.duty_orders.create`, changing it `ssk.duty_orders.update`,
+ * the cost step and its figures `ssk.duty_costs.read` and `ssk.duty_costs.update`,
+ * submitting `ssk.duty_submissions.create`. A control that is shown is not an
+ * authorization: the API and the database enforce every key again, and a refusal
+ * is worded on the screen.
+ */
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import "../../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../../lib/logging/error-log";
+import { getTranslatorFor } from "../../../lib/i18n";
+import { buildSskDutyOrderText } from "../../../lib/ui/ssk-duty-order-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDutyOrderText(t);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const segment = typeof Astro.params.id === "string" ? Astro.params.id : "";
+const isNew = segment === "new";
+const orderId = UUID.test(segment) ? segment.toLowerCase() : null;
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "duty_orders",
+    action: "read"
+  },
+  load: async ({ can }) => ({
+    create: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "create"
+    }),
+    update: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "update"
+    }),
+    costsRead: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
+      action: "read"
+    }),
+    costsUpdate: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
+      action: "update"
+    }),
+    submit: await can({
+      moduleKey: "ssk",
+      activityCode: "duty_submissions",
+      action: "create"
+    })
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-duty-orders/[id].astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+const title = isNew ? text.newTitle : text.detailTitle;
+const description = isNew ? text.newDescription : text.detailDescription;
+---
+
+<AdminLayout title={title} description={description}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-duty-denied">
+      {isNew ? text.newDenied : text.detailDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-duty-error">
+      {isNew ? text.newLoadFailed : text.detailLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && !isNew && !orderId && (
+    <p class="state-notice fade-in-up" id="ssk-duty-missing">
+      {text.errNotFound}
+    </p>
+  )}
+  {screen.state === "allowed" && (isNew || orderId) && (
+    <div
+      id="ssk-duty-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify(screen.data)}
+      data-order-id={orderId ?? ""}
+      data-mode={isNew ? "new" : "detail"}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // Bundled as an external file for the CSP, see ssk-duty-orders.astro. The two
+  // screens are loaded on demand: a page needs one of them, and each is large.
+  import { createSskApi } from "../../../lib/ui/ssk-api-client";
+  import type { DutyOrderCapabilities } from "../../../lib/ui/ssk-duty-order-logic";
+  import type { SskDutyOrderText } from "../../../lib/ui/ssk-duty-order-text";
+
+  const root = document.getElementById("ssk-duty-root");
+
+  async function mount(root: HTMLElement): Promise<void> {
+    const text = JSON.parse(root.dataset.uiText ?? "{}") as SskDutyOrderText;
+
+    if (root.dataset.mode === "new") {
+      const agendaId = new URLSearchParams(location.search).get("agendaId");
+      const { mountSskDutyOrderNew } =
+        await import("../../../lib/ui/ssk-duty-order-new-screen");
+
+      mountSskDutyOrderNew(root, {
+        text,
+        agendaId: agendaId && agendaId !== "" ? agendaId : null,
+        detailHref: (dutyOrderId) =>
+          `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}`,
+        listHref: "/admin/ssk-duty-orders",
+        api: createSskApi()
+      });
+    } else {
+      const { mountSskDutyOrder } =
+        await import("../../../lib/ui/ssk-duty-order-screen");
+
+      await mountSskDutyOrder(root, {
+        text,
+        orderId: root.dataset.orderId ?? "",
+        listHref: "/admin/ssk-duty-orders",
+        capabilities: JSON.parse(
+          root.dataset.capabilities ?? "{}"
+        ) as Partial<DutyOrderCapabilities>,
+        api: createSskApi()
+      });
+    }
+  }
+
+  if (root) void mount(root);
+</script>

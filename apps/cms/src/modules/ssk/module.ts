@@ -15,7 +15,7 @@
  * S1/06: approval flows and letter templates (draft, publish by a second
  * administrator behind a step-up, never edited afterwards; `sql/9006` to
  * `sql/9008`).
- * Five admin screens exist, all joined to a server: units and office holders (`/admin/ssk-units`, built in
+ * Five admin screens exist that are joined to a server: units and office holders (`/admin/ssk-units`, built in
  * S1/02 against the contract mock and joined to the server in S1/04), and the
  * approval flow and letter templates (`/admin/ssk-approval-policies` and
  * `/admin/ssk-document-templates`, built in S1/05 against the mock; S1/07 joined
@@ -24,7 +24,15 @@
  * joined to the agenda server in S1/10. The agenda server
  * (S1/09, `sql/9009` and `sql/9010`) holds the eight agenda operations and the
  * ALG-001 state machine, enforced by the API and again by database triggers, with
- * one append-only history row written by the database for every change of status. The module stays `experimental` (the feature flag is off, ADR-0021 criterion 1). Writes of duty orders, numbering
+ * one append-only history row written by the database for every change of status.
+ * The duty order draft screens (the list `/admin/ssk-duty-orders`, UI-04, and the wizard
+ * and detail `/admin/ssk-duty-orders/[id]`, UI-05 and UI-06, whose segment `new`
+ * starts a draft) were built in S1/11 against the contract mock. The duty order draft
+ * server (S1/12, `sql/9011` to `sql/9013`) holds eight operations (create and change a
+ * draft with its executors, destinations and cost plan, read and replace the costs,
+ * submit, the executor conflict check, the staff search and the print form), and
+ * S1/13 joined the screens to it. The module stays `experimental` (the feature flag is
+ * off, ADR-0021 criterion 1). Approval of duty orders, numbering
  * and the other operations are later slices (docs/ssk/rencana-implementasi).
  *
  * ## Dependencies
@@ -106,6 +114,16 @@ export const sskModule = defineModule({
       path: "/admin/ssk-agendas",
       order: 10,
       requiredPermission: "ssk.agendas.read"
+    },
+    // The duty order screens (S1/11, joined to the server of S1/12 in S1/13) are
+    // visible to whoever holds `ssk.duty_orders.read`; which controls they show
+    // follows `ssk.duty_orders.create` and `update`, the two cost keys and
+    // `ssk.duty_submissions.create`, and the API enforces every key again.
+    {
+      labelKey: "admin.layout.nav_ssk_duty_orders",
+      path: "/admin/ssk-duty-orders",
+      order: 15,
+      requiredPermission: "ssk.duty_orders.read"
     },
     {
       labelKey: "admin.layout.nav_ssk_units",
@@ -217,11 +235,43 @@ export const sskModule = defineModule({
       activityCode: "agendas",
       action: "cancel",
       description: "Membatalkan agenda"
+    },
+    {
+      activityCode: "duty_orders",
+      action: "create",
+      description: "Membuat draf ST"
+    },
+    {
+      activityCode: "duty_orders",
+      action: "update",
+      description: "Mengubah draf ST"
+    },
+    {
+      activityCode: "duty_costs",
+      action: "read",
+      description: "Membaca rincian biaya"
+    },
+    {
+      activityCode: "duty_costs",
+      action: "update",
+      description: "Mengubah rincian biaya pada draf"
+    },
+    {
+      activityCode: "duty_submissions",
+      action: "create",
+      description: "Mengajukan dan mengajukan ulang ST"
+    },
+    {
+      activityCode: "documents",
+      action: "read",
+      description: "Membaca, mencetak, dan mengunduh dokumen"
     }
   ],
-  // Retention: the fourteen tables answer in `BOUNDED_BY_DESIGN`
+  // Retention: the sixteen tables answer in `BOUNDED_BY_DESIGN`
   // (scripts/data-lifecycle-table-coverage-check.ts), because nothing may purge
-  // them until the owner decides the retention schedule (OD-09).
+  // them until the owner decides the retention schedule (OD-09). The staff
+  // positions table is answered by the subject data entry below and holds a
+  // reference list the administrator edits at the database level for now.
   subjectData: [
     stampOnly({
       key: "units",
@@ -292,6 +342,33 @@ export const sskModule = defineModule({
       erasure: "retain_under_obligation",
       rationale:
         "Who was assigned to a duty order. The row reaches the person through the employment (never a copy of a name), so the employee's own assignments are part of their export and another person's are not. Retained as the administrative record of an issued duty letter; erasure does not follow the join, and the anonymised profile makes the record resolve to nobody."
+    },
+    stampOnly({
+      key: "duty_order_destinations",
+      tableName: "awcms_ssk_duty_order_destinations",
+      rationale:
+        "The places of a duty order and the days spent there; a place is an organisation or a village, never a person. The only link to a person is the created_by stamp."
+    }),
+    stampOnly({
+      key: "duty_order_cost_lines",
+      tableName: "awcms_ssk_duty_order_cost_lines",
+      rationale:
+        "The cost lines of a duty order (volume, unit price and the computed amount). A line may name an executor by a member id of the same order, which reaches the person only through the employment (never a copy of a name); the stamp is the only direct link to a person. Readable only with a cost permission."
+    }),
+    {
+      key: "ssk.staff_positions",
+      tableName: "awcms_ssk_staff_positions",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [],
+      subjectVia: {
+        column: "employment_id",
+        parentKey: "hr_workforce.employments",
+        parentColumns: ["profile_id"]
+      },
+      exportable: true,
+      erasure: "retain_under_obligation",
+      rationale:
+        "The rank, position and travel class an employee held over a period, kept so a letter can show them as of its date. The row reaches the person through the employment, so the employee's own history is part of their export. Retained as the administrative record behind issued duty letters; the retention period is the owner's decision (OD-09)."
     },
     stampOnly({
       key: "duty_order_rounds",

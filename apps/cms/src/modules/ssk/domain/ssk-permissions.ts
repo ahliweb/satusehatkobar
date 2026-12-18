@@ -595,6 +595,18 @@ export const SSK_ROLE_IDS: readonly SskRoleId[] = [
  * in the same change that adds its guard and its seed migration (`sql/9000` seeds
  * exactly this set; the permission catalogue parity test refuses any other).
  */
+/**
+ * The permissions whose request may read and write the cost lines of a duty order
+ * (`ssk.cost_access` in `application/ssk-actor-context.ts`, the second condition of
+ * the cost line policy of `sql/9013`). The two cost permissions, and the one that
+ * submits an order, since a submission freezes the cost lines into the round.
+ */
+export const SSK_COST_ACCESS_PERMISSIONS: readonly string[] = [
+  "ssk.duty_costs.read",
+  "ssk.duty_costs.update",
+  "ssk.duty_submissions.create"
+];
+
 export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_orders.read",
   "ssk.units.read",
@@ -612,7 +624,13 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.agendas.create",
   "ssk.agendas.update",
   "ssk.agendas.approve",
-  "ssk.agendas.cancel"
+  "ssk.agendas.cancel",
+  "ssk.duty_orders.create",
+  "ssk.duty_orders.update",
+  "ssk.duty_costs.read",
+  "ssk.duty_costs.update",
+  "ssk.duty_submissions.create",
+  "ssk.documents.read"
 ];
 
 /** Guards of the operations built so far; literal objects, see the header. */
@@ -648,6 +666,42 @@ export const SSK_GUARDS = {
     read: {
       moduleKey: "ssk",
       activityCode: "duty_orders",
+      action: "read" as const
+    },
+    create: {
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "create" as const
+    },
+    update: {
+      moduleKey: "ssk",
+      activityCode: "duty_orders",
+      action: "update" as const
+    }
+  },
+  dutyCosts: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
+      action: "read" as const
+    },
+    update: {
+      moduleKey: "ssk",
+      activityCode: "duty_costs",
+      action: "update" as const
+    }
+  },
+  dutySubmissions: {
+    create: {
+      moduleKey: "ssk",
+      activityCode: "duty_submissions",
+      action: "create" as const
+    }
+  },
+  documents: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "documents",
       action: "read" as const
     }
   },

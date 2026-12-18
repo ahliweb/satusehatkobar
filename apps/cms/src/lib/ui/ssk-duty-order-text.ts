@@ -1,0 +1,337 @@
+/**
+ * The user-visible strings of the duty order draft screens: UI-04 (list), the
+ * form that starts a draft, and UI-05/UI-06 (the wizard and the detail), REQ-005
+ * to REQ-010, REQ-034, REQ-035 and REQ-051.
+ *
+ * Every string is an English msgid in `locales/en.po` with its Indonesian text
+ * in `locales/id.po`. The screen controllers are browser modules and cannot call
+ * the server translator, so each page builds this dictionary with `t()` and hands
+ * it over as JSON; a test or the mock harness builds it the same way. The three
+ * screens share one dictionary because they share most of their words.
+ */
+import type { Translator } from "../i18n/catalog";
+
+export function buildSskDutyOrderText(t: Translator["t"]) {
+  return {
+    // ---- shared
+    loading: t("Loading…"),
+    retry: t("Try again"),
+    colStatus: t("Status"),
+    colName: t("Name"),
+    colNip: t("NIP"),
+    colRank: t("Rank and grade"),
+    colPosition: t("Job position"),
+    colUnit: t("Employee unit"),
+    colLead: t("Team lead"),
+    colActions: t("Actions"),
+    fieldUnit: t("Organizing unit"),
+    fieldTitle: t("Title"),
+    statusDraft: t("Draft"),
+    statusInReview: t("In review"),
+    statusReturned: t("Returned"),
+    statusApproved: t("Approved"),
+    statusIssued: t("Issued"),
+    statusSigned: t("Signed"),
+    statusRejected: t("Rejected"),
+    statusCancelled: t("Cancelled"),
+    statusRevoked: t("Revoked"),
+    costYes: t("With cost"),
+    costNo: t("No cost"),
+    errSummary: t("Check the marked fields."),
+    errRequired: t("Fill in this field."),
+    errTitleLength: t("Enter 3 to 200 characters."),
+    errAccessDenied: t("You are not allowed to do this."),
+    errRate: t("Too many requests. Try again shortly."),
+    errGeneric: t("The change could not be saved. Try again."),
+    errNotFound: t("This record was not found."),
+    errStateConflict: t(
+      "The request conflicts with the current state. Reload and check."
+    ),
+    errIdempotency: t(
+      "This request was already sent with different content. Reload and try again."
+    ),
+    errStale: t(
+      "The duty order changed since you opened it. It was reloaded; check it and try again."
+    ),
+    errValidation: t("Check the marked fields."),
+    unitsError: t(
+      "The units could not be loaded. Reload the page to choose one."
+    ),
+    unitPlaceholder: t("Choose a unit"),
+
+    // ---- UI-04: the list
+    listTitle: t("Duty orders"),
+    listDescription: t(
+      "Find your duty orders, see who holds them now and start a new one."
+    ),
+    listDenied: t("You are not allowed to view duty orders."),
+    listLoadFailed: t(
+      "Duty orders could not be loaded right now. Please try again later."
+    ),
+    listIntro: t("The duty orders you can see, newest first."),
+    filterLegend: t("Find duty orders"),
+    fieldSearch: t("Search"),
+    hintSearch: t("Searches the title and the tracking code."),
+    fieldStatusFilter: t("Status"),
+    optionAllStatuses: t("All statuses"),
+    mineOnly: t("Only the duty orders I created or carry out"),
+    searchButton: t("Search"),
+    clearSearch: t("Clear search"),
+    createOrder: t("Create duty order"),
+    tableCaption: t("Duty orders"),
+    colCode: t("Tracking code"),
+    colTitle: t("Title"),
+    colPeriod: t("Period"),
+    colMembers: t("Number of members"),
+    colCost: t("Cost"),
+    colHolder: t("Now with"),
+    noHolder: t("No one"),
+    loadMore: t("Load more"),
+    listEmpty: t("There are no duty orders yet."),
+    listNoResults: t("No duty order matches your search."),
+    listError: t("The duty orders could not be loaded."),
+
+    // ---- the form that starts a draft
+    newTitle: t("Create duty order"),
+    newDescription: t(
+      "Start a duty order as a draft from a confirmed agenda, or without an agenda."
+    ),
+    newDenied: t("You are not allowed to create a duty order."),
+    newLoadFailed: t(
+      "The form could not be loaded right now. Please try again later."
+    ),
+    newLegend: t("Start a duty order"),
+    newFromAgendaHint: t(
+      "The draft copies the title, time and place of this agenda. A later change to the agenda does not change the duty order."
+    ),
+    newNoAgendaHint: t(
+      "A duty order without an agenda needs its own title, and its basis is asked in the next step."
+    ),
+    agendaSummary: t("From the agenda"),
+    agendaWhen: t("Time of the activity"),
+    agendaPlace: t("Place"),
+    agendaLoadFailed: t(
+      "The agenda could not be loaded, so a duty order cannot be started from it."
+    ),
+    hintTitleFromAgenda: t("Leave empty to use the title of the agenda."),
+    errTitleNoAgenda: t(
+      "Enter a title of 3 to 200 characters: there is no agenda to take it from."
+    ),
+    errAgendaNotConfirmed: t(
+      "The agenda must be confirmed before a duty order is created from it."
+    ),
+    createDraft: t("Create the draft"),
+
+    // ---- UI-05 and UI-06: the wizard and the detail
+    detailTitle: t("Duty order"),
+    detailDescription: t(
+      "Fill in a duty order step by step, or see where a submitted one stands."
+    ),
+    detailDenied: t("You are not allowed to view this duty order."),
+    detailLoadFailed: t(
+      "The duty order could not be loaded right now. Please try again later."
+    ),
+    backToList: t("Back to the duty orders"),
+    stepsLabel: t("Steps of the duty order"),
+    stepBasics: t("Basis and period"),
+    stepMembers: t("Duty order members"),
+    stepDestinations: t("Destinations"),
+    stepCosts: t("Costs"),
+    stepReview: t("Check and submit"),
+    stepOf: t("Step {n} of {total}: {name}"),
+    back: t("Back"),
+    saveContinue: t("Save and continue"),
+    continueNext: t("Continue"),
+    codeLabel: t("Tracking code"),
+    roundLabel: t("Round {n}"),
+    withRole: t("Now with: {role}"),
+    noteDraft: t("A draft can be changed until it is submitted."),
+    noteReturned: t(
+      "This duty order was returned for changes. Fix it and submit it again."
+    ),
+    noteReadOnly: t(
+      "This duty order can no longer be changed here. Its status is {status}."
+    ),
+    noteNoUpdate: t("You can read this duty order but not change it."),
+    fromAgenda: t("This duty order comes from an agenda."),
+    noAgenda: t("This duty order has no agenda, so it needs a basis."),
+
+    // step 1
+    fieldTask: t("Task of the duty order"),
+    hintTask: t("What the members are to do. No personal data."),
+    fieldBasis: t("Basis of the assignment"),
+    hintBasisNoAgenda: t(
+      "Required before submission, because this duty order has no agenda."
+    ),
+    hintBasisAgenda: t("Optional: the duty order comes from an agenda."),
+    fieldStartsOn: t("Starts on"),
+    fieldEndsOn: t("Ends on"),
+    errTaskLength: t("Enter 3 to 4000 characters."),
+    errBasisLength: t("Enter at most 1000 characters."),
+    errDate: t("Enter a valid date."),
+    errEndBeforeStart: t("The end date must not be before the start date."),
+    savedBasics: t("The basis and period were saved."),
+    noTask: t("No task yet."),
+    noBasis: t("No basis."),
+
+    // step 2
+    membersLegend: t("Duty order members"),
+    staffLegend: t("Find an employee"),
+    fieldStaffSearch: t("Name of the employee"),
+    hintStaff: t(
+      "The NIP is shown with only its last four characters. The position that applies on the day of submission is saved with the duty order."
+    ),
+    searchStaffButton: t("Search employees"),
+    staffEmpty: t("No employee matches."),
+    staffError: t("The employees could not be loaded."),
+    staffResultsCaption: t("Employees found"),
+    addMember: t("Add"),
+    addMemberLabel: t("Add {name}"),
+    removeMember: t("Remove"),
+    removeMemberLabel: t("Remove {name}"),
+    makeLead: t("Make lead"),
+    isLead: t("Team lead"),
+    membersCaption: t("Members of the duty order"),
+    noMembers: t("No member yet. Find an employee above and add them."),
+    alreadyMember: t("{name} is already a member."),
+    membersLimit: t("A duty order has at most 100 members."),
+    errMembersRequired: t("Choose at least one member."),
+    savedMembers: t("The members were saved."),
+
+    // step 3
+    destinationsLegend: t("Destinations"),
+    destinationHint: t(
+      "In the order of the journey. Every date must fall inside the period of the duty order."
+    ),
+    destinationRow: t("Destination {n}"),
+    fieldPlace: t("Place"),
+    fieldArrive: t("Arrives on"),
+    fieldLeave: t("Leaves on"),
+    addDestination: t("Add a destination"),
+    removeDestination: t("Remove destination {n}"),
+    errPlaceLength: t("Enter 2 to 200 characters."),
+    errLeaveBeforeArrive: t("The leaving date must not be before the arrival."),
+    errOutsideRange: t(
+      "The date must be inside the period of the duty order ({from} to {to})."
+    ),
+    errDestinationsRequired: t("Add at least one destination."),
+    savedDestinations: t("The destinations were saved."),
+    destinationsLimit: t("A duty order has at most 30 destinations."),
+
+    // step 4
+    costsLegend: t("Costs"),
+    costsIntro: t(
+      "Add a line for each cost. The amounts and the total are computed by the server when you save."
+    ),
+    costsHasCostNoAmount: t(
+      "This duty order has cost. The amounts are shown only to the people who work with them."
+    ),
+    costsNoCostNote: t("This duty order has no cost."),
+    costsDenied: t("You are not allowed to see the costs of this duty order."),
+    costsLoadFailed: t("The costs could not be loaded."),
+    costsEmpty: t(
+      "No cost line. Without a cost line the duty order has no cost, and the departure place and the means of transport are not asked."
+    ),
+    costLine: t("Cost line {n}"),
+    fieldComponent: t("Component"),
+    componentDailyAllowance: t("Daily allowance"),
+    componentTransport: t("Transport"),
+    componentLodging: t("Lodging"),
+    componentRepresentation: t("Representation"),
+    componentOther: t("Other"),
+    fieldCostMember: t("For"),
+    memberShared: t("All members (shared)"),
+    fieldFunding: t("Funding source"),
+    hintFunding: t("The code of the funding source."),
+    fieldAccount: t("Account code (optional)"),
+    fieldQuantity: t("Volume"),
+    fieldUnitLabel: t("Unit"),
+    hintUnitLabel: t("For example: day, night, time, person."),
+    fieldUnitPrice: t("Unit price (Rp)"),
+    colAmount: t("Amount (Rp)"),
+    amountFromServer: t("Computed by the server"),
+    amountPending: t("Shown after saving"),
+    totalLabel: t("Total as saved (Rp)"),
+    addLine: t("Add a cost line"),
+    removeLine: t("Remove cost line {n}"),
+    spdLegend: t("Travel order (SPD)"),
+    spdHint: t("Asked because this duty order has cost lines."),
+    fieldDepartFrom: t("Departs from"),
+    fieldTransportMode: t("Means of transport"),
+    errDecimal: t(
+      "Enter a number with at most two decimals, for example 100000 or 100000,50."
+    ),
+    errQuantityPositive: t("The quantity must be more than zero."),
+    savedCosts: t("The costs were saved."),
+    costsLinesLimit: t("A duty order has at most 300 cost lines."),
+    costsCaption: t("Cost lines of the duty order"),
+
+    // step 5
+    reviewLegend: t("Check before submitting"),
+    reviewIntro: t(
+      "Submitting sends the duty order for review. After that its content cannot be changed."
+    ),
+    missingTitle: t("Still missing"),
+    goToStep: t("Go to this step"),
+    missingNone: t("Everything required is filled in."),
+    missTitle: t("The title."),
+    missTask: t("The task."),
+    missBasis: t(
+      "The basis of the assignment (this duty order has no agenda)."
+    ),
+    missPeriod: t("The period."),
+    missMembers: t("At least one member."),
+    missDestinations: t("At least one destination."),
+    missDepartFrom: t("The departure place (the duty order has cost)."),
+    missTransportMode: t("The means of transport (the duty order has cost)."),
+    conflictsLegend: t("Clashes with other duty orders"),
+    conflictsHint: t(
+      "A member who is on another duty order on the same dates is shown here. Two duty orders that both have cost cannot overlap."
+    ),
+    checkConflicts: t("Check for clashes"),
+    conflictsNone: t("No clash found."),
+    conflictsFailed: t("The clash check could not be run."),
+    conflictBlock: t(
+      "{name} is on {code} from {from} to {to}. Both duty orders have cost, so this one cannot be submitted."
+    ),
+    conflictWarn: t(
+      "{name} is also on {code} from {from} to {to}. This is allowed, and the approver will see the warning."
+    ),
+    submit: t("Submit the duty order"),
+    submitDisabledMissing: t("Fill in what is missing before submitting."),
+    submitDisabledBlocked: t("Resolve the clash that blocks submission."),
+    submitted: t("The duty order was submitted for review."),
+    submittedWarnings: t(
+      "It was submitted with these warnings, which the approver will see:"
+    ),
+    errMemberConflict: t(
+      "A member is already on another duty order with cost on the same dates ({codes}). Change the members or the dates."
+    ),
+    errMemberConflictNoCode: t(
+      "A member is already on another duty order with cost on the same dates. Change the members or the dates."
+    ),
+    errPolicyNotPublished: t(
+      "The approval flow for this level has not been published yet. Ask the administrator."
+    ),
+    errNoApprover: t(
+      "No official can decide one of the steps. Ask the administrator."
+    ),
+
+    // read-only costs
+    costsReadOnlyTitle: t("Costs")
+  };
+}
+
+export type SskDutyOrderText = ReturnType<typeof buildSskDutyOrderText>;
+export type SskDutyOrderTextKey = keyof SskDutyOrderText;
+
+/** Replaces `{name}` in a dictionary string. */
+export function sayDutyOrder(text: SskDutyOrderText) {
+  return (
+    key: SskDutyOrderTextKey,
+    values: Record<string, string> = {}
+  ): string =>
+    text[key].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
+}
+
+export type SayDutyOrder = ReturnType<typeof sayDutyOrder>;

@@ -1,12 +1,12 @@
 {
   "packVersion": 1,
-  "contractSha256": "39c00ef08a76a135cbcbdf28764d709da459b55b84c207b368f1fc17f8fb5e3a",
+  "contractSha256": "bbb4a3bdedd947622d9d10362e687c75c4f0fdf7cb44c65983046677f945be68",
   "summary": {
-    "operations": 1101,
-    "fixtures": 2676,
+    "operations": 1109,
+    "fixtures": 2693,
     "declared": 13,
-    "generated": 2663,
-    "skipped": 19
+    "generated": 2680,
+    "skipped": 20
   },
   "sharedResponses": {
     "BadRequest": {
@@ -58769,6 +58769,88 @@
         }
       }
     },
+    "GET /api/v1/ssk/documents/{documentId}/print": {
+      "responses": {
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskDocumentPrint"
+    },
+    "POST /api/v1/ssk/duty-conflicts": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "conflicts": [
+                {
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "otherTrackingCode": "example",
+                  "overlapFrom": "2026-01-01",
+                  "overlapTo": "2026-01-01",
+                  "severity": "block"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDutyConflictCheck",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "employmentIds": [
+            "00000000-0000-4000-8000-000000000000"
+          ],
+          "startsOn": "2026-01-01",
+          "endsOn": "2026-01-01",
+          "hasCost": true,
+          "ignoreDutyOrderId": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
     "GET /api/v1/ssk/duty-orders": {
       "responses": {
         "200": {
@@ -58808,6 +58890,100 @@
       },
       "operationId": "sskDutyOrderList"
     },
+    "POST /api/v1/ssk/duty-orders": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "trackingCode": "example",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "agendaId": "00000000-0000-4000-8000-000000000000",
+              "title": "example",
+              "taskText": "example",
+              "basisText": "example",
+              "startsOn": "2026-01-01",
+              "endsOn": "2026-01-01",
+              "members": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "nipMasked": "example",
+                  "rankGrade": "example",
+                  "positionTitle": "example",
+                  "unitName": "example",
+                  "isLead": true
+                }
+              ],
+              "destinations": [
+                {
+                  "placeText": "example",
+                  "regionCode": "example",
+                  "arriveOn": "2026-01-01",
+                  "leaveOn": "2026-01-01"
+                }
+              ],
+              "hasCost": true,
+              "status": "draft",
+              "currentRound": 1,
+              "activeStep": {
+                "stepNo": 1,
+                "roleLabel": "example",
+                "openedAt": "2026-01-01T00:00:00Z"
+              },
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDutyOrderCreate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "unitId": "00000000-0000-4000-8000-000000000000",
+          "agendaId": "00000000-0000-4000-8000-000000000000",
+          "title": "example"
+        }
+      }
+    },
     "GET /api/v1/ssk/duty-orders/{dutyOrderId}": {
       "responses": {
         "200": {
@@ -58831,10 +59007,24 @@
               "startsOn": "2026-01-01",
               "endsOn": "2026-01-01",
               "members": [
-                {}
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "nipMasked": "example",
+                  "rankGrade": "example",
+                  "positionTitle": "example",
+                  "unitName": "example",
+                  "isLead": true
+                }
               ],
               "destinations": [
-                {}
+                {
+                  "placeText": "example",
+                  "regionCode": "example",
+                  "arriveOn": "2026-01-01",
+                  "leaveOn": "2026-01-01"
+                }
               ],
               "hasCost": true,
               "status": "draft",
@@ -58863,6 +59053,276 @@
         }
       },
       "operationId": "sskDutyOrderGet"
+    },
+    "PATCH /api/v1/ssk/duty-orders/{dutyOrderId}": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "trackingCode": "example",
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "agendaId": "00000000-0000-4000-8000-000000000000",
+              "title": "example",
+              "taskText": "example",
+              "basisText": "example",
+              "startsOn": "2026-01-01",
+              "endsOn": "2026-01-01",
+              "members": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "nipMasked": "example",
+                  "rankGrade": "example",
+                  "positionTitle": "example",
+                  "unitName": "example",
+                  "isLead": true
+                }
+              ],
+              "destinations": [
+                {
+                  "placeText": "example",
+                  "regionCode": "example",
+                  "arriveOn": "2026-01-01",
+                  "leaveOn": "2026-01-01"
+                }
+              ],
+              "hasCost": true,
+              "status": "draft",
+              "currentRound": 1,
+              "activeStep": {
+                "stepNo": 1,
+                "roleLabel": "example",
+                "openedAt": "2026-01-01T00:00:00Z"
+              },
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDutyOrderUpdate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "title": "example",
+          "taskText": "example",
+          "basisText": "example",
+          "startsOn": "2026-01-01",
+          "endsOn": "2026-01-01",
+          "members": [
+            {
+              "employmentId": "00000000-0000-4000-8000-000000000000",
+              "isLead": true
+            }
+          ],
+          "destinations": [
+            {
+              "placeText": "example",
+              "regionCode": "example",
+              "arriveOn": "2026-01-01",
+              "leaveOn": "2026-01-01"
+            }
+          ],
+          "rowVersion": 1
+        }
+      }
+    },
+    "GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskDutyCostsGet"
+    },
+    "PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDutyCostsReplace",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "lines": [],
+          "departFrom": "example",
+          "transportMode": "example",
+          "rowVersion": 1
+        }
+      }
+    },
+    "POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "status": "draft",
+              "round": 1,
+              "contentSha256": "example",
+              "steps": [
+                {
+                  "stepNo": 1,
+                  "roleKey": "example",
+                  "roleLabel": "example",
+                  "unitName": "example",
+                  "holderName": "example",
+                  "capacity": "example",
+                  "state": "waiting",
+                  "skipReason": "example",
+                  "isFinal": true
+                }
+              ],
+              "warnings": [
+                {
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "otherTrackingCode": "example",
+                  "overlapFrom": "2026-01-01",
+                  "overlapTo": "2026-01-01",
+                  "severity": "block"
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskDutyOrderSubmit",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "rowVersion": 1
+        }
+      }
     },
     "GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline": {
       "responses": {
@@ -59118,6 +59578,41 @@
         }
       },
       "operationId": "sskOfficeSearch"
+    },
+    "GET /api/v1/ssk/staff": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "nipMasked": "example",
+                  "rankGrade": "example",
+                  "positionTitle": "example",
+                  "unitName": "example"
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskStaffSearch"
     },
     "GET /api/v1/ssk/units": {
       "responses": {
@@ -66709,6 +67204,11 @@
       "operation": "GET /api/v1/reports/commerce/retention.csv",
       "slot": "200",
       "reason": "media type text/csv is not JSON"
+    },
+    {
+      "operation": "GET /api/v1/ssk/documents/{documentId}/print",
+      "slot": "200",
+      "reason": "media type text/html is not JSON"
     },
     {
       "operation": "GET /api/v1/whatsapp/senders/{id}/progress/stream",
