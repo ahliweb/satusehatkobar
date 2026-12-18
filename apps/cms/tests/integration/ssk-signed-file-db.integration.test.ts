@@ -212,7 +212,7 @@ async function scannerMarks(
   status: "clean" | "rejected"
 ) {
   await clearSskActorContext(tx);
-  await tx`UPDATE awcms_ssk_document_files SET scan_status = ${status} WHERE id = ${fileId}::uuid`;
+  await tx`UPDATE awcms_ssk_document_files SET scan_status = ${status}, scanned_at = now() WHERE id = ${fileId}::uuid`;
 }
 
 /** A raw insert as the signed-in person, to attack the guards. */
@@ -589,17 +589,22 @@ suite("ssk signed scans: database layer (S1/20)", () => {
       });
     });
 
-    test("the worker role has no access yet, and the application role cannot delete", async () => {
+    test("the worker role holds only the scanner's privileges, and the application role cannot delete", async () => {
       const rows = (await getAdminSql()`
         SELECT has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'SELECT') AS w_select,
+               has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'INSERT') AS w_insert,
                has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'UPDATE') AS w_update,
+               has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'DELETE') AS w_delete,
                has_table_privilege('awcms_app', 'awcms_ssk_document_files', 'DELETE') AS a_delete,
                has_table_privilege('awcms_app', 'awcms_ssk_document_files', 'TRUNCATE') AS a_truncate
       `) as Record<string, boolean>[];
 
+      // The worker's UPDATE is column-only (sql/9025), so the table-level answer is false.
       expect(rows[0]).toEqual({
-        w_select: false,
+        w_select: true,
+        w_insert: false,
         w_update: false,
+        w_delete: false,
         a_delete: false,
         a_truncate: false
       });

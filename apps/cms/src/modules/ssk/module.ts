@@ -332,6 +332,27 @@ export const sskModule = defineModule({
   // them until the owner decides the retention schedule (OD-09). The staff
   // positions table is answered by the subject data entry below and holds a
   // reference list the administrator edits at the database level for now.
+  // The scan of uploaded signed scans (S1/21). Manual until the owner chooses a scanner
+  // product (OD-26): with no scanner configured the job only rejects files that fail the
+  // structural pre-check and reports the rest as held, so a timer would do nothing
+  // useful. When a product is chosen, the schedule is a one-line change here.
+  jobs: [
+    {
+      command: "bun run ssk:files:scan",
+      schedule: {
+        mode: "manual",
+        because:
+          "No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed). Without one the job can only reject files that fail the structural pre-check and report the others as held in quarantine, so a timer would repeat that for nothing. The owner schedules it, every few minutes, when a product is configured."
+      },
+      purpose:
+        "Examine every pending signed scan of every active tenant: read the bytes from the private store, check the fingerprint and the type from content, refuse scripts, launch actions, embedded files and encryption, then ask the scanner. A clean file supersedes the older live files of its document and moves the document from `issued` to `signed` in the same transaction; a bad or missing file is `rejected`; a file the scanner cannot judge stays `pending`, never served. Fails closed: with no private store the run fails and touches nothing, with no scanner every file that passes the pre-check stays held and the run is `partial`. Idempotent: a file already judged is absent from the next scan.",
+      recommendedSchedule:
+        "manually by an operator until a scanner is chosen (OD-26); then every 1-5 minutes via cron/systemd timer",
+      environmentNotes:
+        "Runs as `awcms_worker` (grants in `sql/9025`: SELECT on the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+      safeInOfflineLan: true
+    }
+  ],
   subjectData: [
     stampOnly({
       key: "units",

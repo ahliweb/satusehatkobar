@@ -78,6 +78,17 @@ const DELETABLE_BY_RUNTIME_ROLE = new Set<string>([
   "awcms_ssk_duty_order_members"
 ]);
 
+/**
+ * The only tables the background role `awcms_worker` may read: the scanner of the
+ * signed scans (`ssk:files:scan`, sql/9025) reads the files and their documents. Every
+ * other SSK table stays unreadable to it; the exact column grants are pinned in
+ * `WORKER_COLUMN_GRANTS` and proved in ssk-file-scan.integration.test.ts.
+ */
+const READABLE_BY_WORKER_ROLE = new Set<string>([
+  "awcms_ssk_document_files",
+  "awcms_ssk_documents"
+]);
+
 /** Pins WHY the database refused, so a test cannot pass on an unrelated failure. */
 async function assertRejected(
   promise: Promise<unknown>,
@@ -1417,7 +1428,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
 
       expect(privileges[0]).toEqual({
         del: DELETABLE_BY_RUNTIME_ROLE.has(table),
-        worker: false
+        worker: READABLE_BY_WORKER_ROLE.has(table)
       });
     }
   });

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.5.0`
+- Version: `v0.5.1`
 - Last updated: `2026-12-18`
-- Changeset: `Menambah OD-25 (tempat penyimpanan berkas pindaian) dan OD-26 (produk pemindai berkas, tindak lanjut ADR-SSK-0008) dari S1/20 dan S1/21; keduanya belum ditetapkan. Sebelumnya: Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19 diterima sesuai usulan; OD-13 sebagai posisi kerja dan OD-17 serta OD-20 sebagai sikap sementara, ketiganya menunggu pihak luar. Sebelumnya: OD-07, OD-12, OD-11, OD-21, OD-23 bagian foto, OD-24.`
+- Changeset: `OD-26: S1/21 selesai dengan port pemindai dan adaptor gagal tertutup; produk tetap belum ditetapkan dan langkah pemilik dicatat di penerapan.md bagian 13. Sebelumnya: Menambah OD-25 (tempat penyimpanan berkas pindaian) dan OD-26 (produk pemindai berkas, tindak lanjut ADR-SSK-0008) dari S1/20 dan S1/21; keduanya belum ditetapkan. Sebelumnya: Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19 diterima sesuai usulan; OD-13 sebagai posisi kerja dan OD-17 serta OD-20 sebagai sikap sementara, ketiganya menunggu pihak luar. Sebelumnya: OD-07, OD-12, OD-11, OD-21, OD-23 bagian foto, OD-24.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -35,7 +35,7 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-23 | Berapa batas percobaan kata sandi, masa sesi tamu, dan jadwal ganti kata sandi? Apakah foto tamu dipakai?                                                                              | Nilai ditetapkan pemilik setelah pilot; foto tidak dipakai                                                                                                                                                                                                                                                                                                                                                        | Gerbang 9 slice T1  |
 | OD-24 | Siapa memegang peran petugas buku tamu di setiap titik, termasuk satpam yang bukan ASN?                                                                                                | Ditunjuk admin lembaga per titik, bertanggal akhir seperti akun lain                                                                                                                                                                                                                                                                                                                                              | Gerbang 9 slice T1  |
 | OD-25 | Di mana isi pindaian bertanda tangan disimpan: direktori di server aplikasi (adaptor sistem berkas yang sudah ada), atau penyimpanan objek privat? Siapa memasang dan mencadangkannya? | (ditetapkan pemilik; belum ditetapkan). Kode memakai antarmuka `SskFileStore` dengan adaptor sistem berkas, gagal tertutup bila tidak dikonfigurasi. Langkah pemasangan di [penerapan.md](penerapan.md) bagian 12                                                                                                                                                                                                 | Gerbang 15          |
-| OD-26 | Produk pemindai apa yang memeriksa berkas unggahan, dan di mana ia dipasang ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md), masih Diusulkan)?                                        | (ditetapkan pemilik; belum ditetapkan). Kode memakai antarmuka pemindai dengan adaptor yang menolak atau menahan berkas bila tidak ada pemindai; langkah operator dicatat di [penerapan.md](penerapan.md) saat S1/21 selesai                                                                                                                                                                                      | Gerbang 15          |
+| OD-26 | Produk pemindai apa yang memeriksa berkas unggahan, dan di mana ia dipasang ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md), masih Diusulkan)?                                        | (ditetapkan pemilik; belum ditetapkan). Kode memakai antarmuka pemindai dengan adaptor yang menolak atau menahan berkas bila tidak ada pemindai; S1/21 selesai: port dan adaptor gagal tertutup ada, tanpa produk apa pun; berkas ditahan sampai pemilik memilih; langkah pemilik (pilih, pasang, tulis adaptor, jadwalkan, pantau) ada di [penerapan.md](penerapan.md) bagian 13                                 | Gerbang 15          |
 
 ## Cara mencatat keputusan
 
@@ -67,6 +67,10 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-20 | **Sikap sementara**, menunggu jawaban tertulis Diskominfo (#157): Diskominfo diusulkan memasang dan mengelola Esign Client Service serta mengurus izin BSrE dan ANRI; dinas kesehatan sebagai pemakai. Belum disetujui Diskominfo                                                                                                                                                                                                                                                                                                                            | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku                                                                                                                                      |
 
 ## Changelog
+
+### 2026-12-18 - v0.5.1
+
+- OD-26: S1/21 selesai. Kode membawa port `SskFileScanner` dan adaptor yang gagal tertutup (berkas ditahan); produk pemindai tetap belum ditetapkan pemilik (ADR-SSK-0008 masih Diusulkan). Langkah pemilik: penerapan.md bagian 13.
 
 ### 2026-12-18 - v0.5.0
 

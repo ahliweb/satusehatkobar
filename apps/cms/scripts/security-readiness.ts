@@ -2526,6 +2526,12 @@ export const WORKER_ROLE_GRANTS: Record<string, string[]> = {
   // bare `ON CONFLICT DO NOTHING` (no arbiter), which is why INSERT alone is
   // enough here, unlike the `ON CONFLICT ON CONSTRAINT` rows sql/127 repaired.
   awcms_hr_commission_intents: ["INSERT"],
+  // `sql/9025` (Satu Sehat Kobar, issue S1/21): the scanner of `ssk:files:scan` runs as
+  // `awcms_worker` with no acting user. It reads the files and documents of a tenant
+  // (the restrictive scope policies are limited to `awcms_app`) and writes only the
+  // result columns pinned in WORKER_COLUMN_GRANTS; it has no INSERT and no DELETE.
+  awcms_ssk_document_files: ["SELECT"],
+  awcms_ssk_documents: ["SELECT"],
   // ADR-0159 / `sql/369` (Issue #1165). The `crm_follow_up.lead_signals`
   // consumer (in `domain-events:dispatch`) and `crm-follow-up:dispatch` both run
   // as `awcms_worker`: they READ the configuration (settings, rules, revisions;
@@ -2630,6 +2636,13 @@ export const WORKER_COLUMN_GRANTS: Record<
   awcms_inventory_locations: {
     UPDATE: ["updated_at"]
   },
+  // `sql/9025` (issue S1/21): the scanner writes the four result columns of a file and
+  // the `status` of a document (`issued` to `signed`, guarded by a trigger that wants
+  // a clean file and no acting user). Nothing else of either row.
+  awcms_ssk_document_files: {
+    UPDATE: ["scan_status", "scanned_at", "scan_reason", "superseded_at"]
+  },
+  awcms_ssk_documents: { UPDATE: ["status"] },
   awcms_hr_attendance_corrections: {
     SELECT: [
       "id",

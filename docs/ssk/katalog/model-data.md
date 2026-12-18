@@ -414,7 +414,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali scan_status dan superseded_at; tanpa DELETE.
+- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali empat kolom hasil pemindaian (scan_status, scanned_at, scan_reason, superseded_at); tanpa DELETE. Pemindai adalah peran worker tanpa pengguna; ia hanya dapat mengubah keempat kolom itu (sql/9025).
 - **Kebutuhan:** REQ-027, REQ-053, REQ-057
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
@@ -426,7 +426,9 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 | `byte_size` | integer | wajib | S1 | paling besar 10485760 |
 | `file_kind` | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf; unggahan lewat API selalu scan |
 | `scan_status` | text | wajib | S1 | pending, clean, rejected; lahir pending, hanya pemindai yang mengubahnya, sekali |
-| `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru; berkas bersih hanya digantikan pemindai |
+| `scanned_at` | timestamptz | opsional | S1 | waktu hasil pemindaian; terisi bersama scan_status selain pending, ditulis sekali |
+| `scan_reason` | text | opsional | S1 | kode pendek alasan penolakan atau penahanan (misalnya script, object_missing); bukan isi, nama berkas, atau tanda tangan |
+| `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru; berkas bersih hanya digantikan pemindai, dan hanya selama ada berkas bersih lain yang berlaku |
 | `created_by` | uuid | wajib | S1 | FK awcms_tenant_users; hanya id pengunggah, bukan nama |
 | `created_at` | timestamptz | wajib | S1 | waktu unggah |
 

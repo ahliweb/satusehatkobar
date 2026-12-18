@@ -32,8 +32,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { resetRateLimitForTests } from "../../src/lib/security/rate-limit";
+import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
 import { SSK_FILE_STORE_DIR_ENV } from "../../src/modules/ssk/application/file-store";
 import { sha256Hex } from "../../src/modules/ssk/domain/signed-file";
+import { resolveSskFileStore } from "../../src/modules/ssk/infrastructure/file-store-resolver";
 import { GET as downloadFile } from "../../src/pages/api/v1/ssk/documents/[documentId]/signed-files/[fileId]";
 import { POST as uploadFile } from "../../src/pages/api/v1/ssk/documents/[documentId]/signed-files";
 
@@ -726,9 +728,32 @@ const suiteBody = () => {
 
     return found;
   };
+  /**
+   * The scan job of S1/21 against the real private store, with a fake scanner that says
+   * clean. It runs on the superuser connection of the handler database (no acting user,
+   * as the worker role has none); the worker role's own privileges are proved in
+   * ssk-file-scan.integration.test.ts.
+   */
+  const scanWithFakeScanner = async () => {
+    const resolution = resolveSskFileStore();
+
+    if (!resolution.configured) {
+      throw new Error("the private store is not configured");
+    }
+
+    return scanPendingFilesForTenant(admin(), tenantId, {
+      store: resolution.store,
+      scanner: {
+        name: "fake",
+        async scan() {
+          return { verdict: "clean" };
+        }
+      }
+    });
+  };
   const markScan = (id: string, status: "clean" | "rejected") =>
     admin()`
-      UPDATE awcms_ssk_document_files SET scan_status = ${status}
+      UPDATE awcms_ssk_document_files SET scan_status = ${status}, scanned_at = now()
       WHERE tenant_id = ${tenantId} AND id = ${id}::uuid
     `;
 
@@ -806,8 +831,11 @@ const suiteBody = () => {
 
     expect(pending.body.data!.signedFile).toEqual(file);
 
-    // The scanner (S1/21) marks it clean; now it is served, byte for byte.
-    await markScan(file.id, "clean");
+    // The scan job (S1/21) finds it, the scanner says clean (a fake: no product is
+    // chosen, OD-26): the document becomes signed and the file is served, byte for byte.
+    const scanned = await scanWithFakeScanner();
+
+    expect(scanned).toMatchObject({ examined: 1, clean: 1, signed: 1 });
 
     const served = await download(fx.creator, document.id, file.id);
 
@@ -828,6 +856,7 @@ const suiteBody = () => {
       { params: { documentId: document.id } }
     );
 
+    expect(view.body.data!.status).toBe("signed");
     expect(view.body.data!.signedFile).toMatchObject({
       id: file.id,
       fileSha256: fingerprint,

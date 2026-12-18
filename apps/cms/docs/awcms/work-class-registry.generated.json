@@ -4097,6 +4097,12 @@
       "rationale": "Scheduled retention purge (social-publishing:retention:purge, ADR-0157, Issue #1145) — same tolerant-of-delay profile as whatsapp:queue:purge; purgeSocialPublishing passes workClass: \"maintenance\" explicitly."
     },
     {
+      "path": "scripts/ssk-files-scan.ts",
+      "workClass": "background_sync",
+      "source": "registry",
+      "rationale": "Operator-run scan of the pending signed scans of Satu Sehat Kobar (ssk:files:scan, issue S1/21) - a bounded batch per tenant (50 files), each result written in its own short transaction and the scanner called outside any transaction. Recurring-dispatcher shape once the owner schedules it (OD-26), tolerant of delay and never latency-sensitive; same class as the other dispatchers."
+    },
+    {
       "path": "scripts/telegram-dispatch.ts",
       "workClass": "background_sync",
       "source": "registry",
