@@ -605,6 +605,29 @@ suite("ssk bootstrap of the first units", () => {
     );
   });
 
+  test("a system role with the administrator's code is never granted: the whole plan is refused", async () => {
+    await getAdminSql()`
+      INSERT INTO awcms_roles (tenant_id, role_code, role_name, is_system)
+      VALUES (${TENANT_A}, ${INSTITUTION_ADMIN_ROLE_CODE}, 'Peran Sistem Contoh', true)
+    `;
+
+    const report = await run(true, {
+      ...plan(),
+      institutionAdmin: { tenantUserId: adminA }
+    });
+
+    expect(report.conflicts).toEqual(["role_is_system"]);
+    expect(report.admin).toMatchObject({
+      permissionsGranted: 0,
+      assigned: false
+    });
+    expect(await count("awcms_role_permissions")).toBe(0);
+    expect(await count("awcms_access_policies")).toBe(0);
+    // All or nothing: not even the units of the plan were written.
+    expect(await count("awcms_ssk_units")).toBe(0);
+    expect(await count("awcms_offices")).toBe(0);
+  });
+
   test("with an employment in the dinas the administrator can create a unit through the API code, which was impossible before", async () => {
     await run(true, { ...plan(), institutionAdmin: { tenantUserId: adminA } });
 

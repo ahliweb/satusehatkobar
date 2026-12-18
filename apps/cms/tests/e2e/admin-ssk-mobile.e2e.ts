@@ -143,7 +143,9 @@ test.beforeAll(async () => {
     drafter: world.admin.tenantUserId,
     publisher: world.adminB.tenantUserId,
     orgLevel: "uptd",
-    effectiveFrom: "2026-01-01",
+    // The specs of this leg share one tenant, and a version of a flow cannot take effect
+    // before the one it follows: take the day after the latest version already there.
+    effectiveFrom: await nextEffectiveFrom("uptd"),
     steps: [
       { roleKey: "unit_head", unitSource: "own_unit", condition: "always" },
       {
@@ -158,6 +160,24 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await world?.sql.end();
 });
+
+/**
+ * The first day a new version of the flow of an organization level may take effect: the
+ * day after the latest one already there, and never before 2026-01-01. Approval-policy
+ * versions are tenant-wide per level, so another spec of the same run may have
+ * published a later one already.
+ */
+async function nextEffectiveFrom(orgLevel: string): Promise<string> {
+  const rows = (await world.sql`
+    SELECT to_char(
+             greatest(coalesce(max(effective_from) + 1, DATE '2026-01-01'), DATE '2026-01-01'),
+             'YYYY-MM-DD') AS day
+    FROM awcms_ssk_approval_policies
+    WHERE tenant_id = ${world.tenantId} AND org_level = ${orgLevel}
+  `) as { day: string }[];
+
+  return rows[0]!.day;
+}
 
 async function signIn(page: Page, actor: SskActor) {
   await page.context().clearCookies();

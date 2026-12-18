@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
+- Version: `v0.1.1`
 - Last updated: `2026-12-18`
-- Changeset: `Versi awal (S1/26): urutan sebelum produksi dibuka, rilis dan migrasi, bootstrap unit pertama dan admin lembaga pertama, izin, cadangan dan latihan pemulihan, berkas dan pemindai, batas memori, rollback, tanggapan peringatan S1/25, insiden, dukungan pengguna, pemulihan, nomor manual darurat, pencabutan. OD-25, OD-26, OD-27 dan saluran peringatan tetap terbuka.`
+- Changeset: `Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -118,12 +118,13 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 
 `-T` dan `<` diperlukan agar rencana terbaca dari stdin; `-e DATABASE_URL` meneruskan nilai lewat nama. Hasil yang benar: `DRY-RUN: no conflict; nothing was written` dan satu baris per unit (`create`, `attach`, atau `unchanged`).
 
-3. **Terapkan** dengan perintah yang sama ditambah `--apply`. Hasil: `APPLY: <n> row(s) written`. Kode keluar 0 selesai; 1 ditolak karena konflik (tidak ada yang ditulis; kodenya tercetak: `office_parent_mismatch`, `unit_differs`, `letter_code_taken`, `recorded_by_not_found`, `admin_user_not_found`, `permission_missing`); 64 rencana tidak lolos pemeriksaan bentuk (setiap masalah dicetak tanpa nilainya); 78 sambungan salah atau tenant tidak ada atau tidak aktif.
+3. **Terapkan** dengan perintah yang sama ditambah `--apply`. Hasil: `APPLY: <n> row(s) written`. Kode keluar 0 selesai; 1 ditolak karena konflik (tidak ada yang ditulis; kodenya tercetak: `office_parent_mismatch`, `unit_differs`, `letter_code_taken`, `recorded_by_not_found`, `admin_user_not_found`, `permission_missing`, `role_is_system`); 64 rencana tidak lolos pemeriksaan bentuk (setiap masalah dicetak tanpa nilainya); 78 sambungan salah atau tenant tidak ada atau tidak aktif.
 4. **Ulangi untuk memeriksa idempoten:** semua baris `unchanged`, `0 row(s) written`.
 5. **Tempatkan admin lembaga di unitnya** lewat layar SDM (masa kerja aktif di kantor dinas). Bila belum, bootstrap mencetak peringatan: peran itu belum menjangkau apa pun karena cakupan "lembaga" dibaca dari unit tempat pengguna bekerja.
 6. **Cek di layar:** admin lembaga masuk (MFA aktif), membuka daftar unit, melihat unit yang dibuat, dan dapat membuat satu unit anak (misalnya bidang) di bawah dinas.
 
 - **Mundur:** tidak ada perintah pembatal; data yang salah diperbaiki lewat layar unit (nama, kode surat, status) karena kantor dan unit yang dibuat bootstrap adalah data biasa. Rencana yang konflik tidak menulis apa pun.
+- **`role_is_system`:** sudah ada peran sistem dengan kode `ssk_admin_lembaga`. Bootstrap tidak pernah memberi peran sistem (seperti `owner`, yang memegang seluruh katalog izin) dan menolak seluruh rencana. Periksa peran itu di layar peran; jangan mengubah tanda sistemnya dengan tangan.
 - **`permission_missing`:** katalog izin di basis data belum memuat izin SSK; `migrate` belum dijalankan pada rilis ini.
 
 ## 6. Izin dan peran
@@ -254,6 +255,10 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-18 - v0.1.1
+
+- Bootstrap menolak peran sistem: kode konflik baru `role_is_system` di bagian 5 (seperti setiap penulis pemberian akses, ia tidak pernah memberi peran sistem).
 
 ### 2026-12-18 - v0.1.0
 

@@ -66,7 +66,9 @@ export type BootstrapConflictCode =
   | "letter_code_taken"
   | "recorded_by_not_found"
   | "admin_user_not_found"
-  | "permission_missing";
+  | "permission_missing"
+  /** A live role with the institution administrator code is a system role: it is never granted. */
+  | "role_is_system";
 
 export type BootstrapReport = {
   mode: "dry_run" | "apply";
@@ -448,10 +450,20 @@ async function grantInstitutionAdmin(
   }
 
   const roles = (await tx`
-    SELECT id FROM awcms_roles
+    SELECT id, is_system FROM awcms_roles
     WHERE tenant_id = ${tenantId} AND role_code = ${INSTITUTION_ADMIN_ROLE_CODE}
       AND deleted_at IS NULL
-  `) as { id: string }[];
+  `) as { id: string; is_system: boolean }[];
+
+  // Like every writer of a grant (`access-assignment-writers.test.ts`), refuse a system
+  // role: the seeded `owner` carries the whole permission catalogue, and a grant of it
+  // must never come from here. The role this file creates is never a system role.
+  if (roles[0]?.is_system) {
+    conflict("role_is_system");
+
+    return;
+  }
+
   let roleId = roles[0]?.id ?? null;
 
   if (!roleId) {
