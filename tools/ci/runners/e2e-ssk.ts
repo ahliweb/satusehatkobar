@@ -1,0 +1,327 @@
+/**
+ * runners/e2e-ssk.ts — the `local-ci/e2e-ssk` leg (issue #207).
+ *
+ * `check-cms` runs `bun test`, which never loads `*.e2e.ts`, and the `e2e-*`
+ * legs drive `apps/storefront` only, so nothing ran the Satu Sehat Kobar
+ * browser suites. This leg runs both:
+ *
+ *   1. The contract-mock suite (`apps/cms/tests/ssk-mock/`). It needs no
+ *      database and no app: its harness starts itself.
+ *   2. The admin e2e specs (`apps/cms/tests/e2e/admin-ssk-*.e2e.ts`) against a
+ *      built `apps/cms`, started on a free loopback port, over a disposable
+ *      `postgres:18.7` that this leg migrates. The tenant comes from the real
+ *      `POST /api/v1/setup/initialize`, as in upstream's `e2e-smoke` job.
+ *
+ * Ownership and cleanup: the container is named uniquely, labelled with
+ * `ci-lokal.run` when that variable is set, and removed (with its anonymous
+ * volume) in a `finally` and on SIGINT/SIGTERM. The app server is a child this
+ * leg spawned itself, in its own process group, and only that group is
+ * signalled. Nothing else is ever stopped or removed.
+ *
+ * The leg fails closed: any setup step that does not succeed fails the leg,
+ * and so does a run that finds no `admin-ssk-*.e2e.ts` spec or no passed test.
+ */
+import { randomBytes } from "node:crypto";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describeFailure, run, runOrThrow, stepBudgetMs } from "../lib/exec.ts";
+import { freePort } from "../lib/net.ts";
+import { redact } from "../lib/redact.ts";
+import type { LegContext, LegOutcome } from "../lib/types.ts";
+
+const POSTGRES_USER = "awcms";
+const POSTGRES_PASSWORD = "awcms_local_ci_password";
+const POSTGRES_DB = "awcms";
+
+/** Wall-clock budgets in minutes (each scaled by LOCAL_CI_TIMEOUT_SCALE); they end a HUNG step, not a slow one. */
+const BUDGET_MINUTES = {
+  install: 20,
+  browserInstall: 20,
+  mock: 20,
+  dockerRun: 5,
+  migrate: 20,
+  build: 30,
+  e2e: 60
+} as const;
+
+const READY_ATTEMPTS = 60;
+const PROBE_PATH = "/__e2e_probe";
+const SETUP_PATH = "/api/v1/setup/initialize";
+
+/** The throwaway owner of the disposable tenant; never a real credential. */
+const OWNER = {
+  loginIdentifier: "e2e-owner@example.test",
+  password: "e2e-password-123",
+  officeCode: "HQ-E2E"
+} as const;
+
+/** `N passed` from Playwright's summary line, or 0 when absent. */
+export function passedCount(output: string): number {
+  const match = /(\d+)\s+passed\b/.exec(output);
+  return match ? Number.parseInt(match[1], 10) : 0;
+}
+
+/** Repo-relative paths of the SSK admin e2e specs, sorted. */
+export function listSskAdminSpecs(cmsDir: string): string[] {
+  const dir = join(cmsDir, "tests", "e2e");
+  return readdirSync(dir)
+    .filter((name) => /^admin-ssk-.+\.e2e\.ts$/.test(name))
+    .sort()
+    .map((name) => `tests/e2e/${name}`);
+}
+
+export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<LegOutcome> {
+  const start = performance.now();
+  const { worktreeRoot, evidenceDir } = ctx;
+  const log = (name: string) => join(evidenceDir, `${name}.log`);
+  const cmsDir = join(worktreeRoot, "apps", "cms");
+  const containerName = `ssk-ci-e2e-ssk-${randomBytes(4).toString("hex")}`;
+
+  let containerStarted = false;
+  let serverPid: number | undefined;
+
+  const stopServer = () => {
+    if (serverPid === undefined) return;
+    // The server was spawned detached by this leg, so its pid is its own group id.
+    try {
+      process.kill(-serverPid, "SIGTERM");
+    } catch {
+      // already gone
+    }
+    serverPid = undefined;
+  };
+  const removeContainer = () => {
+    if (!containerStarted) return;
+    containerStarted = false;
+    // `-v`: postgres:18.7 declares a VOLUME, so without it every run leaves an anonymous volume.
+    Bun.spawnSync(["docker", "rm", "-f", "-v", containerName], { stdout: "ignore", stderr: "ignore" });
+  };
+  const onSignal = () => {
+    stopServer();
+    removeContainer();
+    process.exit(1);
+  };
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
+
+  const fail = (summary: string): LegOutcome => ({
+    context,
+    ok: false,
+    summary: summary.slice(0, 140),
+    durationMs: performance.now() - start,
+    evidenceDir
+  });
+
+  try {
+    const specs = listSskAdminSpecs(cmsDir);
+    if (specs.length === 0) return fail("no apps/cms/tests/e2e/admin-ssk-*.e2e.ts spec found");
+
+    const install = await run(["bun", "install", "--frozen-lockfile"], {
+      cwd: worktreeRoot,
+      logFile: log("bun-install"),
+      timeoutMs: stepBudgetMs(BUDGET_MINUTES.install)
+    });
+    if (install.exitCode !== 0) return fail(describeFailure("bun install", install));
+
+    // Chromium only, never --with-deps (needs root this host does not grant).
+    // An operator-provided browser (PLAYWRIGHT_CHROMIUM_EXECUTABLE) skips the download.
+    if (!process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE) {
+      const browser = await run(["bun", "--bun", "playwright", "install", "chromium"], {
+        cwd: cmsDir,
+        logFile: log("playwright-install"),
+        timeoutMs: stepBudgetMs(BUDGET_MINUTES.browserInstall)
+      });
+      if (browser.exitCode !== 0) return fail(describeFailure("playwright install chromium", browser));
+    }
+
+    // 1. The mock suite: no database, no app.
+    const mock = await run(
+      ["bun", "--bun", "playwright", "test", "-c", "tests/ssk-mock/playwright.config.ts", "--reporter=list"],
+      {
+        cwd: cmsDir,
+        env: { ...process.env, PLAYWRIGHT_HTML_OPEN: "never" },
+        logFile: log("ssk-mock"),
+        timeoutMs: stepBudgetMs(BUDGET_MINUTES.mock)
+      }
+    );
+    const mockPassed = passedCount(mock.stdout + mock.stderr);
+    const mockOk = mock.exitCode === 0 && mockPassed > 0;
+
+    // 2. The admin e2e specs against a real database and a built app.
+    const port = await freePort();
+    const dbPort = await freePort();
+    const dockerArgs = [
+      "docker",
+      "run",
+      "-d",
+      "--name",
+      containerName,
+      "--label",
+      "ssk-ci.leg=e2e-ssk",
+      ...(process.env.CI_LOKAL_RUN_ID ? ["--label", `ci-lokal.run=${process.env.CI_LOKAL_RUN_ID}`] : []),
+      ...(process.env.CI_LOKAL_CPUS ? [`--cpus=${process.env.CI_LOKAL_CPUS}`] : []),
+      "-e",
+      `POSTGRES_USER=${POSTGRES_USER}`,
+      "-e",
+      `POSTGRES_PASSWORD=${POSTGRES_PASSWORD}`,
+      "-e",
+      `POSTGRES_DB=${POSTGRES_DB}`,
+      "-p",
+      `127.0.0.1:${dbPort}:5432`,
+      "postgres:18.7"
+    ];
+    await runOrThrow(dockerArgs, { logFile: log("docker-run"), timeoutMs: stepBudgetMs(BUDGET_MINUTES.dockerRun) });
+    containerStarted = true;
+
+    if (!(await waitForPostgres(containerName))) return fail("postgres:18.7 did not become ready in time");
+
+    const databaseUrl = `postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:${dbPort}/${POSTGRES_DB}`;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const appEnv: Record<string, string | undefined> = {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      APP_URL: baseUrl,
+      E2E_BASE_URL: baseUrl,
+      E2E_LOGIN_IDENTIFIER: OWNER.loginIdentifier,
+      E2E_PASSWORD: OWNER.password,
+      E2E_OFFICE_CODE: OWNER.officeCode
+    };
+
+    const migrate = await run(["bun", "run", "db:migrate"], {
+      cwd: cmsDir,
+      env: appEnv,
+      logFile: log("migrate"),
+      timeoutMs: stepBudgetMs(BUDGET_MINUTES.migrate)
+    });
+    if (migrate.exitCode !== 0) return fail(describeFailure("db:migrate", migrate));
+
+    const build = await run(["bun", "run", "build"], {
+      cwd: cmsDir,
+      env: appEnv,
+      logFile: log("build"),
+      timeoutMs: stepBudgetMs(BUDGET_MINUTES.build)
+    });
+    if (build.exitCode !== 0) return fail(describeFailure("apps/cms build", build));
+
+    const serverLog = log("server");
+    const server = Bun.spawn(["bun", "./dist/standalone-entry.mjs"], {
+      cwd: cmsDir,
+      env: appEnv as Record<string, string>,
+      stdin: "ignore",
+      stdout: Bun.file(serverLog),
+      stderr: Bun.file(serverLog),
+      detached: true
+    });
+    serverPid = server.pid;
+
+    const ready = await waitForServer(baseUrl, () => server.exitCode);
+    if (!ready.ok) return fail(ready.detail);
+
+    const setup = await fetch(`${baseUrl}${SETUP_PATH}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tenantCode: "e2e",
+        tenantName: "E2E Tenant",
+        officeCode: OWNER.officeCode,
+        officeName: "E2E Head Office",
+        ownerDisplayName: "E2E Owner",
+        ownerLoginIdentifier: OWNER.loginIdentifier,
+        ownerPassword: OWNER.password
+      }),
+      signal: AbortSignal.timeout(60_000)
+    });
+    const setupBody = (await setup.json().catch(() => null)) as { data?: { tenantId?: unknown } } | null;
+    const tenantId = setupBody?.data?.tenantId;
+    if (typeof tenantId !== "string" || tenantId === "") {
+      return fail(`setup/initialize did not return a tenantId (status ${setup.status})`);
+    }
+
+    // `--project=write --no-deps`: the SSK specs belong to the write wave and seed
+    // their own sessions, so the owner login project is not needed.
+    const e2e = await run(
+      [
+        "bun",
+        "--bun",
+        "playwright",
+        "test",
+        "--project=write",
+        "--no-deps",
+        "--reporter=list,html",
+        "--output=test-results/e2e-ssk",
+        ...specs
+      ],
+      {
+        cwd: cmsDir,
+        env: {
+          ...appEnv,
+          E2E_TENANT_ID: tenantId,
+          PLAYWRIGHT_HTML_OPEN: "never",
+          PLAYWRIGHT_HTML_REPORT: join(evidenceDir, "playwright-report-admin")
+        },
+        logFile: log("ssk-admin-e2e"),
+        timeoutMs: stepBudgetMs(BUDGET_MINUTES.e2e)
+      }
+    );
+    const e2ePassed = passedCount(e2e.stdout + e2e.stderr);
+    const e2eOk = e2e.exitCode === 0 && e2ePassed > 0;
+
+    const traces = join(cmsDir, "test-results", "e2e-ssk");
+    if (existsSync(traces)) cpSync(traces, join(evidenceDir, "test-results"), { recursive: true });
+
+    const parts = [
+      `mock ${mockOk ? "green" : "FAILED"} (${mockPassed} passed)`,
+      `admin e2e ${e2eOk ? "green" : "FAILED"} (${e2ePassed} passed, ${specs.length} files)`
+    ];
+    const ok = mockOk && e2eOk;
+    const durationMs = performance.now() - start;
+    return {
+      context,
+      ok,
+      summary: (ok ? parts.join("; ") : `${parts.join("; ")} - logs in ${evidenceDir}`).slice(0, 140),
+      durationMs,
+      evidenceDir
+    };
+  } catch (error) {
+    return fail((error as Error).message.split("\n")[0]);
+  } finally {
+    stopServer();
+    removeContainer();
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+    // The server log was written by the child directly; redact it like every other log.
+    const serverLog = join(evidenceDir, "server.log");
+    if (existsSync(serverLog)) writeFileSync(serverLog, redact(readFileSync(serverLog, "utf8")));
+  }
+}
+
+async function waitForServer(
+  baseUrl: string,
+  exitCode: () => number | null
+): Promise<{ ok: true } | { ok: false; detail: string }> {
+  for (let attempt = 0; attempt < READY_ATTEMPTS; attempt++) {
+    if (exitCode() !== null) return { ok: false, detail: `the app server exited early with code ${exitCode()}` };
+    try {
+      const response = await fetch(`${baseUrl}${PROBE_PATH}`, { signal: AbortSignal.timeout(3000) });
+      if (response.status === 404) return { ok: true };
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return { ok: false, detail: `the app server never became ready on ${baseUrl}` };
+}
+
+async function waitForPostgres(containerName: string, attempts = 60): Promise<boolean> {
+  for (let i = 0; i < attempts; i++) {
+    const result = Bun.spawnSync(
+      ["docker", "exec", containerName, "pg_isready", "-U", POSTGRES_USER, "-d", POSTGRES_DB],
+      { stdout: "ignore", stderr: "ignore" }
+    );
+    if (result.exitCode === 0) return true;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return false;
+}

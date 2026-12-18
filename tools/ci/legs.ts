@@ -16,7 +16,7 @@
 
 import { DISABLED_LEG_GROUPS } from "./derived-product.ts";
 
-export type LegGroup = "check" | "template" | "e2e" | "security";
+export type LegGroup = "check" | "template" | "e2e" | "e2e-ssk" | "security";
 
 export interface LegDefinition {
   /** The exact `local-ci/*` status context this leg reports. */
@@ -106,6 +106,12 @@ export const TEMPLATE_LEGS: readonly LegDefinition[] = [
     description: "apps/storefront Playwright e2e (SITE_PROFILE=landing)"
   },
   {
+    context: "local-ci/e2e-ssk",
+    group: "e2e-ssk",
+    description:
+      "apps/cms Satu Sehat Kobar Playwright: contract-mock suite (tests/ssk-mock) + admin e2e (admin-ssk-*.e2e.ts) on an ephemeral postgres:18.7"
+  },
+  {
     context: "local-ci/security",
     group: "security",
     description:
@@ -113,7 +119,7 @@ export const TEMPLATE_LEGS: readonly LegDefinition[] = [
   }
 ];
 
-export const LEG_GROUPS: readonly LegGroup[] = ["check", "template", "e2e", "security"];
+export const LEG_GROUPS: readonly LegGroup[] = ["check", "template", "e2e", "e2e-ssk", "security"];
 
 /**
  * `table` without the legs of the `disabled` groups. Throws on a name that is

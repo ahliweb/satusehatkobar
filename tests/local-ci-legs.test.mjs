@@ -1,6 +1,6 @@
 /**
  * The local-ci leg table (`tools/ci/legs.ts`) — the single source of truth
- * this product's eight `local-ci/*` status contexts come from. No network,
+ * this product's nine `local-ci/*` status contexts come from. No network,
  * no docker, no subprocess: purely the exported table's own shape.
  */
 import { describe, test } from "bun:test";
@@ -16,11 +16,12 @@ const EXPECTED_CONTEXTS = [
   "local-ci/e2e-toko",
   "local-ci/e2e-berita",
   "local-ci/e2e-landing",
+  "local-ci/e2e-ssk",
   "local-ci/security"
 ];
 
 describe("tools/ci/legs.ts", () => {
-  test("names exactly the eight local-ci/* contexts, in order", () => {
+  test("names exactly the nine local-ci/* contexts, in order", () => {
     assert.deepEqual(LEG_CONTEXTS, EXPECTED_CONTEXTS);
   });
 
@@ -43,6 +44,7 @@ describe("tools/ci/legs.ts", () => {
     assert.equal(legsInGroup("check").length, 4);
     assert.equal(legsInGroup("template").length, 0);
     assert.equal(legsInGroup("e2e").length, 3);
+    assert.equal(legsInGroup("e2e-ssk").length, 1);
     assert.equal(legsInGroup("security").length, 1);
   });
 
@@ -68,6 +70,7 @@ describe("tools/ci/derived-product.ts (issue #531)", () => {
       "local-ci/e2e-toko",
       "local-ci/e2e-berita",
       "local-ci/e2e-landing",
+      "local-ci/e2e-ssk",
       "local-ci/security"
     ]);
     const onlyCheckAndSecurity = filterDisabledGroups(TEMPLATE_LEGS, ["template", "e2e"]).map((leg) => leg.context);
@@ -76,6 +79,7 @@ describe("tools/ci/derived-product.ts (issue #531)", () => {
       "local-ci/check-berita",
       "local-ci/check-landing",
       "local-ci/check-cms",
+      "local-ci/e2e-ssk",
       "local-ci/security"
     ]);
   });
