@@ -164,6 +164,17 @@ export const sskModule = defineModule({
       path: "/admin/ssk-document-templates",
       order: 40,
       requiredPermission: "ssk.document_templates.read"
+    },
+    // The document screens (UI-08 and UI-09, S1/18, built against the mock): the
+    // duty orders waiting for their letters, the number book, the letters of one
+    // order and the print preview. Visible to whoever holds `ssk.documents.read`;
+    // which controls they show follows `publish`, `update` and `revoke` once S1/19
+    // and S1/20 seed them, and the API enforces every key again.
+    {
+      labelKey: "admin.layout.nav_ssk_documents",
+      path: "/admin/ssk-documents",
+      order: 50,
+      requiredPermission: "ssk.documents.read"
     }
   ],
   // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept

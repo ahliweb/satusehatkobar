@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:e3bf2cd0431c035c50da2101c0f35488192ff6096e5c70cd4d03bf023721be5e -->
+<!-- i18n-source-hash: sha256:eb4d099de3a63875e956d7f2b54371bbe63f0280b910cfb41bdf28d84a6c1c67 -->
 
 # `ssk`
 
@@ -43,7 +43,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 ## Belum dibangun
 
-Pemeriksaan tarif Perbup 12/2025 (OD-05); penulis `awcms_ssk_staff_positions`; penomoran (`number_id` masih uuid biasa sampai S1/19 menambah kunci asingnya); layar dokumen (S1/18 sampai S1/22; kesepuluh layar yang ada semuanya sudah terhubung ke server); jadwal retensi (OD-09: ketujuh belas tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
+Pemeriksaan tarif Perbup 12/2025 (OD-05); penulis `awcms_ssk_staff_positions`; penomoran (`number_id` masih uuid biasa sampai S1/19 menambah kunci asingnya); penyambungan tiga layar dokumen ke server (S1/18 membangunnya terhadap mock kontrak: daftar surat dengan buku nomor, surat satu surat tugas, dan pratinjau cetak; S1/19 sampai S1/22 menambah server dan menyambungkannya; kesepuluh layar sebelumnya semuanya sudah terhubung ke server); jadwal retensi (OD-09: ketujuh belas tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
 
 Akibat S1/03 yang diketahui dan menunggu keputusan pemilik: tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit dinas pertama tidak dapat dibuat lewat API (uji menyemainya dengan SQL); admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; peran `commitment_officer` pada kontrak belum dapat disimpan (`sql/9001` memuat lima peran); Plt dan Plh boleh tumpang tindih satu sama lain; tidak ada larangan menetapkan diri sendiri (penjaganya step-up, nomor keputusan, dan baris audit).
 

@@ -1,0 +1,80 @@
+/**
+ * The pure rules of the document screens (issue S1/18): what a signed file must
+ * look like before the screen sends it, which documents can be revoked and
+ * uploaded to, and how a size is written. The server checks all of it again (size,
+ * type from the content, scan, binding to the issued document); these only keep
+ * the screen from sending what it already knows will be refused. The browser side
+ * of each TST scenario is in `tests/ssk-mock/ssk-document.e2e.ts`.
+ */
+import type { SskDocument } from "./ssk-api-client";
+
+/** NFR-07: a signed file is at most 10 MB (`awcms_ssk_document_files.byte_size`). */
+export const MAX_SIGNED_FILE_BYTES = 10_485_760;
+
+/** The first bytes of every PDF: `%PDF-`. */
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+
+export type FileProblem = "empty" | "too_large" | "not_pdf";
+
+/**
+ * What is wrong with the chosen file, judged from its content and not from its
+ * name: a file called `scan.pdf` that does not start with `%PDF-` is not a PDF
+ * (TST-027-2).
+ */
+export async function checkSignedFile(file: Blob): Promise<FileProblem | null> {
+  if (file.size === 0) return "empty";
+  if (file.size > MAX_SIGNED_FILE_BYTES) return "too_large";
+
+  const head = new Uint8Array(
+    await file.slice(0, PDF_MAGIC.length).arrayBuffer()
+  );
+
+  return PDF_MAGIC.every((byte, index) => head[index] === byte)
+    ? null
+    : "not_pdf";
+}
+
+/** `2.0 MB`, `340 KB`: the size of a stored file as a person reads it. */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+
+  return `${bytes} B`;
+}
+
+/** An ST is revoked by its final approver and takes its SPD with it (ALG-002 invariant 5). */
+export function canRevoke(document: SskDocument): boolean {
+  return document.documentType === "st" && document.status !== "revoked";
+}
+
+/** A revoked letter takes no file; any other can take one, a new file replaces the old. */
+export function canUpload(document: SskDocument): boolean {
+  return document.status !== "revoked";
+}
+
+/** How many of each kind a set of documents holds. */
+export function countByType(documents: readonly SskDocument[]): {
+  st: number;
+  spd: number;
+} {
+  return {
+    st: documents.filter((document) => document.documentType === "st").length,
+    spd: documents.filter((document) => document.documentType === "spd").length
+  };
+}
+
+/** Whether any signed file still waits for its check. */
+export function hasPendingFile(documents: readonly SskDocument[]): boolean {
+  return documents.some(
+    (document) => document.signedFile?.scanStatus === "pending"
+  );
+}
+
+/** A calendar day in the form the contract sends: `2027-02-03`. */
+export function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const date = new Date(`${value}T00:00:00Z`);
+
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}

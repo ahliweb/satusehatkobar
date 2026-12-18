@@ -271,6 +271,43 @@ export async function sendTextRequest(
 }
 
 /**
+ * The same-origin mutation for the ONE endpoint family whose request body is
+ * raw bytes — the signed PDF upload of Satu Sehat Kobar
+ * (`POST .../documents/{id}/signed-files`, S1/18, `application/pdf`). It is the
+ * binary sibling of {@link sendTextRequest}, so the envelope contract is still
+ * written once, here, and no page module builds its own `fetch`. The response is
+ * the JSON envelope, so the result shape is the same.
+ *
+ * Never throws.
+ */
+export async function sendBytesRequest(
+  url: string,
+  bytes: Blob,
+  contentType: string,
+  extraHeaders?: Record<string, string>
+): Promise<JsonRequestResult> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { ...extraHeaders, "Content-Type": contentType },
+      credentials: "same-origin",
+      body: bytes
+    });
+    const payload = (await response
+      .json()
+      .catch(() => null)) as JsonEnvelope | null;
+
+    if (response.ok && payload?.success === true) {
+      return { ok: true, errorCode: null, payload };
+    }
+
+    return { ok: false, errorCode: payload?.error?.code ?? null, payload };
+  } catch {
+    return { ok: false, errorCode: "NETWORK_ERROR", payload: null };
+  }
+}
+
+/**
  * Sends a JSON body and returns ONLY `{ ok, errorCode }` — the shape callers
  * show a generic message from, so no screen can surface internal detail by
  * accident (Issue #540). What most admin buttons want.

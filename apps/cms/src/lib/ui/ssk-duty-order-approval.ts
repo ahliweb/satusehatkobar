@@ -45,7 +45,15 @@ export type ApprovalPanelOptions = {
   reload: () => Promise<unknown>;
   notify: (message: string) => void;
   complain: (message: string) => void;
+  /**
+   * Where the letters of an approved, issued or revoked order open (UI-08). Left
+   * out, the link is not drawn.
+   */
+  documentsHref?: (dutyOrderId: string) => string;
 };
+
+/** The statuses from which an order has letters, or is waiting for them (ALG-002). */
+const LETTER_STATUSES = ["approved", "issued", "signed", "revoked"];
 
 let current: { options: ApprovalPanelOptions; dialog: ReasonDialog } | null =
   null;
@@ -156,13 +164,29 @@ export async function mountApprovalPanel(
       )
     );
   }
+  const letters =
+    options.documentsHref && LETTER_STATUSES.includes(order.status)
+      ? el(
+          "p",
+          { id: "ssk-duty-documents" },
+          el(
+            "a",
+            {
+              id: "ssk-duty-documents-link",
+              class: "module-toggle",
+              href: options.documentsHref(order.id)
+            },
+            say("openLetters")
+          )
+        )
+      : null;
   const timeline = el(
     "div",
     { id: "ssk-duty-timeline-host" },
     el("p", { class: "cell-muted", role: "status" }, say("loading"))
   );
 
-  fill(host, control, timeline, dialog.dialog);
+  fill(host, letters, control, timeline, dialog.dialog);
 
   const result = await api.getDutyOrderTimeline(order.id);
 

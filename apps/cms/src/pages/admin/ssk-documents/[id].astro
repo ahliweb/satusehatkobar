@@ -1,0 +1,102 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-09 "Pratinjau cetak" (issue S1/18): the facts of one
+ * issued letter, what to do at the printer and the way into the print form of the
+ * server (REQ-026, REQ-028, REQ-049).
+ *
+ * A DYNAMIC page (`[id].astro`) under `ssk-documents/`: one document is not a
+ * sidebar link, and `tests/admin-navigation-registry.test.ts` only needs the parent
+ * page to exist, `/admin/ssk-documents`, which links here from the number book. A
+ * segment that is not a UUID is answered as "not found" without calling the API.
+ *
+ * ## A client-rendered shell, on purpose
+ *
+ * The page reads no data on the server: `ssk-document-print-screen.ts` renders into
+ * the root element. The print form itself is the API's page and opens in its own
+ * tab; this page never draws it.
+ *
+ * ## Access
+ *
+ * The entry asks for `ssk.documents.read`, the key the API asks for the print form
+ * too. A letter outside the reader's scope is not found, as one that does not
+ * exist.
+ */
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import "../../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../../lib/auth/admin-screen";
+import { logAdminPageError } from "../../../lib/logging/error-log";
+import { getTranslatorFor } from "../../../lib/i18n";
+import { buildSskDocumentText } from "../../../lib/ui/ssk-document-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskDocumentText(t);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const segment = typeof Astro.params.id === "string" ? Astro.params.id : "";
+const documentId = UUID.test(segment) ? segment.toLowerCase() : null;
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "documents",
+    action: "read"
+  },
+  load: async () => ({}),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-documents/[id].astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout title={text.printTitle} description={text.printDescription}>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-print-denied">
+      {text.printDenied}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-print-error">
+      {text.printLoadFailed}
+    </p>
+  )}
+  {screen.state === "allowed" && !documentId && (
+    <p class="state-notice fade-in-up" id="ssk-print-missing">
+      {text.printMissing}
+    </p>
+  )}
+  {screen.state === "allowed" && documentId && (
+    <div
+      id="ssk-print-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-document-id={documentId}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // Bundled as an external file for the CSP, see ssk-documents.astro.
+  import { createSskApi } from "../../../lib/ui/ssk-api-client";
+  import { mountSskDocumentPrint } from "../../../lib/ui/ssk-document-print-screen";
+  import type { SskDocumentText } from "../../../lib/ui/ssk-document-text";
+
+  const root = document.getElementById("ssk-print-root");
+
+  if (root) {
+    mountSskDocumentPrint(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskDocumentText,
+      documentId: root.dataset.documentId ?? "",
+      orderHref: (dutyOrderId) =>
+        `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}/documents`,
+      printHref: (documentId) =>
+        `/admin/ssk-documents/${encodeURIComponent(documentId)}`,
+      api: createSskApi()
+    });
+  }
+</script>

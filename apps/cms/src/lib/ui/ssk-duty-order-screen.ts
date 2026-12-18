@@ -94,6 +94,8 @@ export type SskDutyOrderOptions = {
   api: SskApi;
   orderId: string;
   listHref: string;
+  /** Where the letters of an order open (UI-08); left out, no link is drawn. */
+  documentsHref?: (dutyOrderId: string) => string;
   capabilities?: Partial<DutyOrderCapabilities>;
 };
 
@@ -393,6 +395,7 @@ export async function mountSskDutyOrder(
       api,
       order,
       canCancel: caps.cancel,
+      documentsHref: options.documentsHref,
       reload,
       notify,
       complain
