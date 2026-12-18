@@ -13,7 +13,7 @@
  * Keep its branch protection's required contexts equal to the contexts that
  * remain; `tests/local-ci-legs.test.mjs` pins the template's set.
  *
- * Valid groups: "check" | "template" | "e2e" | "security". An unknown name
+ * Valid groups: "check" | "template" | "e2e" | "e2e-ssk" | "security". An unknown name
  * makes `legs.ts` throw on import (a typo must not silently disable nothing).
  * Example for a product that is already initialised:
  *
