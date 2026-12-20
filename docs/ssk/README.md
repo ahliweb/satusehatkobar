@@ -2,13 +2,13 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
-- Last updated: `2026-12-18`
-- Changeset: `Tautan ke runbook operasi (S1/26). Sebelumnya: Tautan ke hasil uji beban dan ponsel (S1/23). Sebelumnya: Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
+- Version: `v0.3.1`
+- Last updated: `2026-12-20`
+- Changeset: `Keadaan sekarang: S1 ada di main, bukan lagi hanya draf. Sebelumnya: Tautan ke runbook operasi (S1/26). Sebelumnya: Tautan ke hasil uji beban dan ponsel (S1/23). Sebelumnya: Tautan ke daftar penyimpangan hulu. Sebelumnya: Tautan ke draf surat dan catatan riset peraturan. Sebelumnya: Menambah tautan ke penerapan.md.`
 
 Satu Sehat Kobar (SSK) adalah aplikasi kerja internal untuk dinas kesehatan kabupaten dan fasilitas kesehatannya: merencanakan kegiatan, menerbitkan Surat Tugas, menyetujuinya secara bertingkat, dan menghasilkan dokumen resmi bernomor. Pemangku kepentingan dari pusat sampai RT kelak dapat melihat jadwal yang dibagikan kepada wilayahnya, dengan akun dan tanpa akses publik.
 
-**Keadaan sekarang:** fondasi berjalan, spesifikasi slice S1, E1, E2, dan T1 lengkap sebagai draf, prototipe dapat diklik. Fitur SSK **belum ada kodenya**. Penulisan kode fitur menunggu [Gerbang 9](gerbang-9.md), yang belum lolos.
+**Keadaan sekarang:** fondasi berjalan, spesifikasi slice S1, E1, E2, dan T1 lengkap sebagai draf, prototipe dapat diklik. Slice S1 (S1/01 sampai S1/26) sudah dibangun dan ada di `main`; produksi belum dipasang. Kode fitur dimulai atas pengecualian pemilik ([ADR-SSK-0014](adr/0014-pengecualian-gerbang-oleh-pemilik.md)); [Gerbang 9](gerbang-9.md) belum lolos. Keadaan rinci ada di [status.md](status.md).
 
 ## Baca menurut kebutuhan
 
