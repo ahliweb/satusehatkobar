@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Version: `v0.1.5`
-- Last updated: `2026-12-18`
-- Changeset: `Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.6`
+- Last updated: `2026-12-20`
+- Changeset: `Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
-Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Yang dibangun baru kerangka S1/01 (bagian 3).** Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
+Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
 ## 1. Ringkasan
 
@@ -80,9 +80,9 @@ Diagram menunjukkan arah ketergantungan: aturan domain tidak mengenal database, 
 - **application** membuka transaksi, memeriksa izin dan cakupan, memanggil domain, menulis, lalu mencatat audit.
 - **infrastructure** berisi kueri. Tidak ada kueri di rute atau layar.
 
-### Yang sudah dibangun (S1/01)
+### Yang sudah dibangun (kerangka S1/01)
 
-Kerangka modul ada di `apps/cms/src/modules/ssk/` (peta kodenya di README modul): sepuluh tabel `awcms_ssk_*` (migrasi 9001), izin `ssk.duty_orders.read` (9000; izin lain disemai slice yang membangun operasinya, karena platform mengharuskan seed, deskriptor, dan penjaga sama), kebijakan dan pemicu (9002), tiga rute baca `/api/v1/ssk/duty-orders`, dan uji unit serta uji basis data. Belum ada penulisan, alur persetujuan, penomoran, dokumen, atau layar.
+Kerangka modul ada di `apps/cms/src/modules/ssk/` (peta kodenya di README modul): sepuluh tabel `awcms_ssk_*` (migrasi 9001), izin `ssk.duty_orders.read` (9000; izin lain disemai slice yang membangun operasinya, karena platform mengharuskan seed, deskriptor, dan penjaga sama), kebijakan dan pemicu (9002), tiga rute baca `/api/v1/ssk/duty-orders`, dan uji unit serta uji basis data. Kerangka itu kini diperluas oleh slice S1/02 sampai S1/26 (penulisan, alur persetujuan, penomoran, dokumen, layar, ekspor, metrik, dan bootstrap); daftar per slice ada di [status.md](status.md).
 
 Otorisasi bekerja di dua lapis yang memutuskan pertanyaan yang sama, "ST mana yang boleh dibaca aktor ini":
 
@@ -288,7 +288,7 @@ Prinsipnya: yang belum pasti aman dianggap belum aman. Berkas yang belum dipinda
 | Staging | `https://ssk-staging.dinkes.top` | UAT, uji beban, latihan pemulihan | Sintetis |
 | Produksi | `https://ssk.dinkes.top` | Pilot lalu pemakaian penuh | Nyata |
 
-Alamat produksi dan staging ditetapkan pemilik pada 17 Desember 2026. **Per tanggal itu belum ada catatan DNS untuk keduanya dan belum ada yang dipasang**; DNS, sertifikat, dan pemasangan dikerjakan pemilik. Saat memasang, isi `APP_URL` di konfigurasi `apps/cms` (wajib dan tidak kosmetik: ia membentuk alamat panggil balik SSO, sehingga alamat yang salah merusak login) dengan alamat lingkungan itu, dan `AWCMS_BASE_URL` di konfigurasi root bila skrip bootstrap dijalankan terhadapnya. Bila Turnstile dinyalakan, `TURNSTILE_EXPECTED_HOSTNAME` diisi nama host yang sama tanpa skema. Setiap alamat butuh sertifikat TLS sendiri. Staging tidak boleh berisi data nyata.
+Alamat produksi dan staging ditetapkan pemilik pada 17 Desember 2026. Sejak itu DNS dan staging sudah dipasang (17 Desember 2026, lihat [penerapan.md](penerapan.md)); **produksi belum dipasang**. DNS, sertifikat, dan pemasangan dikerjakan pemilik. Saat memasang, isi `APP_URL` di konfigurasi `apps/cms` (wajib dan tidak kosmetik: ia membentuk alamat panggil balik SSO, sehingga alamat yang salah merusak login) dengan alamat lingkungan itu, dan `AWCMS_BASE_URL` di konfigurasi root bila skrip bootstrap dijalankan terhadapnya. Bila Turnstile dinyalakan, `TURNSTILE_EXPECTED_HOSTNAME` diisi nama host yang sama tanpa skema. Setiap alamat butuh sertifikat TLS sendiri. Staging tidak boleh berisi data nyata.
 
 Urutan rilis memakai skrip platform: cadangkan, migrasi dengan peran pemilik, ganti `cms` dan `jobs` ke versi yang sama, periksa kesehatan, catat. Bila gagal **tanpa** migrasi, skrip kembali ke versi sebelumnya. Bila migrasi sudah berjalan, skrip berhenti dan manusia memutuskan. Karena itu migrasi SSK harus menambah saja: kolom dihapus satu rilis setelah tidak dipakai.
 
