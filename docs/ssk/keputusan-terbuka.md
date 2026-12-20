@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.6.0`
-- Last updated: `2026-12-18`
-- Changeset: `OD-27 (apa yang boleh keluar dari ekspor keluar) ditambahkan; S1/24 menegakkan usulannya di basis data tanpa memutuskannya. Sebelumnya: OD-26: S1/21 selesai dengan port pemindai dan adaptor gagal tertutup; produk tetap belum ditetapkan dan langkah pemilik dicatat di penerapan.md bagian 13. Sebelumnya: Menambah OD-25 (tempat penyimpanan berkas pindaian) dan OD-26 (produk pemindai berkas, tindak lanjut ADR-SSK-0008) dari S1/20 dan S1/21; keduanya belum ditetapkan. Sebelumnya: Keputusan pemilik 2026-12-17 (ketiga): OD-18 dan OD-19 diterima sesuai usulan; OD-13 sebagai posisi kerja dan OD-17 serta OD-20 sebagai sikap sementara, ketiganya menunggu pihak luar. Sebelumnya: OD-07, OD-12, OD-11, OD-21, OD-23 bagian foto, OD-24.`
+- Version: `v0.7.0`
+- Last updated: `2026-12-21`
+- Changeset: `OD-25, OD-26, dan OD-27 diputuskan pemilik lewat dialog pilihan baku (2026-12-21); OD-03 tinggal kode klasifikasi dan menunggu penegasan pemilik.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -66,8 +66,15 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-18 | SPD tetap kertas karena halaman belakangnya disahkan pejabat di tempat tujuan; TTE hanya untuk ST. Sama dengan usulan. Berlaku bila jalur TTE dinyalakan (OD-17)                                                                                                                                                                                                                                                                                                                                                                                             | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku                                                                                                                                      |
 | OD-19 | Pejabat membuktikan kehendaknya untuk TTE dengan OTP lewat e-mail dinas. Sama dengan usulan. Berlaku bila jalur TTE dinyalakan (OD-17)                                                                                                                                                                                                                                                                                                                                                                                                                       | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku                                                                                                                                      |
 | OD-20 | **Sikap sementara**, menunggu jawaban tertulis Diskominfo (#157): Diskominfo diusulkan memasang dan mengelola Esign Client Service serta mengurus izin BSrE dan ANRI; dinas kesehatan sebagai pemakai. Belum disetujui Diskominfo                                                                                                                                                                                                                                                                                                                            | Pemilik produk | 2026-12-17 | Pilihan pada dialog pilihan baku                                                                                                                                      |
+| OD-25 | Isi pindaian bertanda tangan disimpan di penyimpanan objek privat, bukan di direktori server aplikasi. Adaptor sistem berkas `SskFileStore` yang ada tidak dipakai di produksi; adaptor penyimpanan objek, ADR, dan langkah pemasangan operator belum ada dan menjadi pekerjaan berikutnya. Pemasangan dan pencadangannya tetap langkah pemilik | Pemilik produk | 2026-12-21 | Pilihan pada dialog pilihan baku; bukan usulan awal (direktori di server aplikasi) |
+| OD-26 | Pemindai adalah `clamd` di server sendiri (ADR-SSK-0008 pilihan A), dipanggil pekerja terjadwal. ClamAV menyarankan RAM minimal 3 GiB, jadi batas memori kontainer harus ditetapkan sebelum dipasang. Adaptor `SskFileScanner` untuk `clamd` belum ditulis; sampai ada, berkas tetap ditahan dan PDF bertanda tangan belum berstatus signed. ADR-SSK-0008 perlu diubah ke Diterima | Pemilik produk | 2026-12-21 | Pilihan pada dialog pilihan baku; sama dengan usulan ADR |
+| OD-27 | Ekspor keluar membawa biaya dan NIP lengkap. Ini berbeda dari usulan dan dari yang ditegakkan sql/9026 sekarang (tanpa biaya, NIP disamarkan). Karena itu butuh migrasi baru yang membuka hak peran ekspor, ADR, dan perubahan uji; sampai itu ada, kode tetap memakai batasan lama. Folder ekspor diperlakukan setara data pegawai (rahasia, volume terenkripsi) | Pemilik produk | 2026-12-21 | Pilihan pada dialog pilihan baku; bukan usulan awal |
 
 ## Changelog
+
+### 2026-12-21 - v0.7.0
+
+- OD-25, OD-26, dan OD-27 diputuskan pemilik lewat dialog pilihan baku: penyimpanan objek privat, `clamd` di server sendiri, dan ekspor dengan biaya serta NIP lengkap. Pertanyaannya tidak dihapus. Pekerjaan lanjutan (adaptor, ADR, migrasi) belum dikerjakan. OD-03 tinggal kode klasifikasi; jawaban pemilik berupa teks bebas dan belum dicatat sebagai pilihan.
 
 ### 2026-12-18 - v0.6.0
 
