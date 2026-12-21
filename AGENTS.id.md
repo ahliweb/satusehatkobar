@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:4bfe5b06d156b1b57646cf23135d062720d86d411d55958e4e8f231092e285d5 -->
+<!-- i18n-source-hash: sha256:b6c184c49e8b2cac1a3c0a35bc816bb28ee17465a7eefdc7dc8addff6b66b4e3 -->
 
 # AGENTS.md — kontrak kerja Satu Sehat Kobar
 
@@ -23,6 +23,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi internal untuk merencanakan kegiatan dan 
 - **Keputusan terbuka** ada di [`docs/ssk/keputusan-terbuka.md`](docs/ssk/keputusan-terbuka.md). Jangan menyelesaikannya dengan menulis kode atau teks yang mengandaikan jawabannya.
 - **Nilai yang belum diputuskan siapa pun** ditulis `(ditetapkan pemilik; belum ditetapkan)`. Jangan mengarang ambang, tanggal, tarif, atau nama resmi.
 - **Prototipe** di `design/prototype/` bukan kode produk dan tidak boleh diimpor oleh kode produk.
+- **Pekerjaan antarmuka dan teks publik** (layar, teks yang dibaca pengguna, prototipe, spesifikasi visual) mengikuti [`docs/ai-quality-adoption.md`](docs/ai-quality-adoption.id.md): pemeriksaan per butir, dan Delivery record berisi PASS, FAIL, NOT RUN, atau N/A di badan PR. Perubahan backend, migrasi, infrastruktur, dan hanya-uji ditandai N/A dengan alasan.
 
 ## Saat pekerjaan fitur dimulai
 

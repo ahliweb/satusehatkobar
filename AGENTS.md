@@ -21,6 +21,7 @@ Satu Sehat Kobar (SSK) is an internal application for planning activities and is
 - **Open decisions** are in [`docs/ssk/keputusan-terbuka.md`](docs/ssk/keputusan-terbuka.md). Do not settle one by writing code or text that assumes the answer.
 - **A value nobody has decided** is written `(ditetapkan pemilik; belum ditetapkan)`. Never invent a threshold, date, rate or official name.
 - **The prototype** in `design/prototype/` is not product code and must not be imported by it.
+- **Interface and public-text work** (screens, user-facing copy, the prototype, visual specifications) follows [`docs/ai-quality-adoption.md`](docs/ai-quality-adoption.md): checks per item, and a Delivery record of PASS, FAIL, NOT RUN or N/A in the PR body. Backend, migration, infrastructure and test-only changes are marked N/A with a reason.
 
 ## When feature work starts
 
