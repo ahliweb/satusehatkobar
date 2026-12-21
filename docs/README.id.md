@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:8feb532df34ee9df7ba9117cb4bb200e0b338c92b9eab4438f6298883398a30a -->
+<!-- i18n-source-hash: sha256:132bc552be4aef7f7166311e6099f454201e818a5167bc5b11ed679067ef941e -->
 
 # Dokumentasi
 
@@ -26,6 +26,7 @@ Dokumentasi arsitektur, skema, API, alur kerja CMS, perilaku storefront, penguji
 | [`routing.md`](routing.id.md)                                                         | Peta URL publik lengkap — katalog, berita, halaman runtime commerce, pengalihan legacy                                                                                                                                      |
 | [`seo.md`](seo.id.md)                                                                 | Metadata, JSON-LD per jenis halaman, sitemap, feed, dan peta pengalihan legacy                                                                                                                                              |
 | [`aksesibilitas.md`](aksesibilitas.id.md)                                             | Apa yang sudah ada, dan bagaimana itu diverifikasi — jalankan axe-core sungguhan di CI, bukan sekadar membaca kode                                                                                                          |
+| [`ai-quality-adoption.md`](ai-quality-adoption.id.md) | Pemeriksaan kualitas keluaran AI (anti-slop) dan Delivery record untuk pekerjaan antarmuka dan teks publik |
 | [`responsif.md`](responsif.id.md)                                                     | Grid yang sebagian besar fluid, dan bagaimana itu diverifikasi — browser sungguhan memeriksa overflow di CI, bukan sekadar membaca kode                                                                                     |
 | [`ui-ux.md`](ui-ux.id.md)                                                             | Sistem desain: token, gambar produk, kontras lencana terhitung, presentasi harga/stok                                                                                                                                       |
 | [`pengujian.md`](pengujian.id.md)                                                     | Empat tingkat tes — mana yang butuh PostgreSQL, mana yang menjalankan browser sungguhan, dan mana yang tidak                                                                                                                |
