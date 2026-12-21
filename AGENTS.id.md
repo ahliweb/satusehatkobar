@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:ae5df4765e3fea771e9c0d523f6f9d107430908a0d5a5c2c85d1c5e2e7541c1e -->
+<!-- i18n-source-hash: sha256:c484b2aae27e441042a57680d76ccddc930a9fdd40baef6552c2172aaf58eaf1 -->
 
 # AGENTS.md — kontrak kerja Satu Sehat Kobar
 
@@ -49,6 +49,7 @@ Satu Sehat Kobar (SSK) adalah aplikasi internal untuk merencanakan kegiatan dan 
 - **"Repositori ini tidak boleh menjadi backend runtime bersama"** dan aturan khusus template lainnya menjelaskan template. Repo inilah repo produk yang dituju aturan itu.
 - **Dua belas konteks CI menjadi sembilan di sini.** Leg `template-*` dimatikan ([ADR-SSK-0007](docs/ssk/adr/0007-leg-template-dimatikan.md)), dan `local-ci/e2e-ssk` ditambahkan (issue #207).
 - **UAT dijalankan di sini**, bukan di hulu.
+- **"Alur pengembangan produk v2.0.0" di Bagian II menyebut versi lama.** Pakai versi alur portofolio yang berlaku (v2.21.0 pada 2026-12-22); [`docs/ssk/adopsi-standar.md`](docs/ssk/adopsi-standar.md) mencatat standar terbaru yang berlaku di sini.
 - **Bagian "Orchestrator & Agent (model AI)" di Bagian II diganti** oleh aturan pemilik di "Pedoman Eksekusi Wajib" di bawah. Isinya disalin kata demi kata, supaya penyimpangan dari sumbernya dapat diperiksa. Jangan menerjemahkan atau memendekkannya.
 - **Knowledge graph root belum ada.** `graphify-out/` hilang bersama merek template, dan `audit:graf` lulus karena graf yang tidak ada adalah keadaan yang sah. Baca berkasnya langsung sampai ada yang menjalankan `bun run knowledge:graph:update` dan menamai komunitasnya.
 - **`docs/ssk/` tidak punya cermin berbahasa Inggris**, sesuai keputusan ([ADR-SSK-0002](docs/ssk/adr/0002-satu-modul-dan-pita-migrasi.md)). Dokumen lain tetap dua bahasa.
