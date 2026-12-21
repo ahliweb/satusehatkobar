@@ -47,6 +47,7 @@ Satu Sehat Kobar (SSK) is an internal application for planning activities and is
 - **"This repository must never become the shared runtime backend"** and the other template-only rules describe the template. This is the product repository that they send work to.
 - **Twelve CI contexts are nine here.** The `template-*` legs are off ([ADR-SSK-0007](docs/ssk/adr/0007-leg-template-dimatikan.md)), and `local-ci/e2e-ssk` is added (issue #207).
 - **UAT is run here**, not upstream.
+- **Part II's "Product development flow v2.0.0" names an older version.** Use the current version of the portfolio flow (v2.21.0 on 2026-12-22); [`docs/ssk/adopsi-standar.md`](docs/ssk/adopsi-standar.md) records which recent standards apply here.
 - **Part II's "Orchestrator & agents (AI models)" is replaced** by the owner's rules in "Pedoman Eksekusi Wajib" below. They are copied word for word, in Indonesian, so that drift from their source can be checked. Do not translate or shorten them.
 - **There is no root knowledge graph yet.** `graphify-out/` left with the template's brand, and `audit:graf` passes because an absent graph is a valid state. Read the files directly until someone runs `bun run knowledge:graph:update` and names its communities.
 - **`docs/ssk/` has no English mirror**, by decision ([ADR-SSK-0002](docs/ssk/adr/0002-satu-modul-dan-pita-migrasi.md)). Every other document keeps the two-language rule.
