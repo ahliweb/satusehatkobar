@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-17`
-- Changeset: `ADR-SSK-0014 diterima: pengecualian Gerbang 9 dan Gerbang 15 oleh pemilik. Sebelumnya: Tiga belas ADR produk; hanya 0001 yang sudah diterima.`
+- Version: `v0.3.0`
+- Last updated: `2026-12-22`
+- Changeset: `ADR-SSK-0008 diterima (OD-26); ADR-SSK-0015 (OD-25) dan 0016 (OD-27) diterima pemilik.`
 
 ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan template di [docs/adr](../../adr/README.md). Status Diusulkan berubah menjadi Diterima hanya oleh pemilik, paling lambat di Gerbang 9.
 
@@ -17,15 +17,21 @@ ADR produk bernomor `ADR-SSK-nnnn` agar tidak tertukar dengan ADR warisan templa
 | [0005](0005-dokumen-cuplikan-dan-cetak.md) | Dokumen sebagai cuplikan, cetak, dan pindaian | Diusulkan |
 | [0006](0006-nomor-saat-terbit.md) | Nomor diberikan saat terbit | Diusulkan |
 | [0007](0007-leg-template-dimatikan.md) | Leg CI template dimatikan | Diusulkan |
-| [0008](0008-pemindaian-pindaian.md) | Pemindaian berkas unggahan | Diusulkan |
+| [0008](0008-pemindaian-pindaian.md) | Pemindaian berkas unggahan | Diterima |
 | [0009](0009-ringkasan-terpisah-untuk-mitra.md) | Ringkasan terpisah untuk mitra wilayah | Diusulkan |
 | [0010](0010-hierarki-sebagai-data.md) | Struktur organisasi sebagai data yang diperiksa | Diusulkan |
 | [0011](0011-tte-lewat-esign-client-service.md) | TTE lewat Esign Client Service, dengan OTP | Diusulkan |
 | [0012](0012-jalur-naskah-dan-adaptor-srikandi.md) | Jalur naskah per lembaga dan adaptor SRIKANDI | Diusulkan |
 | [0013](0013-pdf-tanpa-peramban-di-server.md) | PDF dibuat tanpa peramban di server | Diusulkan |
 | [0014](0014-pengecualian-gerbang-oleh-pemilik.md) | Kode fitur sebelum Gerbang 9 dan pengguna sebelum Gerbang 15 | Diterima |
+| [0015](0015-penyimpanan-objek-privat.md) | Pindaian bertanda tangan di penyimpanan objek privat | Diterima |
+| [0016](0016-ekspor-keluar-memuat-biaya-dan-nip.md) | Ekspor keluar memuat biaya dan NIP lengkap | Diterima |
 
 ## Changelog
+
+### 2026-12-22 - v0.3.0
+
+- ADR-SSK-0008 diterima sesuai OD-26, dengan rancangan adaptor. ADR-SSK-0015 dan 0016 ditambahkan dan diterima pemilik.
 
 ### 2026-12-17 - v0.2.0
 
