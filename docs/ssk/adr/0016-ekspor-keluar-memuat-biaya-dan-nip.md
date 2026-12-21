@@ -1,6 +1,6 @@
 # ADR-SSK-0016: Ekspor keluar memuat biaya dan NIP lengkap
 
-- Status: Diusulkan
+- Status: Diterima (pemilik, 2026-12-22: pilihan B)
 - Tanggal: 2026-12-22
 - Melaksanakan: OD-27 (pemilik, 2026-12-21)
 

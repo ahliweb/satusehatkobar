@@ -1,6 +1,6 @@
 # ADR-SSK-0015: Pindaian bertanda tangan di penyimpanan objek privat
 
-- Status: Diusulkan
+- Status: Diterima (pemilik, 2026-12-22: pilihan A)
 - Tanggal: 2026-12-22
 - Melaksanakan: OD-25 (pemilik, 2026-12-21)
 
