@@ -46,9 +46,13 @@ Sumber NIP lengkap adalah `content_snapshot` dokumen tanpa penyamaran dan bagian
 
 Risiko sisa: pemegang DSN peran ekspor dapat menyetel GUC tenant mana pun.
 
-## Belum diputuskan
+## Diputuskan 2026-12-22 (pemilik)
 
-Siapa yang boleh menjalankan ekspor, di mana salinannya disimpan, siapa yang boleh membukanya, dan berapa lama disimpan: `(ditetapkan pemilik; belum ditetapkan)`. Ekspor produksi tidak dijalankan sebelum ini terisi.
+- Yang menjalankan ekspor: admin sistem yang ditunjuk; ID penggunanya dicatat di audit.
+- Salinan: volume terenkripsi offline milik instansi, dibuka hanya oleh penanggung jawab ekspor, tidak ditinggal di server.
+- Lama simpan: 30 hari lalu dimusnahkan, kecuali jadwal retensi arsip instansi lebih panjang (belum diperiksa).
+
+Nama orang yang ditunjuk dicatat instansi di luar repo ini.
 
 ## Akibat
 
