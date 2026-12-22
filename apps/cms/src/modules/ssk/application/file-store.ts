@@ -35,8 +35,7 @@ export interface SskFileStore {
   put(key: string, bytes: Uint8Array): Promise<void>;
   /**
    * Reads the object, at most `maxBytes`. `null` means that the store answered and holds no
-   * such object: the scanner rejects the file for good on it. Whatever else goes wrong is
-   * `SskFileStoreError("unavailable")`.
+   * such object; whatever else goes wrong is `SskFileStoreError("unavailable")`.
    */
   get(key: string, maxBytes: number): Promise<Uint8Array | null>;
   /** Removes the object; absent is success. Used to undo a write whose row was refused. */

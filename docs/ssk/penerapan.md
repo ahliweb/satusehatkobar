@@ -258,8 +258,8 @@ Isi pindaian memuat nama, NIP, dan tanda tangan (THR-012), jadi tidak disimpan d
 
 1. **Pemilik membuat satu bucket per stack**, tanpa alamat publik: jangan menyalakan alamat `r2.dev` dan jangan memasang domain. Wilayah, enkripsi di sisi penyedia, masa simpan, dan cara mencadangkannya `(ditetapkan pemilik; belum ditetapkan)`.
 2. **Pemilik membuat dua token API R2** yang dibatasi ke bucket itu: "Object Read & Write" untuk `cms`, dan "Object Read only" untuk pemindai dan ekspor.
-3. **Isi enam variabel `SSK_FILE_STORE_S3_*`** di berkas `.env` stack; namanya ada di `ops/ssk/staging.env.example`. Jangan menulisnya di berkas `.env` direktori `apps/cms`: semua layanan membaca berkas itu, sehingga pekerjaan latar ikut memegang kunci yang dapat menulis. Kosongkan `SSK_FILE_STORE_DIR` di berkas itu. Sejak langkah ini `F` di semua perintah memuat juga `-f ops/ssk/object-store.override.yaml`.
-4. **Buktikan bucketnya.** Yang diperiksa adalah hal yang tidak dapat dibuktikan uji tiruan: dari dua penulisan serentak ke kunci yang sama tepat satu yang diterima, kunci yang tidak ada dibedakan dari kegagalan, dan kunci pekerjaan latar tidak dapat menulis. Keduanya harus menjawab `OK`; bila tidak, bucket itu tidak dipakai:
+3. **Isi enam variabel `SSK_FILE_STORE_S3_*`** di berkas `.env` stack; namanya ada di `ops/ssk/staging.env.example`. Jangan menulisnya di berkas `.env` direktori `apps/cms`: semua layanan membaca berkas itu, sehingga pekerjaan latar ikut memegang kunci yang dapat menulis. Kosongkan `SSK_FILE_STORE_DIR` di berkas itu. Tulis nilainya tanpa tanda kutip, karena perintah di langkah 4 membacanya apa adanya. Sejak langkah ini `F` di semua perintah memuat juga `-f ops/ssk/object-store.override.yaml`.
+4. **Buktikan bucketnya.** Yang diperiksa adalah hal yang tidak dapat dibuktikan server tiruan: penulisan dengan kunci pekerjaan latar ditolak, dari dua penulisan serentak ke kunci yang sama tepat satu yang diterima (dicoba lima kali), dan kunci yang tidak ada dijawab sebagai tidak ada. Kedua perintah harus menjawab `OK`; bila tidak, bucket itu tidak dipakai:
 
 ```bash
 docker compose -p "$P" $F run --rm jobs bun run ssk:file-store:check -- --read-only
@@ -275,17 +275,18 @@ docker compose -p "$P" $F run --rm \
 unset SSK_FILE_STORE_S3_ACCESS_KEY_ID SSK_FILE_STORE_S3_SECRET_ACCESS_KEY
 ```
 
-5. **Nyalakan:** `docker compose -p "$P" $F up -d cms`, lalu kerjakan **Cek** di bawah.
+5. **Salin pindaian yang sudah ada**, bila tabel `awcms_ssk_document_files` berisi baris; caranya di **Berpindah dari direktori ke bucket** di bawah. Berkas yang tertinggal tidak dapat diunduh lagi, dan pemindai menahannya sebagai `object_missing`.
+6. **Nyalakan:** `docker compose -p "$P" $F up -d cms`, lalu kerjakan **Cek** di bawah.
 
 **Memakai direktori:** pilih satu jalur mutlak di luar direktori yang dilayani web server, misalnya `/var/lib/ssk/files`, milik pengguna layanan `cms`, mode `0700`. Aplikasi menulis berkas dengan mode `0600`. Pasang volume ke jalur itu di `cms` dan `jobs` pada berkas override per lingkungan, bukan pada `compose.production.yaml`, dan isi `SSK_FILE_STORE_DIR` di berkas `.env` direktori `apps/cms`.
 
 **Untuk keduanya:**
 
 - **Cadangan:** isi penyimpanan **harus ikut cadangan** bersama basis data, dari jendela waktu yang sama. Basis data tanpa berkasnya hanya menyisakan sidik jari; berkas tanpa basis data tidak bisa dihubungkan ke dokumennya. Untuk produksi, ini syarat sebelum pindaian nyata diunggah.
-- **Berpindah dari direktori ke bucket:** produksi belum dipasang, jadi belum ada pindaian nyata yang perlu dipindahkan. Bila nanti ada: matikan jadwal pemindai, salin isi `ssk-files/` dengan kunci yang sama, cocokkan SHA-256 tiap salinan dengan kolom `file_sha256`, baru ganti konfigurasinya dan nyalakan jadwalnya lagi.
+- **Berpindah dari direktori ke bucket:** hentikan `cms` dan jadwal pemindai, supaya tidak ada unggahan yang tertinggal. Salin isi `ssk-files/` dengan kunci yang sama. Lalu periksa dari tabelnya, bukan dari direktorinya: setiap `storage_key` yang `scan_status`-nya bukan `rejected` harus ada di bucket dengan SHA-256 yang sama dengan `file_sha256`. Baru setelah itu lanjutkan ke langkah 6 dan nyalakan jadwalnya lagi. Produksi belum dipasang, jadi belum ada pindaian nyata yang perlu dipindahkan.
 - **Berkas yatim:** aplikasi menulis objek dulu, baru barisnya. Bila proses mati di antaranya, objeknya tinggal tanpa baris. Menemukannya: ambil daftar kunci berawalan `ssk-files/` dari penyimpanan dan daftar kolom `storage_key` dari tabel `awcms_ssk_document_files`; yang hanya ada di daftar pertama dan lebih tua dari satu jam adalah yatim. Jangan menghapusnya sendiri: tinjau bersama pemilik. Pembersih terjadwal belum ada.
 - **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: jawabannya `201` dan `scanStatus: pending`, dan satu objek baru ada di penyimpanan. Mengunduhnya menjawab `409 FILE_NOT_READY` sampai pemindai (bagian 13) menyatakannya bersih.
-- **Mundur:** kosongkan variabelnya dan buat ulang `cms`; unggah kembali menjawab `503`. Berkas dan baris yang sudah ada tidak berubah.
+- **Mundur:** untuk bucket, keluarkan `ops/ssk/object-store.override.yaml` dari `F`; mengosongkan variabelnya tidak cukup, karena compose menolak nilai kosong selama berkas itu dipakai. Untuk direktori, kosongkan `SSK_FILE_STORE_DIR`. Lalu buat ulang `cms`: unggah kembali menjawab `503`. Berkas dan baris yang sudah ada tidak berubah.
 
 ## 13. Pemindaian berkas unggahan (S1/21, ADR-SSK-0008)
 
@@ -308,7 +309,12 @@ Langkahnya:
 
 1. **Ukur memori bebas** server dengan `free -h`. Kedua kontainer bersama dibatasi 4 GiB (keputusan pemilik 2026-12-22): 3 GiB untuk daemon dan 1 GiB untuk `freshclam`. Bila server tidak menyisakan sebanyak itu, berhenti dan laporkan ke pemilik.
 2. **Isi `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS`** di berkas `.env` stack: umur terbesar, dalam hari, tanda tangan yang masih boleh menyatakan berkas bersih. Nilainya `(ditetapkan pemilik; belum ditetapkan)`, sedikitnya 2: tanda tangan baru terbit sekali atau dua kali sehari, jadi batas 1 hari ikut menahan berkas saat semuanya berjalan baik. Selama kosong, compose menolak berjalan dengan override ini.
-3. **Pastikan `jobs` membaca penyimpanan yang sama dengan `cms`** (bagian 12): bucket lewat `ops/ssk/object-store.override.yaml`, atau volume direktori dengan jalur yang sama. Penyimpanan yang salah menahan setiap berkas sebagai `object_missing`.
+3. **Pastikan `jobs` membaca penyimpanan yang sama dengan `cms`** (bagian 12). Penyimpanan yang salah menahan setiap berkas sebagai `object_missing`. `ops/ssk/object-store.override.yaml` memberi keduanya bucket yang sama. Untuk direktori, pasang volume yang sama dan pastikan hitungan ini sama dengan jumlah berkas di `cms`:
+
+```bash
+docker compose -p "$P" $F run --rm jobs sh -c 'find "$SSK_FILE_STORE_DIR/ssk-files" -type f | wc -l'
+```
+
 4. **Nyalakan kedua layanan.** Sejak langkah ini `F` di semua perintah memuat juga berkas pemindainya. Kedua berkas konfigurasinya harus terbaca oleh semua pengguna (`-rw-r--r--`), karena kontainernya tidak berjalan sebagai root; clone yang dibuat dengan `umask 077` tidak memenuhinya. `clamav` harus menjadi `healthy`. Unduhan dari internet belum pernah dicoba dengan konfigurasi ini, jadi baca log `clamav-signatures` sampai ia menyatakan basis datanya mutakhir:
 
 ```bash

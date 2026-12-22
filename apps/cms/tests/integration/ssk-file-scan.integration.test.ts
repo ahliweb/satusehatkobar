@@ -646,40 +646,6 @@ suite("ssk file scan (S1/21)", () => {
       expect((await fileRow(brokenFile)).scan_status).toBe("pending");
     });
 
-    test("a missing object is believed only once the store has shown another file of the tenant", async () => {
-      const [first, second] = [await issuedDocument(), await issuedDocument()];
-      const memory = memoryStore();
-      const empty = memoryStore();
-      const nothingDone = { storeUnavailable: true, examined: 0, rejected: 0 };
-      const knownId = fileIdOf(
-        await upload(memory.store, first.id, pdf("known"))
-      );
-
-      // The wrong store: first with no other file to try it on, then with one.
-      expect(await runScan(empty.store, cleanScanner())).toMatchObject(
-        nothingDone
-      );
-
-      const lostId = fileIdOf(
-        await upload(memory.store, second.id, pdf("lost"))
-      );
-
-      memory.objects.delete([...memory.objects.keys()].at(-1)!);
-
-      expect(await runScan(empty.store, cleanScanner())).toMatchObject(
-        nothingDone
-      );
-
-      // The right store: the newest file is gone, the older one is there.
-      expect(await runScan(memory.store, cleanScanner())).toMatchObject({
-        storeUnavailable: false,
-        clean: 1,
-        rejected: 1
-      });
-      expect((await fileRow(knownId)).scan_status).toBe("clean");
-      expect((await fileRow(lostId)).scan_reason).toBe("object_missing");
-    });
-
     test("a file of a revoked document is left alone", async () => {
       const document = await issuedDocument();
       const memory = memoryStore();

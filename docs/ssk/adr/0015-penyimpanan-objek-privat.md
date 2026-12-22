@@ -57,10 +57,10 @@ Penyedia: Cloudflare R2 (pemilik). Penyedia baru dipakai setelah syarat nomor 4 
 Kodenya ada dan diuji terhadap server tiruan yang berbicara S3. Belum ada bucket, jadi belum ada yang dibuktikan pada R2.
 
 - **Penulisan bersyarat (syarat 4).** `Bun.S3Client` 1.4.5 tidak punya pilihan untuk `If-None-Match`. Karena itu adaptor membuat alamat bertanda tangan di dalam proses, berlaku 60 detik, dan mengirimnya sendiri dengan `If-None-Match: *`. Alamat itu tidak pernah masuk jawaban, log, atau galat.
-- **Pembuktian pada bucket nyata.** `bun run ssk:file-store:check` menjalankan syarat 4 lima kali dan memeriksa bahwa kunci yang tidak ada dibedakan dari kegagalan. Dengan `--read-only` ia membuktikan bahwa pasangan kunci pekerjaan latar tidak dapat menulis. R2 baru dipakai setelah keduanya menjawab `OK`.
-- **Pemeriksaan bucket oleh pemindai (syarat 2)** dilakukan sebelum penolakan pertama karena objek tidak ada, bukan di awal setiap jalan. Penyimpanan harus dulu menunjukkan satu berkas lain milik tenant itu; bila tidak, jalannya berhenti dan tidak ada yang ditolak. Ini juga menangkap bucket yang benar namanya tetapi kosong, yang tidak terlihat dari memeriksa bucketnya saja.
-- **Dua pasang kunci.** Izin token R2 yang dipakai: "Object Read & Write" untuk `cms`, "Object Read only" untuk pemindai dan ekspor, masing-masing dibatasi ke satu bucket. Keduanya juga dapat mendaftar isi bucket.
-- **Berkas yatim (syarat 1)** hanya terjadi bila proses mati atau hasil `COMMIT` tidak diketahui. Baris tanpa objek lebih buruk daripada objek tanpa baris, jadi pada keadaan kedua objeknya dibiarkan. Cara menemukannya ada di [penerapan.md](../penerapan.md) bagian 12.
+- **Pemeriksaan pada bucket nyata.** `bun run ssk:file-store:check` menjalankan syarat 4 lima kali dan memeriksa bahwa kunci yang tidak ada dijawab sebagai tidak ada. Dengan `--read-only` ia memeriksa bahwa penulisan dengan pasangan kunci pekerjaan latar ditolak. R2 baru dipakai setelah keduanya menjawab `OK`. Bagaimana R2 menjawab saat ia sendiri gagal tidak ikut diperiksa.
+- **Objek yang tidak ada (syarat 2)** kini menahan berkasnya dan tidak lagi menolaknya ([ADR-SSK-0008](0008-pemindaian-pindaian.md)). Bucket yang kosong, keliru, atau baru sebagian tersalin karena itu tidak membuat satu berkas pun ditolak, dan pemindai tidak perlu memeriksa bucketnya di awal.
+- **Dua pasang kunci.** Izin token R2 yang dipakai: "Object Read & Write" untuk `cms`, "Object Read only" untuk layanan `jobs` dan `jobs-dedicated`, masing-masing dibatasi ke satu bucket. Keduanya juga dapat mendaftar isi bucket.
+- **Berkas yatim (syarat 1)** dapat tertinggal bila proses mati, bila hasil `COMMIT` tidak diketahui, atau bila penyimpanan gagal saat mengunggah dan sekali lagi saat menghapus. Baris tanpa objek lebih buruk daripada objek tanpa baris, jadi pada keadaan kedua objeknya dibiarkan. Cara menemukannya ada di [penerapan.md](../penerapan.md) bagian 12.
 
 ## Belum diputuskan
 

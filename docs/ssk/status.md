@@ -46,7 +46,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-22 - v0.2.39
 
-- Pindaian bertanda tangan di bucket privat menurut ADR-SSK-0015 (OD-25): adaptor `infrastructure/s3-file-store.ts` (penulisan bersyarat, `null` hanya untuk kunci yang pasti tidak ada), empat variabel `SSK_FILE_STORE_S3_*`, `ops/ssk/object-store.override.yaml` dengan pasangan kunci terpisah untuk `cms` dan pekerjaan latar, dan `bun run ssk:file-store:check` untuk membuktikan sebuah bucket. Unggah dan unduh kini memanggil penyimpanan di luar transaksi basis data. Pemindai tidak menolak berkas dari penyimpanan yang tidak menunjukkan satu pun berkas tenantnya. Tanpa migrasi dan tanpa perubahan kontrak. Yang belum: bucket, kunci, dan pembuktiannya di R2 (langkah pemilik, penerapan.md bagian 12), cadangannya, dan pembersih berkas yatim.
+- Pindaian bertanda tangan di bucket privat menurut ADR-SSK-0015 (OD-25): adaptor `infrastructure/s3-file-store.ts` (penulisan bersyarat, `null` hanya untuk kunci yang pasti tidak ada), empat variabel `SSK_FILE_STORE_S3_*`, `ops/ssk/object-store.override.yaml` dengan pasangan kunci terpisah untuk `cms` dan pekerjaan latar, dan `bun run ssk:file-store:check` untuk memeriksa sebuah bucket sebelum dipakai. Unggah dan unduh kini memanggil penyimpanan di luar transaksi basis data. Tanpa migrasi dan tanpa perubahan kontrak. Yang belum: bucket, kunci, dan pemeriksaannya di R2 (langkah pemilik, penerapan.md bagian 12), cadangannya, dan pembersih berkas yatim.
 
 ### 2026-12-22 - v0.2.38
 

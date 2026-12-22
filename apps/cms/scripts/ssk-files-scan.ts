@@ -11,8 +11,7 @@
  *
  * Fails closed:
  *   - with no private store configured (`SSK_FILE_STORE_*`) the run ends `failed` (it
- *     throws before it reads anything) and touches nothing; with a store that cannot be
- *     read, or that shows no file of a tenant, that tenant's files stay pending;
+ *     throws before it reads anything) and touches nothing;
  *   - with no scanner (`SSK_CLAMD_*` unset or incomplete, the daemon out of reach, its
  *     signatures too old) no file turns clean. The newest files of each tenant still get
  *     the structural pre-check, then the run stops. It ends `partial` with the count held
