@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.4`
+- Version: `v0.3.5`
 - Last updated: `2026-12-22`
-- Changeset: `ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -139,6 +139,7 @@ Baris ketiga memastikan pembulatan: 33,0033 menjadi 33,00.
 3. Unit yang sudah memiliki ST tidak dapat dipindah ke lembaga lain. Nonaktifkan, lalu daftarkan unit baru.
 4. Satu desa atau kelurahan hanya milik satu puskesmas (`AREA_TAKEN`).
 5. Wilayah pustu dan poskesdes harus bagian dari wilayah puskesmas induknya (`OUTSIDE_PARENT_AREA`). Menghapus desa dari puskesmas ditolak selama pustu di bawahnya masih memakainya.
+6. **Unit seorang pegawai** dibaca dari data kepegawaian: kantor pada masa kerja yang mencakup hari ini menurut WIB, yaitu yang sudah mulai dan belum berakhir. Mutasi dan akhir masa kerja boleh dicatat lebih awal; keduanya berlaku pada harinya tanpa tindakan siapa pun. Dari unit ini dihitung cakupan akses, pemilih pegawai, pelaksana ST, isian jabatan, dan isi surat. Pegawai yang masa kerjanya belum mulai atau sudah berakhir tidak punya unit dan tidak dapat menjadi pelaksana ST baru. Bila seseorang mulai bekerja lagi sebelum masa kerja lamanya berakhir, unitnya adalah yang baru; bila kantor barunya bukan unit SSK, yang lama sampai berakhir. Itu menentukan cakupan aksesnya, dan nomor pegawai serta pangkatnya sebagai penanda tangan.
 
 | Unit      | Induk             | Hasil                       |
 | --------- | ----------------- | --------------------------- |
@@ -187,7 +188,7 @@ Aturan tambahan:
 9. **Formulir SPD** (blok `travel_form`) memuat "Lembar ke", "Kode No.", dan nomor, lalu sepuluh baris menurut tabel di bawah. Isinya dari putaran yang disetujui, bukan dari ST yang sedang berjalan.
 10. **Akun** pada baris 9 adalah kode rekening pada baris biaya pelaksana itu dan baris biaya bersama. Baris tanpa kode rekening memakai sumber dananya. Kode itu disalin tanpa jumlah uang ke bagian `identities` saat ST diajukan, karena operator surat tidak dapat membaca bagian biaya (REQ-034).
 11. **Isian tanpa sumber data** dicetak sebagai titik-titik untuk diisi tangan dan tidak ditebak: "Lembar ke", "Kode No.", tempat penetapan, akun yang tidak tercatat, serta pangkat dan tingkat biaya pelaksana yang jabatannya belum tercatat. Hal yang sama berlaku untuk pangkat penanda tangan ST. Pangkat pegawai yang jabatannya tercatat tanpa pangkat (non-ASN) dicetak "-"; pada tanda tangan barisnya tidak ada.
-12. **Jabatan yang dicetak** adalah isian yang tidak dibatalkan, mencakup hari ini menurut WIB, dan dicatat untuk unit tempat pegawai itu bekerja sekarang (REQ-078). Bagi pelaksana dibaca saat ST diajukan, bagi penanda tangan saat surat terbit. Isian dari unit lama tidak dipakai; sampai unit barunya mencatat, pegawai itu diperlakukan seperti belum tercatat dan nama jabatannya diambil dari data kepegawaian. Bila ia kembali ke unit lamanya, isian unit itu yang masih terbuka berlaku lagi. Unit "sekarang" adalah unit pada masa kerja yang belum berakhir di data kepegawaian, jadi mutasi yang dicatat sebelum harinya langsung berlaku (cacat bersama seluruh modul, isu #254).
+12. **Jabatan yang dicetak** adalah isian yang tidak dibatalkan, mencakup hari ini menurut WIB, dan dicatat untuk unit tempat pegawai itu bekerja sekarang (REQ-078). Bagi pelaksana dibaca saat ST diajukan, bagi penanda tangan saat surat terbit. Isian dari unit lama tidak dipakai; sampai unit barunya mencatat, pegawai itu diperlakukan seperti belum tercatat dan nama jabatannya diambil dari data kepegawaian. Bila ia kembali ke unit lamanya, isian unit itu yang masih terbuka berlaku lagi. Unit "sekarang" ditetapkan ALG-007 butir 6.
 
 | Baris | Isi | Sumber |
 | ----- | --- | ------ |
@@ -299,6 +300,10 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.5
+
+- ALG-007 butir 6: unit seorang pegawai mengikuti masa kerja yang mencakup hari ini, jadi mutasi dan akhir masa kerja yang dicatat lebih awal berlaku pada harinya (REQ-033, REQ-007, REQ-078, #254). ALG-009 butir 12 merujuknya.
 
 ### 2026-12-22 - v0.3.4
 

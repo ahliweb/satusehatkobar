@@ -5,9 +5,7 @@
  * The texts are SQL conditions with no value in them. A query that uses one names the
  * position `sp`, and the unit the person works in now `pu`.
  */
-
-/** Today in Asia/Jakarta, as a date, computed by the database so one clock decides. */
-export const TODAY_WIB = "(now() AT TIME ZONE 'Asia/Jakarta')::date";
+import { TODAY_WIB } from "./employment-today";
 
 /** Not voided, and today lies in `[effective_from, effective_to)`. */
 export const POSITION_COVERS_TODAY = `(

@@ -121,7 +121,7 @@ async function main(): Promise<number> {
 
       if (report.admin.employedInUnit === false) {
         console.warn(
-          "  warning: that user has no active employment in an SSK unit yet; " +
+          "  warning: that user does not work in an SSK unit today; " +
             "the role reaches nothing until HR places the user in a unit."
         );
       }

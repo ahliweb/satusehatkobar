@@ -36,6 +36,8 @@
  *   TST-078-6  after a transfer the former position is not printed.
  *   TST-078-7  an acting head from another institution signs with their rank, and the
  *              letter office reads no other position of that institution.
+ *   ALG-007 6  a signer whose last day is still to come keeps number and rank, also
+ *              when they already work elsewhere as well.
  * And every guard of `sql/9021` attacked with a statement that must fail: a gap, a
  * counter that goes down, a number deleted or changed or reused, a number void
  * without its revoked document, a revocation by someone else, SOD-04.
@@ -62,8 +64,11 @@ import {
 import {
   approveAllAs,
   dayAt,
+  employmentOf,
+  endEmployment,
   enter,
   fill,
+  hire,
   makeDraft,
   readyOrder,
   recordPosition,
@@ -73,6 +78,7 @@ import {
   seedApprovalWorld,
   seedOfficeHolder,
   seedPerson,
+  seedPlainOffice,
   submit,
   TENANT,
   transfer,
@@ -309,6 +315,68 @@ async function printHtml(
   });
 }
 
+/**
+ * The puskesmas registers officials of another institution by decree: an acting holder
+ * comes before the definitive one.
+ */
+async function actForPkm(
+  tx: Bun.TransactionSQL,
+  holders: readonly (readonly [roleKey: string, userId: string])[]
+): Promise<void> {
+  await enter(tx, adminPkm, "ssk.office_holders.assign");
+
+  for (const [roleKey, userId] of holders) {
+    await tx`
+      INSERT INTO awcms_ssk_office_holders
+        (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+         effective_from, effective_to, created_by)
+      VALUES (${TENANT}, ${world.units.pkm}::uuid, ${roleKey}, ${userId}::uuid,
+              'acting_vacant', 'SK Contoh 09', now() - interval '1 day',
+              '2099-01-01T00:00:00Z', ${adminPkm}::uuid)
+    `;
+  }
+}
+
+/** The printed ST of an order of the puskesmas that `approver` and then `signer` approve. */
+async function letterOfPkm(
+  tx: Bun.TransactionSQL,
+  approver: string,
+  signer: string
+): Promise<string> {
+  const ready = await readyOrder(
+    tx,
+    world.users.creatorPkm,
+    world.units.pkm,
+    [world.employments.execPkm],
+    false
+  );
+  const submitted = await submit(
+    tx,
+    world.users.creatorPkm,
+    ready.id,
+    ready.rowVersion
+  );
+
+  expect(submitted.outcome).toBe("ok");
+  await approveAllAs(tx, ready.id, [approver, signer]);
+
+  const [order] = (await tx`
+    SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders
+    WHERE id = ${ready.id}::uuid
+  `) as { row_version: number }[];
+  const result = await issue(
+    tx,
+    { id: ready.id, rowVersion: order!.row_version },
+    operatorPkm
+  );
+
+  if (result.outcome !== "ok") {
+    throw new Error(`issue refused: ${JSON.stringify(result)}`);
+  }
+
+  return printHtml(tx, operatorPkm, result.documents[0]!.id);
+}
+
 /** Every part is on the page, each after the one before it. */
 function expectInOrder(html: string, parts: readonly string[]): void {
   let from = 0;
@@ -329,6 +397,7 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
     await setupIntegrationDatabase();
     await resetDatabase();
     world = await seedApprovalWorld();
+    await seedPlainOffice("luar");
     stTemplateId = await seedPublishedTemplate(getAdminSql(), {
       tenantId: TENANT,
       drafter: world.users.auditor,
@@ -1441,14 +1510,11 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           positionTitle: string,
           day: number
         ) => {
-          const [employment] = (await tx`
-            SELECT id FROM awcms_hr_employments
-            WHERE tenant_id = ${TENANT} AND tenant_user_id = ${userId}::uuid
-          `) as { id: string }[];
+          const { id } = await employmentOf(tx, userId);
 
           expect(
             (
-              await recordPosition(tx, adminDinas, employment!.id, {
+              await recordPosition(tx, adminDinas, id, {
                 rankGrade: "Pembina (IV/a)",
                 positionTitle,
                 effectiveFrom: await dayAt(tx, day)
@@ -1463,60 +1529,17 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         await positionOf(approver, "Jabatan Pemeriksa", -30);
         await positionOf(travelSigner, "Jabatan Penanda Tangan SPD", -30);
 
-        // The puskesmas registers the decrees: an acting holder comes before the
-        // definitive one.
-        await enter(tx, adminPkm, "ssk.office_holders.assign");
-
-        for (const [roleKey, userId] of [
+        await actForPkm(tx, [
           ["final_approver", signer],
           ["admin_head", approver],
           ["commitment_officer", travelSigner]
-        ] as const) {
-          await tx`
-            INSERT INTO awcms_ssk_office_holders
-              (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
-               effective_from, effective_to, created_by)
-            VALUES (${TENANT}, ${world.units.pkm}::uuid, ${roleKey}, ${userId}::uuid,
-                    'acting_vacant', 'SK Contoh 09', now() - interval '1 day',
-                    '2099-01-01T00:00:00Z', ${adminPkm}::uuid)
-          `;
-        }
+        ]);
 
-        const ready = await readyOrder(
-          tx,
-          world.users.creatorPkm,
-          world.units.pkm,
-          [world.employments.execPkm],
-          false
-        );
-        const submitted = await submit(
-          tx,
-          world.users.creatorPkm,
-          ready.id,
-          ready.rowVersion
-        );
-
-        expect(submitted.outcome).toBe("ok");
-        await approveAllAs(tx, ready.id, [approver, signer]);
-
-        const [order] = (await tx`
-          SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders
-          WHERE id = ${ready.id}::uuid
-        `) as { row_version: number }[];
-        const result = await issue(
-          tx,
-          { id: ready.id, rowVersion: order!.row_version },
-          operatorPkm
-        );
-
-        if (result.outcome !== "ok") {
-          throw new Error(`issue refused: ${JSON.stringify(result)}`);
-        }
-
-        expectInOrder(
-          await printHtml(tx, operatorPkm, result.documents[0]!.id),
-          ["Plt. Kepala Kantor pkm", "Pejabat Contoh 10", "Pembina (IV/a)"]
-        );
+        expectInOrder(await letterOfPkm(tx, approver, signer), [
+          "Plt. Kepala Kantor pkm",
+          "Pejabat Contoh 10",
+          "Pembina (IV/a)"
+        ]);
 
         // The head of the dinas and an executor of the bidang have a position too.
         await enter(tx, operatorPkm, "ssk.documents.publish");
@@ -1526,6 +1549,34 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
 
         expect(readable.map((row) => row.position_title)).toEqual([
           "Jabatan Penanda Tangan"
+        ]);
+      });
+    });
+
+    test("a signer whose last day is still to come keeps their rank and number, also in the letters of another institution", async () => {
+      await rolledBack(async (tx) => {
+        const signer = world.users.pltKadis;
+        const { id, profileId } = await employmentOf(tx, signer);
+
+        await recordPosition(tx, adminDinas, id, {
+          rankGrade: "Pembina (IV/a)"
+        });
+        await actForPkm(tx, [["final_approver", signer]]);
+        await endEmployment(tx, id, await dayAt(tx, 1));
+        // Already employed elsewhere as well, at an office that is no SSK unit.
+        await hire(tx, {
+          profileId,
+          employeeNo: "99700063",
+          officeCode: "luar",
+          day: await dayAt(tx, 0),
+          userId: signer
+        });
+
+        expectInOrder(await letterOfPkm(tx, world.users.kepalaTu, signer), [
+          "Plt. Kepala Kantor pkm",
+          "Pejabat Contoh 10",
+          "Pembina (IV/a)",
+          "99700018"
         ]);
       });
     });

@@ -102,6 +102,7 @@ Sistem HARUS mengambil nama, NIP, pangkat, dan jabatan pelaksana dari data pegaw
 
 - **TST-007-1:** Given pegawai dipilih sebagai pelaksana, When ST diajukan, Then jabatan yang berlaku hari itu tersimpan dalam cuplikan ST.
 - **TST-007-2:** Given pelaksana naik jabatan setelah ST diajukan, When ST dicetak, Then jabatan pada cuplikan yang tampil.
+- **TST-007-3:** Given akhir masa kerja pegawai dicatat untuk pekan depan, When ST diajukan hari ini, Then ia tetap diterima sebagai pelaksana; mulai harinya ia ditolak.
 
 ### REQ-008 Tujuan dan tanggal
 
@@ -479,6 +480,7 @@ Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pega
 - **TST-078-6:** Given pegawai pindah unit dan jabatannya di unit baru belum dicatat, When ST-nya diajukan, Then jabatan lama tidak tercetak dan pegawai itu tampil sebagai belum terisi.
 - **TST-078-7:** Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
 - **TST-078-8:** Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
+- **TST-078-9:** Given mutasi pegawai dicatat untuk pekan depan, When jabatannya dicatat hari ini, Then lembaga lamanya yang dapat mencatat, hanya untuk tanggal mulai sebelum hari mutasi, dan lembaga barunya belum.
 
 ## CAP-06 Akses, audit, dan privasi
 
@@ -494,6 +496,7 @@ Sistem HARUS menolak setiap baca dan tulis di luar cakupan pengguna, baik di API
 
 - **TST-033-1:** Given pegawai Puskesmas A, When ia meminta ST Puskesmas B lewat ID-nya, Then jawabannya tidak ditemukan dan percobaan tercatat.
 - **TST-033-2:** Given koneksi database tanpa konteks pengguna, When tabel SSK dibaca, Then hasilnya nol baris.
+- **TST-033-3:** Given mutasi pegawai dicatat untuk pekan depan, When ia membuka SSK hari ini, Then cakupannya masih unit lamanya; mulai harinya, unit barunya.
 
 ### REQ-034 Biaya hanya bagi yang berkepentingan
 

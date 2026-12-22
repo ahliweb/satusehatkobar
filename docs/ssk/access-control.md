@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.6`
+- Version: `v0.2.7`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Changeset: `Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -69,7 +69,7 @@ Administrator platform mengelola tenant dan akun. Peran itu tidak mendapat izin 
 
 ## 7. Hierarki internal
 
-Cakupan `unit` mencakup unit itu dan turunannya **di dalam lembaga yang sama**. Kepala puskesmas melihat agenda pustu dan poskesdes di bawahnya, tetapi tidak agenda puskesmas lain. ST lebih sempit: pejabat membacanya saat langkahnya tiba, dan sesudahnya.
+Cakupan `unit` mencakup unit itu dan turunannya **di dalam lembaga yang sama**. Unit pengguna adalah tempat ia bekerja hari ini menurut data kepegawaian ([algoritma.md](algoritma.md) ALG-007 butir 6): mutasi yang dicatat lebih awal baru memindahkan aksesnya pada harinya. Kepala puskesmas melihat agenda pustu dan poskesdes di bawahnya, tetapi tidak agenda puskesmas lain. ST lebih sempit: pejabat membacanya saat langkahnya tiba, dan sesudahnya.
 
 Dinas tidak otomatis membaca agenda atau ST semua UPTD. Yang membaca lintas lembaga hanya auditor. Bila dinas menghendaki pengawasan rutin, dasbor S4 adalah tempatnya.
 
@@ -121,6 +121,10 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-22 - v0.2.7
+
+- Bagian 7: unit pengguna mengikuti masa kerja yang mencakup hari ini, bukan mutasi yang belum tiba harinya (REQ-033, #254).
 
 ### 2026-12-22 - v0.2.6
 

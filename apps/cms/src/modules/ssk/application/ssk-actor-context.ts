@@ -7,8 +7,8 @@
  * and before any SSK table is read. It
  *
  *   1. reads the user's SSK product roles (tenant role codes `ssk_<role id>`),
- *   2. reads where the user works (current employment -> office -> SSK unit) and
- *      the organisation tree,
+ *   2. reads where the user works today (employment -> term -> office -> SSK unit,
+ *      `employment-today.ts`) and the organization tree,
  *   3. resolves the scope the permission reaches for those roles (`scope.ts`),
  *   4. writes the result as transaction-local settings (`set_config(..., true)`),
  *      and
@@ -30,6 +30,11 @@ import {
   type SskUnitNode,
   type SskVisibility
 } from "../domain/scope";
+import {
+  EMPLOYED_TODAY,
+  NEWER_EMPLOYMENT_FIRST,
+  TERM_TODAY
+} from "./employment-today";
 
 /** The most probe ids one request carries. More is cut off, which hides rows rather than showing extra ones. */
 export const MAX_PROBE_IDS = 20000;
@@ -122,17 +127,20 @@ export async function enterSskActorContext(
     institutionOfficeId: row.institution_office_id
   }));
 
-  // The actor's unit: the office of the open, active term of their employment.
+  // The actor's unit: the office of the term that covers today. Someone who starts in a
+  // new employment before the former one has ended works in the newer one; when its office
+  // is no SSK unit, in the former one until it ends.
   const actorUnitRows = (await tx`
     SELECT u.id
     FROM awcms_hr_employments e
     JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     JOIN awcms_ssk_units u
       ON u.tenant_id = t.tenant_id AND u.office_id = t.office_id
     WHERE e.tenant_id = ${tenantId} AND e.tenant_user_id = ${tenantUserId}
-      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+      AND ${tx.unsafe(EMPLOYED_TODAY)}
+    ORDER BY ${tx.unsafe(NEWER_EMPLOYMENT_FIRST)}
     LIMIT 1
   `) as { id: string }[];
   const actorUnitId = actorUnitRows[0]?.id ?? null;

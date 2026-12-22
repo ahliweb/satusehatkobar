@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.9`
+- Version: `v0.1.10`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -126,7 +126,7 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 
 3. **Terapkan** dengan perintah yang sama ditambah `--apply`. Hasil: `APPLY: <n> row(s) written`. Kode keluar 0 selesai; 1 ditolak karena konflik (tidak ada yang ditulis; kodenya tercetak: `office_parent_mismatch`, `unit_differs`, `letter_code_taken`, `recorded_by_not_found`, `admin_user_not_found`, `permission_missing`, `role_is_system`); 64 rencana tidak lolos pemeriksaan bentuk (setiap masalah dicetak tanpa nilainya); 78 sambungan salah atau tenant tidak ada atau tidak aktif.
 4. **Ulangi untuk memeriksa idempoten:** semua baris `unchanged`, `0 row(s) written`.
-5. **Tempatkan admin lembaga di unitnya** lewat layar SDM (masa kerja aktif di kantor dinas). Bila belum, bootstrap mencetak peringatan: peran itu belum menjangkau apa pun karena cakupan "lembaga" dibaca dari unit tempat pengguna bekerja.
+5. **Tempatkan admin lembaga di unitnya** lewat layar SDM, dengan masa kerja di kantor dinas yang sudah mulai. Bila belum, bootstrap mencetak peringatan: peran itu belum menjangkau apa pun karena cakupan "lembaga" dibaca dari unit tempat pengguna bekerja.
 6. **Cek di layar:** admin lembaga masuk (MFA aktif), membuka daftar unit, melihat unit yang dibuat, dan dapat membuat satu unit anak (misalnya bidang) di bawah dinas.
 
 - **Mundur:** tidak ada perintah pembatal; data yang salah diperbaiki lewat layar unit (nama, kode surat, status) karena kantor dan unit yang dibuat bootstrap adalah data biasa. Rencana yang konflik tidak menulis apa pun.
@@ -138,6 +138,7 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 - **Peran produk** adalah peran tenant dengan `role_code` `ssk_<id peran>` ([access-control.md](access-control.md)); izin platform dan cakupan SSK adalah dua lapis. Admin tenant membuat peran lain (misalnya `ssk_pegawai`, `ssk_pejabat`, `ssk_operator_surat`), memberinya izin yang dibutuhkan, dan menugaskannya lewat layar peran. Peran `ssk_admin_lembaga` dibuat dan diisi oleh bootstrap.
 - **Backfill izin pemilik:** katalog izin global bertambah pada setiap rilis yang memuat migrasi izin, sedangkan peran `owner` tenant yang sudah ada tidak otomatis menerimanya. `bun run identity-access:permissions:backfill` (latihan kering bawaan; `--commit` untuk menulis; `--tenant <kode>` untuk satu tenant) melengkapi peran `owner` dengan izin yang lebih baru dari peran itu. Jalankan latihan kering lebih dulu dan baca daftarnya sebelum `--commit`: ia memperluas otorisasi. Ia tidak menyentuh peran `ssk_*`.
 - **Peran `ssk_admin_lembaga`** dilengkapi dengan menjalankan ulang rencana bootstrap sesudah rilis (bagian 3).
+- **Pegawai yang pindah atau berhenti:** tanggal di data kepegawaian hanya mengubah cakupan unit dan lembaganya, dan baru pada harinya, bukan saat dicatat. Untuk memutusnya hari ini, catat hari ini sebagai tanggal pindah atau berhentinya. ST dan agenda miliknya, langkah persetujuannya, dan bacaan auditor tetap terbuka sampai perannya atau akunnya dicabut dan jabatannya diakhiri di layar Unit dan pejabat.
 - **Cek:** pengguna dengan peran yang benar melihat menu SSK; pengguna tanpa peran menerima `403 ACCESS_DENIED`.
 
 ## 7. Cadangan, latihan pemulihan, dan pemulihan
@@ -230,7 +231,7 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 | Keluhan                                             | Penyebab yang paling mungkin                                                                                  | Cek                                                                                  | Tindakan                                                                                                    |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Menu SSK tidak muncul atau `403 ACCESS_DENIED`      | Pengguna belum diberi peran `ssk_<peran>` atau peran itu belum memegang izinnya                               | Layar peran dan penugasan pengguna                                                   | Admin tenant menugaskan peran (bagian 6)                                                                    |
-| Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja aktif di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
+| Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja yang mencakup hari ini di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
 | Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
 | `403 MFA_ENROLMENT_REQUIRED`, atau layar meminta autentikasi dua faktor | Akun memegang izin yang hanya dipegang pejabat atau admin lembaga dan belum mendaftarkan faktor kedua (OD-11) | Layar akun (`/admin/account`); `bun run security:readiness` menyebut jumlahnya per tenant | Pengguna mendaftarkan autentikator, lalu membuka kembali layarnya. Jangan mencabut tanda izinnya |
 | Dialog kode autentikator muncul, tetapi pengguna tidak punya kode | Akun belum mendaftarkan faktor kedua; atau MFA belum dinyalakan di server, sehingga pendaftaran dijawab `MFA_DISABLED` | Layar akun (`/admin/account`); dua variabel MFA di penerapan.md langkah 3 | Pengguna mendaftarkan autentikator; operator menyalakan MFA bila belum |
@@ -295,6 +296,12 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.10
+
+- Bagian 5: admin lembaga ditempatkan dengan masa kerja yang sudah mulai (#254).
+- Bagian 6: apa yang berubah dan tidak berubah saat seseorang pindah atau berhenti, dan cara memutus aksesnya hari ini (#254).
+- Bagian 12: penyebab daftar kosong adalah tidak adanya masa kerja yang mencakup hari ini, termasuk yang baru mulai nanti (#254).
 
 ### 2026-12-22 - v0.1.9
 

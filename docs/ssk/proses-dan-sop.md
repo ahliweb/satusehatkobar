@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.2`
+- Version: `v0.1.3`
 - Last updated: `2026-12-22`
-- Changeset: `SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Changeset: `SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -136,9 +136,13 @@ Pelakunya admin lembaga tempat pegawai itu bekerja. Lakukan saat pegawai baru ma
 
 ST memakai isian pada hari pengajuannya. Bila perubahan harus ikut tercetak pada ST yang masih ditinjau, pejabat mengembalikannya lalu pembuatnya mengajukan lagi.
 
-Pegawai yang pindah unit dicatat ulang oleh lembaga barunya, dengan tanggal mulai paling awal hari kepindahannya. Mutasinya sendiri dicatat di data kepegawaian pada harinya, bukan sebelumnya: SSK memakai unit baru begitu mutasi tersimpan (isu #254).
+Pegawai yang pindah unit dicatat ulang oleh lembaga barunya mulai hari kepindahannya, dengan tanggal mulai paling awal hari itu. Mutasinya sendiri boleh dicatat di data kepegawaian lebih awal: sampai harinya SSK memakai unit lamanya, dan lembaga lama tidak dapat mencatat jabatan yang mulai pada atau sesudah hari itu.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.3
+
+- SOP-008: mutasi boleh dicatat di data kepegawaian sebelum harinya; SSK memakai unit barunya mulai hari itu (#254).
 
 ### 2026-12-22 - v0.1.2
 
