@@ -89,7 +89,8 @@ import {
   styled,
   summaryBox,
   table,
-  type Attrs,
+  toolButton,
+  toolRow,
   type Child,
   type FieldErrors,
   type FieldSpec
@@ -610,14 +611,6 @@ export async function mountSskDutyOrder(
       },
       say("continueNext")
     );
-  /** A tool inside a form, which does not send it. */
-  const toolButton = (label: string, attrs: Attrs): HTMLElement =>
-    el(
-      "div",
-      { class: "row-actions" },
-      el("button", { type: "button", class: "module-toggle", ...attrs }, label)
-    );
-
   /** The form of a step, with its error summary and its buttons. */
   function stepForm(
     step: WizardStepId,
@@ -832,20 +825,24 @@ export async function mountSskDutyOrder(
             say("membersCaption"),
             state.members,
             (member, index) => [
-              toolButton(member.isLead ? say("isLead") : say("makeLead"), {
-                "data-ssk-lead": String(index),
-                "aria-pressed": member.isLead ? "true" : "false"
-              }),
-              toolButton(say("removeMember"), {
-                "data-ssk-remove-member": String(index),
-                "aria-label": say("removeMemberLabel", { name: member.name })
-              })
+              toolRow(
+                toolButton(member.isLead ? say("isLead") : say("makeLead"), {
+                  "data-ssk-lead": String(index),
+                  "aria-pressed": member.isLead ? "true" : "false"
+                })
+              ),
+              toolRow(
+                toolButton(say("removeMember"), {
+                  "data-ssk-remove-member": String(index),
+                  "aria-label": say("removeMemberLabel", { name: member.name })
+                })
+              )
             ]
           )
     );
 
     // The table has a frame of its own and needs the width of the page.
-    form.className = "admin-form";
+    form.classList.remove("admin-card");
     styled(form, { "max-width": "none" });
 
     return section(
@@ -1024,16 +1021,20 @@ export async function mountSskDutyOrder(
                 el("input", { type: "date", value: row.leaveOn })
               )
             ),
-            toolButton(say("removeMember"), {
-              "data-ssk-remove-dest": String(index),
-              "aria-label": say("removeDestination", { n: String(index + 1) })
-            })
+            toolRow(
+              toolButton(say("removeMember"), {
+                "data-ssk-remove-dest": String(index),
+                "aria-label": say("removeDestination", { n: String(index + 1) })
+              })
+            )
           );
         }),
-        toolButton(say("addDestination"), {
-          id: "ssk-duty-add-dest",
-          "data-ssk-add-dest": ""
-        })
+        toolRow(
+          toolButton(say("addDestination"), {
+            id: "ssk-duty-add-dest",
+            "data-ssk-add-dest": ""
+          })
+        )
       )
     );
   }
@@ -1187,10 +1188,12 @@ export async function mountSskDutyOrder(
           costLineGroup(row, index, saved, editableCosts)
         ),
         editableCosts
-          ? toolButton(say("addLine"), {
-              id: "ssk-duty-add-line",
-              "data-ssk-add-line": ""
-            })
+          ? toolRow(
+              toolButton(say("addLine"), {
+                id: "ssk-duty-add-line",
+                "data-ssk-add-line": ""
+              })
+            )
           : null,
         // The two SPD fields exist only while there is a cost line (REQ-051).
         rows.length > 0
@@ -1351,10 +1354,12 @@ export async function mountSskDutyOrder(
         )
       ),
       editableCosts
-        ? toolButton(say("removeMember"), {
-            "data-ssk-remove-line": String(index),
-            "aria-label": say("removeLine", { n: String(index + 1) })
-          })
+        ? toolRow(
+            toolButton(say("removeMember"), {
+              "data-ssk-remove-line": String(index),
+              "aria-label": say("removeLine", { n: String(index + 1) })
+            })
+          )
         : null
     );
   }

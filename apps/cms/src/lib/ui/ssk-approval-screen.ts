@@ -49,14 +49,20 @@ import {
   type SskRoleKey
 } from "./ssk-api-client";
 import {
+  askDialog,
   askStepUpCodeIn,
   el,
   emptyState,
   failureText,
   field,
   fieldGroup,
+  fieldRow,
   fill,
+  formActions,
   formatCalendarDay,
+  formHeading,
+  formNote,
+  groupHost,
   listProblem,
   pill,
   section,
@@ -64,8 +70,11 @@ import {
   serverFieldErrors,
   showErrors,
   stepUpDialog,
+  styled,
   summaryBox,
   table,
+  toolButton,
+  toolRow,
   wibToday,
   type FailureWords,
   type FieldErrors,
@@ -303,7 +312,7 @@ export function mountSskApprovalPolicies(
   const versionsMore = el("div", { id: "ssk-policies-more" });
 
   function stepList(policy: SskPolicy): HTMLElement {
-    return el(
+    const steps = el(
       "ol",
       { class: "ssk-steps", id: `ssk-policy-steps-${policy.id}` },
       ...[...policy.steps]
@@ -324,6 +333,9 @@ export function mountSskApprovalPolicies(
           return el("li", {}, parts.join("; "));
         })
     );
+
+    // Each line begins with its own number.
+    return styled(steps, { "list-style": "none", margin: "0", padding: "0" });
   }
 
   function renderPolicies(): void {
@@ -476,7 +488,7 @@ export function mountSskApprovalPolicies(
     label: say("colSteps")
   };
 
-  const stepsHost = el("div", { id: "ssk-policy-steps", tabindex: "-1" });
+  const stepsHost = groupHost("ssk-policy-steps");
   const stepsError = el("span", {
     id: "ssk-policy-steps-error",
     class: "admin-create-error"
@@ -487,18 +499,14 @@ export function mountSskApprovalPolicies(
     "form",
     {
       id: "ssk-policy-form",
-      class: "admin-create-form",
+      class: "admin-card admin-form",
       novalidate: true,
       "aria-labelledby": "ssk-policy-legend"
     },
-    el(
-      "p",
-      { class: "form-legend", id: "ssk-policy-legend" },
-      say("polFormLegend")
-    ),
-    el("p", { class: "cell-muted" }, say("polFormHint")),
+    formHeading("ssk-policy-legend", say("polFormLegend")),
+    formNote({ class: "cell-muted" }, say("polFormHint")),
     policySummary,
-    ...select(
+    select(
       levelSpec,
       SSK_ORG_LEVELS.map((level) => ({
         value: level,
@@ -507,71 +515,61 @@ export function mountSskApprovalPolicies(
     ),
     stepsHost,
     stepsError,
-    el(
-      "button",
-      {
-        type: "button",
+    toolRow(
+      toolButton(say("addStep"), {
         id: "ssk-policy-add-step",
-        class: "module-toggle",
         "data-ssk-add-step": ""
-      },
-      say("addStep")
+      })
     ),
-    el("button", { type: "submit", id: "ssk-policy-submit" }, say("savePolicy"))
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: "ssk-policy-submit", class: "btn-primary" },
+        say("savePolicy")
+      )
+    )
   );
 
   const stepId = (index: number, name: string): string =>
     `ssk-policy-step-${index}-${name}`;
   const lastId = (name: string): string => `ssk-policy-last-${name}`;
 
+  /** The fields of one step; the last step has no condition (REQ-015). */
   function stepFields(
-    prefix: (name: string) => string,
+    id: (name: string) => string,
     values: DraftStep,
-    options_: { final: boolean }
-  ): Node[] {
-    const roleOptions = SSK_POLICY_STEP_ROLES.map((role) => ({
-      value: role,
-      label: say(ROLE_KEY[role])
-    }));
-    const nodes: Node[] = [];
-    const push = (children: (Node | string | null | undefined | false)[]) => {
-      for (const child of children) {
-        if (child === null || child === undefined || child === false) continue;
-        nodes.push(
-          typeof child === "string" ? document.createTextNode(child) : child
-        );
-      }
-    };
+    final: boolean
+  ): HTMLElement[] {
+    const holding = (node: HTMLElement, value: string): HTMLElement => {
+      node.querySelector<HTMLInputElement>("select, input")!.value = value;
 
-    push(
-      select(
-        { id: prefix("roleKey"), label: say("fieldStepRole") },
-        roleOptions
-      )
-    );
-    push(
-      select(
-        { id: prefix("unitSource"), label: say("fieldStepUnit") },
-        SSK_POLICY_UNIT_SOURCES.map((source) => ({
-          value: source,
-          label: say(UNIT_KEY[source])
-        }))
-      )
-    );
-    if (!options_.final) {
-      push(
+      return node;
+    };
+    const office = fieldRow(
+      holding(
         select(
-          { id: prefix("condition"), label: say("fieldStepCondition") },
-          SSK_POLICY_CONDITIONS.map((condition) => ({
-            value: condition,
-            label: say(CONDITION_KEY[condition])
+          { id: id("roleKey"), label: say("fieldStepRole") },
+          SSK_POLICY_STEP_ROLES.map((role) => ({
+            value: role,
+            label: say(ROLE_KEY[role])
           }))
-        )
-      );
-    }
-    push(
+        ),
+        values.roleKey
+      ),
+      holding(
+        select(
+          { id: id("unitSource"), label: say("fieldStepUnit") },
+          SSK_POLICY_UNIT_SOURCES.map((source) => ({
+            value: source,
+            label: say(UNIT_KEY[source])
+          }))
+        ),
+        values.unitSource
+      )
+    );
+    const wait = holding(
       field(
-        { id: prefix("wait"), label: say("fieldStepWait") },
+        { id: id("wait"), label: say("fieldStepWait") },
         el("input", {
           type: "number",
           inputmode: "numeric",
@@ -579,27 +577,28 @@ export function mountSskApprovalPolicies(
           step: "1"
         }),
         say("hintStepWait")
-      )
+      ),
+      values.wait
     );
 
-    const set = (name: string, value: string): void => {
-      const control = nodes
-        .map((node) =>
-          node instanceof HTMLElement
-            ? node.matches(`#${prefix(name)}`)
-              ? node
-              : null
-            : null
-        )
-        .find(Boolean) as HTMLInputElement | undefined;
-      if (control) control.value = value;
-    };
-    set("roleKey", values.roleKey);
-    set("unitSource", values.unitSource);
-    set("condition", values.condition);
-    set("wait", values.wait);
+    if (final) return [office, wait];
 
-    return nodes;
+    return [
+      office,
+      fieldRow(
+        holding(
+          select(
+            { id: id("condition"), label: say("fieldStepCondition") },
+            SSK_POLICY_CONDITIONS.map((condition) => ({
+              value: condition,
+              label: say(CONDITION_KEY[condition])
+            }))
+          ),
+          values.condition
+        ),
+        wait
+      )
+    ];
   }
 
   function renderSteps(): void {
@@ -607,15 +606,11 @@ export function mountSskApprovalPolicies(
       fieldGroup(
         `ssk-policy-step-${index}`,
         say("stepLegend", { no: String(index + 1) }),
-        ...stepFields((name) => stepId(index, name), values, { final: false }),
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
+        ...stepFields((name) => stepId(index, name), values, false),
+        toolRow(
+          toolButton(say("removeStep", { no: String(index + 1) }), {
             "data-ssk-remove-step": String(index)
-          },
-          say("removeStep", { no: String(index + 1) })
+          })
         )
       )
     );
@@ -624,8 +619,8 @@ export function mountSskApprovalPolicies(
       fieldGroup(
         "ssk-policy-last",
         `${say("stepLegend", { no: String(state.regular.length + 1) })} (${say("finalLegend")})`,
-        el("p", { class: "cell-muted" }, say("finalHint")),
-        ...stepFields(lastId, state.last, { final: true })
+        formNote({ class: "cell-muted" }, say("finalHint")),
+        ...stepFields(lastId, state.last, true)
       )
     );
     fill(stepsHost, ...groups);
@@ -802,60 +797,26 @@ export function mountSskApprovalPolicies(
 
   // ---- publishing ----------------------------------------------------------
 
-  const dateSpec: FieldSpec = {
-    id: "ssk-publish-effectiveFrom",
-    label: say("fieldEffectiveFrom")
-  };
-  const publishTitle = el("h3", { id: "ssk-publish-title" });
-  const publishSummary = summaryBox("ssk-publish-summary");
-  const publishForm = el(
-    "form",
+  const effectiveFrom = el("input", { type: "date" });
+  const publishDialog = askDialog(
+    "ssk-publish",
+    { id: "ssk-publish-effectiveFrom", label: say("fieldEffectiveFrom") },
+    effectiveFrom,
     {
-      id: "ssk-publish-form",
-      class: "admin-create-form",
-      novalidate: true,
-      "aria-labelledby": "ssk-publish-title"
+      hint: say("hintEffectiveFrom"),
+      cancel: say("cancel"),
+      errSummary: say("errSummary")
     },
-    publishTitle,
-    el("p", { id: "ssk-publish-message" }, say("publishMessage")),
-    publishSummary,
-    ...field(dateSpec, el("input", { type: "date" }), say("hintEffectiveFrom")),
-    el(
-      "button",
-      {
-        type: "button",
-        class: "module-toggle",
-        "data-ssk-cancel-publish": ""
-      },
-      say("cancel")
-    ),
-    el("button", { type: "submit", id: "ssk-publish-submit" }, say("publish"))
-  );
-  const publishDialog = el(
-    "dialog",
-    {
-      id: "ssk-publish-dialog",
-      role: "dialog",
-      "aria-labelledby": "ssk-publish-title",
-      "aria-describedby": "ssk-publish-message"
-    },
-    publishForm
+    "data-ssk-cancel-publish"
   );
 
-  async function submitPublish({ data }: SubmitContext): Promise<void> {
+  async function submitPublish(): Promise<void> {
     const policy = state.publishing;
     if (!policy) return;
-    const day = String(data.get("effectiveFrom") ?? "").trim();
-    const specs = [dateSpec];
+    const day = publishDialog.value();
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today()) {
-      showErrors(
-        publishSummary,
-        publishForm,
-        specs,
-        { [dateSpec.id]: say("errEffectiveFrom") },
-        say("errSummary")
-      );
+      publishDialog.show(undefined, say("errEffectiveFrom"));
 
       return;
     }
@@ -863,26 +824,19 @@ export function mountSskApprovalPolicies(
     const result = await api.publishApprovalPolicy(policy.id, day);
 
     if (!result.ok) {
-      const fieldErrors = serverFieldErrors(result, {
-        effectiveFrom: dateSpec.id
+      const { day: wrongDay } = serverFieldErrors(result, {
+        effectiveFrom: "day"
       });
-      let general: string | undefined;
 
-      if (Object.keys(fieldErrors).length === 0) {
-        general =
-          result.code === "FINAL_STEP_INVALID"
+      publishDialog.show(
+        wrongDay
+          ? undefined
+          : result.code === "FINAL_STEP_INVALID"
             ? say("errFinalStep")
             : result.code === "STATE_CONFLICT"
               ? say("errPublishState")
-              : failureText(result, words);
-      }
-      showErrors(
-        publishSummary,
-        publishForm,
-        specs,
-        fieldErrors,
-        say("errSummary"),
-        general
+              : failureText(result, words),
+        wrongDay
       );
 
       return;
@@ -907,7 +861,7 @@ export function mountSskApprovalPolicies(
       versionsMore,
       caps.configure ? policyForm : null
     ),
-    caps.publish ? publishDialog : null,
+    caps.publish ? publishDialog.dialog : null,
     stepUpDialog(SSK_POLICY_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),
       message: say("stepUpMessage"),
@@ -953,17 +907,14 @@ export function mountSskApprovalPolicies(
     );
     if (!policy) return;
     state.publishing = policy;
-    publishTitle.textContent = say("publishVersion", {
-      version: `${policy.version} (${say(LEVEL_KEY[policy.orgLevel])})`
-    });
-    const date = publishForm.querySelector<HTMLInputElement>(
-      "#ssk-publish-effectiveFrom"
-    )!;
-    date.value = "";
-    date.min = today();
-    showErrors(publishSummary, publishForm, [dateSpec], {}, say("errSummary"));
-    publishDialog.showModal();
-    date.focus();
+    effectiveFrom.min = today();
+    publishDialog.open(
+      say("publishVersion", {
+        version: `${policy.version} (${say(LEVEL_KEY[policy.orgLevel])})`
+      }),
+      say("publish"),
+      say("publishMessage")
+    );
   });
   onAction("[data-ssk-cancel-publish]", () => {
     publishDialog.close();

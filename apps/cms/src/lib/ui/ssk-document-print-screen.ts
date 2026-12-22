@@ -27,6 +27,7 @@ import {
 import {
   el,
   fill,
+  formActions,
   formatCalendarDay,
   listProblem,
   pill,
@@ -175,24 +176,26 @@ export function mountSskDocumentPrint(
         "ssk-print-howto",
         say("printChecklistHeading"),
         checklist(document),
-        el(
-          "p",
-          {},
+        formActions(
           el(
             "a",
             {
               id: "ssk-print-open",
-              class: "module-toggle",
+              class: "btn-secondary",
               href: api.documentPrintUrl(documentId),
               target: "_blank",
               rel: "noopener"
             },
             say("printOpen")
           ),
-          " ",
           el(
             "button",
-            { type: "button", id: "ssk-print-now", "data-ssk-print-now": "" },
+            {
+              type: "button",
+              id: "ssk-print-now",
+              class: "btn-primary",
+              "data-ssk-print-now": ""
+            },
             say("printNow")
           )
         ),

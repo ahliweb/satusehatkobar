@@ -27,6 +27,7 @@ import {
   type SskDocumentTextKey
 } from "./ssk-document-text";
 import {
+  chooser,
   el,
   emptyState,
   field,
@@ -34,6 +35,7 @@ import {
   listProblem,
   pill,
   select,
+  sharing,
   table
 } from "./ssk-ui-kit";
 import { formatPeriod } from "./ssk-duty-order-display";
@@ -113,12 +115,7 @@ export function mountSskDocumentList(
       el("option", { value: status }, say(STATUS_KEY[status]))
     )
   );
-  // The select applies by itself, so there is no submit control and no form.
-  const statusFilter = el(
-    "div",
-    { id: "ssk-doc-status-filter", class: "admin-create-form" },
-    ...field(statusSpec, statusSelect)
-  );
+  const statusFilter = chooser(statusSpec, statusSelect);
 
   function orderRow(order: SskDutyOrderItem): Node[] {
     const status = isLetterStatus(order.status) ? order.status : null;
@@ -229,28 +226,30 @@ export function mountSskDocumentList(
     "form",
     {
       id: "ssk-doc-ledger-form",
-      class: "admin-create-form",
+      class: "admin-filter-form",
       novalidate: true,
       "aria-labelledby": "ssk-doc-ledger-heading"
     },
-    ...field(
-      yearSpec,
-      el("input", {
-        type: "text",
-        inputmode: "numeric",
-        maxlength: "4",
-        value: state.year
-      })
+    ...sharing(
+      field(
+        yearSpec,
+        el("input", {
+          type: "text",
+          inputmode: "numeric",
+          maxlength: "4",
+          value: state.year
+        })
+      ),
+      select(kindSpec, [
+        { value: "", label: say("ledgerAll") },
+        { value: "st", label: say("typeSt") },
+        { value: "spd", label: say("typeSpd") }
+      ]),
+      field(searchSpec, el("input", { type: "search", maxlength: "100" }))
     ),
-    ...select(kindSpec, [
-      { value: "", label: say("ledgerAll") },
-      { value: "st", label: say("typeSt") },
-      { value: "spd", label: say("typeSpd") }
-    ]),
-    ...field(searchSpec, el("input", { type: "search", maxlength: "100" })),
     el(
       "button",
-      { type: "submit", id: "ssk-doc-ledger-apply" },
+      { type: "submit", id: "ssk-doc-ledger-apply", class: "btn-secondary" },
       say("ledgerApply")
     )
   );

@@ -17800,8 +17800,8 @@ msgstr "Semua agenda"
 msgid "Find agendas"
 msgstr "Cari agenda"
 
-msgid "Searches the title and the place."
-msgstr "Mencari pada judul dan tempat."
+msgid "Search title or place"
+msgstr "Cari judul atau tempat"
 
 msgid "Clear search"
 msgstr "Hapus pencarian"
@@ -18031,8 +18031,8 @@ msgstr "ST yang dapat Anda lihat."
 msgid "Find duty orders"
 msgstr "Cari ST"
 
-msgid "Searches the title and the tracking code."
-msgstr "Mencari pada judul dan kode pelacakan."
+msgid "Search title or tracking code"
+msgstr "Cari judul atau kode pelacakan"
 
 msgid "Only the duty orders I created or carry out"
 msgstr "Hanya ST yang saya buat atau saya laksanakan"

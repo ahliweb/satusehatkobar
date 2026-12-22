@@ -164,6 +164,35 @@ export function formActions(...buttons: Child[]): HTMLElement {
   return el("div", { class: "admin-form-actions" }, ...buttons);
 }
 
+/** A small button for work inside a form or a row; it never sends the form. */
+export function toolButton(label: string, attrs: Attrs): HTMLElement {
+  return el(
+    "button",
+    { type: "button", class: "module-toggle", ...attrs },
+    label
+  );
+}
+
+export function toolRow(...tools: Child[]): HTMLElement {
+  return el("div", { class: "row-actions" }, ...tools);
+}
+
+/** A list that acts as soon as an entry is chosen, so no form stands around it. */
+export function chooser(spec: FieldSpec, list: HTMLSelectElement): HTMLElement {
+  return styled(field(spec, list), {
+    "max-inline-size": "24rem",
+    "margin-block-end": "var(--sp-4)"
+  });
+}
+
+/** Where the groups of a form are drawn again as they change, one below the other. */
+export function groupHost(id: string): HTMLElement {
+  return styled(el("div", { id, tabindex: "-1" }), {
+    display: "grid",
+    gap: "var(--sp-4)"
+  });
+}
+
 export function summaryBox(id: string): HTMLElement {
   const box = el("div", {
     id,
@@ -508,6 +537,92 @@ export function dialogBox(
     color: "var(--color-text)",
     "box-shadow": "var(--shadow-lg)"
   });
+}
+
+export type AskDialog = {
+  dialog: HTMLDialogElement;
+  open(title: string, confirm: string, message?: string): void;
+  close(): void;
+  /** Shows a refusal in the summary, and against the field when `fieldText` is given. */
+  show(general?: string, fieldText?: string): void;
+  value(): string;
+};
+
+/**
+ * A dialog that asks for one thing before an action goes on, such as a reason (rule 5
+ * of docs/ssk/ux.md). The caller binds the submit of `<prefix>-form` and the click on
+ * the button that carries `cancelAttr`.
+ */
+export function askDialog(
+  prefix: string,
+  spec: FieldSpec,
+  control: HTMLInputElement | HTMLTextAreaElement,
+  words: { hint?: string; cancel: string; errSummary: string },
+  cancelAttr: string
+): AskDialog {
+  const title = formHeading(`${prefix}-title`);
+  const message = formNote({ id: `${prefix}-message` });
+  const summary = summaryBox(`${prefix}-summary`);
+  const confirm = el("button", {
+    type: "submit",
+    id: `${prefix}-submit`,
+    class: "btn-primary"
+  });
+  const form = el(
+    "form",
+    {
+      id: `${prefix}-form`,
+      class: "admin-form",
+      novalidate: true,
+      "aria-labelledby": `${prefix}-title`
+    },
+    title,
+    message,
+    summary,
+    field(spec, control, words.hint),
+    formActions(
+      el(
+        "button",
+        { type: "button", class: "btn-secondary", [cancelAttr]: "" },
+        words.cancel
+      ),
+      confirm
+    )
+  );
+  const dialog = dialogBox(
+    {
+      id: `${prefix}-dialog`,
+      "aria-labelledby": `${prefix}-title`,
+      "aria-describedby": `${prefix}-message`
+    },
+    form
+  );
+  const show = (general?: string, fieldText?: string): void =>
+    showErrors(
+      summary,
+      form,
+      [spec],
+      fieldText ? { [spec.id]: fieldText } : {},
+      words.errSummary,
+      general
+    );
+
+  return {
+    dialog,
+    open(heading, confirmLabel, text = "") {
+      title.textContent = heading;
+      message.textContent = text;
+      message.hidden = text === "";
+      confirm.textContent = confirmLabel;
+      control.value = "";
+      show();
+      dialog.showModal();
+      control.focus();
+    },
+    close: () => dialog.close(),
+    show,
+    value: () => control.value.trim()
+  };
 }
 
 /** The native dialog that `promptStepUpCode` fills in (the helper the other admin screens use). */

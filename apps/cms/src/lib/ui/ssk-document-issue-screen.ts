@@ -59,7 +59,10 @@ import {
   failureText,
   field,
   fill,
+  formActions,
   formatCalendarDay,
+  formHeading,
+  formNote,
   listProblem,
   pill,
   showErrors,
@@ -547,12 +550,12 @@ export function mountSskDocumentIssue(
           "form",
           {
             id: "ssk-doc-issue-form",
-            class: "admin-create-form",
+            class: "admin-card admin-form",
             novalidate: true,
             "aria-labelledby": "ssk-doc-issue-heading"
           },
           summaryBox("ssk-doc-issue-summary-box"),
-          ...field(
+          field(
             datedSpec,
             el("input", {
               type: "date",
@@ -561,10 +564,16 @@ export function mountSskDocumentIssue(
             }),
             say("hintDatedOn")
           ),
-          el(
-            "button",
-            { type: "submit", id: "ssk-doc-issue-send" },
-            say("issueButton")
+          formActions(
+            el(
+              "button",
+              {
+                type: "submit",
+                id: "ssk-doc-issue-send",
+                class: "btn-primary"
+              },
+              say("issueButton")
+            )
           )
         )
       )
@@ -839,32 +848,37 @@ export function mountSskDocumentIssue(
           "form",
           {
             id: "ssk-doc-upload-form",
-            class: "admin-create-form",
+            class: "admin-card admin-form",
             novalidate: true,
             "aria-labelledby": "ssk-doc-upload-heading",
             "data-ssk-document": upload.id
           },
-          el(
-            "h3",
-            { id: "ssk-doc-upload-heading" },
+          formHeading(
+            "ssk-doc-upload-heading",
             say("uploadHeading", { number: upload.number })
           ),
-          el("p", { class: "cell-muted" }, say("uploadIntro")),
+          formNote({ class: "cell-muted" }, say("uploadIntro")),
           summaryBox("ssk-doc-upload-summary"),
-          ...field(fileSpec, fileInput(), say("hintFile")),
-          el(
-            "button",
-            { type: "submit", id: "ssk-doc-upload-send" },
-            say("uploadSend")
-          ),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "module-toggle",
-              "data-ssk-close-panel": ""
-            },
-            say("uploadCancel")
+          field(fileSpec, fileInput(), say("hintFile")),
+          formActions(
+            el(
+              "button",
+              {
+                type: "submit",
+                id: "ssk-doc-upload-send",
+                class: "btn-primary"
+              },
+              say("uploadSend")
+            ),
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn-secondary",
+                "data-ssk-close-panel": ""
+              },
+              say("uploadCancel")
+            )
           )
         )
       );
@@ -878,36 +892,41 @@ export function mountSskDocumentIssue(
           "form",
           {
             id: "ssk-doc-revoke-form",
-            class: "admin-create-form",
+            class: "admin-card admin-form",
             novalidate: true,
             "aria-labelledby": "ssk-doc-revoke-heading",
             "data-ssk-document": revoke.id
           },
-          el(
-            "h3",
-            { id: "ssk-doc-revoke-heading" },
+          formHeading(
+            "ssk-doc-revoke-heading",
             say("revokeHeading", { number: revoke.number })
           ),
-          el("p", { class: "cell-muted" }, say("revokeIntro")),
+          formNote({ class: "cell-muted" }, say("revokeIntro")),
           summaryBox("ssk-doc-revoke-summary"),
-          ...field(
+          field(
             reasonSpec,
             el("textarea", { rows: "3", maxlength: "1000" }),
             say("hintRevokeReason")
           ),
-          el(
-            "button",
-            { type: "submit", id: "ssk-doc-revoke-send" },
-            say("revokeSend")
-          ),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "module-toggle",
-              "data-ssk-close-panel": ""
-            },
-            say("uploadCancel")
+          formActions(
+            el(
+              "button",
+              {
+                type: "submit",
+                id: "ssk-doc-revoke-send",
+                class: "btn-primary"
+              },
+              say("revokeSend")
+            ),
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn-secondary",
+                "data-ssk-close-panel": ""
+              },
+              say("uploadCancel")
+            )
           )
         )
       );

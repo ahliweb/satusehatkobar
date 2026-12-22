@@ -1,6 +1,6 @@
 /**
  * The shape of the forms, buttons and dialogs of every Satu Sehat Kobar screen
- * (issue #265; rules 1, 6 and 11 of `docs/ssk/ux.md`, NFR-05 and REQ-037).
+ * (issue #265; rules 1, 6, 11 and 12 of `docs/ssk/ux.md`, NFR-05 and REQ-037).
  *
  * Every screen is opened in its main states against the contract mock, under the
  * content policy the platform sends (`harness.ts`), and measured in the browser at

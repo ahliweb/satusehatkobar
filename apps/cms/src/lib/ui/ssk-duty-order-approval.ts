@@ -25,15 +25,10 @@
 import { onAction, onSubmitAll } from "./admin-form-client";
 import type { SskApi, SskDutyOrder } from "./ssk-api-client";
 import { isCancellable, isIssued, reasonIsValid } from "./ssk-approval-logic";
-import {
-  createReasonDialog,
-  stepsTable,
-  timelineSection,
-  type ReasonDialog
-} from "./ssk-approval-parts";
+import { stepsTable, timelineSection } from "./ssk-approval-parts";
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
 import type { SayDutyOrder } from "./ssk-duty-order-text";
-import { el, fill, section } from "./ssk-ui-kit";
+import { askDialog, el, fill, section, type AskDialog } from "./ssk-ui-kit";
 
 export type ApprovalPanelOptions = {
   say: SayDutyOrder;
@@ -55,8 +50,7 @@ export type ApprovalPanelOptions = {
 /** The statuses from which an order has letters, or is waiting for them (ALG-002). */
 const LETTER_STATUSES = ["approved", "issued", "signed", "revoked"];
 
-let current: { options: ApprovalPanelOptions; dialog: ReasonDialog } | null =
-  null;
+let current: { options: ApprovalPanelOptions; dialog: AskDialog } | null = null;
 let bound = false;
 
 function bindOnce(): void {
@@ -68,12 +62,12 @@ function bindOnce(): void {
 
     current.dialog.open(
       say("cancelTitle"),
-      say("cancelMessage"),
-      say("cancelConfirm")
+      say("cancelConfirm"),
+      say("cancelMessage")
     );
   });
   onAction("[data-ssk-close-reason]", () => current?.dialog.close());
-  onSubmitAll("form[data-ssk-cancel-form]", async () => {
+  onSubmitAll("#ssk-cancel-form", async () => {
     if (!current) return;
     const { dialog, options } = current;
     const { say, api, order } = options;
@@ -130,9 +124,18 @@ export async function mountApprovalPanel(
   options: ApprovalPanelOptions
 ): Promise<void> {
   const { say, api, order } = options;
-  const dialog = createReasonDialog(say, "ssk-cancel");
+  const dialog = askDialog(
+    "ssk-cancel",
+    { id: "ssk-cancel-reason", label: say("fieldReason") },
+    el("textarea", { rows: "4", maxlength: "1000" }),
+    {
+      hint: say("hintReason"),
+      cancel: say("closeDialog"),
+      errSummary: say("errSummary")
+    },
+    "data-ssk-close-reason"
+  );
 
-  dialog.form.setAttribute("data-ssk-cancel-form", "");
   current = { options, dialog };
   bindOnce();
 

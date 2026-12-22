@@ -17884,7 +17884,7 @@ msgstr ""
 msgid "Find agendas"
 msgstr ""
 
-msgid "Searches the title and the place."
+msgid "Search title or place"
 msgstr ""
 
 msgid "Clear search"
@@ -18115,7 +18115,7 @@ msgstr ""
 msgid "Find duty orders"
 msgstr ""
 
-msgid "Searches the title and the tracking code."
+msgid "Search title or tracking code"
 msgstr ""
 
 msgid "Only the duty orders I created or carry out"

@@ -54,8 +54,9 @@ import {
 } from "./ssk-api-client";
 import type { SskUiText, SskUiTextKey } from "./ssk-master-data-text";
 import {
+  askDialog,
   askStepUpCodeIn,
-  dialogBox,
+  chooser,
   el,
   emptyState,
   failureText,
@@ -71,7 +72,6 @@ import {
   serverFieldErrors,
   showErrors,
   stepUpDialog,
-  styled,
   summaryBox,
   table,
   type FailureWords,
@@ -1018,47 +1018,20 @@ export function mountSskMasterData(
   }
 
   // Revoke asks for a reason (docs/ssk/ux.md rule 5) in a native dialog.
-  const revokeSummary = summaryBox("ssk-revoke-summary");
-  const revokeTitle = formHeading("ssk-revoke-title");
-  const revokeSpecs: FieldSpec[] = [
-    { id: "ssk-revoke-reason", label: say("revokeReason") }
-  ];
-  const revokeForm = el(
-    "form",
-    { id: "ssk-revoke-form", class: "admin-form", novalidate: true },
-    revokeTitle,
-    revokeSummary,
-    field(revokeSpecs[0]!, el("textarea", { rows: "3", maxlength: "1000" })),
-    formActions(
-      el(
-        "button",
-        { type: "submit", id: "ssk-revoke-submit", class: "btn-primary" },
-        say("revoke")
-      ),
-      el(
-        "button",
-        {
-          type: "button",
-          class: "btn-secondary",
-          "data-ssk-cancel-revoke": ""
-        },
-        say("cancel")
-      )
-    )
-  );
-  const revokeDialog = dialogBox(
-    { id: "ssk-revoke-dialog", "aria-labelledby": "ssk-revoke-title" },
-    revokeForm
+  const revoke = askDialog(
+    "ssk-revoke",
+    { id: "ssk-revoke-reason", label: say("revokeReason") },
+    el("textarea", { rows: "3", maxlength: "1000" }),
+    { cancel: say("cancel"), errSummary: say("errSummary") },
+    "data-ssk-cancel-revoke"
   );
 
-  async function submitRevoke({ data }: SubmitContext): Promise<void> {
-    const reason = String(data.get("reason") ?? "").trim();
+  async function submitRevoke(): Promise<void> {
+    const reason = revoke.value();
 
     if (!state.revoking) return;
     if (reason.length < 10) {
-      flag(revokeSummary, revokeForm, revokeSpecs, {
-        "ssk-revoke-reason": say("errReasonShort")
-      });
+      revoke.show(undefined, say("errReasonShort"));
 
       return;
     }
@@ -1066,11 +1039,7 @@ export function mountSskMasterData(
     const result = await api.revokeOfficeHolder(state.revoking.id, reason);
 
     if (!result.ok) {
-      flag(
-        revokeSummary,
-        revokeForm,
-        revokeSpecs,
-        {},
+      revoke.show(
         result.code === "STATE_CONFLICT"
           ? say("errTermEnded")
           : failureText(result, words)
@@ -1079,9 +1048,7 @@ export function mountSskMasterData(
       return;
     }
 
-    flag(revokeSummary, revokeForm, revokeSpecs, {});
-    revokeDialog.close();
-    revokeForm.reset();
+    revoke.close();
     state.revoking = null;
     notify(say("revokedHolder"));
     await loadHolders();
@@ -1254,12 +1221,6 @@ export function mountSskMasterData(
 
   // ---- assemble ----------------------------------------------------------------
 
-  /** A list of units that acts as soon as one is chosen. */
-  const unitChooser = (label: string, list: HTMLElement): HTMLElement =>
-    styled(field({ id: list.id, label }, list), {
-      "max-inline-size": "24rem",
-      "margin-block-end": "var(--sp-4)"
-    });
   const canAssign = caps.assignHolders && caps.manageUnits;
 
   fill(
@@ -1276,7 +1237,10 @@ export function mountSskMasterData(
       ? section(
           "ssk-holders",
           say("holdersHeading"),
-          unitChooser(say("filterUnit"), holderFilter),
+          chooser(
+            { id: "ssk-holder-filter", label: say("filterUnit") },
+            holderFilter
+          ),
           holdersBody,
           // The account picker is gated by `ssk.units.manage`, so assigning
           // needs both keys to be usable.
@@ -1286,11 +1250,11 @@ export function mountSskMasterData(
     section(
       "ssk-areas",
       say("areasHeading"),
-      unitChooser(say("areasUnit"), areasSelect),
+      chooser({ id: "ssk-areas-unit", label: say("areasUnit") }, areasSelect),
       areasBody,
       caps.manageUnits ? areasForm : null
     ),
-    caps.revokeHolders && caps.readHolders ? revokeDialog : null,
+    caps.revokeHolders && caps.readHolders ? revoke.dialog : null,
     stepUpDialog(SSK_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),
       message: say("stepUpMessage"),
@@ -1329,14 +1293,13 @@ export function mountSskMasterData(
     );
     if (!holder) return;
     state.revoking = holder;
-    revokeTitle.textContent = say("revokeTitle", { holder: holder.holderName });
-    flag(revokeSummary, revokeForm, revokeSpecs, {});
-    revokeForm.reset();
-    revokeDialog.showModal();
-    input(revokeForm, "ssk-revoke-reason").focus();
+    revoke.open(
+      say("revokeTitle", { holder: holder.holderName }),
+      say("revoke")
+    );
   });
   onAction("[data-ssk-cancel-revoke]", () => {
-    revokeDialog.close();
+    revoke.close();
     state.revoking = null;
   });
 

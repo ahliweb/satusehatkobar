@@ -55,11 +55,14 @@ import {
 import {
   el,
   emptyState,
+  field,
   fill,
   formatCalendarDay,
   listProblem,
   pill,
   section,
+  select,
+  sharing,
   table,
   wibToday
 } from "./ssk-ui-kit";
@@ -157,72 +160,50 @@ export function mountSskAgendaList(
       label: say(AGENDA_STATUS_KEY[status])
     }))
   ];
+  const searchInput = el("input", { type: "search", maxlength: "100" });
+  const clearButton = el(
+    "button",
+    {
+      type: "button",
+      class: "btn-secondary",
+      id: "ssk-agenda-clear-search",
+      "data-ssk-clear-search": ""
+    },
+    say("clearSearch")
+  );
   const filterForm = el(
     "form",
     {
       id: "ssk-agenda-filter",
-      class: "admin-create-form",
+      class: "admin-filter-form",
       role: "search",
       novalidate: true,
-      "aria-labelledby": "ssk-agenda-filter-legend"
+      "aria-label": say("filterLegend")
     },
-    el(
-      "p",
-      { class: "form-legend", id: "ssk-agenda-filter-legend" },
-      say("filterLegend")
-    ),
-    el("label", { for: "ssk-agendafilter-search" }, say("fieldSearch")),
-    el("input", {
-      id: "ssk-agendafilter-search",
-      name: "search",
-      type: "search",
-      maxlength: "100",
-      "aria-describedby": "ssk-agendafilter-search-hint"
-    }),
-    el(
-      "span",
-      { id: "ssk-agendafilter-search-hint", class: "cell-muted" },
-      say("hintSearch")
-    ),
-    el("label", { for: "ssk-agendafilter-status" }, say("fieldStatusFilter")),
-    el(
-      "select",
-      { id: "ssk-agendafilter-status", name: "status" },
-      ...statusOptions.map((option) =>
-        el("option", { value: option.value }, option.label)
+    ...sharing(
+      field(
+        { id: "ssk-agendafilter-search", label: say("fieldSearch") },
+        searchInput
+      ),
+      select(
+        { id: "ssk-agendafilter-status", label: say("fieldStatusFilter") },
+        statusOptions
       )
     ),
     el(
       "button",
-      { type: "submit", id: "ssk-agenda-search" },
+      { type: "submit", id: "ssk-agenda-search", class: "btn-secondary" },
       say("searchButton")
-    )
+    ),
+    clearButton
   );
-  const clearHost = el("div", { id: "ssk-agenda-clear-host" });
-  const searchInput = filterForm.querySelector<HTMLInputElement>(
-    "#ssk-agendafilter-search"
-  )!;
   const statusSelect = filterForm.querySelector<HTMLSelectElement>(
     "#ssk-agendafilter-status"
   )!;
   const filtered = (): boolean => state.search !== "" || state.status !== "";
 
   function renderClear(): void {
-    fill(
-      clearHost,
-      filtered()
-        ? el(
-            "button",
-            {
-              type: "button",
-              class: "module-toggle",
-              id: "ssk-agenda-clear-search",
-              "data-ssk-clear-search": ""
-            },
-            say("clearSearch")
-          )
-        : null
-    );
+    clearButton.hidden = !filtered();
   }
 
   // ---- the period ----------------------------------------------------------
@@ -548,7 +529,7 @@ export function mountSskAgendaList(
     ? createAgendaForm({
         say,
         prefix: "ssk-agenda",
-        legend: say("formLegend"),
+        title: { headingId: "ssk-agenda-new-heading" },
         hint: say("formHint"),
         submitLabel: say("saveAgenda")
       })
@@ -618,7 +599,6 @@ export function mountSskAgendaList(
       "ssk-agendas",
       say("listTitle"),
       filterForm,
-      clearHost,
       periodBar,
       calendarHost,
       dayNote,
@@ -629,9 +609,6 @@ export function mountSskAgendaList(
       ? section("ssk-agenda-new", say("formLegend"), createForm.form)
       : null
   );
-  // The legend of the form repeats the section heading; keep the heading only.
-  createForm?.form.querySelector(".form-legend")?.remove();
-  createForm?.form.setAttribute("aria-labelledby", "ssk-agenda-new-heading");
   renderAll();
 
   onSubmit("ssk-agenda-filter", async () => {
