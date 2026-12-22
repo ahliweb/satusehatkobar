@@ -24,7 +24,7 @@ function storeOrigin(endpoint: string): string | null {
   return url &&
     (url.protocol === "https:" ||
       (url.protocol === "http:" && LOOPBACK.has(url.hostname))) &&
-    [url.origin, `${url.origin}/`].includes(endpoint)
+    endpoint.replace(/\/$/, "") === url.origin
     ? url.origin
     : null;
 }
