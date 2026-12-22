@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:506ae8d4b4e36401c59cac6bdfd342a8076dca43dc8c0d52fdf1164635e56079 -->
+<!-- i18n-source-hash: sha256:3dacb0cce5412d81513f22f5c5399e58d19594a7dee49ed8fdcd3b60298cde67 -->
 
 # `ssk`
 
@@ -85,7 +85,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 Daftar sumber dana dan kode rekening yang diisi admin, dan sesudahnya pemeriksaan tarif Perbup 12/2025 (OD-05); logo pada kop surat (isu #251); impor yang mencatat jabatan banyak pegawai sekaligus; cara menetapkan pola nomor resmi (OD-03; deret nomor memakai pola contoh); server yang menjalankan pemindai berkas (OD-26); bucket yang menyimpan pindaian bertanda tangan, dan pembersih objek tanpa baris (OD-25); jadwal retensi (OD-09: kedua puluh satu tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
 
-Tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit pertama dibuat lewat perintah operator S1/26 dan bukan lewat API. Batas S1/03 yang diketahui: admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; Plt dan Plh boleh tumpang tindih satu sama lain. Tidak ada larangan menetapkan diri sendiri; penjaganya step-up, nomor keputusan, dan baris audit, dan apakah itu cukup adalah OD-29.
+Tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit pertama dibuat lewat perintah operator S1/26 dan bukan lewat API. Batas S1/03 yang diketahui: admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri dan butuh adminnya sendiri; platform tidak punya operasi yang memindahkan kantor ke induk lain, dan memindahkannya dengan tangan di basis data akan meninggalkan unitnya; Plt dan Plh boleh tumpang tindih satu sama lain. Tidak ada larangan menetapkan diri sendiri; penjaganya step-up, nomor keputusan, dan baris audit, dan apakah itu cukup adalah OD-29.
 
 ## Penyimpangan dari hulu
 
