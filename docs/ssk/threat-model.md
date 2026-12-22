@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.6`
+- Version: `v0.3.7`
 - Last updated: `2026-12-22`
-- Changeset: `THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Changeset: `THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -86,7 +86,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 2, 3. **Jenis:** penyangkalan. **Risiko:** sedang.
 - **Cara:** pejabat mengatakan tidak pernah menolak atau mencabut.
 - **Mitigasi:** buku keputusan hanya tambah, memuat jabatan, kapasitas, alasan, waktu, dan sidik jari isi; aplikasi tidak punya hak UPDATE atau DELETE. Setiap keputusan dan setiap penolakannya diaudit dengan kode saja (`ssk.approval.decided` dan `ssk.approval.decision_refused`).
-- **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA wajib untuk pejabat dan admin lembaga (OD-11). Akun operator surat tidak wajib MFA, jadi peminjaman akun operator hanya ditahan kebijakan dan verifikasi ulang pada tindakan berisiko.
+- **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA wajib untuk pejabat dan admin lembaga (OD-11). **Kewajiban itu belum ditegakkan kode** (22 Desember 2026): pejabat yang belum mendaftarkan faktor tetap dapat masuk dan memutuskan dengan kata sandi, jadi sampai ditegakkan yang menahan hanya kebijakan. Akun operator surat tidak wajib MFA dan tidak punya tindakan berverifikasi ulang, jadi peminjaman akun operator hanya ditahan kebijakan.
 
 ### THR-009 Pemberitahuan membocorkan isi
 
@@ -254,6 +254,10 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.7
+
+- THR-008: sisa risiko ditulis menurut keadaan kode. Kewajiban MFA bagi pejabat dan admin lembaga belum ditegakkan, dan verifikasi ulang yang disebut untuk akun operator tidak ada.
 
 ### 2026-12-22 - v0.3.6
 
