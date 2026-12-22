@@ -479,11 +479,11 @@ AWCMS_LOCK=/opt/awcms-jobs/locks
 #   periodic, and a timer would pile up confidential copies of the whole tenant.
 
 # ssk:files:scan
-#   No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed).
-#   Without one the job can only reject files that fail the structural pre-check
-#   and report the others as held in quarantine, so a timer would repeat that
-#   for nothing. The owner schedules it, every few minutes, when a product is
-#   configured.
+#   No scanner is installed yet (ADR-SSK-0008: a ClamAV daemon on our own
+#   server, a step of the owner). Without one the job can only reject files that
+#   fail the structural pre-check and report the others as held in quarantine,
+#   so a timer would repeat that for nothing. The owner schedules it, every few
+#   minutes, once the daemon runs.
 
 # telegram:chat:rekey
 #   A key-rotation action (Issue #1098): run by an operator after adding a new
