@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.3`
+- Version: `v0.1.4`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -20,7 +20,7 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 
 | Butir                                              | Keadaan                                | Akibat bagi operator                                                                                                                                                                                                                      |
 | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OD-25: tempat penyimpanan pindaian bertanda tangan | (ditetapkan pemilik; belum ditetapkan) | Yang ada adalah adaptor direktori (`SSK_FILE_STORE_DIR`). Tanpa variabel itu unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Direktori itu wajib ikut cadangan (bagian 6 dan 7)                                             |
+| Wilayah, enkripsi, masa simpan, dan cadangan bucket pindaian (OD-25) | (ditetapkan pemilik; belum ditetapkan) | Bucketnya belum dibuat dan belum dibuktikan (penerapan.md bagian 12). Tanpa penyimpanan, unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Isinya wajib ikut cadangan (bagian 6 dan 7) |
 | Umur terbesar tanda tangan pemindai (OD-26)         | (ditetapkan pemilik; belum ditetapkan) | `clamd` belum dapat dipasang (bagian 8). Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
 | OD-03: pola nomor resmi                            | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi                                                                                                                         |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
@@ -137,20 +137,20 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 
 - **Cadangan harian dan salinan luar-host:** [penerapan.md](penerapan.md) langkah 9. Pembuatan dan pengunggahan cadangan luar-host adalah pekerjaan **pemilik**; operator menjalankan layanan `backup` dan `offsite-copy` dan memeriksa hasilnya.
 - **Jam (usulan, menunggu keputusan pemilik):** cadangan 18.00 UTC (01.00 WIB), salinan luar-host 18.15 UTC, latihan pemulihan mingguan. Bawaan template, 02.00 UTC, jatuh pada 09.00 WIB. Jadwal pekerja tidak menetapkan zona waktu dan mengikuti zona server; tetapkan dan catat saat memasang. Contoh baris cron ada di penerapan.md langkah 9.
-- **Direktori berkas harus ikut cadangan** bersama basis data, dalam jendela yang sama (bagian 8). Basis data tanpa berkasnya hanya menyisakan sidik jari.
-- **Latihan pemulihan:** `docker compose -p "$P" $F --profile restore-drill run --rm restore-drill`. Ia memulihkan ke basis data sementara, memeriksa, lalu membuangnya; ia tidak dapat menyentuh basis data hidup. Berhasil bila keluar dengan status 0 dan menambah bukti di volume cadangan. **Produksi tidak dibuka sebelum satu latihan berhasil.** Latihan menguji basis data; ia tidak menguji direktori berkas, jadi periksa secara terpisah bahwa isi direktori pada salinan cadangan dapat dibaca.
+- **Isi penyimpanan pindaian harus ikut cadangan** bersama basis data, dalam jendela yang sama (bagian 8). Basis data tanpa berkasnya hanya menyisakan sidik jari.
+- **Latihan pemulihan:** `docker compose -p "$P" $F --profile restore-drill run --rm restore-drill`. Ia memulihkan ke basis data sementara, memeriksa, lalu membuangnya; ia tidak dapat menyentuh basis data hidup. Berhasil bila keluar dengan status 0 dan menambah bukti di volume cadangan. **Produksi tidak dibuka sebelum satu latihan berhasil.** Latihan menguji basis data; ia tidak menguji pindaian, jadi periksa secara terpisah bahwa isi penyimpanan pada salinan cadangan dapat dibaca.
 - **Umur cadangan:** `ops/ssk-backup-age-check.sh` gagal bila cadangan berhasil terakhir lebih tua dari 26 jam (bagian 10).
-- **Pemulihan sungguhan** (basis data rusak, migrasi gagal separuh, data terhapus): pekerjaan yang diputuskan **pemilik**, bukan otomatis. Prosedur ada di [deployment.md](../deployment.md): bagian "Restore drills default to isolated/disposable" untuk perintah pemulihan ke basis data yang ditentukan, dan paragraf "DB recovery when a rollback is not schema-compatible" untuk keputusan memulihkan atau memperbaiki maju. Urutannya: (1) hentikan `cms` agar tidak ada tulisan baru; (2) pulihkan **dulu ke basis data sementara** dan periksa; (3) pemilik memutuskan memulihkan ke basis data hidup; (4) pulihkan direktori berkas dari jendela cadangan yang sama; (5) nyalakan `cms`.
+- **Pemulihan sungguhan** (basis data rusak, migrasi gagal separuh, data terhapus): pekerjaan yang diputuskan **pemilik**, bukan otomatis. Prosedur ada di [deployment.md](../deployment.md): bagian "Restore drills default to isolated/disposable" untuk perintah pemulihan ke basis data yang ditentukan, dan paragraf "DB recovery when a rollback is not schema-compatible" untuk keputusan memulihkan atau memperbaiki maju. Urutannya: (1) hentikan `cms` dan jadwal pemindai agar tidak ada tulisan baru; (2) pulihkan **dulu ke basis data sementara** dan periksa; (3) pemilik memutuskan memulihkan ke basis data hidup; (4) pulihkan isi penyimpanan pindaian dari jendela cadangan yang sama; (5) nyalakan `cms` dan jadwal pemindai.
 - **Sesudah pemulihan, periksa:** `bun run ssk:metrics:check` berakhir `success` (khususnya selisih buku nomor dan dokumen 0), tiga atau empat surat contoh dapat dibuka dan pindaiannya dapat diunduh.
 - **Kehilangan data sejak cadangan terakhir** dilaporkan ke pemilik apa adanya (waktu cadangan terakhir dan perkiraan jumlah surat yang terbit sesudahnya, dari buku nomor surat yang masih tercetak atau tersalin). Nomor yang terbit sesudah cadangan dan hilang **tidak boleh dipakai ulang** untuk surat lain tanpa keputusan pemilik; lihat bagian 13.
 
 ## 8. Berkas pindaian dan pemindai
 
-- **Direktori (operator, atas keputusan pemilik, OD-25):** satu jalur mutlak di luar direktori yang dilayani web server, pada volume yang masuk cadangan host, pemilik pengguna layanan `cms`, mode `0700`. Variabel `SSK_FILE_STORE_DIR=<jalur mutlak>` ([penerapan.md](penerapan.md) bagian 12); mulai ulang `cms`. Tanpa variabel itu unggah dan unduh menjawab `503` dan **tidak ada** yang disimpan di mana pun.
-- **Layanan `jobs` juga membutuhkannya** untuk pemindaian. Ekspor keluar memasangnya sendiri, hanya-baca (bagian 15).
+- **Penyimpanan (OD-25, ADR-SSK-0015):** di produksi satu bucket privat Cloudflare R2, dipasang lewat `ops/ssk/object-store.override.yaml`; di staging dan mesin lokal boleh satu direktori (`SSK_FILE_STORE_DIR`). **Bucketnya belum dibuat**; langkahnya di [penerapan.md](penerapan.md) bagian 12. Tanpa penyimpanan yang sah unggah dan unduh menjawab `503`, dan **tidak ada** yang disimpan di mana pun.
+- **Layanan `jobs` dan `jobs-dedicated` membaca penyimpanan yang sama** untuk pemindaian dan ekspor (bagian 15), dengan pasangan kunci yang hanya dapat membaca.
 - **Pemindai (OD-26, ADR-SSK-0008):** daemon ClamAV di server sendiri, layanan `clamav` dan pengunduh tanda tangannya `clamav-signatures` di `ops/ssk/clamav.override.yaml`. **Belum dipasang**; langkahnya di penerapan.md bagian 13. `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur, menanyakan sisanya ke daemon, dan **menahan** (`pending`) setiap berkas yang tidak mendapat jawaban pasti. Berkas yang ditahan tidak dapat diunduh (`409 FILE_NOT_READY`). Itu keadaan aman, bukan galat.
-- **Berkas yatim** (unggah dibatalkan setelah berkas ditulis): jangan menghapus sendiri. Daftar kunci yang tidak ada di kolom `storage_key` tabel `awcms_ssk_document_files` ditinjau bersama pemilik. Pembersih terjadwal belum ada.
-- **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: `201`, `scanStatus: pending`, satu berkas bermode `0600` di direktori.
+- **Berkas yatim** (objek tanpa baris, karena proses mati di tengah unggahan): jangan menghapus sendiri. Cara menemukannya ada di penerapan.md bagian 12; hasilnya ditinjau bersama pemilik. Pembersih terjadwal belum ada.
+- **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: `201`, `scanStatus: pending`, dan satu objek baru di penyimpanan.
 
 **Kode alasan berkas yang ditahan.** Pekerjaan pemindaian mencetaknya di baris statusnya, misalnya `3 file(s) are held in quarantine without a verdict (scan_limit_exceeded: 3); scanner: clamd.`, dan mencatat `fileId` tiap berkas di lognya. Bila daemonnya mati, hanya berkas yang sedang diperiksa saat itu yang disebut.
 
@@ -210,7 +210,7 @@ Pada kecurigaan kebocoran data pribadi, rahasia, atau berkas pindaian: **hentika
 
 1. **Jangan** menghapus, menimpa, atau merapikan log, baris audit, atau berkas yang terlibat. Salin baris log yang relevan ke berkas berizin 600 dengan waktu dan sumbernya.
 2. **Batasi** hanya bila perlu dan hanya atas keputusan pemilik: menghentikan `cms` (`docker compose -p "$P" $F stop cms`) memutus semua pengguna; mencabut satu peran lebih sempit.
-3. **Ukur** dari audit: tindakan dan ID sumber di `awcms_audit_events` (modul `ssk`) menunjukkan siapa membuka apa tanpa isinya. Pindaian memuat nama dan NIP (THR-012); anggap seluruh isi direktori berkas sebagai rahasia.
+3. **Ukur** dari audit: tindakan dan ID sumber di `awcms_audit_events` (modul `ssk`) menunjukkan siapa membuka apa tanpa isinya. Pindaian memuat nama dan NIP (THR-012); anggap seluruh isi penyimpanan pindaian sebagai rahasia.
 4. **Catat** garis waktu: kapan terdeteksi, oleh sinyal apa, apa yang dilakukan, siapa yang memutuskan. Sertakan versi rilis yang berjalan.
 5. **Laporkan** ke pemilik dengan fakta terukur dan yang belum diketahui, tanpa dugaan. Penilaian dampak dan kewajiban pemberitahuan ada pada pemilik ([dpia.md](dpia.md), [threat-model.md](threat-model.md)).
 6. Setelah selesai, perbaikan ditulis sebagai isu terpisah; runbook ini diperbarui bila prosedurnya ternyata kurang.
@@ -225,7 +225,7 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 | Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja aktif di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
 | Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
 | Pejabat atau admin tidak dapat masuk                | MFA belum diaktifkan atau perangkat hilang                                                                    | Layar keamanan akun                                                                  | Prosedur pemulihan MFA platform; jangan menurunkan syarat MFA                                               |
-| `503` saat mengunggah pindaian                      | `SSK_FILE_STORE_DIR` belum diset atau direktori tidak dapat ditulis                                           | Bagian 8                                                                             | Operator memperbaiki variabel atau izin direktori                                                           |
+| `503` saat mengunggah pindaian                      | Penyimpanan belum dikonfigurasi, konfigurasinya keliru, atau bucket atau direktorinya tidak terjangkau        | Bagian 8, `config:validate`, dan log `SSK file store request failed`                 | Operator memperbaiki konfigurasi, kunci, atau izin direktori                                                |
 | Pindaian tidak dapat diunduh (`409 FILE_NOT_READY`) | Berkas masih `pending` di pemindaian                                                                          | Bagian 8 dan 10                                                                      | Menunggu pemindaian; kode alasannya di bagian 8                                                                      |
 | Pengajuan ditolak `MEMBER_CONFLICT`                 | Seorang pegawai sudah ditugaskan pada waktu yang sama di ST lain                                              | Penolakan dicatat di audit sebagai pengajuan ditolak dengan alasan `member_conflict` | Pembuat mengubah tanggal atau anggota; ini fungsi sistem (REQ-010)                                          |
 | Surat terbit salah                                  | Isi atau pegawai salah                                                                                        | SOP-003                                                                              | Pejabat akhir mencabut (bagian 14), lalu ST baru                                                            |
@@ -272,7 +272,7 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 ## 17. Yang belum ada
 
 - Pembersih terjadwal untuk berkas yatim.
-- Adaptor penyimpanan objek (OD-25).
+- Bucket pindaian di Cloudflare R2, kuncinya, pembuktiannya, dan cadangannya (OD-25; penerapan.md bagian 12).
 - `clamd` di server mana pun, batas umur tanda tangannya, dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13).
 - Saluran dan penerima peringatan, penggores metrik, dan batas memori.
 - Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK.
@@ -281,6 +281,10 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.4
+
+- Bagian 8: penyimpanan pindaian berupa bucket privat (ADR-SSK-0015) atau direktori, dan cara membaca kegagalannya. Bagian 1, 12, dan 17 mengikuti.
 
 ### 2026-12-22 - v0.1.3
 

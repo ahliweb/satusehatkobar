@@ -1,0 +1,36 @@
+# ops/ssk/object-store.override.yaml - the private bucket for signed scans of Satu
+# Sehat Kobar (SSK), ADR-SSK-0015. The owner chose Cloudflare R2.
+#
+# A fragment like traefik.override.yaml. Use it ON TOP of compose.production.yaml, with
+# the other fragments of the stack. It names the bucket for the three services that need
+# it, and nothing else:
+#   - `cms` gets the pair of keys that may write, read and delete;
+#   - `jobs` (the malware scan) and `jobs-dedicated` (the exit export) get a second pair
+#     that may only read.
+#
+# The values belong in the `.env` of the stack, never in apps/cms/.env: every service
+# reads that file, so the jobs would hold the pair that writes.
+#
+# SSK_FILE_STORE_DIR must be empty in apps/cms/.env. With a directory AND a bucket the
+# application uses neither, and every upload answers 503 (docs/ssk/penerapan.md
+# section 12).
+
+x-read-only-store: &read-only-store
+  SSK_FILE_STORE_S3_ENDPOINT: ${SSK_FILE_STORE_S3_ENDPOINT:?SSK_FILE_STORE_S3_ENDPOINT is required (the origin of the S3 API)}
+  SSK_FILE_STORE_S3_BUCKET: ${SSK_FILE_STORE_S3_BUCKET:?SSK_FILE_STORE_S3_BUCKET is required}
+  SSK_FILE_STORE_S3_ACCESS_KEY_ID: ${SSK_FILE_STORE_S3_READ_ACCESS_KEY_ID:?SSK_FILE_STORE_S3_READ_ACCESS_KEY_ID is required (the pair that only reads)}
+  SSK_FILE_STORE_S3_SECRET_ACCESS_KEY: ${SSK_FILE_STORE_S3_READ_SECRET_ACCESS_KEY:?SSK_FILE_STORE_S3_READ_SECRET_ACCESS_KEY is required (the pair that only reads)}
+
+services:
+  cms:
+    environment:
+      SSK_FILE_STORE_S3_ENDPOINT: ${SSK_FILE_STORE_S3_ENDPOINT}
+      SSK_FILE_STORE_S3_BUCKET: ${SSK_FILE_STORE_S3_BUCKET}
+      SSK_FILE_STORE_S3_ACCESS_KEY_ID: ${SSK_FILE_STORE_S3_ACCESS_KEY_ID:?SSK_FILE_STORE_S3_ACCESS_KEY_ID is required (the pair that writes)}
+      SSK_FILE_STORE_S3_SECRET_ACCESS_KEY: ${SSK_FILE_STORE_S3_SECRET_ACCESS_KEY:?SSK_FILE_STORE_S3_SECRET_ACCESS_KEY is required (the pair that writes)}
+
+  jobs:
+    environment: *read-only-store
+
+  jobs-dedicated:
+    environment: *read-only-store

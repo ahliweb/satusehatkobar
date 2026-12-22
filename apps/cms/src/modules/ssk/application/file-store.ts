@@ -14,11 +14,11 @@
  *   2. NEVER OVERWRITE. `put` refuses an existing key, so a replayed key cannot
  *      replace the bytes of another document.
  *
- * Adapters: the filesystem adapter (`infrastructure/filesystem-file-store.ts`) keeps
- * files under one configured directory and serves the local and test environments and
- * a single-host deployment. A private object bucket adapter is the owner's choice and
- * is not written: it would implement this same interface (OD in
- * `docs/ssk/keputusan-terbuka.md`). Callers hold the port, never an adapter.
+ * Adapters: the object storage adapter (`infrastructure/s3-file-store.ts`) is the one for
+ * production (OD-25, ADR-SSK-0015); the filesystem adapter
+ * (`infrastructure/filesystem-file-store.ts`) keeps files under one configured directory
+ * and serves the local and test environments. Callers hold the port, never an adapter,
+ * and call it outside any database transaction: a store may take seconds to answer.
  */
 export class SskFileStoreError extends Error {
   constructor(
@@ -33,14 +33,15 @@ export class SskFileStoreError extends Error {
 export interface SskFileStore {
   /** Writes `bytes` under `key`; throws `SskFileStoreError("exists")` if the key is taken. */
   put(key: string, bytes: Uint8Array): Promise<void>;
-  /** Reads the object, at most `maxBytes`; `null` when there is no such object. */
+  /**
+   * Reads the object, at most `maxBytes`. `null` means that the store answered and holds no
+   * such object: the scanner rejects the file for good on it. Whatever else goes wrong is
+   * `SskFileStoreError("unavailable")`.
+   */
   get(key: string, maxBytes: number): Promise<Uint8Array | null>;
   /** Removes the object; absent is success. Used to undo a write whose row was refused. */
   remove(key: string): Promise<void>;
 }
-
-/** The environment variable that names the directory of the filesystem adapter. */
-export const SSK_FILE_STORE_DIR_ENV = "SSK_FILE_STORE_DIR";
 
 export type SskFileStoreResolution =
   | { configured: true; store: SskFileStore }
