@@ -13,7 +13,8 @@
  *              the position, once the person has moved.
  *   TST-078-5  the rank may be empty, the travel class may not.
  *   TST-078-6  after a transfer the former position does not count, and the new
- *              institution records its own, from the day of the transfer at the earliest.
+ *              institution records its own.
+ *   TST-078-8  the new institution records nothing for the days before the transfer.
  *
  * What the letters print of it (TST-078-1, -2, -6, -7) is in
  * `ssk-issuance-db.integration.test.ts`; the routes are in
@@ -439,7 +440,7 @@ suite("ssk staff positions: database layer (issue #249, REQ-078)", () => {
       });
     });
 
-    test("TST-078-6: a day before the person came to the unit is refused, and the first day that is not is named", async () => {
+    test("TST-078-8: a day before the person came to the unit is refused, and the first day that is not is named", async () => {
       await rolledBack(async (tx) => {
         const person = world.employments.execBidang;
         const recorded = await dayAt(tx, -30);

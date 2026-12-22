@@ -25,8 +25,7 @@
  *   TST-078-1  the rank, the position and the travel class of an employee are recorded
  *              and listed (`/api/v1/ssk/staff-positions`, issue #249).
  *   TST-078-4  an employee of another institution is answered like an unknown one.
- *   TST-078-6  after a transfer the new institution enters no day before it, and the
- *              former one gets the answer about an unknown person.
+ *   TST-078-8  after a transfer the new institution enters no day before it.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -1968,7 +1967,7 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       expect(stored!.body).not.toMatch(/Ketua|Penata|Pegawai/);
     });
 
-    test("TST-078-6: after a transfer the new institution enters no day before it, and the former one gets the answer about an unknown person, also to a replay", async () => {
+    test("TST-078-8: after a transfer the new institution enters no day before it, and the former one gets the answer about an unknown person, also to a replay", async () => {
       if (!handlerReady) return;
       const key = "md-staff-position-2";
       const body = bodyOf();

@@ -34,9 +34,10 @@ Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antre
 
 **Jabatan yang dicetak pada surat** adalah hal ketiga: pangkat, nama jabatan, dan tingkat biaya seorang pegawai (REQ-078). Ia data pegawai dan tidak memberi wewenang apa pun.
 
-- **Mencatat:** admin lembaga (`ssk.units.manage`), hanya untuk pegawai yang sekarang bekerja di unit dalam lembaganya. Unitnya dibaca dari data kepegawaian, bukan dipilih. Setelah pegawai pindah, lembaga barunya yang mencatat dan mengakhiri isian lama.
+- **Mencatat:** admin lembaga (`ssk.units.manage`), hanya untuk pegawai yang sekarang bekerja di unit dalam lembaganya. Unitnya dibaca dari data kepegawaian, bukan dipilih. Setelah pegawai pindah, lembaga barunya yang mencatat dan mengakhiri isian lama, mulai hari kepindahannya.
 - **Mengubah:** isian yang tercatat tidak berubah dan tidak dihapus. Ia hanya berakhir pada tanggal mulai isian berikutnya, atau dibatalkan karena diganti. Database menolak yang lain (`sql/9029`).
-- **Membaca:** daftar lengkap dengan tingkat biayanya hanya untuk admin lembaga. Pangkat dan jabatan juga tampil di pemilih pegawai (`ssk.units.read`, dalam cakupan pembacanya) dan pada ST yang boleh dibaca: milik pelaksananya, dan milik pejabat yang menyetujuinya walaupun pejabat itu dari lembaga lain, misalnya Plt. dari dinas. Jabatan pegawai lain di lembaga itu tetap tertutup.
+- **Membaca:** daftar lengkap dengan tingkat biayanya hanya untuk admin lembaga. Pangkat dan jabatan juga tampil di pemilih pegawai (`ssk.units.read`, dalam cakupan pembacanya) dan pada ST yang boleh dibaca: milik pelaksananya, dan milik penanda tangan ST walaupun ia dari lembaga lain, misalnya Plt. dari dinas. Dari penanda tangan itu hanya jabatan yang berlaku hari itu yang terbuka; jabatan pejabat lain yang ikut menyetujui dan pegawai lain di lembaganya tetap tertutup.
+- **Yang diperiksa database adalah lembaganya, bukan izinnya**, sama dengan tabel SSK yang lain. Di dalam satu lembaga, APIlah yang mencegah pegawai biasa mencatat jabatan atau membaca tingkat biaya rekannya.
 
 ## 3. Pemisahan tugas
 

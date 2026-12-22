@@ -136,6 +136,8 @@ Pelakunya admin lembaga tempat pegawai itu bekerja. Lakukan saat pegawai baru ma
 
 ST memakai isian pada hari pengajuannya. Bila perubahan harus ikut tercetak pada ST yang masih ditinjau, pejabat mengembalikannya lalu pembuatnya mengajukan lagi.
 
+Pegawai yang pindah unit dicatat ulang oleh lembaga barunya, dengan tanggal mulai paling awal hari kepindahannya. Mutasinya sendiri dicatat di data kepegawaian pada harinya, bukan sebelumnya: SSK memakai unit baru begitu mutasi tersimpan (isu #254).
+
 ## Changelog
 
 ### 2026-12-22 - v0.1.2

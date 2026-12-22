@@ -478,6 +478,7 @@ Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pega
 - **TST-078-5:** Given pegawai non-ASN, When pangkatnya dikosongkan, Then isian diterima dan tingkat biaya tetap wajib.
 - **TST-078-6:** Given pegawai pindah unit dan jabatannya di unit baru belum dicatat, When ST-nya diajukan, Then jabatan lama tidak tercetak dan pegawai itu tampil sebagai belum terisi.
 - **TST-078-7:** Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
+- **TST-078-8:** Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
 
 ## CAP-06 Akses, audit, dan privasi
 

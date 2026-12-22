@@ -5672,7 +5672,7 @@ paths:
         - Data induk
       operationId: sskStaffPositionRecord
       summary: "Mencatat pangkat, jabatan, dan tingkat biaya seorang pegawai"
-      description: "Mencatat jabatan seorang pegawai mulai effectiveFrom, tanggal kalender WIB. Unitnya diturunkan server dari penempatan pegawai saat ini. Jabatan yang mencakup tanggal itu berakhir pada tanggal itu, dan jabatan baru berlaku sampai jabatan berikutnya yang sudah tercatat, bila ada. Isian dengan tanggal mulai yang sama menggantikan isian lama: baris lama dibatalkan, tidak dihapus. Tanggal mulai yang lebih awal daripada jabatan yang sudah berjalan ditolak, karena isiannya tidak akan pernah berlaku. Pegawai yang tidak ada, sudah berhenti, tidak punya unit, atau berada di luar cakupan dijawab sama: 400 VALIDATION_ERROR pada employmentId. Surat yang sudah diajukan atau terbit tidak berubah. Pangkat dan jabatan tidak masuk jejak audit. Jawabannya baris pegawai itu seperti pada daftar."
+      description: "Mencatat jabatan seorang pegawai mulai effectiveFrom, tanggal kalender WIB. Unitnya diturunkan server dari penempatan pegawai saat ini. Jabatan yang mencakup tanggal itu berakhir pada tanggal itu, dan jabatan baru berlaku sampai jabatan berikutnya yang sudah tercatat, bila ada. Isian dengan tanggal mulai yang sama menggantikan isian lama: baris lama dibatalkan, tidak dihapus. Tanggal mulai yang lebih awal daripada jabatan yang sudah berjalan ditolak, karena isiannya tidak akan pernah berlaku; begitu pula tanggal sebelum pegawai itu bekerja di unitnya sekarang, karena hari-hari itu milik unit lamanya. Pegawai yang tidak ada, sudah berhenti, tidak punya unit, atau berada di luar cakupan dijawab sama: 400 VALIDATION_ERROR pada employmentId, juga pada pengulangan dengan Idempotency-Key yang sama. Surat yang sudah diajukan atau terbit tidak berubah. Pangkat dan jabatan tidak masuk jejak audit. Jawabannya baris pegawai itu seperti pada daftar."
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-078
@@ -14233,7 +14233,7 @@ components:
           type: string
           format: uuid
         rankGrade:
-          description: "Pangkat dan golongan, misalnya Penata, III/c. Kosong atau null untuk non-ASN."
+          description: "Pangkat dan golongan, misalnya Penata, III/c. Tidak dikirim atau null untuk non-ASN."
           type:
             - string
             - "null"

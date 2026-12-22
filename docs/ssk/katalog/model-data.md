@@ -53,13 +53,13 @@ Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforc
 
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
-- **Aturan:** Masa berlaku tidak tumpang tindih per employment_id di antara baris yang tidak dibatalkan (EXCLUDE). Isinya hanya tambah (trigger): jabatan baru menutup baris yang mencakup tanggal mulainya dan berlaku sampai jabatan berikutnya yang sudah tercatat; baris dengan tanggal mulai yang sama, dan baris yang mulai sesudahnya untuk unit lain, dibatalkan (voided_at), tidak dihapus. Sebuah baris hanya dihitung selama pegawai bekerja di unit yang dicatatnya. Yang menulis hanya admin lembaga tempat pegawai itu bekerja sekarang. Tidak dapat dibaca peran worker maupun peran ekspor, jadi ekspor keluar tidak membawanya (sql/9026, sql/9027).
+- **Aturan:** Masa berlaku tidak tumpang tindih per employment_id di antara baris yang tidak dibatalkan (EXCLUDE). Isinya hanya tambah (trigger): jabatan baru menutup baris yang mencakup tanggal mulainya dan berlaku sampai jabatan berikutnya yang sudah tercatat; baris dengan tanggal mulai yang sama, dan baris yang mulai sesudahnya untuk unit lain, dibatalkan (voided_at), tidak dihapus. Tanggal mulai tidak lebih awal daripada saat pegawai masuk ke unitnya sekarang (aplikasi). Sebuah baris hanya dihitung selama pegawai bekerja di unit yang dicatatnya. Yang menulis hanya admin lembaga tempat pegawai itu bekerja sekarang: lembaganya diperiksa API dan database, izinnya oleh API. Tidak dapat dibaca peran worker maupun peran ekspor, jadi ekspor keluar tidak membawanya (sql/9026, sql/9027).
 - **Kebutuhan:** REQ-007, REQ-051, REQ-035, REQ-078
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `employment_id` | uuid | wajib | S2 | FK awcms_hr_employments; nama dan NIP dibaca lewat port, tidak disalin |
-| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units; unit tempat pegawai bekerja saat dicatat, diturunkan server (trigger) |
+| `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units; unit tempat pegawai bekerja saat dicatat, diturunkan server; trigger menolak unit lain |
 | `rank_grade` | text | opsional | S2 | pangkat dan golongan; kosong untuk non-ASN |
 | `position_title` | text | wajib | S2 | nama jabatan resmi |
 | `travel_class` | text | wajib | S1 | A, B, atau C menurut Perbup 2/2024 Pasal 7; dicetak pada SPD |
