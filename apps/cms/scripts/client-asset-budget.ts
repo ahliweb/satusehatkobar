@@ -2373,8 +2373,16 @@ export const READER_BUDGET_BYTES = 39_000;
  * above those screens is a server-rendered component and its words are rendered into
  * the page, so neither is in a script. Rounded up to the next 100 B plus a 100 B margin,
  * as S1/11 to S1/18 did.
+ *
+ * **The letter forms of Satu Sehat Kobar S1/28 (derived product) then raise it to
+ * 739,000 B**, MEASURED 738,812 B on a local build of the S1/28 head (+4,209 B
+ * over the 734,603 B above). The delta is the print style sheet `css/ssk-print.css`
+ * (1,391 B to 4,811 B: the clauses of a duty letter, the form of a travel order, its
+ * back sheet and the initials box; a clerk loads it only with a printed letter) and the
+ * letter template screen (+789 B: the standard structure, and the check that a
+ * form belongs to its letter). Same rounding rule as the raise above.
  */
-export const APP_BUDGET_BYTES = 734_800;
+export const APP_BUDGET_BYTES = 739_000;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

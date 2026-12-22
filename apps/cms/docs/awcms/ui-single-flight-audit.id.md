@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](ui-single-flight-audit.md)
 
-<!-- i18n-source-hash: sha256:81d88bc5c790e65a26216192b1bc9b6d81d56f4234fd134691bc2d34dd889412 -->
+<!-- i18n-source-hash: sha256:a600896fec5c732cc89aa2f55d714d7d3acd28307d11b9c9671b8dc38c85668c -->
 
 # Single flight secara bawaan: audit setiap form dan titik masuk mutasi
 
@@ -77,7 +77,7 @@ diklasifikasikan dilaporkan sebagai `none`, tidak pernah dibuang, dan fakta
 
 <!-- BEGIN GENERATED: single-flight-audit -->
 
-484 titik masuk di 132 berkas; 372 mengirim request yang mengubah data dan 112 tidak. Sebelum #1224 ke-372 itu dijaga `lockElement`/`mutateAndReload` pada 301, flag buatan sendiri pada 11, dan tidak ada sama sekali pada 60. Sesudahnya: 477 dari 484 dipasang lewat helper bersama (single flight secara bawaan); 7 sisanya adalah pengecualian terdaftar yang mempertahankan penjaganya sendiri yang sudah ditinjau.
+485 titik masuk di 132 berkas; 372 mengirim request yang mengubah data dan 113 tidak. Sebelum #1224 ke-372 itu dijaga `lockElement`/`mutateAndReload` pada 301, flag buatan sendiri pada 11, dan tidak ada sama sekali pada 60. Sesudahnya: 478 dari 485 dipasang lewat helper bersama (single flight secara bawaan); 7 sisanya adalah pengecualian terdaftar yang mempertahankan penjaganya sendiri yang sudah ditinjau.
 
 | Berkas                                             | Target                                         | Dipasang sebagai (kini) | Sebelum #1224                                                                                                                              | Sesudah #1224             | Idempotency-Key dikirim |
 | -------------------------------------------------- | ---------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ----------------------- |
@@ -203,6 +203,7 @@ diklasifikasikan dilaporkan sebagai `none`, tidak pernah dibuang, dan fakta
 | `src/lib/ui/ssk-master-data-screen.ts`             | `[data-ssk-cancel-revoke]`                     | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `ssk-template-form`                            | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `ssk-publish-form`                             | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-template-screen.ts`                | `[data-ssk-standard-blocks]`                   | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `[data-ssk-add-block]`                         | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `[data-ssk-remove-block]`                      | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `[data-ssk-move-block]`                        | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
