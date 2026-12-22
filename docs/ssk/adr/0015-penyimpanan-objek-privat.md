@@ -45,12 +45,22 @@ Pilihan A.
 1. **Alur di luar transaksi.** Unggah: transaksi pertama memeriksa izin, idempotensi, dan mengunci kunci; `put` di luar transaksi; transaksi kedua memeriksa ulang status lalu menyisipkan baris. Unduh: baca baris di bawah RLS, commit, baru `get`. Ada batas waktu, `remove` upaya terbaik bila hasil `put` tidak pasti, dan cara menemukan objek yatim.
 2. **`null` hanya untuk kunci yang pasti tidak ada.** Bucket hilang, ditolak (403), dan jawaban lain menjadi `unavailable`. Pemindai memeriksa bucket di awal. Alasannya: `null` membuat berkas `rejected` secara permanen (`file-scan.ts`, `sql/9025`).
 3. **Peralihan.** Pemindai dihentikan selama berkas disalin dan sidiknya diverifikasi.
-4. **Penulisan bersyarat dibuktikan.** Klien S3 bawaan Bun mungkin tidak mendukung `If-None-Match` (belum diverifikasi). Syarat menerima penyedia: dua `put` serentak atas kunci yang sama menghasilkan tepat satu keberhasilan. HEAD lalu PUT tidak setara.
+4. **Penulisan bersyarat dibuktikan.** Klien S3 bawaan Bun tidak mendukung `If-None-Match` (diperiksa 2026-12-22, lihat Pelaksanaan). Syarat menerima penyedia: dua `put` serentak atas kunci yang sama menghasilkan tepat satu keberhasilan. HEAD lalu PUT tidak setara.
 5. **`get` membatasi ukuran saat membaca aliran**, bukan sesudahnya.
 
 ## Diputuskan 2026-12-22
 
 Penyedia: Cloudflare R2 (pemilik). Penyedia baru dipakai setelah syarat nomor 4 lulus pada R2.
+
+## Pelaksanaan (2026-12-22)
+
+Kodenya ada dan diuji terhadap server tiruan yang berbicara S3. Belum ada bucket, jadi belum ada yang dibuktikan pada R2.
+
+- **Penulisan bersyarat (syarat 4).** `Bun.S3Client` 1.4.5 tidak punya pilihan untuk `If-None-Match`. Karena itu adaptor membuat alamat bertanda tangan di dalam proses, berlaku 60 detik, dan mengirimnya sendiri dengan `If-None-Match: *`. Alamat itu tidak pernah masuk jawaban, log, atau galat.
+- **Pembuktian pada bucket nyata.** `bun run ssk:file-store:check` menjalankan syarat 4 lima kali dan memeriksa bahwa kunci yang tidak ada dibedakan dari kegagalan. Dengan `--read-only` ia membuktikan bahwa pasangan kunci pekerjaan latar tidak dapat menulis. R2 baru dipakai setelah keduanya menjawab `OK`.
+- **Pemeriksaan bucket oleh pemindai (syarat 2)** dilakukan sebelum penolakan pertama karena objek tidak ada, bukan di awal setiap jalan. Penyimpanan harus dulu menunjukkan satu berkas lain milik tenant itu; bila tidak, jalannya berhenti dan tidak ada yang ditolak. Ini juga menangkap bucket yang benar namanya tetapi kosong, yang tidak terlihat dari memeriksa bucketnya saja.
+- **Dua pasang kunci.** Izin token R2 yang dipakai: "Object Read & Write" untuk `cms`, "Object Read only" untuk pemindai dan ekspor, masing-masing dibatasi ke satu bucket. Keduanya juga dapat mendaftar isi bucket.
+- **Berkas yatim (syarat 1)** hanya terjadi bila proses mati atau hasil `COMMIT` tidak diketahui. Baris tanpa objek lebih buruk daripada objek tanpa baris, jadi pada keadaan kedua objeknya dibiarkan. Cara menemukannya ada di [penerapan.md](../penerapan.md) bagian 12.
 
 ## Belum diputuskan
 

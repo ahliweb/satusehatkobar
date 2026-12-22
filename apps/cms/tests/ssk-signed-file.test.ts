@@ -9,10 +9,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import {
-  SskFileStoreError,
-  SSK_FILE_STORE_DIR_ENV
-} from "../src/modules/ssk/application/file-store";
+import { SskFileStoreError } from "../src/modules/ssk/application/file-store";
 import {
   isPdfContentType,
   judgeSignedFile,
@@ -215,18 +212,19 @@ describe("resolveSskFileStore fails closed", () => {
       configured: false,
       reason: "not_configured"
     });
-    expect(resolveSskFileStore({ [SSK_FILE_STORE_DIR_ENV]: "  " })).toEqual({
+    expect(resolveSskFileStore({ SSK_FILE_STORE_DIR: "  " })).toEqual({
       configured: false,
       reason: "not_configured"
     });
-    expect(
-      resolveSskFileStore({ [SSK_FILE_STORE_DIR_ENV]: "var/files" })
-    ).toEqual({ configured: false, reason: "invalid_configuration" });
+    expect(resolveSskFileStore({ SSK_FILE_STORE_DIR: "var/files" })).toEqual({
+      configured: false,
+      reason: "invalid_configuration"
+    });
   });
 
   test("an absolute directory gives the filesystem store", () => {
     expect(
-      resolveSskFileStore({ [SSK_FILE_STORE_DIR_ENV]: "/var/lib/ssk/files" })
+      resolveSskFileStore({ SSK_FILE_STORE_DIR: "/var/lib/ssk/files" })
         .configured
     ).toBe(true);
   });

@@ -8,7 +8,8 @@
  *
  *   1. read the bytes from the private store; an object that is gone, or whose SHA-256
  *      no longer matches the one on record, is `rejected`; a store that cannot be
- *      reached stops the run and changes nothing;
+ *      reached, or that holds no other file of the tenant either, stops the run and
+ *      changes nothing;
  *   2. the type is judged again from the content, then the structural pre-check
  *      (`inspectPdf`) refuses scripts, launch actions, embedded files and encryption;
  *   3. only then the scanner is asked. `clean` is the only verdict that opens the file;
@@ -51,7 +52,7 @@ export type ScanCounts = {
   signed: number;
   /** Skipped because the file or its document changed while it was being examined. */
   skipped: number;
-  /** The run stopped early because the store could not be read. */
+  /** The run stopped early: the store could not be read, or looks like the wrong one. */
   storeUnavailable: boolean;
 };
 
@@ -152,6 +153,9 @@ export async function scanPendingFilesForTenant(
   const pageSize = deps.pageSize ?? PAGE_SIZE;
   let last: Candidate | undefined;
   let goOn = true;
+  let storeProven = false;
+
+  const read = (key: string) => deps.store.get(key, MAX_SIGNED_FILE_BYTES);
 
   while (goOn) {
     const page = await readPendingPage(sql, tenantId, pageSize, last);
@@ -168,20 +172,32 @@ export async function scanPendingFilesForTenant(
       let bytes: Uint8Array | null;
 
       try {
-        bytes = await deps.store.get(
-          candidate.storage_key,
-          MAX_SIGNED_FILE_BYTES
-        );
+        bytes = await read(candidate.storage_key);
+
+        // An empty or a wrong store misses every file, and a rejection is final. So the
+        // store has to show one file of this tenant before it is believed about another.
+        if (!bytes && !storeProven) {
+          const other = await readOtherStorageKey(sql, tenantId, candidate.id);
+
+          if (!other || !(await read(other))) {
+            throw new SskFileStoreError(
+              "unavailable",
+              "The store shows no file of this tenant. Is it the right one?"
+            );
+          }
+        }
+
+        storeProven = true;
       } catch (error) {
         if (error instanceof SskFileStoreError) {
           counts.storeUnavailable = true;
           goOn = false;
           log(
             "warning",
-            "SSK file scan stopped: the private store cannot be read.",
+            "SSK file scan stopped: the private store cannot be used.",
             {
               tenantId,
-              scanner: deps.scanner.name
+              detail: error.message
             }
           );
           break;
@@ -288,6 +304,30 @@ async function readPendingPage(
       `) as Candidate[],
     { workClass: "background_sync" }
   );
+}
+
+/** Where another file of the tenant should be: a clean one if there is one, else a pending one. */
+async function readOtherStorageKey(
+  sql: Bun.SQL,
+  tenantId: string,
+  fileId: string
+): Promise<string | null> {
+  const rows = await withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) =>
+      (await tx`
+        SELECT storage_key
+        FROM awcms_ssk_document_files
+        WHERE tenant_id = ${tenantId} AND id <> ${fileId}::uuid
+          AND scan_status <> 'rejected'
+        ORDER BY (scan_status = 'clean') DESC, created_at DESC
+        LIMIT 1
+      `) as { storage_key: string }[],
+    { workClass: "background_sync" }
+  );
+
+  return rows[0]?.storage_key ?? null;
 }
 
 type Applied = "skipped" | "recorded" | "signed";

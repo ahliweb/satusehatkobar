@@ -10,8 +10,9 @@
  * stays `pending`, held in quarantine and never served.
  *
  * Fails closed:
- *   - with no private store configured (`SSK_FILE_STORE_DIR`) the run ends `failed`
- *     (it throws before it reads anything) and touches nothing;
+ *   - with no private store configured (`SSK_FILE_STORE_*`) the run ends `failed` (it
+ *     throws before it reads anything) and touches nothing; with a store that cannot be
+ *     read, or that shows no file of a tenant, that tenant's files stay pending;
  *   - with no scanner (`SSK_CLAMD_*` unset or incomplete, the daemon out of reach, its
  *     signatures too old) the run still rejects files that fail the structural pre-check,
  *     leaves every other file pending, and ends `partial` with the count held and the
@@ -33,7 +34,7 @@ import {
   scanPendingFilesForTenant
 } from "../src/modules/ssk/application/file-scan";
 import { resolveSskFileScanner } from "../src/modules/ssk/infrastructure/file-scanner-resolver";
-import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
+import { requireSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 
 async function main() {
   const sql = getWorkerDatabaseClient();
@@ -46,15 +47,8 @@ async function main() {
         description:
           "Scans the pending signed scans of every active tenant; a clean file signs its document, a bad one is rejected, an unjudged one stays held.",
         handler: async (ctx) => {
-          const resolution = resolveSskFileStore();
-
-          if (!resolution.configured) {
-            // A thrown error is the runner's `failed`: nothing was scanned.
-            throw new Error(
-              "No private file store is configured (SSK_FILE_STORE_DIR); nothing was scanned."
-            );
-          }
-
+          // A thrown error is the runner's `failed`: nothing was scanned.
+          const store = requireSskFileStore();
           const scanner = resolveSskFileScanner();
           const tenants = await fetchActiveTenants(sql);
 
@@ -80,7 +74,7 @@ async function main() {
             if (ctx.signal.aborted) break;
 
             const counts = await scanPendingFilesForTenant(sql, tenant.id, {
-              store: resolution.store,
+              store,
               scanner,
               signal: ctx.signal
             });
@@ -117,7 +111,7 @@ async function main() {
               skipped: total.skipped
             },
             detail: total.storeUnavailable
-              ? "The private file store could not be read; the run stopped early."
+              ? "The private file store could not be read, or does not hold the files it should; the run stopped early (the log names the tenant)."
               : total.held > 0
                 ? `${total.held} file(s) are held in quarantine: the scanner (${scanner.name}) could not give a verdict (${reasons}).`
                 : undefined
