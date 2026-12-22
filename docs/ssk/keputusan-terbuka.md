@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.8.6`
+- Version: `v0.8.7`
 - Last updated: `2026-12-22`
-- Changeset: `OD-11: penandaan izin wajib faktor kedua ada di kode (REQ-077). Keputusannya tidak berubah. Sebelumnya: Keputusan pemilik 2026-12-22 lewat dialog pilihan baku: cara menegakkan OD-11, risiko akun operator diterima, dan umur terbesar tanda tangan pemindai 7 hari (OD-26). Sebelumnya: OD-03, OD-05, dan OD-11: keadaan pelaksanaannya di kode per 2026-12-22. Keputusannya tidak berubah. Sebelumnya: OD-25: adaptor bucket ada; yang terbuka tinggal wilayah, enkripsi, masa simpan, dan cadangannya (ADR-SSK-0015). Sebelumnya: OD-26: adaptor clamd ada; pertanyaannya tinggal umur terbesar tanda tangan (ADR-SSK-0008). Sebelumnya: OD-27 dilaksanakan di kode (ADR-SSK-0016, sql/9027). Sebelumnya: Keputusan operasional 2026-12-22 atas OD-03, OD-25, OD-26, dan OD-27 lewat dialog pilihan baku.`
+- Changeset: `OD-28 baru: apakah pengajuan ditolak bila tingkat biaya pelaksana belum tercatat (REQ-078, #249). Sebelumnya: OD-11: penandaan izin wajib faktor kedua ada di kode (REQ-077). Keputusannya tidak berubah. Sebelumnya: Keputusan pemilik 2026-12-22 lewat dialog pilihan baku: cara menegakkan OD-11, risiko akun operator diterima, dan umur terbesar tanda tangan pemindai 7 hari (OD-26). Sebelumnya: OD-03, OD-05, dan OD-11: keadaan pelaksanaannya di kode per 2026-12-22. Keputusannya tidak berubah. Sebelumnya: OD-25: adaptor bucket ada; yang terbuka tinggal wilayah, enkripsi, masa simpan, dan cadangannya (ADR-SSK-0015). Sebelumnya: OD-26: adaptor clamd ada; pertanyaannya tinggal umur terbesar tanda tangan (ADR-SSK-0008). Sebelumnya: OD-27 dilaksanakan di kode (ADR-SSK-0016, sql/9027). Sebelumnya: Keputusan operasional 2026-12-22 atas OD-03, OD-25, OD-26, dan OD-27 lewat dialog pilihan baku.`
 
 Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menandainya sebagai usulan. Kolom Menahan menunjukkan gerbang yang tidak dapat lolos tanpanya.
 
@@ -37,6 +37,7 @@ Selama sebuah baris belum diputuskan, dokumen lain memakai usulannya dan menanda
 | OD-25 | Di mana isi pindaian bertanda tangan disimpan, dan siapa memasang dan mencadangkannya ([ADR-SSK-0015](adr/0015-penyimpanan-objek-privat.md))? Di wilayah mana, dengan enkripsi apa di sisi penyedia, dan berapa lama? | Tempat dan penyedianya sudah diputuskan, lihat tabel di bawah. Wilayah, enkripsi, masa simpan, dan cadangannya: (ditetapkan pemilik; belum ditetapkan). Langkah pemasangan di [penerapan.md](penerapan.md) bagian 12 | Gerbang 15          |
 | OD-26 | Produk pemindai apa yang memeriksa berkas unggahan, dan di mana ia dipasang ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md))? Berapa umur terbesar tanda tangannya? | Sudah diputuskan, lihat tabel di bawah. Usulan umur terbesar tanda tangan: 7 hari, umur yang membuat ClamAV sendiri mencetak peringatan. Tanda tangan baru terbit sekali atau dua kali sehari, jadi unduhan yang gagal punya waktu beberapa hari untuk diperbaiki sebelum unggahan ditahan. Di bawah 2 hari, berkas ikut ditahan saat semuanya berjalan baik | Gerbang 15          |
 | OD-27 | Apa yang boleh keluar dari ekspor keluar (EXIT-001): rincian biaya (REQ-034) dan NIP lengkap di surat (REQ-035)? Siapa yang menjalankannya, di mana salinannya disimpan, dan siapa yang boleh membukanya? | (ditetapkan pemilik; belum ditetapkan). Usulan: ekspor tidak membawa biaya dan menyamarkan NIP di cuplikan surat; pindaian bertanda tangan ikut apa adanya karena itu arsip resmi, sehingga foldernya rahasia dan disimpan di volume terenkripsi oleh operator. Pemilik memutuskan lain, lihat tabel di bawah; sejak sql/9027 kode mengikuti keputusan itu | Gerbang 15          |
+| OD-28 | Apakah pengajuan ST ditolak bila pangkat atau tingkat biaya seorang pelaksana belum dicatat admin lembaganya (REQ-078)?                                                                                   | Tidak ditolak, tetapi pembuat ST diperingatkan. Perbup 2/2024 Pasal 6 ayat (5) menaruh penetapan tingkat biaya pada saat SPD terbit, jadi menolak saat pengajuan lebih ketat daripada peraturannya dan menahan pekerjaan sampai admin mengisi. Sampai diputuskan, kode tidak menolak dan belum memperingatkan: surat mencetak titik-titik                  | Gerbang 15          |
 
 ## Cara mencatat keputusan
 
@@ -71,6 +72,10 @@ Tambahkan baris di bawah. Jangan menghapus pertanyaannya. Keputusan yang menguba
 | OD-27 | Ekspor keluar membawa biaya dan NIP lengkap. Ini berbeda dari usulan dan dari yang ditegakkan sql/9026 (tanpa biaya, NIP disamarkan). Dilaksanakan dengan ADR-SSK-0016 dan sql/9027: ekspor memakai peran basis data tersendiri dan hak peran pekerja dipersempit. Folder ekspor diperlakukan setara data pegawai (rahasia, volume terenkripsi) Tambahan 2026-12-22: ekspor dijalankan admin sistem yang ditunjuk (ID penggunanya dicatat di audit); salinan disimpan di volume terenkripsi offline milik instansi dan dibuka hanya oleh penanggung jawab ekspor; disimpan 30 hari lalu dimusnahkan, kecuali jadwal retensi arsip instansi lebih panjang (belum diperiksa). | Pemilik produk | 2026-12-21 | Pilihan pada dialog pilihan baku; bukan usulan awal |
 
 ## Changelog
+
+### 2026-12-22 - v0.8.7
+
+- OD-28 baru: apakah pengajuan ST ditolak bila pangkat atau tingkat biaya pelaksananya belum tercatat. Sampai diputuskan, kode tidak menolaknya dan surat mencetak titik-titik (REQ-078, #249).
 
 ### 2026-12-22 - v0.8.6
 

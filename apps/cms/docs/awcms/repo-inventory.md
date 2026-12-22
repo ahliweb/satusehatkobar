@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 466   |
+| Migrations                          | 467   |
 | `awcms_*` tables                    | 406   |
 | Tables with `FORCE` RLS             | 385   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1213  |
-| Route files                         | 1027  |
+| Test files                          | 1216  |
+| Route files                         | 1028  |
 | ADR                                 | 348   |
 
 ### Modules
@@ -533,6 +533,7 @@
 | 464 | `sql/9026_awcms_ssk_exit_export.sql`                                        |
 | 465 | `sql/9027_awcms_ssk_export_role.sql`                                        |
 | 466 | `sql/9028_awcms_ssk_letter_forms.sql`                                       |
+| 467 | `sql/9029_awcms_ssk_staff_position_writes.sql`                              |
 
 ### Tables & Row-Level Security
 
@@ -949,17 +950,17 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 838        |
+| `(root)`      | 839        |
 | `e2e`         | 42         |
-| `integration` | 324        |
-| `ssk-mock`    | 7          |
+| `integration` | 325        |
+| `ssk-mock`    | 8          |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 856   |
+| `/api/v1/**`    | 857   |
 | `/admin/**`     | 140   |
 | publik / anonim | 31    |
 

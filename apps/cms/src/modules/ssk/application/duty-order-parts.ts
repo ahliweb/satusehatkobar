@@ -13,9 +13,7 @@
  * permission; for any other the database returns no row (REQ-034).
  */
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
-
-/** Today in Asia/Jakarta, as a date, computed by the database so one clock decides. */
-const TODAY_WIB = "(now() AT TIME ZONE 'Asia/Jakarta')::date";
+import { POSITION_IN_FORCE } from "./staff-position-rule";
 
 export type MemberView = {
   id: string;
@@ -70,9 +68,9 @@ type MemberRow = {
 };
 
 /**
- * The executors of a duty order in the order they were entered, each with the rank
- * and position valid today (the staff position row in force, else the job title of
- * the current employment term).
+ * The executors of a duty order in the order they were entered, each in the unit they
+ * work in now, with the rank and position in force today (the recorded position, else
+ * the job title of the current employment term).
  */
 export async function readMemberFacts(
   tx: Bun.SQL,
@@ -84,32 +82,25 @@ export async function readMemberFacts(
            p.display_name AS name, e.employee_no,
            sp.rank_grade, sp.travel_class,
            coalesce(sp.position_title, t.job_title) AS position_title,
-           coalesce(spo.office_name, tuo.office_name) AS unit_name,
-           coalesce(spi.office_name, tui.office_name) AS institution_name
+           tuo.office_name AS unit_name,
+           tui.office_name AS institution_name
     FROM awcms_ssk_duty_order_members m
     JOIN awcms_hr_employments e
       ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
     JOIN awcms_profiles p
       ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
-    LEFT JOIN awcms_ssk_staff_positions sp
-      ON sp.tenant_id = m.tenant_id AND sp.employment_id = m.employment_id
-     AND sp.effective_from <= ${tx.unsafe(TODAY_WIB)}
-     AND (sp.effective_to IS NULL OR sp.effective_to > ${tx.unsafe(TODAY_WIB)})
-    LEFT JOIN awcms_ssk_units spu
-      ON spu.tenant_id = sp.tenant_id AND spu.id = sp.unit_id
-    LEFT JOIN awcms_offices spo
-      ON spo.tenant_id = spu.tenant_id AND spo.id = spu.office_id
-    LEFT JOIN awcms_offices spi
-      ON spi.tenant_id = spu.tenant_id AND spi.id = spu.institution_office_id
     LEFT JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
      AND t.effective_to IS NULL AND t.status <> 'terminated'
     LEFT JOIN awcms_offices tuo
       ON tuo.tenant_id = t.tenant_id AND tuo.id = t.office_id
-    LEFT JOIN awcms_ssk_units tu
-      ON tu.tenant_id = t.tenant_id AND tu.office_id = t.office_id
+    LEFT JOIN awcms_ssk_units pu
+      ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
     LEFT JOIN awcms_offices tui
-      ON tui.tenant_id = tu.tenant_id AND tui.id = tu.institution_office_id
+      ON tui.tenant_id = pu.tenant_id AND tui.id = pu.institution_office_id
+    LEFT JOIN awcms_ssk_staff_positions sp
+      ON sp.tenant_id = m.tenant_id AND sp.employment_id = m.employment_id
+     AND ${tx.unsafe(POSITION_IN_FORCE)}
     WHERE m.tenant_id = ${tenantId} AND m.duty_order_id = ${dutyOrderId}::uuid
     ORDER BY m.sort_no, m.id
   `) as MemberRow[];

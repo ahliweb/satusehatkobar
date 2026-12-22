@@ -399,6 +399,11 @@ export const BOUNDED_BY_DESIGN: readonly {
       "One row per appointment of an official to an office by decree, AUTHORED by an administrator; the ceiling is offices times the number of times a post changes hands. It is the record of the authority on which a duty letter was approved, so it is retained and never purged by age. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."
   },
   {
+    table: "awcms_ssk_staff_positions",
+    reason:
+      "One row per recorded rank, position and travel class of an employee, AUTHORED by an administrator; the ceiling is the employees of a district times the number of times one of them is promoted, moved or corrected. awcms-one derived product SSK, issue S1/27 (written since sql/9029). RETAINED and never purged: a replaced entry is voided and kept on purpose (REQ-078), and no retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). An age-based purge (`executionMode: 'generic'`) would delete a position somebody still holds, because one that never changed is an old one. The application role holds no DELETE (sql/9012, sql/9029)."
+  },
+  {
     table: "awcms_ssk_agendas",
     reason:
       "One row per planned activity, AUTHORED by staff; the ceiling is the activities a district plans, a handful per unit per year. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."

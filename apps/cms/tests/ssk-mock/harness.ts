@@ -1,7 +1,8 @@
 /**
  * Bare pages that mount the Satu Sehat Kobar screens against the contract mock,
  * for development and for the Playwright suites of this folder: `/` is the units
- * screen (UI-10, `ssk-master-data.e2e.ts`), `/policies` the approval flow (UI-11)
+ * screen (UI-10, `ssk-master-data.e2e.ts`), `/staff-positions` its rank and position
+ * section (`ssk-staff-position.e2e.ts`), `/policies` the approval flow (UI-11)
  * and `/templates` the letter templates (UI-12, both in
  * `ssk-approval-template.e2e.ts`), `/agendas` the agenda list and calendar (UI-02)
  * and `/agenda?id=...` one agenda (UI-03, both in `ssk-agenda.e2e.ts`),
@@ -47,6 +48,7 @@ import { buildSskAgendaText } from "../../src/lib/ui/ssk-agenda-text";
 import { buildSskDocumentText } from "../../src/lib/ui/ssk-document-text";
 import { buildSskDutyOrderText } from "../../src/lib/ui/ssk-duty-order-text";
 import { buildSskUiText } from "../../src/lib/ui/ssk-master-data-text";
+import { buildSskStaffPositionText } from "../../src/lib/ui/ssk-staff-position-text";
 import { buildSskVersionedText } from "../../src/lib/ui/ssk-versioned-text";
 import { createHandler } from "../../../../tools/ssk/mock";
 import { loadSpec } from "../../../../tools/ssk/lib";
@@ -84,6 +86,7 @@ export async function startHarness(port = 0) {
   };
   const scripts = {
     "/entry.js": await bundle("harness-entry.ts"),
+    "/staff-position-entry.js": await bundle("harness-staff-position-entry.ts"),
     "/policy-entry.js": await bundle("harness-policy-entry.ts"),
     "/template-entry.js": await bundle("harness-template-entry.ts"),
     "/agenda-entry.js": await bundle("harness-agenda-entry.ts"),
@@ -124,6 +127,12 @@ export async function startHarness(port = 0) {
       "ssk-master-data-root",
       buildSskUiText(t),
       "/entry.js"
+    ),
+    "/staff-positions": shell(
+      t("Units and office holders"),
+      "ssk-staff-position-root",
+      buildSskStaffPositionText(t),
+      "/staff-position-entry.js"
     ),
     "/policies": shell(
       t("Approval flow"),

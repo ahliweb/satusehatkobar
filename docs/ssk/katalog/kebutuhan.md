@@ -463,6 +463,23 @@ Sistem HARUS menolak desa atau kelurahan yang sudah menjadi wilayah kerja puskes
 - **TST-039-1:** Given Puskesmas Contoh 1 membawahi tiga desa, When admin menetapkan Pustu Desa Contoh untuk satu desa di antaranya, Then wilayah pustu tersimpan.
 - **TST-039-2:** Given Desa Contoh milik Puskesmas Contoh 1, When admin menambahkannya ke Puskesmas Contoh 2, Then penyimpanan ditolak dan puskesmas pemiliknya disebut.
 
+### REQ-078 Pangkat, jabatan, dan tingkat biaya pegawai
+
+Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pegawai beserta tanggal mulai berlakunya, dicatat oleh admin lembaga tempat pegawai itu bekerja.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pegawai aktif tanpa jabatan tercatat yang berlaku hari ini
+
+- **TST-078-1:** Given pegawai tanpa jabatan tercatat, When admin lembaganya mencatat pangkat, jabatan, tingkat biaya, dan tanggal mulai, Then ST dan SPD yang diajukan sejak tanggal itu mencetaknya.
+- **TST-078-2:** Given jabatan yang sedang berlaku, When jabatan baru dicatat, Then jabatan lama berakhir pada tanggal mulai yang baru dan surat yang sudah terbit tidak berubah.
+- **TST-078-3:** Given salah ketik pada jabatan yang tercatat, When isian yang benar dicatat dengan tanggal mulai yang sama, Then isian lama dibatalkan tanpa dihapus dan isian baru yang berlaku.
+- **TST-078-4:** Given pegawai lembaga lain, When admin lembaga mencatat jabatannya, Then API dan database menolaknya.
+- **TST-078-5:** Given pegawai non-ASN, When pangkatnya dikosongkan, Then isian diterima dan tingkat biaya tetap wajib.
+- **TST-078-6:** Given pegawai pindah unit dan jabatannya di unit baru belum dicatat, When ST-nya diajukan, Then jabatan lama tidak tercetak dan pegawai itu tampil sebagai belum terisi.
+- **TST-078-7:** Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
+- **TST-078-8:** Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
+
 ## CAP-06 Akses, audit, dan privasi
 
 Slice S1.
