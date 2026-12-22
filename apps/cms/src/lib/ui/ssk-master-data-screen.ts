@@ -429,6 +429,8 @@ export function mountSskMasterData(
     switch (failure.code) {
       case "ACCESS_DENIED":
         return say("errAccessDenied");
+      case "MFA_ENROLMENT_REQUIRED":
+        return say("errSecondFactor");
       case "STEP_UP_REQUIRED":
         return say("errStepUp");
       case STEP_UP_CANCELLED:
@@ -639,8 +641,14 @@ export function mountSskMasterData(
       if (mine !== latest) return;
 
       if (!result.ok) {
+        // The offices and the accounts are read behind a permission that needs the
+        // second factor (OD-11); the staff search is not, and never answers that code.
         config.status.textContent =
-          result.code === "ACCESS_DENIED" ? say("denied") : say("pickerError");
+          result.code === "ACCESS_DENIED"
+            ? say("denied")
+            : result.code === "MFA_ENROLMENT_REQUIRED"
+              ? say("errSecondFactor")
+              : say("pickerError");
 
         return;
       }

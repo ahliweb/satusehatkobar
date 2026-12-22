@@ -645,6 +645,34 @@ test.describe("UI-08: the letters of an order", () => {
     await expect(page.locator("#ssk-doc-revoke-form")).toBeVisible();
   });
 
+  test("REQ-077: a revocation refused for want of a second factor points to My account and asks for no code", async ({
+    page
+  }) => {
+    await openOrder(page, {
+      documents: [doc()],
+      order: order({ status: "issued" })
+    });
+    await page.locator(`[data-ssk-revoke="${ST}"]`).click();
+    await page
+      .locator("#ssk-doc-reason")
+      .fill("Tanggal pelaksanaan salah tercetak.");
+    await forceError(
+      page,
+      "POST",
+      `/api/v1/ssk/documents/${ST}/revoke`,
+      403,
+      "MFA_ENROLMENT_REQUIRED"
+    );
+    await page.locator("#ssk-doc-revoke-send").click();
+    await expect(page.locator("#ssk-doc-revoke-summary")).toContainText(
+      "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
+    );
+    // One request: a code cannot help an account that has no authenticator.
+    expect(
+      only(await requests(page), "POST", `/api/v1/ssk/documents/${ST}/revoke`)
+    ).toHaveLength(1);
+  });
+
   test("TST-028-2: a caller without the revoke capability is not offered the control", async ({
     page
   }) => {

@@ -1267,6 +1267,23 @@ requirements:
     api: [sskGuestVisitPhotoGet]
     thr: [THR-028]
     alg: [ALG-012]
+  - id: REQ-077
+    cap: CAP-06
+    title: Faktor kedua bagi pejabat dan admin lembaga
+    persona: PSN-04
+    moscow: Must
+    statement: Sistem HARUS menolak pemakaian izin yang hanya dipegang pejabat atau admin lembaga oleh akun yang belum mendaftarkan faktor kedua.
+    measure: jumlah pemegang izin itu yang belum mendaftarkan faktor kedua (pemeriksaan kesiapan keamanan)
+    scenarios:
+      - Given pejabat belum mendaftarkan faktor kedua, When ia membuka antrean persetujuan atau mengirim keputusan, Then sistem menolak dengan MFA_ENROLMENT_REQUIRED dan layar menunjuk ke Akun saya.
+      - Given admin lembaga sudah mendaftarkan faktor kedua, When ia mendaftarkan unit, Then permintaan itu tidak ditolak karena faktor kedua.
+      - Given operator surat atau pegawai belum mendaftarkan faktor kedua, When ia memakai izinnya sendiri, Then sistem tidak meminta faktor kedua.
+    ui: [UI-01, UI-03, UI-07, UI-08, UI-10, UI-11, UI-12]
+    tbl: [awcms_ssk_approval_decisions, awcms_ssk_units]
+    perm: [ssk.duty_decisions.approve, ssk.units.manage]
+    api: [sskApprovalTaskList, sskApprovalDecide, sskUnitCreate]
+    thr: [THR-008]
+    alg: []
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

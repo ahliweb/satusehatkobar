@@ -31,7 +31,7 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
-- **Kebutuhan:** REQ-049, REQ-030, REQ-038, REQ-064
+- **Kebutuhan:** REQ-049, REQ-030, REQ-038, REQ-064, REQ-077
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -310,7 +310,7 @@ Buku keputusan; hanya tambah.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (step_id). UNIQUE (round_id, decided_by) menegakkan SOD-03. Trigger menolak pembuat dan pelaksana (SOD-01, SOD-02) serta content_sha256 yang berbeda dari putaran.
-- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036
+- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036, REQ-077
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

@@ -62,6 +62,7 @@ export type SskUiTextKey =
   | "errParentNotAllowed"
   | "errStale"
   | "errAccessDenied"
+  | "errSecondFactor"
   | "errRate"
   | "errGeneric"
   | "errNotFound"
@@ -221,6 +222,9 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     ),
     errStale: t("The data has changed. Reload and try again."),
     errAccessDenied: t("You are not allowed to do this."),
+    errSecondFactor: t(
+      "This action needs two-factor authentication. Set it up under My account, then try again."
+    ),
     errRate: t("Too many requests. Try again shortly."),
     errGeneric: t("The change could not be saved. Try again."),
     errNotFound: t("This record was not found."),

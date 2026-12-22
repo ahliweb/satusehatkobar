@@ -23,6 +23,8 @@
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
 import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import SskSecondFactorNotice from "../../components/SskSecondFactorNotice.astro";
+import { lacksRequiredSecondFactor } from "../../modules/ssk/application/second-factor-status";
 import { logAdminPageError } from "../../lib/logging/error-log";
 import { getTranslatorFor } from "../../lib/i18n";
 import { buildSskUiText } from "../../lib/ui/ssk-master-data-text";
@@ -41,7 +43,7 @@ const screen = await loadAdminScreen({
   },
   // No rows are read here: the screen reads through the API. Only the questions
   // that decide which controls exist are asked, one decision each.
-  load: async ({ can }) => ({
+  load: async ({ can, tx }) => ({
     manageUnits: await can({
       moduleKey: "ssk",
       activityCode: "units",
@@ -61,7 +63,14 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "office_holders",
       action: "revoke"
-    })
+    }),
+    // OD-11: a control of this screen that needs the second factor is hidden
+    // from an account without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr, [
+      "ssk.units.manage",
+      "ssk.office_holders.assign",
+      "ssk.office_holders.revoke"
+    ])
   }),
   onError: (error) => {
     logAdminPageError(
@@ -90,6 +99,9 @@ const screen = await loadAdminScreen({
         "Units and office holders could not be loaded right now. Please try again later."
       )}
     </p>
+  )}
+  {screen.state === "allowed" && screen.data.secondFactorMissing && (
+    <SskSecondFactorNotice variant="actions" />
   )}
   {screen.state === "allowed" && (
     <div

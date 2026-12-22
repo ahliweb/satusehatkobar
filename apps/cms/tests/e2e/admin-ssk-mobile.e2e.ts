@@ -20,6 +20,10 @@
  *   the choice and Enter on the button decide the order. The database then holds that
  *   decision.
  * - The same two checks for the home screen, which a phone opens first.
+ * - REQ-077 (TST-077-1) on a phone: the notice an official without a second factor
+ *   reads on those two screens fits the 360 px width, has no critical or serious axe
+ *   finding, and its link to the account screen is reached by keyboard with a visible
+ *   focus indicator.
  * - Timing: the time from the request for the review until its decision button can be
  *   used, without throttling and with the profile below. These numbers are MEASURED and
  *   printed (`SSK-MOBILE-TIMING`); there is no assertion on them, because the owner has
@@ -35,6 +39,7 @@
  * - The app connects as the database superuser here, as the rest of the suite does, so
  *   row level security is proved by the integration tests, not by this file.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
 
 import { seedPublishedPolicy } from "../integration/ssk-version-fixtures";
@@ -345,6 +350,27 @@ async function reachable(page: Page, selector: string): Promise<boolean> {
   );
 }
 
+/** The critical and serious axe findings (WCAG 2.2 A and AA rules) inside `selector`. */
+async function blockingAxeFindings(
+  page: Page,
+  selector: string
+): Promise<string[]> {
+  const results = await new AxeBuilder({ page })
+    .include(selector)
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+
+  return results.violations
+    .filter(
+      (violation) =>
+        violation.impact === "critical" || violation.impact === "serious"
+    )
+    .map(
+      (violation) =>
+        `${violation.id}: ${violation.nodes.map((node) => node.target).join(" | ")}`
+    );
+}
+
 type Focus = { id: string; tag: string; indicator: boolean };
 
 /** What has the focus, and whether it can be seen to have it. */
@@ -510,6 +536,69 @@ test.describe("admin ssk on a phone against the real server (issue S1/23)", () =
     expect(landed).toBe(true);
     await page.keyboard.press("Enter");
     await expect(page.locator("#ssk-decide-form")).toBeVisible();
+  });
+
+  test("REQ-077 TST-077-1 at 360 px: an official without a second factor reads the notice on the queue and on the home screen without sideways scrolling, and reaches its link by keyboard", async ({
+    page
+  }) => {
+    const unenrolled = await world.addActor({
+      label: "mob-nofactor",
+      displayName: `Pejabat Contoh Tanpa Faktor Ponsel ${world.run}`,
+      roles: [{ roleCode: "ssk_pejabat", keys: OFFICIAL_KEYS }],
+      officeId: world.offices.lab,
+      secondFactor: false
+    });
+
+    await signIn(page, unenrolled);
+    // The notice fades in, and axe reads the computed opacity: a scan that lands
+    // mid-animation reports a contrast the settled notice does not have. Reduced
+    // motion shows it settled at once, as `a11y-axe.e2e.ts` does.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    // The refused queue keeps its denied hook; the home screen opens and carries
+    // the notice above its contents.
+    for (const [url, selector] of [
+      ["/admin/ssk-approvals", "#ssk-approval-denied"],
+      ["/admin/ssk-home", "#ssk-second-factor-notice"]
+    ] as const) {
+      await page.goto(url);
+
+      const notice = page.locator(selector);
+      const link = notice.locator("a");
+
+      await expect(notice).toBeVisible();
+      await expect(link).toHaveAttribute("href", "/admin/account");
+      expect(await scrollsSideways(page), url).toBe(false);
+      expect(await stickingOut(page, selector), url).toEqual([]);
+      expect(await blockingAxeFindings(page, selector), url).toEqual([]);
+
+      // A tap on the padding of the notice puts the keyboard's starting point
+      // there, so the next stop is the link inside it.
+      await notice.click({ position: { x: 4, y: 4 } });
+
+      let landed = false;
+
+      for (let press = 0; press < 10 && !landed; press += 1) {
+        await page.keyboard.press("Tab");
+        landed = await link.evaluate(
+          (element) => element === document.activeElement
+        );
+
+        if (landed) {
+          expect((await focused(page)).indicator, url).toBe(true);
+        }
+      }
+
+      expect(landed, url).toBe(true);
+    }
+
+    // Still the home screen: below the notice it says the list is withheld
+    // (never that nothing waits), and the sentence fits the width.
+    await expect(page.locator("#ssk-home-tasks-hidden")).toBeVisible();
+    expect(await stickingOut(page, "#ssk-home-tasks-hidden")).toEqual([]);
+
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/admin/account");
   });
 
   test("REQ-037: the time until the decision button can be used, measured without throttling and under the Slow 4G profile (a measurement, not a target)", async ({

@@ -537,6 +537,18 @@ test.describe("pickers (S1/04)", () => {
     );
   });
 
+  test("REQ-077: a search refused for want of a second factor points to My account", async ({
+    page
+  }) => {
+    await force(page, "GET", "/api/v1/ssk/accounts", "MFA_ENROLMENT_REQUIRED");
+    await open(page);
+    await page.locator("#ssk-holder-userSearch").fill("Pe");
+
+    await expect(page.locator("#ssk-holder-tenantUserId-status")).toHaveText(
+      "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
+    );
+  });
+
   test("editing a unit fixes its office instead of offering a choice", async ({
     page
   }) => {
@@ -607,6 +619,20 @@ test.describe("error codes the server answers (S1/04)", () => {
 
     await expect(page.locator("#ssk-unit-summary")).toContainText(
       "Anda tidak berwenang melakukan tindakan ini."
+    );
+    await expect(page.locator("#ssk-flash")).toBeHidden();
+  });
+
+  test("REQ-077: a write refused for want of a second factor points to My account and nothing is shown as saved", async ({
+    page
+  }) => {
+    await open(page);
+    await force(page, "POST", "/api/v1/ssk/units", "MFA_ENROLMENT_REQUIRED");
+    await fillUnit(page, "puskesmas", "puskesmas", "PKM-Z");
+    await page.locator("#ssk-unit-submit").click();
+
+    await expect(page.locator("#ssk-unit-summary")).toContainText(
+      "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
     );
     await expect(page.locator("#ssk-flash")).toBeHidden();
   });

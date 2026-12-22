@@ -31,6 +31,8 @@
 import AdminLayout from "../../../../layouts/AdminLayout.astro";
 import "../../../../styles/admin-screens.css";
 import { loadAdminScreen } from "../../../../lib/auth/admin-screen";
+import SskSecondFactorNotice from "../../../../components/SskSecondFactorNotice.astro";
+import { lacksRequiredSecondFactor } from "../../../../modules/ssk/application/second-factor-status";
 import { logAdminPageError } from "../../../../lib/logging/error-log";
 import { getTranslatorFor } from "../../../../lib/i18n";
 import { buildSskDocumentText } from "../../../../lib/ui/ssk-document-text";
@@ -50,7 +52,7 @@ const screen = await loadAdminScreen({
     activityCode: "documents",
     action: "read"
   },
-  load: async ({ can }) => ({
+  load: async ({ can, tx }) => ({
     publish: await can({
       moduleKey: "ssk",
       activityCode: "documents",
@@ -65,7 +67,12 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "documents",
       action: "revoke"
-    })
+    }),
+    // OD-11: a control of this screen that needs the second factor is hidden
+    // from an account without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr, [
+      "ssk.documents.revoke"
+    ])
   }),
   onError: (error) => {
     logAdminPageError(
@@ -87,6 +94,9 @@ const screen = await loadAdminScreen({
     <p class="state-notice fade-in-up" id="ssk-doc-error">
       {text.issueLoadFailed}
     </p>
+  )}
+  {screen.state === "allowed" && orderId && screen.data.secondFactorMissing && (
+    <SskSecondFactorNotice variant="actions" />
   )}
   {screen.state === "allowed" && !orderId && (
     <p class="state-notice fade-in-up" id="ssk-doc-missing">

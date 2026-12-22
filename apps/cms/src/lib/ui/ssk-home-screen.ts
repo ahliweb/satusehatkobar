@@ -10,6 +10,11 @@
  * counts only the rows it was given. A reader who holds no deciding key never
  * asks (the page passes `tasks: false`) and sees the empty state.
  *
+ * An official without a second factor is refused the deciding key (OD-11), so
+ * the page passes `tasks: false` for them too, with `secondFactorMissing`. Tasks
+ * may well wait for that reader, so the screen says the list is not shown and
+ * never that nothing waits; the notice the page renders above gives the reason.
+ *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
 import { onAction } from "./admin-form-client";
@@ -20,6 +25,11 @@ import { el, emptyState, fill, listProblem, pill, section } from "./ssk-ui-kit";
 export type SskHomeCapabilities = {
   /** The reader decides on duty orders, so approval tasks can wait for them. */
   tasks: boolean;
+  /**
+   * The reader would decide but has no enrolled second factor, so `tasks` is
+   * false for that reason alone (OD-11, REQ-077).
+   */
+  secondFactorMissing?: boolean;
 };
 
 export type SskHomeOptions = {
@@ -90,7 +100,19 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
 
   async function load(): Promise<void> {
     if (!caps.tasks) {
-      render([]);
+      if (caps.secondFactorMissing) {
+        // Not "nothing waits": the list is withheld, not empty.
+        fill(
+          body,
+          el(
+            "div",
+            { id: "ssk-home-tasks-hidden" },
+            emptyState(say("homeTasksHidden"))
+          )
+        );
+      } else {
+        render([]);
+      }
 
       return;
     }
@@ -105,6 +127,7 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
     if (!result.ok) {
       listProblem(body, result, "data-ssk-retry-home", {
         denied: text.homeDenied,
+        secondFactor: text.homeSecondFactor,
         loadError: text.homeLoadFailed,
         retry: say("retry")
       });

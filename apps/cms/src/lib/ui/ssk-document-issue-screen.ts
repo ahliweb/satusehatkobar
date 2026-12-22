@@ -204,6 +204,7 @@ export function mountSskDocumentIssue(
 
   const words = {
     accessDenied: say("errAccessDenied"),
+    secondFactor: say("errSecondFactor"),
     stepUp: say("stepUpRequired"),
     stepUpCancelled: say("stepUpCancelled"),
     stepUpNotActive: say("stepUpNotActive"),

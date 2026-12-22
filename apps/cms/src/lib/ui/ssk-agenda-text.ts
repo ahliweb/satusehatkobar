@@ -37,6 +37,9 @@ export function buildSskAgendaText(t: Translator["t"]) {
     errDateTime: t("Enter a valid date and time."),
     errEndBeforeStart: t("The end must be after the start."),
     errAccessDenied: t("You are not allowed to do this."),
+    errSecondFactor: t(
+      "This action needs two-factor authentication. Set it up under My account, then try again."
+    ),
     errRate: t("Too many requests. Try again shortly."),
     errGeneric: t("The change could not be saved. Try again."),
     errNotFound: t("This record was not found."),

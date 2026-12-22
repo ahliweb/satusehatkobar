@@ -44,6 +44,9 @@ export function buildSskDocumentText(t: Translator["t"]) {
     costNo: t("No cost"),
     errSummary: t("Check the marked fields."),
     errAccessDenied: t("You are not allowed to do this."),
+    errSecondFactor: t(
+      "This action needs two-factor authentication. Set it up under My account, then try again."
+    ),
     errRate: t("Too many requests. Try again shortly."),
     errGeneric: t("The change could not be saved. Try again."),
     errNotFound: t("This record was not found."),

@@ -13,6 +13,8 @@ export function dutyOrderFailureText(
   switch (failure.code) {
     case "ACCESS_DENIED":
       return say("errAccessDenied");
+    case "MFA_ENROLMENT_REQUIRED":
+      return say("errSecondFactor");
     case "RATE_LIMITED":
       return say("errRate");
     case "NOT_FOUND":

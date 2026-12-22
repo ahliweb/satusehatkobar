@@ -307,19 +307,34 @@ export function section(
   );
 }
 
-/** The words of a list that could not be read, with a retry button when a retry can help. */
+/**
+ * The words of a list that could not be read, with a retry button when a retry can
+ * help. `secondFactor` is for a list behind a permission that needs an enrolled
+ * second factor (OD-11): "try again later" would be wrong there, because only
+ * enrolling helps.
+ */
 export function listProblem(
   target: HTMLElement,
   failure: SskApiFailure,
   retryAttr: string,
-  words: { denied: string; loadError: string; retry: string }
+  words: {
+    denied: string;
+    loadError: string;
+    retry: string;
+    secondFactor?: string;
+  }
 ): void {
+  const secondFactor =
+    failure.code === "MFA_ENROLMENT_REQUIRED" ? words.secondFactor : undefined;
+
   fill(
     target,
     el(
       "p",
       { class: "state-notice state-notice--error", role: "alert" },
-      failure.code === "ACCESS_DENIED" ? words.denied : words.loadError
+      failure.code === "ACCESS_DENIED"
+        ? words.denied
+        : (secondFactor ?? words.loadError)
     ),
     failure.code === "ACCESS_DENIED"
       ? null
@@ -334,6 +349,8 @@ export function listProblem(
 /** What the screens say about a refusal that is not tied to a field. */
 export type FailureWords = {
   accessDenied: string;
+  /** The account has no enrolled second factor (OD-11): enrolling helps, retrying does not. */
+  secondFactor: string;
   stepUp: string;
   stepUpCancelled: string;
   stepUpNotActive: string;
@@ -354,6 +371,8 @@ export function failureText(
   switch (failure.code) {
     case "ACCESS_DENIED":
       return words.accessDenied;
+    case "MFA_ENROLMENT_REQUIRED":
+      return words.secondFactor;
     case "STEP_UP_REQUIRED":
       return words.stepUp;
     case STEP_UP_CANCELLED:

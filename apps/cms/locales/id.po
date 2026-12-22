@@ -18643,6 +18643,9 @@ msgstr "{n} menunggu"
 msgid "Nothing waits for you."
 msgstr "Tidak ada yang menunggu Anda."
 
+msgid "The duty orders that wait for your decision are not shown."
+msgstr "ST yang menunggu keputusan Anda tidak ditampilkan."
+
 msgid "Open the approvals"
 msgstr "Buka persetujuan"
 
@@ -18963,3 +18966,15 @@ msgstr "Buka surat-surat"
 
 msgid "Open the letters of this order"
 msgstr "Buka surat dari surat tugas ini"
+
+msgid "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
+msgstr "Layar ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu buka kembali layar ini."
+
+msgid "The parts of this screen that need two-factor authentication are hidden until you set it up under My account and open this screen again."
+msgstr "Bagian layar ini yang mewajibkan autentikasi dua faktor disembunyikan sampai Anda menyiapkannya di Akun saya dan membuka kembali layar ini."
+
+msgid "This action needs two-factor authentication. Set it up under My account, then try again."
+msgstr "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
+
+msgid "Open My account"
+msgstr "Buka Akun saya"

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.2`
+- Version: `v0.3.3`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 3: dasar pemrosesan dicatat sebagai keputusan pemilik (OD-10). PRC-001: MFA wajib belum ditegakkan kode. Sebelumnya: DPIA-001: folder ekspor keluar sebagai keluaran kedua, dengan retensi 30 hari dan risiko R10 (ADR-SSK-0016). Sebelumnya: DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
+- Changeset: `PRC-001: faktor kedua wajib ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 3: dasar pemrosesan dicatat sebagai keputusan pemilik (OD-10). PRC-001: MFA wajib belum ditegakkan kode. Sebelumnya: DPIA-001: folder ekspor keluar sebagai keluaran kedua, dengan retensi 30 hari dan risiko R10 (ADR-SSK-0016). Sebelumnya: DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -109,7 +109,7 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 | Kategori subjek | Pegawai ASN dan non-ASN, pejabat |
 | Penerima | Pejabat penyetuju, keuangan, penerbit SPD, operator surat, auditor, penanggung jawab ekspor keluar. Pada slice E2 juga SRIKANDI (bagian 12) |
 | Transfer luar negeri | Tidak ada menurut rancangan; diperiksa lagi saat memilih penyimpanan |
-| Pengamanan | RLS, samaran, audit, MFA wajib bagi pejabat dan admin lembaga (OD-11; operator surat tidak; belum ditegakkan kode per 22 Desember 2026), enkripsi saat transit |
+| Pengamanan | RLS, samaran, audit, faktor kedua wajib bagi pejabat dan admin lembaga pada izin yang hanya mereka pegang (OD-11, REQ-077; operator surat tidak), enkripsi saat transit |
 
 ## 10. Bila terjadi kebocoran
 
@@ -238,6 +238,10 @@ Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di 
 | Pengamanan | RLS, samaran nomor HP, berkas tanda tangan dan foto privat, audit pembukaan kontak dan foto, batas laju di rute tamu |
 
 ## Changelog
+
+### 2026-12-22 - v0.3.3
+
+- PRC-001: pengamanan faktor kedua bagi pejabat dan admin lembaga ditegakkan kode pada izin yang hanya mereka pegang (REQ-077).
 
 ### 2026-12-22 - v0.3.2
 
