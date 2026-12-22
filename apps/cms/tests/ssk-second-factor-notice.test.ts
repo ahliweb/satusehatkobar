@@ -22,11 +22,25 @@
  * behind such a permission fails here until it carries the notice. What the
  * notice looks like to a person is proved by
  * `tests/e2e/admin-ssk-decisions.e2e.ts` (TST-077-1 at the screen).
+ *
+ * The same refusal can also arrive after a screen was opened, when the factor was
+ * reset or switched off meanwhile. The client screens word it by its code, and
+ * the second part of this file holds them to that: "try again" is the one thing
+ * that does not help there.
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import {
+  agendaFailureText,
+  type Say as SayAgenda
+} from "../src/lib/ui/ssk-agenda-form";
+import type { SskApiFailure } from "../src/lib/ui/ssk-api-client";
+import { dutyOrderFailureText } from "../src/lib/ui/ssk-duty-order-failure";
+import type { SayDutyOrder } from "../src/lib/ui/ssk-duty-order-text";
+import { failureText, type FailureWords } from "../src/lib/ui/ssk-ui-kit";
+import { MFA_ENROLMENT_REQUIRED_CODE } from "../src/modules/identity-access/domain/mfa-enrolment-refusal";
 import { SSK_MFA_ENROLMENT_PERMISSION_KEYS } from "../src/modules/ssk/domain/ssk-permissions";
 
 const PAGES_DIR = "src/pages/admin";
@@ -39,6 +53,8 @@ type Page = {
   path: string;
   source: string;
   entry: string | null;
+  /** Every guard the page writes out, its entry included. */
+  guards: string[];
   flagged: string[];
 };
 
@@ -67,6 +83,7 @@ function sskPages(): Page[] {
         path,
         source,
         entry: entry ? `ssk.${entry[1]}.${entry[2]}` : null,
+        guards: keys,
         flagged: keys.filter((key) =>
           SSK_MFA_ENROLMENT_PERMISSION_KEYS.has(key)
         )
@@ -110,6 +127,20 @@ describe("ssk second factor notice on the admin screens (OD-11, REQ-077)", () =>
     ).toBeGreaterThan(0);
   });
 
+  test("every guard of a screen is written out, so the scan cannot miss one", () => {
+    // A guard passed as a constant, or with its keys in another order, would not be
+    // read above, and its screen would pass without the notice.
+    const unread = pages
+      .filter(
+        (page) =>
+          page.guards.length !==
+          1 + [...page.source.matchAll(/\bcan\(/g)].length
+      )
+      .map((page) => page.path);
+
+    expect(unread).toEqual([]);
+  });
+
   test("a screen whose entry needs the factor says so instead of 'not allowed', on its denied hook", () => {
     const missing = pages
       .filter(needsFactorAtEntry)
@@ -150,5 +181,62 @@ describe("ssk second factor notice on the admin screens (OD-11, REQ-077)", () =>
       .map((page) => page.path);
 
     expect(extra).toEqual([]);
+  });
+});
+
+describe("a second factor refusal that reaches an open SSK screen (REQ-077)", () => {
+  const UI_DIR = "src/lib/ui";
+  const refusal: SskApiFailure = {
+    ok: false,
+    code: MFA_ENROLMENT_REQUIRED_CODE,
+    details: { reason: "not_enrolled" }
+  };
+  /** Answers the key it was asked for, so a test sees which sentence was chosen. */
+  const keyOf = (key: string) => key;
+
+  test("the shared functions choose the sentence that points to My account", () => {
+    const words: FailureWords = {
+      accessDenied: "accessDenied",
+      secondFactor: "secondFactor",
+      stepUp: "stepUp",
+      stepUpCancelled: "stepUpCancelled",
+      stepUpNotActive: "stepUpNotActive",
+      stepUpLocked: "stepUpLocked",
+      stepUpFailed: "stepUpFailed",
+      rate: "rate",
+      notFound: "notFound",
+      stateConflict: "stateConflict",
+      idempotency: "idempotency",
+      selfDecision: "selfDecision",
+      generic: "generic"
+    };
+
+    expect(failureText(refusal, words)).toBe("secondFactor");
+    expect(agendaFailureText(refusal, keyOf as SayAgenda)).toBe(
+      "errSecondFactor"
+    );
+    expect(dutyOrderFailureText(refusal, keyOf as SayDutyOrder)).toBe(
+      "errSecondFactor"
+    );
+  });
+
+  test("every client module that words a refused action words this one too", () => {
+    const wording = readdirSync(UI_DIR)
+      .filter((name) => /^ssk-.*\.ts$/.test(name))
+      .map((name) => ({
+        name,
+        source: readFileSync(join(UI_DIR, name), "utf8")
+      }))
+      .filter((file) => file.source.includes('case "ACCESS_DENIED":'));
+
+    expect(wording.length).toBeGreaterThanOrEqual(4);
+    expect(
+      wording
+        .filter(
+          (file) =>
+            !file.source.includes(`case "${MFA_ENROLMENT_REQUIRED_CODE}":`)
+        )
+        .map((file) => file.name)
+    ).toEqual([]);
   });
 });

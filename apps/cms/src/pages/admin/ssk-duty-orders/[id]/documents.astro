@@ -95,7 +95,7 @@ const screen = await loadAdminScreen({
       {text.issueLoadFailed}
     </p>
   )}
-  {screen.state === "allowed" && screen.data.secondFactorMissing && (
+  {screen.state === "allowed" && orderId && screen.data.secondFactorMissing && (
     <SskSecondFactorNotice variant="actions" />
   )}
   {screen.state === "allowed" && !orderId && (

@@ -330,6 +330,19 @@ test.describe("UI-07: the queue", () => {
     await expect(page.locator("#ssk-approval-table")).toHaveCount(0);
   });
 
+  test("TST-077-1: a queue refused for want of a second factor says how to get in", async ({
+    page
+  }) => {
+    await forceError(page, "GET", TASKS, 403, "MFA_ENROLMENT_REQUIRED");
+    await page.goto(`${harness.origin}/approvals`);
+    await expect(page.locator("#ssk-approval-body [role=alert]")).toHaveText(
+      "Layar ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu buka kembali layar ini."
+    );
+    // The factor was set up in another tab: the retry reads the queue.
+    await page.locator("[data-ssk-retry-queue]").click();
+    await expect(page.locator("#ssk-approval-table")).toBeVisible();
+  });
+
   test("more rows are asked for with the cursor of the server", async ({
     page
   }) => {
@@ -629,6 +642,12 @@ test.describe("UI-07: the review and the decision", () => {
       403,
       "ACCESS_DENIED",
       "tidak berwenang"
+    ],
+    [
+      "TST-077-1: an official who has no second factor any more is pointed to My account",
+      403,
+      "MFA_ENROLMENT_REQUIRED",
+      "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
     ]
   ];
 
@@ -1198,6 +1217,16 @@ test.describe("UI-01: the home screen", () => {
     await forceTasks(page, [task()]);
     await page.locator("[data-ssk-retry-home]").click();
     await expect(page.locator("#ssk-home-task-list")).toBeVisible();
+  });
+
+  test("TST-077-1: a task list refused for want of a second factor says how to see it", async ({
+    page
+  }) => {
+    await forceError(page, "GET", TASKS, 403, "MFA_ENROLMENT_REQUIRED");
+    await page.goto(`${harness.origin}/home`);
+    await expect(page.locator("#ssk-home-body [role=alert]")).toHaveText(
+      "Bagian layar ini yang mewajibkan autentikasi dua faktor disembunyikan sampai Anda menyiapkannya di Akun saya dan membuka kembali layar ini."
+    );
   });
 });
 

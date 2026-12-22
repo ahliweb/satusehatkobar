@@ -41,6 +41,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     errRequired: t("Fill in this field."),
     errTitleLength: t("Enter 3 to 200 characters."),
     errAccessDenied: t("You are not allowed to do this."),
+    errSecondFactor: t(
+      "This action needs two-factor authentication. Set it up under My account, then try again."
+    ),
     errRate: t("Too many requests. Try again shortly."),
     errGeneric: t("The change could not be saved. Try again."),
     errNotFound: t("This record was not found."),
@@ -393,6 +396,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "The duty orders that wait for your decision, and the review that comes before it."
     ),
     queueDenied: t("You are not allowed to decide on duty orders."),
+    queueSecondFactor: t(
+      "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
+    ),
     queueLoadFailed: t(
       "The approvals could not be loaded right now. Please try again later."
     ),
@@ -459,6 +465,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     homeTitle: t("Satu Sehat Kobar"),
     homeDescription: t("What waits for you today."),
     homeDenied: t("You are not allowed to see this page."),
+    homeSecondFactor: t(
+      "The parts of this screen that need two-factor authentication are hidden until you set it up under My account and open this screen again."
+    ),
     homeLoadFailed: t(
       "Your tasks could not be loaded right now. Please try again later."
     ),

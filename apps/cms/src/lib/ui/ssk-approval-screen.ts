@@ -254,6 +254,7 @@ export function mountSskApprovalPolicies(
 
   const words: FailureWords = {
     accessDenied: say("errAccessDenied"),
+    secondFactor: say("errSecondFactor"),
     stepUp: say("errStepUp"),
     stepUpCancelled: say("errStepUpCancelled"),
     stepUpNotActive: say("errStepUpNotActive"),

@@ -101,9 +101,11 @@ const screen = await loadAdminScreen({
       {text.detailLoadFailed}
     </p>
   )}
-  {screen.state === "allowed" && screen.data.secondFactorMissing && (
-    <SskSecondFactorNotice variant="actions" />
-  )}
+  {screen.state === "allowed" &&
+    agendaId &&
+    screen.data.secondFactorMissing && (
+      <SskSecondFactorNotice variant="actions" />
+    )}
   {screen.state === "allowed" && !agendaId && (
     <p class="state-notice fade-in-up" id="ssk-agenda-missing">
       {text.errNotFound}

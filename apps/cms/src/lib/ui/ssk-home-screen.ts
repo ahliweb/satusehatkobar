@@ -127,6 +127,7 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
     if (!result.ok) {
       listProblem(body, result, "data-ssk-retry-home", {
         denied: text.homeDenied,
+        secondFactor: text.homeSecondFactor,
         loadError: text.homeLoadFailed,
         retry: say("retry")
       });
