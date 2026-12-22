@@ -135,7 +135,6 @@ const screen = await loadAdminScreen({
     type SskScreenCapabilities
   } from "../../lib/ui/ssk-master-data-screen";
   import type { SskUiText } from "../../lib/ui/ssk-master-data-text";
-  import { mountSskStaffPositions } from "../../lib/ui/ssk-staff-position-section";
   import type { SskStaffPositionText } from "../../lib/ui/ssk-staff-position-text";
 
   const root = document.getElementById("ssk-master-data-root");
@@ -155,11 +154,16 @@ const screen = await loadAdminScreen({
   }
 
   if (positions) {
-    mountSskStaffPositions(positions, {
-      text: JSON.parse(
-        positions.dataset.uiText ?? "{}"
-      ) as SskStaffPositionText,
-      api: createSskApi()
-    });
+    // A chunk of its own, fetched only when the page has this section: with it, the
+    // script of this page would pass the per-file budget of the client bundle.
+    void import("../../lib/ui/ssk-staff-position-section").then(
+      ({ mountSskStaffPositions }) =>
+        mountSskStaffPositions(positions, {
+          text: JSON.parse(
+            positions.dataset.uiText ?? "{}"
+          ) as SskStaffPositionText,
+          api: createSskApi()
+        })
+    );
   }
 </script>

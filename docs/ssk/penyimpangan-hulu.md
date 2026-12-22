@@ -143,7 +143,8 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: dua jenis blok templat, satu migrasi, dan satu tombol di layar templat | S1/28 (#250) |
 | `apps/cms/scripts/security-readiness.ts` | Matriks privilese: `awcms_ssk_staff_positions` kini SELECT/INSERT/UPDATE tingkat tabel (baris S1/12 di atas hanya SELECT); pagar `sql/9029` membekukan semua kolom kecuali `effective_to` dan dua kolom pembatalan; tanpa DELETE | S1/27 (#249) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Kalimat bagian Pangkat dan jabatan pegawai di layar Unit dan pejabat, dan keterangan halamannya yang diperluas | S1/27 (#249) |
-| `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: dua operasi, empat skema, satu migrasi, dan formulir isian di layar Unit dan pejabat | S1/27 (#249) |
+| `apps/cms/scripts/data-lifecycle-table-coverage-check.ts`, `apps/cms/tests/data-lifecycle-table-coverage.test.ts` | Satu tabel (`awcms_ssk_staff_positions`, kini dapat ditulis) di `BOUNDED_BY_DESIGN`; plafon 78 menjadi 79; retensi menunggu OD-09 | S1/27 (#249) |
+| `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `work-class-registry.generated.json`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: dua operasi, empat skema, satu migrasi, dan formulir isian di layar Unit dan pejabat | S1/27 (#249) |
 
 Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`, `module-composition-inventory.json`, `PROJECT_STATE*` untuk jumlah layar), `PROJECT_STATE*`, `fixtures/api-contract/contract-fixtures.json`, bundel OpenAPI) dibangkitkan ulang, tidak digabung dengan tangan.
 
@@ -151,7 +152,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-22 - v0.32.0
 
-- Baris S1/27 (#249): `awcms_ssk_staff_positions` SELECT/INSERT/UPDATE di `security-readiness.ts`, kalimat layar Unit dan pejabat di `locales`, dan hasil bangkitan.
+- Baris S1/27 (#249): `awcms_ssk_staff_positions` SELECT/INSERT/UPDATE di `security-readiness.ts`, tabel itu di `BOUNDED_BY_DESIGN` dan plafon 78 menjadi 79, kalimat layar Unit dan pejabat di `locales`, dan hasil bangkitan.
 
 ### 2026-12-22 - v0.31.0
 
