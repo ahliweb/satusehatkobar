@@ -11,6 +11,10 @@
  * - Nothing is edited in place. Saving records a position from a day on, and the
  *   answer is the whole row, which replaces the one on the page. The list keeps its
  *   place and its filter, so an administrator can work down it.
+ *
+ * The form can be closed, and opened for somebody else, while an answer is on its way.
+ * That answer is told above the list, with the name of the person it is about, and
+ * leaves the open form alone. A refusal waits until no form covers the page.
  */
 import { onAction, onSubmit } from "./admin-form-client";
 import type {
@@ -97,12 +101,31 @@ export function mountSskStaffPositions(
 
   // ---- the list ------------------------------------------------------------------
 
-  const flash = el("p", {
-    id: "ssk-position-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
+  /** A message above the list, until the next form opens or the list is read again. */
+  function notice(id: string, role: string, className: string): HTMLElement {
+    const node = el("p", { id, role, class: className });
+
+    node.hidden = true;
+
+    return node;
+  }
+
+  const flash = notice("ssk-position-flash", "status", "state-notice");
+  const problem = notice(
+    "ssk-position-problem",
+    "alert",
+    "state-notice state-notice--error"
+  );
+
+  function tell(node: HTMLElement, words: string): void {
+    node.textContent = words;
+    node.hidden = false;
+  }
+
+  function clearNotices(): void {
+    flash.hidden = true;
+    problem.hidden = true;
+  }
 
   const listBody = el("div", { id: "ssk-position-body" });
   const listMore = el("div", { id: "ssk-position-more" });
@@ -316,10 +339,10 @@ export function mountSskStaffPositions(
   const formTitle = styled(el("h3", { id: "ssk-position-title" }), {
     margin: "0"
   });
-  const upcomingHint = styled(
-    el("p", { id: "ssk-position-upcoming", class: "cell-muted" }),
-    { margin: "0" }
-  );
+  const dayHint = (id: string): HTMLElement =>
+    styled(el("p", { id, class: "cell-muted" }), { margin: "0" });
+  const currentHint = dayHint("ssk-position-current");
+  const upcomingHint = dayHint("ssk-position-upcoming");
   const form = el(
     "form",
     {
@@ -361,6 +384,7 @@ export function mountSskStaffPositions(
         el("input", { type: "date" }),
         say("hintFrom")
       ),
+      currentHint,
       upcomingHint
     ),
     el(
@@ -403,6 +427,17 @@ export function mountSskStaffPositions(
   const control = (spec: FieldSpec): HTMLInputElement =>
     form.querySelector<HTMLInputElement>(`#${spec.id}`)!;
 
+  // Both are part of what a screen reader says about the day.
+  control(specs.effectiveFrom).setAttribute(
+    "aria-describedby",
+    `${control(specs.effectiveFrom).getAttribute("aria-describedby")} ${currentHint.id} ${upcomingHint.id}`
+  );
+
+  function hint(node: HTMLElement, words: string | null): void {
+    node.hidden = words === null;
+    node.textContent = words ?? "";
+  }
+
   function show(errors: FieldErrors, general?: string): void {
     showErrors(
       summary,
@@ -420,7 +455,9 @@ export function mountSskStaffPositions(
     // the person; the position is the one of the new unit when personnel data has it.
     const known = printed ?? entry.current ?? entry.upcoming;
 
-    state.editing = entry;
+    clearNotices();
+    // A copy, so each opening is told from the one before, also for the same person.
+    state.editing = { ...entry };
     formTitle.textContent = say("formTitle", { name: entry.name });
     control(specs.positionTitle).value = printed
       ? printed.positionTitle
@@ -428,10 +465,15 @@ export function mountSskStaffPositions(
     control(specs.rankGrade).value = known?.rankGrade ?? "";
     control(specs.travelClass).value = known?.travelClass ?? "";
     control(specs.effectiveFrom).value = wibToday(now());
-    upcomingHint.hidden = entry.upcoming === null;
-    upcomingHint.textContent = entry.upcoming
-      ? upcomingWords("hintUpcoming", entry.upcoming)
-      : "";
+    hint(
+      currentHint,
+      printed &&
+        say("hintCurrent", { date: formatCalendarDay(printed.effectiveFrom) })
+    );
+    hint(
+      upcomingHint,
+      entry.upcoming && upcomingWords("hintUpcoming", entry.upcoming)
+    );
     show({});
     dialog.showModal();
     control(specs.positionTitle).focus();
@@ -491,6 +533,8 @@ export function mountSskStaffPositions(
       effectiveFrom
     });
 
+    const stillOpen = dialog.open && state.editing === entry;
+
     if (!result.ok) {
       const refused = serverFieldErrors(
         result,
@@ -498,11 +542,19 @@ export function mountSskStaffPositions(
           Object.entries(specs).map(([name, spec]) => [name, spec.id])
         )
       );
+      const [first] = Object.values(refused);
 
-      show(
-        refused,
-        Object.keys(refused).length > 0 ? undefined : refusal(result)
-      );
+      const reason = first ?? refusal(result);
+      const tellRefusal = (): void =>
+        tell(problem, say("notSaved", { name: entry.name, reason }));
+
+      if (stillOpen) {
+        show(refused, first ? undefined : reason);
+      } else if (dialog.open) {
+        dialog.addEventListener("close", tellRefusal, { once: true });
+      } else {
+        tellRefusal();
+      }
 
       return;
     }
@@ -512,17 +564,18 @@ export function mountSskStaffPositions(
     state.entries = state.entries.map((other) =>
       other.employmentId === result.data.employmentId ? result.data : other
     );
-    dialog.close();
+    if (stillOpen) dialog.close();
     renderList();
-    flash.textContent =
+    tell(
+      flash,
       effectiveFrom > wibToday(now())
         ? say("savedLater", {
             name: result.data.name,
             date: formatCalendarDay(effectiveFrom)
           })
-        : say("saved", { name: result.data.name });
-    flash.hidden = false;
-    focusRow(result.data.employmentId);
+        : say("saved", { name: result.data.name })
+    );
+    if (stillOpen) focusRow(result.data.employmentId);
   }
 
   // ---- the page ------------------------------------------------------------------
@@ -535,6 +588,7 @@ export function mountSskStaffPositions(
       el("p", { class: "cell-muted" }, say("intro")),
       filterForm,
       flash,
+      problem,
       listBody,
       listMore
     ),
@@ -557,7 +611,7 @@ export function mountSskStaffPositions(
       return;
     }
     box.removeAttribute("aria-invalid");
-    flash.hidden = true;
+    clearNotices();
     state.search = search;
     state.missing = data.get("recorded") === "missing";
     await load(false);

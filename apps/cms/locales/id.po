@@ -19078,6 +19078,9 @@ msgstr "Perbup 2/2024 Pasal 7. Untuk pegawai non-ASN, PA/KPA yang menentukan."
 msgid "Used by letters submitted from this day on. A day in the future is allowed."
 msgstr "Dipakai surat yang diajukan mulai tanggal ini. Boleh tanggal yang akan datang."
 
+msgid "What is recorded now is valid since {date}. Enter that day to correct a mistake in it."
+msgstr "Yang tercatat sekarang berlaku sejak {date}. Isi tanggal itu bila hanya membetulkan salah ketik."
+
 msgid "Already recorded from {date}: {position}, class {travelClass}. Enter that day to replace it."
 msgstr "Sudah tercatat mulai {date}: {position}, tingkat {travelClass}. Isi tanggal itu untuk menggantinya."
 
@@ -19086,6 +19089,9 @@ msgstr "Jabatan {name} tersimpan."
 
 msgid "The position of {name} was saved. It is valid from {date}."
 msgstr "Jabatan {name} tersimpan dan berlaku mulai {date}."
+
+msgid "The position of {name} was not saved. {reason}"
+msgstr "Jabatan {name} tidak tersimpan. {reason}"
 
 msgid "Enter the position."
 msgstr "Isi jabatannya."

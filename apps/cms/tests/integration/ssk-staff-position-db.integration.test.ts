@@ -9,10 +9,11 @@
  *   TST-078-3  an entry with the same start day replaces the recorded one, which is
  *              voided and kept.
  *   TST-078-4  the administrator of another institution is refused by the application
- *              and, without it, by the database.
+ *              and, without it, by the database; so is the institution that recorded
+ *              the position, once the person has moved.
  *   TST-078-5  the rank may be empty, the travel class may not.
  *   TST-078-6  after a transfer the former position does not count, and the new
- *              institution records its own.
+ *              institution records its own, from the day of the transfer at the earliest.
  *
  * What the letters print of it (TST-078-1, -2, -6, -7) is in
  * `ssk-issuance-db.integration.test.ts`; the routes are in
@@ -44,6 +45,7 @@ import {
   makeDraft,
   recordPosition,
   refusedInSavepoint,
+  Rollback,
   rolledBack,
   seedApprovalWorld,
   seedPerson,
@@ -55,6 +57,7 @@ import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circ
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import {
   listStaffPositions,
+  type RecordPositionOutcome,
   type StaffPositionEntry
 } from "../../src/modules/ssk/application/staff-position-directory";
 
@@ -143,6 +146,60 @@ function insertRaw(
             ${travelClass}::text, ${input.from}::date, ${input.by}::uuid,
             CASE WHEN ${voidedBy}::uuid IS NULL THEN NULL ELSE now() END, ${voidedBy}::uuid)
   `;
+}
+
+/** One entry in a request of its own, committed, for the tests with two requests. */
+const entryOf =
+  (by: string, employmentId: string, positionTitle: string, from: string) =>
+  () =>
+    withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
+      recordPosition(tx, by, employmentId, {
+        positionTitle,
+        effectiveFrom: from
+      })
+    );
+
+/**
+ * Starts the entries while another connection holds the row of the employment, as the
+ * personnel module does while it moves a person, and lets go once all of them wait for
+ * it. `move` is what that connection writes before it commits.
+ */
+async function enteredWhileHeld(
+  employmentId: string,
+  entries: (() => Promise<RecordPositionOutcome>)[],
+  move: (tx: Bun.TransactionSQL) => Promise<void> = async () => {}
+): Promise<RecordPositionOutcome[]> {
+  let answers: Promise<RecordPositionOutcome[]> | undefined;
+
+  await getAdminSql().begin(async (tx) => {
+    await tx`
+      SELECT id FROM awcms_hr_employments WHERE id = ${employmentId}::uuid FOR UPDATE
+    `;
+    answers = Promise.all(entries.map((entry) => entry()));
+    // Read below; a refusal before that must not end the test run.
+    answers.catch(() => {});
+
+    for (let tries = 0, waiting = 0; waiting < entries.length; tries += 1) {
+      if (tries === 200) {
+        throw new Error(
+          "the entries do not wait for the row of the employment"
+        );
+      }
+
+      await Bun.sleep(50);
+
+      const [row] = (await getAdminSql()`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+      `) as { n: number }[];
+
+      waiting = row!.n;
+    }
+
+    await move(tx);
+  });
+
+  return answers!;
 }
 
 suite("ssk staff positions: database layer (issue #249, REQ-078)", () => {
@@ -382,22 +439,82 @@ suite("ssk staff positions: database layer (issue #249, REQ-078)", () => {
       });
     });
 
-    test("two entries for one person at the same time both succeed, and exactly one is in force", async () => {
+    test("TST-078-6: a day before the person came to the unit is refused, and the first day that is not is named", async () => {
+      await rolledBack(async (tx) => {
+        const person = world.employments.execBidang;
+        const recorded = await dayAt(tx, -30);
+        const moved = await dayAt(tx, -10);
+
+        await recordPosition(tx, adminDinas, person, {
+          positionTitle: "Jabatan di Bidang",
+          effectiveFrom: recorded
+        });
+        await transfer(tx, person, "pkm", moved);
+
+        // It would void a position that was in force where the person worked then.
+        expect(
+          await recordPosition(tx, adminPkm, person, {
+            effectiveFrom: await dayAt(tx, -11)
+          })
+        ).toEqual({ outcome: "before_transfer", since: moved });
+        expect((await rowsOf(tx, person)).map(span)).toEqual([
+          ["Jabatan di Bidang", recorded, null, "counts"]
+        ]);
+      });
+    });
+
+    test("back in a former unit, the position recorded there counts again, and the next one begins after the return", async () => {
+      await rolledBack(async (tx) => {
+        const person = world.employments.execBidang;
+        const recorded = await dayAt(tx, -60);
+        const returned = await dayAt(tx, -10);
+
+        await recordPosition(tx, adminDinas, person, {
+          positionTitle: "Jabatan di Bidang",
+          effectiveFrom: recorded
+        });
+        await transfer(tx, person, "pkm", await dayAt(tx, -30));
+        await transfer(tx, person, "bidang", returned);
+
+        const [found] = (
+          await list(tx, adminDinas, { search: "Pelaksana Contoh 01" })
+        ).items;
+
+        expect(found).toMatchObject({
+          unitId: world.units.bidang,
+          current: {
+            positionTitle: "Jabatan di Bidang",
+            unitId: world.units.bidang
+          }
+        });
+        expect(
+          await recordPosition(tx, adminDinas, person, {
+            effectiveFrom: await dayAt(tx, -20)
+          })
+        ).toEqual({ outcome: "before_transfer", since: returned });
+        expect(
+          await recordPosition(tx, adminDinas, person, {
+            positionTitle: "Jabatan Sesudah Kembali",
+            effectiveFrom: returned
+          })
+        ).toMatchObject({ outcome: "ok" });
+        expect((await rowsOf(tx, person)).map(span)).toEqual([
+          ["Jabatan di Bidang", recorded, returned, "counts"],
+          ["Jabatan Sesudah Kembali", returned, null, "counts"]
+        ]);
+      });
+    });
+
+    test("two entries for one person at the same time follow each other, and exactly one is in force", async () => {
       const person = world.employments.execTu;
 
       try {
-        const results = await Promise.all(
-          ["Jabatan Contoh A", "Jabatan Contoh B"].map((positionTitle) =>
-            withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
-              recordPosition(tx, adminPkm, person, {
-                positionTitle,
-                effectiveFrom: "2026-02-01"
-              })
-            )
-          )
-        );
+        const answers = await enteredWhileHeld(person, [
+          entryOf(adminPkm, person, "Jabatan Contoh A", "2026-02-01"),
+          entryOf(adminPkm, person, "Jabatan Contoh B", "2026-02-01")
+        ]);
 
-        expect(results.map((result) => result.outcome)).toEqual(["ok", "ok"]);
+        expect(answers.map((answer) => answer.outcome)).toEqual(["ok", "ok"]);
 
         const rows = await rowsOf(getAdminSql(), person);
 
@@ -410,6 +527,25 @@ suite("ssk staff positions: database layer (issue #249, REQ-078)", () => {
           DELETE FROM awcms_ssk_staff_positions WHERE employment_id = ${person}::uuid
         `;
       }
+    });
+
+    test("a transfer that is committed while an entry waits comes first: the entry is refused and nothing is written", async () => {
+      // Their own person: this transfer stays.
+      const { employmentId } = await seedPerson({
+        name: "Pegawai Contoh 21",
+        officeCode: "tu",
+        roles: [],
+        employeeNo: "99700041"
+      });
+      const today = await dayAt(getAdminSql(), 0);
+      const answers = await enteredWhileHeld(
+        employmentId,
+        [entryOf(adminPkm, employmentId, "Jabatan Contoh", today)],
+        (tx) => transfer(tx, employmentId, "bidang", today)
+      );
+
+      expect(answers).toEqual([{ outcome: "employee_not_found" }]);
+      expect(await rowsOf(getAdminSql(), employmentId)).toEqual([]);
     });
   });
 
@@ -466,6 +602,58 @@ suite("ssk staff positions: database layer (issue #249, REQ-078)", () => {
           ["Pengelola Program Contoh", today, null, "counts"]
         ]);
       });
+    });
+
+    test("TST-078-4: once the person has moved, the former institution still reads what it recorded and can no longer end it", async () => {
+      await rolledBack(async (tx) => {
+        const person = world.employments.execBidang;
+
+        await recordPosition(tx, adminDinas, person, {
+          effectiveFrom: await dayAt(tx, -30)
+        });
+        await transfer(tx, person, "pkm", await dayAt(tx, -10));
+        await enter(tx, adminDinas, "ssk.units.manage");
+
+        const before = await rowsOf(tx, person);
+        const voided = (await tx`
+          UPDATE awcms_ssk_staff_positions
+          SET voided_at = now(), voided_by = ${adminDinas}::uuid
+          WHERE employment_id = ${person}::uuid
+          RETURNING id
+        `) as unknown[];
+        const closed = (await tx`
+          UPDATE awcms_ssk_staff_positions
+          SET effective_to = ${await dayAt(tx, 0)}::date
+          WHERE employment_id = ${person}::uuid
+          RETURNING id
+        `) as unknown[];
+
+        expect(before).toHaveLength(1);
+        expect([voided.length, closed.length]).toEqual([0, 0]);
+        expect(await rowsOf(tx, person)).toEqual(before);
+      });
+    });
+
+    test("a DELETE meets no row, also for a role that got the grant by mistake", async () => {
+      const attempt = getAdminSql().begin(async (tx) => {
+        const person = world.employments.execBidang;
+
+        await tx`GRANT DELETE ON awcms_ssk_staff_positions TO awcms_app`;
+        await tx`SET LOCAL ROLE awcms_app`;
+        await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+        await recordPosition(tx, adminDinas, person);
+
+        const deleted = (await tx`
+          DELETE FROM awcms_ssk_staff_positions RETURNING id
+        `) as unknown[];
+
+        expect(deleted).toHaveLength(0);
+        expect(await rowsOf(tx, person)).toHaveLength(1);
+
+        throw new Rollback("rollback");
+      });
+
+      await expect(attempt).rejects.toBeInstanceOf(Rollback);
     });
 
     test("a position is written in the caller's own name, and never deleted", async () => {
@@ -609,6 +797,16 @@ suite("ssk staff positions: database layer (issue #249, REQ-078)", () => {
               sp`
                 UPDATE awcms_ssk_staff_positions
                 SET voided_at = now(), voided_by = ${world.users.kadis}::uuid
+                WHERE id = ${open}::uuid
+              `,
+            /POSITION_STATE/
+          ],
+          [
+            "void as of another moment",
+            (sp) =>
+              sp`
+                UPDATE awcms_ssk_staff_positions
+                SET voided_at = now() - interval '1 day', voided_by = ${adminDinas}::uuid
                 WHERE id = ${open}::uuid
               `,
             /POSITION_STATE/

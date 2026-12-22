@@ -19162,6 +19162,9 @@ msgstr ""
 msgid "Used by letters submitted from this day on. A day in the future is allowed."
 msgstr ""
 
+msgid "What is recorded now is valid since {date}. Enter that day to correct a mistake in it."
+msgstr ""
+
 msgid "Already recorded from {date}: {position}, class {travelClass}. Enter that day to replace it."
 msgstr ""
 
@@ -19169,6 +19172,9 @@ msgid "The position of {name} was saved."
 msgstr ""
 
 msgid "The position of {name} was saved. It is valid from {date}."
+msgstr ""
+
+msgid "The position of {name} was not saved. {reason}"
 msgstr ""
 
 msgid "Enter the position."

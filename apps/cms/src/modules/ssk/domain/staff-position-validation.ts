@@ -9,7 +9,8 @@
  *
  * The rank stays free text: nobody has decided a list of ranks, so no list is written
  * into the code. Neither is a limit on the start day, which is the day of a decree and
- * can lie years back.
+ * can lie years back. A day before a transfer or before a later position needs the
+ * recorded data, so the directory refuses it, with the messages below.
  */
 import {
   DUTY_MESSAGES,
@@ -22,6 +23,7 @@ import {
   type FieldError,
   type Validated
 } from "./master-data-validation";
+import { formatLongDate } from "./letter-forms";
 import { isCalendarDay } from "./version-validation";
 
 /** The travel cost levels of Perbup 2/2024 article 7, as the travel order prints them. */
@@ -37,12 +39,14 @@ const CURSOR_MAX_LENGTH = 400;
 
 export const STAFF_POSITION_MESSAGES = {
   employee: DUTY_MESSAGES.memberNotFound,
-  rank: "Pangkat paling banyak 80 karakter.",
+  rank: "Pangkat harus 1 sampai 80 karakter.",
   title: "Jabatan harus 1 sampai 160 karakter.",
   travelClass: "Pilih tingkat A, B, atau C.",
   day: DUTY_MESSAGES.day,
   laterPosition:
     "Sudah ada jabatan yang mulai berlaku sesudah tanggal ini. Isi tanggal mulai jabatan itu atau sesudahnya.",
+  beforeTransfer: (since: string) =>
+    `Pegawai ini bekerja di unitnya sekarang sejak ${formatLongDate(since)}. Isi tanggal itu atau sesudahnya.`,
   missing: "Saringan harus true atau false.",
   limit: "Baris per halaman harus 10, 25, atau 50.",
   cursor: "Kursor tidak dikenali."

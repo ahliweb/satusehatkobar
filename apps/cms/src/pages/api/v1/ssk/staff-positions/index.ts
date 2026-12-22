@@ -1,7 +1,6 @@
 import { ok } from "../../../../../modules/_shared/api-response";
 import { defineTenantRoute } from "../../../../../modules/_shared/tenant-route";
 import {
-  accessDenied,
   prepareWrite,
   replayJson,
   runIdempotent,
@@ -60,12 +59,22 @@ type RecordPrepared = {
   input: StaffPositionWriteInput;
 };
 
+/** The one answer about an employee who cannot be reached, whatever the reason. */
+const employeeNotFound = () =>
+  validationFailed([
+    { field: "employmentId", message: STAFF_POSITION_MESSAGES.employee }
+  ]);
+
+const dayRefused = (message: string) =>
+  validationFailed([{ field: "effectiveFrom", message }]);
+
 /**
  * `POST /api/v1/ssk/staff-positions` (`sskStaffPositionRecord`) - records the rank, the
  * position and the travel class of an employee from a day on (REQ-078). The unit is
- * the one the person works in now, never the caller's choice. An employee who cannot be
- * reached is one answer, whatever the reason, so the operation says nothing about the
- * staff of another institution. The audit row and the idempotency record keep ids only.
+ * the one the person works in now, never the caller's choice. The operation says nothing
+ * about the staff of another institution: `employeeNotFound` is also the answer to a
+ * replay after the person has left. The audit row and the idempotency record keep ids
+ * only.
  */
 export const POST = defineTenantRoute<RecordPrepared>({
   workClass: "interactive",
@@ -102,27 +111,23 @@ export const POST = defineTenantRoute<RecordPrepared>({
           stored.employmentId
         );
 
-        return entry ? replayJson(status, entry) : accessDenied();
+        return entry ? replayJson(status, entry) : employeeNotFound();
       },
       produce: async () => {
         const result = await recordStaffPosition(tx, ctx, prepared.input);
 
         if (result.outcome === "employee_not_found") {
-          return validationFailed([
-            {
-              field: "employmentId",
-              message: STAFF_POSITION_MESSAGES.employee
-            }
-          ]);
+          return employeeNotFound();
+        }
+
+        if (result.outcome === "before_transfer") {
+          return dayRefused(
+            STAFF_POSITION_MESSAGES.beforeTransfer(result.since)
+          );
         }
 
         if (result.outcome === "later_position") {
-          return validationFailed([
-            {
-              field: "effectiveFrom",
-              message: STAFF_POSITION_MESSAGES.laterPosition
-            }
-          ]);
+          return dayRefused(STAFF_POSITION_MESSAGES.laterPosition);
         }
 
         await recordMasterDataAudit(

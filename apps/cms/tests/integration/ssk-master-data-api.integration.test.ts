@@ -25,10 +25,19 @@
  *   TST-078-1  the rank, the position and the travel class of an employee are recorded
  *              and listed (`/api/v1/ssk/staff-positions`, issue #249).
  *   TST-078-4  an employee of another institution is answered like an unknown one.
+ *   TST-078-6  after a transfer the new institution enters no day before it, and the
+ *              former one gets the answer about an unknown person.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test
+} from "bun:test";
 import { randomBytes } from "node:crypto";
 
 import {
@@ -48,6 +57,7 @@ import {
 import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
+import { STAFF_POSITION_MESSAGES } from "../../src/modules/ssk/domain/staff-position-validation";
 import { POST as setupInitialize } from "../../src/pages/api/v1/setup/initialize";
 import {
   POST as assignHolder,
@@ -1743,6 +1753,28 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       `);
     });
 
+    beforeEach(async () => {
+      if (!handlerReady) return;
+      await admin()`DELETE FROM awcms_ssk_staff_positions WHERE tenant_id = ${tenantId}`;
+    });
+
+    /** Moves the person to another office, the way the personnel module records it. */
+    const moveTo = async (officeId: string, day: string) => {
+      await admin().begin(async (tx) => {
+        await tx`
+          UPDATE awcms_hr_employment_terms SET effective_to = ${day}::date
+          WHERE tenant_id = ${tenantId} AND employment_id = ${employmentId}::uuid
+            AND effective_to IS NULL
+        `;
+        await tx`
+          INSERT INTO awcms_hr_employment_terms
+            (tenant_id, employment_id, office_id, employment_type, status, effective_from)
+          VALUES (${tenantId}, ${employmentId}::uuid, ${officeId}::uuid, 'permanent', 'active',
+                  ${day}::date)
+        `;
+      });
+    };
+
     test("default-deny: no token is 401, and 403 without the right to manage units, on both operations", async () => {
       if (!handlerReady) return;
       for (const token of [
@@ -1883,14 +1915,19 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
 
     test("a day before a position that already began is refused at the day", async () => {
       if (!handlerReady) return;
+      expect((await record(fx.dinasAdmin.token, bodyOf())).status).toBe(201);
+
       const reply = await record(
         fx.dinasAdmin.token,
         bodyOf({ effectiveFrom: "2025-12-01" })
       );
 
       expect(reply.status).toBe(400);
-      expect(fieldsOf(reply).map((entry) => entry.field)).toEqual([
-        "effectiveFrom"
+      expect(fieldsOf(reply)).toEqual([
+        {
+          field: "effectiveFrom",
+          message: STAFF_POSITION_MESSAGES.laterPosition
+        }
       ]);
       expect(await written()).toHaveLength(1);
     });
@@ -1908,7 +1945,7 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       expect(first.status).toBe(201);
       expect(replay.status).toBe(201);
       expect(replay.body.data).toEqual(first.body.data!);
-      expect(await written()).toHaveLength(2);
+      expect(await written()).toHaveLength(1);
       expect(
         (
           await record(
@@ -1919,7 +1956,7 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
         ).status
       ).toBe(409);
       expect((await record(fx.dinasAdmin.token, body, null)).status).toBe(400);
-      expect(await written()).toHaveLength(2);
+      expect(await written()).toHaveLength(1);
 
       // What is kept for the replay holds the id of the employment and nothing else.
       const [stored] = (await admin()`
@@ -1929,6 +1966,56 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
 
       expect(stored!.body).toContain(employmentId);
       expect(stored!.body).not.toMatch(/Ketua|Penata|Pegawai/);
+    });
+
+    test("TST-078-6: after a transfer the new institution enters no day before it, and the former one gets the answer about an unknown person, also to a replay", async () => {
+      if (!handlerReady) return;
+      const key = "md-staff-position-2";
+      const body = bodyOf();
+      const [term] = (await admin()`
+        SELECT office_id FROM awcms_hr_employment_terms
+        WHERE tenant_id = ${tenantId} AND employment_id = ${employmentId}::uuid
+          AND effective_to IS NULL
+      `) as { office_id: string }[];
+
+      expect((await record(fx.dinasAdmin.token, body, key)).status).toBe(201);
+      await moveTo(fx.offices.pkm1, "2026-03-01");
+
+      try {
+        const replay = await record(fx.dinasAdmin.token, body, key);
+        const unknown = await record(
+          fx.dinasAdmin.token,
+          bodyOf({ employmentId: "00000000-0000-4000-8000-000000000999" })
+        );
+
+        expect(replay.status).toBe(400);
+        expect(replay.body.error).toEqual(unknown.body.error!);
+
+        const early = await record(
+          fx.pkm1Admin.token,
+          bodyOf({ effectiveFrom: "2026-02-28" })
+        );
+
+        expect(early.status).toBe(400);
+        expect(fieldsOf(early)).toEqual([
+          {
+            field: "effectiveFrom",
+            message:
+              "Pegawai ini bekerja di unitnya sekarang sejak 1 Maret 2026. Isi tanggal itu atau sesudahnya."
+          }
+        ]);
+        expect(await written()).toHaveLength(1);
+        expect(
+          (
+            await record(
+              fx.pkm1Admin.token,
+              bodyOf({ effectiveFrom: "2026-03-01" })
+            )
+          ).status
+        ).toBe(201);
+      } finally {
+        await moveTo(term!.office_id, "2026-03-02");
+      }
     });
   });
 

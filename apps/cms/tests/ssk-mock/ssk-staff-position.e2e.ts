@@ -66,6 +66,21 @@ async function requests(page: Page, method: string): Promise<HarnessRequest[]> {
   return log.filter((entry) => entry.method === method && entry.path === PATH);
 }
 
+/** Holds the saves of this page back; the returned function lets them go. */
+async function holdSaves(page: Page): Promise<() => void> {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.route(`**${PATH}`, async (route) => {
+    if (route.request().method() === "POST") await released;
+    await route.continue();
+  });
+
+  return release;
+}
+
 async function open(page: Page) {
   await page.clock.setFixedTime(new Date("2027-03-01T03:00:00Z"));
   await page.goto(`${harness.origin}/staff-positions`);
@@ -161,9 +176,16 @@ test.describe("REQ-078 Pangkat, jabatan, dan tingkat biaya", () => {
       "Penata, III/c"
     );
     await expect(page.locator("#ssk-position-travelClass")).toHaveValue("C");
+    await expect(page.locator("#ssk-position-current")).toHaveText(
+      "Yang tercatat sekarang berlaku sejak 1 April 2026. Isi tanggal itu bila hanya membetulkan salah ketik."
+    );
     await expect(page.locator("#ssk-position-upcoming")).toHaveText(
       "Sudah tercatat mulai 1 April 2027: Kepala Seksi Contoh (Penata Tingkat I, III/d), tingkat C. Isi tanggal itu untuk menggantinya."
     );
+    // Both days are read out with the date field.
+    await expect(
+      page.locator("#ssk-position-effectiveFrom")
+    ).toHaveAccessibleDescription(/sejak 1 April 2026.*mulai 1 April 2027/);
 
     await page.locator("#ssk-position-effectiveFrom").fill("2027-05-01");
     await page.locator("#ssk-position-save").click();
@@ -270,7 +292,67 @@ test.describe("REQ-078 Pangkat, jabatan, dan tingkat biaya", () => {
       "Pengemudi Contoh"
     );
     await expect(page.locator("#ssk-position-travelClass")).toHaveValue("C");
+    await expect(page.locator("#ssk-position-current")).toBeHidden();
     await expect(page.locator("#ssk-position-upcoming")).toBeHidden();
+  });
+});
+
+test.describe("An answer that comes after the form was closed", () => {
+  test("a save is told with the name, and the form of the next person stays as it is", async ({
+    page
+  }) => {
+    await open(page);
+    const release = await holdSaves(page);
+
+    await button(page, NOT_RECORDED).click();
+    await page.locator("#ssk-position-travelClass").selectOption("C");
+    await page.locator("#ssk-position-save").click();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeHidden();
+
+    await button(page, MOVED).click();
+    await page.locator("#ssk-position-positionTitle").fill("Isian Berikutnya");
+    release();
+
+    await expect(page.locator("#ssk-position-flash")).toHaveText(
+      "Jabatan Pegawai Contoh 02 tersimpan."
+    );
+    await expect(rowOf(page, NOT_RECORDED)).toContainText("1 Maret 2027");
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.locator("#ssk-position-positionTitle")).toHaveValue(
+      "Isian Berikutnya"
+    );
+    await expect(page.locator("#ssk-position-save")).toBeEnabled();
+  });
+
+  test("a refusal waits until the form of the next person is closed", async ({
+    page
+  }) => {
+    await open(page);
+    const release = await holdSaves(page);
+    const problem = page.locator("#ssk-position-problem");
+
+    await force(page, "POST", "VALIDATION_ERROR");
+    await button(page, NOT_RECORDED).click();
+    await page.locator("#ssk-position-travelClass").selectOption("C");
+    await page.locator("#ssk-position-save").click();
+    await page.locator("[data-ssk-position-cancel]").click();
+    await button(page, MOVED).click();
+    release();
+
+    await expect(page.locator("#ssk-position-save")).toBeEnabled();
+    await expect(page.locator("#ssk-position-summary")).toBeHidden();
+    await expect(problem).toBeHidden();
+
+    await page.keyboard.press("Escape");
+    await expect(problem).toHaveText(
+      "Jabatan Pegawai Contoh 02 tidak tersimpan. Sudah ada jabatan yang mulai berlaku sesudah tanggal ini. Isi tanggal mulai jabatan itu atau sesudahnya."
+    );
+    await expect(rowOf(page, NOT_RECORDED)).toContainText("Belum diisi");
+
+    // It has been seen: the next form takes it away.
+    await button(page, NOT_RECORDED).click();
+    await expect(problem).toBeHidden();
   });
 });
 

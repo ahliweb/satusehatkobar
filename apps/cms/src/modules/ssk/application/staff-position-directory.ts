@@ -16,7 +16,7 @@ import type {
   StaffPositionWriteInput,
   TravelClass
 } from "../domain/staff-position-validation";
-import { classifyMasterDataError, likePattern } from "./master-data-support";
+import { likePattern } from "./master-data-support";
 import type { SskActorContext } from "./ssk-actor-context";
 import { decodeStaffCursor, encodeStaffCursor } from "./staff-directory";
 import { POSITION_COVERS_TODAY, TODAY_WIB } from "./staff-position-rule";
@@ -203,21 +203,61 @@ export type RecordPositionOutcome =
   | { outcome: "ok"; positionId: string; entry: StaffPositionEntry }
   /** Unknown, left, without a unit or outside the scope: one answer for all. */
   | { outcome: "employee_not_found" }
+  /** The person came to the present unit on `since`, after the given day. */
+  | { outcome: "before_transfer"; since: string }
   /** A position of the same unit already began between the given day and today. */
   | { outcome: "later_position" };
 
 /**
- * Records a position from `effectiveFrom`. The entries of one person are serialised by
- * an advisory lock, so two administrators never both close the same row.
+ * What stands in the way of a position that begins on `day` in the unit of `employee`.
+ * `since` is the day their last term at another office ended, `null` for someone who
+ * never moved.
+ */
+async function readObstacles(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  employee: StaffPositionEntry,
+  day: string
+): Promise<{ since: string | null; later: boolean }> {
+  const rows = (await tx`
+    SELECT
+      (SELECT to_char(max(t.effective_to), 'YYYY-MM-DD')
+       FROM awcms_hr_employment_terms t
+       JOIN awcms_ssk_units u
+         ON u.tenant_id = t.tenant_id AND u.id = ${employee.unitId}::uuid
+       WHERE t.tenant_id = ${ctx.tenantId}
+         AND t.employment_id = ${employee.employmentId}::uuid
+         AND t.office_id IS DISTINCT FROM u.office_id) AS since,
+      EXISTS (
+        SELECT 1 FROM awcms_ssk_staff_positions sp
+        WHERE sp.tenant_id = ${ctx.tenantId}
+          AND sp.employment_id = ${employee.employmentId}::uuid
+          AND sp.voided_at IS NULL AND sp.unit_id = ${employee.unitId}::uuid
+          AND sp.effective_from > ${day}::date
+          AND sp.effective_from <= ${tx.unsafe(TODAY_WIB)}
+      ) AS later
+  `) as { since: string | null; later: boolean }[];
+
+  return rows[0]!;
+}
+
+/**
+ * Records a position from `effectiveFrom`. The row of the employment is locked first,
+ * the same row the personnel module locks before it changes where somebody works. So
+ * two entries for one person follow each other, and nobody moves while one is written.
  */
 export async function recordStaffPosition(
-  tx: Bun.TransactionSQL,
+  tx: Bun.SQL,
   ctx: SskActorContext,
   input: StaffPositionWriteInput
 ): Promise<RecordPositionOutcome> {
   const { employmentId, effectiveFrom } = input;
 
-  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${employmentId}::text, 9029))`;
+  await tx`
+    SELECT id FROM awcms_hr_employments
+    WHERE tenant_id = ${ctx.tenantId} AND id = ${employmentId}::uuid
+    FOR NO KEY UPDATE
+  `;
 
   const employee = await readStaffPositionEntry(tx, ctx, employmentId);
 
@@ -225,78 +265,61 @@ export async function recordStaffPosition(
     return { outcome: "employee_not_found" };
   }
 
-  const later = (await tx`
-    SELECT sp.id
-    FROM awcms_ssk_staff_positions sp
-    WHERE sp.tenant_id = ${ctx.tenantId} AND sp.employment_id = ${employmentId}::uuid
-      AND sp.voided_at IS NULL AND sp.unit_id = ${employee.unitId}::uuid
-      AND sp.effective_from > ${effectiveFrom}::date
-      AND sp.effective_from <= ${tx.unsafe(TODAY_WIB)}
-    LIMIT 1
-  `) as { id: string }[];
+  const { since, later } = await readObstacles(
+    tx,
+    ctx,
+    employee,
+    effectiveFrom
+  );
 
-  if (later.length > 0) {
+  if (since !== null && effectiveFrom < since) {
+    return { outcome: "before_transfer", since };
+  }
+
+  if (later) {
     return { outcome: "later_position" };
   }
 
-  let positionId = "";
+  // Replaced by this entry: the same start day, or a later start that was recorded for
+  // a unit the person no longer works in. The day is not before the transfer, so none
+  // of these was in force while the person worked there.
+  await tx`
+    UPDATE awcms_ssk_staff_positions
+    SET voided_at = now(), voided_by = ${ctx.actorId}::uuid
+    WHERE tenant_id = ${ctx.tenantId} AND employment_id = ${employmentId}::uuid
+      AND voided_at IS NULL
+      AND (effective_from = ${effectiveFrom}::date
+           OR (effective_from > ${effectiveFrom}::date
+               AND unit_id <> ${employee.unitId}::uuid))
+  `;
+  await tx`
+    UPDATE awcms_ssk_staff_positions
+    SET effective_to = ${effectiveFrom}::date
+    WHERE tenant_id = ${ctx.tenantId} AND employment_id = ${employmentId}::uuid
+      AND voided_at IS NULL AND effective_from < ${effectiveFrom}::date
+      AND (effective_to IS NULL OR effective_to > ${effectiveFrom}::date)
+  `;
 
-  try {
-    positionId = await tx.savepoint(async (sp) => {
-      // Replaced by this entry: the same start day, or a later start that was recorded
-      // for a unit the person no longer works in.
-      await sp`
-        UPDATE awcms_ssk_staff_positions
-        SET voided_at = now(), voided_by = ${ctx.actorId}::uuid
-        WHERE tenant_id = ${ctx.tenantId} AND employment_id = ${employmentId}::uuid
-          AND voided_at IS NULL
-          AND (effective_from = ${effectiveFrom}::date
-               OR (effective_from > ${effectiveFrom}::date
-                   AND unit_id <> ${employee.unitId}::uuid))
-      `;
-      await sp`
-        UPDATE awcms_ssk_staff_positions
-        SET effective_to = ${effectiveFrom}::date
-        WHERE tenant_id = ${ctx.tenantId} AND employment_id = ${employmentId}::uuid
-          AND voided_at IS NULL AND effective_from < ${effectiveFrom}::date
-          AND (effective_to IS NULL OR effective_to > ${effectiveFrom}::date)
-      `;
-
-      const rows = (await sp`
-        INSERT INTO awcms_ssk_staff_positions (
-          tenant_id, employment_id, unit_id, rank_grade, position_title, travel_class,
-          effective_from, effective_to, created_by
-        )
-        SELECT ${ctx.tenantId}::uuid, ${employmentId}::uuid, ${employee.unitId}::uuid,
-               ${input.rankGrade}::text, ${input.positionTitle}::text,
-               ${input.travelClass}::text, ${effectiveFrom}::date, min(n.effective_from),
-               ${ctx.actorId}::uuid
-        FROM awcms_ssk_staff_positions n
-        WHERE n.tenant_id = ${ctx.tenantId} AND n.employment_id = ${employmentId}::uuid
-          AND n.voided_at IS NULL AND n.effective_from > ${effectiveFrom}::date
-        RETURNING id
-      `) as { id: string }[];
-
-      return rows[0]!.id;
-    });
-  } catch (error) {
-    // tx-swallow-ok: the writes ran in a savepoint; a recognised refusal becomes the contract's answer.
-    const failure = classifyMasterDataError(error);
-
-    // The person was moved while this request ran: the database compares the unit again.
-    if (
-      failure?.kind === "POSITION_UNIT_MISMATCH" ||
-      failure?.kind === "SCOPE_DENIED"
-    ) {
-      return { outcome: "employee_not_found" };
-    }
-
-    throw error;
-  }
-
+  const written = (await tx`
+    INSERT INTO awcms_ssk_staff_positions (
+      tenant_id, employment_id, unit_id, rank_grade, position_title, travel_class,
+      effective_from, effective_to, created_by
+    )
+    SELECT ${ctx.tenantId}::uuid, ${employmentId}::uuid, ${employee.unitId}::uuid,
+           ${input.rankGrade}::text, ${input.positionTitle}::text,
+           ${input.travelClass}::text, ${effectiveFrom}::date, min(n.effective_from),
+           ${ctx.actorId}::uuid
+    FROM awcms_ssk_staff_positions n
+    WHERE n.tenant_id = ${ctx.tenantId} AND n.employment_id = ${employmentId}::uuid
+      AND n.voided_at IS NULL AND n.effective_from > ${effectiveFrom}::date
+    RETURNING id
+  `) as { id: string }[];
   const entry = await readStaffPositionEntry(tx, ctx, employmentId);
 
-  return entry
-    ? { outcome: "ok", positionId, entry }
-    : { outcome: "employee_not_found" };
+  if (!entry) {
+    // Undoes the write: what was recorded and what the caller is told never differ.
+    throw new Error("ssk: a recorded staff position cannot be read back.");
+  }
+
+  return { outcome: "ok", positionId: written[0]!.id, entry };
 }

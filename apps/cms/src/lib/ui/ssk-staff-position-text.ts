@@ -67,6 +67,9 @@ export function buildSskStaffPositionText(t: Translator["t"]) {
     hintFrom: t(
       "Used by letters submitted from this day on. A day in the future is allowed."
     ),
+    hintCurrent: t(
+      "What is recorded now is valid since {date}. Enter that day to correct a mistake in it."
+    ),
     hintUpcoming: t(
       "Already recorded from {date}: {position}, class {travelClass}. Enter that day to replace it."
     ),
@@ -74,6 +77,7 @@ export function buildSskStaffPositionText(t: Translator["t"]) {
     cancel: t("Cancel"),
     saved: t("The position of {name} was saved."),
     savedLater: t("The position of {name} was saved. It is valid from {date}."),
+    notSaved: t("The position of {name} was not saved. {reason}"),
     errSummary: t("Check the marked fields."),
     errTitle: t("Enter the position."),
     errClass: t("Choose a travel class."),

@@ -8,14 +8,19 @@
 --   1. What a position says never changes. A row is written open for the days it
 --      covers and only ever ends: it is closed on an earlier day, because a later
 --      position begins there, or voided once, because another entry replaced it. A
---      voided row stays, and no longer blocks the days it covered.
+--      voided row stays, and no longer blocks the days it covered. No row is deleted.
 --   2. A request records a position in its own name, for the unit the person works
 --      in now, and only when that unit is in the scope of the request. So the
 --      administrator of another institution is refused here too (TST-078-4), and
 --      after a transfer the new institution closes what the old one recorded.
---   3. The letter office reads the position of the person who signs its letters, also
---      when that person belongs to another institution: an acting head sent by the
---      dinas (TST-078-7). Nobody else of that institution becomes readable.
+--   3. Of a person of another institution, whoever sees an order reads the history of
+--      its executors, as before, and the position in force of its signer: an acting
+--      head sent by the dinas (TST-078-7). The other officials who approved the order,
+--      and the past of the signer, stay closed.
+--
+-- The scope is the units of the request, as in `sql/9005`. WHICH permission the
+-- request came in with is the API's check: inside one institution it is the API that
+-- keeps an employee from writing, or from listing the travel class of a colleague.
 --
 -- "Which row is in force" is the application's rule, in one place
 -- (`application/staff-position-rule.ts`): not voided, covering the day, and recorded
@@ -78,9 +83,10 @@ GRANT EXECUTE ON FUNCTION awcms_ssk_employment_unit(uuid, uuid) TO awcms_app;
 DROP POLICY IF EXISTS awcms_ssk_staff_positions_scope ON awcms_ssk_staff_positions;
 
 -- Readable: the positions recorded for a unit in scope, those of a person who works in
--- one now, those of an executor of an order the caller sees, the caller's own, and
--- those of a signer: the holder who approved a step of an order the caller sees, or
--- who signs the travel orders of an institution in scope today.
+-- one now, those of an executor of an order the caller sees, and the caller's own.
+-- Of the signer of an ST only the one that covers today: the holder who approved the
+-- FINAL step of an order the caller sees (`findStSigner`). A travel order prints no
+-- rank of its signer, so nothing opens that position.
 CREATE POLICY awcms_ssk_staff_positions_scope_read ON awcms_ssk_staff_positions
   AS RESTRICTIVE FOR SELECT
   USING (
@@ -101,27 +107,32 @@ CREATE POLICY awcms_ssk_staff_positions_scope_read ON awcms_ssk_staff_positions
           AND e.id = awcms_ssk_staff_positions.employment_id
           AND e.tenant_user_id = (SELECT awcms_ssk_ctx_actor())
       )
-      OR EXISTS (
-        SELECT 1
-        FROM awcms_hr_employments e
-        JOIN awcms_ssk_office_holders h
-          ON h.tenant_id = e.tenant_id AND h.tenant_user_id = e.tenant_user_id
-        WHERE e.tenant_id = awcms_ssk_staff_positions.tenant_id
-          AND e.id = awcms_ssk_staff_positions.employment_id
-          AND (
-            (h.role_key = 'commitment_officer'
-             AND h.unit_id IN (SELECT unnest(awcms_ssk_ctx_ids('ssk.scope_units')))
-             AND h.revoked_at IS NULL
-             AND h.effective_from <= now()
-             AND (h.effective_to IS NULL OR h.effective_to > now()))
-            -- The policy of the decisions shows those of a visible order only.
-            OR EXISTS (
-              SELECT 1 FROM awcms_ssk_approval_decisions d
-              WHERE d.tenant_id = h.tenant_id
-                AND d.office_holder_id = h.id
-                AND d.decision = 'approve'
-            )
-          )
+      OR (
+        voided_at IS NULL
+        AND effective_from <= (now() AT TIME ZONE 'Asia/Jakarta')::date
+        AND (effective_to IS NULL
+             OR effective_to > (now() AT TIME ZONE 'Asia/Jakarta')::date)
+        AND EXISTS (
+          -- The policies of the decisions, the steps and the rounds show the rows of a
+          -- visible order only.
+          SELECT 1
+          FROM awcms_hr_employments e
+          JOIN awcms_ssk_office_holders h
+            ON h.tenant_id = e.tenant_id AND h.tenant_user_id = e.tenant_user_id
+          JOIN awcms_ssk_approval_decisions d
+            ON d.tenant_id = h.tenant_id AND d.office_holder_id = h.id
+          JOIN awcms_ssk_approval_steps s
+            ON s.tenant_id = d.tenant_id AND s.id = d.step_id
+          JOIN awcms_ssk_duty_order_rounds r
+            ON r.tenant_id = s.tenant_id AND r.id = s.round_id
+          JOIN awcms_ssk_approval_policy_steps ps
+            ON ps.tenant_id = r.tenant_id AND ps.policy_id = r.policy_id
+           AND ps.step_no = s.step_no
+          WHERE e.tenant_id = awcms_ssk_staff_positions.tenant_id
+            AND e.id = awcms_ssk_staff_positions.employment_id
+            AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+            AND d.decision = 'approve' AND ps.is_final
+        )
       )
     )
   );
@@ -158,9 +169,15 @@ CREATE POLICY awcms_ssk_staff_positions_scope_update ON awcms_ssk_staff_position
     )
   );
 
+-- The FOR ALL policy that went also stood in the way of a DELETE. The missing grant
+-- refuses one today; this refuses it if a later grant is wider than it should be.
+CREATE POLICY awcms_ssk_staff_positions_no_delete ON awcms_ssk_staff_positions
+  AS RESTRICTIVE FOR DELETE TO awcms_app
+  USING (false);
+
 -- 4. Guards -----------------------------------------------------------------------------------
--- The tags in the messages are read by the application (`classifyMasterDataError`), as
--- in `sql/9005`. A write with no acting user (a migration, a seed, the owner loading
+-- The application checks the same rules first, so a refusal here means a writer that
+-- went around it. A write with no acting user (a migration, a seed, the owner loading
 -- the history of a person) is not bound to the unit of today; row level security
 -- refuses it for every role it binds.
 CREATE OR REPLACE FUNCTION awcms_ssk_guard_staff_position_insert()
@@ -214,9 +231,11 @@ BEGIN
         USING ERRCODE = '55000';
     END IF;
 
-    IF v_actor IS NOT NULL AND NEW.voided_by IS DISTINCT FROM v_actor THEN
-      RAISE EXCEPTION 'awcms_ssk: [POSITION_STATE] a position is voided in the name of the acting user'
-        USING ERRCODE = '42501';
+    IF v_actor IS NOT NULL
+       AND (NEW.voided_by IS DISTINCT FROM v_actor
+            OR NEW.voided_at IS DISTINCT FROM now()) THEN
+      RAISE EXCEPTION 'awcms_ssk: [POSITION_STATE] a position is voided now, in the name of the acting user'
+        USING ERRCODE = '55000';
     END IF;
 
     RETURN NEW;
