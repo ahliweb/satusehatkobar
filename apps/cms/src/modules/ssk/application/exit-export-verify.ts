@@ -8,12 +8,18 @@
  *
  *   - every file is listed in `SHA256SUMS` with the right SHA-256 and nothing else is in
  *     the folder (a file added later is as suspect as one changed);
- *   - the manifest is the manifest the checksum list covers and has a known format;
+ *   - the manifest is the manifest the checksum list covers, has a known format, and lists
+ *     the tables of that format, no more and no fewer;
  *   - every table file has the columns, the row count, the size and the SHA-256 the
  *     manifest says, and parses as the CSV it claims to be;
- *   - every snapshot a table promises exists, and a snapshot that was NOT masked still
- *     hashes to the `content_sha256` the database recorded for it;
+ *   - every snapshot a table promises exists; a letter hashes to the `content_sha256` the
+ *     database recorded for it, and so does a round once its costs and employee numbers
+ *     are put back (in a version 1 folder: only the letters that were not masked);
  *   - every signed original has the SHA-256 the database recorded.
+ *
+ * Content that does not match its recorded fingerprint is a finding about the source, not
+ * about the copy, and is marked `contentMismatch`: `exportTenant` reports it and keeps the
+ * folder, because an exit export must not be impossible over one altered row.
  *
  * It does not prove that the data is complete against the source (the source is not
  * here); the export's own integration test does that against a database.
@@ -23,19 +29,33 @@ import path from "node:path";
 
 import {
   contentSha256,
+  reconstructRoundSnapshot,
   type CanonicalValue
 } from "../domain/duty-order-snapshot";
 import {
   EXIT_FORMAT,
-  EXIT_FORMAT_VERSION,
+  EXIT_VERSIONS,
   isSafeExportPath,
   parseChecksumList,
   parseCsvDocument,
   sha256OfBytes,
   type ExitManifest
 } from "../domain/exit-export";
+import { EXIT_TABLES } from "../domain/exit-tables";
 
-export type VerifyIssue = { path: string; problem: string };
+/** Tables whose snapshots the database recorded a `content_sha256` for: letters and rounds. */
+const FINGERPRINTED = new Set(
+  EXIT_TABLES.filter(
+    (entry) => entry.json && entry.columns.includes("content_sha256")
+  ).map((entry) => entry.table)
+);
+
+export type VerifyIssue = {
+  path: string;
+  problem: string;
+  /** The file is as it was exported; its content differs from the fingerprint the database recorded. */
+  contentMismatch?: true;
+};
 
 export type VerifyResult = {
   ok: boolean;
@@ -164,13 +184,22 @@ export async function verifyExportDirectory(
     return result();
   }
 
-  if (
-    manifest.format !== EXIT_FORMAT ||
-    manifest.formatVersion !== EXIT_FORMAT_VERSION
-  ) {
+  const version = EXIT_VERSIONS.get(manifest.formatVersion);
+
+  if (manifest.format !== EXIT_FORMAT || version === undefined) {
     fail("manifest.json", "an unknown format or format version");
 
     return result();
+  }
+
+  if (manifest.scope !== version.scope) {
+    fail("manifest.json", "the scope does not belong to this format version");
+  }
+
+  const tablesListed = manifest.tables.map((table) => table.table).sort();
+
+  if (tablesListed.join() !== [...version.tables].sort().join()) {
+    fail("manifest.json", "the tables are not those of this format version");
   }
 
   const read = async (relative: string): Promise<Buffer | null> =>
@@ -178,6 +207,8 @@ export async function verifyExportDirectory(
       ? readFile(path.join(root, relative)).catch(() => null)
       : null;
   const claimed = new Set<string>(["manifest.json", "SHA256SUMS"]);
+  /** `<round id> <part kind>` to the file of that part. */
+  const partFiles = new Map<string, string>();
 
   // --- tables --------------------------------------------------------------------------
   for (const table of manifest.tables) {
@@ -216,6 +247,19 @@ export async function verifyExportDirectory(
 
     counts.rows += parsed.rows.length;
 
+    if (table.table === "awcms_ssk_duty_order_round_parts") {
+      const [id, roundId, partKind] = ["id", "round_id", "part_kind"].map(
+        (column) => parsed.header.indexOf(column)
+      ) as [number, number, number];
+
+      for (const row of parsed.rows) {
+        partFiles.set(
+          `${row[roundId]} ${row[partKind]}`,
+          `${table.jsonColumns[0]?.directory}/${row[id]}.json`
+        );
+      }
+    }
+
     // Every snapshot the table promises, once per row that has the column.
     for (const json of table.jsonColumns) {
       const promised = manifest.snapshots.filter(
@@ -230,6 +274,18 @@ export async function verifyExportDirectory(
   }
 
   // --- snapshots -----------------------------------------------------------------------
+  const readPart = async (
+    roundId: string,
+    kind: "identities" | "costs"
+  ): Promise<CanonicalValue> => {
+    const bytes = await read(partFiles.get(`${roundId} ${kind}`) ?? "");
+
+    // A missing part shows below, as a round that does not hash to its fingerprint.
+    return bytes === null
+      ? null
+      : (JSON.parse(bytes.toString("utf8")) as CanonicalValue);
+  };
+
   for (const snapshot of manifest.snapshots) {
     counts.snapshots += 1;
     claimed.add(snapshot.path);
@@ -245,15 +301,36 @@ export async function verifyExportDirectory(
       fail(snapshot.path, "the SHA-256 differs from the manifest");
     }
 
-    if (!snapshot.redacted && snapshot.recordedContentSha256 !== null) {
+    const unproven =
+      snapshot.redacted || snapshot.recordedContentSha256 === null;
+
+    // Only a version 1 folder may leave a letter or a round without its fingerprint.
+    if (
+      unproven &&
+      manifest.formatVersion > 1 &&
+      FINGERPRINTED.has(snapshot.table)
+    ) {
+      fail(snapshot.path, "the manifest names no fingerprint to check it by");
+    }
+
+    if (!unproven) {
       try {
         const value = JSON.parse(bytes.toString("utf8")) as CanonicalValue;
+        const content =
+          snapshot.table === "awcms_ssk_duty_order_rounds"
+            ? reconstructRoundSnapshot({
+                masked: value,
+                identities: await readPart(snapshot.rowId, "identities"),
+                costs: await readPart(snapshot.rowId, "costs")
+              })
+            : value;
 
-        if (contentSha256(value) !== snapshot.recordedContentSha256) {
-          fail(
-            snapshot.path,
-            "the content does not hash to the recorded content_sha256"
-          );
+        if (contentSha256(content) !== snapshot.recordedContentSha256) {
+          issues.push({
+            path: snapshot.path,
+            problem: "the content does not hash to the recorded content_sha256",
+            contentMismatch: true
+          });
         }
       } catch {
         fail(snapshot.path, "not valid JSON");

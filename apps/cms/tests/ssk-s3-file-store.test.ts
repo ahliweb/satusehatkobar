@@ -16,90 +16,42 @@ import {
 } from "../src/modules/ssk/domain/signed-file";
 import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 import { createS3FileStore } from "../src/modules/ssk/infrastructure/s3-file-store";
+import {
+  FAKE_S3_BUCKET,
+  FAKE_S3_SECRET,
+  s3Error,
+  startFakeS3,
+  type S3Intercept
+} from "./support/fake-s3";
 
-const BUCKET = "ssk-contoh";
-const SECRET = "synthetic-secret-of-the-fake-server";
 const TENANT = "00000000-0000-4000-8000-000000000099";
 const encoder = new TextEncoder();
 const PDF = encoder.encode("%PDF-1.7\nContoh\n%%EOF\n");
 
-const s3Error = (status: number, code: string) =>
-  new Response(
-    `<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code><Message>-</Message></Error>`,
-    { status }
-  );
+const servers: ReturnType<typeof startFakeS3>[] = [];
 
-type Handler = (request: Request) => Response | Promise<Response>;
-
-/** An S3 server of one bucket, or `misbehave` instead of it. */
-function fakeS3(misbehave?: Handler) {
-  const objects = new Map<string, Uint8Array>();
-  const requests: Request[] = [];
-
-  const server = Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    maxRequestBodySize: 64 * 1024 * 1024,
-    async fetch(request) {
-      requests.push(request.clone());
-
-      if (misbehave) return misbehave(request);
-
-      const url = new URL(request.url);
-      const [, bucket, ...rest] = url.pathname.split("/");
-      const key = rest.join("/");
-
-      if (!url.searchParams.has("X-Amz-Signature")) {
-        return s3Error(403, "AccessDenied");
-      }
-      if (bucket !== BUCKET) return s3Error(404, "NoSuchBucket");
-
-      if (request.method === "PUT") {
-        const bytes = new Uint8Array(await request.arrayBuffer());
-
-        if (request.headers.get("if-none-match") === "*" && objects.has(key)) {
-          return s3Error(412, "PreconditionFailed");
-        }
-
-        objects.set(key, bytes);
-
-        return new Response(null, { status: 200 });
-      }
-
-      if (request.method === "DELETE") {
-        objects.delete(key);
-
-        return new Response(null, { status: 204 });
-      }
-
-      const found = objects.get(key);
-
-      return found
-        ? new Response(found as BodyInit)
-        : s3Error(404, "NoSuchKey");
-    }
-  });
+/** A server of its own for one test, and stores that use it. */
+function fakeS3(intercept?: S3Intercept) {
+  const server = startFakeS3(intercept);
 
   servers.push(server);
 
   const storeOf = (bucket: string, timeoutMs = 2_000) =>
     createS3FileStore({
-      endpoint: `http://127.0.0.1:${server.port}`,
+      endpoint: server.endpoint,
       bucket,
       accessKeyId: "synthetic-id",
-      secretAccessKey: SECRET,
+      secretAccessKey: FAKE_S3_SECRET,
       timeoutMs
     });
 
-  return { objects, requests, server, storeOf, store: storeOf(BUCKET) };
+  return { ...server, storeOf, store: storeOf(FAKE_S3_BUCKET) };
 }
-
-const servers: ReturnType<typeof Bun.serve>[] = [];
 
 beforeEach(() => resetProviderCircuitBreakersForTests());
 
 afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.stop(true)));
+  await Promise.all(servers.splice(0).map((server) => server.stop()));
 });
 
 /** The error of a promise that must fail with the store's own error. */
@@ -128,7 +80,9 @@ describe("the S3 store: writing, reading, removing", () => {
     const read = await store.get(key, MAX_SIGNED_FILE_BYTES);
 
     expect(Buffer.compare(read!, largest)).toBe(0);
-    expect(new URL(requests[0]!.url).pathname).toBe(`/${BUCKET}/${key}`);
+    expect(new URL(requests[0]!.url).pathname).toBe(
+      `/${FAKE_S3_BUCKET}/${key}`
+    );
 
     await store.remove(key);
 
@@ -224,7 +178,7 @@ describe("the S3 store: what is not a missing file", () => {
 
 describe("the S3 store: a provider that does not answer", () => {
   test("neither a silent server nor a body that stalls holds the caller past the time limit", async () => {
-    const stalls: Handler[] = [
+    const stalls: S3Intercept[] = [
       () => new Promise<Response>(() => undefined),
       () =>
         new Response(
@@ -237,7 +191,7 @@ describe("the S3 store: a provider that does not answer", () => {
     for (const stall of stalls) {
       const { storeOf } = fakeS3(stall);
       const failure = await failureOf(
-        storeOf(BUCKET, 200).get(newStorageKey(TENANT), 1000)
+        storeOf(FAKE_S3_BUCKET, 200).get(newStorageKey(TENANT), 1000)
       );
 
       expect(failure.code).toBe("unavailable");
@@ -246,13 +200,13 @@ describe("the S3 store: a provider that does not answer", () => {
   });
 
   test("a failure names no signed URL, in the error or in the log", async () => {
-    const { store, server } = fakeS3();
+    const { store, stop } = fakeS3();
     const lines: string[] = [];
     const spy = spyOn(console, "log").mockImplementation((...line) => {
       lines.push(line.join(" "));
     });
 
-    await server.stop(true);
+    await stop();
 
     try {
       const failure = await failureOf(store.get(newStorageKey(TENANT), 1000));
@@ -261,7 +215,7 @@ describe("the S3 store: a provider that does not answer", () => {
       expect(failure.code).toBe("unavailable");
       expect(lines.join("\n")).toContain("SSK file store request failed.");
       expect(shown).not.toContain("X-Amz-");
-      expect(shown).not.toContain(SECRET);
+      expect(shown).not.toContain(FAKE_S3_SECRET);
       expect(shown).not.toContain("127.0.0.1");
     } finally {
       spy.mockRestore();
@@ -284,9 +238,9 @@ describe("the S3 store: a provider that does not answer", () => {
 describe("resolveSskFileStore with object storage", () => {
   const settings = {
     SSK_FILE_STORE_S3_ENDPOINT: "https://contoh.objects.test",
-    SSK_FILE_STORE_S3_BUCKET: BUCKET,
+    SSK_FILE_STORE_S3_BUCKET: FAKE_S3_BUCKET,
     SSK_FILE_STORE_S3_ACCESS_KEY_ID: "synthetic-id",
-    SSK_FILE_STORE_S3_SECRET_ACCESS_KEY: SECRET
+    SSK_FILE_STORE_S3_SECRET_ACCESS_KEY: FAKE_S3_SECRET
   };
   const invalid = {
     configured: false,
@@ -294,11 +248,8 @@ describe("resolveSskFileStore with object storage", () => {
   } as const;
 
   test("its four variables give a store that writes to that server and that bucket", async () => {
-    const { server, objects } = fakeS3();
-    const resolution = resolveSskFileStore({
-      ...settings,
-      SSK_FILE_STORE_S3_ENDPOINT: `http://127.0.0.1:${server.port}`
-    });
+    const { env, objects } = fakeS3();
+    const resolution = resolveSskFileStore(env);
     const key = newStorageKey(TENANT);
 
     if (!resolution.configured) throw new Error("no store");
@@ -333,7 +284,7 @@ describe("resolveSskFileStore with object storage", () => {
     for (const endpoint of [
       "contoh.objects.test",
       "http://contoh.objects.test",
-      `https://contoh.objects.test/${BUCKET}`,
+      `https://contoh.objects.test/${FAKE_S3_BUCKET}`,
       "https://user:word@contoh.objects.test",
       "https://contoh.objects.test?x=1"
     ]) {

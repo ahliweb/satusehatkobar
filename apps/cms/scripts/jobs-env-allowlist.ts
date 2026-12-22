@@ -503,7 +503,10 @@ export const DEDICATED_ROLE_CLIENT_FILES: Readonly<Record<string, string>> = {
   "src/lib/database/social-publishing-dispatch-client.ts":
     "SOCIAL_PUBLISHING_DATABASE_URL",
   "src/lib/database/payroll-catalog-audit-client.ts":
-    "PAYROLL_CATALOG_AUDIT_DATABASE_URL"
+    "PAYROLL_CATALOG_AUDIT_DATABASE_URL",
+  // Satu Sehat Kobar (ADR-SSK-0016).
+  "src/modules/ssk/infrastructure/export-database-client.ts":
+    "SSK_EXPORT_DATABASE_URL"
 };
 
 /** The shared-role client calls a dedicated-role job must not reach. */
@@ -865,6 +868,19 @@ export const JOB_SCOPED: readonly JobScopedSecret[] = [
         target: "payroll:catalog-boundary:job",
         reason:
           "its only database connection, with no fallback to DATABASE_URL or WORKER_DATABASE_URL (the scheduled payroll catalog check, Issue #1095)"
+      }
+    ]
+  },
+  // Satu Sehat Kobar (ADR-SSK-0016).
+  {
+    name: "SSK_EXPORT_DATABASE_URL",
+    reason:
+      "the login of the awcms_ssk_export role (sql/9027), which the operator creates for one export and removes right after; whoever holds it can read the letters, costs and employee numbers of every tenant",
+    jobs: [
+      {
+        target: "ssk:export",
+        reason:
+          "its only database connection, with no fallback to a shared one (ADR-SSK-0016)"
       }
     ]
   },

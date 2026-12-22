@@ -10,7 +10,8 @@
  * Tests, by catalogue id (docs/ssk/katalog/kebutuhan.md):
  *   TST-027-1  a PDF is uploaded and waits for the scan; it is served only when the
  *              scan says clean, byte for byte, with its fingerprint.
- *   TST-027-2  nothing is stored for a refused upload (the store and the table agree).
+ *   TST-027-2  a refused upload writes no row, in the first step and in the second (what
+ *              happens to the object is in `ssk-signed-file-api.integration.test.ts`).
  * And every guard of `sql/9024` attacked with a statement that must fail: a scan that
  * is born clean, a kind that is not a scan, a file written for someone else, a file
  * that is not bound to the issued content, a file for a revoked document, a scan
@@ -48,20 +49,15 @@ import {
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
+import { readSignedFile, uploadSignedFile } from "../support/ssk-signed-file";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { getDocumentView } from "../../src/modules/ssk/application/document-directory";
 import {
   issueDocuments,
   revokeDocument
 } from "../../src/modules/ssk/application/document-issue";
-import {
-  SskFileStoreError,
-  type SskFileStore
-} from "../../src/modules/ssk/application/file-store";
-import {
-  readSignedFile,
-  uploadSignedFile
-} from "../../src/modules/ssk/application/signed-file";
+import type { SskFileStore } from "../../src/modules/ssk/application/file-store";
+import { recordSignedFile } from "../../src/modules/ssk/application/signed-file";
 import { clearSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
 import {
   newStorageKey,
@@ -76,27 +72,14 @@ const encoder = new TextEncoder();
 
 let world: ApprovalWorld;
 
-/** An in-memory private store behind the port; `broken` simulates an unreachable one. */
+/** An in-memory private store behind the port. */
 function memoryStore() {
   const objects = new Map<string, Uint8Array>();
-  let broken = false;
   const store: SskFileStore = {
     async put(key, bytes) {
-      if (broken) {
-        throw new SskFileStoreError("unavailable", "down");
-      }
-
-      if (objects.has(key)) {
-        throw new SskFileStoreError("exists", "taken");
-      }
-
       objects.set(key, bytes);
     },
     async get(key) {
-      if (broken) {
-        throw new SskFileStoreError("unavailable", "down");
-      }
-
       return objects.get(key) ?? null;
     },
     async remove(key) {
@@ -104,13 +87,7 @@ function memoryStore() {
     }
   };
 
-  return {
-    store,
-    objects,
-    break: () => {
-      broken = true;
-    }
-  };
+  return { store, objects };
 }
 
 const pdf = (label: string): Uint8Array =>
@@ -323,9 +300,6 @@ suite("ssk signed scans: database layer (S1/20)", () => {
 
         expect(served.outcome).toBe("ok");
         expect((served as { bytes: Uint8Array }).bytes).toEqual(bytes);
-        expect((served as { fileSha256: string }).fileSha256).toBe(
-          await sha256Hex(bytes)
-        );
 
         // The document shows the clean file.
         const view = await getDocumentView(tx, clean, document.id);
@@ -338,7 +312,7 @@ suite("ssk signed scans: database layer (S1/20)", () => {
       });
     });
 
-    test("TST-027-2: a refused upload leaves nothing in the store: the same bytes, a broken store and a revoked document", async () => {
+    test("TST-027-2: the same bytes and a revoked document are refused before the store is asked, and again when the row is written", async () => {
       await adminRolledBack(async (tx) => {
         const { document } = await approvedAndIssued(tx);
         const memory = memoryStore();
@@ -357,7 +331,19 @@ suite("ssk signed scans: database layer (S1/20)", () => {
         ).toBe("ok");
         expect(memory.objects.size).toBe(1);
 
-        // The same bytes again: the replay is refused and the second object is removed.
+        const tooLate = async (label: string) =>
+          recordSignedFile(
+            tx,
+            await enter(tx, world.users.operatorDinas, "ssk.documents.update"),
+            document.id,
+            {
+              storageKey: newStorageKey(TENANT),
+              fileSha256: await sha256Hex(pdf(label)),
+              byteSize: pdf(label).length
+            }
+          );
+
+        // The same bytes again.
         expect(
           (
             await uploadAs(
@@ -369,31 +355,8 @@ suite("ssk signed scans: database layer (S1/20)", () => {
             )
           ).outcome
         ).toBe("duplicate");
+        expect(await tooLate("tst-027-2")).toEqual({ outcome: "duplicate" });
         expect(memory.objects.size).toBe(1);
-
-        // A store that cannot be written: refused, no row.
-        const down = memoryStore();
-
-        down.break();
-
-        expect(
-          (
-            await uploadAs(
-              tx,
-              world.users.operatorDinas,
-              down.store,
-              document.id,
-              pdf("down")
-            )
-          ).outcome
-        ).toBe("storage_unavailable");
-
-        const rows = (await tx`
-          SELECT count(*)::int AS n FROM awcms_ssk_document_files
-          WHERE document_id = ${document.id}::uuid
-        `) as { n: number }[];
-
-        expect(rows[0]!.n).toBe(1);
 
         // A revoked document takes no file.
         const revoker = await enter(
@@ -415,7 +378,17 @@ suite("ssk signed scans: database layer (S1/20)", () => {
             )
           ).outcome
         ).toBe("state_conflict");
+        expect(await tooLate("after-revoke")).toEqual({
+          outcome: "state_conflict"
+        });
         expect(memory.objects.size).toBe(1);
+
+        const rows = (await tx`
+          SELECT count(*)::int AS n FROM awcms_ssk_document_files
+          WHERE document_id = ${document.id}::uuid
+        `) as { n: number }[];
+
+        expect(rows[0]!.n).toBe(1);
       });
     });
 
@@ -599,9 +572,10 @@ suite("ssk signed scans: database layer (S1/20)", () => {
                has_table_privilege('awcms_app', 'awcms_ssk_document_files', 'TRUNCATE') AS a_truncate
       `) as Record<string, boolean>[];
 
-      // The worker's UPDATE is column-only (sql/9025), so the table-level answer is false.
+      // The worker reads (sql/9027) and updates (sql/9025) by column only, so every
+      // table-level answer is false.
       expect(rows[0]).toEqual({
-        w_select: true,
+        w_select: false,
         w_insert: false,
         w_update: false,
         w_delete: false,

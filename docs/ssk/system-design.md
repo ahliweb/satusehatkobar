@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.6`
-- Last updated: `2026-12-20`
-- Changeset: `Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.7`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -30,6 +30,7 @@ flowchart TB
     subgraph Host[Server aplikasi]
         C[cms<br/>Astro SSR di Bun<br/>admin dan API]
         J[jobs<br/>pekerja terjadwal]
+        E[jobs-dedicated<br/>ekspor keluar, manual]
         S[storefront<br/>situs publik statis]
         V[clamd<br/>pemindai, BARU]
         DB[(PostgreSQL 18)]
@@ -37,8 +38,10 @@ flowchart TB
     P --> S
     C -->|awcms_app| DB
     J -->|awcms_worker| DB
+    E -->|awcms_ssk_export| DB
     C -->|unggah, unduh| O[(Objek privat)]
     J -->|baca berkas| O
+    E -->|baca berkas| O
     J --> V
     J -.->|opsional| W[Web Push]
     C -.->|slice E2| X[Esign Client Service<br/>milik Diskominfo]
@@ -53,6 +56,7 @@ Diagram menunjukkan bahwa hanya proksi yang terbuka ke jaringan; database, pemin
 | --- | --- | --- |
 | `cms` | Layar admin, API, pemeriksaan izin, transaksi | Platform |
 | `jobs` | Pekerjaan terjadwal, satu instans per nama lewat kunci advisori | Platform |
+| `jobs-dedicated` | Ekspor keluar satu tenant, dijalankan operator dengan peran basis data yang hanya dibuka selama ekspor | Layanannya platform; ekspornya ada ([ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)) |
 | PostgreSQL | Data, RLS, batasan, trigger, outbox | Platform |
 | Penyimpanan objek privat | Pindaian PDF | Platform untuk gambar; PDF **perlu ditambah** |
 | `clamd` | Memindai pindaian | **Baru**, [ADR-SSK-0008](adr/0008-pemindaian-pindaian.md) |
@@ -357,6 +361,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.7
+
+- Bagian 1: ekspor keluar (`jobs-dedicated`, peran `awcms_ssk_export`) masuk diagram dan daftar komponen (ADR-SSK-0016).
 
 ### 2026-12-18 - v0.1.5
 

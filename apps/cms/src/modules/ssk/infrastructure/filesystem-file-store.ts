@@ -27,6 +27,14 @@ function isMissing(error: unknown): boolean {
   );
 }
 
+async function isDirectory(target: string): Promise<boolean> {
+  try {
+    return (await stat(target)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** `null` when the directory setting is not an absolute path. */
 export function createFilesystemFileStore(
   directory: string
@@ -110,7 +118,9 @@ export function createFilesystemFileStore(
           throw error;
         }
 
-        if (isMissing(error)) {
+        // `null` says "this file is gone", which the scanner and the export both record. A
+        // job whose container lacks the volume must not say that about every file.
+        if (isMissing(error) && (await isDirectory(root))) {
           return null;
         }
 

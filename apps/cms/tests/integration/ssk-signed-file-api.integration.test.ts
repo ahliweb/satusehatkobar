@@ -18,10 +18,18 @@
  *   THR-012    the bytes live only in the private store, under a random key; a
  *              stored object that no longer matches its fingerprint is never served.
  *   THR-002    a replay with the same key answers with the first result.
+ *   ADR-SSK-0015  the store is called between two transactions, against a fake S3 server.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test
+} from "bun:test";
 import { randomBytes } from "node:crypto";
 import {
   mkdtempSync,
@@ -31,6 +39,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { resetProviderCircuitBreakersForTests } from "../../src/lib/database/circuit-breaker";
 import { resetRateLimitForTests } from "../../src/lib/security/rate-limit";
 import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
 import { SSK_FILE_STORE_DIR_ENV } from "../../src/modules/ssk/application/file-store";
@@ -53,6 +62,7 @@ import {
   resetHandlerDatabase,
   teardownHandlerDatabase
 } from "./harness";
+import { s3Error, startFakeS3, type S3Intercept } from "../support/fake-s3";
 import {
   seedPublishedPolicy,
   seedPublishedTemplate
@@ -757,6 +767,28 @@ const suiteBody = () => {
       WHERE tenant_id = ${tenantId} AND id = ${id}::uuid
     `;
 
+  /** The chief revokes a document, through the API and after a step-up. */
+  async function revoke(documentId: string): Promise<void> {
+    await admin()`
+      UPDATE awcms_sessions
+      SET assurance_level = 'aal2', stepped_up_at = now(), last_authenticated_at = now()
+      WHERE tenant_id = ${tenantId} AND token_hash = ${hashSessionToken(fx.chief.token)}
+    `;
+
+    const revoked = await call<Doc>(
+      revokeDoc,
+      "POST",
+      `/api/v1/ssk/documents/${documentId}/revoke`,
+      fx.chief.token,
+      {
+        params: { documentId },
+        body: { reason: "Tanggal pelaksanaan salah tercetak." }
+      }
+    );
+
+    expect(revoked.status).toBe(200);
+  }
+
   beforeAll(() => {
     storeDir = mkdtempSync(path.join(tmpdir(), "ssk-files-"));
     process.env[SSK_FILE_STORE_DIR_ENV] = storeDir;
@@ -1107,24 +1139,7 @@ const suiteBody = () => {
     if (!handlerReady) return;
     const document = await issuedDocument("Unggah dicabut");
 
-    await admin()`
-      UPDATE awcms_sessions
-      SET assurance_level = 'aal2', stepped_up_at = now(), last_authenticated_at = now()
-      WHERE tenant_id = ${tenantId} AND token_hash = ${hashSessionToken(fx.chief.token)}
-    `;
-
-    const revoked = await call<Doc>(
-      revokeDoc,
-      "POST",
-      `/api/v1/ssk/documents/${document.id}/revoke`,
-      fx.chief.token,
-      {
-        params: { documentId: document.id },
-        body: { reason: "Tanggal pelaksanaan salah tercetak." }
-      }
-    );
-
-    expect(revoked.status).toBe(200);
+    await revoke(document.id);
 
     const before = storedObjects().length;
     const refused = await upload(fx.operator, document.id, pdfBytes("revoked"));
@@ -1197,6 +1212,180 @@ const suiteBody = () => {
     expect(limited).not.toBeNull();
     expect(limited!.headers.get("retry-after")).toMatch(/^\d+$/);
     resetRateLimitForTests();
+  });
+
+  describe("with object storage, called between two transactions (ADR-SSK-0015)", () => {
+    let during: S3Intercept = () => undefined;
+    let s3: ReturnType<typeof startFakeS3>;
+
+    beforeAll(() => {
+      s3 = startFakeS3((request) => during(request));
+      delete process.env[SSK_FILE_STORE_DIR_ENV];
+      Object.assign(process.env, s3.env);
+    });
+
+    afterEach(() => {
+      during = () => undefined;
+      resetProviderCircuitBreakersForTests();
+    });
+
+    afterAll(async () => {
+      for (const name of Object.keys(s3.env)) {
+        delete process.env[name];
+      }
+
+      process.env[SSK_FILE_STORE_DIR_ENV] = storeDir;
+      await s3.stop();
+    });
+
+    test("no transaction is open while a file is written, scanned or read", async () => {
+      if (!handlerReady) return;
+      const document = await issuedDocument("Unggah ke penyimpanan objek");
+      const bytes = pdfBytes("object-storage", 2048);
+      const calls = new Set<string>();
+
+      during = async (request) => {
+        const [row] = (await admin()`
+          SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND state LIKE 'idle in transaction%'
+        `) as { n: number }[];
+
+        calls.add(`${request.method} with ${row!.n} open`);
+      };
+
+      const uploaded = await upload(fx.operator, document.id, bytes);
+
+      expect(uploaded.status).toBe(201);
+      expect(await scanWithFakeScanner()).toMatchObject({ clean: 1 });
+
+      const served = await download(
+        fx.operator,
+        document.id,
+        uploaded.body.data!.id
+      );
+
+      expect(served.status).toBe(200);
+      expect(
+        Buffer.from(await served.arrayBuffer()).equals(Buffer.from(bytes))
+      ).toBe(true);
+      expect(calls).toEqual(new Set(["PUT with 0 open", "GET with 0 open"]));
+    });
+
+    test("a document revoked while its file is written takes no file, and the object is removed", async () => {
+      if (!handlerReady) return;
+      const document = await issuedDocument("Dicabut saat mengunggah");
+      const before = [...s3.objects.keys()];
+
+      during = async (request) => {
+        if (request.method === "PUT") await revoke(document.id);
+      };
+
+      const refused = await upload(
+        fx.operator,
+        document.id,
+        pdfBytes("revoked-meanwhile")
+      );
+
+      expect(refused.status).toBe(409);
+      expect(refused.body.error!.code).toBe("STATE_CONFLICT");
+      expect(await fileRows(document.id)).toEqual([]);
+      expect(s3.requests.at(-1)!.method).toBe("DELETE");
+      expect([...s3.objects.keys()]).toEqual(before);
+    });
+
+    test("two requests with one key at the same moment leave one row, one object and one audit row", async () => {
+      if (!handlerReady) return;
+      const document = await issuedDocument("Unggah serentak");
+      const before = [...s3.objects.keys()];
+      const bothWriting = Promise.withResolvers<void>();
+      let writing = 0;
+
+      during = async (request) => {
+        if (request.method !== "PUT") return;
+
+        writing += 1;
+
+        if (writing === 2) bothWriting.resolve();
+
+        await bothWriting.promise;
+      };
+
+      const bytes = pdfBytes("same-moment");
+      const answers = await Promise.all(
+        [1, 2].map(() =>
+          upload(fx.operator, document.id, bytes, { key: "sf-same-moment" })
+        )
+      );
+      const [row, ...others] = await fileRows(document.id);
+
+      expect(others).toEqual([]);
+      expect([...s3.objects.keys()]).toEqual([...before, row!.storage_key]);
+      expect(await auditRows("ssk.signed_file.uploaded", row!.id)).toHaveLength(
+        1
+      );
+
+      // The one that comes second gets the first result, or hears that the file is there.
+      const taken = answers.filter(({ status }) => status === 201);
+
+      expect(taken.length).toBeGreaterThan(0);
+
+      for (const { body } of taken) {
+        expect(body.data!.id).toBe(row!.id);
+      }
+
+      for (const { status, body } of answers) {
+        if (status !== 201) expect(body.error!.code).toBe("STATE_CONFLICT");
+      }
+    });
+
+    test("a store that fails is 503 with its reason in the audit; the same request works once it is back", async () => {
+      if (!handlerReady) return;
+      const document = await issuedDocument("Penyimpanan gagal");
+      const bytes = pdfBytes("store-down");
+      const send = () =>
+        upload(fx.operator, document.id, bytes, { key: "sf-store-down" });
+
+      during = (request) =>
+        request.method === "PUT" ? s3Error(500, "InternalError") : undefined;
+
+      const refused = await send();
+
+      expect(refused.status).toBe(503);
+      expect(refused.body.error!.code).toBe("STORAGE_UNAVAILABLE");
+      expect(await fileRows(document.id)).toEqual([]);
+      expect(
+        (await auditRows("ssk.signed_file.upload_refused", document.id)).map(
+          (row) => row.attributes.reason
+        )
+      ).toEqual(["store_unavailable"]);
+      // A write that failed may still have arrived.
+      expect(s3.requests.at(-1)!.method).toBe("DELETE");
+
+      during = () => undefined;
+
+      const sent = await send();
+
+      expect(sent.status).toBe(201);
+      await markScan(sent.body.data!.id, "clean");
+
+      during = () => s3Error(503, "SlowDown");
+
+      const unread = await download(
+        fx.operator,
+        document.id,
+        sent.body.data!.id
+      );
+
+      expect(unread.status).toBe(503);
+      expect(
+        (
+          await auditRows(
+            "ssk.signed_file.download_refused",
+            sent.body.data!.id
+          )
+        ).map((row) => row.attributes.reason)
+      ).toEqual(["store_unavailable"]);
+    });
   });
 };
 

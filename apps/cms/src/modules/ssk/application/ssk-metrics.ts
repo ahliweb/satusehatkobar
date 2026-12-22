@@ -4,9 +4,9 @@
  * of a person.
  *
  * It runs as the background role `awcms_worker` (no acting user), so what it can read is
- * decided by the database, like the exit export: the tenant isolation policy plus the
- * column grants of `sql/9026` on the SSK tables, and the worker's own table privileges on
- * the platform's audit trail and domain event deliveries. It needs no migration.
+ * decided by the database: the tenant isolation policy plus the column grants of `sql/9027`
+ * on the SSK tables (`domain/database-grants.ts`), and the worker's own table privileges on
+ * the platform's audit trail and domain event deliveries.
  *
  * All reads share one `REPEATABLE READ`, read-only snapshot. That matters for the number
  * ledger above all: an issuance writes a number and its letter in one transaction, so two
