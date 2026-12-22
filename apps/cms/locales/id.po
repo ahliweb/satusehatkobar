@@ -18963,3 +18963,12 @@ msgstr "Buka surat-surat"
 
 msgid "Open the letters of this order"
 msgstr "Buka surat dari surat tugas ini"
+
+msgid "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
+msgstr "Layar ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu buka kembali layar ini."
+
+msgid "Your account can take actions that need two-factor authentication. Until you set it up under My account, those actions are not shown."
+msgstr "Akun Anda berwenang melakukan tindakan yang mewajibkan autentikasi dua faktor. Sebelum Anda menyiapkannya di Akun saya, tindakan itu tidak ditampilkan."
+
+msgid "Open My account"
+msgstr "Buka Akun saya"

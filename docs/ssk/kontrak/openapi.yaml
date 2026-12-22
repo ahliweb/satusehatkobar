@@ -950,7 +950,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -1132,7 +1132,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -3224,6 +3224,7 @@ paths:
         - REQ-021
         - REQ-022
         - REQ-037
+        - REQ-077
       parameters:
         - name: search
           in: query
@@ -3342,7 +3343,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
   "/api/v1/ssk/approval-tasks/{taskId}/decisions":
@@ -3359,6 +3360,7 @@ paths:
         - REQ-018
         - REQ-019
         - REQ-037
+        - REQ-077
       parameters:
         - name: taskId
           in: path
@@ -3473,7 +3475,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -4462,7 +4464,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -4790,6 +4792,7 @@ paths:
       x-requirements:
         - REQ-030
         - REQ-038
+        - REQ-077
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -4893,7 +4896,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -5053,7 +5056,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -5241,7 +5244,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
   /api/v1/ssk/accounts:
@@ -5364,7 +5367,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
   /api/v1/ssk/staff:
@@ -5736,7 +5739,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -5908,7 +5911,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -6257,7 +6260,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -6448,7 +6451,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -6757,7 +6760,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -6931,7 +6934,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -7200,7 +7203,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -7514,7 +7517,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -7807,7 +7810,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -7977,7 +7980,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -8265,7 +8268,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -8455,7 +8458,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -9238,7 +9241,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -9389,7 +9392,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -9531,7 +9534,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "503":
@@ -9767,7 +9770,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -10025,7 +10028,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -11157,7 +11160,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -11310,7 +11313,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -11561,7 +11564,7 @@ paths:
                     success: false
                     error:
                       code: MFA_ENROLMENT_REQUIRED
-                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":

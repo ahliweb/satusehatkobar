@@ -23,8 +23,8 @@
 | `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020, REQ-040 |
 | `sskDutyOrderCancel` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel | `ssk.duty_orders.cancel` | REQ-012 |
 | `sskDutyOrderTimeline` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline | `ssk.duty_orders.read` | REQ-013, REQ-020, REQ-036 |
-| `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037 |
-| `sskApprovalDecide` | POST /api/v1/ssk/approval-tasks/{taskId}/decisions | `ssk.duty_decisions.approve` | REQ-016, REQ-017, REQ-018, REQ-019, REQ-037 |
+| `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037, REQ-077 |
+| `sskApprovalDecide` | POST /api/v1/ssk/approval-tasks/{taskId}/decisions | `ssk.duty_decisions.approve` | REQ-016, REQ-017, REQ-018, REQ-019, REQ-037, REQ-077 |
 | `sskDocumentList` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.read` | REQ-026 |
 | `sskDocumentIssue` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.publish` | REQ-023, REQ-025, REQ-050 |
 | `sskDocumentGet` | GET /api/v1/ssk/documents/{documentId} | `ssk.documents.read` | REQ-025 |
@@ -34,7 +34,7 @@
 | `sskDocumentRevoke` | POST /api/v1/ssk/documents/{documentId}/revoke | `ssk.documents.revoke` | REQ-024, REQ-028 |
 | `sskNumberLedger` | GET /api/v1/ssk/document-numbers | `ssk.documents.read` | REQ-024 |
 | `sskUnitList` | GET /api/v1/ssk/units | `ssk.units.read` | REQ-030 |
-| `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038 |
+| `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038, REQ-077 |
 | `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030, REQ-038 |
 | `sskOfficeSearch` | GET /api/v1/ssk/offices | `ssk.units.manage` | REQ-030, REQ-038 |
 | `sskAccountSearch` | GET /api/v1/ssk/accounts | `ssk.units.manage` | REQ-031 |

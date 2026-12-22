@@ -19,10 +19,16 @@
  * `ssk.duty_decisions.reject` and the amounts follow `ssk.duty_costs.read`. A
  * control that is shown is not an authorization: the API and the database enforce
  * every key again, and a refusal is worded on the screen.
+ *
+ * The entry permission needs an enrolled second factor (OD-11). An official without
+ * one is refused with `MFA_ENROLMENT_REQUIRED`, and the screen then points to the
+ * account screen in place of the "not allowed" text.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
 import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import SskSecondFactorNotice from "../../components/SskSecondFactorNotice.astro";
+import { MFA_ENROLMENT_REQUIRED_CODE } from "../../modules/identity-access/domain/mfa-enrolment-refusal";
 import { logAdminPageError } from "../../lib/logging/error-log";
 import { getTranslatorFor } from "../../lib/i18n";
 import { buildSskDutyOrderText } from "../../lib/ui/ssk-duty-order-text";
@@ -62,10 +68,18 @@ const screen = await loadAdminScreen({
     );
   }
 });
+
+// The official holds the permission and has no second factor (OD-11): the screen
+// says how to get in, not "you are not allowed".
+const secondFactorMissing =
+  screen.state === "denied" && screen.code === MFA_ENROLMENT_REQUIRED_CODE;
 ---
 
 <AdminLayout title={text.queueTitle} description={text.queueDescription}>
-  {screen.state === "denied" && (
+  {screen.state === "denied" && secondFactorMissing && (
+    <SskSecondFactorNotice variant="screen" />
+  )}
+  {screen.state === "denied" && !secondFactorMissing && (
     <p class="state-notice fade-in-up" id="ssk-approval-denied">
       {text.queueDenied}
     </p>

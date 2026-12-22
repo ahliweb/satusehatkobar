@@ -32,8 +32,20 @@
  * written directly (a login would pay an argon2id verification for nothing), and
  * its step-up stamp is set by `stepUp` and `staleStepUp` because a real second
  * factor cannot be enrolled from a test.
+ *
+ * ## An account that needs a second factor is seeded with one
+ *
+ * A permission that only an official or an institution administrator holds is
+ * refused without an enrolled second factor (OD-11). Such an actor gets a
+ * principal and one active factor row (`tests/support/ssk-second-factor.ts`); the
+ * row holds a placeholder secret, which is why step-up stays a stamp on the
+ * session.
  */
 import { hashSessionToken } from "../../../src/lib/auth/session-token";
+import {
+  enrolSecondFactor,
+  needsSecondFactor
+} from "../../support/ssk-second-factor";
 
 export const ADMIN_PERMISSIONS = [
   "ssk.units.read",
@@ -206,6 +218,12 @@ export async function seedSskWorld(
       ...(roleCode ? [{ roleCode, keys: permissionKeys }] : []),
       ...moreRoles
     ];
+
+    // OD-11: a key that only an official or an institution administrator holds
+    // is refused without an enrolled second factor, so the seeded account has one.
+    if (needsSecondFactor(grants.flatMap((grant) => grant.keys))) {
+      await enrolSecondFactor(sql, identity, `${tag}@example.test`);
+    }
 
     for (const grant of grants) {
       const existing = (await sql`

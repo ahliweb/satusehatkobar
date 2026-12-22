@@ -28,6 +28,8 @@
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import "../../../styles/admin-screens.css";
 import { loadAdminScreen } from "../../../lib/auth/admin-screen";
+import SskSecondFactorNotice from "../../../components/SskSecondFactorNotice.astro";
+import { lacksRequiredSecondFactor } from "../../../modules/ssk/application/second-factor-status";
 import { logAdminPageError } from "../../../lib/logging/error-log";
 import { getTranslatorFor } from "../../../lib/i18n";
 import { buildSskAgendaText } from "../../../lib/ui/ssk-agenda-text";
@@ -49,7 +51,7 @@ const screen = await loadAdminScreen({
     activityCode: "agendas",
     action: "read"
   },
-  load: async ({ can }) => ({
+  load: async ({ can, tx }) => ({
     update: await can({
       moduleKey: "ssk",
       activityCode: "agendas",
@@ -71,7 +73,10 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "duty_orders",
       action: "create"
-    })
+    }),
+    // OD-11: a control that needs the second factor is hidden from an account
+    // without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr)
   }),
   onError: (error) => {
     logAdminPageError(
@@ -93,6 +98,9 @@ const screen = await loadAdminScreen({
     <p class="state-notice fade-in-up" id="ssk-agenda-error">
       {text.detailLoadFailed}
     </p>
+  )}
+  {screen.state === "allowed" && screen.data.secondFactorMissing && (
+    <SskSecondFactorNotice variant="actions" />
   )}
   {screen.state === "allowed" && !agendaId && (
     <p class="state-notice fade-in-up" id="ssk-agenda-missing">

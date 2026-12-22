@@ -1,0 +1,44 @@
+---
+/**
+ * Tells an account that the second factor is what it is missing (OD-11), and
+ * where to set one up.
+ *
+ * An SSK permission that only an official or an institution administrator holds
+ * is refused without an enrolled second factor. Without this notice the refusal
+ * looks like a missing permission: the screen says "not allowed", or a control is
+ * simply absent.
+ *
+ * - `variant="screen"`: the entry of the screen itself was refused for that
+ *   reason (`loadAdminScreen` returned `code: "MFA_ENROLMENT_REQUIRED"`).
+ * - `variant="actions"`: the screen opened, and controls that need the factor are
+ *   hidden (`lacksRequiredSecondFactor`).
+ *
+ * The page decides on the server whether to render it. The notice authorizes
+ * nothing; the API refuses the action whatever the screen shows.
+ */
+import { getTranslatorFor } from "../lib/i18n";
+import { MFA_ENROLMENT_PATH } from "../modules/identity-access/domain/mfa-enrolment-refusal";
+
+type Props = { variant: "screen" | "actions"; id?: string };
+
+const { variant, id = "ssk-second-factor-notice" } = Astro.props;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const body =
+  variant === "screen"
+    ? t(
+        "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
+      )
+    : t(
+        "Your account can take actions that need two-factor authentication. Until you set it up under My account, those actions are not shown."
+      );
+---
+
+<p
+  class="state-notice state-notice--denied fade-in-up"
+  id={id}
+  role="status"
+  data-variant={variant}
+>
+  {body}{" "}
+  <a class="quick-link" href={MFA_ENROLMENT_PATH}>{t("Open My account")}</a>
+</p>

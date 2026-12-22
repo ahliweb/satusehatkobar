@@ -522,6 +522,18 @@ Sistem HARUS dapat dipakai untuk meninjau dan memutuskan ST pada lebar layar 360
 - **TST-037-1:** Given layar 360 piksel, When penyetuju membuka tinjauan, Then ringkasan, alasan, dan tombol keputusan terjangkau tanpa gulir mendatar.
 - **TST-037-2:** Given pengguna hanya memakai papan ketik, When ia memutuskan ST, Then setiap kontrol terjangkau dan fokusnya terlihat.
 
+### REQ-077 Faktor kedua bagi pejabat dan admin lembaga
+
+Sistem HARUS menolak pemakaian izin yang hanya dipegang pejabat atau admin lembaga oleh akun yang belum mendaftarkan faktor kedua.
+
+- **Persona:** PSN-04
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah pemegang izin itu yang belum mendaftarkan faktor kedua (pemeriksaan kesiapan keamanan)
+
+- **TST-077-1:** Given pejabat belum mendaftarkan faktor kedua, When ia membuka antrean persetujuan atau mengirim keputusan, Then sistem menolak dengan MFA_ENROLMENT_REQUIRED dan layar menunjuk ke Akun saya.
+- **TST-077-2:** Given admin lembaga sudah mendaftarkan faktor kedua, When ia mendaftarkan unit, Then permintaan itu tidak ditolak karena faktor kedua.
+- **TST-077-3:** Given operator surat atau pegawai belum mendaftarkan faktor kedua, When ia memakai izinnya sendiri, Then sistem tidak meminta faktor kedua.
+
 ## CAP-12 Akses pemangku kepentingan wilayah
 
 Slice E1.
