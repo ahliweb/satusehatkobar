@@ -12,7 +12,11 @@
  *     carries the screen's own `-denied` id, because it is still a refusal and
  *     the platform's deny-path checks look for that hook;
  *   - an affordance needs it: the `actions` variant, shown when
- *     `lacksRequiredSecondFactor` says the account has no factor.
+ *     `lacksRequiredSecondFactor` says the account holds one of THIS screen's
+ *     flagged permissions and has no factor. The page passes those permissions,
+ *     and they must be exactly the flagged ones its own guards ask for: an
+ *     official who opens the unit screen holds none of them, and a notice there
+ *     would promise controls that enrolling does not reveal.
  *
  * This is a source contract: it reads the pages, so a new screen with a control
  * behind such a permission fails here until it carries the notice. What the
@@ -74,6 +78,21 @@ function sskPages(): Page[] {
 const SCREEN_NOTICE =
   /<SskSecondFactorNotice\s+variant="screen"\s+id="[a-z0-9-]+-denied"/;
 
+/** The call a page makes to learn whether to show the `actions` variant. */
+const SCREEN_READ =
+  /lacksRequiredSecondFactor\(\s*tx,\s*ssr,\s*\[([^\]]*)\]\s*\)/;
+
+/** The permissions a page asks `lacksRequiredSecondFactor` about, or null when it does not ask. */
+function askedAbout(source: string): string[] | null {
+  const call = SCREEN_READ.exec(source);
+
+  if (!call) return null;
+
+  return [...call[1]!.matchAll(/"([a-z_.]+)"/g)].map((key) => key[1]!).sort();
+}
+
+const ownFlagged = (page: Page) => [...new Set(page.flagged)].sort();
+
 const needsFactorAtEntry = (page: Page) =>
   page.entry !== null && SSK_MFA_ENROLMENT_PERMISSION_KEYS.has(page.entry);
 
@@ -104,17 +123,24 @@ describe("ssk second factor notice on the admin screens (OD-11, REQ-077)", () =>
     expect(missing).toEqual([]);
   });
 
-  test("a screen that hides a control for want of the factor says so", () => {
-    const missing = pages
+  test("a screen that hides a control for want of the factor says so, and asks about its own controls only", () => {
+    const wrong = pages
       .filter((page) => page.flagged.length > 0 && !needsFactorAtEntry(page))
-      .filter(
-        (page) =>
-          !page.source.includes("lacksRequiredSecondFactor(tx, ssr)") ||
-          !page.source.includes('<SskSecondFactorNotice variant="actions"')
-      )
-      .map((page) => `${page.path}: ${page.flagged.join(", ")}`);
+      .filter((page) => {
+        const asked = askedAbout(page.source);
 
-    expect(missing).toEqual([]);
+        return (
+          asked === null ||
+          asked.join() !== ownFlagged(page).join() ||
+          !page.source.includes('<SskSecondFactorNotice variant="actions"')
+        );
+      })
+      .map(
+        (page) =>
+          `${page.path}: guards ask for ${ownFlagged(page).join(", ")}; the screen read asks about ${askedAbout(page.source)?.join(", ") ?? "nothing"}`
+      );
+
+    expect(wrong).toEqual([]);
   });
 
   test("no other screen shows the notice", () => {

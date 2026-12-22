@@ -97,6 +97,14 @@ const OPERATOR_KEYS = [
 ] as const;
 const EMPLOYEE_KEYS = ["ssk.units.read", "ssk.duty_orders.read"] as const;
 
+/** What the home screen and the unit screen pass to the screen read: the flagged permissions of their own controls. */
+const HOME_SCREEN_KEYS = ["ssk.duty_decisions.approve"] as const;
+const UNIT_SCREEN_KEYS = [
+  "ssk.units.manage",
+  "ssk.office_holders.assign",
+  "ssk.office_holders.revoke"
+] as const;
+
 /** An account with one SSK role, employed at `officeId`, and NO second factor. */
 async function seedActor(
   label: string,
@@ -241,14 +249,18 @@ async function decisions(actor: Actor, activityCode: string, action: string) {
   `) as { decision: string; matched_policy: string | null }[];
 }
 
-/** What a screen reads to decide whether to show the notice. */
-const lacksFactor = (actor: Actor) =>
+/** What a screen reads to decide whether to show the notice, for the controls of that screen. */
+const lacksFactor = (actor: Actor, screenKeys: readonly string[]) =>
   withTenantOrThrow(getHandlerDatabaseClient(), tenantId, (tx) =>
-    lacksRequiredSecondFactor(tx, {
-      tenantId,
-      identityId: actor.identityId,
-      permissions: actor.permissions
-    })
+    lacksRequiredSecondFactor(
+      tx,
+      {
+        tenantId,
+        identityId: actor.identityId,
+        permissions: actor.permissions
+      },
+      screenKeys
+    )
   );
 
 type Fixture = {
@@ -406,7 +418,9 @@ suite(
       );
 
       expect(units.status).toBe(200);
-      expect(await lacksFactor(fx.official)).toBe(true);
+      expect(await lacksFactor(fx.official, HOME_SCREEN_KEYS)).toBe(true);
+      // The unit screen hides nothing of an official's: no notice there.
+      expect(await lacksFactor(fx.official, UNIT_SCREEN_KEYS)).toBe(false);
     });
 
     test("TST-077-1: the same official with a factor opens the queue", async () => {
@@ -422,7 +436,7 @@ suite(
 
       expect(queue.status).toBe(200);
       expect(queue.body.data?.items).toEqual([]);
-      expect(await lacksFactor(fx.official)).toBe(false);
+      expect(await lacksFactor(fx.official, HOME_SCREEN_KEYS)).toBe(false);
 
       // Losing the factor (an administrator's reset) closes the queue again at once.
       expect(
@@ -459,7 +473,8 @@ suite(
 
       expect(refused.status).toBe(403);
       expect(refused.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
-      expect(await lacksFactor(fx.admin)).toBe(true);
+      expect(await lacksFactor(fx.admin, UNIT_SCREEN_KEYS)).toBe(true);
+      expect(await lacksFactor(fx.admin, HOME_SCREEN_KEYS)).toBe(false);
 
       const rows = (await admin()`
       SELECT count(*)::int AS n FROM awcms_ssk_units
@@ -480,7 +495,7 @@ suite(
 
       expect(created.status).toBe(201);
       expect(created.body.data?.letterCode).toBe("PKM-X");
-      expect(await lacksFactor(fx.admin)).toBe(false);
+      expect(await lacksFactor(fx.admin, UNIT_SCREEN_KEYS)).toBe(false);
     });
 
     test("TST-077-3: an operator and an employee without a factor are not asked for one", async () => {
@@ -507,7 +522,8 @@ suite(
           (row) => row.decision
         )
       ).toEqual(["allow"]);
-      expect(await lacksFactor(fx.operator)).toBe(false);
+      expect(await lacksFactor(fx.operator, HOME_SCREEN_KEYS)).toBe(false);
+      expect(await lacksFactor(fx.operator, UNIT_SCREEN_KEYS)).toBe(false);
 
       const units = await call(
         listUnits,
@@ -517,7 +533,8 @@ suite(
       );
 
       expect(units.status).toBe(200);
-      expect(await lacksFactor(fx.employee)).toBe(false);
+      expect(await lacksFactor(fx.employee, HOME_SCREEN_KEYS)).toBe(false);
+      expect(await lacksFactor(fx.employee, UNIT_SCREEN_KEYS)).toBe(false);
     });
   }
 );

@@ -64,9 +64,13 @@ const screen = await loadAdminScreen({
       activityCode: "office_holders",
       action: "revoke"
     }),
-    // OD-11: a control that needs the second factor is hidden from an account
-    // without one; the notice below says so. Not an authorization.
-    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr)
+    // OD-11: a control of this screen that needs the second factor is hidden
+    // from an account without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr, [
+      "ssk.units.manage",
+      "ssk.office_holders.assign",
+      "ssk.office_holders.revoke"
+    ])
   }),
   onError: (error) => {
     logAdminPageError(

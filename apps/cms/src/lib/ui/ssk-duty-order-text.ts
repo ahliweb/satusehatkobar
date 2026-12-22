@@ -465,6 +465,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     homeTasksTitle: t("Waiting for you"),
     homeTasksCount: t("{n} waiting"),
     homeTasksNone: t("Nothing waits for you."),
+    homeTasksHidden: t(
+      "The duty orders that wait for your decision are not shown."
+    ),
     homeOpenQueue: t("Open the approvals"),
     homeTaskLink: t("Open {code}"),
 

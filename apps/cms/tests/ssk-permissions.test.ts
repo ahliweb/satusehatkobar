@@ -247,6 +247,38 @@ describe("the SSK permission catalog has one source", () => {
     expect(holdsSecondFactorPermission(new Set())).toBe(false);
   });
 
+  test("a screen asks about its own controls: only a flagged key the roles grant counts", () => {
+    const keysOf = (role: string) =>
+      new Set(
+        SSK_PERMISSIONS.filter((permission) => role in permission.grants).map(
+          (permission) => permission.key
+        )
+      );
+    const official = keysOf("pejabat");
+    const administrator = keysOf("admin_lembaga");
+
+    // The approval queue is the official's, the unit tree the administrator's.
+    expect(
+      holdsSecondFactorPermission(official, ["ssk.duty_decisions.approve"])
+    ).toBe(true);
+    expect(holdsSecondFactorPermission(official, ["ssk.units.manage"])).toBe(
+      false
+    );
+    expect(
+      holdsSecondFactorPermission(administrator, ["ssk.units.manage"])
+    ).toBe(true);
+    expect(
+      holdsSecondFactorPermission(administrator, ["ssk.duty_decisions.approve"])
+    ).toBe(false);
+
+    // A key without the flag never counts, even when the role holds it.
+    expect(official.has("ssk.agendas.cancel")).toBe(true);
+    expect(holdsSecondFactorPermission(official, ["ssk.agendas.cancel"])).toBe(
+      false
+    );
+    expect(holdsSecondFactorPermission(official, [])).toBe(false);
+  });
+
   test("the seed creates no role and no assignment", () => {
     const sql = SEED_SQL_FILES.map((file) => readFileSync(file, "utf8"))
       .join("\n")

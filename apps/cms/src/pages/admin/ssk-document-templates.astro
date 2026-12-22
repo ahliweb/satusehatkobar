@@ -56,9 +56,12 @@ const screen = await loadAdminScreen({
       activityCode: "document_templates",
       action: "publish"
     }),
-    // OD-11: a control that needs the second factor is hidden from an account
-    // without one; the notice below says so. Not an authorization.
-    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr)
+    // OD-11: a control of this screen that needs the second factor is hidden
+    // from an account without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr, [
+      "ssk.document_templates.configure",
+      "ssk.document_templates.publish"
+    ])
   }),
   onError: (error) => {
     logAdminPageError(

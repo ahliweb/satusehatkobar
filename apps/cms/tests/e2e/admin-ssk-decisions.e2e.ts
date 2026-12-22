@@ -700,10 +700,18 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
       "actions"
     );
     // The list of waiting decisions is not offered: the API would refuse it.
+    // The screen says the list is withheld, never that nothing waits.
     await expect(page.locator("#ssk-home-root")).toHaveAttribute(
       "data-capabilities",
       /"tasks":false/
     );
+    await expect(page.locator("#ssk-home-tasks-hidden")).toBeVisible();
+
+    // The unit screen hides nothing of an official's (its controls are the
+    // administrator's), so enrolling would reveal nothing there: no notice.
+    await page.goto("/admin/ssk-units");
+    await expect(page.locator("#ssk-master-data-root")).toBeVisible();
+    await expect(page.locator("#ssk-second-factor-notice")).toHaveCount(0);
 
     // The API refuses the queue with the code the contract declares.
     const refused = await page.request.get("/api/v1/ssk/approval-tasks");

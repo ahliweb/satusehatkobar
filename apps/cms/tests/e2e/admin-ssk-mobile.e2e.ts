@@ -592,6 +592,11 @@ test.describe("admin ssk on a phone against the real server (issue S1/23)", () =
       expect(landed, url).toBe(true);
     }
 
+    // Still the home screen: below the notice it says the list is withheld
+    // (never that nothing waits), and the sentence fits the width.
+    await expect(page.locator("#ssk-home-tasks-hidden")).toBeVisible();
+    expect(await stickingOut(page, "#ssk-home-tasks-hidden")).toEqual([]);
+
     await page.keyboard.press("Enter");
     await page.waitForURL("**/admin/account");
   });

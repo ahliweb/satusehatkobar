@@ -43,9 +43,11 @@ const screen = await loadAdminScreen({
       activityCode: "duty_decisions",
       action: "approve"
     }),
-    // OD-11: a control that needs the second factor is hidden from an account
-    // without one; the notice below says so. Not an authorization.
-    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr)
+    // OD-11: a control of this screen that needs the second factor is hidden
+    // from an account without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr, [
+      "ssk.duty_decisions.approve"
+    ])
   }),
   onError: (error) => {
     logAdminPageError(

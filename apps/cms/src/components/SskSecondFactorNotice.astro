@@ -12,8 +12,9 @@
  *   reason (`loadAdminScreen` returned `code: "MFA_ENROLMENT_REQUIRED"`). It is
  *   still a refusal, so the page passes its own `-denied` id: the platform's
  *   deny-path checks find a refused screen by that hook.
- * - `variant="actions"`: the screen opened, and controls that need the factor are
- *   hidden (`lacksRequiredSecondFactor`).
+ * - `variant="actions"`: the screen opened, and controls of this screen that the
+ *   account may use once it has a factor are hidden (`lacksRequiredSecondFactor`
+ *   with the permissions of those controls).
  *
  * The page decides on the server whether to render it. The notice authorizes
  * nothing; the API refuses the action whatever the screen shows.
@@ -32,7 +33,7 @@ const body =
         "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
       )
     : t(
-        "Your account can take actions that need two-factor authentication. Until you set it up under My account, those actions are not shown."
+        "Part of this screen is hidden because it needs two-factor authentication. Set it up under My account, then open this screen again."
       );
 ---
 

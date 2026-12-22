@@ -1172,6 +1172,21 @@ test.describe("UI-01: the home screen", () => {
     expect(only(await requests(page), "GET", TASKS)).toHaveLength(0);
   });
 
+  test("REQ-077: an official whose tasks are withheld for want of a second factor is not told that nothing waits", async ({
+    page
+  }) => {
+    await page.goto(
+      `${harness.origin}/home?without=tasks&with=secondFactorMissing`
+    );
+    await expect(page.locator("#ssk-home-tasks-hidden")).toContainText(
+      "ST yang menunggu keputusan Anda tidak ditampilkan."
+    );
+    await expect(page.locator("#ssk-home-body")).not.toContainText(
+      "Tidak ada yang menunggu Anda."
+    );
+    expect(only(await requests(page), "GET", TASKS)).toHaveLength(0);
+  });
+
   test("a task list that cannot be read says so and offers a retry", async ({
     page
   }) => {
