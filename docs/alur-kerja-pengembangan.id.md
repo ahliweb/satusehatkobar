@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](alur-kerja-pengembangan.md)
 
-<!-- i18n-source-hash: sha256:0c525ed3ed3557b1b2c324c759a8b876bdd192c5ed97f5c3f103743639af4a56 -->
+<!-- i18n-source-hash: sha256:501349161c906e699790cd1a1de6f216b8cf9983a99520aa6040f7aae2da1ce1 -->
 
 # Alur kerja pengembangan
 
@@ -111,7 +111,7 @@ Mendorong (push) tag itu tidak lagi mempublikasikan apa pun dengan sendirinya (i
 | Bagian | Sumber | Cakupan |
 | --- | --- | --- |
 | Dependensi langsung | `bun outdated --no-cache --filter …` | `package.json` root, `apps/storefront`, `packages/*` — **tidak pernah `apps/cms`** (milik upstream, lihat [AGENTS.md](../AGENTS.md) "The subtree embed") |
-| `overrides` root | registry npm vs versi yang di-resolve `bun.lock` | keempat override keamanan/kompatibilitas di `package.json` root |
+| `overrides` root | registry npm vs versi yang di-resolve `bun.lock` | setiap entri `overrides` di `package.json` root |
 | Advisory | `bun audit --json` | seluruh lockfile; pemblokir = high/critical tanpa entri di `tools/ci/dependency-audit-exceptions.json`, yakni aturan yang sama dengan gate audit |
 | Pin Bun | rilis Bun terbaru (GitHub `oven-sh/bun` lebih dulu, paket npm `bun` sebagai cadangan) vs `packageManager`; batas bawah `engines.bun`; `ARG BUN_VERSION` Dockerfile storefront | |
 | Image kontainer | tag Docker Hub | setiap `FROM` di `apps/storefront/Dockerfile` dan `docker/backup/Dockerfile`, nilai `image:` literal di `compose.yaml` / `compose.production.yaml` / `ops/ssk/clamav.override.yaml`, dan image alat local-ci di `tools/ci` (`postgres:18.7`, gitleaks yang di-pin digest — tag-nya dipulihkan dari registry, karena digest tidak menyebut rilis mana) |
