@@ -1,25 +1,26 @@
 /**
- * The exit export of Satu Sehat Kobar (issue S1/24; EXIT-001, `docs/ssk/blueprint.md`
- * section 8): "tested into an empty environment".
+ * The exit export of Satu Sehat Kobar (issue S1/24, ADR-SSK-0016; EXIT-001,
+ * `docs/ssk/blueprint.md` section 8): "tested into an empty environment".
  *
- * The export runs as the real `awcms_worker` role of an ephemeral, fully migrated
- * database with FORCE row level security in force, an in-memory `SskFileStore` behind
- * the port and the data of a real approval, issuance and scan. What it proves:
+ * The export runs as the real `awcms_ssk_export` role of an ephemeral, fully migrated
+ * database with FORCE row level security in force, on the connection the command itself
+ * opens, with an in-memory `SskFileStore` behind the port and the data of a real approval,
+ * issuance and scan. What it proves:
  *
  *   - the folder verifies offline, and tampering, a stray file and a missing file do not;
  *   - the data is complete and exact: the CSV of every table, read back with nothing but
- *     the CSV reader into an EMPTY schema, equals the source row by row; the signed
- *     originals are byte for byte what was stored and match the recorded SHA-256;
- *   - REQ-034: no cost line, no cost amount and no round part leaves, and the role that
- *     runs the export cannot read them;
- *   - REQ-035: no employee number of the seed appears anywhere in the folder, while the
- *     letters in the database do carry them;
- *   - the worker reads exactly the columns `domain/exit-tables.ts` lists, writes nothing,
- *     and the scope policies still hide every row from a request without an actor;
+ *     the CSV reader into an EMPTY schema, equals the source row by row, every JSON file
+ *     equals its column, and the signed originals are byte for byte what was stored;
+ *   - TST-034-3, TST-035-3: the costs and the full employee numbers are among them and are
+ *     more than zero, while `awcms_worker` is still refused them;
+ *   - TST-036-3, TST-036-4: nothing leaves without an active operator of the tenant, whose
+ *     user id is in the audit, and the database refuses every other audit row of the role;
+ *   - a letter or a round that differs from its recorded fingerprint is reported;
  *   - tenant isolation: another tenant's rows never appear;
- *   - fail closed: an existing folder, an unreadable store and an inactive tenant stop
- *     the export, and a failure leaves no half-written folder behind;
- *   - every export is audited with codes and counts only.
+ *   - fail closed: an existing folder, an unreadable store, an inactive tenant and a signal
+ *     stop the export, and a failure leaves no half-written folder behind.
+ *
+ * Which columns the two roles hold is in `ssk-export-role.integration.test.ts`.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -31,6 +32,7 @@ import {
   expect,
   test
 } from "bun:test";
+import { randomUUID } from "node:crypto";
 import {
   cp,
   mkdtemp,
@@ -44,6 +46,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
+  adminUrlForDatabase,
+  EPHEMERAL_DATABASE_NAME,
   getAdminSql,
   getAppRoleSql,
   getWorkerRoleSql,
@@ -78,6 +82,7 @@ import {
   type SskFileStore
 } from "../../src/modules/ssk/application/file-store";
 import { uploadSignedFile } from "../../src/modules/ssk/application/signed-file";
+import { SSK_EXPORT_ROLE_NAME } from "../../src/modules/ssk/domain/database-grants";
 import {
   parseCsvDocument,
   sha256OfBytes
@@ -88,6 +93,11 @@ import {
   exitReadableColumns
 } from "../../src/modules/ssk/domain/exit-tables";
 import { sha256Hex } from "../../src/modules/ssk/domain/signed-file";
+import {
+  assertConnectedAsExportRole,
+  openExportDatabaseClient
+} from "../../src/modules/ssk/infrastructure/export-database-client";
+import { createFilesystemFileStore } from "../../src/modules/ssk/infrastructure/filesystem-file-store";
 
 const suite = integrationEnabled ? describe : describe.skip;
 
@@ -96,7 +106,70 @@ const TENANT_B = "a1920000-0000-4000-8000-00000000000b";
 const encoder = new TextEncoder();
 
 let world: ApprovalWorld;
+/** The connection the export runs on, opened the way `bun run ssk:export` opens it. */
+let exportSql: Bun.SQL;
+let exportUrl = "";
+/** The one user of the other tenant. */
+let foreignUser = "";
 const scratch: string[] = [];
+
+/**
+ * Gives the role a login for this file, as the operator does for one export. A role belongs
+ * to the whole server, so this file and `ssk-export-role.integration.test.ts` must not run
+ * against one server at the same time.
+ */
+async function openAsExportRole(): Promise<void> {
+  const password = randomUUID();
+  const until = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  const url = new URL(adminUrlForDatabase(EPHEMERAL_DATABASE_NAME));
+
+  await getAdminSql().unsafe(
+    `ALTER ROLE ${SSK_EXPORT_ROLE_NAME} LOGIN PASSWORD '${password}' VALID UNTIL '${until}'`
+  );
+  url.username = SSK_EXPORT_ROLE_NAME;
+  url.password = password;
+  exportUrl = url.toString();
+
+  const saved = process.env.SSK_EXPORT_DATABASE_URL;
+
+  process.env.SSK_EXPORT_DATABASE_URL = exportUrl;
+
+  try {
+    exportSql = openExportDatabaseClient();
+  } finally {
+    if (saved === undefined) {
+      delete process.env.SSK_EXPORT_DATABASE_URL;
+    } else {
+      process.env.SSK_EXPORT_DATABASE_URL = saved;
+    }
+  }
+
+  await assertConnectedAsExportRole(exportSql);
+}
+
+/** One statement of `sql`, inside one tenant. */
+async function inTenant<T>(
+  sql: Bun.SQL,
+  tenantId: string,
+  statement: string
+): Promise<T[]> {
+  return sql.begin(async (tx) => {
+    await tx.unsafe(`SET LOCAL app.current_tenant_id = '${tenantId}'`);
+
+    return tx.unsafe(statement);
+  }) as Promise<T[]>;
+}
+
+/** The message of the refusal, or "" when nothing was refused. */
+async function refusalOf(run: () => Promise<unknown>): Promise<string> {
+  try {
+    await run();
+
+    return "";
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
 
 function memoryStore() {
   const objects = new Map<string, Uint8Array>();
@@ -282,7 +355,12 @@ async function readManifest(dir: string) {
     exportId: string;
     scope: string;
     tables: { table: string; rows: number; file: string; columns: string[] }[];
-    snapshots: { path: string; redacted: boolean; table: string }[];
+    snapshots: {
+      path: string;
+      table: string;
+      rowId: string;
+      recordedContentSha256: string | null;
+    }[];
     files: {
       fileId: string;
       path: string | null;
@@ -315,6 +393,7 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       );
     }
 
+    await openAsExportRole();
     world = await seedApprovalWorld();
     // The letters print the executors in a table with their employee numbers, and the
     // signature block names the signer's number: what REQ-035 is about.
@@ -382,6 +461,8 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       INSERT INTO awcms_tenant_users (tenant_id, identity_id)
       VALUES (${TENANT_B}, ${identity!.id}) RETURNING id
     `) as { id: string }[];
+    foreignUser = user!.id;
+
     const [office] = (await admin`
       INSERT INTO awcms_offices (tenant_id, office_code, office_name, parent_office_id)
       VALUES (${TENANT_B}, 'b0', 'Kantor b0', NULL) RETURNING id
@@ -404,16 +485,34 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       await rm(dir, { recursive: true, force: true });
     }
 
+    await exportSql?.close({ timeout: 1 });
+    await getAdminSql().unsafe(
+      `ALTER ROLE ${SSK_EXPORT_ROLE_NAME} NOLOGIN PASSWORD NULL`
+    );
     await teardownIntegrationDatabase();
   });
+
+  /** The export as the command runs it: on the role's own connection, by an operator of the tenant. */
+  const run = (
+    outDir: string,
+    change: {
+      tenantId?: string;
+      operatorId?: string;
+      store?: SskFileStore;
+      signal?: AbortSignal;
+    } = {}
+  ) =>
+    exportTenant(exportSql, change.tenantId ?? TENANT, {
+      store: change.store ?? store.store,
+      operatorId: change.operatorId ?? world.users.operatorDinas,
+      outDir,
+      signal: change.signal
+    });
 
   async function exportTo(options: { status?: "complete" | "partial" } = {}) {
     const base = await scratchDir();
     const out = path.join(base, "export");
-    const result = await exportTenant(getWorkerRoleSql(), TENANT, {
-      store: store.store,
-      outDir: out
-    });
+    const result = await run(out);
 
     if (options.status) {
       expect(result.status).toBe(options.status);
@@ -452,7 +551,9 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         "awcms_ssk_units",
         "awcms_ssk_office_holders",
         "awcms_ssk_duty_orders",
+        "awcms_ssk_duty_order_cost_lines",
         "awcms_ssk_duty_order_rounds",
+        "awcms_ssk_duty_order_round_parts",
         "awcms_ssk_approval_steps",
         "awcms_ssk_approval_decisions",
         "awcms_ssk_document_templates",
@@ -642,128 +743,126 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     });
   });
 
-  describe("what does not leave (REQ-034, REQ-035)", () => {
-    test("REQ-034: no cost line, no amount and no round part is in the folder, and the manifest says so", async () => {
-      const admin = getAdminSql();
-      const costs = (await admin`
-        SELECT amount::text AS amount, funding_source FROM awcms_ssk_duty_order_cost_lines
-        WHERE tenant_id = ${TENANT}
-      `) as { amount: string; funding_source: string }[];
+  describe("costs and employee numbers leave, by the export role only (REQ-034, REQ-035)", () => {
+    test("TST-034-3: the cost lines are in the folder as the database has them, and a background job is still refused them", async () => {
+      const costs = (await getAdminSql()`
+        SELECT amount::text AS amount FROM awcms_ssk_duty_order_cost_lines
+        WHERE tenant_id = ${TENANT} ORDER BY duty_order_id, line_no, id
+      `) as { amount: string }[];
 
-      // The precondition: there are costs in the database to leak.
       expect(costs.length).toBeGreaterThan(0);
 
       const { out } = await exportTo();
-      const text = await allText(out);
-      const names = await walk(out);
-
-      for (const cost of costs) {
-        expect(text).not.toContain(cost.amount);
-        expect(text).not.toContain(cost.funding_source);
-      }
+      const csv = parseCsvDocument(
+        await readFile(
+          path.join(out, "tables/awcms_ssk_duty_order_cost_lines.csv"),
+          "utf8"
+        )
+      );
 
       expect(
-        names.some((name) =>
-          /cost_lines|round_parts|staff_positions/.test(name)
-        )
-      ).toBe(false);
+        csv.ok && csv.rows.map((row) => row[csv.header.indexOf("amount")])
+      ).toEqual(costs.map((cost) => cost.amount));
 
-      const manifest = await readManifest(out);
-
-      expect(manifest.notExported.map((entry) => entry.table).sort()).toEqual(
-        Object.keys(EXIT_NOT_EXPORTED).sort()
-      );
-      expect(manifest.scope).toBe("no_costs_masked_employee_numbers");
-
-      // `has_cost` is a fact about the order, not a cost: it is carried.
-      const orders = manifest.tables.find(
-        (table) => table.table === "awcms_ssk_duty_orders"
-      )!;
-
-      expect(orders.columns).toContain("has_cost");
+      for (const statement of [
+        "SELECT amount FROM awcms_ssk_duty_order_cost_lines",
+        "SELECT content FROM awcms_ssk_duty_order_round_parts",
+        "SELECT content_snapshot FROM awcms_ssk_documents"
+      ]) {
+        expect(
+          await refusalOf(() => inTenant(getWorkerRoleSql(), TENANT, statement))
+        ).toMatch(/permission denied/);
+      }
     });
 
-    test("REQ-035: no employee number of the seed is anywhere in the folder, though the letters carry them", async () => {
-      const admin = getAdminSql();
+    test("TST-035-3: the letters and the identities of a round carry the full employee numbers", async () => {
       const numbers = (
-        (await admin`
+        (await getAdminSql()`
           SELECT employee_no FROM awcms_hr_employments WHERE tenant_id = ${TENANT}
         `) as { employee_no: string }[]
       ).map((row) => row.employee_no);
-      const lettersInDatabase = (await admin`
-        SELECT content_snapshot::text AS text FROM awcms_ssk_documents WHERE tenant_id = ${TENANT}
-      `) as { text: string }[];
-
-      // The precondition: the stored letters do print an employee number in full.
-      expect(
-        numbers.some((number) =>
-          lettersInDatabase.some((row) => row.text.includes(number))
-        )
-      ).toBe(true);
-
       const { out } = await exportTo();
-      const text = await allText(out);
-
-      for (const number of numbers) {
-        expect(text).not.toContain(number);
-      }
-
       const manifest = await readManifest(out);
 
-      expect(
-        manifest.snapshots.filter(
-          (snapshot) =>
-            snapshot.table === "awcms_ssk_documents" && snapshot.redacted
-        ).length
-      ).toBeGreaterThan(0);
-    });
+      for (const table of [
+        "awcms_ssk_documents",
+        "awcms_ssk_duty_order_round_parts"
+      ]) {
+        const texts = await Promise.all(
+          manifest.snapshots
+            .filter((snapshot) => snapshot.table === table)
+            .map((snapshot) => readFile(path.join(out, snapshot.path), "utf8"))
+        );
 
-    test("the role that runs the export cannot read the closed tables, nor write anything, and reads exactly the listed columns", async () => {
-      const worker = getWorkerRoleSql();
-      const admin = getAdminSql();
-
-      for (const table of Object.keys(EXIT_NOT_EXPORTED)) {
-        let message = "";
-
-        try {
-          await worker.begin(async (tx) => {
-            await tx.unsafe(`SET LOCAL app.current_tenant_id = '${TENANT}'`);
-            await tx.unsafe(`SELECT count(*) FROM ${table}`);
-          });
-        } catch (error) {
-          message = (error as Error).message;
-        }
-
-        expect(message).toMatch(/permission denied/);
+        expect(
+          numbers.filter((number) =>
+            texts.some((text) => text.includes(number))
+          ).length
+        ).toBeGreaterThan(0);
       }
 
-      const privileges = (await admin`
-        SELECT c.relname AS table_name, a.attname AS column_name,
-               has_column_privilege('awcms_worker', c.oid, a.attnum, 'SELECT') AS can_read
+      // The check of the folder compared every one of them with its fingerprint.
+      const fingerprinted = manifest.snapshots.filter((snapshot) =>
+        ["awcms_ssk_documents", "awcms_ssk_duty_order_rounds"].includes(
+          snapshot.table
+        )
+      );
+
+      expect(fingerprinted.length).toBeGreaterThan(0);
+      expect(
+        fingerprinted.every(
+          (snapshot) => snapshot.recordedContentSha256 !== null
+        )
+      ).toBe(true);
+      expect((await verifyExportDirectory(out)).ok).toBe(true);
+      expect(manifest.scope).toBe("full_costs_and_employee_numbers");
+    });
+
+    test("every JSON file equals its column, row for row", async () => {
+      const { out } = await exportTo();
+      const { snapshots } = await readManifest(out);
+
+      for (const entry of EXIT_TABLES) {
+        for (const json of entry.json ?? []) {
+          const rows = (await getAdminSql().unsafe(
+            `SELECT id, ${json.column}::text AS content FROM ${entry.table}
+             WHERE tenant_id = $1::uuid AND ${json.column} IS NOT NULL`,
+            [TENANT]
+          )) as { id: string; content: string }[];
+
+          expect(
+            snapshots
+              .filter((snapshot) => snapshot.table === entry.table)
+              .map((snapshot) => snapshot.rowId)
+              .sort()
+          ).toEqual(rows.map((row) => row.id).sort());
+
+          for (const row of rows) {
+            const file = `snapshots/${json.directory}/${row.id}.json`;
+
+            expect(
+              JSON.parse(await readFile(path.join(out, file), "utf8"))
+            ).toEqual(JSON.parse(row.content));
+          }
+        }
+      }
+    });
+
+    test("every table and every column of the module is exported, or closed with a reason", async () => {
+      const rows = (await getAdminSql()`
+        SELECT c.relname AS table_name, a.attname AS column_name
         FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
         WHERE c.relname LIKE 'awcms\_ssk\_%' AND c.relkind = 'r'
-      `) as { table_name: string; column_name: string; can_read: boolean }[];
-      const readable = new Map<string, Set<string>>();
-      const all = new Map<string, Set<string>>();
+      `) as { table_name: string; column_name: string }[];
+      const columnsOf = (table: string) =>
+        rows
+          .filter((row) => row.table_name === table)
+          .map((row) => row.column_name)
+          .sort();
 
-      for (const row of privileges) {
-        all.set(
-          row.table_name,
-          (all.get(row.table_name) ?? new Set()).add(row.column_name)
-        );
-
-        if (row.can_read) {
-          readable.set(
-            row.table_name,
-            (readable.get(row.table_name) ?? new Set()).add(row.column_name)
-          );
-        }
-      }
-
-      // Every table of the module is either exported or closed with a reason, and the two never overlap.
-      expect([...all.keys()].sort()).toEqual(
+      expect([...new Set(rows.map((row) => row.table_name))].sort()).toEqual(
         [
           ...EXIT_TABLES.map((entry) => entry.table),
           ...Object.keys(EXIT_NOT_EXPORTED)
@@ -771,58 +870,53 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       );
 
       for (const entry of EXIT_TABLES) {
-        // Every column of an exported table is exported (a column added later breaks this test).
-        expect([...all.get(entry.table)!].sort()).toEqual(
-          [...exitReadableColumns(entry)].sort()
-        );
-        expect([...(readable.get(entry.table) ?? [])].sort()).toEqual(
+        expect(columnsOf(entry.table)).toEqual(
           [...exitReadableColumns(entry)].sort()
         );
       }
 
-      for (const table of Object.keys(EXIT_NOT_EXPORTED)) {
-        expect(readable.get(table)).toBeUndefined();
-      }
+      const { out } = await exportTo();
 
-      const writes = (await admin`
-        SELECT c.relname AS table_name,
-               has_table_privilege('awcms_worker', c.oid, 'INSERT') AS can_insert,
-               has_table_privilege('awcms_worker', c.oid, 'DELETE') AS can_delete,
-               has_table_privilege('awcms_worker', c.oid, 'UPDATE') AS can_update
-        FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-        WHERE c.relname LIKE 'awcms\_ssk\_%' AND c.relkind = 'r'
-      `) as {
-        table_name: string;
-        can_insert: boolean;
-        can_delete: boolean;
-        can_update: boolean;
-      }[];
-
-      for (const row of writes) {
-        expect(row).toMatchObject({
-          can_insert: false,
-          can_delete: false,
-          can_update: false
-        });
-      }
+      expect((await readManifest(out)).notExported).toEqual(
+        Object.entries(EXIT_NOT_EXPORTED).map(([table, reason]) => ({
+          table,
+          reason
+        }))
+      );
     });
 
-    test("a request without an acting user still sees nothing: the scope policies keep applying to awcms_app", async () => {
-      const app = getAppRoleSql();
-      const counts = await app.begin(async (tx) => {
-        await tx.unsafe(`SET LOCAL app.current_tenant_id = '${TENANT}'`);
+    test("a request without an acting user still sees nothing, costs included: the scope policies keep applying to awcms_app", async () => {
+      const [counts] = await inTenant<Record<string, number>>(
+        getAppRoleSql(),
+        TENANT,
+        `SELECT (SELECT count(*) FROM awcms_ssk_units)::int AS units,
+                (SELECT count(*) FROM awcms_ssk_duty_orders)::int AS orders,
+                (SELECT count(*) FROM awcms_ssk_document_numbers)::int AS numbers,
+                (SELECT count(*) FROM awcms_ssk_duty_order_cost_lines)::int AS costs,
+                (SELECT count(*) FROM awcms_ssk_duty_order_round_parts)::int AS parts`
+      );
 
-        return (await tx.unsafe(
-          "SELECT (SELECT count(*) FROM awcms_ssk_units)::int AS units, (SELECT count(*) FROM awcms_ssk_duty_orders)::int AS orders, (SELECT count(*) FROM awcms_ssk_document_numbers)::int AS numbers"
-        )) as { units: number; orders: number; numbers: number }[];
+      expect(counts).toEqual({
+        units: 0,
+        orders: 0,
+        numbers: 0,
+        costs: 0,
+        parts: 0
       });
-
-      expect(counts[0]).toEqual({ units: 0, orders: 0, numbers: 0 });
     });
   });
 
   describe("tenant isolation", () => {
+    test("the role reads one tenant at a time: inside another tenant it sees no cost of this one", async () => {
+      const count =
+        "SELECT count(*)::int AS n FROM awcms_ssk_duty_order_cost_lines";
+      const seenIn = async (tenantId: string) =>
+        (await inTenant<{ n: number }>(exportSql, tenantId, count))[0]!.n;
+
+      expect(await seenIn(TENANT)).toBeGreaterThan(0);
+      expect(await seenIn(TENANT_B)).toBe(0);
+    });
+
     test("another tenant's rows are not in the folder, and the other tenant's export has none of ours", async () => {
       const { out } = await exportTo();
       const admin = getAdminSql();
@@ -836,9 +930,9 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
 
       const base = await scratchDir();
       const other = path.join(base, "b");
-      const result = await exportTenant(getWorkerRoleSql(), TENANT_B, {
-        store: store.store,
-        outDir: other
+      const result = await run(other, {
+        tenantId: TENANT_B,
+        operatorId: foreignUser
       });
       const manifest = await readManifest(other);
       const units = manifest.tables.find(
@@ -954,12 +1048,7 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
 
       await writeFile(path.join(base, "taken"), "mine");
 
-      await expect(
-        exportTenant(getWorkerRoleSql(), TENANT, {
-          store: store.store,
-          outDir: out
-        })
-      ).rejects.toMatchObject({ code: "output_exists" });
+      await expect(run(out)).rejects.toMatchObject({ code: "output_exists" });
       expect(await readFile(out, "utf8")).toBe("mine");
       expect(await readdir(base)).toEqual(["taken"]);
     });
@@ -968,10 +1057,7 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       const base = await scratchDir();
 
       await expect(
-        exportTenant(getWorkerRoleSql(), TENANT, {
-          store: store.store,
-          outDir: path.join(base, "no", "such", "export")
-        })
+        run(path.join(base, "no", "such", "export"))
       ).rejects.toMatchObject({ code: "output_invalid" });
     });
 
@@ -988,12 +1074,9 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
 
       const before = (await auditRows("ssk.export.failed")).length;
 
-      await expect(
-        exportTenant(getWorkerRoleSql(), TENANT, {
-          store: broken.store,
-          outDir: out
-        })
-      ).rejects.toBeInstanceOf(ExitExportError);
+      await expect(run(out, { store: broken.store })).rejects.toBeInstanceOf(
+        ExitExportError
+      );
       expect(await readdir(base)).toEqual([]);
 
       const failed = await auditRows("ssk.export.failed");
@@ -1005,32 +1088,55 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       });
     });
 
+    test("stopped halfway, it removes the folder it had begun and leaves a failed row", async () => {
+      const base = await scratchDir();
+      const stop = new AbortController();
+      const before = (await auditRows()).length;
+      let begun: string[] = [];
+
+      await expect(
+        run(path.join(base, "export"), {
+          signal: stop.signal,
+          store: {
+            ...store.store,
+            async get(key, maxBytes) {
+              begun = await readdir(path.join(base, "export.partial"));
+              stop.abort();
+
+              return store.store.get(key, maxBytes);
+            }
+          }
+        })
+      ).rejects.toMatchObject({ code: "interrupted" });
+      expect(begun).toContain("tables");
+      expect(await readdir(base)).toEqual([]);
+      expect(
+        (await auditRows())
+          .slice(before)
+          .map((row) => [row.action, row.attributes.reason])
+      ).toEqual([
+        ["ssk.export.started", undefined],
+        ["ssk.export.failed", "interrupted"]
+      ]);
+    });
+
     test("an inactive tenant is not exported and nothing is written", async () => {
       await getAdminSql()`UPDATE awcms_tenants SET status = 'suspended' WHERE id = ${TENANT_B}`;
 
       const base = await scratchDir();
 
       await expect(
-        exportTenant(getWorkerRoleSql(), TENANT_B, {
-          store: store.store,
-          outDir: path.join(base, "export")
+        run(path.join(base, "export"), {
+          tenantId: TENANT_B,
+          operatorId: foreignUser
         })
       ).rejects.toMatchObject({ code: "tenant_not_active" });
       expect(await readdir(base)).toEqual([]);
     });
 
     test("a missing original makes the run partial and the manifest names it", async () => {
-      const gone = memoryStore();
-      const { out, result } = await (async () => {
-        const base = await scratchDir();
-        const target = path.join(base, "export");
-        const exported = await exportTenant(getWorkerRoleSql(), TENANT, {
-          store: gone.store,
-          outDir: target
-        });
-
-        return { out: target, result: exported };
-      })();
+      const out = path.join(await scratchDir(), "export");
+      const result = await run(out, { store: memoryStore().store });
       const manifest = await readManifest(out);
 
       expect(result.status).toBe("partial");
@@ -1053,10 +1159,7 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
 
       const base = await scratchDir();
       const out = path.join(base, "export");
-      const result = await exportTenant(getWorkerRoleSql(), TENANT, {
-        store: altered.store,
-        outDir: out
-      });
+      const result = await run(out, { store: altered.store });
 
       expect(result.status).toBe("partial");
       expect(result.counts.filesMismatched).toBe(1);
@@ -1066,8 +1169,79 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     });
   });
 
-  describe("the audit (REQ-036)", () => {
-    test("every export writes a started and a finished row with codes and counts only, and no actor", async () => {
+  describe("content that differs from its recorded fingerprint", () => {
+    // Past the guards that make these rows immutable, as only the database's owner can.
+    const write = (table: string, column: string, id: string, text: string) =>
+      getAdminSql().begin(async (tx) => {
+        await tx.unsafe("SET LOCAL session_replication_role = 'replica'");
+        await tx.unsafe(
+          `UPDATE ${table} SET ${column} = $1::text::jsonb WHERE id = $2::uuid`,
+          [text, id]
+        );
+      });
+
+    test("a letter and the costs of a round changed after the fact make the run partial, and the check names both", async () => {
+      const [letter] = (await getAdminSql()`
+        SELECT id, content_snapshot::text AS text FROM awcms_ssk_documents
+        WHERE id = ${documentB}::uuid
+      `) as { id: string; text: string }[];
+      const [part] = (await getAdminSql()`
+        SELECT id, round_id, content::text AS text FROM awcms_ssk_duty_order_round_parts
+        WHERE tenant_id = ${TENANT} AND part_kind = 'costs'
+          AND jsonb_array_length(content -> 'lines') > 0
+      `) as { id: string; round_id: string; text: string }[];
+      const changed = (text: string) =>
+        JSON.stringify({ ...JSON.parse(text), changed: true });
+
+      try {
+        await write(
+          "awcms_ssk_documents",
+          "content_snapshot",
+          letter!.id,
+          changed(letter!.text)
+        );
+        await write(
+          "awcms_ssk_duty_order_round_parts",
+          "content",
+          part!.id,
+          changed(part!.text)
+        );
+
+        const { out, result } = await exportTo({ status: "partial" });
+        const verification = await verifyExportDirectory(out);
+
+        expect(result.counts.snapshotsMismatched).toBe(2);
+        expect(verification.ok).toBe(false);
+        expect(
+          verification.issues.every((issue) => issue.contentMismatch)
+        ).toBe(true);
+        expect(verification.issues.map((issue) => issue.path).sort()).toEqual(
+          [
+            `snapshots/documents/${letter!.id}.json`,
+            `snapshots/rounds/${part!.round_id}.json`
+          ].sort()
+        );
+      } finally {
+        await write(
+          "awcms_ssk_documents",
+          "content_snapshot",
+          letter!.id,
+          letter!.text
+        );
+        await write(
+          "awcms_ssk_duty_order_round_parts",
+          "content",
+          part!.id,
+          part!.text
+        );
+      }
+
+      await exportTo({ status: "complete" });
+    });
+  });
+
+  describe("the operator and the audit (REQ-036)", () => {
+    test("TST-036-4: an export writes a started and a finished row that name the operator by id, with codes and counts only", async () => {
       const before = (await auditRows()).length;
       const { out } = await exportTo();
       const manifest = await readManifest(out);
@@ -1079,25 +1253,313 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       ]);
 
       for (const row of rows) {
-        expect(row.actor_tenant_user_id).toBeNull();
+        expect(row.actor_tenant_user_id).toBe(world.users.operatorDinas);
         expect(row.resource_type).toBe("ssk_export");
         expect(row.resource_id).toBe(manifest.exportId);
         expect(row.severity).toBe("info");
         for (const key of Object.keys(row.attributes)) {
           expect(["operationId", "scope", "status", "count"]).toContain(key);
         }
-        expect(JSON.stringify(row)).not.toMatch(
+        const {
+          actor_tenant_user_id: _id,
+          resource_id: _export,
+          ...rest
+        } = row;
+
+        expect(JSON.stringify(rest)).not.toMatch(
           /Pegawai|Pejabat|Operator|Pelaksana/
         );
-        expect(JSON.stringify(row)).not.toMatch(/\d{8,}/);
+        expect(JSON.stringify(rest)).not.toMatch(/\d{8,}/);
       }
 
-      expect(rows[1]!.attributes).toMatchObject({
+      expect(rows[1]!.attributes).toEqual({
         operationId: "sskExport",
-        scope: "no_costs_masked_employee_numbers",
+        scope: "full_costs_and_employee_numbers",
         status: "complete",
         count: EXIT_TABLES.length
       });
+    });
+
+    test("TST-036-3: an id that is no active user of the tenant stops the export before anything is read, and leaves a failed row that names nobody", async () => {
+      const refused = async (operatorId: string) => {
+        const base = await scratchDir();
+        const before = (await auditRows()).length;
+
+        await expect(
+          run(path.join(base, "export"), { operatorId })
+        ).rejects.toMatchObject({ code: "operator_not_valid" });
+        expect(await readdir(base)).toEqual([]);
+
+        const rows = (await auditRows()).slice(before);
+
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          action: "ssk.export.failed",
+          severity: "warning",
+          actor_tenant_user_id: null,
+          attributes: { operationId: "sskExport", reason: "operator_not_valid" }
+        });
+      };
+
+      for (const id of ["", "operator", randomUUID(), foreignUser]) {
+        await refused(id);
+      }
+
+      const user = world.users.pltKadis;
+
+      for (const [column, held, other] of [
+        ["status", "active", "inactive"],
+        ["principal_kind", "user", "delegated"]
+      ]) {
+        const set = (value: string) =>
+          getAdminSql().unsafe(
+            `UPDATE awcms_tenant_users SET ${column} = $1 WHERE id = $2::uuid`,
+            [value, user]
+          );
+
+        try {
+          await set(other!);
+          await refused(user);
+        } finally {
+          await set(held!);
+        }
+      }
+    });
+
+    test("an operator deactivated while the export runs ends it without a folder", async () => {
+      const operator = world.users.operatorDinas;
+      const set = (status: string) =>
+        getAdminSql()`UPDATE awcms_tenant_users SET status = ${status} WHERE id = ${operator}::uuid`;
+      const base = await scratchDir();
+      const before = (await auditRows()).length;
+
+      try {
+        await expect(
+          run(path.join(base, "export"), {
+            store: {
+              ...store.store,
+              async get(key, maxBytes) {
+                await set("inactive");
+
+                return store.store.get(key, maxBytes);
+              }
+            }
+          })
+        ).rejects.toThrow(/row-level security/);
+      } finally {
+        await set("active");
+      }
+
+      expect(await readdir(base)).toEqual([]);
+
+      const rows = (await auditRows()).slice(before);
+
+      expect(rows.map((row) => [row.action, row.actor_tenant_user_id])).toEqual(
+        [
+          ["ssk.export.started", operator],
+          ["ssk.export.failed", null]
+        ]
+      );
+    });
+
+    test("the database itself refuses an audit row of the role that is not one of an export by such an operator", async () => {
+      const kept = "kept until here";
+      const insert = (change: Record<string, unknown>) =>
+        refusalOf(() =>
+          exportSql.begin(async (tx) => {
+            await tx.unsafe(`SET LOCAL app.current_tenant_id = '${TENANT}'`);
+
+            const row = {
+              tenant_id: TENANT,
+              actor_tenant_user_id: world.users.operatorDinas,
+              actor_tenant_id: null,
+              module_key: "ssk",
+              action: "ssk.export.started",
+              resource_type: "ssk_export",
+              message: "SSK exit export started",
+              ...change
+            };
+
+            await tx`INSERT INTO awcms_audit_events ${tx(row)}`;
+            throw new Error(kept);
+          })
+        );
+
+      expect(await insert({})).toBe(kept);
+      expect(
+        await insert({
+          action: "ssk.export.failed",
+          actor_tenant_user_id: null
+        })
+      ).toBe(kept);
+
+      for (const change of [
+        { actor_tenant_user_id: null },
+        { actor_tenant_user_id: foreignUser },
+        { action: "ssk.document.issued" },
+        { module_key: "identity_access" },
+        { resource_type: "ssk_document" },
+        { actor_tenant_id: TENANT_B },
+        { tenant_id: TENANT_B }
+      ]) {
+        expect(await insert(change)).toMatch(/row-level security/);
+      }
+    });
+  });
+
+  describe("the command itself, with the environment of the jobs-dedicated service", () => {
+    const start = (args: string[], env: Record<string, string>) =>
+      Bun.spawn(["bun", ...args], {
+        cwd: path.join(import.meta.dir, "../.."),
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: process.env.HOME ?? "",
+          // Blank, as that service sets them: a shared login is withheld, not absent.
+          DATABASE_URL: "",
+          WORKER_DATABASE_URL: "",
+          SETUP_DATABASE_URL: "",
+          ...env
+        },
+        stdout: "pipe",
+        stderr: "pipe"
+      });
+
+    async function ended(child: ReturnType<typeof start>) {
+      const [stdout, stderr] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text()
+      ]);
+
+      return { code: await child.exited, output: stdout + stderr };
+    }
+
+    const command = (args: string[], env: Record<string, string>) =>
+      ended(start(args, env));
+
+    test("it refuses without an operator, next to a shared login and with a wrong password, and otherwise writes a folder its own check accepts", async () => {
+      const files = await scratchDir();
+      const base = await scratchDir();
+      const out = path.join(base, "export");
+      const onDisk = createFilesystemFileStore(files)!;
+
+      for (const [key, bytes] of store.objects) {
+        await onDisk.put(key, bytes);
+      }
+
+      const env = {
+        SSK_EXPORT_DATABASE_URL: exportUrl,
+        SSK_FILE_STORE_DIR: files
+      };
+      const script = [
+        "scripts/ssk-export.ts",
+        `--tenant-id=${TENANT}`,
+        `--out=${out}`
+      ];
+      const operator = `--operator-id=${world.users.operatorDinas}`;
+      const wrong = new URL(exportUrl);
+
+      wrong.password = randomUUID();
+
+      const [nobody, shared, stranger] = await Promise.all([
+        command(script, env),
+        command([...script, operator], { ...env, DATABASE_URL: exportUrl }),
+        command([...script, operator], {
+          ...env,
+          SSK_EXPORT_DATABASE_URL: wrong.toString()
+        })
+      ]);
+
+      expect(nobody.code).toBe(64);
+      expect(nobody.output).toContain("--operator-id");
+
+      for (const refused of [shared, stranger]) {
+        expect(refused.code).toBe(1);
+        expect(refused.output).toContain("REFUSED");
+      }
+
+      expect(await readdir(base)).toEqual([]);
+
+      const done = await command([...script, operator], env);
+
+      expect(done.output).toContain("ssk:export complete");
+      expect(done.code).toBe(0);
+
+      const checked = await command(
+        ["scripts/ssk-export-verify.ts", `--dir=${out}`],
+        {}
+      );
+
+      expect(checked.output).toContain("ssk:export:verify OK");
+      expect(checked.code).toBe(0);
+
+      for (const { output } of [nobody, shared, stranger, done]) {
+        expect(output).not.toContain(new URL(exportUrl).password);
+        expect(output).not.toContain(wrong.password);
+      }
+    });
+
+    test("stopped by a signal, it ends only after its failed row is written", async () => {
+      const base = await scratchDir();
+      const before = (await auditRows()).length;
+      const holder = new Bun.SQL(adminUrlForDatabase(EPHEMERAL_DATABASE_NAME), {
+        max: 1
+      });
+      let child: ReturnType<typeof start> | undefined;
+
+      try {
+        // The lock holds the export in the middle of its reading, on any machine.
+        await holder.begin(async (tx) => {
+          await tx.unsafe(
+            "LOCK TABLE awcms_ssk_document_files IN ACCESS EXCLUSIVE MODE"
+          );
+          child = start(
+            [
+              "scripts/ssk-export.ts",
+              `--tenant-id=${TENANT}`,
+              `--operator-id=${world.users.operatorDinas}`,
+              `--out=${path.join(base, "export")}`
+            ],
+            {
+              SSK_EXPORT_DATABASE_URL: exportUrl,
+              SSK_FILE_STORE_DIR: await scratchDir()
+            }
+          );
+
+          for (let waiting = 0; waiting === 0; await Bun.sleep(100)) {
+            expect(child.exitCode).toBeNull();
+
+            const [row] = (await getAdminSql()`
+              SELECT count(*)::int AS n FROM pg_stat_activity
+              WHERE usename = ${SSK_EXPORT_ROLE_NAME} AND wait_event_type = 'Lock'
+            `) as { n: number }[];
+
+            waiting = row!.n;
+          }
+
+          child.kill("SIGTERM");
+          // Longer than the second it gives its connection to close.
+          await Bun.sleep(2_500);
+          expect(child.exitCode).toBeNull();
+        });
+
+        const { code, output } = await ended(child!);
+
+        expect(code).toBe(1);
+        expect(output).toContain("terminated");
+      } finally {
+        child?.kill();
+        await holder.close({ timeout: 1 });
+      }
+
+      expect(await readdir(base)).toEqual([]);
+      expect(
+        (await auditRows())
+          .slice(before)
+          .map((row) => [row.action, row.attributes.reason])
+      ).toEqual([
+        ["ssk.export.started", undefined],
+        ["ssk.export.failed", "interrupted"]
+      ]);
     });
   });
 });

@@ -1,32 +1,52 @@
 /**
- * The pure half of the exit export (EXIT-001, issue S1/24): the CSV written and read
- * back, the masking of employee numbers inside a letter (REQ-035), the checksum list,
- * and the table list against the migration that grants it to the worker.
+ * The half of the exit export that needs no database (EXIT-001, issue S1/24,
+ * ADR-SSK-0016): the CSV written and read back, the checksum list, a folder of format
+ * version 1 that must stay checkable, the grant lists against the migration that issues
+ * them, and the connection of the export.
  *
  * Synthetic data only: employee numbers begin with `99`, names are "Pegawai Contoh".
  */
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { validateEnv } from "../scripts/validate-env";
+import { verifyExportDirectory } from "../src/modules/ssk/application/exit-export-verify";
+import {
+  SSK_EXPORT_ROLE_INSERT_COLUMNS,
+  SSK_EXPORT_ROLE_READ_COLUMNS,
+  SSK_WORKER_READ_COLUMNS,
+  type ColumnGrants
+} from "../src/modules/ssk/domain/database-grants";
 import {
   checksumList,
   csvDocument,
+  EXIT_FORMAT_VERSION,
+  EXIT_SCOPE_CODE,
+  EXIT_VERSIONS,
   isSafeExportPath,
-  maskEmployeeNumbers,
   parseChecksumList,
   parseCsvDocument,
   sha256OfBytes,
-  sha256OfText
+  sha256OfText,
+  type ExitManifest
 } from "../src/modules/ssk/domain/exit-export";
 import {
   EXIT_NOT_EXPORTED,
   EXIT_TABLES,
   exitReadableColumns
 } from "../src/modules/ssk/domain/exit-tables";
-import type { CanonicalValue } from "../src/modules/ssk/domain/duty-order-snapshot";
-
-const NIP = "990000000000000011";
+import {
+  assertNoSharedLogins,
+  openExportDatabaseClient
+} from "../src/modules/ssk/infrastructure/export-database-client";
 
 describe("csv written and read back", () => {
   test("a null, an empty text, quotes, commas and line breaks survive", () => {
@@ -100,81 +120,6 @@ describe("csv written and read back", () => {
   });
 });
 
-describe("masking employee numbers in a frozen letter (REQ-035)", () => {
-  const letter: CanonicalValue = {
-    v: 1,
-    number: "CONTOH/ST/0001/2027",
-    blocks: [
-      { kind: "text", text: "Menugaskan:" },
-      {
-        kind: "members",
-        head: ["No", "Nama", "Pangkat/Golongan", "NIP", "Jabatan"],
-        rows: [
-          ["1", "Pegawai Contoh 01", "III/a", NIP, "Staf"],
-          ["2", "Pegawai Contoh 02", "III/b", "990000 000000 000022", "Staf"]
-        ]
-      },
-      {
-        kind: "signature",
-        lines: [
-          "Kota, 3 Februari 2027",
-          "Kepala",
-          "",
-          "",
-          "Pejabat Contoh",
-          `NIP ${NIP}`
-        ]
-      },
-      { kind: "text", text: NIP }
-    ]
-  };
-
-  test("every number is masked to its last four characters and nothing else changes", () => {
-    const masked = maskEmployeeNumbers(letter);
-    const text = JSON.stringify(masked.value);
-
-    expect(masked.maskedValues).toBe(4);
-    expect(text).not.toContain("99000000000000001");
-    expect(text).not.toMatch(/\d{8,}/);
-    expect(text).toContain("0011");
-    expect(text).toContain("Pegawai Contoh 01");
-    expect(text).toContain("CONTOH/ST/0001/2027");
-    expect(text).toContain("NIP ••••••••••••••0011");
-  });
-
-  test("a letter with no number is returned equal, with a count of zero", () => {
-    const plain: CanonicalValue = {
-      v: 1,
-      blocks: [{ kind: "text", text: "Menugaskan" }]
-    };
-    const masked = maskEmployeeNumbers(plain);
-
-    expect(masked).toEqual({ value: plain, maskedValues: 0 });
-  });
-
-  test("an employeeNumber key is masked wherever it sits, and a short value is hidden whole", () => {
-    const masked = maskEmployeeNumbers({
-      members: [{ name: "Pegawai Contoh 03", employeeNumber: "12345" }]
-    });
-
-    expect(masked.maskedValues).toBe(1);
-    expect(JSON.stringify(masked.value)).not.toContain("12345");
-  });
-
-  test("a document number, a date and a phone-like line are not taken for an employee number", () => {
-    const masked = maskEmployeeNumbers({
-      lines: [
-        "CONTOH/ST/0001/2027",
-        "3 Februari 2027",
-        "Telp 0561 123456",
-        "0561"
-      ]
-    });
-
-    expect(masked.maskedValues).toBe(0);
-  });
-});
-
 describe("checksum list", () => {
   test("is sorted, sha256sum shaped, and read back", () => {
     const text = checksumList([
@@ -221,74 +166,311 @@ describe("checksum list", () => {
   });
 });
 
-describe("the table list", () => {
+describe("a folder of format version 1, from before ADR-SSK-0016", () => {
+  // Written by the export of that time from the synthetic tenant of its integration test.
+  // Never regenerate it: the code that wrote it is gone, and the folders it wrote are not.
+  const files = JSON.parse(
+    readFileSync(
+      path.join(import.meta.dir, "fixtures/ssk-exit-export-v1.json"),
+      "utf8"
+    )
+  ) as Record<string, string>;
+  const scratch: string[] = [];
+
+  function folder(change: Record<string, string> = {}): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "ssk-exit-v1-"));
+
+    scratch.push(dir);
+
+    for (const [name, text] of Object.entries({ ...files, ...change })) {
+      mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      writeFileSync(path.join(dir, name), text);
+    }
+
+    return dir;
+  }
+
+  /** The folder with a changed manifest and a checksum list that agrees with it. */
+  function withManifest(change: Partial<ExitManifest>): string {
+    const manifest = JSON.stringify({
+      ...(JSON.parse(files["manifest.json"]!) as ExitManifest),
+      ...change
+    });
+    const listed = parseChecksumList(files["SHA256SUMS"]!);
+
+    if (!listed.ok) {
+      throw new Error(listed.reason);
+    }
+
+    return folder({
+      "manifest.json": manifest,
+      SHA256SUMS: checksumList(
+        [...listed.entries].map(([name, sha256]) => ({
+          path: name,
+          sha256: name === "manifest.json" ? sha256OfText(manifest) : sha256
+        }))
+      )
+    });
+  }
+
+  afterAll(() => {
+    for (const dir of scratch) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("still verifies", async () => {
+    const manifest = JSON.parse(files["manifest.json"]!) as ExitManifest;
+    const result = await verifyExportDirectory(folder());
+
+    expect(manifest.formatVersion).toBe(1);
+    expect(manifest.scope).toBe("no_costs_masked_employee_numbers");
+    expect(result).toMatchObject({ ok: true, issues: [] });
+    expect(result.counts.tables).toBe(manifest.tables.length);
+    expect(result.counts.pdfs).toBeGreaterThan(0);
+  });
+
+  test("a changed table is still found", async () => {
+    const name = "tables/awcms_ssk_units.csv";
+    const result = await verifyExportDirectory(
+      folder({ [name]: `${files[name]!}x` })
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.issues.map((issue) => issue.path)).toContain(name);
+  });
+
+  test("a version that does not exist and the scope of another version are refused", async () => {
+    for (const [change, problem] of [
+      [{ formatVersion: 3 }, "an unknown format or format version"],
+      [
+        { scope: EXIT_SCOPE_CODE },
+        "the scope does not belong to this format version"
+      ],
+      [
+        { formatVersion: EXIT_FORMAT_VERSION },
+        "the scope does not belong to this format version"
+      ]
+    ] as const) {
+      const result = await verifyExportDirectory(withManifest(change));
+
+      expect(result.ok).toBe(false);
+      expect(result.issues[0]).toEqual({ path: "manifest.json", problem });
+    }
+  });
+
+  test("it cannot pass for a version 2 folder, which has the costs and a fingerprint for every letter and round", async () => {
+    const result = await verifyExportDirectory(
+      withManifest({
+        formatVersion: EXIT_FORMAT_VERSION,
+        scope: EXIT_SCOPE_CODE
+      })
+    );
+    const unproven = (
+      JSON.parse(files["manifest.json"]!) as ExitManifest
+    ).snapshots.filter(
+      (snapshot) => snapshot.table !== "awcms_ssk_document_templates"
+    );
+
+    expect(unproven.length).toBeGreaterThan(0);
+    expect(result.issues).toEqual([
+      {
+        path: "manifest.json",
+        problem: "the tables are not those of this format version"
+      },
+      ...unproven.map((snapshot) => ({
+        path: snapshot.path,
+        problem: "the manifest names no fingerprint to check it by"
+      }))
+    ]);
+  });
+
+  test("a table left out of the manifest and of the folder is missed", async () => {
+    const gone = "awcms_ssk_number_sequences";
+    const manifest = JSON.parse(files["manifest.json"]!) as ExitManifest;
+    const dir = withManifest({
+      tables: manifest.tables.filter((table) => table.table !== gone)
+    });
+
+    rmSync(path.join(dir, `tables/${gone}.csv`));
+
+    const sums = path.join(dir, "SHA256SUMS");
+
+    writeFileSync(
+      sums,
+      readFileSync(sums, "utf8")
+        .split("\n")
+        .filter((line) => !line.endsWith(`tables/${gone}.csv`))
+        .join("\n")
+    );
+    expect((await verifyExportDirectory(dir)).issues).toEqual([
+      {
+        path: "manifest.json",
+        problem: "the tables are not those of this format version"
+      }
+    ]);
+  });
+
+  test("the export writes version 2 now, and says that the costs and numbers are inside", () => {
+    expect(EXIT_FORMAT_VERSION).toBe(2);
+    expect(EXIT_SCOPE_CODE).toBe("full_costs_and_employee_numbers");
+    expect([...EXIT_VERSIONS.keys()]).toEqual([1, 2]);
+  });
+});
+
+describe("the grant lists against sql/9027", () => {
   const migration = readFileSync(
-    path.join(import.meta.dir, "../sql/9026_awcms_ssk_exit_export.sql"),
+    path.join(import.meta.dir, "../sql/9027_awcms_ssk_export_role.sql"),
     "utf8"
   );
 
-  test("no table is listed twice and none is also marked as not exported", () => {
+  function granted(privilege: "SELECT" | "INSERT", role: string): ColumnGrants {
+    return Object.fromEntries(
+      [
+        ...migration.matchAll(
+          new RegExp(
+            `GRANT ${privilege} \\(([^)]+)\\)\\s+ON ([a-z_]+) TO ${role};`,
+            "g"
+          )
+        )
+      ].map((match) => [
+        match[2]!,
+        match[1]!.split(",").map((name) => name.trim())
+      ])
+    );
+  }
+
+  test("the export role gets exactly its lists, and the worker exactly its own", () => {
+    expect(granted("SELECT", "awcms_ssk_export")).toEqual(
+      SSK_EXPORT_ROLE_READ_COLUMNS
+    );
+    expect(granted("INSERT", "awcms_ssk_export")).toEqual(
+      SSK_EXPORT_ROLE_INSERT_COLUMNS
+    );
+    expect(granted("SELECT", "awcms_worker")).toEqual(SSK_WORKER_READ_COLUMNS);
+    // Nothing else is granted: one line opens the schema, every other GRANT of the file is
+    // one of the three kinds above.
+    expect(migration).toContain(
+      "GRANT USAGE ON SCHEMA public TO awcms_ssk_export;"
+    );
+    expect(migration.match(/^\s*GRANT /gm)!.length).toBe(
+      1 +
+        Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS).length +
+        Object.keys(SSK_EXPORT_ROLE_INSERT_COLUMNS).length +
+        Object.keys(SSK_WORKER_READ_COLUMNS).length
+    );
+  });
+
+  test("the worker reads no cost, no letter content and no snapshot", () => {
+    expect(SSK_WORKER_READ_COLUMNS).not.toHaveProperty(
+      "awcms_ssk_duty_order_cost_lines"
+    );
+    expect(SSK_WORKER_READ_COLUMNS).not.toHaveProperty(
+      "awcms_ssk_duty_order_round_parts"
+    );
+
+    const json = EXIT_TABLES.flatMap((entry) =>
+      (entry.json ?? []).map((column) => `${entry.table}.${column.column}`)
+    );
+
+    for (const [table, columns] of Object.entries(SSK_WORKER_READ_COLUMNS)) {
+      for (const column of columns) {
+        expect(json).not.toContain(`${table}.${column}`);
+      }
+    }
+  });
+
+  test("a closed table is not named at all", () => {
+    expect(Object.keys(EXIT_NOT_EXPORTED)).toEqual([
+      "awcms_ssk_staff_positions"
+    ]);
+    expect(migration).not.toMatch(/ON awcms_ssk_staff_positions/);
+  });
+
+  test("a table is listed once, with its id and tenant, and a column once per table", () => {
     const names = EXIT_TABLES.map((entry) => entry.table);
 
     expect(new Set(names).size).toBe(names.length);
 
-    for (const name of names) {
-      expect(EXIT_NOT_EXPORTED[name]).toBeUndefined();
-      expect(name).toMatch(/^awcms_ssk_[a-z_]+$/);
-    }
-  });
-
-  test("a column is listed once per table, and the json columns are not in the csv", () => {
     for (const entry of EXIT_TABLES) {
       const all = exitReadableColumns(entry);
 
+      expect(EXIT_NOT_EXPORTED[entry.table]).toBeUndefined();
+      expect(entry.table).toMatch(/^awcms_ssk_[a-z_]+$/);
       expect(new Set(all).size).toBe(all.length);
       expect(entry.columns).toContain("id");
       expect(entry.columns).toContain("tenant_id");
     }
   });
+});
 
-  test("sql/9026 grants the worker exactly the columns the export reads, and nothing on the closed tables", () => {
-    const grants = new Map<string, string[]>();
+describe("the connection of the export", () => {
+  const saved = process.env.SSK_EXPORT_DATABASE_URL;
+  const own = "postgres://awcms_ssk_export:x@db.test:5432/awcms";
 
-    for (const match of migration.matchAll(
-      /GRANT SELECT \(([^)]+)\)\s+ON (awcms_ssk_[a-z_]+) TO awcms_worker;/g
-    )) {
-      grants.set(
-        match[2]!,
-        match[1]!.split(",").map((name) => name.trim())
-      );
+  afterEach(() => {
+    if (saved === undefined) {
+      delete process.env.SSK_EXPORT_DATABASE_URL;
+    } else {
+      process.env.SSK_EXPORT_DATABASE_URL = saved;
     }
-
-    const expected = EXIT_TABLES.filter(
-      (entry) =>
-        entry.table !== "awcms_ssk_documents" &&
-        entry.table !== "awcms_ssk_document_files"
-    );
-
-    expect([...grants.keys()].sort()).toEqual(
-      expected.map((entry) => entry.table).sort()
-    );
-
-    for (const entry of expected) {
-      expect(grants.get(entry.table)).toEqual([...exitReadableColumns(entry)]);
-    }
-
-    for (const closed of Object.keys(EXIT_NOT_EXPORTED)) {
-      expect(migration).not.toMatch(new RegExp(`${closed} TO awcms_worker`));
-      expect(migration).not.toMatch(new RegExp(`POLICY [a-z_]+ ON ${closed}`));
-    }
-
-    expect(migration).not.toMatch(/GRANT (INSERT|UPDATE|DELETE|ALL)/i);
   });
 
-  test("every scope policy it limits to the request role belongs to an exported table", () => {
-    const exported = new Set(EXIT_TABLES.map((entry) => entry.table));
+  test("a shared login next to it is refused by name, and never printed", () => {
+    for (const name of [
+      "DATABASE_URL",
+      "WORKER_DATABASE_URL",
+      "SETUP_DATABASE_URL"
+    ]) {
+      let message = "";
 
-    for (const match of migration.matchAll(
-      /ALTER POLICY [a-z_]+ ON (awcms_ssk_[a-z_]+) TO awcms_app;/g
-    )) {
-      expect(exported.has(match[1]!)).toBe(true);
+      try {
+        assertNoSharedLogins({
+          SSK_EXPORT_DATABASE_URL: own,
+          [name]: "postgres://someone:do-not-print@db.test/awcms"
+        });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+
+      expect(message).toContain(`(${name})`);
+      expect(message).not.toContain("do-not-print");
     }
+  });
+
+  test("a blank shared login counts as absent, which is how the jobs-dedicated service withholds it", () => {
+    expect(() =>
+      assertNoSharedLogins({
+        SSK_EXPORT_DATABASE_URL: own,
+        DATABASE_URL: "",
+        WORKER_DATABASE_URL: " "
+      })
+    ).not.toThrow();
+  });
+
+  test("without its own connection string it refuses, and falls back to nothing", () => {
+    for (const value of [undefined, "", "  "]) {
+      if (value === undefined) {
+        delete process.env.SSK_EXPORT_DATABASE_URL;
+      } else {
+        process.env.SSK_EXPORT_DATABASE_URL = value;
+      }
+
+      expect(() => openExportDatabaseClient()).toThrow(
+        /SSK_EXPORT_DATABASE_URL is required/
+      );
+    }
+  });
+
+  test("config:validate refuses it in the environment of a deployment", () => {
+    const about = (env: Record<string, string>) =>
+      validateEnv(env).filter((problem) =>
+        problem.startsWith("SSK_EXPORT_DATABASE_URL")
+      );
+
+    expect(about({ SSK_EXPORT_DATABASE_URL: own })).toHaveLength(1);
+    expect(about({ SSK_EXPORT_DATABASE_URL: own })[0]).not.toContain(own);
+    expect(about({ SSK_EXPORT_DATABASE_URL: "" })).toEqual([]);
+    expect(about({})).toEqual([]);
   });
 });

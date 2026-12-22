@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-18`
-- Changeset: `Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Version: `v0.1.3`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -21,11 +21,10 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Butir                                              | Keadaan                                | Akibat bagi operator                                                                                                                                                                                                                      |
 | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OD-25: tempat penyimpanan pindaian bertanda tangan | (ditetapkan pemilik; belum ditetapkan) | Yang ada adalah adaptor direktori (`SSK_FILE_STORE_DIR`). Tanpa variabel itu unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Direktori itu wajib ikut cadangan (bagian 6 dan 7)                                             |
-| OD-26: produk pemindai berkas                      | (ditetapkan pemilik; belum ditetapkan) | Tidak ada pemindai sungguhan: berkas unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh. Peringatan `scan_pending` akan menyala 15 menit setelah setiap unggahan sampai produk dipasang (bagian 10) |
-| OD-27: apa yang boleh keluar dari ekspor keluar    | (ditetapkan pemilik; belum ditetapkan) | Ekspor berjalan dengan usulan terketat: tanpa biaya, NIP di surat disamarkan. Jangan mengubah hak baca `awcms_worker` untuk melonggarkannya                                                                                               |
+| Umur terbesar tanda tangan pemindai (OD-26)         | (ditetapkan pemilik; belum ditetapkan) | `clamd` belum dapat dipasang (bagian 8). Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
 | OD-03: pola nomor resmi                            | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi                                                                                                                         |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
-| Batas memori kontainer                             | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
+| Batas memori kontainer selain `clamav` (4 GiB)     | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
 | Jam cadangan                                       | Usulan: 18.00 UTC                      | Bawaan template (02.00 UTC) jatuh pada 09.00 WIB, jam kantor (bagian 7)                                                                                                                                                                   |
 
 ## 2. Urutan pertama kali, sebelum produksi dibuka
@@ -148,14 +147,29 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 ## 8. Berkas pindaian dan pemindai
 
 - **Direktori (operator, atas keputusan pemilik, OD-25):** satu jalur mutlak di luar direktori yang dilayani web server, pada volume yang masuk cadangan host, pemilik pengguna layanan `cms`, mode `0700`. Variabel `SSK_FILE_STORE_DIR=<jalur mutlak>` ([penerapan.md](penerapan.md) bagian 12); mulai ulang `cms`. Tanpa variabel itu unggah dan unduh menjawab `503` dan **tidak ada** yang disimpan di mana pun.
-- **Layanan `jobs` juga membutuhkannya** untuk ekspor keluar dan pemindaian.
-- **Pemindai (OD-26):** belum dipilih. Tanpa pemindai sungguhan, `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur dan **menahan** sisanya (`pending`). Unggahan berhasil dengan `scanStatus: pending`; mengunduhnya menjawab `409 FILE_NOT_READY`. Itu keadaan aman yang disengaja, bukan galat. Pekerjaan ini manual sampai pemilik memilih produk; langkah memilih dan memasangnya ada di penerapan.md bagian 13.
+- **Layanan `jobs` juga membutuhkannya** untuk pemindaian. Ekspor keluar memasangnya sendiri, hanya-baca (bagian 15).
+- **Pemindai (OD-26, ADR-SSK-0008):** daemon ClamAV di server sendiri, layanan `clamav` di `ops/ssk/clamav.override.yaml`. **Belum dipasang**; langkahnya di penerapan.md bagian 13. `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur, menanyakan sisanya ke daemon, dan **menahan** (`pending`) setiap berkas yang tidak mendapat jawaban pasti. Berkas yang ditahan tidak dapat diunduh (`409 FILE_NOT_READY`). Itu keadaan aman, bukan galat.
 - **Berkas yatim** (unggah dibatalkan setelah berkas ditulis): jangan menghapus sendiri. Daftar kunci yang tidak ada di kolom `storage_key` tabel `awcms_ssk_document_files` ditinjau bersama pemilik. Pembersih terjadwal belum ada.
 - **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: `201`, `scanStatus: pending`, satu berkas bermode `0600` di direktori.
 
+**Kode alasan berkas yang ditahan.** Pekerjaan pemindaian mencetaknya di baris statusnya, misalnya `3 file(s) are held in quarantine: the scanner (clamd) could not give a verdict (scanner_not_reachable: 3)`.
+
+| Kode | Arti | Tindakan |
+| --- | --- | --- |
+| `no_scanner_configured` | Pekerjaan berjalan tanpa alamat pemindai | Sertakan `ops/ssk/clamav.override.yaml` di perintah compose |
+| `signature_age_limit_missing`, `scanner_port_invalid` | Variabel `SSK_CLAMD_*` kosong atau bukan angka yang sah | Perbaiki `.env` stack; `config:validate` menyebut variabelnya |
+| `scanner_not_reachable` | Daemon mati, belum siap, atau tidak satu jaringan dengan `jobs` | `docker compose -p "$P" $F ps clamav` dan lognya; nyalakan lagi |
+| `signatures_outdated` | Tanda tangan lebih tua dari batas pemilik | Baca log `clamav`: `freshclam` gagal mengunduh, atau versinya sudah diblokir (penerapan.md bagian 13) |
+| `signatures_age_unknown` | Daemon tidak menyebut tanggal tanda tangannya, atau jam salah satu mesin keliru | Periksa jam server dan log `clamav` |
+| `scanner_timeout`, `connection_lost` | Daemon tidak selesai menjawab atau memutus sambungan | Bila satu berkas: lihat baris di bawah. Bila semua: periksa memori dan log `clamav` |
+| `scan_limit_exceeded`, `stream_limit_exceeded` | Isi berkas itu melampaui batas pemeriksaan daemon | Minta operator surat memindai ulang lembarnya (200 dpi, hitam putih) dan mengunggah penggantinya |
+| `unknown_answer`, `scanner_error` | Jawaban yang tidak dikenal | Catat versinya dan laporkan; jangan menandai berkas dengan tangan |
+
+Lima baris pertama menyangkut daemonnya, jadi jalan itu berhenti lebih awal; begitu pula `scanner_timeout` dan `connection_lost` bila daemonnya tidak lagi menjawab sama sekali. Sisanya menyangkut satu berkas, dan berkas lain tetap diperiksa. **Jangan mengubah `scan_status` dengan tangan** dan jangan menaikkan batas di `ops/ssk/clamd.conf` untuk meloloskan satu berkas.
+
 ## 9. Batas memori kontainer
 
-- **Keadaan:** tidak ada batas memori pada layanan `postgres`, `cms`, dan `jobs` di `compose.production.yaml` maupun di `ops/ssk/traefik.override.yaml`. Satu proses yang tumbuh dapat menghabiskan memori server bersama dan menjatuhkan stack lain.
+- **Keadaan:** tidak ada batas memori pada layanan `postgres`, `cms`, dan `jobs` di `compose.production.yaml` maupun di `ops/ssk/traefik.override.yaml`. Hanya `clamav` yang dibatasi, 4 GiB (keputusan pemilik 2026-12-22, `ops/ssk/clamav.override.yaml`). Satu proses yang tumbuh dapat menghabiskan memori server bersama dan menjatuhkan stack lain.
 - **Nilai batas** adalah `(ditetapkan pemilik; belum ditetapkan)`. Hasil uji beban lokal ([hasil-uji-beban.md](hasil-uji-beban.md)) diukur pada mesin lain dan **bukan** dasar kapasitas; jangan menyalin angkanya.
 - **Langkah (operator, sebelum produksi):**
   1. Ukur pemakaian nyata staging pada jam sibuk: `docker stats --no-stream` untuk wadah stack itu, dan `free -h` di server. Catat puncaknya.
@@ -172,7 +186,7 @@ Sumbernya `bun run ssk:metrics:check` (tiap 5 menit, sebagai `awcms_worker`): sa
 | Sinyal                | Batas                                                                            | Arti                                                       | Cek pertama                                                                                                                                                           | Tindakan                                                                                                                                |
 | --------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `step_late`           | langkah `open` lebih lama dari batas tunggu alurnya (bawaan 2 hari kerja, OD-07) | Ada antrean persetujuan yang tidak dibuka                  | Beranda dan antrean persetujuan di layar (angka `lateOpenSteps` memberi jumlahnya, bukan siapa)                                                                       | Sampaikan ke unit yang bersangkutan; bila pejabat berhalangan, Plh ditetapkan admin dengan dasar tertulis (SOP-002). Bukan galat sistem |
-| `scan_pending`        | berkas `pending` lebih dari 15 menit                                             | Pemindai atau pekerja tidak berjalan                       | Selama OD-26 terbuka: **diharapkan** untuk setiap unggahan. Bila pemindai sudah dipasang: jalankan `bun run ssk:files:scan` sekali secara manual dan baca keluarannya | Pulihkan pemindai atau pekerjanya; berkas tetap ditahan dan tidak hilang                                                                |
+| `scan_pending`        | berkas `pending` lebih dari 15 menit                                             | Pemindai atau pekerja tidak berjalan                       | Selama `clamd` belum dipasang: **diharapkan** untuk setiap unggahan. Sesudahnya: jalankan `bun run ssk:files:scan` sekali dan cocokkan kode alasannya dengan tabel di bagian 8 | Pulihkan pemindai atau pekerjanya; berkas tetap ditahan dan tidak hilang                                                                |
 | `outbox_old`          | pengiriman peristiwa domain `pending` lebih dari 10 menit                        | Pekerja peristiwa mati                                     | Log `domain-events-dispatch` dan apakah entri cron `domain-events:dispatch` berjalan                                                                                  | Pulihkan pekerja; pengiriman mengejar sendiri                                                                                           |
 | `access_denied_burst` | satu pengguna 20 penolakan baca atau lebih dalam 10 menit                        | Coba-coba akses atau layar yang salah                      | Baris audit `ssk.duty_order.read_denied` dan `ssk.document.read_denied` pada rentang itu (berisi ID sumber, bukan isi)                                                | Hubungi pengguna lewat unitnya; bila tidak wajar, perlakukan sebagai insiden (bagian 11). Jangan memblokir akun tanpa keputusan pemilik |
 | `ledger_mismatch`     | selisih buku nomor dan dokumen lebih dari 0                                      | **Cacat serius**: nomor tanpa surat atau surat tanpa nomor | Jangan menerbitkan lagi di unit itu; amankan log dan baris audit; jalankan ulang sinyalnya sekali untuk memastikan bukan pembacaan di tengah transaksi                | Laporkan ke pemilik segera. Jangan menyunting buku nomor dengan tangan. Pemulihannya keputusan pemilik (bagian 7)                       |
@@ -207,7 +221,7 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 | Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
 | Pejabat atau admin tidak dapat masuk                | MFA belum diaktifkan atau perangkat hilang                                                                    | Layar keamanan akun                                                                  | Prosedur pemulihan MFA platform; jangan menurunkan syarat MFA                                               |
 | `503` saat mengunggah pindaian                      | `SSK_FILE_STORE_DIR` belum diset atau direktori tidak dapat ditulis                                           | Bagian 8                                                                             | Operator memperbaiki variabel atau izin direktori                                                           |
-| Pindaian tidak dapat diunduh (`409 FILE_NOT_READY`) | Berkas masih `pending` di pemindaian                                                                          | Bagian 8 dan 10                                                                      | Menunggu pemindai (OD-26); bukan galat                                                                      |
+| Pindaian tidak dapat diunduh (`409 FILE_NOT_READY`) | Berkas masih `pending` di pemindaian                                                                          | Bagian 8 dan 10                                                                      | Menunggu pemindaian; kode alasannya di bagian 8                                                                      |
 | Pengajuan ditolak `MEMBER_CONFLICT`                 | Seorang pegawai sudah ditugaskan pada waktu yang sama di ST lain                                              | Penolakan dicatat di audit sebagai pengajuan ditolak dengan alasan `member_conflict` | Pembuat mengubah tanggal atau anggota; ini fungsi sistem (REQ-010)                                          |
 | Surat terbit salah                                  | Isi atau pegawai salah                                                                                        | SOP-003                                                                              | Pejabat akhir mencabut (bagian 14), lalu ST baru                                                            |
 | Permohonan data pribadi (akses, koreksi, hapus)     | Hak subjek data                                                                                               | SOP-004                                                                              | Ikuti SOP-004; batas waktu menunggu OD-10                                                                   |
@@ -232,7 +246,13 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 
 ## 15. Ekspor keluar
 
-Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) bagian 14. Ringkasnya: `bun run ssk:export -- --tenant-id=<id> --out=<folder baru>` oleh operator ke volume terenkripsi, catat SHA-256 manifest di tempat lain, dan `bun run ssk:export:verify -- --dir=<folder>`. Folder berisi data pribadi dan diperlakukan sebagai rahasia. Apa yang boleh keluar adalah OD-27 yang belum diputuskan.
+Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) bagian 14. Foldernya memuat biaya dan NIP lengkap dan rahasia seluruhnya (OD-27, [ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)). Pelakunya admin sistem yang ditunjuk pemilik. Ringkasnya:
+
+1. Pasang volume terenkripsi milik instansi, lalu buka peran `awcms_ssk_export` untuk satu ekspor.
+2. Jalankan `bun run ssk:export -- --tenant-id=<id> --operator-id=<id pengguna> --out=<folder baru>` lewat layanan `jobs-dedicated`, langsung ke volume itu.
+3. **Tutup peran itu segera**, juga bila ekspor gagal, dan akhiri sesinya yang masih terbuka. Pastikan tidak ada folder `.partial` yang tertinggal.
+4. Catat SHA-256 manifest di tempat lain dan periksa salinannya dengan `bun run ssk:export:verify -- --dir=<folder>`.
+5. Lepas volume dari server. Musnahkan salinannya setelah 30 hari, kecuali jadwal retensi arsip instansi lebih panjang.
 
 ## 16. Rollback
 
@@ -247,14 +267,23 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 ## 17. Yang belum ada
 
 - Pembersih terjadwal untuk berkas yatim.
-- Adaptor penyimpanan objek (OD-25) dan pemindai sungguhan (OD-26).
+- Adaptor penyimpanan objek (OD-25).
+- `clamd` di server mana pun, batas umur tanda tangannya, dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13).
 - Saluran dan penerima peringatan, penggores metrik, dan batas memori.
 - Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK.
-- Keputusan isi ekspor keluar (OD-27) dan uji ke lingkungan kosong yang sebenarnya.
+- Uji ekspor keluar ke lingkungan kosong yang sebenarnya, dan pemeriksaan jadwal retensi arsip instansi untuk salinannya.
 - Cadangan luar-host pertama dan satu latihan pemulihan yang berhasil di produksi: syarat membuka produksi, dikerjakan pemilik.
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.3
+
+- Bagian 8: pemindai `clamd` (ADR-SSK-0008) dan tabel kode alasan berkas yang ditahan. Bagian 1, 9, 10, 12, dan 17 mengikuti: yang masih terbuka tinggal batas umur tanda tangan.
+
+### 2026-12-22 - v0.1.2
+
+- Bagian 15: ekspor keluar memuat biaya dan NIP lengkap dan memakai peran basis data sendiri yang dibuka untuk satu ekspor (ADR-SSK-0016). OD-27 keluar dari tabel keputusan terbuka di bagian 1.
 
 ### 2026-12-18 - v0.1.1
 

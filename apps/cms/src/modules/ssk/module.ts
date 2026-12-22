@@ -345,11 +345,11 @@ export const sskModule = defineModule({
           "The exit export (EXIT-001, issue S1/24) is run by an operator, for one tenant, into a new folder that is then handed over or tested; it is never periodic, and a timer would pile up confidential copies of the whole tenant."
       },
       purpose:
-        "Write the exit export of one tenant (`--tenant-id`, `--out`): a CSV per table, a JSON file per frozen snapshot with employee numbers masked, the clean signed originals byte for byte, a manifest and a `SHA256SUMS` list, into a folder that must not exist. Reads in one repeatable-read, read-only transaction; verifies the folder before it gets its final name; audits its start and its end. Costs, the full employee numbers and the staff positions are not readable by its role and are not exported.",
+        "Write the exit export of one tenant (`--tenant-id`, `--operator-id`, `--out`): a CSV per table, a JSON file per frozen snapshot, the clean signed originals byte for byte, a manifest and a `SHA256SUMS` list, into a folder that must not exist. Carries the costs and the full employee numbers (ADR-SSK-0016); the staff positions are not readable by its role and stay out. Refuses an operator id that is not an active user of the tenant. Reads in one repeatable-read, read-only transaction; verifies the folder before it gets its final name; audits its start and its end with the operator's id.",
       recommendedSchedule:
         "manually by an operator: before Gate 15 as the EXIT-001 test, then on the owner's schedule for an off-host copy",
       environmentNotes:
-        "Runs as `awcms_worker` (column-level SELECT from `sql/9026`, plus the audit insert it already holds). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder holds names and signed originals, so it is confidential and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as its own role `awcms_ssk_export` (`sql/9027`: column-level SELECT on the exported tables, insert of its own audit rows), connected through SSK_EXPORT_DATABASE_URL with no fallback, and refuses to start next to a shared login. The role ships NOLOGIN: the operator gives it a login for one run and takes it back right after, and never writes that connection string into the env file the other services read. Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder is confidential as a whole and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {
@@ -357,14 +357,14 @@ export const sskModule = defineModule({
       schedule: {
         mode: "manual",
         because:
-          "No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed). Without one the job can only reject files that fail the structural pre-check and report the others as held in quarantine, so a timer would repeat that for nothing. The owner schedules it, every few minutes, when a product is configured."
+          "No scanner is installed yet (ADR-SSK-0008: a ClamAV daemon on our own server, a step of the owner). Without one the job can only reject files that fail the structural pre-check and report the others as held in quarantine, so a timer would repeat that for nothing. The owner schedules it, every few minutes, once the daemon runs."
       },
       purpose:
-        "Examine every pending signed scan of every active tenant: read the bytes from the private store, check the fingerprint and the type from content, refuse scripts, launch actions, embedded files and encryption, then ask the scanner. A clean file supersedes the older live files of its document and moves the document from `issued` to `signed` in the same transaction; a bad or missing file is `rejected`; a file the scanner cannot judge stays `pending`, never served. Fails closed: with no private store the run fails and touches nothing, with no scanner every file that passes the pre-check stays held and the run is `partial`. Idempotent: a file already judged is absent from the next scan.",
+        "Examine every pending signed scan of every active tenant: read the bytes from the private store, check the fingerprint and the type from content, refuse scripts, launch actions, embedded files and encryption, then ask the scanner. A clean file supersedes the older live files of its document and moves the document from `issued` to `signed` in the same transaction; a bad or missing file is `rejected`; a file the scanner cannot judge stays `pending`, never served. Fails closed: with no private store the run fails and touches nothing; with no scanner, or one that is down or whose signatures are too old, every file that passes the pre-check stays held and the run is `partial`. Idempotent: a file already judged is absent from the next scan.",
       recommendedSchedule:
-        "manually by an operator until a scanner is chosen (OD-26); then every 1-5 minutes via cron/systemd timer",
+        "manually by an operator until the scanner is installed (ADR-SSK-0008); then every 1-5 minutes via cron/systemd timer",
       environmentNotes:
-        "Runs as `awcms_worker` (grants in `sql/9025`: SELECT on the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as `awcms_worker` (column grants in `sql/9025` and `sql/9027`: SELECT on what the scan reads of the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner is a ClamAV daemon named by SSK_CLAMD_HOST, with SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS as the age limit of its signatures; it is called outside any database transaction, and `ops/ssk/clamav.override.yaml` runs it next to the jobs. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {
@@ -375,7 +375,7 @@ export const sskModule = defineModule({
       recommendedSchedule:
         'Every 5 minutes via cron/systemd timer, with the exit code or the `job_run_total{status="partial"}` signal wired to an alert channel the operator chooses (none is configured by this repository).',
       environmentNotes:
-        "Runs as `awcms_worker` with no migration of its own: it reads the column grants of `sql/9026`, and the worker's existing privileges on the audit trail and the domain event deliveries. Sends no message. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as `awcms_worker` on the column grants of `sql/9027` and the worker's existing privileges on the audit trail and the domain event deliveries. Sends no message. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     }
   ],

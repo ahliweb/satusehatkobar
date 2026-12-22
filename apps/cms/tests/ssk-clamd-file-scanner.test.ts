@@ -17,6 +17,7 @@ import {
 } from "node:net";
 import { join } from "node:path";
 
+import { validateEnv } from "../scripts/validate-env";
 import { MAX_SIGNED_FILE_BYTES } from "../src/modules/ssk/domain/signed-file";
 import {
   CLAMD_SCAN_TIMEOUT_MS,
@@ -423,6 +424,22 @@ describe("the scanner of the environment", () => {
         )
       ).toMatchObject({ reason: "scanner_port_invalid", scannerDown: true });
     }
+  });
+
+  test("config:validate reports half a configuration", () => {
+    const about = (env: Record<string, string>) =>
+      validateEnv(env).filter((problem) =>
+        problem.startsWith("SSK_CLAMD_HOST")
+      );
+
+    expect(about({ SSK_CLAMD_HOST: "clamav" })).toEqual([
+      expect.stringContaining("signature_age_limit_missing")
+    ]);
+    expect(about({ ...complete, SSK_CLAMD_PORT: "http" })).toEqual([
+      expect.stringContaining("scanner_port_invalid")
+    ]);
+    expect(about(complete)).toEqual([]);
+    expect(about({})).toEqual([]);
   });
 });
 

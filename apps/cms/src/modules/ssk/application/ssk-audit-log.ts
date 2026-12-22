@@ -49,7 +49,7 @@ export async function recordDutyOrderReadDenied(
   });
 }
 
-/** The exit export (S1/24) runs as a job with no acting user; its rows are written by {@link recordExportAudit}. */
+/** The exit export (S1/24) runs as a job, not as a request; its rows are written by {@link recordExportAudit}. */
 export type SskExportAuditAction =
   "exportStarted" | "exportFinished" | "exportFailed";
 
@@ -137,15 +137,19 @@ export async function recordMasterDataAudit(
 }
 
 /**
- * One audit row of the exit export (EXIT-001; S1/24). The export is run by an operator
- * as a background job, so the row has no acting user: it names the export by its id and
- * the tenant by the row's own tenant, and carries codes and counts only (`scope` says
- * what the export left out, `status` how it ended, `count` the tables written). No name
- * and no employee number ever reaches it (REQ-036).
+ * One audit row of the exit export (EXIT-001; S1/24, ADR-SSK-0016). The row names the
+ * operator who ran it by user id, or nobody when the export was refused because that id is
+ * not an active user of the tenant. It names the export by its id and carries codes and
+ * counts only (`scope` says what the folder holds, `status` how the export ended, `count`
+ * the tables written): no name, employee number or amount ever reaches it (REQ-036).
  */
 export async function recordExportAudit(
   tx: Bun.SQL,
-  context: { tenantId: string; correlationId?: string },
+  context: {
+    tenantId: string;
+    operatorId: string | null;
+    correlationId?: string;
+  },
   event: {
     action: SskExportAuditAction;
     exportId: string;
@@ -154,6 +158,7 @@ export async function recordExportAudit(
 ): Promise<void> {
   await recordAuditEvent(tx, {
     tenantId: context.tenantId,
+    actorTenantUserId: context.operatorId ?? undefined,
     moduleKey: SSK_MODULE_KEY,
     action: SSK_AUDIT_ACTIONS[event.action],
     resourceType: "ssk_export",

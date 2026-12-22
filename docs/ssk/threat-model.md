@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.3`
-- Last updated: `2026-12-20`
-- Changeset: `THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Version: `v0.3.5`
+- Last updated: `2026-12-22`
+- Changeset: `THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -41,9 +41,10 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 ### THR-002 Data pribadi terbuka lebih dari perlu
 
 - **Aliran:** 1, 2, 3. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
-- **Cara:** NIP penuh di hasil pencarian, angka biaya di layar operator, nama di log.
-- **Mitigasi:** NIP disamarkan di server; biaya berada di operasi terpisah dengan izin sendiri; payload peristiwa hanya berisi ID; cuplikan putaran tidak memuat NIP lengkap maupun biaya (CHECK di database), keduanya ada di bagian putaran yang dibaca dengan izin biaya atau `ssk.documents.read` dan dibuktikan dengan peran runtime.
-- **Bukti yang dituntut:** TST-034-1, TST-035-1, TST-036-2.
+- **Cara:** NIP penuh di hasil pencarian, angka biaya di layar operator, nama di log; folder ekspor keluar, yang memuat semuanya, dibaca orang yang tidak berhak.
+- **Mitigasi:** NIP disamarkan di server; biaya berada di operasi terpisah dengan izin sendiri; payload peristiwa hanya berisi ID; cuplikan putaran tidak memuat NIP lengkap maupun biaya (CHECK di database), keduanya ada di bagian putaran yang dibaca dengan izin biaya atau `ssk.documents.read` dan dibuktikan dengan peran runtime. Ekspor keluar berjalan dengan peran basis data sendiri yang dikirim tanpa login dan dibuka operator untuk satu ekspor; ia menuntut dan mencatat ID pengguna operator. Dari tabel SSK, peran pekerja tidak dapat membaca biaya, NIP lengkap, atau isi surat (`sql/9027`).
+- **Bukti yang dituntut:** TST-034-1, TST-034-3, TST-035-1, TST-035-3, TST-036-2, TST-036-3, TST-036-4.
+- **Sisa risiko:** siapa pun yang memegang folder ekspor melihat biaya dan NIP lengkap di luar pembatasan aplikasi; yang melindunginya adalah volume terenkripsi offline dan pemusnahan setelah 30 hari ([penerapan.md](penerapan.md) bagian 14). Pemegang DSN peran ekspor dapat membaca tenant mana pun. Peran pekerja tetap membaca NIP di data kepegawaian platform (`awcms_hr_employments`), menurut hak baca hulu (`sql/280`). ID operator adalah pernyataan yang dicocokkan dengan tenant, bukan bukti siapa yang mengetik perintahnya.
 
 ### THR-003 Keputusan oleh orang yang tidak menjabat
 
@@ -104,8 +105,10 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 3, 6. **Jenis:** pengubahan data, gangguan layanan. **Risiko:** sedang.
 - **Cara:** berkas berbahaya bernama PDF, atau berkas sangat besar.
-- **Mitigasi:** tipe diperiksa dari isi; batas 10 MB sebelum dibaca penuh; tidak dapat diunduh sebelum pemindaian bersih; disajikan sebagai lampiran.
-- **Celah:** produk pemindai belum dipilih (OD-26). Port pemindai dan pemeriksaan struktur PDF sudah ada (S1/21) dan gagal tertutup: tanpa pemindai berkas tetap menunggu, ditahan, dan tidak pernah dilayani. Rancangannya di [ADR-SSK-0008](adr/0008-pemindaian-pindaian.md).
+- **Mitigasi:** tipe diperiksa dari isi; batas 10 MB sebelum dibaca penuh; tidak dapat diunduh sebelum pemindaian bersih; disajikan sebagai lampiran. Pemindaiannya gagal tertutup ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)): PDF berisi skrip, aksi peluncuran, atau berkas tertanam ditolak, lalu hanya jawaban bersih dari `clamd` dengan tanda tangan yang cukup baru yang membuka berkas. Jawaban lain menahannya.
+- **Daemonnya sendiri mengurai berkas asing**, jadi ia berjalan tanpa root dan tanpa kapabilitas, dengan sistem berkas hanya-baca, di jaringan yang hanya dipakai `jobs`. Ia tidak memegang kredensial basis data atau penyimpanan.
+- **Celah:** `clamd` belum dipasang di server mana pun, dan batas umur tanda tangannya belum ditetapkan pemilik (OD-26). Sampai itu terjadi, setiap unggahan ditahan.
+- **Sisa risiko:** pemindai hanya mengenali ancaman yang sudah punya tanda tangan. Berkas yang ditolak tetap tersimpan di penyimpanan privat dan tidak pernah dilayani.
 
 ### THR-012 Pindaian terbuka untuk umum
 
@@ -248,6 +251,14 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.5
+
+- THR-011: adaptor `clamd` dan pengurungan daemonnya (ADR-SSK-0008). Celahnya tinggal pemasangan dan batas umur tanda tangan; sisa risikonya ditulis.
+
+### 2026-12-22 - v0.3.4
+
+- THR-002: folder ekspor keluar memuat biaya dan NIP lengkap (OD-27, ADR-SSK-0016). Mitigasi: peran basis data sendiri yang dibuka untuk satu ekspor, operator tercatat, hak pekerja dipersempit. Sisa risiko ditulis.
 
 ### 2026-12-18 - v0.3.2
 

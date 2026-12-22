@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.6`
-- Last updated: `2026-12-20`
-- Changeset: `Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.8`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -30,6 +30,7 @@ flowchart TB
     subgraph Host[Server aplikasi]
         C[cms<br/>Astro SSR di Bun<br/>admin dan API]
         J[jobs<br/>pekerja terjadwal]
+        E[jobs-dedicated<br/>ekspor keluar, manual]
         S[storefront<br/>situs publik statis]
         V[clamd<br/>pemindai, BARU]
         DB[(PostgreSQL 18)]
@@ -37,8 +38,10 @@ flowchart TB
     P --> S
     C -->|awcms_app| DB
     J -->|awcms_worker| DB
+    E -->|awcms_ssk_export| DB
     C -->|unggah, unduh| O[(Objek privat)]
     J -->|baca berkas| O
+    E -->|baca berkas| O
     J --> V
     J -.->|opsional| W[Web Push]
     C -.->|slice E2| X[Esign Client Service<br/>milik Diskominfo]
@@ -53,9 +56,10 @@ Diagram menunjukkan bahwa hanya proksi yang terbuka ke jaringan; database, pemin
 | --- | --- | --- |
 | `cms` | Layar admin, API, pemeriksaan izin, transaksi | Platform |
 | `jobs` | Pekerjaan terjadwal, satu instans per nama lewat kunci advisori | Platform |
+| `jobs-dedicated` | Ekspor keluar satu tenant, dijalankan operator dengan peran basis data yang hanya dibuka selama ekspor | Layanannya platform; ekspornya ada ([ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)) |
 | PostgreSQL | Data, RLS, batasan, trigger, outbox | Platform |
 | Penyimpanan objek privat | Pindaian PDF | Platform untuk gambar; PDF **perlu ditambah** |
-| `clamd` | Memindai pindaian | **Baru**, [ADR-SSK-0008](adr/0008-pemindaian-pindaian.md) |
+| `clamd` | Memindai pindaian; hanya `jobs` yang satu jaringan dengannya | Adaptor dan layanan compose ada, **belum dipasang** ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)) |
 | `backup`, `offsite-copy`, `restore-drill` | Cadangan terenkripsi dan latihannya | Platform |
 | Proksi TLS | Sertifikat, pengalihan ke HTTPS | Disediakan server; belum dipilih |
 
@@ -158,14 +162,16 @@ sequenceDiagram
     C->>O: alirkan sambil menghitung SHA-256, batas 10 MB
     C->>D: catat berkas, scan_status pending
     C-->>B: 201, sedang diperiksa
-    J->>D: klaim pending, FOR UPDATE SKIP LOCKED
+    J->>D: baca yang pending, terbaru lebih dulu
     J->>O: baca berkas, cocokkan SHA-256
+    J->>J: periksa struktur PDF
     J->>V: pindai
     alt bersih
-        J->>D: clean, dokumen menjadi signed, audit
-    else terinfeksi atau bukan PDF
-        J->>D: rejected, dokumen tetap issued, audit
-        J->>O: hapus berkas
+        J->>D: clean, dokumen menjadi signed (kunci baris, baca ulang)
+    else terinfeksi, berisi skrip, atau bukan PDF
+        J->>D: rejected, dokumen tetap issued
+    else tanpa jawaban pasti
+        J->>J: tetap pending, ditanyakan lagi pada jalan berikutnya
     end
 ```
 
@@ -270,7 +276,7 @@ Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari keti
 | Database penuh atau macet | 503 dan waktu coba lagi | Tidak ada tulis sebagian | Pemutus arus platform membuka diri |
 | `cms` mati | Tidak dapat dibuka | Transaksi yang berjalan batal | Docker menyalakan ulang |
 | Penyimpanan objek mati | Unggah gagal dengan pesan jelas | ST dan nomor tidak terpengaruh | Unggah ulang nanti |
-| `clamd` mati | "Berkas masih diperiksa" | `pending` menumpuk, tidak ada yang lolos | Pekerja mencoba lagi tiap menit |
+| `clamd` mati | "Berkas masih diperiksa" | `pending` menumpuk, tidak ada yang lolos | Pekerjaan menanyakan lagi pada jalan berikutnya |
 | Pekerja mati | Aplikasi tetap jalan; notifikasi dan pemindaian tertunda | Outbox menunggu | Peringatan umur antrean |
 | Konsumen peristiwa galat | Tidak terlihat | Diulang 7 kali selama sekitar 64 menit, lalu ditahan | Diputar ulang oleh admin |
 | Esign Client Service mati | "Dokumen Anda tidak berubah" dan pilihan kertas | Permintaan kembali `ready` atau `unknown` | Coba lagi, atau alihkan ke kertas |
@@ -327,7 +333,7 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 
 | Celah | Akibat bila dibiarkan | Ditutup di |
 | --- | --- | --- |
-| Tidak ada pemindai berkas | THR-011 tidak termitigasi | S1/21, ADR-SSK-0008 |
+| Tidak ada pemindai berkas | THR-011 tidak termitigasi | S1/21 dan adaptor `clamd` (ADR-SSK-0008); terbuka sampai daemonnya dipasang di server |
 | `media_library` hanya menerima gambar | Pindaian PDF tidak tersimpan | S1/20 |
 | Tidak ada notifikasi dalam aplikasi | Pejabat tidak tahu ada tugas | Penanda tugas dari kueri, §4.5 |
 | `/api/v1/health` tidak memeriksa database | Server tampak sehat saat database mati | S1/25, bersama `/api/v1/database/pool/health`. **Bukan perubahan kode**: `/api/v1/health` memang liveness (restart tidak memperbaiki database) dan tetap begitu; kesiapan dibaca `/api/v1/database/pool/health` (`databaseReachable`, `circuitBreakerState`) oleh `ops/synthetic-check.sh` yang sudah ada. Yang tersisa adalah menjadwalkannya di server (penerapan.md bagian 15) |
@@ -357,6 +363,14 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.8
+
+- Bagian 1, 4.4, 7, dan 10: pemindai `clamd` (ADR-SSK-0008) digambar menurut kode: tanpa jawaban pasti berkas tetap `pending`, dan berkas yang ditolak tidak dihapus dari penyimpanan.
+
+### 2026-12-22 - v0.1.7
+
+- Bagian 1: ekspor keluar (`jobs-dedicated`, peran `awcms_ssk_export`) masuk diagram dan daftar komponen (ADR-SSK-0016).
 
 ### 2026-12-18 - v0.1.5
 

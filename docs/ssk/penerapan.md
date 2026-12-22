@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.9.0`
-- Last updated: `2026-12-18`
-- Changeset: `Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Version: `v0.11.0`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 13: pemindai clamd punya adaptor, override compose, dan langkah pasang; belum dipasang (ADR-SSK-0008). Sebelumnya: Bagian 14: ekspor keluar dengan peran basis data sendiri, biaya dan NIP lengkap ikut, langkah operator baru (ADR-SSK-0016). Sebelumnya: Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -39,6 +39,8 @@ P=ssk-staging   # atau ssk-prod
 F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml"
 # dipakai di bawah sebagai: docker compose -p "$P" $F <perintah>
 ```
+
+Sejak pemindai dipasang (bagian 13), `F` memuat juga `-f ops/ssk/clamav.override.yaml`. Tanpa berkas itu pekerjaan pemindaian berjalan tanpa pemindai dan semua berkas ditahan.
 
 ## 0. Prasyarat
 
@@ -259,59 +261,115 @@ Isi pindaian memuat nama, NIP, dan tanda tangan (THR-012), jadi tidak disimpan d
 - **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: jawabannya `201`, `scanStatus: pending`, dan satu berkas bermode `0600` ada di direktori. Mengunduhnya menjawab `409 FILE_NOT_READY` sampai pemindai (S1/21) menandainya bersih. Hapus `SSK_FILE_STORE_DIR` sementara di staging: unggah menjawab `503`.
 - **Mundur:** kosongkan variabel dan mulai ulang `cms`; unggah kembali `503`. Berkas dan baris yang sudah ada tidak berubah.
 
-## 13. Pemindaian berkas unggahan (S1/21)
+## 13. Pemindaian berkas unggahan (S1/21, ADR-SSK-0008)
 
-Pindaian yang diunggah tidak boleh dilayani sebelum diperiksa (THR-011), dan dokumen baru menjadi `signed` setelah pemindaian bersih, bukan saat unggah ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)). Pemeriksaannya dikerjakan satu pekerjaan latar, `bun run ssk:files:scan`, yang berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna). Produk pemindainya **belum dipilih**: itu keputusan pemilik (OD-26 di [keputusan-terbuka.md](keputusan-terbuka.md)), dan ADR-SSK-0008 masih berstatus "Diusulkan". Kode tidak membawa produk apa pun; ia hanya punya **port** `SskFileScanner` (`apps/cms/src/modules/ssk/application/file-scanner.ts`) dan satu adaptor yang **gagal tertutup**.
+Pindaian yang diunggah tidak boleh dilayani sebelum diperiksa (THR-011), dan dokumen baru menjadi `signed` setelah pemindaian bersih, bukan saat unggah ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)). Pemeriksaannya dikerjakan satu pekerjaan latar, `bun run ssk:files:scan`, yang berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna). Pemindainya adalah daemon ClamAV (`clamd`) di server sendiri (OD-26). Adaptornya sudah ada di kode; daemonnya **belum dipasang di server mana pun**.
 
-**Apa yang sudah terjadi sekarang, tanpa produk apa pun:**
+**Urutan pemeriksaan satu berkas.** Tidak ada langkah yang dapat meloloskan berkas sebelum langkah terakhir:
 
-- Pemeriksaan struktur (pilihan B di ADR-SSK-0008): tipe dinilai ulang dari isi, lalu berkas PDF yang memuat skrip (`/JavaScript`, `/JS`), aksi peluncuran (`/Launch`), berkas tertanam, media kaya, pengiriman formulir, atau enkripsi **ditolak** (`rejected`) dengan kode alasan. Pemeriksaan ini tidak mengenali perangkat lunak berbahaya dan tidak dapat melihat ke dalam aliran terkompresi; ia hanya menyaring serangan paling murah.
-- Sidik jari (SHA-256) isi di penyimpanan dibandingkan dengan yang tercatat; objek yang hilang atau berubah ditolak.
-- Pemindai yang **tidak dikonfigurasi** (keadaan sekarang) menjawab "tidak tersedia" untuk semua berkas lain. Berkas itu tetap `pending`: **ditahan (karantina)**, tidak pernah dilayani, dan tidak pernah membuat dokumen menjadi `signed`. Pekerjaan berakhir `partial` dan mencatat jumlah berkas yang ditahan, supaya operator melihat bahwa ada yang menunggu. Pemindai yang melempar galat diperlakukan sama. Tidak ada jalur yang menandai berkas bersih tanpa jawaban "bersih" dari pemindai.
-- Tanpa `SSK_FILE_STORE_DIR` pekerjaan gagal (`failed`) dan tidak menyentuh apa pun.
+1. Sidik jari (SHA-256) isi di penyimpanan dibandingkan dengan yang tercatat. Objek yang hilang atau berubah ditolak.
+2. Pemeriksaan struktur: tipe dinilai ulang dari isi, lalu PDF yang memuat skrip (`/JavaScript`, `/JS`), aksi peluncuran (`/Launch`), berkas tertanam, media kaya, pengiriman formulir, atau enkripsi **ditolak** (`rejected`) dengan kode alasan. Pemeriksaan ini tidak mengenali perangkat lunak berbahaya dan tidak dapat melihat ke dalam aliran terkompresi; ia hanya menyaring serangan paling murah.
+3. `clamd`. Hanya jawaban "bersih" dari daemon yang tanda tangannya cukup baru yang membuka berkas. Temuan menolaknya. Jawaban lain, waktu habis, atau sambungan yang putus **menahannya**: berkas tetap `pending`, tidak pernah dilayani, dokumennya tetap `issued`, dan ditanyakan lagi pada jalan berikutnya.
 
-**Penjadwalan.** Pekerjaan ini dideklarasikan sebagai **manual** di deskriptor modul. Selama tidak ada produk pemindai, penjadwalan otomatis hanya akan mengulang penahanan, jadi tidak ada entri cron (`ops/awcms-jobs.crontab` hanya memuat komentar hasil generator yang menyebut alasannya) dan tidak ada perubahan pada compose. Operator dapat menjalankannya sendiri di staging dengan data sintetis:
+Satu jalan menanyakan semua berkas yang menunggu, yang terbaru lebih dulu, sehingga berkas yang tidak pernah dapat dinilai tidak menghalangi yang lain. Jalan itu berhenti lebih awal hanya bila penyimpanan atau daemonnya sendiri tidak terjangkau. Selama ada berkas yang ditahan, pekerjaan berakhir `partial` (kode keluar 1) dan mencetak jumlah serta kode alasannya; arti tiap kode ada di [runbook-operasi.md](runbook-operasi.md) bagian 8. Tanpa `SSK_FILE_STORE_DIR` pekerjaan gagal (`failed`) dan tidak menyentuh apa pun.
 
+**Memasang `clamd` (operator server, setelah keputusan pemilik; belum dikerjakan).** Layanannya didefinisikan di `ops/ssk/clamav.override.yaml` dan dikonfigurasi `ops/ssk/clamd.conf`. Image-nya dipatok dengan digest dan berjalan tanpa root. Soketnya tidak meminta kata sandi, jadi hanya `jobs` yang satu jaringan dengannya: jangan menambahkan `ports:` atau layanan lain ke jaringan `scan`.
+
+1. **Ukur memori bebas** server dengan `free -h`. Batas kontainernya 4 GiB (keputusan pemilik 2026-12-22). Bila server tidak menyisakan sebanyak itu, berhenti dan laporkan ke pemilik.
+2. **Isi `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS`** di berkas `.env` stack: umur terbesar, dalam hari, tanda tangan yang masih boleh menyatakan berkas bersih. Nilainya `(ditetapkan pemilik; belum ditetapkan)`. Selama kosong, compose menolak berjalan dengan override ini.
+3. **Pasang penyimpanan pindaian juga di `jobs`**, volume dan jalurnya sama dengan `cms` (bagian 12). Tanpa volume itu pekerjaan berhenti dan tidak menyentuh apa pun. Volume yang **salah** lebih berbahaya: direktorinya ada tetapi kosong, sehingga setiap berkas ditolak sebagai `object_missing`, dan penolakan tidak dapat ditarik kembali. Pastikan hitungan ini sama dengan jumlah berkas di `cms` sebelum pekerjaan pertama dijalankan:
+
+```bash
+docker compose -p "$P" $F run --rm jobs sh -c 'find "$SSK_FILE_STORE_DIR/ssk-files" -type f | wc -l'
 ```
+
+4. **Nyalakan daemon** dan tunggu `healthy`. Sejak langkah ini `F` di semua perintah memuat ketiga berkas:
+
+```bash
+F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml -f ops/ssk/clamav.override.yaml"
+docker compose -p "$P" $F up -d clamav
+docker compose -p "$P" $F ps clamav
+```
+
+5. **Jalankan pekerjaannya sekali.** Latihan kering tidak memindai apa pun; ia harus menyebut `scanner: clamd`:
+
+```bash
 docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan -- --dry-run
 docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan
 ```
 
-Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan yang sama** dengan `cms` (volume bersama, bagian 12); itu perubahan override per lingkungan yang dikerjakan pemilik bersama bagian 12, dan belum dilakukan.
+6. **Uji di staging dengan data sintetis:** unggah satu PDF sintetis dengan akun operator surat, jalankan pekerjaannya, dan pastikan berkas menjadi `clean`, dokumen menjadi `signed`, dan unduhan berhasil. Unggah PDF sintetis yang memuat `/JavaScript`: berkas menjadi `rejected` dengan alasan `script`. Hentikan daemon (`docker compose -p "$P" $F stop clamav`), unggah satu PDF lagi, dan pastikan pekerjaan berakhir `partial` dengan alasan `scanner_not_reachable` dan berkasnya tetap `pending`. Nyalakan daemon lagi.
+7. **Jadwalkan** setelah langkah 6 lolos, misalnya tiap 5 menit. Selama satu jalan belum selesai, jalan berikutnya dilewati, jadi jadwal rapat aman. `ops/run-job-compose.sh` hanya membaca satu berkas compose (bagian 9) dan tidak akan menemukan daemonnya; panggil compose langsung:
 
-**Langkah pemilik untuk memilih dan memasang pemindai (belum dikerjakan; tidak satu pun dikerjakan oleh kode ini):**
+```cron
+*/5 * * * * cd <direktori-stack> && docker compose -p <nama-project> -f compose.production.yaml -f ops/ssk/traefik.override.yaml -f ops/ssk/clamav.override.yaml run --rm jobs bun run ssk:files:scan
+```
 
-1. **Putuskan produknya (OD-26).** ADR-SSK-0008 mengusulkan pilihan A: daemon ClamAV (`clamd`) yang dijalankan di server sendiri, ditambah pemeriksaan struktur di atas. Pemilik menyetujui ADR itu, memilih lain, atau memilih jalur berbayar; biaya apa pun adalah keputusan pemilik. Sampai itu terjadi, status quo (berkas ditahan) adalah keadaan aman yang disengaja.
-2. **Pasang produknya** di server (bukan oleh agent): bila `clamd`, sebagai layanan di stack SSK atau di host dengan soket yang hanya terjangkau dari layanan `jobs`, dengan pembaruan basis data tanda tangan yang dijadwalkan dan dipantau. Ukur memori dan disk lebih dulu (server dipakai bersama).
-3. **Tulis adaptornya.** Adaptor baru mengimplementasikan `SskFileScanner` (`scan(bytes)` menjawab `clean`, `infected` dengan kode alasan, atau `unavailable`), memetakan **setiap** kegagalan (soket tertutup, waktu habis, jawaban tak dikenal) ke `unavailable`, dan didaftarkan di `infrastructure/file-scanner-resolver.ts` dengan variabel lingkungan baru yang dicatat di `apps/cms/.env.example` beserta akibat bila kosong (kosong harus tetap berarti adaptor yang gagal tertutup). Ini pekerjaan kode terpisah setelah keputusan.
-4. **Jadwalkan pekerjaannya** (ganti `manual` dengan jadwal di deskriptor, jalankan `bun run jobs:crontab:generate` atau generator setara, dan tinjau env per pekerjaan), mulai dari tiap 1 sampai 5 menit; pekerjaan sudah idempoten, memakai batas 50 berkas per tenant per jalan, dan berkas yang ditahan diperiksa lagi pada jalan berikutnya.
-5. **Pantau.** Satu berkas `pending` yang lebih tua dari beberapa menit berarti pemindai tidak menjawab; pekerjaan `partial` dengan jumlah `held` yang tidak turun adalah gejalanya. Pemantauan terjadwal belum ada (dicatat di [status.md](status.md)).
+8. **Pantau.** `ssk:metrics:check` memberi peringatan `scan_pending` bila sebuah berkas menunggu lebih dari 15 menit (bagian 15). `freshclam` di dalam kontainer mengunduh tanda tangan baru sekali sehari; bila unduhannya berhenti, berkas mulai ditahan dengan alasan `signatures_outdated`.
 
-**Cek di staging (data sintetis):** unggah satu PDF sintetis dengan akun operator surat; jalankan `ssk:files:scan`; hasil yang diharapkan sekarang adalah `partial` dengan `held: 1`, berkas tetap `pending`, dokumen tetap `issued`, unduhan `409 FILE_NOT_READY`. Unggah PDF sintetis yang memuat `/JavaScript` dan jalankan lagi: berkas menjadi `rejected` dengan alasan `script`. **Mundur:** pekerjaan manual; tidak menjalankannya mengembalikan keadaan semula. Migrasi `9025` tidak punya langkah mundur terpisah; berkas yang sudah dinilai tidak diubah.
+**Memperbarui ClamAV.** `bun run deps:freshness` ikut membandingkan versi yang dipatok. Seri 1.5 bukan seri dukungan panjang: menurut [kebijakan ClamAV](https://docs.clamav.net/faq/faq-eol.html), versi yang masa dukungnya berakhir dapat diblokir dari unduhan tanda tangan. Akibatnya bagi SSK adalah berkas ditahan, bukan berkas lolos. Ganti tag dan digest di override lewat pull request, lalu ulangi langkah 4 sampai 6 di staging.
+
+**Mundur:** hentikan `clamav` dan keluarkan `ops/ssk/clamav.override.yaml` dari `F`. Berkas yang belum dinilai ditahan lagi; yang sudah dinilai tidak berubah. Migrasi `9025` tidak punya langkah mundur terpisah.
 
 ## 14. Ekspor keluar (S1/24)
 
-Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan data dapat dibawa keluar dalam bentuk yang terbuka dan teruji. Perintahnya `bun run ssk:export` berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna) dan menulis satu folder baru per tenant. Perintah itu manual: tidak ada jadwal dan tidak ada entri cron.
+Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan data dapat dibawa keluar dalam bentuk yang terbuka dan teruji. Perintahnya `bun run ssk:export` menulis satu folder baru per tenant. Ia berjalan dengan peran basis datanya sendiri, `awcms_ssk_export` (`sql/9027`, [ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)). Peran itu tidak bisa masuk sampai operator membukanya untuk satu ekspor. Perintah itu manual: tidak ada jadwal dan tidak ada entri cron.
 
-**Isi folder:** `tables/<tabel>.csv` (18 tabel, UTF-8, CRLF; sel yang diawali `=`, `+`, `-`, `@` dinetralkan dan dipulihkan oleh pembaca CSV di `domain/exit-export.ts`), `snapshots/<jenis>/<id>.json` (cuplikan beku surat, putaran, agenda, dan templat), `files/<id dokumen>/<id berkas>.pdf` (hanya pindaian bertanda tangan yang sudah `clean`, persis sama bajtnya), `manifest.json` (baris, ukuran, SHA-256, dan apa yang tidak dibawa) dan `SHA256SUMS`.
+**Isi folder:** `tables/<tabel>.csv` (20 tabel, UTF-8, CRLF; sel yang diawali `=`, `+`, `-`, `@` dinetralkan dan dipulihkan oleh pembaca CSV di `domain/exit-export.ts`), `snapshots/<jenis>/<id>.json` (cuplikan beku surat, putaran, biaya dan identitas tiap putaran, agenda, dan templat), `files/<id dokumen>/<id berkas>.pdf` (hanya pindaian bertanda tangan yang sudah `clean`, persis sama bajtnya), `manifest.json` (baris, ukuran, SHA-256, dan apa yang tidak dibawa) dan `SHA256SUMS`. Formatnya versi 2. Folder versi 1, dari sebelum ADR-SSK-0016, tetap dapat diperiksa dengan `ssk:export:verify`.
 
-**Yang sengaja tidak keluar:** rincian biaya, bagian putaran (biaya dan NIP lengkap), dan posisi staf. Peran worker tidak memiliki hak baca atas tiga tabel itu (`sql/9026`), jadi ini bukan sekadar pilihan di kode. NIP di dalam cuplikan surat disamarkan. **PDF asli bertanda tangan masih memuat nama dan NIP**, jadi seluruh folder diperlakukan sebagai rahasia. Apakah biaya dan NIP lengkap boleh pernah keluar adalah **OD-27** (belum diputuskan).
+**Seluruh folder rahasia.** Ia memuat rincian biaya, nama, NIP lengkap, dan tanda tangan (OD-27; pengecualian tertulis di REQ-034 dan REQ-035). Siapa pun yang memegangnya melihat semuanya, di luar pembatasan aplikasi. Yang tidak keluar hanya posisi staf: peran ekspor tidak punya hak baca atas tabel itu, dan manifest menyebutnya.
+
+**Keputusan pemilik (2026-12-22):** ekspor dijalankan admin sistem yang ditunjuk. Salinannya disimpan di volume terenkripsi offline milik instansi, dibuka hanya oleh penanggung jawab ekspor, dan tidak ditinggal di server. Salinan dimusnahkan setelah 30 hari, kecuali jadwal retensi arsip instansi lebih panjang (belum diperiksa). Nama orangnya dicatat instansi di luar repositori ini.
 
 **Langkah operator (bukan oleh agent; belum dikerjakan):**
 
-1. Pastikan `SSK_FILE_STORE_DIR` terlihat oleh layanan `jobs` (bagian 12) dan `awcms_worker` aktif (bagian 13).
-2. Pilih tujuan di volume yang **terenkripsi** dan hanya terbaca operator; folder tujuan harus belum ada:
+1. **Siapkan.** Pasang volume terenkripsi itu di server dan buat satu folder di dalamnya milik uid 1000 (pengguna di dalam wadah), mode `0700`. Folder tujuan ekspor sendiri harus belum ada. Siapkan juga ID pengguna operator pada tenant itu: pengguna aktif, bukan akun delegasi.
+2. **Buka peran ekspor**, dari `psql` dengan akun `POSTGRES_USER`. `\password` menanyakan kata sandi tanpa menampilkannya, dan yang sampai ke server hanya bentuk SCRAM-nya. Pakai kata sandi acak dari huruf dan angka saja, karena ia ditulis di dalam URL pada langkah 3. Batas waktunya cukup beberapa jam:
 
 ```
-docker compose -p "$P" $F run --rm jobs bun run ssk:export -- --tenant-id=<id tenant> --out=/export/ssk-<tanggal>
+docker compose -p "$P" $F exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-3. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
-4. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
-5. Status `partial` (kode keluar 1) berarti ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya; manifest menyebut berkasnya satu per satu. Selesaikan dulu penyebabnya, lalu ulangi ke folder baru.
-6. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
+```sql
+\password awcms_ssk_export
+ALTER ROLE awcms_ssk_export LOGIN VALID UNTIL '<tanggal dan jam, dengan zona waktu>';
+```
 
-Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, hanya dengan kode dan hitungan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
+3. **Jalankan ekspor.** DSN-nya memakai peran `awcms_ssk_export` dan host `<nama-project>-postgres` (bagian 3), dan dibaca dari berkas berizin 600. **Jangan menulisnya ke `.env` mana pun:** semua layanan membaca berkas itu, dan `config:validate` menolaknya. Penyimpanan pindaian (bagian 12) dipasang hanya-baca pada jalur yang sama dengan `SSK_FILE_STORE_DIR`:
+
+```bash
+SSK_EXPORT_DATABASE_URL="$(cat <berkas berizin 600>)" \
+docker compose -p "$P" $F --profile jobs-dedicated run --rm \
+  -e SSK_EXPORT_DATABASE_URL \
+  -v <folder di volume terenkripsi>:/export \
+  -v <penyimpanan pindaian>:<nilai SSK_FILE_STORE_DIR>:ro \
+  jobs-dedicated bun run ssk:export -- \
+  --tenant-id=<id tenant> --operator-id=<id pengguna operator> --out=/export/ssk-<tanggal>
+```
+
+Layanannya harus `jobs-dedicated`: hanya layanan itu yang tidak membawa login bersama, dan ekspor menolak mulai bila menemukannya. `ops/run-job-compose.sh` tidak dapat dipakai karena tidak meneruskan variabel tambahan.
+
+Ctrl-C sekali menghentikan ekspor dengan rapi: foldernya dihapus dan kegagalannya tercatat di audit. Bila prosesnya dimatikan paksa (Ctrl-C dua kali, `docker kill`, server mati), folder `<tujuan>.partial` bisa tertinggal di volume. Isinya sama rahasianya, jadi hapus sebelum volume dilepas.
+
+4. **Tutup peran segera setelah selesai, juga bila ekspor gagal**, di `psql` yang sama. `NOLOGIN` hanya menolak login baru; sesi yang sudah terbuka tetap bisa membaca sampai diakhiri, jadi hitungan di baris terakhir harus 0:
+
+```sql
+ALTER ROLE awcms_ssk_export NOLOGIN PASSWORD NULL;
+SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE usename = 'awcms_ssk_export';
+SELECT count(*) FROM pg_stat_activity WHERE usename = 'awcms_ssk_export';
+```
+
+Lalu hapus berkas DSN-nya. `bun run security:readiness` memberi peringatan selama peran itu masih bisa masuk atau masih punya sesi terbuka.
+
+5. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
+6. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
+7. Kode keluar 1 berarti `partial`, gagal, atau ditolak: baca baris statusnya. Folder hanya ada pada `complete` dan `partial`. Status `partial` punya dua arti. Bila ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya, manifest menyebut berkasnya satu per satu: selesaikan penyebabnya, lalu ulangi ke folder baru. Bila isi sebuah surat atau putaran berbeda dari sidik jari yang tercatat, `ssk:export:verify` menyebut berkasnya: itu temuan tentang data di basis data, bukan tentang salinannya, dan mengulang ekspor tidak mengubahnya. Laporkan ke pemilik dan jangan menyunting barisnya.
+8. Lepas volume dari server, lalu musnahkan salinannya menurut keputusan pemilik di atas.
+9. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
+
+Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, dengan ID pengguna operator, kode, dan hitungan saja. ID operator yang kosong, tidak dikenal, tidak aktif, atau milik tenant lain menghentikan ekspor sebelum ada yang dibaca. ID itu **pernyataan yang dicocokkan dengan tenant, bukan bukti siapa yang mengetik perintahnya**. `ssk.export.finished` ditulis tepat sebelum folder mendapat nama akhirnya: bila `ssk.export.failed` menyusul untuk ID ekspor yang sama, salinan itu tidak jadi.
+
+**Sisa risiko:** pemegang DSN peran ekspor dapat membaca tenant mana pun, dan dapat menulis baris `ssk.export.*` atas nama pengguna aktif mana pun di tenant itu. Karena itu peran dibuka hanya selama ekspor berjalan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
 
 ## 15. Metrik dan peringatan (S1/25)
 
@@ -358,6 +416,14 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-22 - v0.11.0
+
+- Bagian 13 ditulis ulang: adaptor `clamd` ada (ADR-SSK-0008), dipasang lewat `ops/ssk/clamav.override.yaml`; langkah operator dari ukuran memori sampai jadwal, dan cara memperbarui versinya. Batas umur tanda tangan menunggu pemilik.
+
+### 2026-12-22 - v0.10.0
+
+- Bagian 14: ekspor keluar memakai peran basis data `awcms_ssk_export` (`sql/9027`, ADR-SSK-0016) dan memuat biaya serta NIP lengkap. Langkah operator ditulis ulang: buka dan tutup peran untuk satu ekspor, layanan `jobs-dedicated`, `--operator-id`, penyimpanan hanya-baca, arti `partial`, tempat dan lama simpan salinan.
 
 ### 2026-12-18 - v0.9.0
 

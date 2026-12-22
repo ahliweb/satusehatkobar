@@ -666,11 +666,12 @@ requirements:
     title: Biaya hanya bagi yang berkepentingan
     persona: PSN-03
     moscow: Must
-    statement: Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor.
+    statement: Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri.
     measure: jumlah akses biaya yang ditolak
     scenarios:
       - Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
       - Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
+      - Given ST berbiaya pada tenant yang diekspor, When operator menjalankan ekspor keluar, Then baris biaya di folder sama dengan basis data dan lebih dari nol, sedangkan peran worker tetap ditolak membacanya.
     ui: [UI-06, UI-07]
     tbl: [awcms_ssk_duty_order_cost_lines, awcms_ssk_duty_order_round_parts]
     perm: [ssk.duty_costs.read]
@@ -682,11 +683,12 @@ requirements:
     title: NIP tersamar
     persona: PSN-07
     moscow: Must
-    statement: Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya menampilkannya penuh pada cetakan dokumen dan layar penerbitan.
+    statement: Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya menampilkannya penuh pada cetakan dokumen dan layar penerbitan. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa NIP lengkap dengan syarat yang sama seperti biaya.
     measure: nol NIP penuh pada respons daftar (uji otomatis)
     scenarios:
       - Given daftar pelaksana, When ditampilkan, Then NIP tampil dengan hanya 4 digit terakhir.
       - Given cetakan ST terbit, When dibuka operator surat, Then NIP tampil penuh dan pembukaannya tercatat.
+      - Given surat terbit yang memuat NIP, When ekspor keluar dijalankan, Then cuplikan surat dan bagian identitas putaran memuat NIP lengkap dan cocok dengan sidik jari yang tercatat.
     ui: [UI-05, UI-09]
     tbl: [awcms_ssk_staff_positions, awcms_ssk_documents, awcms_ssk_duty_order_round_parts]
     perm: [ssk.units.read, ssk.documents.read]
@@ -703,6 +705,8 @@ requirements:
     scenarios:
       - Given sebuah keputusan persetujuan, When auditor mencari kode pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
       - Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
+      - Given ekspor keluar tanpa ID operator, atau dengan ID yang bukan pengguna aktif tenant itu, When perintah dijalankan, Then ekspor ditolak sebelum data dibaca dan ID yang tidak sah meninggalkan catatan gagal.
+      - Given ekspor keluar yang selesai, When catatan auditnya dibaca, Then ID pengguna operator ada pada catatan mulai dan selesai, tanpa nama, NIP, atau angka biaya.
     ui: [UI-06]
     tbl: [awcms_ssk_agenda_events, awcms_ssk_approval_decisions]
     perm: [ssk.duty_orders.read]

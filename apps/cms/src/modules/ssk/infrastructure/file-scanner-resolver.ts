@@ -4,7 +4,10 @@
  * falls back to "clean", and a half-finished configuration holds the files too.
  */
 import type { SskFileScanner } from "../application/file-scanner";
-import { createClamdFileScanner } from "./clamd-file-scanner";
+import {
+  createClamdFileScanner,
+  type ClamdSettings
+} from "./clamd-file-scanner";
 
 /** The port in the sample configuration of clamd, and the one the official image opens. */
 const DEFAULT_CLAMD_PORT = "3310";
@@ -31,22 +34,23 @@ function wholeNumber(value: string | undefined, max: number): number | null {
 }
 
 /**
- * The scanner of the environment. `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS` has no default: how
- * old signatures may be is the owner's decision, and without it no file turns clean.
+ * The daemon the environment names: `null` without a host, or the reason code of what is
+ * wrong. `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS` has no default: how old signatures may be is
+ * the owner's decision, and without it no file turns clean.
  */
-export function resolveSskFileScanner(
-  env: NodeJS.ProcessEnv = process.env
-): SskFileScanner {
+export function readClamdSettings(
+  env: NodeJS.ProcessEnv
+): ClamdSettings | { problem: string } | null {
   const host = env.SSK_CLAMD_HOST?.trim();
 
   if (!host) {
-    return unconfiguredFileScanner;
+    return null;
   }
 
   const port = wholeNumber(env.SSK_CLAMD_PORT || DEFAULT_CLAMD_PORT, 65535);
 
   if (port === null) {
-    return holdingScanner("scanner_port_invalid");
+    return { problem: "scanner_port_invalid" };
   }
 
   const maxSignatureAgeDays = wholeNumber(
@@ -54,9 +58,21 @@ export function resolveSskFileScanner(
     MAX_SIGNATURE_AGE_LIMIT_DAYS
   );
 
-  if (maxSignatureAgeDays === null) {
-    return holdingScanner("signature_age_limit_missing");
+  return maxSignatureAgeDays === null
+    ? { problem: "signature_age_limit_missing" }
+    : { host, port, maxSignatureAgeDays };
+}
+
+export function resolveSskFileScanner(
+  env: NodeJS.ProcessEnv = process.env
+): SskFileScanner {
+  const settings = readClamdSettings(env);
+
+  if (!settings) {
+    return unconfiguredFileScanner;
   }
 
-  return createClamdFileScanner({ host, port, maxSignatureAgeDays });
+  return "problem" in settings
+    ? holdingScanner(settings.problem)
+    : createClamdFileScanner(settings);
 }

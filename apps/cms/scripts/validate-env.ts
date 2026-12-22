@@ -51,6 +51,7 @@ import {
 } from "../src/modules/push-delivery/domain/push-payload-format";
 import { parseVapidConfig } from "../src/modules/push-delivery/domain/vapid-config";
 import { parseRecipientHashKeys } from "../src/modules/whatsapp-delivery/domain/whatsapp-recipient";
+import { readClamdSettings } from "../src/modules/ssk/infrastructure/file-scanner-resolver";
 import {
   isValidTelegramBotToken,
   isValidTelegramWebhookSecret,
@@ -1582,6 +1583,22 @@ export function validateEnv(env: EnvBag): string[] {
   // login would put the channel key ring next to a broader credential.
   if (env.SOCIAL_PUBLISHING_ENABLED === "true") {
     problems.push(...socialDispatchLoginProblems(env));
+  }
+
+  // Satu Sehat Kobar (ADR-SSK-0016): the login of one exit export, never of a deployment.
+  if ((env.SSK_EXPORT_DATABASE_URL ?? "").trim() !== "") {
+    problems.push(
+      "SSK_EXPORT_DATABASE_URL must not be part of a deployment's environment: every service reads it there, and it opens the costs and employee numbers of every tenant. Pass it to one `ssk:export` run only (docs/ssk/penerapan.md section 14)."
+    );
+  }
+
+  // Satu Sehat Kobar (ADR-SSK-0008): half a scanner configuration holds every upload.
+  const scanner = readClamdSettings(env);
+
+  if (scanner && "problem" in scanner) {
+    problems.push(
+      `SSK_CLAMD_HOST is set, but the scanner cannot be used (${scanner.problem}): every uploaded scan would stay held. SSK_CLAMD_PORT is a port number (empty means 3310), and SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS is required, a whole number of days from 1 to 365 (docs/ssk/penerapan.md section 13).`
+    );
   }
 
   if (
