@@ -599,9 +599,10 @@ suite("ssk signed scans: database layer (S1/20)", () => {
                has_table_privilege('awcms_app', 'awcms_ssk_document_files', 'TRUNCATE') AS a_truncate
       `) as Record<string, boolean>[];
 
-      // The worker's UPDATE is column-only (sql/9025), so the table-level answer is false.
+      // The worker reads (sql/9027) and updates (sql/9025) by column only, so every
+      // table-level answer is false.
       expect(rows[0]).toEqual({
-        w_select: true,
+        w_select: false,
         w_insert: false,
         w_update: false,
         w_delete: false,

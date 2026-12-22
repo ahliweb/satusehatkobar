@@ -9,21 +9,23 @@
  *   manifest.json                      what was written: rows, bytes, SHA-256, what was left out
  *   SHA256SUMS                         `sha256sum -c` compatible, covers every file above
  *
- * It runs as the background role `awcms_worker` (a job with no acting user), so what it
- * may read is decided by the database: the tenant isolation policy plus the column-level
- * grants of `sql/9026`. It cannot read cost lines, the round parts that hold the costs and
- * the full employee numbers, or the staff positions; `EXIT_NOT_EXPORTED` says so in the
- * manifest. The letters it can read carry employee numbers in their printed form, and
- * those are masked in the exported snapshots (REQ-035); the signed originals are written
- * unchanged because they are the signed record, so the folder as a whole is confidential
- * and the manifest says that too.
+ * It runs as a database role of its own, `awcms_ssk_export` (ADR-SSK-0016, `sql/9027`), so
+ * what it may read is decided by the database: the tenant isolation policy plus the
+ * column-level grants of that role. The folder carries the costs and the full employee
+ * numbers, the written exception of REQ-034 and REQ-035, and is confidential as a whole.
+ * What stays out is in `EXIT_NOT_EXPORTED`, and the manifest repeats it.
+ *
+ * The operator who runs it is named and must be an active user of the tenant, or nothing is
+ * read. That is a declaration checked against the tenant, not a login: what guards the data
+ * is the connection string of the role.
  *
  * Reads happen in one `REPEATABLE READ`, read-only transaction, so the tables agree with
  * each other. The folder is written under a `.partial` name, checked by the same
  * verification the operator can run offline (`application/exit-export-verify.ts`), and
- * renamed to its final name only when the check passes; a failure removes it. Nothing is
+ * renamed to its final name only when the copy is sound; a failure removes it. Nothing is
  * ever written over an existing folder. Every export is audited: one row when it starts
- * and one when it ends (`ssk.export.*`), with codes and counts only (REQ-036).
+ * and one when it ends (`ssk.export.*`), with the operator's id, codes and counts only
+ * (REQ-036).
  */
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
@@ -40,7 +42,6 @@ import {
   EXIT_FORMAT_VERSION,
   EXIT_SCOPE_CODE,
   isUuid,
-  maskEmployeeNumbers,
   sha256OfBytes,
   sha256OfText,
   snapshotText,
@@ -62,6 +63,7 @@ import { verifyExportDirectory } from "./exit-export-verify";
 
 export type ExitExportFailureCode =
   | "tenant_not_active"
+  | "operator_not_valid"
   | "output_exists"
   | "output_invalid"
   | "store_unavailable"
@@ -79,6 +81,8 @@ export class ExitExportError extends Error {
 
 export type ExitExportInput = {
   store: SskFileStore;
+  /** The tenant user who runs the export. Named in the audit; must be active and of this tenant (REQ-036). */
+  operatorId: string;
   /** The folder to create. It must not exist, and its parent must. */
   outDir: string;
   exportId?: string;
@@ -87,7 +91,10 @@ export type ExitExportInput = {
 
 export type ExitExportResult = {
   exportId: string;
-  /** `partial` when a clean original could not be written or a scan still waits for the scanner. */
+  /**
+   * `partial` when a clean original could not be written, a scan still waits for the scanner,
+   * or a letter or a round differs from the fingerprint the database recorded for it.
+   */
   status: "complete" | "partial";
   outDir: string;
   manifestSha256: string;
@@ -95,7 +102,7 @@ export type ExitExportResult = {
     tables: number;
     rows: number;
     snapshots: number;
-    maskedValues: number;
+    snapshotsMismatched: number;
     files: number;
     filesWritten: number;
     filesWithheldNotClean: number;
@@ -168,16 +175,47 @@ async function pathExists(target: string): Promise<boolean> {
   }
 }
 
-async function auditSafely(
+/** An active user of the tenant itself, not a delegated one: the rule the audit policy of `sql/9027` holds too. */
+async function isActiveOperator(
   sql: Bun.SQL,
   tenantId: string,
-  correlationId: string,
+  operatorId: string
+): Promise<boolean> {
+  if (!isUuid(operatorId)) {
+    return false;
+  }
+
+  return withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) => {
+      const rows = (await tx`
+        SELECT id FROM awcms_tenant_users
+        WHERE tenant_id = ${tenantId}::uuid AND id = ${operatorId}::uuid
+          AND status = 'active' AND principal_kind = 'user'
+      `) as { id: string }[];
+
+      return rows.length === 1;
+    },
+    { workClass: "maintenance" }
+  );
+}
+
+async function writeAudit(
+  sql: Bun.SQL,
+  tenantId: string,
+  operatorId: string | null,
   event: Parameters<typeof recordExportAudit>[2]
 ): Promise<void> {
   await withTenantOrThrow(
     sql,
     tenantId,
-    async (tx) => recordExportAudit(tx, { tenantId, correlationId }, event),
+    async (tx) =>
+      recordExportAudit(
+        tx,
+        { tenantId, operatorId, correlationId: event.exportId },
+        event
+      ),
     { workClass: "maintenance" }
   );
 }
@@ -250,7 +288,22 @@ export async function exportTenant(
     );
   }
 
-  await auditSafely(sql, tenantId, exportId, {
+  const { operatorId } = input;
+
+  if (!(await isActiveOperator(sql, tenantId, operatorId))) {
+    await writeAudit(sql, tenantId, null, {
+      action: "exportFailed",
+      exportId,
+      attributes: { operationId: "sskExport", reason: "operator_not_valid" }
+    });
+
+    throw new ExitExportError(
+      "operator_not_valid",
+      "The operator is not an active user of this tenant; nothing was read."
+    );
+  }
+
+  await writeAudit(sql, tenantId, operatorId, {
     action: "exportStarted",
     exportId,
     attributes: {
@@ -272,7 +325,6 @@ export async function exportTenant(
     const snapshots: ManifestSnapshot[] = [];
     const files: ManifestFile[] = [];
     const written: { path: string; sha256: string }[] = [];
-    let maskedTotal = 0;
 
     const track = async (
       relative: string,
@@ -320,11 +372,12 @@ export async function exportTenant(
             throw new Error("ssk exit export: a row has no id");
           }
 
-          const masked = maskEmployeeNumbers(JSON.parse(raw) as CanonicalValue);
           const file = `snapshots/${json.directory}/${id}.json`;
-          const stored = await track(file, snapshotText(masked.value));
+          const stored = await track(
+            file,
+            snapshotText(JSON.parse(raw) as CanonicalValue)
+          );
 
-          maskedTotal += masked.maskedValues;
           snapshots.push({
             table: table.table,
             column: json.column,
@@ -332,15 +385,8 @@ export async function exportTenant(
             path: file,
             bytes: stored.bytes,
             sha256: stored.sha256,
-            // Only a letter's own fingerprint can be recomputed from what is exported: a
-            // round's `content_sha256` covers the full snapshot with the costs and the
-            // full numbers, which are not here.
-            recordedContentSha256:
-              table.table === "awcms_ssk_documents"
-                ? (row.content_sha256 ?? null)
-                : null,
-            redacted: masked.maskedValues > 0,
-            maskedValues: masked.maskedValues
+            // Of a letter and of a round; the other snapshots have no fingerprint.
+            recordedContentSha256: row.content_sha256 ?? null
           });
         }
       }
@@ -449,22 +495,25 @@ export async function exportTenant(
     written.push({ path: "manifest.json", sha256: manifestResult.sha256 });
     await writeBelow(staging, "SHA256SUMS", checksumList(written));
 
-    const verification = await verifyExportDirectory(staging);
+    const { issues } = await verifyExportDirectory(staging);
+    const damaged = issues.filter((issue) => !issue.contentMismatch).length;
 
-    if (!verification.ok) {
+    if (damaged > 0) {
       throw new ExitExportError(
         "verification_failed",
-        `The folder written does not verify (${verification.issues.length} issue(s)); it was removed.`
+        `The folder written does not verify (${damaged} issue(s)); it was removed.`
       );
     }
 
-    await rename(staging, outDir);
-    stagingCreated = false;
-
+    const snapshotsMismatched = issues.length;
     const status =
-      missing > 0 || mismatched > 0 || pendingLive > 0 ? "partial" : "complete";
+      missing + mismatched + pendingLive + snapshotsMismatched > 0
+        ? "partial"
+        : "complete";
 
-    await auditSafely(sql, tenantId, exportId, {
+    // Before the rename: the database refuses this row when the operator is no longer valid,
+    // and a folder with the costs in it must not exist without the row that says so.
+    await writeAudit(sql, tenantId, operatorId, {
       action: "exportFinished",
       exportId,
       attributes: {
@@ -475,6 +524,9 @@ export async function exportTenant(
       }
     });
 
+    await rename(staging, outDir);
+    stagingCreated = false;
+
     return {
       exportId,
       status,
@@ -484,7 +536,7 @@ export async function exportTenant(
         tables: tables.length,
         rows: rowsTotal,
         snapshots: snapshots.length,
-        maskedValues: maskedTotal,
+        snapshotsMismatched,
         files: files.length,
         filesWritten,
         filesWithheldNotClean: notClean,
@@ -503,16 +555,21 @@ export async function exportTenant(
     const code: string =
       error instanceof ExitExportError ? error.code : "export_failed";
 
-    try {
-      await auditSafely(sql, tenantId, exportId, {
-        action: "exportFailed",
-        exportId,
-        attributes: { operationId: "sskExport", reason: code }
-      });
-    } catch {
-      // tx-swallow-ok: this handle is the pooled client, not a transaction; the audit
-      // write above ran in a transaction of its own that has already ended. The
-      // original error is the one to report.
+    // The second attempt names nobody: the database refuses an operator who was
+    // deactivated while the export ran, and the failure must still leave a row.
+    for (const actor of [operatorId, null]) {
+      try {
+        await writeAudit(sql, tenantId, actor, {
+          action: "exportFailed",
+          exportId,
+          attributes: { operationId: "sskExport", reason: code }
+        });
+        break;
+      } catch {
+        // tx-swallow-ok: this handle is the pooled client, not a transaction; the audit
+        // write above ran in a transaction of its own that has already ended. The
+        // original error is the one to report.
+      }
     }
 
     throw error;

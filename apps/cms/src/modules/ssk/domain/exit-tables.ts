@@ -6,14 +6,16 @@
  *
  *   1. the columns the export reads and writes (CSV, plus one JSON file per row for
  *      each `jsonb` column);
- *   2. the columns `sql/9026` grants to the background role `awcms_worker`, which is
- *      the role the export runs as (column-level `SELECT`, so a column added later is
- *      NOT readable until someone lists it here and in a migration);
+ *   2. the columns `sql/9027` grants to `awcms_ssk_export`, the database role the export
+ *      runs as (ADR-SSK-0016; column-level `SELECT`, so a column added later is NOT
+ *      readable until someone lists it here and in a migration);
  *   3. the tables that are NOT exported, each with its reason.
  *
- * `tests/ssk-exit-tables.test.ts` and `tests/integration/ssk-export.integration.test.ts`
+ * `tests/ssk-exit-export.test.ts` and `tests/integration/ssk-export.integration.test.ts`
  * hold this list equal to the migrated database: every `awcms_ssk_*` table is either
  * here or in {@link EXIT_NOT_EXPORTED}, and every column of an exported table is listed.
+ * What the background role `awcms_worker` reads is a different, shorter list
+ * (`domain/database-grants.ts`).
  *
  * Pure data: no imports, no database, no clock.
  */
@@ -21,7 +23,12 @@
 export type ExitJsonColumn = {
   column: string;
   /** The folder under `snapshots/` that holds one file per row, named by the row id. */
-  directory: "documents" | "rounds" | "duty-order-agendas" | "templates";
+  directory:
+    | "documents"
+    | "rounds"
+    | "round-parts"
+    | "duty-order-agendas"
+    | "templates";
 };
 
 export type ExitTable = {
@@ -176,6 +183,26 @@ export const EXIT_TABLES: readonly ExitTable[] = [
     orderBy: "duty_order_id, sort_no, id"
   },
   {
+    // REQ-034 and its written exception: the costs leave with the exit export only.
+    table: "awcms_ssk_duty_order_cost_lines",
+    columns: [
+      "id",
+      "tenant_id",
+      "duty_order_id",
+      "line_no",
+      "member_id",
+      "component",
+      "funding_source",
+      "account_code",
+      "quantity",
+      "unit_label",
+      "unit_price",
+      "amount",
+      ...stamp
+    ],
+    orderBy: "duty_order_id, line_no, id"
+  },
+  {
     table: "awcms_ssk_approval_policies",
     columns: [
       "id",
@@ -219,6 +246,21 @@ export const EXIT_TABLES: readonly ExitTable[] = [
     ],
     json: [{ column: "snapshot", directory: "rounds" }],
     orderBy: "duty_order_id, round_no, id"
+  },
+  {
+    // The costs and the full employee numbers of a round (REQ-034, REQ-035). With the
+    // snapshot above they give back the content whose SHA-256 the round records.
+    table: "awcms_ssk_duty_order_round_parts",
+    columns: [
+      "id",
+      "tenant_id",
+      "round_id",
+      "duty_order_id",
+      "part_kind",
+      ...stamp
+    ],
+    json: [{ column: "content", directory: "round-parts" }],
+    orderBy: "round_id, part_kind, id"
   },
   {
     table: "awcms_ssk_approval_steps",
@@ -349,14 +391,10 @@ export const EXIT_TABLES: readonly ExitTable[] = [
 
 /**
  * The `awcms_ssk_*` tables the export does not read, each with the reason. The role
- * that runs the export holds no privilege on them (`sql/9026` grants nothing), and
+ * that runs the export holds no privilege on them (`sql/9027` grants nothing), and
  * `tests/integration/ssk-export.integration.test.ts` proves it.
  */
 export const EXIT_NOT_EXPORTED: Readonly<Record<string, string>> = {
-  awcms_ssk_duty_order_cost_lines:
-    "REQ-034: cost details are visible only to the creator, the executor, the step approver, finance in scope and the auditor. The export is a tool, not one of those people, and cannot read them.",
-  awcms_ssk_duty_order_round_parts:
-    "REQ-034 and REQ-035: holds the costs of a round and the full employee numbers. The export reads neither; letters keep the numbers the printed form carried, masked.",
   awcms_ssk_staff_positions:
     "Personal reference data (rank, position and travel class per employment) edited at the database level; the letters carry what they printed. Not in the EXIT-001 list of data to carry."
 };

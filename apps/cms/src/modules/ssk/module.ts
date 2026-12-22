@@ -345,11 +345,11 @@ export const sskModule = defineModule({
           "The exit export (EXIT-001, issue S1/24) is run by an operator, for one tenant, into a new folder that is then handed over or tested; it is never periodic, and a timer would pile up confidential copies of the whole tenant."
       },
       purpose:
-        "Write the exit export of one tenant (`--tenant-id`, `--out`): a CSV per table, a JSON file per frozen snapshot with employee numbers masked, the clean signed originals byte for byte, a manifest and a `SHA256SUMS` list, into a folder that must not exist. Reads in one repeatable-read, read-only transaction; verifies the folder before it gets its final name; audits its start and its end. Costs, the full employee numbers and the staff positions are not readable by its role and are not exported.",
+        "Write the exit export of one tenant (`--tenant-id`, `--operator-id`, `--out`): a CSV per table, a JSON file per frozen snapshot, the clean signed originals byte for byte, a manifest and a `SHA256SUMS` list, into a folder that must not exist. Carries the costs and the full employee numbers (ADR-SSK-0016); the staff positions are not readable by its role and stay out. Refuses an operator id that is not an active user of the tenant. Reads in one repeatable-read, read-only transaction; verifies the folder before it gets its final name; audits its start and its end with the operator's id.",
       recommendedSchedule:
         "manually by an operator: before Gate 15 as the EXIT-001 test, then on the owner's schedule for an off-host copy",
       environmentNotes:
-        "Runs as `awcms_worker` (column-level SELECT from `sql/9026`, plus the audit insert it already holds). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder holds names and signed originals, so it is confidential and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as its own role `awcms_ssk_export` (`sql/9027`: column-level SELECT on the exported tables, insert of its own audit rows), connected through `SSK_EXPORT_DATABASE_URL` with no fallback, and refuses to start next to a shared login. The role ships NOLOGIN: the operator gives it a login for one run and takes it back right after, and never writes that connection string into the env file the other services read. Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder is confidential as a whole and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {
@@ -364,7 +364,7 @@ export const sskModule = defineModule({
       recommendedSchedule:
         "manually by an operator until a scanner is chosen (OD-26); then every 1-5 minutes via cron/systemd timer",
       environmentNotes:
-        "Runs as `awcms_worker` (grants in `sql/9025`: SELECT on the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as `awcms_worker` (column grants in `sql/9025` and `sql/9027`: SELECT on what the scan reads of the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {
@@ -375,7 +375,7 @@ export const sskModule = defineModule({
       recommendedSchedule:
         'Every 5 minutes via cron/systemd timer, with the exit code or the `job_run_total{status="partial"}` signal wired to an alert channel the operator chooses (none is configured by this repository).',
       environmentNotes:
-        "Runs as `awcms_worker` with no migration of its own: it reads the column grants of `sql/9026`, and the worker's existing privileges on the audit trail and the domain event deliveries. Sends no message. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as `awcms_worker` on the column grants of `sql/9027` and the worker's existing privileges on the audit trail and the domain event deliveries. Sends no message. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     }
   ],

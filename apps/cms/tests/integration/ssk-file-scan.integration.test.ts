@@ -661,8 +661,9 @@ suite("ssk file scan (S1/21)", () => {
     });
   });
 
-  describe("the scanner's seat, decided by the database (sql/9025)", () => {
-    test("the worker holds exactly the scanner's privileges", async () => {
+  describe("the scanner's seat, decided by the database (sql/9025, sql/9027)", () => {
+    // Reads are by column too since sql/9027; ssk-export.integration.test.ts proves the exact list.
+    test("the worker holds exactly the scanner's privileges, none of them table-wide", async () => {
       const rows = (await getAdminSql()`
         SELECT
           has_table_privilege('awcms_worker', 'awcms_ssk_document_files', 'SELECT') AS f_select,
@@ -679,17 +680,19 @@ suite("ssk file scan (S1/21)", () => {
           has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'superseded_at', 'UPDATE') AS c_super,
           has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'storage_key', 'UPDATE') AS c_key,
           has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'file_sha256', 'UPDATE') AS c_sha,
+          has_column_privilege('awcms_worker', 'awcms_ssk_document_files', 'storage_key', 'SELECT') AS c_key_read,
+          has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'content_snapshot', 'SELECT') AS dc_letter_read,
           has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'status', 'UPDATE') AS dc_status,
           has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'content_sha256', 'UPDATE') AS dc_content,
           has_column_privilege('awcms_worker', 'awcms_ssk_documents', 'revoke_reason', 'UPDATE') AS dc_reason
       `) as Record<string, boolean>[];
 
       expect(rows[0]).toEqual({
-        f_select: true,
+        f_select: false,
         f_insert: false,
         f_delete: false,
         f_update_table: false,
-        d_select: true,
+        d_select: false,
         d_insert: false,
         d_delete: false,
         d_update_table: false,
@@ -699,6 +702,8 @@ suite("ssk file scan (S1/21)", () => {
         c_super: true,
         c_key: false,
         c_sha: false,
+        c_key_read: true,
+        dc_letter_read: false,
         dc_status: true,
         dc_content: false,
         dc_reason: false
