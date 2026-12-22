@@ -179,6 +179,13 @@ Below 768 px the lists of the Satu Sehat Kobar screens become cards, but the tit
 - The title now takes the width of the cards, at most two lines at 360 px. Nothing changes on a wide screen.
 - The fix is in the table builder of the module (`tableCaption` in `ssk-ui-kit.ts`). The style sheets of the platform are not changed; the booking screens carry a rule of their own for the same effect.
 
+### Require domutils 4.1.0 or later for six advisories
+
+Six advisories for `domutils` 3.2.2, two of them high (GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr), were published after the last full check of this release, and `bun audit` failed on `main` and on every pull request from then on (issue #263). The package comes in through `apps/cms > astro > svgo > css-select`, whose declared range `^3.2.2` does not admit the fix. An `overrides` entry `"domutils": ">=4.1.0"` moves it to 4.1.2.
+
+- The entry is in the root `package.json` and in `apps/cms/package.json`, each with its `bun.lock`, because the production images of `apps/cms` install from the second lockfile. Upstream merged the same entry in ahliweb/awcms#2243; it is taken here before the next sync and recorded in `docs/ssk/penyimpangan-hulu.md`.
+- The application never runs the package. Astro loads `svgo` only when its SVG optimiser is configured, which this repository does not do.
+
 ## [0.1.0] — 2026-12-15
 
 Dibuat dari template awcms-one v0.23.0 (603835d0dedf722ea86bb0d180a2f86ce68fba67).
