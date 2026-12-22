@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.9`
+- Version: `v0.1.10`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 12: daftar kosong bila masa kerja pengguna belum mulai atau sudah berakhir (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -230,7 +230,7 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 | Keluhan                                             | Penyebab yang paling mungkin                                                                                  | Cek                                                                                  | Tindakan                                                                                                    |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Menu SSK tidak muncul atau `403 ACCESS_DENIED`      | Pengguna belum diberi peran `ssk_<peran>` atau peran itu belum memegang izinnya                               | Layar peran dan penugasan pengguna                                                   | Admin tenant menugaskan peran (bagian 6)                                                                    |
-| Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja aktif di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
+| Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja yang mencakup hari ini di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
 | Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
 | `403 MFA_ENROLMENT_REQUIRED`, atau layar meminta autentikasi dua faktor | Akun memegang izin yang hanya dipegang pejabat atau admin lembaga dan belum mendaftarkan faktor kedua (OD-11) | Layar akun (`/admin/account`); `bun run security:readiness` menyebut jumlahnya per tenant | Pengguna mendaftarkan autentikator, lalu membuka kembali layarnya. Jangan mencabut tanda izinnya |
 | Dialog kode autentikator muncul, tetapi pengguna tidak punya kode | Akun belum mendaftarkan faktor kedua; atau MFA belum dinyalakan di server, sehingga pendaftaran dijawab `MFA_DISABLED` | Layar akun (`/admin/account`); dua variabel MFA di penerapan.md langkah 3 | Pengguna mendaftarkan autentikator; operator menyalakan MFA bila belum |
@@ -295,6 +295,10 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.10
+
+- Bagian 12: penyebab daftar kosong adalah tidak adanya masa kerja yang mencakup hari ini, termasuk yang baru mulai nanti (#254).
 
 ### 2026-12-22 - v0.1.9
 

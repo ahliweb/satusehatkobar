@@ -47,6 +47,8 @@ export const STAFF_POSITION_MESSAGES = {
     "Sudah ada jabatan yang mulai berlaku sesudah tanggal ini. Isi tanggal mulai jabatan itu atau sesudahnya.",
   beforeTransfer: (since: string) =>
     `Pegawai ini bekerja di unitnya sekarang sejak ${formatLongDate(since)}. Isi tanggal itu atau sesudahnya.`,
+  afterDeparture: (leaves: string) =>
+    `Pegawai ini pindah atau berhenti pada ${formatLongDate(leaves)}. Isi tanggal sebelum itu. Jabatan di unit barunya dicatat mulai hari itu.`,
   missing: "Saringan harus true atau false.",
   limit: "Baris per halaman harus 10, 25, atau 50.",
   cursor: "Kursor tidak dikenali."

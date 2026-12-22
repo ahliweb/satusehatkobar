@@ -26,6 +26,7 @@
  *              and listed (`/api/v1/ssk/staff-positions`, issue #249).
  *   TST-078-4  an employee of another institution is answered like an unknown one.
  *   TST-078-8  after a transfer the new institution enters no day before it.
+ *   TST-078-9  before a recorded transfer the present institution enters no day from it on.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -2015,6 +2016,47 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       } finally {
         await moveTo(term!.office_id, "2026-03-02");
       }
+    });
+
+    // The last one: the transfer stays, and nothing below asks where this person works.
+    test("TST-078-9: before a recorded transfer the present institution enters no day from it on, and the new one is told nothing", async () => {
+      if (!handlerReady) return;
+      const leaves = "2099-01-01";
+
+      await moveTo(fx.offices.pkm1, leaves);
+
+      const late = await record(
+        fx.dinasAdmin.token,
+        bodyOf({ effectiveFrom: leaves })
+      );
+
+      expect(late.status).toBe(400);
+      expect(fieldsOf(late)).toEqual([
+        {
+          field: "effectiveFrom",
+          message:
+            "Pegawai ini pindah atau berhenti pada 1 Januari 2099. Isi tanggal sebelum itu. Jabatan di unit barunya dicatat mulai hari itu."
+        }
+      ]);
+
+      const next = await record(
+        fx.pkm1Admin.token,
+        bodyOf({ effectiveFrom: leaves })
+      );
+
+      expect(next.status).toBe(400);
+      expect(fieldsOf(next).map((field) => field.field)).toEqual([
+        "employmentId"
+      ]);
+      expect(await written()).toEqual([]);
+      expect(
+        (
+          await record(
+            fx.dinasAdmin.token,
+            bodyOf({ effectiveFrom: "2098-12-31" })
+          )
+        ).status
+      ).toBe(201);
     });
   });
 

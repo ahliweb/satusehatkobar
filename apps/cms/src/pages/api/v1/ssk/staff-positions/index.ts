@@ -126,6 +126,12 @@ export const POST = defineTenantRoute<RecordPrepared>({
           );
         }
 
+        if (result.outcome === "after_departure") {
+          return dayRefused(
+            STAFF_POSITION_MESSAGES.afterDeparture(result.leaves)
+          );
+        }
+
         if (result.outcome === "later_position") {
           return dayRefused(STAFF_POSITION_MESSAGES.laterPosition);
         }

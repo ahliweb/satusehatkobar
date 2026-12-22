@@ -16,10 +16,11 @@ import type {
   StaffPositionWriteInput,
   TravelClass
 } from "../domain/staff-position-validation";
+import { EMPLOYED_TODAY, TERM_TODAY, TODAY_WIB } from "./employment-today";
 import { likePattern } from "./master-data-support";
 import type { SskActorContext } from "./ssk-actor-context";
 import { decodeStaffCursor, encodeStaffCursor } from "./staff-directory";
-import { POSITION_COVERS_TODAY, TODAY_WIB } from "./staff-position-rule";
+import { POSITION_COVERS_TODAY } from "./staff-position-rule";
 
 export type StaffPositionView = {
   id: string;
@@ -93,7 +94,7 @@ async function selectEntries(
       ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
     JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     JOIN awcms_ssk_units pu
       ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
     JOIN awcms_offices o
@@ -119,7 +120,7 @@ async function selectEntries(
       LIMIT 1
     ) upc ON true
     WHERE e.tenant_id = ${ctx.tenantId}
-      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+      AND ${tx.unsafe(EMPLOYED_TODAY)}
       AND p.deleted_at IS NULL
       AND (${ctx.settings.scopeAll}::boolean
            OR pu.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
@@ -205,29 +206,39 @@ export type RecordPositionOutcome =
   | { outcome: "employee_not_found" }
   /** The person came to the present unit on `since`, after the given day. */
   | { outcome: "before_transfer"; since: string }
+  /** The person leaves the present unit on `leaves`, on or before the given day. */
+  | { outcome: "after_departure"; leaves: string }
   /** A position of the same unit already began between the given day and today. */
   | { outcome: "later_position" };
+
+type Obstacles = {
+  since: string | null;
+  leaves: string | null;
+  later: boolean;
+};
 
 /**
  * What stands in the way of a position that begins on `day` in the unit of `employee`.
  * `since` is the day their last term at another office ended, `null` for someone who
- * never moved.
+ * never moved; `leaves` is the first day they no longer work in the unit, `null` unless
+ * a transfer or an ending is recorded ahead of its day.
  */
 async function readObstacles(
   tx: Bun.SQL,
   ctx: SskActorContext,
   employee: StaffPositionEntry,
   day: string
-): Promise<{ since: string | null; later: boolean }> {
+): Promise<Obstacles> {
   const rows = (await tx`
     SELECT
-      (SELECT to_char(max(t.effective_to), 'YYYY-MM-DD')
-       FROM awcms_hr_employment_terms t
-       JOIN awcms_ssk_units u
-         ON u.tenant_id = t.tenant_id AND u.id = ${employee.unitId}::uuid
-       WHERE t.tenant_id = ${ctx.tenantId}
-         AND t.employment_id = ${employee.employmentId}::uuid
-         AND t.office_id IS DISTINCT FROM u.office_id) AS since,
+      to_char(max(t.effective_to) FILTER (
+        WHERE t.effective_to <= ${tx.unsafe(TODAY_WIB)}
+          AND t.office_id IS DISTINCT FROM u.office_id
+      ), 'YYYY-MM-DD') AS since,
+      to_char(min(t.effective_from) FILTER (
+        WHERE t.effective_from > ${tx.unsafe(TODAY_WIB)}
+          AND (t.status = 'terminated' OR t.office_id IS DISTINCT FROM u.office_id)
+      ), 'YYYY-MM-DD') AS leaves,
       EXISTS (
         SELECT 1 FROM awcms_ssk_staff_positions sp
         WHERE sp.tenant_id = ${ctx.tenantId}
@@ -236,7 +247,12 @@ async function readObstacles(
           AND sp.effective_from > ${day}::date
           AND sp.effective_from <= ${tx.unsafe(TODAY_WIB)}
       ) AS later
-  `) as { since: string | null; later: boolean }[];
+    FROM awcms_hr_employment_terms t
+    JOIN awcms_ssk_units u
+      ON u.tenant_id = t.tenant_id AND u.id = ${employee.unitId}::uuid
+    WHERE t.tenant_id = ${ctx.tenantId}
+      AND t.employment_id = ${employee.employmentId}::uuid
+  `) as Obstacles[];
 
   return rows[0]!;
 }
@@ -265,7 +281,7 @@ export async function recordStaffPosition(
     return { outcome: "employee_not_found" };
   }
 
-  const { since, later } = await readObstacles(
+  const { since, leaves, later } = await readObstacles(
     tx,
     ctx,
     employee,
@@ -274,6 +290,10 @@ export async function recordStaffPosition(
 
   if (since !== null && effectiveFrom < since) {
     return { outcome: "before_transfer", since };
+  }
+
+  if (leaves !== null && effectiveFrom >= leaves) {
+    return { outcome: "after_departure", leaves };
   }
 
   if (later) {
