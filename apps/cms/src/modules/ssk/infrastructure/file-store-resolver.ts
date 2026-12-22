@@ -1,32 +1,94 @@
 /**
- * Which `SskFileStore` this process uses (S1/20). Today there is one adapter, the
- * filesystem one, chosen by `SSK_FILE_STORE_DIR`; a private bucket adapter is the
- * owner's decision and would be chosen here. With nothing configured the answer is
- * `configured: false` and the caller fails closed (`503 STORAGE_UNAVAILABLE`): there
- * is no default directory, no temporary directory and no in-memory fallback.
+ * Which `SskFileStore` this process uses (OD-25, ADR-SSK-0015): the object storage when its
+ * four variables are set, or the directory of `SSK_FILE_STORE_DIR`. Both at once, or a part
+ * of the four, is a mistake and gives no store. The caller then fails closed
+ * (`503 STORAGE_UNAVAILABLE`): there is no default and no fallback from one to the other.
  */
-import {
-  SSK_FILE_STORE_DIR_ENV,
-  type SskFileStoreResolution
+import type {
+  SskFileStore,
+  SskFileStoreResolution
 } from "../application/file-store";
 import { createFilesystemFileStore } from "./filesystem-file-store";
+import { createS3FileStore } from "./s3-file-store";
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+
+/**
+ * The origin that `endpoint` names, if it names nothing more, over TLS unless the server is
+ * on this machine; else `null`.
+ */
+function storeOrigin(endpoint: string): string | null {
+  const url = URL.parse(endpoint);
+
+  return url &&
+    (url.protocol === "https:" ||
+      (url.protocol === "http:" && LOOPBACK.has(url.hostname))) &&
+    [url.origin, `${url.origin}/`].includes(endpoint)
+    ? url.origin
+    : null;
+}
 
 /**
  * The configured store, or the reason there is none. `env` is a parameter so a test
- * passes its own directory without touching the process environment.
+ * passes its own settings without touching the process environment.
  */
 export function resolveSskFileStore(
-  env: Record<string, string | undefined> = process.env
+  env: NodeJS.ProcessEnv = process.env
 ): SskFileStoreResolution {
-  const directory = env[SSK_FILE_STORE_DIR_ENV]?.trim();
+  const directory = env.SSK_FILE_STORE_DIR?.trim();
+  const endpoint = env.SSK_FILE_STORE_S3_ENDPOINT?.trim();
+  const bucket = env.SSK_FILE_STORE_S3_BUCKET?.trim();
+  const accessKeyId = env.SSK_FILE_STORE_S3_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = env.SSK_FILE_STORE_S3_SECRET_ACCESS_KEY?.trim();
+  const invalid = {
+    configured: false,
+    reason: "invalid_configuration"
+  } as const;
 
-  if (!directory) {
-    return { configured: false, reason: "not_configured" };
+  if (!endpoint && !bucket && !accessKeyId && !secretAccessKey) {
+    if (!directory) {
+      return { configured: false, reason: "not_configured" };
+    }
+
+    const store = createFilesystemFileStore(directory);
+
+    return store ? { configured: true, store } : invalid;
   }
 
-  const store = createFilesystemFileStore(directory);
+  const origin = storeOrigin(endpoint ?? "");
 
-  return store
-    ? { configured: true, store }
-    : { configured: false, reason: "invalid_configuration" };
+  if (
+    directory ||
+    !origin ||
+    !bucket ||
+    !accessKeyId ||
+    !secretAccessKey ||
+    !BUCKET_NAME.test(bucket)
+  ) {
+    return invalid;
+  }
+
+  return {
+    configured: true,
+    store: createS3FileStore({
+      endpoint: origin,
+      bucket,
+      accessKeyId,
+      secretAccessKey
+    })
+  };
+}
+
+/** The configured store, for a job that has nothing to do without one. */
+export function requireSskFileStore(): SskFileStore {
+  const resolution = resolveSskFileStore();
+
+  if (!resolution.configured) {
+    throw new Error(
+      `No usable private file store (${resolution.reason}): set all of SSK_FILE_STORE_S3_*, or SSK_FILE_STORE_DIR, never both.`
+    );
+  }
+
+  return resolution.store;
 }

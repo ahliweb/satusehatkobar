@@ -81,7 +81,7 @@ import {
   SskFileStoreError,
   type SskFileStore
 } from "../../src/modules/ssk/application/file-store";
-import { uploadSignedFile } from "../../src/modules/ssk/application/signed-file";
+import { uploadSignedFile } from "../support/ssk-signed-file";
 import { SSK_EXPORT_ROLE_NAME } from "../../src/modules/ssk/domain/database-grants";
 import {
   parseCsvDocument,
