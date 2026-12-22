@@ -143,7 +143,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-22 - v0.29.0
 
-- Baris OD-11 (REQ-077): `SskSecondFactorNotice.astro`, `tests/support/ssk-second-factor.ts`, `tests/ssk-second-factor-notice.test.ts`, empat kalimat di `locales`, dan hasil bangkitan.
+- Baris OD-11 (REQ-077): `SskSecondFactorNotice.astro`, `apps/cms/tests/support/ssk-second-factor.ts`, `apps/cms/tests/ssk-second-factor-notice.test.ts`, empat kalimat di `locales`, dan hasil bangkitan.
 
 ### 2026-12-22 - v0.28.0
 
