@@ -14,11 +14,12 @@ import {
   STAFF_POSITION_MESSAGES,
   TRAVEL_CLASSES,
   validateStaffPositionQuery,
-  validateStaffPositionWrite
+  validateStaffPositionWrite,
+  type StaffPositionWriteInput
 } from "../src/modules/ssk/domain/staff-position-validation";
 
 const EMPLOYMENT = "00000000-0000-4000-8000-000000000302";
-const valid = {
+const valid: StaffPositionWriteInput = {
   employmentId: EMPLOYMENT,
   rankGrade: "Penata Muda, III/a",
   positionTitle: "Analis Contoh",

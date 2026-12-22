@@ -9,7 +9,7 @@
  */
 import type { Translator } from "../i18n/catalog";
 
-export function buildSskStaffPositionText(t: Translator) {
+export function buildSskStaffPositionText(t: Translator["t"]) {
   return {
     heading: t("Rank and position of the employees"),
     intro: t(
