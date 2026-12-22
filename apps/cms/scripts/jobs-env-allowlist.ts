@@ -884,6 +884,29 @@ export const JOB_SCOPED: readonly JobScopedSecret[] = [
       }
     ]
   },
+  // Satu Sehat Kobar (ADR-SSK-0015).
+  ...[
+    "SSK_FILE_STORE_S3_ACCESS_KEY_ID",
+    "SSK_FILE_STORE_S3_SECRET_ACCESS_KEY"
+  ].map((name) => ({
+    name,
+    reason:
+      "one half of the key pair for the private bucket of the signed scans; the pair of the jobs may only read, and still opens every scan with its names, employee numbers and signatures",
+    jobs: [
+      {
+        target: "ssk:files:scan",
+        reason: "reads every pending scan to have it judged"
+      },
+      {
+        target: "ssk:export",
+        reason: "reads the signed originals it copies into the export"
+      },
+      {
+        target: "ssk:file-store:check",
+        reason: "operator run: proves what the pair at hand may do"
+      }
+    ]
+  })),
   {
     name: "TELEGRAM_CHAT_ENCRYPTION_KEYS",
     reason:

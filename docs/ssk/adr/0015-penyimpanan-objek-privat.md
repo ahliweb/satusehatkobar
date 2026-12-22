@@ -45,12 +45,22 @@ Pilihan A.
 1. **Alur di luar transaksi.** Unggah: transaksi pertama memeriksa izin, idempotensi, dan mengunci kunci; `put` di luar transaksi; transaksi kedua memeriksa ulang status lalu menyisipkan baris. Unduh: baca baris di bawah RLS, commit, baru `get`. Ada batas waktu, `remove` upaya terbaik bila hasil `put` tidak pasti, dan cara menemukan objek yatim.
 2. **`null` hanya untuk kunci yang pasti tidak ada.** Bucket hilang, ditolak (403), dan jawaban lain menjadi `unavailable`. Pemindai memeriksa bucket di awal. Alasannya: `null` membuat berkas `rejected` secara permanen (`file-scan.ts`, `sql/9025`).
 3. **Peralihan.** Pemindai dihentikan selama berkas disalin dan sidiknya diverifikasi.
-4. **Penulisan bersyarat dibuktikan.** Klien S3 bawaan Bun mungkin tidak mendukung `If-None-Match` (belum diverifikasi). Syarat menerima penyedia: dua `put` serentak atas kunci yang sama menghasilkan tepat satu keberhasilan. HEAD lalu PUT tidak setara.
+4. **Penulisan bersyarat dibuktikan.** Klien S3 bawaan Bun tidak mendukung `If-None-Match` (diperiksa 2026-12-22, lihat Pelaksanaan). Syarat menerima penyedia: dua `put` serentak atas kunci yang sama menghasilkan tepat satu keberhasilan. HEAD lalu PUT tidak setara.
 5. **`get` membatasi ukuran saat membaca aliran**, bukan sesudahnya.
 
 ## Diputuskan 2026-12-22
 
 Penyedia: Cloudflare R2 (pemilik). Penyedia baru dipakai setelah syarat nomor 4 lulus pada R2.
+
+## Pelaksanaan (2026-12-22)
+
+Kodenya ada dan diuji terhadap server tiruan yang berbicara S3. Belum ada bucket, jadi belum ada yang dibuktikan pada R2.
+
+- **Penulisan bersyarat (syarat 4).** `Bun.S3Client` 1.4.5 tidak punya pilihan untuk `If-None-Match`. Karena itu adaptor membuat alamat bertanda tangan di dalam proses, berlaku 60 detik, dan mengirimnya sendiri dengan `If-None-Match: *`. Alamat itu tidak pernah masuk jawaban, log, atau galat.
+- **Pemeriksaan pada bucket nyata.** `bun run ssk:file-store:check` menjalankan syarat 4 lima kali dan memeriksa bahwa kunci yang tidak ada dijawab sebagai tidak ada. Dengan `--read-only` ia memeriksa bahwa penulisan dengan pasangan kunci pekerjaan latar ditolak. R2 baru dipakai setelah keduanya menjawab `OK`. Bagaimana R2 menjawab saat ia sendiri gagal tidak ikut diperiksa.
+- **Objek yang tidak ada (syarat 2)** kini menahan berkasnya dan tidak lagi menolaknya ([ADR-SSK-0008](0008-pemindaian-pindaian.md)). Bucket yang kosong, keliru, atau baru sebagian tersalin karena itu tidak membuat satu berkas pun ditolak, dan pemindai tidak perlu memeriksa bucketnya di awal.
+- **Dua pasang kunci.** Izin token R2 yang dipakai: "Object Read & Write" untuk `cms`, "Object Read only" untuk layanan `jobs` dan `jobs-dedicated`, masing-masing dibatasi ke satu bucket. Keduanya juga dapat mendaftar isi bucket.
+- **Berkas yatim (syarat 1)** dapat tertinggal bila proses mati, bila hasil `COMMIT` tidak diketahui, atau bila penyimpanan gagal saat mengunggah dan sekali lagi saat menghapus. Baris tanpa objek lebih buruk daripada objek tanpa baris, jadi pada keadaan kedua objeknya dibiarkan. Cara menemukannya ada di [penerapan.md](../penerapan.md) bagian 12.
 
 ## Belum diputuskan
 
