@@ -2,34 +2,34 @@
  * Signed scans of issued documents (S1/20; REQ-027, ALG-002, THR-011, THR-012;
  * contract operations `sskSignedFileUpload` and `sskSignedFileDownload`).
  *
- * The upload is one transaction in this order, so a refusal never leaves bytes
- * behind and never spends anything:
+ * The private store is called between two transactions, never inside one (ADR-SSK-0015):
+ * it may take seconds, and a transaction would hold a connection and the document that
+ * long. The routes own that order; the functions here are the steps.
  *
- *   1. the document is read in the caller's scope and locked; a document outside the
- *      scope is `not_found`, a revoked one is `state_conflict`;
- *   2. the same bytes uploaded before for this document are refused (`duplicate`:
- *      the replay refusal; the unique key of `sql/9023` is the second copy);
- *   3. the bytes go to the store under a fresh random key (a store that is missing or
- *      broken is `storage_unavailable`, and nothing else happens);
- *   4. the row is inserted, bound to the content fingerprint of the issued document,
- *      after the older files that were never clean are marked superseded. If the
- *      database refuses, the object is removed again.
+ * The upload, so that a refusal leaves no bytes behind:
  *
- * An object whose row is lost by a later rollback of the whole request is an orphan;
- * housekeeping lists the store against the table (docs/ssk/penerapan.md).
+ *   1. `checkSignedFileUpload`, in the first transaction: a document outside the caller's
+ *      scope is `not_found`, a revoked one is `state_conflict`, and the same bytes
+ *      uploaded before for this document are `duplicate` (the replay refusal; the unique
+ *      key of `sql/9023` is the second copy);
+ *   2. the bytes go to the store under a fresh random key;
+ *   3. `recordSignedFile`, in the second transaction: step 1 once more, because the
+ *      document may have changed meanwhile, then the row, bound to the content
+ *      fingerprint of the issued document, after the older files that were never clean
+ *      are marked superseded. When it is refused, the route removes the object.
  *
- * The download reads a file only when its scan is `clean` (THR-011) and checks the
+ * An object without a row remains when the process ends between the steps, or when nobody
+ * can tell whether the second transaction was committed. It is an orphan; housekeeping
+ * lists the store against the table (docs/ssk/penerapan.md).
+ *
+ * The download finds a file only when its scan is `clean` (THR-011) and checks the
  * SHA-256 of what the store returned against the one on record before a byte leaves
  * (integrity, THR-012 neighbours: a swapped object is never served).
  */
 import { scopePredicate } from "./duty-order-directory";
 import type { SskActorContext } from "./ssk-actor-context";
 import { SskFileStoreError, type SskFileStore } from "./file-store";
-import {
-  MAX_SIGNED_FILE_BYTES,
-  newStorageKey,
-  sha256Hex
-} from "../domain/signed-file";
+import { MAX_SIGNED_FILE_BYTES, sha256Hex } from "../domain/signed-file";
 
 export type ScanStatus = "pending" | "clean" | "rejected";
 
@@ -94,21 +94,17 @@ export async function liveSignedFiles(
 
 // --- upload ----------------------------------------------------------------------------------
 
+export type UploadRefusal =
+  "not_found" | "state_conflict" | "duplicate" | "scope_denied";
+
 export type UploadOutcome =
-  | { outcome: "ok"; file: SignedFileView }
-  | { outcome: "not_found" }
-  | { outcome: "state_conflict" }
-  | { outcome: "duplicate" }
-  | { outcome: "storage_unavailable" }
-  | { outcome: "scope_denied" };
+  { outcome: "ok"; file: SignedFileView } | { outcome: UploadRefusal };
 
 type PgErrorShape = {
   errno?: string | number;
   message?: string;
   constraint?: string;
 };
-
-type UploadRefusal = "STATE_CONFLICT" | "DUPLICATE" | "SCOPE_DENIED";
 
 /** Reads what the guards and keys of `sql/9023` and `sql/9024` refuse; `null` for anything else. */
 export function classifyFileError(error: unknown): UploadRefusal | null {
@@ -123,7 +119,7 @@ export function classifyFileError(error: unknown): UploadRefusal | null {
     case "STATE_CONFLICT":
     case "CONTENT_MISMATCH":
     case "DOCUMENT_NOT_FOUND":
-      return "STATE_CONFLICT";
+      return "state_conflict";
     default:
       break;
   }
@@ -132,32 +128,34 @@ export function classifyFileError(error: unknown): UploadRefusal | null {
     String(pg.errno ?? "") === "23505" &&
     pg.constraint === "awcms_ssk_document_files_replay_key"
   ) {
-    return "DUPLICATE";
+    return "duplicate";
   }
 
   if (String(pg.errno ?? "") === "42501") {
-    return "SCOPE_DENIED";
+    return "scope_denied";
   }
 
   return null;
 }
 
-export async function uploadSignedFile(
+/** Whether the caller may add this file to this document now. It locks the document. */
+export async function checkSignedFileUpload(
   tx: Bun.TransactionSQL,
   ctx: SskActorContext,
-  store: SskFileStore,
   documentId: string,
-  upload: { bytes: Uint8Array; fileSha256: string }
-): Promise<UploadOutcome> {
+  fileSha256: string
+): Promise<
+  { outcome: "ok"; contentSha256: string } | { outcome: UploadRefusal }
+> {
   const documents = (await tx`
-    SELECT doc.id, doc.status, doc.content_sha256
+    SELECT doc.status, doc.content_sha256
     FROM awcms_ssk_documents doc
     JOIN awcms_ssk_duty_orders d
       ON d.tenant_id = doc.tenant_id AND d.id = doc.duty_order_id
     WHERE doc.tenant_id = ${ctx.tenantId} AND doc.id = ${documentId}::uuid
       AND ${scopePredicate(tx, ctx)}
     FOR UPDATE OF doc
-  `) as { id: string; status: string; content_sha256: string }[];
+  `) as { status: string; content_sha256: string }[];
   const document = documents[0];
 
   if (!document) {
@@ -171,30 +169,34 @@ export async function uploadSignedFile(
   const earlier = (await tx`
     SELECT 1 AS found FROM awcms_ssk_document_files
     WHERE tenant_id = ${ctx.tenantId} AND document_id = ${documentId}::uuid
-      AND file_sha256 = ${upload.fileSha256}
+      AND file_sha256 = ${fileSha256}
   `) as unknown[];
 
-  if (earlier.length > 0) {
-    return { outcome: "duplicate" };
+  return earlier.length > 0
+    ? { outcome: "duplicate" }
+    : { outcome: "ok", contentSha256: document.content_sha256 };
+}
+
+/** Records a file that is in the store under `storageKey`, as pending. */
+export async function recordSignedFile(
+  tx: Bun.TransactionSQL,
+  ctx: SskActorContext,
+  documentId: string,
+  file: { storageKey: string; fileSha256: string; byteSize: number }
+): Promise<UploadOutcome> {
+  const check = await checkSignedFileUpload(
+    tx,
+    ctx,
+    documentId,
+    file.fileSha256
+  );
+
+  if (check.outcome !== "ok") {
+    return check;
   }
 
-  const key = newStorageKey(ctx.tenantId);
-
   try {
-    await store.put(key, upload.bytes);
-  } catch (error) {
-    if (error instanceof SskFileStoreError) {
-      return { outcome: "storage_unavailable" };
-    }
-
-    throw error;
-  }
-
-  let created: SignedFileView | null = null;
-  let refusal: UploadRefusal | null = null;
-
-  try {
-    await tx.savepoint(async (sp) => {
+    return await tx.savepoint(async (sp) => {
       // A replacement retires the older files that never became clean; a clean one
       // stays live until its replacement is clean too (the scanner supersedes it).
       await sp`
@@ -208,40 +210,25 @@ export async function uploadSignedFile(
         INSERT INTO awcms_ssk_document_files
           (tenant_id, document_id, document_content_sha256, storage_key,
            file_sha256, byte_size, file_kind, created_by)
-        VALUES (${ctx.tenantId}, ${documentId}::uuid, ${document.content_sha256},
-                ${key}, ${upload.fileSha256}, ${upload.bytes.length}, 'scan',
+        VALUES (${ctx.tenantId}, ${documentId}::uuid, ${check.contentSha256},
+                ${file.storageKey}, ${file.fileSha256}, ${file.byteSize}, 'scan',
                 ${ctx.actorId}::uuid)
         RETURNING id, file_sha256, byte_size, scan_status, created_at
       `) as FileRow[];
 
-      created = viewOf(rows[0]!);
+      return { outcome: "ok" as const, file: viewOf(rows[0]!) };
     });
   } catch (error) {
     // tx-swallow-ok: a refusal of the guards is an outcome, not a failure; the
     // savepoint has been rolled back and the transaction is still usable.
-    refusal = classifyFileError(error);
+    const refusal = classifyFileError(error);
 
     if (!refusal) {
-      await store.remove(key).catch(() => undefined);
       throw error;
     }
+
+    return { outcome: refusal };
   }
-
-  if (refusal || !created) {
-    // The row was refused: the object has no row, so it goes.
-    await store.remove(key).catch(() => undefined);
-
-    switch (refusal) {
-      case "DUPLICATE":
-        return { outcome: "duplicate" };
-      case "SCOPE_DENIED":
-        return { outcome: "scope_denied" };
-      default:
-        return { outcome: "state_conflict" };
-    }
-  }
-
-  return { outcome: "ok", file: created };
 }
 
 /** One file of a document in the caller's scope, as the contract's `SignedFile`; `null` if none. */
@@ -267,22 +254,19 @@ export async function getSignedFileView(
 
 // --- download --------------------------------------------------------------------------------
 
-export type DownloadOutcome =
-  | { outcome: "ok"; bytes: Uint8Array; fileSha256: string }
-  | { outcome: "not_found" }
-  | { outcome: "not_ready" }
-  | { outcome: "rejected" }
-  | { outcome: "object_missing" }
-  | { outcome: "integrity_mismatch" }
-  | { outcome: "storage_unavailable" };
+/** What the store needs to know of a file, and what its bytes must match. */
+export type LocatedFile = { storageKey: string; fileSha256: string };
 
-export async function readSignedFile(
+/** A clean file of a document in the caller's scope. */
+export async function locateSignedFile(
   tx: Bun.SQL,
   ctx: SskActorContext,
-  store: SskFileStore,
   documentId: string,
   fileId: string
-): Promise<DownloadOutcome> {
+): Promise<
+  | { outcome: "ok"; file: LocatedFile }
+  | { outcome: "not_found" | "not_ready" | "rejected" }
+> {
   const rows = (await tx`
     SELECT f.storage_key, f.file_sha256, f.scan_status
     FROM awcms_ssk_document_files f
@@ -309,10 +293,27 @@ export async function readSignedFile(
     return { outcome: "rejected" };
   }
 
+  return {
+    outcome: "ok",
+    file: { storageKey: file.storage_key, fileSha256: file.file_sha256 }
+  };
+}
+
+export type FetchOutcome =
+  | { outcome: "ok"; bytes: Uint8Array }
+  | {
+      outcome: "object_missing" | "integrity_mismatch" | "storage_unavailable";
+    };
+
+/** The bytes of a located file, checked against the fingerprint on record. No database access. */
+export async function fetchSignedFile(
+  store: SskFileStore,
+  file: LocatedFile
+): Promise<FetchOutcome> {
   let bytes: Uint8Array | null;
 
   try {
-    bytes = await store.get(file.storage_key, MAX_SIGNED_FILE_BYTES);
+    bytes = await store.get(file.storageKey, MAX_SIGNED_FILE_BYTES);
   } catch (error) {
     if (error instanceof SskFileStoreError) {
       return { outcome: "storage_unavailable" };
@@ -325,9 +326,7 @@ export async function readSignedFile(
     return { outcome: "object_missing" };
   }
 
-  if ((await sha256Hex(bytes)) !== file.file_sha256) {
-    return { outcome: "integrity_mismatch" };
-  }
-
-  return { outcome: "ok", bytes, fileSha256: file.file_sha256 };
+  return (await sha256Hex(bytes)) === file.fileSha256
+    ? { outcome: "ok", bytes }
+    : { outcome: "integrity_mismatch" };
 }

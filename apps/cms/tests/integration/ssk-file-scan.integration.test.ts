@@ -51,6 +51,7 @@ import {
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
+import { readSignedFile, uploadSignedFile } from "../support/ssk-signed-file";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { getDocumentView } from "../../src/modules/ssk/application/document-directory";
 import {
@@ -63,10 +64,6 @@ import {
   SskFileStoreError,
   type SskFileStore
 } from "../../src/modules/ssk/application/file-store";
-import {
-  readSignedFile,
-  uploadSignedFile
-} from "../../src/modules/ssk/application/signed-file";
 import { clearSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
 import {
   judgeSignedFile,
