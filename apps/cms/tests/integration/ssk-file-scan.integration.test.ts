@@ -113,12 +113,17 @@ function memoryStore() {
   };
 }
 
-const pdf = (label: string, padding = 0): Uint8Array =>
-  new Uint8Array([
-    ...encoder.encode(`%PDF-1.7\n% ${label}\n`),
-    ...new Uint8Array(padding).fill(0x20),
-    ...encoder.encode("\ntrailer\n%%EOF\n")
-  ]);
+// Filled and then written into, not spread: the ceiling test pads with 10 MiB.
+const pdf = (label: string, padding = 0): Uint8Array => {
+  const head = encoder.encode(`%PDF-1.7\n% ${label}\n`);
+  const tail = encoder.encode("\ntrailer\n%%EOF\n");
+  const bytes = new Uint8Array(head.length + padding + tail.length).fill(0x20);
+
+  bytes.set(head, 0);
+  bytes.set(tail, head.length + padding);
+
+  return bytes;
+};
 
 const scannerSaying = (
   answer: Awaited<ReturnType<SskFileScanner["scan"]>>
