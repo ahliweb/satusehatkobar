@@ -46,7 +46,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-22 - v0.2.38
 
-- Pemindai `clamd` menurut ADR-SSK-0008 (OD-26): adaptor `infrastructure/clamd-file-scanner.ts` (hanya jawaban bersih dari tanda tangan yang cukup baru yang membuka berkas), variabel `SSK_CLAMD_*`, `ops/ssk/clamav.override.yaml` dan `ops/ssk/clamd.conf`. `ssk:files:scan` kini menanyakan semua berkas yang menunggu, yang terbaru lebih dulu, bukan 50 per jalan, dan menyebut kode alasan berkas yang ditahan. Tanpa migrasi dan tanpa perubahan kontrak. Yang belum: memasang daemonnya (langkah operator, penerapan.md bagian 13), batas umur tanda tangan (pemilik), dan jadwalnya.
+- Pemindai `clamd` menurut ADR-SSK-0008 (OD-26): adaptor `infrastructure/clamd-file-scanner.ts` (hanya jawaban bersih dari tanda tangan yang cukup baru yang membuka berkas), variabel `SSK_CLAMD_*`, dan `ops/ssk/clamav.override.yaml` dengan dua layanan: daemon tanpa jalan keluar dan pengunduh tanda tangan. `ssk:files:scan` kini menanyakan semua berkas yang menunggu, yang terbaru lebih dulu, bukan 50 per jalan, dan menyebut kode alasan berkas yang ditahan. Berkas yang objeknya hilang ditahan, tidak lagi ditolak. Tanpa migrasi dan tanpa perubahan kontrak. Yang belum: memasang daemonnya (langkah operator, penerapan.md bagian 13), batas umur tanda tangan (pemilik), dan jadwalnya.
 
 ### 2026-12-22 - v0.2.37
 

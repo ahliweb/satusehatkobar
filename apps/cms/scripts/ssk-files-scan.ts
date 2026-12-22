@@ -118,7 +118,7 @@ async function main() {
             },
             detail:
               total.held > 0
-                ? `${total.held} file(s) are held in quarantine without a verdict (${reasons}); scanner: ${scanner.name}.${total.stoppedEarly ? " The run stopped early: older files were not asked about." : ""}`
+                ? `${total.held} file(s) are held in quarantine without a verdict (${reasons}); scanner: ${scanner.name}.${total.stoppedEarly ? " The run stopped early: older files, if any, were not asked about." : ""}`
                 : undefined
           };
         }

@@ -148,24 +148,29 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 
 - **Direktori (operator, atas keputusan pemilik, OD-25):** satu jalur mutlak di luar direktori yang dilayani web server, pada volume yang masuk cadangan host, pemilik pengguna layanan `cms`, mode `0700`. Variabel `SSK_FILE_STORE_DIR=<jalur mutlak>` ([penerapan.md](penerapan.md) bagian 12); mulai ulang `cms`. Tanpa variabel itu unggah dan unduh menjawab `503` dan **tidak ada** yang disimpan di mana pun.
 - **Layanan `jobs` juga membutuhkannya** untuk pemindaian. Ekspor keluar memasangnya sendiri, hanya-baca (bagian 15).
-- **Pemindai (OD-26, ADR-SSK-0008):** daemon ClamAV di server sendiri, layanan `clamav` di `ops/ssk/clamav.override.yaml`. **Belum dipasang**; langkahnya di penerapan.md bagian 13. `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur, menanyakan sisanya ke daemon, dan **menahan** (`pending`) setiap berkas yang tidak mendapat jawaban pasti. Berkas yang ditahan tidak dapat diunduh (`409 FILE_NOT_READY`). Itu keadaan aman, bukan galat.
+- **Pemindai (OD-26, ADR-SSK-0008):** daemon ClamAV di server sendiri, layanan `clamav` dan pengunduh tanda tangannya `clamav-signatures` di `ops/ssk/clamav.override.yaml`. **Belum dipasang**; langkahnya di penerapan.md bagian 13. `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur, menanyakan sisanya ke daemon, dan **menahan** (`pending`) setiap berkas yang tidak mendapat jawaban pasti. Berkas yang ditahan tidak dapat diunduh (`409 FILE_NOT_READY`). Itu keadaan aman, bukan galat.
 - **Berkas yatim** (unggah dibatalkan setelah berkas ditulis): jangan menghapus sendiri. Daftar kunci yang tidak ada di kolom `storage_key` tabel `awcms_ssk_document_files` ditinjau bersama pemilik. Pembersih terjadwal belum ada.
 - **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: `201`, `scanStatus: pending`, satu berkas bermode `0600` di direktori.
 
-**Kode alasan berkas yang ditahan.** Pekerjaan pemindaian mencetaknya di baris statusnya, misalnya `3 file(s) are held in quarantine: the scanner (clamd) could not give a verdict (scanner_not_reachable: 3)`.
+**Kode alasan berkas yang ditahan.** Pekerjaan pemindaian mencetaknya di baris statusnya, misalnya `3 file(s) are held in quarantine without a verdict (scan_limit_exceeded: 3); scanner: clamd.`, dan mencatat `fileId` tiap berkas di lognya. Bila daemonnya mati, hanya berkas yang sedang diperiksa saat itu yang disebut.
 
 | Kode | Arti | Tindakan |
 | --- | --- | --- |
 | `no_scanner_configured` | Pekerjaan berjalan tanpa alamat pemindai | Sertakan `ops/ssk/clamav.override.yaml` di perintah compose |
 | `signature_age_limit_missing`, `scanner_port_invalid` | Variabel `SSK_CLAMD_*` kosong atau bukan angka yang sah | Perbaiki `.env` stack; `config:validate` menyebut variabelnya |
 | `scanner_not_reachable` | Daemon mati, belum siap, atau tidak satu jaringan dengan `jobs` | `docker compose -p "$P" $F ps clamav` dan lognya; nyalakan lagi |
-| `signatures_outdated` | Tanda tangan lebih tua dari batas pemilik | Baca log `clamav`: `freshclam` gagal mengunduh, atau versinya sudah diblokir (penerapan.md bagian 13) |
+| `signatures_outdated` | Tanda tangan lebih tua dari batas pemilik | Baca log `clamav-signatures`: unduhannya gagal, atau versinya sudah diblokir (penerapan.md bagian 13) |
 | `signatures_age_unknown` | Daemon tidak menyebut tanggal tanda tangannya, atau jam salah satu mesin keliru | Periksa jam server dan log `clamav` |
-| `scanner_timeout`, `connection_lost` | Daemon tidak selesai menjawab atau memutus sambungan | Bila satu berkas: lihat baris di bawah. Bila semua: periksa memori dan log `clamav` |
+| `scanner_timeout`, `connection_lost` | Daemon tidak selesai menjawab atau memutus sambungan | Bila satu berkas: lihat baris `scan_limit_exceeded`. Bila semua: periksa memori dan log `clamav` |
 | `scan_limit_exceeded`, `stream_limit_exceeded` | Isi berkas itu melampaui batas pemeriksaan daemon | Minta operator surat memindai ulang lembarnya (200 dpi, hitam putih) dan mengunggah penggantinya |
+| `scanner_restarted` | Daemon mati saat memeriksa berkas itu dan hidup lagi | Bila berulang pada `fileId` yang sama, berkas itulah penyebabnya: minta penggantinya, dan laporkan versi ClamAV-nya |
+| `object_missing` | Objek berkas itu tidak ada di penyimpanan yang dibaca `jobs` | Pastikan `jobs` dan `cms` memakai penyimpanan yang sama, lalu pulihkan objeknya dari cadangan dengan kunci yang sama. Tanpa cadangan: minta pindaian baru; berkas yang sama persis ditolak sebagai duplikat |
+| `store_unavailable` | Penyimpanan tidak dapat dibaca | Bila satu berkas: periksa izin objeknya. Bila tiga berturut-turut, jalan itu berhenti: periksa penyimpanannya |
 | `unknown_answer`, `scanner_error` | Jawaban yang tidak dikenal | Catat versinya dan laporkan; jangan menandai berkas dengan tangan |
 
-Lima baris pertama menyangkut daemonnya, jadi jalan itu berhenti lebih awal; begitu pula `scanner_timeout` dan `connection_lost` bila daemonnya tidak lagi menjawab sama sekali. Sisanya menyangkut satu berkas, dan berkas lain tetap diperiksa. **Jangan mengubah `scan_status` dengan tangan** dan jangan menaikkan batas di `ops/ssk/clamd.conf` untuk meloloskan satu berkas.
+Lima baris pertama menyangkut daemonnya, jadi jalan itu berhenti lebih awal; begitu pula `scanner_timeout` dan `connection_lost` bila daemonnya tidak menjawab lagi selama satu menit. Sisanya menyangkut satu berkas, dan berkas lain tetap diperiksa. **Jangan mengubah `scan_status` dengan tangan** dan jangan menaikkan batas di `ops/ssk/clamd.conf` untuk meloloskan satu berkas.
+
+**Berkas yang lama diperiksa.** Berkas yang melampaui batas waktu daemon memakai 45 detik pada setiap jalan, dan satu jalan paling lama 15 menit. Bila belasan berkas seperti itu menunggu, berkas yang lebih tua dari mereka tidak sempat ditanya. Minta penggantinya; berkas yang sudah digantikan tidak ditanya lagi.
 
 ## 9. Batas memori kontainer
 

@@ -17,6 +17,7 @@ Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri
 
 - `compose.production.yaml`: templat topologi (PostgreSQL, `migrate`, `cms`, `jobs`, layanan cadangan). Tidak diubah untuk SSK.
 - `ops/ssk/traefik.override.yaml`: override kecil. Memasang `cms` di jaringan Traefik, menambah label, dan memberi nama wadah, volume, dan proyek per lingkungan agar dua stack tidak bertabrakan.
+- `ops/ssk/clamav.override.yaml` dengan `ops/ssk/clamd.conf` dan `ops/ssk/freshclam.conf`: pemindai berkas unggahan (bagian 13). Belum dipakai di server mana pun.
 - `ops/ssk/staging.env.example` dan `ops/ssk/production.env.example`: contoh variabel tingkat compose. Rahasia hanya berupa penanda.
 - `apps/cms/.env.example`: contoh konfigurasi aplikasi. Tidak diubah.
 
@@ -267,28 +268,35 @@ Pindaian yang diunggah tidak boleh dilayani sebelum diperiksa (THR-011), dan dok
 
 **Urutan pemeriksaan satu berkas.** Tidak ada langkah yang dapat meloloskan berkas sebelum langkah terakhir:
 
-1. Sidik jari (SHA-256) isi di penyimpanan dibandingkan dengan yang tercatat. Objek yang hilang atau berubah ditolak.
+1. Sidik jari (SHA-256) isi di penyimpanan dibandingkan dengan yang tercatat. Isi yang berubah **ditolak**. Objek yang tidak ada atau tidak dapat dibaca **menahan** berkasnya: penyimpanannya bisa salah atau belum lengkap, sedangkan penolakan tidak dapat ditarik kembali.
 2. Pemeriksaan struktur: tipe dinilai ulang dari isi, lalu PDF yang memuat skrip (`/JavaScript`, `/JS`), aksi peluncuran (`/Launch`), berkas tertanam, media kaya, pengiriman formulir, atau enkripsi **ditolak** (`rejected`) dengan kode alasan. Pemeriksaan ini tidak mengenali perangkat lunak berbahaya dan tidak dapat melihat ke dalam aliran terkompresi; ia hanya menyaring serangan paling murah.
 3. `clamd`. Hanya jawaban "bersih" dari daemon yang tanda tangannya cukup baru yang membuka berkas. Temuan menolaknya. Jawaban lain, waktu habis, atau sambungan yang putus **menahannya**: berkas tetap `pending`, tidak pernah dilayani, dokumennya tetap `issued`, dan ditanyakan lagi pada jalan berikutnya.
 
-Satu jalan menanyakan semua berkas yang menunggu, yang terbaru lebih dulu, sehingga berkas yang tidak pernah dapat dinilai tidak menghalangi yang lain. Jalan itu berhenti lebih awal hanya bila penyimpanan atau daemonnya sendiri tidak terjangkau. Selama ada berkas yang ditahan, pekerjaan berakhir `partial` (kode keluar 1) dan mencetak jumlah serta kode alasannya; arti tiap kode ada di [runbook-operasi.md](runbook-operasi.md) bagian 8. Tanpa `SSK_FILE_STORE_DIR` pekerjaan gagal (`failed`) dan tidak menyentuh apa pun.
+Satu jalan menanyakan semua berkas yang menunggu, yang terbaru lebih dulu, sehingga berkas yang tidak pernah dapat dinilai tidak menghalangi yang lain. Jalan itu berhenti lebih awal hanya bila penyimpanan atau daemonnya sendiri tidak terjangkau, dan baris statusnya menyebut hal itu. Selama ada berkas yang ditahan, pekerjaan berakhir `partial` (kode keluar 1) dan mencetak jumlah serta kode alasannya; arti tiap kode ada di [runbook-operasi.md](runbook-operasi.md) bagian 8. Tanpa `SSK_FILE_STORE_DIR` pekerjaan gagal (`failed`) dan tidak menyentuh apa pun.
 
-**Memasang `clamd` (operator server, setelah keputusan pemilik; belum dikerjakan).** Layanannya didefinisikan di `ops/ssk/clamav.override.yaml` dan dikonfigurasi `ops/ssk/clamd.conf`. Image-nya dipatok dengan digest dan berjalan tanpa root. Soketnya tidak meminta kata sandi, jadi hanya `jobs` yang satu jaringan dengannya: jangan menambahkan `ports:` atau layanan lain ke jaringan `scan`.
+**Memasang `clamd` (operator server, setelah keputusan pemilik; belum dikerjakan).** `ops/ssk/clamav.override.yaml` menambah dua layanan dari satu image yang dipatok dengan digest. Keduanya berjalan tanpa root:
 
-1. **Ukur memori bebas** server dengan `free -h`. Batas kontainernya 4 GiB (keputusan pemilik 2026-12-22). Bila server tidak menyisakan sebanyak itu, berhenti dan laporkan ke pemilik.
-2. **Isi `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS`** di berkas `.env` stack: umur terbesar, dalam hari, tanda tangan yang masih boleh menyatakan berkas bersih. Nilainya `(ditetapkan pemilik; belum ditetapkan)`. Selama kosong, compose menolak berjalan dengan override ini.
-3. **Pasang penyimpanan pindaian juga di `jobs`**, volume dan jalurnya sama dengan `cms` (bagian 12). Tanpa volume itu pekerjaan berhenti dan tidak menyentuh apa pun. Volume yang **salah** lebih berbahaya: direktorinya ada tetapi kosong, sehingga setiap berkas ditolak sebagai `object_missing`, dan penolakan tidak dapat ditarik kembali. Pastikan hitungan ini sama dengan jumlah berkas di `cms` sebelum pekerjaan pertama dijalankan:
+- `clamav`, daemon yang menilai berkas. Ia mengurai berkas asing, jadi jaringannya tidak punya jalan keluar dan ia tidak dapat mengubah tanda tangannya sendiri. Soketnya tidak meminta kata sandi: hanya `jobs` yang satu jaringan dengannya. Jangan menambahkan `ports:` atau layanan lain ke jaringan `scan`.
+- `clamav-signatures`, `freshclam` yang mengunduh tanda tangan baru. Ia punya jalan keluar dan tidak pernah menerima berkas.
+
+Langkahnya:
+
+1. **Ukur memori bebas** server dengan `free -h`. Kedua kontainer bersama dibatasi 4 GiB (keputusan pemilik 2026-12-22): 3 GiB untuk daemon dan 1 GiB untuk `freshclam`. Bila server tidak menyisakan sebanyak itu, berhenti dan laporkan ke pemilik.
+2. **Isi `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS`** di berkas `.env` stack: umur terbesar, dalam hari, tanda tangan yang masih boleh menyatakan berkas bersih. Nilainya `(ditetapkan pemilik; belum ditetapkan)`, sedikitnya 2: tanda tangan baru terbit sekali atau dua kali sehari, jadi batas 1 hari ikut menahan berkas saat semuanya berjalan baik. Selama kosong, compose menolak berjalan dengan override ini.
+3. **Pasang penyimpanan pindaian juga di `jobs`**, sama dengan `cms` (bagian 12). Berkas override yang memasangnya disebut `<override-penyimpanan>` di bawah. Penyimpanan yang salah menahan setiap berkas sebagai `object_missing`, jadi pastikan hitungan ini sama dengan jumlah berkas di `cms`:
 
 ```bash
+F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml -f <override-penyimpanan> -f ops/ssk/clamav.override.yaml"
 docker compose -p "$P" $F run --rm jobs sh -c 'find "$SSK_FILE_STORE_DIR/ssk-files" -type f | wc -l'
 ```
 
-4. **Nyalakan daemon** dan tunggu `healthy`. Sejak langkah ini `F` di semua perintah memuat ketiga berkas:
+4. **Nyalakan kedua layanan** dengan `F` yang sama. Kedua berkas konfigurasinya harus terbaca oleh semua pengguna (`-rw-r--r--`), karena kontainernya tidak berjalan sebagai root; clone yang dibuat dengan `umask 077` tidak memenuhinya. `clamav` harus menjadi `healthy`. Unduhan dari internet belum pernah dicoba dengan konfigurasi ini, jadi baca log `clamav-signatures` sampai ia menyatakan basis datanya mutakhir:
 
 ```bash
-F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml -f ops/ssk/clamav.override.yaml"
-docker compose -p "$P" $F up -d clamav
-docker compose -p "$P" $F ps clamav
+ls -l ops/ssk/clamd.conf ops/ssk/freshclam.conf
+docker compose -p "$P" $F up -d clamav clamav-signatures
+docker compose -p "$P" $F ps clamav clamav-signatures
+docker compose -p "$P" $F logs clamav-signatures
 ```
 
 5. **Jalankan pekerjaannya sekali.** Latihan kering tidak memindai apa pun; ia harus menyebut `scanner: clamd`:
@@ -298,18 +306,28 @@ docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan -- --dry-run
 docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan
 ```
 
-6. **Uji di staging dengan data sintetis:** unggah satu PDF sintetis dengan akun operator surat, jalankan pekerjaannya, dan pastikan berkas menjadi `clean`, dokumen menjadi `signed`, dan unduhan berhasil. Unggah PDF sintetis yang memuat `/JavaScript`: berkas menjadi `rejected` dengan alasan `script`. Hentikan daemon (`docker compose -p "$P" $F stop clamav`), unggah satu PDF lagi, dan pastikan pekerjaan berakhir `partial` dengan alasan `scanner_not_reachable` dan berkasnya tetap `pending`. Nyalakan daemon lagi.
+6. **Uji di staging dengan data sintetis**, dengan akun operator surat. Jalankan pekerjaannya setelah tiap unggahan:
+   - PDF sintetis biasa: berkas menjadi `clean`, dokumen menjadi `signed`, dan unduhannya berhasil.
+   - PDF sintetis yang memuat `/JavaScript`: berkas menjadi `rejected` dengan alasan `script`.
+   - Daemon dihentikan (`docker compose -p "$P" $F stop clamav`), lalu satu PDF sintetis lagi: pekerjaan berakhir `partial` dengan alasan `scanner_not_reachable` dan berkasnya tetap `pending`. Nyalakan daemonnya lagi dan jalankan pekerjaannya sekali lagi: berkas itu menjadi `clean`.
+   - PDF yang memuat berkas uji EICAR: berkas menjadi `rejected` dengan alasan `infected`. Ini membuktikan bahwa daemonnya mengenali ancaman. `eicar.com` adalah berkas uji 68 bita yang tidak berbahaya dari [eicar.org](https://www.eicar.org/download-anti-malware-testfile/); PDF-nya dibuat di mesin sendiri:
+
+```bash
+{ printf '%%PDF-1.7\n1 0 obj\n<< /Length 68 >>\nstream\n'; cat eicar.com
+  printf '\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%%%EOF\n'; } > eicar.pdf
+```
+
 7. **Jadwalkan** setelah langkah 6 lolos, misalnya tiap 5 menit. Selama satu jalan belum selesai, jalan berikutnya dilewati, jadi jadwal rapat aman. `ops/run-job-compose.sh` hanya membaca satu berkas compose (bagian 9) dan tidak akan menemukan daemonnya; panggil compose langsung:
 
 ```cron
-*/5 * * * * cd <direktori-stack> && docker compose -p <nama-project> -f compose.production.yaml -f ops/ssk/traefik.override.yaml -f ops/ssk/clamav.override.yaml run --rm jobs bun run ssk:files:scan
+*/5 * * * * cd <direktori-stack> && docker compose -p <nama-project> -f compose.production.yaml -f ops/ssk/traefik.override.yaml -f <override-penyimpanan> -f ops/ssk/clamav.override.yaml run --rm jobs bun run ssk:files:scan
 ```
 
-8. **Pantau.** `ssk:metrics:check` memberi peringatan `scan_pending` bila sebuah berkas menunggu lebih dari 15 menit (bagian 15). `freshclam` di dalam kontainer mengunduh tanda tangan baru sekali sehari; bila unduhannya berhenti, berkas mulai ditahan dengan alasan `signatures_outdated`.
+8. **Pantau.** `ssk:metrics:check` memberi peringatan `scan_pending` bila sebuah berkas menunggu lebih dari 15 menit (bagian 15). `freshclam` memeriksa tanda tangan baru 12 kali sehari, dan daemon memuatnya sendiri dalam sepuluh menit. Bila unduhannya berhenti, berkas mulai ditahan dengan alasan `signatures_outdated`.
 
 **Memperbarui ClamAV.** `bun run deps:freshness` ikut membandingkan versi yang dipatok. Seri 1.5 bukan seri dukungan panjang: menurut [kebijakan ClamAV](https://docs.clamav.net/faq/faq-eol.html), versi yang masa dukungnya berakhir dapat diblokir dari unduhan tanda tangan. Akibatnya bagi SSK adalah berkas ditahan, bukan berkas lolos. Ganti tag dan digest di override lewat pull request, lalu ulangi langkah 4 sampai 6 di staging.
 
-**Mundur:** hentikan `clamav` dan keluarkan `ops/ssk/clamav.override.yaml` dari `F`. Berkas yang belum dinilai ditahan lagi; yang sudah dinilai tidak berubah. Migrasi `9025` tidak punya langkah mundur terpisah.
+**Mundur:** hentikan `clamav` dan `clamav-signatures`, lalu keluarkan `ops/ssk/clamav.override.yaml` dari `F`. Berkas yang belum dinilai ditahan lagi; yang sudah dinilai tidak berubah. Migrasi `9025` tidak punya langkah mundur terpisah.
 
 ## 14. Ekspor keluar (S1/24)
 
@@ -419,7 +437,7 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 
 ### 2026-12-22 - v0.11.0
 
-- Bagian 13 ditulis ulang: adaptor `clamd` ada (ADR-SSK-0008), dipasang lewat `ops/ssk/clamav.override.yaml`; langkah operator dari ukuran memori sampai jadwal, dan cara memperbarui versinya. Batas umur tanda tangan menunggu pemilik.
+- Bagian 13 ditulis ulang: adaptor `clamd` ada (ADR-SSK-0008), dipasang lewat `ops/ssk/clamav.override.yaml` sebagai dua layanan, daemon tanpa jalan keluar dan pengunduh tanda tangan; langkah operator dari ukuran memori sampai jadwal, uji dengan berkas EICAR, dan cara memperbarui versinya. Objek yang hilang menahan berkas, tidak lagi menolaknya. Batas umur tanda tangan menunggu pemilik.
 
 ### 2026-12-22 - v0.10.0
 

@@ -118,6 +118,8 @@ async function privilegeProblems(sql: Bun.SQL): Promise<string[]> {
   `) as { what: string }[];
   // CREATE on the schema and the database is judged for every role by
   // `findRestrictedCreatePrivileges`. These are the two it needs, and the kind it does not.
+  // CASE, because the function raises for anything but a sequence, and only CASE fixes the
+  // order in which PostgreSQL asks two conditions.
   const around = (await sql`
     SELECT 'cannot use the schema public' AS what
       WHERE NOT has_schema_privilege(${ROLE}, 'public', 'USAGE')
@@ -127,8 +129,8 @@ async function privilegeProblems(sql: Bun.SQL): Promise<string[]> {
     UNION ALL
     SELECT 'over-granted: a privilege on the sequence ' || c.relname
       FROM pg_class c
-      WHERE c.relkind = 'S'
-        AND has_sequence_privilege(${ROLE}, c.oid, 'USAGE, SELECT, UPDATE')
+      WHERE CASE WHEN c.relkind = 'S'
+        THEN has_sequence_privilege(${ROLE}, c.oid, 'USAGE, SELECT, UPDATE') END
     ORDER BY 1
   `) as { what: string }[];
   const held = new Set(heldRows.map((row) => row.what));
