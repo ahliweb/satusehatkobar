@@ -136,26 +136,25 @@ CREATE POLICY awcms_audit_events_ssk_export_insert
 
 -- 5. The worker gives back what only the export used -----------------------------------------
 -- Revoking SELECT on a table also revokes every column grant on it (`sql/9025`, `sql/9026`).
-REVOKE SELECT ON
-  awcms_ssk_units,
-  awcms_ssk_unit_service_areas,
-  awcms_ssk_office_holders,
-  awcms_ssk_agendas,
-  awcms_ssk_agenda_events,
-  awcms_ssk_duty_orders,
-  awcms_ssk_duty_order_members,
-  awcms_ssk_duty_order_destinations,
-  awcms_ssk_approval_policies,
-  awcms_ssk_approval_policy_steps,
-  awcms_ssk_duty_order_rounds,
-  awcms_ssk_approval_steps,
-  awcms_ssk_approval_decisions,
-  awcms_ssk_document_templates,
-  awcms_ssk_number_sequences,
-  awcms_ssk_document_numbers,
-  awcms_ssk_documents,
-  awcms_ssk_document_files
-FROM awcms_worker;
+-- One table per statement, the form the replay of all grants can read (`sql/156`).
+REVOKE SELECT ON awcms_ssk_units FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_unit_service_areas FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_office_holders FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_agendas FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_agenda_events FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_duty_orders FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_duty_order_members FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_duty_order_destinations FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_approval_policies FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_approval_policy_steps FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_duty_order_rounds FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_approval_steps FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_approval_decisions FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_document_templates FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_number_sequences FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_document_numbers FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_documents FROM awcms_worker;
+REVOKE SELECT ON awcms_ssk_document_files FROM awcms_worker;
 
 GRANT SELECT (id, tenant_id, status, current_round)
   ON awcms_ssk_duty_orders TO awcms_worker;
