@@ -86,7 +86,8 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
     id: string,
     caption: string,
     rows: readonly Omit<SskMember, "id">[],
-    extra?: (member: Omit<SskMember, "id">, index: number) => Node
+    /** The last two cells of a row, "Team lead" and "Actions", while it is edited. */
+    extra?: (member: Omit<SskMember, "id">, index: number) => [Node, Node]
   ): HTMLElement {
     return table(
       id,
@@ -99,18 +100,16 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
         say("colUnit"),
         ...(extra ? [say("colLead"), say("colActions")] : [say("colLead")])
       ],
-      rows.map((member, index) =>
-        [
-          el("span", {}, member.name),
-          el("span", { class: "ssk-nip" }, member.nipMasked ?? "-"),
-          el("span", {}, member.rankGrade ?? "-"),
-          el("span", {}, member.positionTitle),
-          el("span", {}, member.unitName),
-          ...(extra
-            ? [extra(member, index)]
-            : [el("span", {}, member.isLead ? say("isLead") : "")])
-        ].flat()
-      )
+      rows.map((member, index) => [
+        el("span", {}, member.name),
+        el("span", { class: "ssk-nip" }, member.nipMasked ?? "-"),
+        el("span", {}, member.rankGrade ?? "-"),
+        el("span", {}, member.positionTitle),
+        el("span", {}, member.unitName),
+        ...(extra
+          ? extra(member, index)
+          : [el("span", {}, member.isLead ? say("isLead") : "")])
+      ])
     );
   }
 

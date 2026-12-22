@@ -27,6 +27,7 @@ import {
   formatPeriod
 } from "./ssk-duty-order-display";
 import {
+  choice,
   el,
   emptyState,
   field,
@@ -34,6 +35,7 @@ import {
   listProblem,
   pill,
   select,
+  sharing,
   table
 } from "./ssk-ui-kit";
 
@@ -75,44 +77,37 @@ export function mountSskDutyOrderList(
     "form",
     {
       id: "ssk-duty-filter-form",
-      class: "admin-create-form",
+      class: "admin-filter-form",
       novalidate: true,
-      "aria-labelledby": "ssk-duty-filter-legend"
+      "aria-label": say("filterLegend")
     },
-    el(
-      "p",
-      { class: "form-legend", id: "ssk-duty-filter-legend" },
-      say("filterLegend")
+    ...sharing(
+      field(
+        { id: "ssk-duty-search", label: say("fieldSearch") },
+        el("input", { type: "search", maxlength: "100" })
+      ),
+      select({ id: "ssk-duty-status", label: say("fieldStatusFilter") }, [
+        { value: "", label: say("optionAllStatuses") },
+        ...SSK_DUTY_ORDER_STATUSES.map((status) => ({
+          value: status,
+          label: say(DUTY_ORDER_STATUS_KEY[status])
+        }))
+      ])
     ),
-    ...field(
-      { id: "ssk-duty-search", label: say("fieldSearch") },
-      el("input", { type: "search", maxlength: "100" }),
-      say("hintSearch")
-    ),
-    ...select({ id: "ssk-duty-status", label: say("fieldStatusFilter") }, [
-      { value: "", label: say("optionAllStatuses") },
-      ...SSK_DUTY_ORDER_STATUSES.map((status) => ({
-        value: status,
-        label: say(DUTY_ORDER_STATUS_KEY[status])
-      }))
-    ]),
-    el(
-      "label",
-      { for: "ssk-duty-mine" },
-      el("input", { type: "checkbox", id: "ssk-duty-mine", name: "mine" }),
-      " ",
-      say("mineOnly")
+    choice(
+      { id: "ssk-duty-mine", label: say("mineOnly") },
+      { type: "checkbox", name: "mine" }
     ),
     el(
       "button",
-      { type: "submit", id: "ssk-duty-search-submit" },
+      { type: "submit", id: "ssk-duty-search-submit", class: "btn-secondary" },
       say("searchButton")
     ),
     el(
       "button",
       {
         type: "button",
-        class: "module-toggle",
+        class: "btn-secondary",
         id: "ssk-duty-clear",
         "data-ssk-clear": ""
       },
@@ -240,7 +235,7 @@ export function mountSskDutyOrderList(
             "a",
             {
               id: "ssk-duty-create",
-              class: "btn btn-primary",
+              class: "btn-primary",
               href: options.newHref
             },
             say("createOrder")

@@ -284,7 +284,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     const dialog = page.locator("#ssk-stepup-dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Kode autentikator").fill("123456");
-    await page.locator("#ssk-stepup-confirm").click();
+    await page.locator("#ssk-stepup-dialog-confirm").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Pejabat ditetapkan.");
     const log = await requests(page);
@@ -309,8 +309,8 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await force(page, "POST", "/api/v1/ssk/office-holders", "STEP_UP_REQUIRED");
     await page.locator("#ssk-holder-submit").click();
 
-    await page.locator("#ssk-stepup-code").fill("000000");
-    await page.locator("#ssk-stepup-confirm").click();
+    await page.locator("#ssk-stepup-dialog-code").fill("000000");
+    await page.locator("#ssk-stepup-dialog-confirm").click();
 
     await expect(page.locator("#ssk-holder-summary")).toContainText(
       "Kode tidak diterima. Tidak ada yang diubah."
@@ -358,7 +358,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
       .fill("Pejabat dipindahkan ke unit lain.");
     await page.locator("#ssk-revoke-submit").click();
     await expect(page.locator("#ssk-stepup-dialog")).toBeVisible();
-    await page.locator("#ssk-stepup-code").fill("123456");
+    await page.locator("#ssk-stepup-dialog-code").fill("123456");
     await forceResponse(
       page,
       "POST",
@@ -366,7 +366,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
       409,
       { code: "STATE_CONFLICT", message: "Masa ini sudah berakhir." }
     );
-    await page.locator("#ssk-stepup-confirm").click();
+    await page.locator("#ssk-stepup-dialog-confirm").click();
 
     await expect(page.locator("#ssk-revoke-summary")).toContainText(
       "Masa jabatan ini sudah berakhir."

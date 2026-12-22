@@ -26,21 +26,25 @@ import type {
 } from "./ssk-api-client";
 import type { SskStaffPositionText } from "./ssk-staff-position-text";
 import {
+  dialogBox,
   el,
   emptyState,
   field,
   fill,
+  formActions,
   formatCalendarDay,
+  formHeading,
   listProblem,
   pill,
   section,
   select,
   serverFieldErrors,
+  sharing,
   showErrors,
+  styled,
   summaryBox,
   table,
   wibToday,
-  type Child,
   type FieldErrors,
   type FieldSpec
 } from "./ssk-ui-kit";
@@ -61,22 +65,6 @@ function titleAndRank(position: SskStaffPosition): string {
   return position.rankGrade
     ? `${position.positionTitle} (${position.rankGrade})`
     : position.positionTitle;
-}
-
-function styled<T extends HTMLElement>(
-  node: T,
-  properties: Record<string, string>
-): T {
-  for (const [name, value] of Object.entries(properties)) {
-    node.style.setProperty(name, value);
-  }
-
-  return node;
-}
-
-/** One control under its label, with the hint and the error below it. */
-function group(...children: Child[]): HTMLElement {
-  return el("div", { class: "admin-field" }, ...children);
 }
 
 export function mountSskStaffPositions(
@@ -133,32 +121,25 @@ export function mountSskStaffPositions(
     "form",
     {
       id: "ssk-position-filter",
-      class: "admin-create-form",
+      class: "admin-filter-form",
       novalidate: true,
       "aria-labelledby": "ssk-positions-heading"
     },
-    styled(
-      group(
-        ...field(
-          { id: "ssk-position-search", label: say("fieldSearch") },
-          el("input", { type: "search", autocomplete: "off", maxlength: "100" })
-        )
+    ...sharing(
+      field(
+        { id: "ssk-position-search", label: say("fieldSearch") },
+        el("input", { type: "search", autocomplete: "off", maxlength: "100" })
       ),
-      { flex: "2 1 16rem" }
+      select({ id: "ssk-position-recorded", label: say("fieldRecorded") }, [
+        { value: "", label: say("showAll") },
+        { value: "missing", label: say("showMissing") }
+      ])
     ),
-    styled(
-      group(
-        ...select(
-          { id: "ssk-position-recorded", label: say("fieldRecorded") },
-          [
-            { value: "", label: say("showAll") },
-            { value: "missing", label: say("showMissing") }
-          ]
-        )
-      ),
-      { flex: "1 1 12rem" }
-    ),
-    el("button", { type: "submit", id: "ssk-position-apply" }, say("apply"))
+    el(
+      "button",
+      { type: "submit", id: "ssk-position-apply", class: "btn-secondary" },
+      say("apply")
+    )
   );
 
   const muted = (words: string): HTMLElement =>
@@ -336,9 +317,7 @@ export function mountSskStaffPositions(
     }
   } satisfies Record<string, FieldSpec>;
   const summary = summaryBox("ssk-position-summary");
-  const formTitle = styled(el("h3", { id: "ssk-position-title" }), {
-    margin: "0"
-  });
+  const formTitle = formHeading("ssk-position-title");
   const dayHint = (id: string): HTMLElement =>
     styled(el("p", { id, class: "cell-muted" }), { margin: "0" });
   const currentHint = dayHint("ssk-position-current");
@@ -353,43 +332,33 @@ export function mountSskStaffPositions(
     },
     formTitle,
     summary,
-    group(
-      ...field(
-        specs.positionTitle,
-        el("input", { type: "text", autocomplete: "off", maxlength: "160" })
-      )
+    field(
+      specs.positionTitle,
+      el("input", { type: "text", autocomplete: "off", maxlength: "160" })
     ),
-    group(
-      ...field(
-        specs.rankGrade,
-        el("input", { type: "text", autocomplete: "off", maxlength: "80" }),
-        say("hintRank")
-      )
+    field(
+      specs.rankGrade,
+      el("input", { type: "text", autocomplete: "off", maxlength: "80" }),
+      say("hintRank")
     ),
-    group(
-      ...select(
-        specs.travelClass,
-        [
-          { value: "", label: say("classChoose") },
-          { value: "A", label: say("classA") },
-          { value: "B", label: say("classB") },
-          { value: "C", label: say("classC") }
-        ],
-        say("hintClass")
-      )
+    select(
+      specs.travelClass,
+      [
+        { value: "", label: say("classChoose") },
+        { value: "A", label: say("classA") },
+        { value: "B", label: say("classB") },
+        { value: "C", label: say("classC") }
+      ],
+      say("hintClass")
     ),
-    group(
-      ...field(
-        specs.effectiveFrom,
-        el("input", { type: "date" }),
-        say("hintFrom")
-      ),
+    field(
+      specs.effectiveFrom,
+      el("input", { type: "date" }),
+      say("hintFrom"),
       currentHint,
       upcomingHint
     ),
-    el(
-      "div",
-      { class: "row-actions" },
+    formActions(
       el(
         "button",
         { type: "submit", id: "ssk-position-save", class: "btn-primary" },
@@ -406,23 +375,9 @@ export function mountSskStaffPositions(
       )
     )
   );
-  // The box of the admin's cards in place of the browser's own black frame.
-  const dialog = styled(
-    el(
-      "dialog",
-      { id: "ssk-position-dialog", "aria-labelledby": "ssk-position-title" },
-      form
-    ),
-    {
-      "box-sizing": "border-box",
-      width: "min(36rem, calc(100vw - 2rem))",
-      padding: "var(--sp-5)",
-      border: "1px solid var(--color-border)",
-      "border-radius": "var(--radius-md)",
-      background: "var(--color-surface)",
-      color: "var(--color-text)",
-      "box-shadow": "var(--shadow-lg)"
-    }
+  const dialog = dialogBox(
+    { id: "ssk-position-dialog", "aria-labelledby": "ssk-position-title" },
+    form
   );
   const control = (spec: FieldSpec): HTMLInputElement =>
     form.querySelector<HTMLInputElement>(`#${spec.id}`)!;

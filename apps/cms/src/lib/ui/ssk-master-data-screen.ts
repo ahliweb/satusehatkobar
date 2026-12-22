@@ -38,11 +38,6 @@
  */
 import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import {
-  promptStepUpCode,
-  STEP_UP_CANCELLED,
-  STEP_UP_FAILED
-} from "./commerce-stepup-client";
-import {
   SSK_CAPACITIES,
   SSK_ORG_LEVELS,
   SSK_ROLE_KEYS,
@@ -58,7 +53,31 @@ import {
   type SskUnitKind
 } from "./ssk-api-client";
 import type { SskUiText, SskUiTextKey } from "./ssk-master-data-text";
-import { tableCaption } from "./ssk-ui-kit";
+import {
+  askStepUpCodeIn,
+  dialogBox,
+  el,
+  emptyState,
+  failureText,
+  field,
+  fieldRow,
+  fill,
+  formActions,
+  formHeading,
+  listProblem,
+  pill,
+  section,
+  select,
+  serverFieldErrors,
+  showErrors,
+  stepUpDialog,
+  styled,
+  summaryBox,
+  table,
+  type FailureWords,
+  type FieldErrors,
+  type FieldSpec
+} from "./ssk-ui-kit";
 
 /**
  * What the caller may do, decided by the page with the platform's permission
@@ -87,44 +106,7 @@ export type SskScreenOptions = {
 export const SSK_STEP_UP_DIALOG_ID = "ssk-stepup-dialog";
 
 /** Hands the authenticator code prompt to `createSskApi({ askStepUpCode })`. */
-export function askSskStepUpCode(): Promise<string | null> {
-  return promptStepUpCode(SSK_STEP_UP_DIALOG_ID);
-}
-
-type Child = Node | string | null | undefined | false;
-type Attrs = Record<string, string | boolean | undefined>;
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Attrs = {},
-  ...children: Child[]
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-
-  for (const [name, value] of Object.entries(attrs)) {
-    if (value === undefined || value === false) continue;
-    if (value === true) node.setAttribute(name, "");
-    else node.setAttribute(name, value);
-  }
-
-  for (const child of children) {
-    if (child === null || child === undefined || child === false) continue;
-    node.append(
-      typeof child === "string" ? document.createTextNode(child) : child
-    );
-  }
-
-  return node;
-}
-
-function fill(target: HTMLElement, ...children: Child[]): void {
-  target.replaceChildren(
-    ...children.filter(
-      (child): child is Node | string =>
-        child !== null && child !== undefined && child !== false
-    )
-  );
-}
+export const askSskStepUpCode = askStepUpCodeIn(SSK_STEP_UP_DIALOG_ID);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LETTER_CODE = /^[A-Z0-9-]{2,20}$/;
@@ -267,9 +249,6 @@ const HOLDER_STATE_GLYPH: Record<HolderState, string> = {
   revoked: "\u2715"
 };
 
-type FieldErrors = Record<string, string>;
-type FieldSpec = { id: string; label: string };
-
 export function mountSskMasterData(
   root: HTMLElement,
   options: SskScreenOptions
@@ -320,270 +299,37 @@ export function mountSskMasterData(
     flash.hidden = false;
   }
 
-  function field(spec: FieldSpec, input: HTMLElement, hint?: string): Child[] {
-    input.id = spec.id;
-    input.setAttribute("name", spec.id.replace(/^ssk-[a-z]+-/, ""));
-    const describedBy = [hint ? `${spec.id}-hint` : "", `${spec.id}-error`]
-      .filter(Boolean)
-      .join(" ");
-    input.setAttribute("aria-describedby", describedBy);
-    const error = el("span", {
-      id: `${spec.id}-error`,
-      class: "admin-create-error"
-    });
-    error.hidden = true;
+  const words: FailureWords = {
+    accessDenied: say("errAccessDenied"),
+    secondFactor: say("errSecondFactor"),
+    stepUp: say("errStepUp"),
+    stepUpCancelled: say("errStepUpCancelled"),
+    stepUpNotActive: say("errStepUpNotActive"),
+    stepUpLocked: say("errStepUpLocked"),
+    stepUpFailed: say("errStepUpFailed"),
+    rate: say("errRate"),
+    notFound: say("errNotFound"),
+    stateConflict: say("errStateConflict"),
+    idempotency: say("errIdempotency"),
+    // No operation of this screen decides on somebody's own work.
+    selfDecision: say("errGeneric"),
+    stale: say("errStale"),
+    generic: say("errGeneric")
+  };
+  const listWords = {
+    denied: say("denied"),
+    loadError: say("loadError"),
+    retry: say("retry")
+  };
 
-    return [
-      el("label", { for: spec.id }, spec.label),
-      input,
-      hint
-        ? el("span", { id: `${spec.id}-hint`, class: "cell-muted" }, hint)
-        : null,
-      error
-    ];
-  }
-
-  function select(
-    spec: FieldSpec,
-    options_: { value: string; label: string }[],
-    hint?: string
-  ): Child[] {
-    return field(
-      spec,
-      el(
-        "select",
-        {},
-        ...options_.map((option) =>
-          el("option", { value: option.value }, option.label)
-        )
-      ),
-      hint
-    );
-  }
-
-  function summaryBox(id: string): HTMLElement {
-    const box = el("div", {
-      id,
-      class: "admin-create-error",
-      role: "alert",
-      tabindex: "-1"
-    });
-    box.hidden = true;
-
-    return box;
-  }
-
-  /** Rule 6 of docs/ssk/ux.md: the summary sits above the form and links to each field. */
-  function showErrors(
+  function flag(
     box: HTMLElement,
     form: HTMLElement,
     specs: FieldSpec[],
     errors: FieldErrors,
     general?: string
   ): void {
-    form.querySelectorAll<HTMLElement>("[id$='-error']").forEach((node) => {
-      node.hidden = true;
-      node.textContent = "";
-    });
-    form
-      .querySelectorAll("[aria-invalid]")
-      .forEach((node) => node.removeAttribute("aria-invalid"));
-
-    const items: Node[] = [];
-
-    for (const spec of specs) {
-      const message = errors[spec.id];
-      if (!message) continue;
-      const inline = form.querySelector<HTMLElement>(`#${spec.id}-error`);
-      if (inline) {
-        inline.textContent = message;
-        inline.hidden = false;
-      }
-      form.querySelector(`#${spec.id}`)?.setAttribute("aria-invalid", "true");
-      items.push(
-        el(
-          "li",
-          {},
-          el("a", { href: `#${spec.id}` }, `${spec.label}: ${message}`)
-        )
-      );
-    }
-
-    if (items.length === 0 && !general) {
-      box.hidden = true;
-      box.replaceChildren();
-
-      return;
-    }
-
-    fill(
-      box,
-      el("strong", {}, say("errSummary")),
-      general ? el("p", {}, general) : null,
-      items.length ? el("ul", {}, ...items) : null
-    );
-    box.hidden = false;
-    box.focus();
-  }
-
-  function failureText(failure: SskApiFailure): string {
-    switch (failure.code) {
-      case "ACCESS_DENIED":
-        return say("errAccessDenied");
-      case "MFA_ENROLMENT_REQUIRED":
-        return say("errSecondFactor");
-      case "STEP_UP_REQUIRED":
-        return say("errStepUp");
-      case STEP_UP_CANCELLED:
-        return say("errStepUpCancelled");
-      case STEP_UP_FAILED:
-        switch (failure.details?.reason) {
-          case "MFA_NOT_ACTIVE":
-            return say("errStepUpNotActive");
-          case "MFA_LOCKED":
-            return say("errStepUpLocked");
-          default:
-            return say("errStepUpFailed");
-        }
-      case "RATE_LIMITED":
-        return say("errRate");
-      case "STALE_VERSION":
-        return say("errStale");
-      case "NOT_FOUND":
-        return say("errNotFound");
-      case "STATE_CONFLICT":
-        return say("errStateConflict");
-      case "IDEMPOTENCY_CONFLICT":
-        return say("errIdempotency");
-      default:
-        return say("errGeneric");
-    }
-  }
-
-  /** Server field names to the ids of one form. */
-  function serverFieldErrors(
-    failure: SskApiFailure,
-    byName: Record<string, string>
-  ): FieldErrors {
-    const out: FieldErrors = {};
-    const fields = failure.details?.fields;
-
-    if (Array.isArray(fields)) {
-      for (const entry of fields as { field?: string; message?: string }[]) {
-        const base = (entry.field ?? "").split(".")[0] ?? "";
-        const id = byName[base];
-        if (id && entry.message) out[id] = out[id] ?? entry.message;
-      }
-    }
-
-    return out;
-  }
-
-  function table(
-    id: string,
-    captionText: string,
-    headers: string[],
-    rows: Node[][]
-  ): HTMLElement {
-    const captionId = `${id}-caption`;
-
-    return el(
-      "div",
-      {
-        class: "data-table-scroll",
-        role: "region",
-        tabindex: "0",
-        "aria-labelledby": captionId
-      },
-      el(
-        "table",
-        { id, class: "data-table data-table--stack" },
-        tableCaption(captionId, captionText),
-        el(
-          "thead",
-          {},
-          el(
-            "tr",
-            {},
-            ...headers.map((name) => el("th", { scope: "col" }, name))
-          )
-        ),
-        el(
-          "tbody",
-          {},
-          ...rows.map((cells) => {
-            const row = el(
-              "tr",
-              {},
-              ...cells.map((cell, index) => {
-                const td = el("td", { "data-label": headers[index] });
-                // A cell of buttons stacks label-over-control on a narrow screen
-                // (admin-screens.css), as the offices screen does.
-                if (
-                  cell instanceof HTMLElement &&
-                  cell.classList.contains("row-actions")
-                ) {
-                  td.classList.add("stacked-block");
-                }
-                td.append(cell);
-
-                return td;
-              })
-            );
-            // The stacked card of admin.css is `width: 100%` with a margin on
-            // both sides, which is 12 px wider than its container at 360 px.
-            row.style.setProperty("margin-inline", "0");
-
-            return row;
-          })
-        )
-      )
-    );
-  }
-
-  function emptyState(message: string): HTMLElement {
-    return el(
-      "div",
-      { class: "empty-state" },
-      el(
-        "span",
-        { class: "empty-state-icon", "aria-hidden": "true" },
-        "\u2302"
-      ),
-      el("span", { class: "empty-state-title" }, message)
-    );
-  }
-
-  function pill(label: string, tone: string, glyph: string): HTMLElement {
-    return el(
-      "span",
-      { class: "admin-status-pill", "data-tone": tone },
-      el("span", { "aria-hidden": "true" }, glyph),
-      " ",
-      label
-    );
-  }
-
-  function listProblem(
-    target: HTMLElement,
-    failure: SskApiFailure,
-    retryAttr: string
-  ): void {
-    fill(
-      target,
-      el(
-        "p",
-        { class: "state-notice state-notice--error", role: "alert" },
-        failure.code === "ACCESS_DENIED" ? say("denied") : say("loadError")
-      ),
-      failure.code === "ACCESS_DENIED"
-        ? null
-        : el(
-            "button",
-            { type: "button", class: "module-toggle", [retryAttr]: "" },
-            say("retry")
-          )
-    );
+    showErrors(box, form, specs, errors, say("errSummary"), general);
   }
 
   /**
@@ -693,78 +439,85 @@ export function mountSskMasterData(
   const unitsBody = el("div", { id: "ssk-units-body" });
   const unitsMore = el("div", { id: "ssk-units-more" });
   const unitSummary = summaryBox("ssk-unit-summary");
-  const unitLegend = el(
-    "p",
-    { class: "form-legend", id: "ssk-unit-legend" },
-    say("formCreateUnit")
+  const unitLegend = formHeading("ssk-unit-legend", say("formCreateUnit"));
+  const unitStatusRow = select(unitSpec("status"), [
+    { value: "active", label: say("statusActive") },
+    { value: "inactive", label: say("statusInactive") }
+  ]);
+  const unitCancel = el(
+    "button",
+    {
+      type: "button",
+      id: "ssk-unit-cancel",
+      class: "btn-secondary",
+      "data-ssk-cancel-edit": ""
+    },
+    say("cancel")
   );
-  const unitStatusRow = el("div", { id: "ssk-unit-status-row" });
-  unitStatusRow.hidden = true;
+  /** Where a picker says that it searches, or that nothing matches. */
+  const pickerStatus = (id: string): HTMLElement =>
+    el("span", { id, class: "cell-muted", role: "status" });
+  const officeStatus = pickerStatus("ssk-unit-officeId-status");
   const unitForm = el(
     "form",
     {
       id: "ssk-unit-form",
-      class: "admin-create-form",
+      class: "admin-card admin-form",
       novalidate: true,
       "aria-labelledby": "ssk-unit-legend"
     },
     unitLegend,
     unitSummary,
-    ...field(
-      unitSpec("officeSearch"),
-      el("input", { type: "search", autocomplete: "off", spellcheck: "false" })
+    fieldRow(
+      field(
+        unitSpec("officeSearch"),
+        el("input", {
+          type: "search",
+          autocomplete: "off",
+          spellcheck: "false"
+        })
+      ),
+      select(unitSpec("officeId"), [], say("hintOffice"), officeStatus)
     ),
-    ...select(unitSpec("officeId"), [], say("hintOffice")),
-    el("span", {
-      id: "ssk-unit-officeId-status",
-      class: "cell-muted",
-      role: "status"
-    }),
-    ...select(
-      unitSpec("unitKind"),
-      SSK_UNIT_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))
+    fieldRow(
+      select(
+        unitSpec("unitKind"),
+        SSK_UNIT_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) }))
+      ),
+      select(
+        unitSpec("orgLevel"),
+        SSK_ORG_LEVELS.map((level) => ({
+          value: level,
+          label: say(LEVEL_KEY[level])
+        }))
+      )
     ),
-    ...select(
-      unitSpec("orgLevel"),
-      SSK_ORG_LEVELS.map((level) => ({
-        value: level,
-        label: say(LEVEL_KEY[level])
-      }))
-    ),
-    ...field(
+    field(
       unitSpec("letterCode"),
       el("input", { type: "text", autocomplete: "off", maxlength: "20" }),
       say("hintLetterCode")
     ),
-    ...field(
+    field(
       unitSpec("letterheadAddress"),
       el("input", { type: "text", maxlength: "240" })
     ),
-    ...field(
+    field(
       unitSpec("letterheadContact"),
       el("input", { type: "text", maxlength: "240" })
     ),
     unitStatusRow,
-    el("button", { type: "submit", id: "ssk-unit-submit" }, say("saveUnit")),
-    el(
-      "button",
-      {
-        type: "button",
-        id: "ssk-unit-cancel",
-        class: "module-toggle",
-        "data-ssk-cancel-edit": ""
-      },
-      say("cancel")
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: "ssk-unit-submit", class: "btn-primary" },
+        say("saveUnit")
+      ),
+      unitCancel
     )
   );
-  fill(
-    unitStatusRow,
-    ...select(unitSpec("status"), [
-      { value: "active", label: say("statusActive") },
-      { value: "inactive", label: say("statusInactive") }
-    ])
-  );
-  (unitForm.querySelector("#ssk-unit-cancel") as HTMLElement).hidden = true;
+
+  unitStatusRow.hidden = true;
+  unitCancel.hidden = true;
 
   const input = (form: HTMLElement, id: string): HTMLInputElement =>
     form.querySelector<HTMLInputElement>(`#${id}`)!;
@@ -774,7 +527,7 @@ export function mountSskMasterData(
   const officePicker = bindPicker({
     box: input(unitForm, "ssk-unit-officeSearch"),
     list: picked(unitForm, "ssk-unit-officeId"),
-    status: unitForm.querySelector<HTMLElement>("#ssk-unit-officeId-status")!,
+    status: officeStatus,
     minLength: 0,
     search: (term) =>
       api.searchOffices({ search: term || undefined, limit: "25" }),
@@ -894,7 +647,7 @@ export function mountSskMasterData(
     });
 
     if (!result.ok) {
-      listProblem(unitsBody, result, "data-ssk-retry-units");
+      listProblem(unitsBody, result, "data-ssk-retry-units", listWords);
 
       return;
     }
@@ -910,7 +663,7 @@ export function mountSskMasterData(
   function setEditing(unit: SskUnit | null): void {
     state.editing = unit;
     unitLegend.textContent = unit ? say("formEditUnit") : say("formCreateUnit");
-    (unitForm.querySelector("#ssk-unit-cancel") as HTMLElement).hidden = !unit;
+    unitCancel.hidden = !unit;
     unitStatusRow.hidden = !unit;
     // The office of a registered unit does not change, and it is no longer a
     // candidate: show it as the one fixed choice while editing.
@@ -936,7 +689,7 @@ export function mountSskMasterData(
     input(unitForm, "ssk-unit-letterheadContact").value =
       unit?.letterheadContact ?? "";
     input(unitForm, "ssk-unit-status").value = unit?.status ?? "active";
-    showErrors(unitSummary, unitForm, unitSpecs, {});
+    flag(unitSummary, unitForm, unitSpecs, {});
     if (unit) input(unitForm, "ssk-unit-unitKind").focus();
   }
 
@@ -961,7 +714,7 @@ export function mountSskMasterData(
         : say("errRequired");
 
     if (Object.keys(errors).length > 0) {
-      showErrors(unitSummary, unitForm, unitSpecs, errors);
+      flag(unitSummary, unitForm, unitSpecs, errors);
 
       return;
     }
@@ -1001,14 +754,14 @@ export function mountSskMasterData(
       } else if (result.code === "STATE_CONFLICT") {
         fieldErrors["ssk-unit-officeId"] = say("errUnitConflict");
       } else if (Object.keys(fieldErrors).length === 0) {
-        general = failureText(result);
+        general = failureText(result, words);
       }
-      showErrors(unitSummary, unitForm, unitSpecs, fieldErrors, general);
+      flag(unitSummary, unitForm, unitSpecs, fieldErrors, general);
 
       return;
     }
 
-    showErrors(unitSummary, unitForm, unitSpecs, {});
+    flag(unitSummary, unitForm, unitSpecs, {});
     unitForm.reset();
     // Leaving edit mode also re-reads the office list: the office just
     // registered is no longer a candidate.
@@ -1038,62 +791,73 @@ export function mountSskMasterData(
   const holdersBody = el("div", { id: "ssk-holders-body" });
   const holderFilter = el("select", { id: "ssk-holder-filter" });
   const holderSummary = summaryBox("ssk-holder-summary");
+  const accountStatus = pickerStatus("ssk-holder-tenantUserId-status");
   const holderForm = el(
     "form",
     {
       id: "ssk-holder-form",
-      class: "admin-create-form",
+      class: "admin-card admin-form",
       novalidate: true,
       "aria-labelledby": "ssk-holder-legend"
     },
-    el(
-      "p",
-      { class: "form-legend", id: "ssk-holder-legend" },
-      say("formAssign")
-    ),
+    formHeading("ssk-holder-legend", say("formAssign")),
     holderSummary,
-    ...select(holderSpec("unitId"), []),
-    ...select(
-      holderSpec("roleKey"),
-      SSK_ROLE_KEYS.map((role) => ({ value: role, label: say(ROLE_KEY[role]) }))
+    fieldRow(
+      select(holderSpec("unitId"), []),
+      select(
+        holderSpec("roleKey"),
+        SSK_ROLE_KEYS.map((role) => ({
+          value: role,
+          label: say(ROLE_KEY[role])
+        }))
+      )
     ),
-    ...field(
-      holderSpec("userSearch"),
-      el("input", { type: "search", autocomplete: "off", spellcheck: "false" }),
-      say("hintUser")
+    fieldRow(
+      field(
+        holderSpec("userSearch"),
+        el("input", {
+          type: "search",
+          autocomplete: "off",
+          spellcheck: "false"
+        }),
+        say("hintUser")
+      ),
+      select(holderSpec("tenantUserId"), [], undefined, accountStatus)
     ),
-    ...select(holderSpec("tenantUserId"), []),
-    el("span", {
-      id: "ssk-holder-tenantUserId-status",
-      class: "cell-muted",
-      role: "status"
-    }),
-    ...select(
-      holderSpec("capacity"),
-      SSK_CAPACITIES.map((capacity) => ({
-        value: capacity,
-        label: say(CAPACITY_KEY[capacity])
-      }))
+    fieldRow(
+      select(
+        holderSpec("capacity"),
+        SSK_CAPACITIES.map((capacity) => ({
+          value: capacity,
+          label: say(CAPACITY_KEY[capacity])
+        }))
+      ),
+      field(
+        holderSpec("decreeRef"),
+        el("input", { type: "text", autocomplete: "off", maxlength: "120" })
+      )
     ),
-    ...field(
-      holderSpec("decreeRef"),
-      el("input", { type: "text", autocomplete: "off", maxlength: "120" })
+    fieldRow(
+      field(holderSpec("effectiveFrom"), el("input", { type: "date" })),
+      field(
+        holderSpec("effectiveTo"),
+        el("input", { type: "date" }),
+        say("hintTo")
+      )
     ),
-    ...field(holderSpec("effectiveFrom"), el("input", { type: "date" })),
-    ...field(
-      holderSpec("effectiveTo"),
-      el("input", { type: "date" }),
-      say("hintTo")
-    ),
-    el("button", { type: "submit", id: "ssk-holder-submit" }, say("assign"))
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: "ssk-holder-submit", class: "btn-primary" },
+        say("assign")
+      )
+    )
   );
 
   const accountPicker = bindPicker({
     box: input(holderForm, "ssk-holder-userSearch"),
     list: picked(holderForm, "ssk-holder-tenantUserId"),
-    status: holderForm.querySelector<HTMLElement>(
-      "#ssk-holder-tenantUserId-status"
-    )!,
+    status: accountStatus,
     minLength: 2,
     search: (term) => api.searchAccounts({ search: term, limit: "25" }),
     option: (account) => ({ value: account.tenantUserId, label: account.name }),
@@ -1179,7 +943,7 @@ export function mountSskMasterData(
     });
 
     if (!result.ok) {
-      listProblem(holdersBody, result, "data-ssk-retry-holders");
+      listProblem(holdersBody, result, "data-ssk-retry-holders", listWords);
 
       return;
     }
@@ -1215,7 +979,7 @@ export function mountSskMasterData(
     }
 
     if (Object.keys(errors).length > 0) {
-      showErrors(holderSummary, holderForm, holderSpecs, errors);
+      flag(holderSummary, holderForm, holderSpecs, errors);
 
       return;
     }
@@ -1239,14 +1003,14 @@ export function mountSskMasterData(
       if (result.code === "HOLDER_OVERLAP") {
         fieldErrors["ssk-holder-capacity"] = say("errHolderOverlap");
       } else if (Object.keys(fieldErrors).length === 0) {
-        general = failureText(result);
+        general = failureText(result, words);
       }
-      showErrors(holderSummary, holderForm, holderSpecs, fieldErrors, general);
+      flag(holderSummary, holderForm, holderSpecs, fieldErrors, general);
 
       return;
     }
 
-    showErrors(holderSummary, holderForm, holderSpecs, {});
+    flag(holderSummary, holderForm, holderSpecs, {});
     holderForm.reset();
     accountPicker.clear();
     notify(say("savedHolder"));
@@ -1255,26 +1019,35 @@ export function mountSskMasterData(
 
   // Revoke asks for a reason (docs/ssk/ux.md rule 5) in a native dialog.
   const revokeSummary = summaryBox("ssk-revoke-summary");
-  const revokeTitle = el("h3", { id: "ssk-revoke-title" });
+  const revokeTitle = formHeading("ssk-revoke-title");
   const revokeSpecs: FieldSpec[] = [
     { id: "ssk-revoke-reason", label: say("revokeReason") }
   ];
   const revokeForm = el(
     "form",
-    { id: "ssk-revoke-form", class: "admin-create-form", novalidate: true },
+    { id: "ssk-revoke-form", class: "admin-form", novalidate: true },
+    revokeTitle,
     revokeSummary,
-    ...field(revokeSpecs[0]!, el("textarea", { rows: "3", maxlength: "1000" })),
-    el("button", { type: "submit", id: "ssk-revoke-submit" }, say("revoke")),
-    el(
-      "button",
-      { type: "button", class: "module-toggle", "data-ssk-cancel-revoke": "" },
-      say("cancel")
+    field(revokeSpecs[0]!, el("textarea", { rows: "3", maxlength: "1000" })),
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: "ssk-revoke-submit", class: "btn-primary" },
+        say("revoke")
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "btn-secondary",
+          "data-ssk-cancel-revoke": ""
+        },
+        say("cancel")
+      )
     )
   );
-  const revokeDialog = el(
-    "dialog",
+  const revokeDialog = dialogBox(
     { id: "ssk-revoke-dialog", "aria-labelledby": "ssk-revoke-title" },
-    revokeTitle,
     revokeForm
   );
 
@@ -1283,7 +1056,7 @@ export function mountSskMasterData(
 
     if (!state.revoking) return;
     if (reason.length < 10) {
-      showErrors(revokeSummary, revokeForm, revokeSpecs, {
+      flag(revokeSummary, revokeForm, revokeSpecs, {
         "ssk-revoke-reason": say("errReasonShort")
       });
 
@@ -1293,20 +1066,20 @@ export function mountSskMasterData(
     const result = await api.revokeOfficeHolder(state.revoking.id, reason);
 
     if (!result.ok) {
-      showErrors(
+      flag(
         revokeSummary,
         revokeForm,
         revokeSpecs,
         {},
         result.code === "STATE_CONFLICT"
           ? say("errTermEnded")
-          : failureText(result)
+          : failureText(result, words)
       );
 
       return;
     }
 
-    showErrors(revokeSummary, revokeForm, revokeSpecs, {});
+    flag(revokeSummary, revokeForm, revokeSpecs, {});
     revokeDialog.close();
     revokeForm.reset();
     state.revoking = null;
@@ -1326,17 +1099,23 @@ export function mountSskMasterData(
     "form",
     {
       id: "ssk-areas-form",
-      class: "admin-create-form",
+      class: "admin-card admin-form",
       novalidate: true,
       "aria-label": say("areasHeading")
     },
     areasSummary,
-    ...field(
+    field(
       areaSpecs[0]!,
       el("textarea", { rows: "5", spellcheck: "false" }),
       say("hintVillages")
     ),
-    el("button", { type: "submit", id: "ssk-areas-submit" }, say("saveAreas"))
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: "ssk-areas-submit", class: "btn-primary" },
+        say("saveAreas")
+      )
+    )
   );
   areasForm.hidden = true;
 
@@ -1371,7 +1150,7 @@ export function mountSskMasterData(
   async function loadAreas(unitId: string): Promise<void> {
     state.areasUnitId = unitId;
     (areasSelect as HTMLSelectElement).value = unitId;
-    showErrors(areasSummary, areasForm, areaSpecs, {});
+    flag(areasSummary, areasForm, areaSpecs, {});
 
     if (!unitId) {
       state.areas = null;
@@ -1389,7 +1168,7 @@ export function mountSskMasterData(
     if (!result.ok) {
       state.areas = null;
       areasForm.hidden = true;
-      listProblem(areasBody, result, "data-ssk-retry-areas");
+      listProblem(areasBody, result, "data-ssk-retry-areas", listWords);
 
       return;
     }
@@ -1407,7 +1186,7 @@ export function mountSskMasterData(
     const codes = [...new Set(lines)];
 
     if (codes.some((code) => !VILLAGE_CODE.test(code)) || codes.length > 100) {
-      showErrors(areasSummary, areasForm, areaSpecs, {
+      flag(areasSummary, areasForm, areaSpecs, {
         "ssk-areas-villageCodes": say("errFormat")
       });
 
@@ -1439,15 +1218,16 @@ export function mountSskMasterData(
           errors,
           serverFieldErrors(result, { villageCodes: "ssk-areas-villageCodes" })
         );
-        if (Object.keys(errors).length === 0) general = failureText(result);
+        if (Object.keys(errors).length === 0)
+          general = failureText(result, words);
       }
-      showErrors(areasSummary, areasForm, areaSpecs, errors, general);
+      flag(areasSummary, areasForm, areaSpecs, errors, general);
 
       return;
     }
 
     state.areas = result.data;
-    showErrors(areasSummary, areasForm, areaSpecs, {});
+    flag(areasSummary, areasForm, areaSpecs, {});
     renderAreas();
     notify(say("savedAreas"));
   }
@@ -1474,56 +1254,12 @@ export function mountSskMasterData(
 
   // ---- assemble ----------------------------------------------------------------
 
-  const section = (
-    id: string,
-    heading: string,
-    ...children: Child[]
-  ): HTMLElement =>
-    el(
-      "section",
-      { id, class: "admin-section", "aria-labelledby": `${id}-heading` },
-      el("h2", { id: `${id}-heading`, class: "admin-section-title" }, heading),
-      ...children
-    );
-
-  // The step-up prompt: a native dialog, filled in by `promptStepUpCode`
-  // (commerce-stepup-client.ts, the helper the other admin screens use).
-  const stepUpDialog = el(
-    "dialog",
-    {
-      id: SSK_STEP_UP_DIALOG_ID,
-      role: "alertdialog",
-      "aria-labelledby": "ssk-stepup-title",
-      "aria-describedby": "ssk-stepup-message"
-    },
-    el(
-      "div",
-      { class: "admin-create-form" },
-      el("h3", { id: "ssk-stepup-title" }, say("stepUpTitle")),
-      el("p", { id: "ssk-stepup-message" }, say("stepUpMessage")),
-      el("label", { for: "ssk-stepup-code" }, say("stepUpCode")),
-      el("input", {
-        id: "ssk-stepup-code",
-        name: "code",
-        type: "text",
-        inputmode: "numeric",
-        autocomplete: "one-time-code",
-        spellcheck: "false",
-        maxlength: "20"
-      }),
-      el(
-        "button",
-        { type: "button", class: "module-toggle", "data-stepup-cancel": "" },
-        say("cancel")
-      ),
-      el(
-        "button",
-        { type: "button", id: "ssk-stepup-confirm", "data-stepup-confirm": "" },
-        say("stepUpConfirm")
-      )
-    )
-  );
-
+  /** A list of units that acts as soon as one is chosen. */
+  const unitChooser = (label: string, list: HTMLElement): HTMLElement =>
+    styled(field({ id: list.id, label }, list), {
+      "max-inline-size": "24rem",
+      "margin-block-end": "var(--sp-4)"
+    });
   const canAssign = caps.assignHolders && caps.manageUnits;
 
   fill(
@@ -1540,8 +1276,7 @@ export function mountSskMasterData(
       ? section(
           "ssk-holders",
           say("holdersHeading"),
-          el("label", { for: "ssk-holder-filter" }, say("filterUnit")),
-          holderFilter,
+          unitChooser(say("filterUnit"), holderFilter),
           holdersBody,
           // The account picker is gated by `ssk.units.manage`, so assigning
           // needs both keys to be usable.
@@ -1551,13 +1286,18 @@ export function mountSskMasterData(
     section(
       "ssk-areas",
       say("areasHeading"),
-      el("label", { for: "ssk-areas-unit" }, say("areasUnit")),
-      areasSelect,
+      unitChooser(say("areasUnit"), areasSelect),
       areasBody,
       caps.manageUnits ? areasForm : null
     ),
     caps.revokeHolders && caps.readHolders ? revokeDialog : null,
-    stepUpDialog
+    stepUpDialog(SSK_STEP_UP_DIALOG_ID, {
+      title: say("stepUpTitle"),
+      message: say("stepUpMessage"),
+      code: say("stepUpCode"),
+      confirm: say("stepUpConfirm"),
+      cancel: say("cancel")
+    })
   );
   renderAreas();
 
@@ -1590,7 +1330,7 @@ export function mountSskMasterData(
     if (!holder) return;
     state.revoking = holder;
     revokeTitle.textContent = say("revokeTitle", { holder: holder.holderName });
-    showErrors(revokeSummary, revokeForm, revokeSpecs, {});
+    flag(revokeSummary, revokeForm, revokeSpecs, {});
     revokeForm.reset();
     revokeDialog.showModal();
     input(revokeForm, "ssk-revoke-reason").focus();
