@@ -2390,8 +2390,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * `PER_FILE_BUDGET_BYTES`. The page script gained 600 B and the shared API client 103 B
  * (two methods). The form binds through `admin-form-client.ts` and its words are
  * rendered into the page. Same rounding rule as the raises above.
+ *
+ * **The warning on missing positions of Satu Sehat Kobar S1/33 (derived product) then
+ * raises it to @BUDGET_EN@ B**, MEASURED @MEASURED_EN@ B on a local build of the S1/33 head
+ * (+@DELTA_EN@ B over the 747,472 B of v0.2.0). The delta is the notice in the last step of
+ * the duty order wizard that names the executors whose letter would print dots. The
+ * names come with the approval preview, so there is no request of its own. Same rounding
+ * rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 747_500;
+export const APP_BUDGET_BYTES = @BUDGET_TS@;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
