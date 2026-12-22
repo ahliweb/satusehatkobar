@@ -17,4 +17,4 @@ The earlier AWCMS-Micro tree is retired and the product starts again from its co
 - The template's plans, research and design drops for its store, booking and CRM products are removed. Links to them now point at the template's base commit.
 - `bun run ssk:spec:check` proves that the specification agrees with itself.
 - A clickable prototype is ready for usability tests.
-- No SSK feature code exists. It waits for Gate 9.
+- The rebuild itself holds no SSK feature code. Slice S1 followed under the owner's exception to Gate 9 (ADR-SSK-0014).
