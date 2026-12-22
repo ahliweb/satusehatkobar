@@ -12,8 +12,9 @@
  *     examined, so it is neither clean nor infected;
  *   - signatures that are too old, or whose age cannot be read.
  *
- * One instance serves one run. It reads the age of the signatures once, and when the
- * daemon stops answering it says so for every later file without asking again.
+ * One instance serves one run. It reads the age of the signatures once. A daemon that goes
+ * down on a file gets a minute to come back, because the files after it should not wait for
+ * the one that broke it. When it stays away, every later file is told so without asking.
  *
  * The socket has no authentication, so it belongs on a network that only the scan job
  * and the daemon share (`ops/ssk/clamav.override.yaml`).
@@ -31,6 +32,8 @@ export type ClamdSettings = {
   questionTimeoutMs?: number;
   /** For one file, in milliseconds. */
   scanTimeoutMs?: number;
+  /** For a daemon that went down to answer again, in milliseconds. */
+  restartTimeoutMs?: number;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +44,10 @@ const QUESTION_TIMEOUT_MS = 5_000;
  * daemon's own answer and not with a cut connection.
  */
 export const CLAMD_SCAN_TIMEOUT_MS = 60_000;
+
+/** Docker starts it again, and loading the signatures took it 12 to 14 seconds. */
+const RESTART_TIMEOUT_MS = 60_000;
+const RESTART_POLL_MS = 500;
 
 /** An answer is one short line; a longer one is not an answer. */
 const MAX_ANSWER_BYTES = 4096;
@@ -191,6 +198,7 @@ export function createClamdFileScanner(
 ): SskFileScanner {
   const questionTimeoutMs = settings.questionTimeoutMs ?? QUESTION_TIMEOUT_MS;
   const scanTimeoutMs = settings.scanTimeoutMs ?? CLAMD_SCAN_TIMEOUT_MS;
+  const restartTimeoutMs = settings.restartTimeoutMs ?? RESTART_TIMEOUT_MS;
   let signaturesChecked = false;
   let downBecause: string | null = null;
 
@@ -213,6 +221,26 @@ export function createClamdFileScanner(
     return ageDays > settings.maxSignatureAgeDays
       ? "signatures_outdated"
       : null;
+  }
+
+  async function isAlive(): Promise<boolean> {
+    const answer = await ask(settings, "PING", questionTimeoutMs);
+
+    return answer.ok && answer.text === "PONG";
+  }
+
+  async function comesBack(): Promise<boolean> {
+    const until = Date.now() + restartTimeoutMs;
+
+    while (Date.now() < until) {
+      await Bun.sleep(RESTART_POLL_MS);
+
+      if (await isAlive()) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   function down(reason: string): ScanVerdict {
@@ -245,11 +273,17 @@ export function createClamdFileScanner(
       }
 
       // The exchange broke. A daemon that still answers makes it a matter of this file.
-      const alive = await ask(settings, "PING", questionTimeoutMs);
+      if (await isAlive()) {
+        return { verdict: "unavailable", reason: answer.reason };
+      }
 
-      return alive.ok && alive.text === "PONG"
-        ? { verdict: "unavailable", reason: answer.reason }
-        : down(answer.reason);
+      if (await comesBack()) {
+        signaturesChecked = false;
+
+        return { verdict: "unavailable", reason: "scanner_restarted" };
+      }
+
+      return down(answer.reason);
     }
   };
 }

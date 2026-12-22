@@ -122,12 +122,13 @@ describe("examine (the decision for one file)", () => {
     expect(calls).toEqual([PLAIN.length]);
   });
 
-  test("a missing object and a changed object are rejected, and the scanner is not asked", async () => {
+  test("a missing object holds the file, a changed one rejects it, and the scanner is not asked", async () => {
     const { scanner, calls } = answering({ verdict: "clean" });
 
     expect(await examine(null, "a".repeat(64), scanner)).toEqual({
-      result: "rejected",
-      reason: "object_missing"
+      result: "held",
+      reason: "object_missing",
+      scannerDown: false
     });
     expect(await examine(PLAIN, "a".repeat(64), scanner)).toEqual({
       result: "rejected",
