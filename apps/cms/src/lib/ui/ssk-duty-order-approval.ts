@@ -219,24 +219,28 @@ function missingPositions(
   say: SayDutyOrder,
   members: readonly { name: string }[]
 ): HTMLElement | null {
-  return members.length === 0
-    ? null
-    : el(
-        "div",
-        {
-          id: "ssk-duty-missing-positions",
-          class: "state-notice state-notice--denied",
-          role: "alert"
-        },
-        el(
-          "p",
-          {},
-          el("span", { "aria-hidden": "true" }, "\u26A0"),
-          " ",
-          say("previewMissingPositions")
-        ),
-        el("ul", {}, ...members.map((member) => el("li", {}, member.name)))
-      );
+  if (members.length === 0) return null;
+
+  const notice = el(
+    "div",
+    {
+      id: "ssk-duty-missing-positions",
+      class: "state-notice state-notice--denied",
+      role: "alert"
+    },
+    el(
+      "p",
+      {},
+      el("span", { "aria-hidden": "true" }, "\u26A0"),
+      " ",
+      say("previewMissingPositions")
+    ),
+    el("ul", {}, ...members.map((member) => el("li", {}, member.name)))
+  );
+
+  notice.style.setProperty("margin-block-start", "var(--sp-3)");
+
+  return notice;
 }
 
 /**
