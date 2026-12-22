@@ -21,12 +21,19 @@ import { createFilesystemFileStore } from "../src/modules/ssk/infrastructure/fil
 import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 
 const enc = new TextEncoder();
-const pdf = (padding = 0) =>
-  new Uint8Array([
-    ...enc.encode("%PDF-1.7\nbody\n"),
-    ...new Uint8Array(padding).fill(0x20),
-    ...enc.encode("%%EOF\n")
-  ]);
+// Filled and then written into, not spread: the ceiling test pads with 10 MiB, and
+// spreading ten million bytes through an array literal outlasted the 5 s default of
+// a test on a busy machine.
+const pdf = (padding = 0) => {
+  const head = enc.encode("%PDF-1.7\nbody\n");
+  const tail = enc.encode("%%EOF\n");
+  const bytes = new Uint8Array(head.length + padding + tail.length).fill(0x20);
+
+  bytes.set(head, 0);
+  bytes.set(tail, head.length + padding);
+
+  return bytes;
+};
 
 describe("judgeSignedFile (type from content, exact ceiling)", () => {
   test("a PDF is accepted, version 1.x and 2.x", () => {

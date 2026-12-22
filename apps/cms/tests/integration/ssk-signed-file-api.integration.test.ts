@@ -602,15 +602,24 @@ const suiteBody = () => {
     );
   const encoder = new TextEncoder();
 
-  /** A small file shaped like a PDF; `label` makes the bytes (and the SHA-256) differ. */
-  const pdfBytes = (label: string, padding = 0): Uint8Array =>
-    new Uint8Array([
-      ...encoder.encode(
-        `%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n% ${label}\n`
-      ),
-      ...new Uint8Array(padding).fill(0x20),
-      ...encoder.encode("trailer\n<< /Root 1 0 R >>\n%%EOF\n")
-    ]);
+  /**
+   * A small file shaped like a PDF; `label` makes the bytes (and the SHA-256) differ.
+   * Filled and then written into, not spread: the ceiling test pads with 10 MiB.
+   */
+  const pdfBytes = (label: string, padding = 0): Uint8Array => {
+    const head = encoder.encode(
+      `%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n% ${label}\n`
+    );
+    const tail = encoder.encode("trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+    const bytes = new Uint8Array(head.length + padding + tail.length).fill(
+      0x20
+    );
+
+    bytes.set(head, 0);
+    bytes.set(tail, head.length + padding);
+
+    return bytes;
+  };
 
   function callRaw(
     handler: Parameters<typeof invoke>[0],

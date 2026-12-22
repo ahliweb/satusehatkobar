@@ -231,6 +231,11 @@ describe("openapi bundle — truncated scalar detection (Issue #786)", () => {
   // mentioning their own issue number) and left pre-existing instances
   // silently truncated in the published bundle for releases. The bundler must
   // now fail loudly instead of emitting the corrupted text.
+  //
+  // "Satu Sehat Kobar" (ssk, awcms-one derived product): the next two tests
+  // build the whole bundle twice each and carried no budget. On a busy machine
+  // they took 5.1 s to 10.2 s against the 5 s default, so they carry the 60 s
+  // of their two neighbours below. A candidate to propose upstream.
   test("an unquoted plain scalar truncated at ' #' throws TruncatedScalarError naming the fragment", async () => {
     const truncated = path.join(
       ROOT,
@@ -243,7 +248,7 @@ describe("openapi bundle — truncated scalar detection (Issue #786)", () => {
     await expect(
       buildBundledDocument(ROOT, { extraFragmentFiles: [truncated] })
     ).rejects.toThrow(/carries a same-line " #"/);
-  });
+  }, 60_000);
 
   test("a correct value followed by a genuine, unrelated same-line comment also throws -- this repo disallows the shape entirely because it's indistinguishable from truncation", async () => {
     // This is the false-positive shape flagged in PR #796's review: a plain
@@ -268,7 +273,7 @@ describe("openapi bundle — truncated scalar detection (Issue #786)", () => {
     await expect(
       buildBundledDocument(ROOT, { extraFragmentFiles: [genuineComment] })
     ).rejects.toThrow(/genuinely IS an unrelated comment/);
-  });
+  }, 60_000);
 
   // Whole-repo scan: regenerates the full bundle; exceeds the 5 s default under load.
   test("the same prose, correctly double-quoted, does not false-positive", async () => {
