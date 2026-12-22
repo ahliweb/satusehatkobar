@@ -79,7 +79,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 9. Layar mitra tidak memuat istilah dinas. "Kegiatan", bukan "agenda"; "unit yang dapat dihubungi", bukan "penyelenggara ST".
 10. Layar yang membagikan ke luar selalu menyebut siapa yang akan melihatnya, sebelum tombolnya ditekan.
 11. Label tepat di atas isiannya; petunjuk dan galatnya tepat di bawah isian itu. Kotak centang dan tombol radio berada di kiri namanya.
-12. Di setiap formulir dan dialog hanya tombol kirimnya yang tampil sebagai tombol utama. Lebar dialog paling besar 36 rem.
+12. Di setiap formulir dan dialog hanya tombol kirimnya yang tampil sebagai tombol utama; di dialog tombol itu paling akhir. Lebar dialog paling besar 36 rem.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -176,7 +176,7 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 
 ### 2026-12-23 - v0.3.3
 
-- Aturan layar 11 dan 12: letak label, petunjuk, galat, dan pilihan; satu tombol utama per formulir dan dialog; lebar dialog (#265). Prototipe sudah memakai susunan ini; layar aplikasinya disamakan.
+- Aturan layar 11 dan 12: letak label, petunjuk, galat, dan pilihan; satu tombol utama per formulir dan dialog, dan letaknya di dialog; lebar dialog (#265). Prototipe sudah memakai susunan ini; layar aplikasinya disamakan.
 
 ### 2026-12-22 - v0.3.2
 

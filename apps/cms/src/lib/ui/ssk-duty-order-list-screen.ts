@@ -21,9 +21,8 @@ import {
 } from "./ssk-api-client";
 import { sayDutyOrder, type SskDutyOrderText } from "./ssk-duty-order-text";
 import {
-  DUTY_ORDER_STATUS_GLYPH,
   DUTY_ORDER_STATUS_KEY,
-  DUTY_ORDER_STATUS_TONE,
+  dutyOrderStatusPill,
   formatPeriod
 } from "./ssk-duty-order-display";
 import {
@@ -33,7 +32,6 @@ import {
   field,
   fill,
   listProblem,
-  pill,
   select,
   sharing,
   table
@@ -126,11 +124,7 @@ export function mountSskDutyOrderList(
       el("span", {}, formatPeriod(item.startsOn, item.endsOn)),
       el("span", {}, String(item.memberCount)),
       el("span", {}, item.hasCost ? say("costYes") : say("costNo")),
-      pill(
-        say(DUTY_ORDER_STATUS_KEY[item.status]),
-        DUTY_ORDER_STATUS_TONE[item.status],
-        DUTY_ORDER_STATUS_GLYPH[item.status]
-      ),
+      dutyOrderStatusPill(say, item.status),
       el("span", {}, item.activeRoleLabel ?? say("noHolder"))
     ];
   }

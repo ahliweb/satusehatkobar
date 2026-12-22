@@ -440,15 +440,18 @@ export function mountSskTemplates(
               document.createTextNode(
                 template.signerTitle ?? say("noSignerTitle")
               ),
-              el(
-                "ol",
-                {
-                  class: "ssk-blocks",
-                  id: `ssk-template-blocks-${template.id}`
-                },
-                ...template.blocks.map((block) =>
-                  el("li", {}, blockLine(block))
-                )
+              styled(
+                el(
+                  "ol",
+                  {
+                    class: "ssk-blocks",
+                    id: `ssk-template-blocks-${template.id}`
+                  },
+                  ...template.blocks.map((block) =>
+                    el("li", {}, blockLine(block))
+                  )
+                ),
+                { "text-align": "start" }
               ),
               actions
             ];

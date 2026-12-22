@@ -335,7 +335,12 @@ export function mountSskApprovalPolicies(
     );
 
     // Each line begins with its own number.
-    return styled(steps, { "list-style": "none", margin: "0", padding: "0" });
+    return styled(steps, {
+      "list-style": "none",
+      margin: "0",
+      padding: "0",
+      "text-align": "start"
+    });
   }
 
   function renderPolicies(): void {

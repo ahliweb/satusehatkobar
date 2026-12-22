@@ -58,7 +58,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-23 - v0.2.49
 
-- Formulir, tombol, dan dialog di dua belas layar SSK disusun menurut rancangan (NFR-05, #265): label tepat di atas isiannya, satu tombol utama per formulir, dialog paling lebar 36 rem, dan lima langkah wizard kembali sebaris. Uji peramban mengukurnya pada 1280 dan 360 px, dengan kebijakan halaman milik platform. Belum dipasang di server.
+- Formulir, tombol, dan dialog di dua belas layar SSK disusun menurut rancangan (NFR-05, #265): label tepat di atas isiannya, satu tombol utama per formulir, dialog paling lebar 36 rem, dan lima langkah wizard kembali sebaris. Layar Surat menyebut setiap status ST dengan kata, dan kolom pejabat berbunyi "Jabatan" dan "Unit", bukan "Kantor" dan "Satuan". Uji peramban mengukurnya pada 1280 dan 360 px, dengan kebijakan halaman milik platform. Belum dipasang di server.
 
 ### 2026-12-23 - v0.2.48
 

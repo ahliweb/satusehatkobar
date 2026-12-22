@@ -173,6 +173,17 @@ export function toolButton(label: string, attrs: Attrs): HTMLElement {
   );
 }
 
+/** A link drawn as a tool button. The platform styles only the button itself. */
+export function toolLink(label: string, attrs: Attrs): HTMLElement {
+  return styled(el("a", { class: "module-toggle", ...attrs }, label), {
+    display: "inline-flex",
+    "align-items": "center",
+    "justify-content": "center",
+    "text-align": "center",
+    "text-decoration": "none"
+  });
+}
+
 export function toolRow(...tools: Child[]): HTMLElement {
   return el("div", { class: "row-actions" }, ...tools);
 }

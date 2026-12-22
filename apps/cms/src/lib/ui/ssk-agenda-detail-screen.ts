@@ -50,7 +50,7 @@ import {
 } from "./ssk-agenda-screen";
 import type { SskAgendaText, SskAgendaTextKey } from "./ssk-agenda-text";
 import type { SskAgenda, SskApi, SskUnit } from "./ssk-api-client";
-import { askDialog, el, fill, pill, section } from "./ssk-ui-kit";
+import { askDialog, el, fill, pill, section, styled } from "./ssk-ui-kit";
 
 export type SskAgendaDetailOptions = {
   text: SskAgendaText;
@@ -143,7 +143,9 @@ export function mountSskAgendaDetail(
       )
     ]
   });
-  const editHost = el("div", { id: "ssk-agenda-edit-host" });
+  const editHost = styled(el("div", { id: "ssk-agenda-edit-host" }), {
+    "margin-block-start": "var(--sp-4)"
+  });
 
   async function loadUnits(): Promise<void> {
     const units: SskUnit[] = [];

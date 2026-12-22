@@ -3163,6 +3163,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "Organization level": ["Tingkat organisasi"],
   "Organization logo (media object UUID)": ["Logo organisasi (UUID objek media)"],
   "Organization name": ["Nama organisasi"],
+  "Organizational unit": ["Unit"],
   "Organizing unit": ["Unit penyelenggara"],
   "Origin header": ["Header Origin"],
   "Original payment method": ["Metode pembayaran asal"],

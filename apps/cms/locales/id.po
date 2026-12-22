@@ -18466,6 +18466,9 @@ msgstr "Langkah putaran persetujuan ini"
 msgid "Office held"
 msgstr "Jabatan"
 
+msgid "Organizational unit"
+msgstr "Unit"
+
 msgid "Official"
 msgstr "Pejabat"
 

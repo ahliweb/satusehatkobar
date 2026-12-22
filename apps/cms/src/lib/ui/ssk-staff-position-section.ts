@@ -361,17 +361,17 @@ export function mountSskStaffPositions(
     formActions(
       el(
         "button",
-        { type: "submit", id: "ssk-position-save", class: "btn-primary" },
-        say("save")
-      ),
-      el(
-        "button",
         {
           type: "button",
           class: "btn-secondary",
           "data-ssk-position-cancel": ""
         },
         say("cancel")
+      ),
+      el(
+        "button",
+        { type: "submit", id: "ssk-position-save", class: "btn-primary" },
+        say("save")
       )
     )
   );

@@ -843,7 +843,7 @@ export async function mountSskDutyOrder(
 
     // The table has a frame of its own and needs the width of the page.
     form.classList.remove("admin-card");
-    styled(form, { "max-width": "none" });
+    styled(form, { "max-width": "none", "margin-block-end": "var(--sp-5)" });
 
     return section(
       "ssk-duty-members",

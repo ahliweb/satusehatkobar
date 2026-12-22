@@ -63,6 +63,7 @@ import {
   section,
   select,
   sharing,
+  styled,
   table,
   wibToday
 } from "./ssk-ui-kit";
@@ -208,12 +209,15 @@ export function mountSskAgendaList(
 
   // ---- the period ----------------------------------------------------------
 
-  const periodBar = el("div", {
-    id: "ssk-agenda-period",
-    class: "row-actions",
-    role: "group",
-    "aria-label": say("headingMonth", { month: monthLabel(state.month) })
-  });
+  const periodBar = styled(
+    el("div", {
+      id: "ssk-agenda-period",
+      class: "row-actions",
+      role: "group",
+      "aria-label": say("headingMonth", { month: monthLabel(state.month) })
+    }),
+    { "margin-block-end": "var(--sp-4)" }
+  );
   const periodLabel = el("strong", {
     id: "ssk-agenda-month",
     "aria-live": "polite"
@@ -274,7 +278,9 @@ export function mountSskAgendaList(
 
   // ---- the calendar ----------------------------------------------------------
 
-  const calendarHost = el("div", { id: "ssk-agenda-calendar" });
+  const calendarHost = styled(el("div", { id: "ssk-agenda-calendar" }), {
+    "margin-block-end": "var(--sp-4)"
+  });
   const dayNote = el("p", { id: "ssk-agenda-day-note", class: "cell-muted" });
 
   function renderCalendar(): void {

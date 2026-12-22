@@ -28,7 +28,14 @@ import { isCancellable, isIssued, reasonIsValid } from "./ssk-approval-logic";
 import { stepsTable, timelineSection } from "./ssk-approval-parts";
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
 import type { SayDutyOrder } from "./ssk-duty-order-text";
-import { askDialog, el, fill, section, type AskDialog } from "./ssk-ui-kit";
+import {
+  askDialog,
+  el,
+  fill,
+  section,
+  toolLink,
+  type AskDialog
+} from "./ssk-ui-kit";
 
 export type ApprovalPanelOptions = {
   say: SayDutyOrder;
@@ -172,15 +179,10 @@ export async function mountApprovalPanel(
       ? el(
           "p",
           { id: "ssk-duty-documents" },
-          el(
-            "a",
-            {
-              id: "ssk-duty-documents-link",
-              class: "module-toggle",
-              href: options.documentsHref(order.id)
-            },
-            say("openLetters")
-          )
+          toolLink(say("openLetters"), {
+            id: "ssk-duty-documents-link",
+            href: options.documentsHref(order.id)
+          })
         )
       : null;
   const timeline = el(

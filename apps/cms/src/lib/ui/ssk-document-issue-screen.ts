@@ -51,7 +51,11 @@ import {
   type SskDocumentText,
   type SskDocumentTextKey
 } from "./ssk-document-text";
-import { formatPeriod } from "./ssk-duty-order-display";
+import {
+  DUTY_ORDER_STATUS_KEY,
+  dutyOrderStatusPill,
+  formatPeriod
+} from "./ssk-duty-order-display";
 import {
   askStepUpCodeIn,
   el,
@@ -69,6 +73,9 @@ import {
   stepUpDialog,
   summaryBox,
   table,
+  toolButton,
+  toolLink,
+  toolRow,
   versionState,
   wibToday,
   type FieldSpec
@@ -113,12 +120,6 @@ export const askSskDocumentStepUpCode = askStepUpCodeIn(
 const MAX_POLLS = 24;
 const MAX_LIST_PAGES = 5;
 
-const ORDER_STATUS_KEY: Record<string, SskDocumentTextKey> = {
-  approved: "statusApproved",
-  issued: "statusIssued",
-  signed: "statusSigned",
-  revoked: "statusRevoked"
-};
 const DOCUMENT_STATUS_KEY: Record<SskDocument["status"], SskDocumentTextKey> = {
   issued: "statusIssued",
   signed: "statusSigned",
@@ -312,8 +313,6 @@ export function mountSskDocumentIssue(
   // ---- drawing: the header and the checks (UI-12, UI-10) -----------------------------
 
   function renderHead(order: SskDutyOrder): void {
-    const status = ORDER_STATUS_KEY[order.status];
-
     fill(
       head,
       el(
@@ -324,13 +323,7 @@ export function mountSskDocumentIssue(
       el(
         "p",
         {},
-        status
-          ? pill(
-              say(status),
-              order.status === "revoked" ? "danger" : "success",
-              "\u2713"
-            )
-          : el("span", {}, order.status),
+        dutyOrderStatusPill(say, order.status),
         " ",
         el(
           "span",
@@ -502,9 +495,7 @@ export function mountSskDocumentIssue(
           "p",
           { id: "ssk-doc-not-approved", class: "state-notice" },
           say("notApprovedNote", {
-            status: ORDER_STATUS_KEY[order.status]
-              ? say(ORDER_STATUS_KEY[order.status]!).toLowerCase()
-              : order.status
+            status: say(DUTY_ORDER_STATUS_KEY[order.status]).toLowerCase()
           })
         )
       );
@@ -686,15 +677,10 @@ export function mountSskDocumentIssue(
       el("br"),
       el("span", { class: "cell-muted" }, formatBytes(file.byteSize)),
       file.scanStatus === "clean"
-        ? el(
-            "a",
-            {
-              class: "module-toggle",
-              href: api.signedFileUrl(document.id, file.id),
-              "data-ssk-download": document.id
-            },
-            say("downloadFile")
-          )
+        ? toolLink(say("downloadFile"), {
+            href: api.signedFileUrl(document.id, file.id),
+            "data-ssk-download": document.id
+          })
         : null,
       file.scanStatus === "pending"
         ? el("p", { class: "cell-muted" }, say("pendingNote"))
@@ -706,47 +692,21 @@ export function mountSskDocumentIssue(
   }
 
   function actionsCell(document: SskDocument): Node {
-    const cell = el("div", { class: "row-actions" });
-
-    cell.append(
-      el(
-        "a",
-        {
-          class: "module-toggle",
-          href: options.printHref(document.id),
-          "data-ssk-print": document.id
-        },
-        say("printLink")
-      )
+    return toolRow(
+      toolLink(say("printLink"), {
+        href: options.printHref(document.id),
+        "data-ssk-print": document.id
+      }),
+      caps.update && canUpload(document)
+        ? toolButton(
+            document.signedFile ? say("replaceButton") : say("uploadButton"),
+            { "data-ssk-upload": document.id }
+          )
+        : null,
+      caps.revoke && canRevoke(document)
+        ? toolButton(say("revokeButton"), { "data-ssk-revoke": document.id })
+        : null
     );
-    if (caps.update && canUpload(document)) {
-      cell.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
-            "data-ssk-upload": document.id
-          },
-          document.signedFile ? say("replaceButton") : say("uploadButton")
-        )
-      );
-    }
-    if (caps.revoke && canRevoke(document)) {
-      cell.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
-            "data-ssk-revoke": document.id
-          },
-          say("revokeButton")
-        )
-      );
-    }
-
-    return cell;
   }
 
   function documentRow(document: SskDocument): Node[] {

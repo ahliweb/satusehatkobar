@@ -66,6 +66,7 @@ import {
   showErrors,
   summaryBox,
   table,
+  toolLink,
   type FieldSpec
 } from "./ssk-ui-kit";
 
@@ -170,15 +171,10 @@ export function mountSskApprovals(
           ? pill(say("overlapBadge"), "warning", "\u26A0")
           : null
       ),
-      el(
-        "a",
-        {
-          class: "module-toggle",
-          href: options.reviewHref(task.id),
-          "data-ssk-review": task.id
-        },
-        say("openReview")
-      )
+      toolLink(say("openReview"), {
+        href: options.reviewHref(task.id),
+        "data-ssk-review": task.id
+      })
     ];
   }
 

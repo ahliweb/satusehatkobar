@@ -292,6 +292,12 @@ function findings(mainAction: string | null): string[] {
 
     if (main.length > 1)
       out.push(`several main buttons: ${main.map(words).join(", ")}`);
+    const last = Array.from(form.querySelectorAll("button"))
+      .filter(shown)
+      .pop();
+
+    if (form instanceof HTMLDialogElement && last && !main.includes(last))
+      out.push(`dialog whose last button is not the main one: ${words(last)}`);
   }
   for (const grid of all<HTMLTableElement>("table")) {
     const columns = grid.tHead?.rows[0]?.cells.length ?? 0;
@@ -314,18 +320,48 @@ function findings(mainAction: string | null): string[] {
       out.push(`numbered twice: ${words(item)}`);
   }
   const boxes = all(
-    ".data-table-scroll, .admin-card, .admin-create-form, .state-notice, .empty-state"
+    ".data-table-scroll, .admin-card, .state-notice, .empty-state, button, a.module-toggle, a.btn-primary, a.btn-secondary"
   );
 
-  for (const box of boxes) {
-    const next = box.nextElementSibling;
+  for (const [index, upper] of boxes.entries()) {
+    for (const lower of boxes.slice(index + 1)) {
+      if (
+        upper.contains(lower) ||
+        lower.contains(upper) ||
+        upper.closest("dialog") !== lower.closest("dialog")
+      )
+        continue;
+      const a = upper.getBoundingClientRect();
+      const b = lower.getBoundingClientRect();
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const gap = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
 
-    if (!next || !boxes.includes(next)) continue;
-    const gap =
-      next.getBoundingClientRect().top - box.getBoundingClientRect().bottom;
-
-    if (gap < 8) out.push(`boxes that touch: ${words(box)} / ${words(next)}`);
+      if (across > 0 && gap < 4)
+        out.push(`boxes that touch: ${words(upper)} / ${words(lower)}`);
+    }
   }
+  for (const link of all("a.module-toggle, a.btn-primary, a.btn-secondary")) {
+    const range = document.createRange();
+
+    range.selectNodeContents(link);
+    const text = range.getBoundingClientRect();
+    const box = link.getBoundingClientRect();
+    const middle = (text.top + text.bottom - box.top - box.bottom) / 2;
+
+    if (link.getClientRects().length > 1 || Math.abs(middle) > 3)
+      out.push(`link not drawn as one button: ${words(link)}`);
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+
+  while (texts.nextNode()) {
+    const code = /\b[a-z]+(?:_[a-z]+)+\b/.exec(texts.currentNode.textContent!);
+
+    if (code && shown(texts.currentNode.parentElement!))
+      out.push(`a code in place of a word: ${code[0]}`);
+  }
+  for (const item of all("td li"))
+    if (!["left", "start"].includes(getComputedStyle(item).textAlign))
+      out.push(`list that does not start at the left: ${words(item)}`);
   for (const control of all("button, input, select, textarea")) {
     const { borderTopStyle, borderTopLeftRadius } = getComputedStyle(control);
     const plain =
@@ -431,4 +467,32 @@ test("NFR-05: each column of the executors holds what its header says", async ({
   await expect(cell(0, "Tindakan")).toHaveText("Hapus");
   await expect(cell(1, "Ketua tim")).toHaveText("Jadikan ketua");
   await expect(cell(1, "Tindakan")).toHaveText("Hapus");
+});
+
+test("NFR-05: an office held and a unit carry the words of the design", async ({
+  page
+}) => {
+  await open(page, stateNamed("units"), 1280);
+  const heads = page.locator("#ssk-holders-table thead th");
+
+  await expect(heads.nth(0)).toHaveText("Jabatan");
+  await expect(heads.nth(1)).toHaveText("Unit");
+  await expect(page.locator('[for="ssk-holder-roleKey"]')).toHaveText(
+    "Jabatan"
+  );
+  await expect(page.locator('[for="ssk-holder-unitId"]')).toHaveText("Unit");
+  await expect(page.locator('[for="ssk-areas-unit"]')).toHaveText("Unit");
+
+  await open(page, stateNamed("approval flow"), 1280);
+  await expect(page.locator('[for="ssk-policy-last-roleKey"]')).toHaveText(
+    "Jabatan"
+  );
+  await expect(page.locator('[for="ssk-policy-last-unitSource"]')).toHaveText(
+    "Unit"
+  );
+
+  await open(page, stateNamed("letters"), 1280);
+  await expect(
+    page.locator("#ssk-doc-orders-table thead th").nth(2)
+  ).toHaveText("Unit penyelenggara");
 });
