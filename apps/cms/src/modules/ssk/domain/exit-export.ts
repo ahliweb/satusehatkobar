@@ -1,7 +1,7 @@
 /**
- * The pure half of the exit export (EXIT-001; issue S1/24): the CSV the tables are
- * written in and read back from, the masking of employee numbers inside a frozen
- * snapshot (REQ-035), the shape of the manifest, and the checksum list.
+ * The pure half of the exit export (EXIT-001; issue S1/24, ADR-SSK-0016): the CSV the
+ * tables are written in and read back from, the shape of the manifest, and the checksum
+ * list.
  *
  * No database, no file system, no clock: `application/exit-export.ts` does the reading
  * and writing, `application/exit-export-verify.ts` the offline check.
@@ -23,13 +23,44 @@ import {
   csvCellForWrite,
   restoreCsvCell
 } from "../../../lib/security/csv-formula";
-import { maskEmployeeNumber, type CanonicalValue } from "./duty-order-snapshot";
+import type { CanonicalValue } from "./duty-order-snapshot";
+import { EXIT_TABLES } from "./exit-tables";
 
 export const EXIT_FORMAT = "ssk-exit-export";
-export const EXIT_FORMAT_VERSION = 1;
+export const EXIT_FORMAT_VERSION = 2;
 
-/** What the export leaves out and changes, stated in the manifest so a reader never has to guess. */
-export const EXIT_SCOPE_CODE = "no_costs_masked_employee_numbers";
+/** What the folder carries, stated in the manifest so a reader never has to guess. */
+export const EXIT_SCOPE_CODE = "full_costs_and_employee_numbers";
+
+/**
+ * The scope and the tables that belong to each format version. Version 1 is from before
+ * ADR-SSK-0016: it left the costs out and masked the employee numbers. A folder of that
+ * version can still be checked, no longer written. A table added to `EXIT_TABLES` needs a
+ * new version here, or the folders written before it stop verifying.
+ */
+export const EXIT_VERSIONS: ReadonlyMap<
+  number,
+  { scope: string; tables: readonly string[] }
+> = new Map([
+  [
+    1,
+    {
+      scope: "no_costs_masked_employee_numbers",
+      tables: EXIT_TABLES.map((entry) => entry.table).filter(
+        (table) =>
+          table !== "awcms_ssk_duty_order_cost_lines" &&
+          table !== "awcms_ssk_duty_order_round_parts"
+      )
+    }
+  ],
+  [
+    EXIT_FORMAT_VERSION,
+    {
+      scope: EXIT_SCOPE_CODE,
+      tables: EXIT_TABLES.map((entry) => entry.table)
+    }
+  ]
+]);
 
 export function sha256OfText(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -185,97 +216,6 @@ export function parseCsvDocument(text: string): CsvParseResult {
   };
 }
 
-// --- masking (REQ-035) ---------------------------------------------------------------------
-
-/** A string that is nothing but an employee number: eight or more digits, with the separators people type. */
-const NUMBER_ONLY = /^[\d .]+$/;
-const NIP_LINE = /^(NIP\s+)([\d .]+)$/;
-
-function digitCount(text: string): number {
-  return (text.match(/\d/g) ?? []).length;
-}
-
-function maskText(text: string): { text: string; masked: boolean } {
-  const line = NIP_LINE.exec(text);
-
-  if (line && digitCount(line[2]!) >= 8) {
-    return {
-      text: `${line[1]}${maskEmployeeNumber(line[2]!.trim())}`,
-      masked: true
-    };
-  }
-
-  if (NUMBER_ONLY.test(text) && digitCount(text) >= 8) {
-    return { text: maskEmployeeNumber(text.trim()) ?? "", masked: true };
-  }
-
-  return { text, masked: false };
-}
-
-export type Masked = { value: CanonicalValue; maskedValues: number };
-
-/**
- * Hides all but the last four characters of every employee number in a frozen
- * snapshot. A letter prints the number of every executor and of its signer in table
- * cells, in a `NIP ...` line, and in the member list, so the walk masks, anywhere in
- * the tree: a string that is only an employee number (eight or more digits, with
- * spaces or dots), a line that is `NIP` followed by one, and the value of any
- * `employeeNumber` key. It is defence in depth: the stored round snapshot is already
- * masked (`sql/9015`), the letters are not.
- *
- * The masked copy no longer hashes to the `content_sha256` of the stored snapshot. The
- * manifest says so for every snapshot that changed (`redacted: true`) and keeps the
- * original fingerprint.
- */
-export function maskEmployeeNumbers(value: CanonicalValue): Masked {
-  let maskedValues = 0;
-
-  const walk = (node: CanonicalValue, key: string | null): CanonicalValue => {
-    if (typeof node === "string") {
-      if (key === "employeeNumber" && digitCount(node) > 0) {
-        maskedValues += 1;
-
-        return maskEmployeeNumber(node) ?? "";
-      }
-
-      const result = maskText(node);
-
-      if (result.masked) {
-        maskedValues += 1;
-      }
-
-      return result.text;
-    }
-
-    if (Array.isArray(node)) {
-      return node.map((item) => walk(item as CanonicalValue, null));
-    }
-
-    if (node !== null && typeof node === "object") {
-      const record = node as {
-        readonly [key: string]: CanonicalValue | undefined;
-      };
-      const next: { [key: string]: CanonicalValue } = {};
-
-      for (const name of Object.keys(record)) {
-        const child = record[name];
-
-        if (child !== undefined) {
-          next[name] = walk(child, name);
-        }
-      }
-
-      return next;
-    }
-
-    return node;
-  };
-
-  const masked = walk(value, null);
-
-  return { value: masked, maskedValues };
-}
-
 /** The bytes a snapshot is written as: indented JSON with a final newline. */
 export function snapshotText(value: CanonicalValue): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -301,11 +241,13 @@ export type ManifestSnapshot = {
   path: string;
   bytes: number;
   sha256: string;
-  /** The `content_sha256` the database recorded for the original, when the row has one. */
+  /**
+   * The `content_sha256` the database recorded, when the row has one: of a letter, or of a
+   * round, which hashes to it together with its two parts.
+   */
   recordedContentSha256: string | null;
-  /** Employee numbers were masked, so the file no longer hashes to `recordedContentSha256`. */
-  redacted: boolean;
-  maskedValues: number;
+  /** Version 1 only: employee numbers were masked, so the file no longer hashes to `recordedContentSha256`. */
+  redacted?: boolean;
 };
 
 export type ManifestFile = {
@@ -326,7 +268,7 @@ export type ExitManifest = {
   exportId: string;
   tenantId: string;
   exportedAt: string;
-  scope: typeof EXIT_SCOPE_CODE;
+  scope: string;
   csv: {
     encoding: "UTF-8";
     lineEnding: "CRLF";
