@@ -80,7 +80,7 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 
 ## 6. Yang belum didukung
 
-- **Logo daerah dan logo UPTD** pada kop. Belum ada tempat mengunggahnya (#251). Kertas berkop pra-cetak juga belum bisa dipakai: teks kop SSK tercetak 1,2 cm dari tepi atas, jadi menimpa kop pada kertas. Templat tanpa blok Kop surat tidak menolong, karena judul surat lalu tercetak 1,6 cm dari tepi atas. Diukur pada PDF 23 Desember 2026.
+- **Logo daerah dan logo UPTD** pada kop. Belum ada tempat mengunggahnya (#251). Kertas berkop pra-cetak juga belum bisa dipakai: teks kop SSK tercetak 1,2 cm dari tepi atas, jadi menimpa kop pada kertas. Templat tanpa blok Kop surat tidak menolong, karena judul surat lalu tercetak 1,6 cm dari tepi atas. Diukur pada PDF 23 Desember 2026. Pemilik memilih logo di aplikasi (OD-30).
 - **Tempat penetapan** dan **Kode No.** belum punya sumber data. Keduanya dicetak sebagai titik-titik.
 - **Mengisi pangkat dan tingkat biaya banyak pegawai sekaligus.** Admin lembaga mengisinya satu per satu di layar Unit dan pejabat; belum ada impor.
 - **Kata penyambung** (Pasal 29) pada ST yang lebih dari satu halaman. ST dengan sampai empat pelaksana muat di satu halaman.
@@ -97,7 +97,7 @@ Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samp
 
 ### 2026-12-23 - v0.3.1
 
-- Bagian 6 dibetulkan: kertas berkop pra-cetak disebut dapat dipakai, padahal cetakan SSK menimpa kopnya (#251).
+- Bagian 6 dibetulkan: kertas berkop pra-cetak disebut dapat dipakai, padahal cetakan SSK menimpa kopnya (#251). Pemilik memilih logo di aplikasi (OD-30).
 
 ### 2026-12-22 - v0.3.0
 

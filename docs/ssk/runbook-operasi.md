@@ -24,7 +24,7 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Umur terbesar tanda tangan pemindai (OD-26) | 7 hari (diputuskan 22 Desember 2026); **`clamd` belum dipasang** | Langkah pemasangannya di bagian 8. Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
 | OD-03: pola nomor resmi | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi. Kode klasifikasi jalur kertas sudah ditetapkan, 094 (22 Desember 2026), tetapi belum dipakai di pola mana pun |
 | Faktor kedua bagi pejabat dan admin lembaga (OD-11) | Diputuskan 17 Desember 2026; ditegakkan kode sejak REQ-077, **belum pernah dijalankan di server** | Pejabat atau admin lembaga tanpa faktor kedua dapat masuk, tetapi antrean persetujuan, keputusan, dan pengaturan lembaga dijawab `403 MFA_ENROLMENT_REQUIRED`. Minta mereka mendaftarkan autentikator sebelum versi ini dirilis (bagian 2 langkah 8 dan bagian 3) |
-| Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 Desember 2026; **belum ada di kode** | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak |
+| Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 dan 23 Desember 2026: satu daftar bersama, diisi admin lembaga dinas; **belum ada di kode** (#260) | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak. Isi daftarnya diminta dari bagian keuangan dinas |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
 | Batas memori kontainer selain `clamav` (4 GiB)     | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
 | Awalan nomor darurat dan pemegang bukunya          | (ditetapkan pemilik; belum ditetapkan) | Bila aplikasi lama tidak dapat dipakai, surat manual belum punya nomor yang sah. Ditetapkan sebelum produksi dibuka (bagian 13)                                                                                                           |
@@ -310,7 +310,7 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Bagian 5: langkah 7 baru, setiap lembaga butuh adminnya sendiri karena admin dinas tidak melihat puskesmas dan UPTD.
 - Bagian 3: cara membaca `security:readiness`, yang gagal karena bawaan template.
 - Bagian 4: hasil latihan naik versi dari commit staging ke v0.2.0 pada basis data sementara.
-- Bagian 1: dua nilai yang ditunggu dari pemilik ditambahkan, yaitu awalan nomor darurat (sebelumnya hanya di bagian 13) dan jadwal tinjauan register pejabat (OD-29).
+- Bagian 1: bentuk daftar OD-05 sudah diputuskan. Dua nilai yang ditunggu dari pemilik ditambahkan, yaitu awalan nomor darurat (sebelumnya hanya di bagian 13) dan jadwal tinjauan register pejabat (OD-29).
 
 ### 2026-12-22 - v0.1.10
 
