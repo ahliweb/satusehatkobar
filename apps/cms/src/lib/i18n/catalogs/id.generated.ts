@@ -4978,6 +4978,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "The push console could not be loaded right now. This is a problem reading it, not an idle queue — please try again later.": ["Konsol push tidak dapat dimuat saat ini. Ini masalah membacanya, bukan antrean yang menganggur — silakan coba lagi nanti."],
   "The quantity must be more than zero.": ["Volume harus lebih dari nol."],
   "The quotation's validity period has passed; revise it to offer again.": ["Masa berlaku penawaran sudah lewat; revisi untuk menawarkan lagi."],
+  "The rank and travel class of the members below are not recorded. If you submit now, their letters print dots there. The administrator of their institution records them under Units and office holders.": ["Pangkat dan tingkat biaya pelaksana berikut belum dicatat. Bila ST diajukan sekarang, keduanya tercetak sebagai titik-titik di suratnya. Administrator lembaganya mencatatnya di layar Unit dan pejabat."],
   "The reason goes back with the agenda so its author can fix it.": ["Alasan ikut dikembalikan bersama agenda agar pembuatnya dapat memperbaikinya."],
   "The reason is kept with the agenda.": ["Alasan disimpan bersama agenda."],
   "The receipt could not be opened. Please try again.": ["Struk tidak dapat dibuka. Silakan coba lagi."],

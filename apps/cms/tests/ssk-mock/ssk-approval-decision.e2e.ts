@@ -950,7 +950,8 @@ test.describe("UI-05: the approval steps that will apply", () => {
     await expect(page.locator("#ssk-duty-review")).toBeVisible();
   }
 
-  const steps = (list: unknown[]) => ok({ steps: list });
+  const steps = (list: unknown[], membersWithoutPosition: unknown[] = []) =>
+    ok({ steps: list, membersWithoutPosition });
 
   test("TST-014-1: shows the steps the server fixed for this order and sends no choice of version", async ({
     page
@@ -1125,6 +1126,38 @@ test.describe("UI-05: the approval steps that will apply", () => {
       "memutuskan di langkah berikutnya, satu kali"
     );
     await expect(rows.nth(1)).toContainText("Menunggu giliran");
+  });
+
+  test("TST-078-10: the executors without a recorded position are named, and the order can still be submitted", async ({
+    page
+  }) => {
+    await openPreview(
+      page,
+      steps(
+        [step(1)],
+        [
+          {
+            employmentId: "00000000-0000-4000-8000-000000000302",
+            name: "Pegawai Contoh 02"
+          }
+        ]
+      )
+    );
+    const warning = page.locator("#ssk-duty-missing-positions");
+
+    await expect(warning.getByRole("listitem")).toHaveText([
+      "Pegawai Contoh 02"
+    ]);
+    await expect(warning).toContainText("tercetak sebagai titik-titik");
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
+  test("TST-078-11: with every position recorded there is no warning", async ({
+    page
+  }) => {
+    await openPreview(page, steps([step(1)]));
+    await expect(page.locator("#ssk-duty-preview-table")).toBeVisible();
+    await expect(page.locator("#ssk-duty-missing-positions")).toHaveCount(0);
   });
 
   test("TST-018-1: a step no official can decide names the step and asks for a replacement", async ({
@@ -1340,6 +1373,7 @@ test.describe("accessibility and narrow screens", () => {
     await page.goto(`${harness.origin}/duty-order?id=${ORDER}`);
     await page.locator("#ssk-duty-step-review").click();
     await expect(page.locator("#ssk-duty-preview-table")).toBeVisible();
+    await expect(page.locator("#ssk-duty-missing-positions")).toBeVisible();
     await checkBoth(page);
   });
 

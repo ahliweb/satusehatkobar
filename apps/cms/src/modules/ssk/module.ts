@@ -90,7 +90,7 @@ export const sskModule = defineModule({
   version: "0.1.0",
   status: "experimental",
   description:
-    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002, issues S1/01, S1/03 and S1/04). The foundation: fourteen awcms_ssk_* tables under FORCE row level security, the ssk.* permission catalog, the actor context that makes the database refuse a read or a write outside the actor's scope (fail-closed: a connection with no context reads or writes nothing), the read-only duty order operations, the master data server (units, office holders, work areas), and the versioned approval flows and letter templates (draft, publish by a second administrator, never edited after). An executor is an employment reference and never a copy of a name or an employee number; audit rows carry identifiers only. One admin screen exists, units and office holders, joined to the master data server.",
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002): agendas, duty orders with their executors, destinations and costs, approval steps that the database forms and guards, issued letters with their numbers, signed scans, and an exit export. Twenty-one awcms_ssk_* tables under FORCE row level security refuse a read or a write outside the actor's scope, and a connection with no actor context reads and writes nothing. The row of an executor is an employment reference; names and employee numbers are copied only into the frozen rounds and letters, and audit rows carry identifiers only.",
   dependencies: [
     "tenant_admin",
     "profile_identity",

@@ -18610,6 +18610,9 @@ msgstr ""
 msgid "Loading the approval steps…"
 msgstr ""
 
+msgid "The rank and travel class of the members below are not recorded. If you submit now, their letters print dots there. The administrator of their institution records them under Units and office holders."
+msgstr ""
+
 msgid "Cancel the duty order"
 msgstr ""
 

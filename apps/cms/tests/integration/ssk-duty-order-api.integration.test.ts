@@ -18,6 +18,7 @@
  *   TST-034-2  a cost of another unit is 404, audited.
  *   TST-035-1  the staff search and the order's executors carry the number masked.
  *   TST-035-2  the print form carries the full number and its opening is audited.
+ *   TST-078-10 the preview names the executors whose position is not recorded.
  *   THR-033    an order outside the scope is 404, like one that does not exist.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
@@ -1222,6 +1223,67 @@ const suiteBody = () => {
       );
 
       expect(foreign.status).toBe(404);
+    });
+
+    test("TST-078-10, TST-078-11: the approval preview names the executors whose position is not recorded for today, and an empty rank is not a missing one", async () => {
+      if (!handlerReady) return;
+      const { execA1, execA2 } = fx.employments;
+      const order = await made(
+        {},
+        {
+          members: [
+            { employmentId: execA1, isLead: true },
+            { employmentId: execA2, isLead: false }
+          ]
+        },
+        fx.empA3
+      );
+      const missing = async () => {
+        const response = await call<{
+          membersWithoutPosition: { employmentId: string; name: string }[];
+        }>(
+          previewApproval,
+          "GET",
+          `/api/v1/ssk/duty-orders/${order.id}/approval-preview`,
+          fx.empA3.token,
+          { params: { dutyOrderId: order.id } }
+        );
+
+        expect(response.status).toBe(200);
+
+        return response.body.data!.membersWithoutPosition;
+      };
+      const record = async (
+        employmentId: string,
+        rank: string | null,
+        from: string,
+        to: string | null
+      ) =>
+        void (await admin()`
+          INSERT INTO awcms_ssk_staff_positions
+            (tenant_id, employment_id, unit_id, rank_grade, position_title,
+             travel_class, effective_from, effective_to, created_by)
+          VALUES (${tenantId}, ${employmentId}::uuid, ${fx.units.a}::uuid, ${rank},
+                  'Pengelola Program Contoh', 'C', ${from}::date, ${to}::date,
+                  ${fx.operator.userId}::uuid)
+        `);
+      const first = { employmentId: execA1, name: "Pelaksana Contoh 01" };
+      const second = { employmentId: execA2, name: "Pelaksana Contoh 02" };
+
+      expect(await missing()).toEqual([first, second]);
+
+      try {
+        // Of the first a position that is over; of the second one in force without a
+        // rank, a person who is not a civil servant.
+        await record(execA1, "Penata (III/c)", "2026-01-01", "2026-02-01");
+        await record(execA2, null, "2026-01-01", null);
+        expect(await missing()).toEqual([first]);
+
+        await record(execA1, "Penata (III/c)", "2026-02-01", null);
+        expect(await missing()).toEqual([]);
+      } finally {
+        await admin()`DELETE FROM awcms_ssk_staff_positions WHERE tenant_id = ${tenantId}`;
+      }
     });
 
     test("TST-012-1: the creator cancels with a reason; the order stays readable and the timeline names the cancellation", async () => {
