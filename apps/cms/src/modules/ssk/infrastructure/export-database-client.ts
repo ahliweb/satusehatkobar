@@ -13,8 +13,7 @@
  */
 import {
   assertConnectedAsDedicatedRole,
-  buildDedicatedRoleClient,
-  readConfiguredUrl
+  buildDedicatedRoleClient
 } from "../../../lib/database/client";
 import { SSK_EXPORT_ROLE_NAME } from "../domain/database-grants";
 
@@ -43,7 +42,8 @@ export function assertNoSharedLogins(
 
 /** The export's own connection. The caller closes it. */
 export function openExportDatabaseClient(): Bun.SQL {
-  const databaseUrl = readConfiguredUrl("SSK_EXPORT_DATABASE_URL");
+  // Read by its literal name: `scripts/jobs-env-allowlist.ts` finds the reads that way.
+  const databaseUrl = process.env.SSK_EXPORT_DATABASE_URL?.trim();
 
   if (!databaseUrl) {
     throw new Error(

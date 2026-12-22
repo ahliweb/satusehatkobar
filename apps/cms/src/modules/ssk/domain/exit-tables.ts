@@ -24,11 +24,7 @@ export type ExitJsonColumn = {
   column: string;
   /** The folder under `snapshots/` that holds one file per row, named by the row id. */
   directory:
-    | "documents"
-    | "rounds"
-    | "round-parts"
-    | "duty-order-agendas"
-    | "templates";
+    "documents" | "rounds" | "round-parts" | "duty-order-agendas" | "templates";
 };
 
 export type ExitTable = {
