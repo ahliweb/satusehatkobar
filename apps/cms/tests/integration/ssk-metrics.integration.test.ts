@@ -4,9 +4,8 @@
  *
  * The collector runs as the real `awcms_worker` role of an ephemeral, fully migrated
  * database with FORCE row level security in force, so passing proves that the grants the
- * worker already holds (sql/9026 columns, the audit trail, the domain event deliveries)
- * are enough and that no migration is needed. Time is injected, so a step is "late" by
- * moving `now`, never by editing a row.
+ * worker holds (sql/9027 columns, the audit trail, the domain event deliveries) are enough.
+ * Time is injected, so a step is "late" by moving `now`, never by editing a row.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */

@@ -185,6 +185,17 @@ describe("the filesystem store", () => {
     });
   });
 
+  test("a missing file is null, but a missing directory is an unreachable store", async () => {
+    const key = newStorageKey("66666666-6666-4666-8666-666666666666");
+
+    expect(await createFilesystemFileStore(dir)!.get(key, 100)).toBeNull();
+    // A job started without the volume: every file would look deleted, and the scanner
+    // rejects a deleted file for good.
+    await expect(
+      createFilesystemFileStore(path.join(dir, "not-mounted"))!.get(key, 100)
+    ).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   test("a directory that cannot be written is unavailable, not a crash", async () => {
     const file = path.join(dir, "a-file-not-a-directory");
 
