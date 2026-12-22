@@ -5,7 +5,9 @@
  * UI-06) against the REAL server and database, for REQ-011 to REQ-013, REQ-016 to
  * REQ-022 (TST-011-2 is proved by the integration tests, see below; TST-012-1,
  * TST-013-1, TST-016-1, TST-017-1, TST-018-1, TST-018-2, TST-019-1, TST-019-2,
- * TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2).
+ * TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2), and for REQ-077 the
+ * screens of an official without a second factor (TST-077-1; the API side is
+ * `tests/integration/ssk-second-factor.integration.test.ts`).
  *
  * Every scenario drives the pages the way an employee and two officials do and then
  * reads the database to prove what the screen claims: which decision rows exist,
@@ -664,5 +666,51 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     expect([403, 404, 409]).toContain(refused.status());
     expect(await decisionsOf(fourth.id)).toEqual([]);
     expect((await orderByTitle(title)).status).toBe("in_review");
+  });
+
+  test("REQ-077 TST-077-1 at the screen: an official without a second factor is pointed to the account screen, on the queue and on the home screen", async ({
+    page
+  }) => {
+    const unenrolled = await world.addActor({
+      label: "dec-nofactor",
+      displayName: `Pejabat Contoh Tanpa Faktor ${world.run}`,
+      roles: [{ roleCode: "ssk_pejabat", keys: OFFICIAL_KEYS }],
+      officeId: world.offices.lab,
+      secondFactor: false
+    });
+
+    // The queue's entry permission needs the factor: the screen says how to get
+    // in, and does not say "not allowed".
+    await signIn(page, unenrolled);
+    await page.goto("/admin/ssk-approvals");
+
+    const notice = page.locator("#ssk-second-factor-notice");
+
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveAttribute("data-variant", "screen");
+    await expect(notice.locator("a")).toHaveAttribute("href", "/admin/account");
+    await expect(page.locator("#ssk-approval-denied")).toHaveCount(0);
+    await expect(page.locator("#ssk-approval-root")).toHaveCount(0);
+
+    // The home screen needs no such permission. It opens, and the notice says why
+    // the tasks are missing.
+    await page.goto("/admin/ssk-home");
+    await expect(page.locator("#ssk-home-root")).toBeVisible();
+    await expect(page.locator("#ssk-second-factor-notice")).toHaveAttribute(
+      "data-variant",
+      "actions"
+    );
+
+    // The API refuses the queue with the code the contract declares.
+    const refused = await page.request.get("/api/v1/ssk/approval-tasks");
+
+    expect(refused.status()).toBe(403);
+    expect((await refused.json()).error.code).toBe("MFA_ENROLMENT_REQUIRED");
+
+    // An official with a factor sees no notice.
+    await signIn(page, head);
+    await page.goto("/admin/ssk-home");
+    await expect(page.locator("#ssk-home-root")).toBeVisible();
+    await expect(page.locator("#ssk-second-factor-notice")).toHaveCount(0);
   });
 });

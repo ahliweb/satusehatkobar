@@ -1,0 +1,120 @@
+/**
+ * A screen that depends on a permission needing a second factor says so (OD-11,
+ * REQ-077).
+ *
+ * The platform refuses such a permission to an account without an enrolled
+ * factor. On a screen that refusal looks like a missing permission: the entry
+ * says "not allowed", or a control is simply absent. Each SSK admin page that
+ * asks for one of those permissions therefore renders `SskSecondFactorNotice`:
+ *
+ *   - the entry permission needs the factor: the `screen` variant, shown when
+ *     `loadAdminScreen` denied the entry with `MFA_ENROLMENT_REQUIRED`;
+ *   - an affordance needs it: the `actions` variant, shown when
+ *     `lacksRequiredSecondFactor` says the account has no factor.
+ *
+ * This is a source contract: it reads the pages, so a new screen with a control
+ * behind such a permission fails here until it carries the notice. What the
+ * notice looks like to a person is proved by
+ * `tests/e2e/admin-ssk-decisions.e2e.ts` (TST-077-1 at the screen).
+ */
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { SSK_MFA_ENROLMENT_PERMISSION_KEYS } from "../src/modules/ssk/domain/ssk-permissions";
+
+const PAGES_DIR = "src/pages/admin";
+const GUARD =
+  /moduleKey:\s*"ssk",\s*activityCode:\s*"([a-z_]+)",\s*action:\s*"([a-z_]+)"/g;
+const ENTRY_GUARD =
+  /authorize:\s*\{\s*moduleKey:\s*"ssk",\s*activityCode:\s*"([a-z_]+)",\s*action:\s*"([a-z_]+)"/;
+
+type Page = {
+  path: string;
+  source: string;
+  entry: string | null;
+  flagged: string[];
+};
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+
+    if (statSync(path).isDirectory()) walk(path, out);
+    else if (name.endsWith(".astro")) out.push(path);
+  }
+
+  return out;
+}
+
+function sskPages(): Page[] {
+  return walk(PAGES_DIR)
+    .filter((path) => path.slice(PAGES_DIR.length + 1).startsWith("ssk-"))
+    .map((path) => {
+      const source = readFileSync(path, "utf8");
+      const entry = ENTRY_GUARD.exec(source);
+      const keys = [...source.matchAll(GUARD)].map(
+        (match) => `ssk.${match[1]}.${match[2]}`
+      );
+
+      return {
+        path,
+        source,
+        entry: entry ? `ssk.${entry[1]}.${entry[2]}` : null,
+        flagged: keys.filter((key) => SSK_MFA_ENROLMENT_PERMISSION_KEYS.has(key))
+      };
+    });
+}
+
+const needsFactorAtEntry = (page: Page) =>
+  page.entry !== null && SSK_MFA_ENROLMENT_PERMISSION_KEYS.has(page.entry);
+
+describe("ssk second factor notice on the admin screens (OD-11, REQ-077)", () => {
+  const pages = sskPages();
+
+  test("the scan finds the screens and their permissions", () => {
+    expect(pages.length).toBeGreaterThanOrEqual(12);
+    expect(pages.filter((page) => page.entry === null)).toEqual([]);
+    expect(pages.filter(needsFactorAtEntry).length).toBeGreaterThan(0);
+    expect(
+      pages.filter(
+        (page) => page.flagged.length > 0 && !needsFactorAtEntry(page)
+      ).length
+    ).toBeGreaterThan(0);
+  });
+
+  test("a screen whose entry needs the factor says so instead of 'not allowed'", () => {
+    const missing = pages
+      .filter(needsFactorAtEntry)
+      .filter(
+        (page) =>
+          !page.source.includes("MFA_ENROLMENT_REQUIRED_CODE") ||
+          !page.source.includes('<SskSecondFactorNotice variant="screen"')
+      )
+      .map((page) => page.path);
+
+    expect(missing).toEqual([]);
+  });
+
+  test("a screen that hides a control for want of the factor says so", () => {
+    const missing = pages
+      .filter((page) => page.flagged.length > 0 && !needsFactorAtEntry(page))
+      .filter(
+        (page) =>
+          !page.source.includes("lacksRequiredSecondFactor(tx, ssr)") ||
+          !page.source.includes('<SskSecondFactorNotice variant="actions"')
+      )
+      .map((page) => `${page.path}: ${page.flagged.join(", ")}`);
+
+    expect(missing).toEqual([]);
+  });
+
+  test("no other screen shows the notice", () => {
+    const extra = pages
+      .filter((page) => page.flagged.length === 0)
+      .filter((page) => page.source.includes("SskSecondFactorNotice"))
+      .map((page) => page.path);
+
+    expect(extra).toEqual([]);
+  });
+});

@@ -306,213 +306,218 @@ async function seedFixture(): Promise<Fixture> {
   };
 }
 
-suite("ssk second factor of officials and institution administrators (OD-11, REQ-077)", () => {
-  beforeAll(async () => {
-    handlerReady = await ensureHandlerDatabaseReady();
+suite(
+  "ssk second factor of officials and institution administrators (OD-11, REQ-077)",
+  () => {
+    beforeAll(async () => {
+      handlerReady = await ensureHandlerDatabaseReady();
 
-    if (!handlerReady) {
-      return;
-    }
-
-    await resetHandlerDatabase();
-
-    // Enrolment is available, as on a deployment that follows the runbook. With
-    // the flag off the refusal keeps its code and names another reason
-    // (`enrolment_unavailable`), which the platform's own suite covers.
-    savedMfaEnabled = process.env.AUTH_MFA_ENABLED;
-    process.env.AUTH_MFA_ENABLED = "true";
-
-    const setup = await invoke<{ data: { tenantId: string } }>(
-      setupInitialize,
-      {
-        method: "POST",
-        path: "/api/v1/setup/initialize",
-        headers: { "content-type": "application/json" },
-        body: {
-          tenantName: "SSK Co",
-          tenantCode: "ssk-co",
-          officeCode: "hq",
-          officeName: "HQ",
-          ownerLoginIdentifier: "ssk-owner@example.test",
-          ownerPassword: OWNER_PASSWORD,
-          ownerDisplayName: "Owner"
-        },
-        cookies: createCookieJar()
+      if (!handlerReady) {
+        return;
       }
-    );
 
-    expect(setup.status).toBe(200);
-    tenantId = setup.body.data.tenantId;
-    fx = await seedFixture();
-  });
+      await resetHandlerDatabase();
 
-  afterAll(async () => {
-    if (savedMfaEnabled === undefined) delete process.env.AUTH_MFA_ENABLED;
-    else process.env.AUTH_MFA_ENABLED = savedMfaEnabled;
+      // Enrolment is available, as on a deployment that follows the runbook. With
+      // the flag off the refusal keeps its code and names another reason
+      // (`enrolment_unavailable`), which the platform's own suite covers.
+      savedMfaEnabled = process.env.AUTH_MFA_ENABLED;
+      process.env.AUTH_MFA_ENABLED = "true";
 
-    await teardownHandlerDatabase();
-  });
+      const setup = await invoke<{ data: { tenantId: string } }>(
+        setupInitialize,
+        {
+          method: "POST",
+          path: "/api/v1/setup/initialize",
+          headers: { "content-type": "application/json" },
+          body: {
+            tenantName: "SSK Co",
+            tenantCode: "ssk-co",
+            officeCode: "hq",
+            officeName: "HQ",
+            ownerLoginIdentifier: "ssk-owner@example.test",
+            ownerPassword: OWNER_PASSWORD,
+            ownerDisplayName: "Owner"
+          },
+          cookies: createCookieJar()
+        }
+      );
 
-  test("TST-077-1: an official without a factor is refused on the queue and on a decision, and may still read", async () => {
-    if (!handlerReady) return;
+      expect(setup.status).toBe(200);
+      tenantId = setup.body.data.tenantId;
+      fx = await seedFixture();
+    });
 
-    const queue = await call(
-      listTasks,
-      "GET",
-      "/api/v1/ssk/approval-tasks",
-      fx.official.token
-    );
+    afterAll(async () => {
+      if (savedMfaEnabled === undefined) delete process.env.AUTH_MFA_ENABLED;
+      else process.env.AUTH_MFA_ENABLED = savedMfaEnabled;
 
-    expect(queue.status).toBe(403);
-    expect(queue.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
-    expect(queue.body.error?.details).toMatchObject({ reason: "not_enrolled" });
+      await teardownHandlerDatabase();
+    });
 
-    const taskId = randomUUID();
-    const decision = await call(
-      decideTask,
-      "POST",
-      `/api/v1/ssk/approval-tasks/${taskId}/decisions`,
-      fx.official.token,
-      {
-        params: { taskId },
-        body: { decision: "approve", contentSha256: "0".repeat(64) }
-      }
-    );
+    test("TST-077-1: an official without a factor is refused on the queue and on a decision, and may still read", async () => {
+      if (!handlerReady) return;
 
-    expect(decision.status).toBe(403);
-    expect(decision.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
+      const queue = await call(
+        listTasks,
+        "GET",
+        "/api/v1/ssk/approval-tasks",
+        fx.official.token
+      );
 
-    // The refusal is a decision of the chokepoint, logged under its own policy name.
-    const logged = await decisions(fx.official, "duty_decisions", "approve");
-
-    expect(logged.length).toBeGreaterThanOrEqual(2);
-    for (const row of logged) {
-      expect(row).toEqual({
-        decision: "deny",
-        matched_policy: MFA_ENROLMENT_REQUIRED_POLICY
+      expect(queue.status).toBe(403);
+      expect(queue.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
+      expect(queue.body.error?.details).toMatchObject({
+        reason: "not_enrolled"
       });
-    }
 
-    // What the account holds without the flag is untouched.
-    const units = await call(
-      listUnits,
-      "GET",
-      "/api/v1/ssk/units",
-      fx.official.token
-    );
+      const taskId = randomUUID();
+      const decision = await call(
+        decideTask,
+        "POST",
+        `/api/v1/ssk/approval-tasks/${taskId}/decisions`,
+        fx.official.token,
+        {
+          params: { taskId },
+          body: { decision: "approve", contentSha256: "0".repeat(64) }
+        }
+      );
 
-    expect(units.status).toBe(200);
-    expect(await lacksFactor(fx.official)).toBe(true);
-  });
+      expect(decision.status).toBe(403);
+      expect(decision.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
 
-  test("TST-077-1: the same official with a factor opens the queue", async () => {
-    if (!handlerReady) return;
-    await enrol(fx.official);
+      // The refusal is a decision of the chokepoint, logged under its own policy name.
+      const logged = await decisions(fx.official, "duty_decisions", "approve");
 
-    const queue = await call<{ items: unknown[] }>(
-      listTasks,
-      "GET",
-      "/api/v1/ssk/approval-tasks",
-      fx.official.token
-    );
+      expect(logged.length).toBeGreaterThanOrEqual(2);
+      for (const row of logged) {
+        expect(row).toEqual({
+          decision: "deny",
+          matched_policy: MFA_ENROLMENT_REQUIRED_POLICY
+        });
+      }
 
-    expect(queue.status).toBe(200);
-    expect(queue.body.data?.items).toEqual([]);
-    expect(await lacksFactor(fx.official)).toBe(false);
+      // What the account holds without the flag is untouched.
+      const units = await call(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.official.token
+      );
 
-    // Losing the factor (an administrator's reset) closes the queue again at once.
-    expect(
-      await disableSecondFactor(admin(), tenantId, fx.official.userId)
-    ).toBe(1);
+      expect(units.status).toBe(200);
+      expect(await lacksFactor(fx.official)).toBe(true);
+    });
 
-    const again = await call(
-      listTasks,
-      "GET",
-      "/api/v1/ssk/approval-tasks",
-      fx.official.token
-    );
+    test("TST-077-1: the same official with a factor opens the queue", async () => {
+      if (!handlerReady) return;
+      await enrol(fx.official);
 
-    expect(again.status).toBe(403);
-    expect(again.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
-  });
+      const queue = await call<{ items: unknown[] }>(
+        listTasks,
+        "GET",
+        "/api/v1/ssk/approval-tasks",
+        fx.official.token
+      );
 
-  test("TST-077-2: an institution administrator registers a unit with a factor, and is refused without one", async () => {
-    if (!handlerReady) return;
-    const body = {
-      officeId: fx.newOffice,
-      unitKind: "puskesmas",
-      orgLevel: "puskesmas",
-      letterCode: "PKM-X"
-    };
+      expect(queue.status).toBe(200);
+      expect(queue.body.data?.items).toEqual([]);
+      expect(await lacksFactor(fx.official)).toBe(false);
 
-    const refused = await call(
-      createUnit,
-      "POST",
-      "/api/v1/ssk/units",
-      fx.admin.token,
-      { body }
-    );
+      // Losing the factor (an administrator's reset) closes the queue again at once.
+      expect(
+        await disableSecondFactor(admin(), tenantId, fx.official.userId)
+      ).toBe(1);
 
-    expect(refused.status).toBe(403);
-    expect(refused.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
-    expect(await lacksFactor(fx.admin)).toBe(true);
+      const again = await call(
+        listTasks,
+        "GET",
+        "/api/v1/ssk/approval-tasks",
+        fx.official.token
+      );
 
-    const rows = (await admin()`
+      expect(again.status).toBe(403);
+      expect(again.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
+    });
+
+    test("TST-077-2: an institution administrator registers a unit with a factor, and is refused without one", async () => {
+      if (!handlerReady) return;
+      const body = {
+        officeId: fx.newOffice,
+        unitKind: "puskesmas",
+        orgLevel: "puskesmas",
+        letterCode: "PKM-X"
+      };
+
+      const refused = await call(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.admin.token,
+        { body }
+      );
+
+      expect(refused.status).toBe(403);
+      expect(refused.body.error?.code).toBe("MFA_ENROLMENT_REQUIRED");
+      expect(await lacksFactor(fx.admin)).toBe(true);
+
+      const rows = (await admin()`
       SELECT count(*)::int AS n FROM awcms_ssk_units
       WHERE tenant_id = ${tenantId} AND office_id = ${fx.newOffice}
     `) as { n: number }[];
 
-    expect(rows[0]!.n).toBe(0);
+      expect(rows[0]!.n).toBe(0);
 
-    await enrol(fx.admin);
+      await enrol(fx.admin);
 
-    const created = await call<{ letterCode: string }>(
-      createUnit,
-      "POST",
-      "/api/v1/ssk/units",
-      fx.admin.token,
-      { body }
-    );
+      const created = await call<{ letterCode: string }>(
+        createUnit,
+        "POST",
+        "/api/v1/ssk/units",
+        fx.admin.token,
+        { body }
+      );
 
-    expect(created.status).toBe(201);
-    expect(created.body.data?.letterCode).toBe("PKM-X");
-    expect(await lacksFactor(fx.admin)).toBe(false);
-  });
+      expect(created.status).toBe(201);
+      expect(created.body.data?.letterCode).toBe("PKM-X");
+      expect(await lacksFactor(fx.admin)).toBe(false);
+    });
 
-  test("TST-077-3: an operator and an employee without a factor are not asked for one", async () => {
-    if (!handlerReady) return;
+    test("TST-077-3: an operator and an employee without a factor are not asked for one", async () => {
+      if (!handlerReady) return;
 
-    // `ssk.documents.publish` is the operator's own key. The order does not exist,
-    // so the answer is the handler's 404: the request passed the chokepoint.
-    const dutyOrderId = randomUUID();
-    const issue = await call(
-      issueDocuments,
-      "POST",
-      `/api/v1/ssk/duty-orders/${dutyOrderId}/documents`,
-      fx.operator.token,
-      {
-        params: { dutyOrderId },
-        body: { datedOn: "2027-02-08", rowVersion: 1 }
-      }
-    );
+      // `ssk.documents.publish` is the operator's own key. The order does not exist,
+      // so the answer is the handler's 404: the request passed the chokepoint.
+      const dutyOrderId = randomUUID();
+      const issue = await call(
+        issueDocuments,
+        "POST",
+        `/api/v1/ssk/duty-orders/${dutyOrderId}/documents`,
+        fx.operator.token,
+        {
+          params: { dutyOrderId },
+          body: { datedOn: "2027-02-08", rowVersion: 1 }
+        }
+      );
 
-    expect(issue.status).toBe(404);
-    expect(issue.body.error?.code).toBe("NOT_FOUND");
-    expect(
-      (await decisions(fx.operator, "documents", "publish")).map(
-        (row) => row.decision
-      )
-    ).toEqual(["allow"]);
-    expect(await lacksFactor(fx.operator)).toBe(false);
+      expect(issue.status).toBe(404);
+      expect(issue.body.error?.code).toBe("NOT_FOUND");
+      expect(
+        (await decisions(fx.operator, "documents", "publish")).map(
+          (row) => row.decision
+        )
+      ).toEqual(["allow"]);
+      expect(await lacksFactor(fx.operator)).toBe(false);
 
-    const units = await call(
-      listUnits,
-      "GET",
-      "/api/v1/ssk/units",
-      fx.employee.token
-    );
+      const units = await call(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        fx.employee.token
+      );
 
-    expect(units.status).toBe(200);
-    expect(await lacksFactor(fx.employee)).toBe(false);
-  });
-});
+      expect(units.status).toBe(200);
+      expect(await lacksFactor(fx.employee)).toBe(false);
+    });
+  }
+);

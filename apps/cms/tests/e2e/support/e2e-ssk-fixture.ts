@@ -140,6 +140,12 @@ export type SskWorld = {
     displayName: string;
     roles: readonly SskRoleGrant[];
     officeId: string | null;
+    /**
+     * `false` leaves an account whose keys need a second factor without one, for
+     * the scenarios that prove the refusal (REQ-077). Left out, such an account
+     * is seeded with a factor.
+     */
+    secondFactor?: false;
   }): Promise<SskActor>;
 };
 
@@ -188,7 +194,8 @@ export async function seedSskWorld(
     roleCode: string | null,
     permissionKeys: readonly string[],
     employmentOffice: string | null,
-    moreRoles: readonly SskRoleGrant[] = []
+    moreRoles: readonly SskRoleGrant[] = [],
+    secondFactor = true
   ): Promise<SskActor> {
     counter += 1;
     const tag = `${label}-${run}-${counter}`.toLowerCase();
@@ -221,7 +228,10 @@ export async function seedSskWorld(
 
     // OD-11: a key that only an official or an institution administrator holds
     // is refused without an enrolled second factor, so the seeded account has one.
-    if (needsSecondFactor(grants.flatMap((grant) => grant.keys))) {
+    if (
+      secondFactor &&
+      needsSecondFactor(grants.flatMap((grant) => grant.keys))
+    ) {
       await enrolSecondFactor(sql, identity, `${tag}@example.test`);
     }
 
@@ -448,7 +458,8 @@ export async function seedSskWorld(
         null,
         [],
         input.officeId,
-        input.roles
+        input.roles,
+        input.secondFactor !== false
       )
   };
 }
