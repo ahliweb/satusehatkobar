@@ -3939,7 +3939,7 @@ components:
         - A
         - B
         - C
-      description: The travel cost level of Perbup 2/2024 article 7, printed on the travel order.
+      description: The class of official travel of Perbup 2/2024 article 7, printed on the travel order.
     SskStaffPosition:
       type: object
       additionalProperties: false
@@ -4009,7 +4009,7 @@ components:
             - $ref: "#/components/schemas/SskStaffPosition"
             - type: "null"
         upcoming:
-          description: The next recorded position, or null.
+          description: The next position recorded for the unit the employee works in now, or null.
           oneOf:
             - $ref: "#/components/schemas/SskStaffPosition"
             - type: "null"

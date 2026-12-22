@@ -5582,7 +5582,7 @@ paths:
                         unitName: Bidang Contoh A
                         rankGrade: "Penata Tingkat I, III/d"
                         positionTitle: Kepala Seksi Contoh
-                        travelClass: B
+                        travelClass: C
                         effectiveFrom: 2027-04-01
                     - employmentId: 00000000-0000-4000-8000-000000000302
                       name: Pegawai Contoh 02
@@ -14143,7 +14143,7 @@ components:
         - A
         - B
         - C
-      description: Tingkat biaya perjalanan dinas menurut Perbup 2/2024 Pasal 7.
+      description: "Tingkat biaya perjalanan dinas menurut Perbup 2/2024 Pasal 7: A pejabat negara dan pimpinan DPRD, B eselon II dan anggota DPRD, C eselon III dan IV, PNS lainnya, dan PPPK. Untuk pegawai non-ASN, PA/KPA yang menentukan."
     StaffPosition:
       type: object
       additionalProperties: false
@@ -14216,7 +14216,7 @@ components:
             - $ref: "#/components/schemas/StaffPosition"
             - type: "null"
         upcoming:
-          description: "Jabatan berikutnya yang sudah tercatat, atau null."
+          description: "Jabatan berikutnya yang sudah tercatat untuk unit pegawai sekarang, atau null."
           oneOf:
             - $ref: "#/components/schemas/StaffPosition"
             - type: "null"
