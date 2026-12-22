@@ -806,7 +806,9 @@ describe("M7 - scripts are inside the sensitive-read gate", () => {
     // source, and this embed carries the commerce lineage on top of
     // upstream's tree (2,772 files, 25 MB), so it takes about 6 s here
     // against bun's 5 s default. The assertion is unchanged.
-  }, 60_000);
+    // "Satu Sehat Kobar" (ssk, awcms-one derived product): 180 s instead of 60 s.
+    // On the shared CI server it took 68 s beside the runs of other sessions.
+  }, 180_000);
 
   test("a script that names a payroll table without an audit or an exemption is refused", async () => {
     const { listModules } = await import("../src/modules");
