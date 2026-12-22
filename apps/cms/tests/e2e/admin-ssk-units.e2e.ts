@@ -1,7 +1,8 @@
 /**
  * Stage 11.3 evidence of issue S1/04: the units, office holders and work areas
  * screen (`/admin/ssk-units`, UI-10) against the REAL server and database, for
- * REQ-030, REQ-031, REQ-038 and REQ-039 (TST-030-1 ... TST-039-2).
+ * REQ-030, REQ-031, REQ-038 and REQ-039 (TST-030-1 ... TST-039-2), and of its
+ * section for the rank and position of the employees (issue #249, REQ-078).
  *
  * Every scenario drives the page the way an administrator does (the pickers, the
  * forms, the dialogs) and then reads the database to prove what the screen
@@ -491,11 +492,90 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     expect(taken[0]!.n).toBe(0);
   });
 
+  test("REQ-078 TST-078-1, TST-078-3, TST-078-4: a health center records the rank of its employee and corrects it, and the dinas does not see that employee", async ({
+    page
+  }) => {
+    await openScreen(page, world.adminPkm1);
+    const employee = world.reader;
+    const row = page
+      .locator("#ssk-positions-table tbody tr")
+      .filter({ hasText: employee.displayName });
+
+    await page.locator("#ssk-position-search").fill(employee.displayName);
+    await page.locator("#ssk-position-apply").click();
+    await expect(page.locator("#ssk-positions-table tbody tr")).toHaveCount(1);
+    await expect(row).toContainText("Belum diisi");
+
+    await row
+      .getByRole("button", { name: `Isi: ${employee.displayName}` })
+      .click();
+    await page.locator("#ssk-position-positionTitle").fill("Perawat Contoh");
+    await page.locator("#ssk-position-rankGrade").fill("Penata Muda, III/a");
+    await page.locator("#ssk-position-travelClass").selectOption("C");
+    await page.locator("#ssk-position-save").click();
+    await expect(page.locator("#ssk-position-flash")).toHaveText(
+      `Jabatan ${employee.displayName} tersimpan.`
+    );
+    await expect(row).toContainText("Penata Muda, III/a");
+
+    // The same first day again: a correction, not a second position.
+    await row
+      .getByRole("button", { name: `Perbarui: ${employee.displayName}` })
+      .click();
+    await page
+      .locator("#ssk-position-rankGrade")
+      .fill("Penata Muda Tingkat I, III/b");
+    await page.locator("#ssk-position-save").click();
+    await expect(row).toContainText("Penata Muda Tingkat I, III/b");
+
+    const stored = (await world.sql`
+      SELECT sp.rank_grade, sp.position_title, sp.travel_class, sp.unit_id,
+             sp.effective_from = (now() AT TIME ZONE 'Asia/Jakarta')::date AS from_today,
+             sp.effective_to, sp.created_by, sp.voided_by
+      FROM awcms_ssk_staff_positions sp
+      JOIN awcms_hr_employments e
+        ON e.tenant_id = sp.tenant_id AND e.id = sp.employment_id
+      WHERE sp.tenant_id = ${world.tenantId}
+        AND e.tenant_user_id = ${employee.tenantUserId}
+      ORDER BY sp.created_at
+    `) as Record<string, unknown>[];
+    const common = {
+      position_title: "Perawat Contoh",
+      travel_class: "C",
+      unit_id: world.units.pkm1,
+      from_today: true,
+      effective_to: null,
+      created_by: world.adminPkm1.tenantUserId
+    };
+
+    expect(stored.map((record) => ({ ...record }))).toEqual([
+      {
+        ...common,
+        rank_grade: "Penata Muda, III/a",
+        voided_by: world.adminPkm1.tenantUserId
+      },
+      {
+        ...common,
+        rank_grade: "Penata Muda Tingkat I, III/b",
+        voided_by: null
+      }
+    ]);
+
+    // Another institution: the administrator of the dinas finds nobody by that name.
+    await openScreen(page, world.admin);
+    await page.locator("#ssk-position-search").fill(employee.displayName);
+    await page.locator("#ssk-position-apply").click();
+    await expect(page.locator("#ssk-position-body")).toContainText(
+      "Tidak ada pegawai yang cocok."
+    );
+  });
+
   test("a reader gets the list and no write control, and no register without ssk.office_holders.read", async ({
     page
   }) => {
     await openScreen(page, world.reader);
 
+    await expect(page.locator("#ssk-staff-position-root")).toHaveCount(0);
     await expect(page.locator("#ssk-unit-form")).toHaveCount(0);
     await expect(page.locator("#ssk-areas-form")).toHaveCount(0);
     await expect(page.locator("#ssk-holder-form")).toHaveCount(0);

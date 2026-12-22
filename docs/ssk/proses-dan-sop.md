@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-17`
-- Changeset: `Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Version: `v0.1.2`
+- Last updated: `2026-12-22`
+- Changeset: `SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -74,7 +74,7 @@ Warna tinta dan letak paraf mengikuti Perbup 7/2025 Pasal 26, 35, dan 36 ([naska
 1. Terima keputusan atau surat perintah tertulis.
 2. Buka Unit dan pejabat, pilih jabatannya.
 3. Isi nama, kapasitas, nomor keputusan, tanggal mulai, dan tanggal akhir.
-4. Masukkan kata sandi sekali lagi.
+4. Masukkan kode dari aplikasi autentikator.
 5. Beri tahu pejabat yang ditunjuk.
 
 Register ditinjau auditor setiap (ditetapkan pemilik; belum ditetapkan) untuk mengurangi THR-003.
@@ -125,7 +125,25 @@ Menurut Permendagri 18/2018 masa jabatan pengurus RT dan RW lima tahun. Tanggal 
 
 Bila layanan tidak dapat dihubungi dan petugas harus segera berangkat, operator mengalihkan ST ke kertas dengan alasan, lalu mengikuti SOP-001. Bila sertifikat pejabat habis atau dicabut, hubungi pengelola sertifikat di Diskominfo.
 
+## SOP-008 Mencatat pangkat, jabatan, dan tingkat biaya pegawai
+
+Pelakunya admin lembaga tempat pegawai itu bekerja. Lakukan saat pegawai baru masuk, naik pangkat, berganti jabatan, atau pindah unit.
+
+1. Siapkan keputusan kepegawaiannya. Untuk pegawai di luar ASN, minta tingkat biaya yang ditetapkan PA atau KPA (Perbup 2/2024 Pasal 7 ayat (2)).
+2. Buka Unit dan pejabat, bagian Pangkat dan jabatan pegawai. Cari namanya, atau pilih Belum diisi untuk melihat yang tersisa.
+3. Pilih Isi atau Perbarui, lalu tulis pangkat dan golongan, jabatan seperti pada surat, tingkat biaya, dan tanggal mulai berlaku menurut keputusannya. Pangkat pegawai di luar ASN dikosongkan.
+4. Periksa barisnya setelah disimpan. Bila salah ketik, simpan isian yang benar dengan tanggal mulai yang sama; isian yang salah dibatalkan dan tetap tersimpan.
+
+ST memakai isian pada hari pengajuannya. Bila perubahan harus ikut tercetak pada ST yang masih ditinjau, pejabat mengembalikannya lalu pembuatnya mengajukan lagi.
+
+Pegawai yang pindah unit dicatat ulang oleh lembaga barunya, dengan tanggal mulai paling awal hari kepindahannya. Mutasinya sendiri dicatat di data kepegawaian pada harinya, bukan sebelumnya: SSK memakai unit baru begitu mutasi tersimpan (isu #254).
+
 ## Changelog
+
+### 2026-12-22 - v0.1.2
+
+- SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249).
+- SOP-002 langkah 4 disamakan dengan [access-control.md](access-control.md) bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi.
 
 ### 2026-12-17 - v0.1.1
 

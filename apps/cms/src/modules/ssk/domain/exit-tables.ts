@@ -392,7 +392,7 @@ export const EXIT_TABLES: readonly ExitTable[] = [
  */
 export const EXIT_NOT_EXPORTED: Readonly<Record<string, string>> = {
   awcms_ssk_staff_positions:
-    "Personal reference data (rank, position and travel class per employment) edited at the database level; the letters carry what they printed. Not in the EXIT-001 list of data to carry."
+    "Personal reference data (rank, position and travel class per employment); the letters carry what they printed. Not in the EXIT-001 list of data to carry."
 };
 
 export const EXIT_TABLE_NAMES: readonly string[] = EXIT_TABLES.map(

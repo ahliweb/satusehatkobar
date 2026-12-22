@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
+- Version: `v0.3.0`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 2 dibedakan antara ketentuan dan yang sudah dicetak aplikasi; bagian 3 baru tentang blok templat; bagian 6 mencatat logo, tempat penetapan, dan Kode No. sebagai belum didukung (#250, #251). Sebelumnya: Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
+- Changeset: `Pangkat dan tingkat biaya dicetak dari jabatan yang dicatat admin lembaga (REQ-078, #249); bagian 5 butir 6 mencatat siapa yang berwenang menetapkan tingkat biaya. Sebelumnya: Bagian 2 dibedakan antara ketentuan dan yang sudah dicetak aplikasi; bagian 3 baru tentang blok templat; bagian 6 mencatat logo, tempat penetapan, dan Kode No. sebagai belum didukung (#250, #251). Sebelumnya: Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
 
 Halaman ini menunjukkan ketentuan mana yang diikuti, mana yang hanya usulan, dan mana yang belum dapat dipenuhi. Penyusunnya bukan penasihat hukum.
 
@@ -41,8 +41,8 @@ Kolom Penerapan menggambarkan cetakan aplikasi. Prototipe mencetak bentuk yang s
 | Susunan ST | Lampiran I bagian I.A.2 | Nomor, Dasar, MEMERINTAHKAN, Kepada, Untuk, tempat dan tanggal, tanda tangan. Tempatnya titik-titik untuk diisi tangan |
 | Isi paling sedikit ST | Perbup 2/2024 Pasal 6 ayat (3): pemberi tugas, pelaksana, waktu, tempat | Waktu dan tempat menjadi butir 2 dan 3 pada "Untuk" |
 | Susunan SPD | Lampiran I bagian I.A.3, dua halaman | Sepuluh baris di depan, delapan bagian di belakang |
-| Tingkat biaya | Perbup 2/2024 Pasal 7: A, B, C | Dari data jabatan pegawai |
-| Nama penanda tangan | Pasal 40: dengan gelar, pangkat, dan NIP | Sama; gelar dari data pegawai |
+| Tingkat biaya | Perbup 2/2024 Pasal 7: A, B, C | Dari jabatan yang dicatat admin lembaga (REQ-078); titik-titik sampai dicatat |
+| Nama penanda tangan | Pasal 40: dengan gelar, pangkat, dan NIP | Sama; gelar dari data pegawai, pangkat dari jabatan yang dicatat admin lembaga |
 | Plt. dan Plh. | Lampiran II bagian I.2 | Singkatan di depan jabatan yang digantikan |
 | Paraf | Pasal 35 dan 36: matriks, paling banyak tiga orang; SPD di lembar pertama | Kotak paraf dicetak dari penyetuju tertinggi di bawah penanda tangan |
 | Tinta | Pasal 26: tanda tangan dan paraf biru tua, stempel ungu | Pengingat di layar cetak dan SOP-001 |
@@ -76,12 +76,13 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 3. **Perjalanan dinas kepala dinas** ditandatangani Bupati, sehingga berada di luar SSK (OD-06).
 4. **SPD untuk setiap perjalanan dinas.** Perbup 2/2024 Pasal 6 mensyaratkan ST dan SPD sekaligus. SSK menerbitkan SPD hanya bila ada biaya, dengan anggapan bahwa tugas tanpa biaya bukan perjalanan dinas yang dibebankan ke APBD. Anggapan ini perlu dikonfirmasi bersama OD-04.
 5. **Kode klasifikasi.** Perbup 12/2020 memakai angka 094 untuk perjalanan pegawai. Permendagri 83/2022 memakai susunan lain. Pemilik menegaskan 22 Desember 2026 (OD-03): jalur kertas memakai 094, dan lembaga yang memakai SRIKANDI mengikuti SRIKANDI. Keabsahan hukumnya tidak diperiksa. Kode itu belum dipakai di mana pun: pola nomor resmi belum ditetapkan, dan "Kode No." pada SPD dicetak sebagai titik-titik.
+6. **Siapa menetapkan tingkat biaya.** Menurut Perbup 2/2024, PA atau KPA berwenang menetapkan tingkat biaya dan alat angkut saat SPD terbit (Pasal 6 ayat (5)), dan tingkat bagi pegawai di luar ASN ditetapkan PA atau KPA (Pasal 7 ayat (2)). Di SSK admin lembaga mencatat satu tingkat per pegawai, dan SPD mencetak tingkat yang berlaku saat ST diajukan. Penetapan yang berbeda untuk satu perjalanan belum punya tempat di SSK.
 
 ## 6. Yang belum didukung
 
 - **Logo daerah dan logo UPTD** pada kop. Belum ada tempat mengunggahnya (#251). Sementara itu kertas berkop yang sudah berlogo dapat dipakai.
 - **Tempat penetapan** dan **Kode No.** belum punya sumber data. Keduanya dicetak sebagai titik-titik.
-- **Pangkat dan tingkat biaya** dicetak dari data jabatan pegawai, tetapi belum ada layar untuk mengisi data itu (#249). Sampai terisi, keduanya dicetak sebagai titik-titik.
+- **Mengisi pangkat dan tingkat biaya banyak pegawai sekaligus.** Admin lembaga mengisinya satu per satu di layar Unit dan pejabat; belum ada impor.
 - **Kata penyambung** (Pasal 29) pada ST yang lebih dari satu halaman. ST dengan sampai empat pelaksana muat di satu halaman.
 - **Isian yang sangat panjang** menambah halaman. Satu halaman untuk ST dan dua halaman untuk SPD berlaku untuk isian sepanjang contoh.
 - Lembar tambahan untuk SPD dengan lebih dari empat tujuan. Semua tempat tetap tercetak, sebagai tabel dan bukan kotak I sampai VI.
@@ -93,6 +94,11 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD prototipe menjadi PDF dan memastikan jumlah halamannya; uji peramban `ssk-letter-print.e2e.ts` melakukan hal yang sama atas surat yang dibuat fungsi cetak aplikasi dari data contoh. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.0
+
+- Pangkat dan tingkat biaya dicetak dari jabatan yang dicatat admin lembaga (REQ-078, #249). Butir itu keluar dari daftar yang belum didukung.
+- Bagian 5 butir 6 baru: siapa yang berwenang menetapkan tingkat biaya menurut Perbup 2/2024, dan apa yang belum dapat dicatat SSK.
 
 ### 2026-12-22 - v0.2.0
 
