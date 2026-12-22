@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.2`
-- Last updated: `2026-12-17`
-- Changeset: `OD-18 dan OD-19 diputuskan (SPD tetap cetak, OTP lewat e-mail dinas); OD-20 sikap sementara; petunjuk publik pemakaian SRIKANDI. Sebelumnya: OD-01 diputuskan: pemberi nomor mengikuti jalur lembaga.`
+- Version: `v0.1.3`
+- Last updated: `2026-12-22`
+- Changeset: `Isi paket naskah: kode klasifikasi mengikuti SRIKANDI (OD-03). Sebelumnya: OD-18 dan OD-19 diputuskan (SPD tetap cetak, OTP lewat e-mail dinas); OD-20 sikap sementara; petunjuk publik pemakaian SRIKANDI. Sebelumnya: OD-01 diputuskan: pemberi nomor mengikuti jalur lembaga.`
 
 **Keadaan: rancangan dan simulasi.** Belum ada sambungan ke BSrE maupun SRIKANDI, dan belum ada kode fiturnya. Tiga hal harus datang dari luar sebelum dapat disambungkan; daftarnya di bagian 7.
 
@@ -126,7 +126,7 @@ Mengisi layar SRIKANDI secara otomatis dengan robot peramban **ditolak**: rapuh,
 | --- | --- |
 | Jenis naskah | Surat Tugas |
 | Perihal dan isi | Cuplikan dokumen |
-| Kode klasifikasi | Pengaturan lembaga; kosong sampai OD-03 |
+| Kode klasifikasi | Mengikuti SRIKANDI; SSK tidak mengisinya (OD-03, penegasan 22 Desember 2026) |
 | Sifat | Biasa |
 | Penanda tangan | Jabatan langkah akhir |
 | Tujuan | Pelaksana ST |
@@ -155,6 +155,10 @@ Kredensial tidak dikirim lewat percakapan, issue, atau repo. Operator memasukkan
 3. Sebelum pilot, uji yang sama dijalankan terhadap layanan pengembangan BSrE dengan sertifikat uji. Dokumen hasilnya bukan naskah dinas.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.3
+
+- Isi paket naskah: kode klasifikasi tidak lagi menunggu OD-03; lembaga yang memakai SRIKANDI mengikuti SRIKANDI (penegasan pemilik 22 Desember 2026).
 
 ### 2026-12-17 - v0.1.2
 

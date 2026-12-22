@@ -338,7 +338,7 @@ Pencacah nomor per unit, jenis, dan tahun.
 | `document_type` | text | wajib | S1 | st atau spd |
 | `year` | smallint | wajib | S1 | tahun WIB saat terbit |
 | `last_value` | integer | wajib | S1 | hanya naik |
-| `pattern` | text | wajib | S1 | pola nomor, termasuk kode klasifikasi arsip; nilai resmi menunggu OD-03 |
+| `pattern` | text | wajib | S1 | pola nomor, termasuk kode klasifikasi arsip (jalur kertas: 094, OD-03); pola resminya belum ditetapkan pemilik |
 
 ## awcms_ssk_document_numbers
 
@@ -550,7 +550,7 @@ Jalur naskah yang berlaku bagi satu lembaga, berversi dan bertanggal.
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `unit_id` | uuid | wajib | S1 | FK awcms_ssk_units, unit puncak lembaga |
-| `document_type` | text | wajib | S1 | st atau spd; SPD usulannya tetap paper (OD-18) |
+| `document_type` | text | wajib | S1 | st atau spd; SPD tetap paper (OD-18, diputuskan) |
 | `version` | integer | wajib | S1 | naik satu per terbit |
 | `mode` | text | wajib | S1 | paper, ssk_sign, srikandi |
 | `srikandi_adapter` | text | wajib | S1 | none, manual, api |

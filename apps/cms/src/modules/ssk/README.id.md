@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:4d52f2ce5b9a70cb570a15b7a148c81e3f859a8c20c81967902cff9f8d8f8852 -->
+<!-- i18n-source-hash: sha256:ba6d31e9b4014ca5c7f22a092519be271d85574001fcaf458267387582efd38d -->
 
 # `ssk`
 
@@ -52,7 +52,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 ## Belum dibangun
 
-Pemeriksaan tarif Perbup 12/2025 (OD-05); penulis `awcms_ssk_staff_positions`; cara menetapkan pola nomor resmi (OD-03; deret nomor memakai pola contoh); server yang menjalankan pemindai berkas dan batas umur tanda tangannya (OD-26); bucket yang menyimpan pindaian bertanda tangan, dan pembersih objek tanpa baris (OD-25); jadwal retensi (OD-09: kedua puluh tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
+Pemeriksaan tarif Perbup 12/2025 (OD-05); penulis `awcms_ssk_staff_positions`; cara menetapkan pola nomor resmi (OD-03; deret nomor memakai pola contoh); server yang menjalankan pemindai berkas (OD-26); bucket yang menyimpan pindaian bertanda tangan, dan pembersih objek tanpa baris (OD-25); jadwal retensi (OD-09: kedua puluh tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya); pendaftaran MFA (OD-11, `requiresMfaEnrolment` belum diset). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
 
 Akibat S1/03 yang diketahui dan menunggu keputusan pemilik: tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit dinas pertama tidak dapat dibuat lewat API (uji menyemainya dengan SQL); admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; peran `commitment_officer` pada kontrak belum dapat disimpan (`sql/9001` memuat lima peran); Plt dan Plh boleh tumpang tindih satu sama lain; tidak ada larangan menetapkan diri sendiri (penjaganya step-up, nomor keputusan, dan baris audit).
 

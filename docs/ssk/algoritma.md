@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.1`
-- Last updated: `2026-12-18`
-- Changeset: `ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Version: `v0.3.2`
+- Last updated: `2026-12-22`
+- Changeset: `ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -80,7 +80,7 @@ Pada setiap keputusan, pemegang jabatan diperiksa **lagi**, karena pejabat dapat
 | Pustu atau poskesdes           | tidak | staf                                         | penanggung jawab pustu, kepala TU, keuangan dilewati, kepala puskesmas                         |
 | Seksi rumah sakit              | ya    | staf                                         | kepala seksi, kepala subbagian TU, direktur                                                    |
 | UPTD farmasi atau laboratorium | ya    | staf                                         | kepala subbagian TU, kepala UPTD                                                               |
-| Kepala UPTD bertugas           | ya    | kepala puskesmas, direktur, atau kepala UPTD | usulan: kepala dinas, atasan langsungnya (OD-06)                                               |
+| Kepala UPTD bertugas           | ya    | kepala puskesmas, direktur, atau kepala UPTD | kepala dinas, atasan langsungnya (OD-06, diputuskan)                                           |
 
 Susunan langkah di tabel adalah data awal usulan, bukan aturan kode (OD-02). Bentuk lengkapnya ada di [katalog organisasi](katalog/organisasi.md).
 
@@ -281,6 +281,10 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.2
+
+- ALG-003: baris kepala UPTD bertugas mengikuti keputusan pemilik 15 Desember 2026 (OD-06); label usulan dihapus.
 
 ### 2026-12-18 - v0.3.1
 

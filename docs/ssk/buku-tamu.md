@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.0`
-- Last updated: `2026-12-17`
-- Changeset: `Foto tamu dipakai dan wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): REQ-074 sampai REQ-076, tabel awcms_ssk_guest_photos, izin ssk.guest_photos.read, THR-028. Angka OD-23 dan masa simpan foto tetap terbuka. Sebelumnya: alamat isian titik memakai domain produk ssk.dinkes.top dan ssk-staging.dinkes.top.`
+- Version: `v0.2.1`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 6: kalimat pembuka membedakan baris yang sudah diputuskan dari yang masih terbuka. Sebelumnya: Foto tamu dipakai dan wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): REQ-074 sampai REQ-076, tabel awcms_ssk_guest_photos, izin ssk.guest_photos.read, THR-028. Angka OD-23 dan masa simpan foto tetap terbuka. Sebelumnya: alamat isian titik memakai domain produk ssk.dinkes.top dan ssk-staging.dinkes.top.`
 
 Buku tamu menggantikan buku tamu kertas di setiap meja penerimaan dinas kesehatan, dari lobi dinas sampai pustu. Petugas mencatat tamu, atau tamu mengisi sendiri dari ponselnya dengan memindai kode QR di meja. Kata sandi titik dapat diaktifkan atau dimatikan oleh admin per titik.
 
@@ -123,7 +123,7 @@ Buku tamu memproses data pribadi orang di luar dinas: nama, jabatan, nomor HP, t
 
 ## 6. Keputusan terbuka untuk slice ini
 
-OD-21 sampai OD-24 untuk slice ini dicatat di [keputusan-terbuka.md](keputusan-terbuka.md) bersama keputusan terbuka lain. Selama belum diputuskan, dokumen ini memakai usulannya:
+OD-21 sampai OD-24 untuk slice ini dicatat di [keputusan-terbuka.md](keputusan-terbuka.md). OD-21 dan OD-24 sudah diputuskan; OD-22 dan OD-23 masih terbuka sebagian. Untuk bagian yang terbuka, dokumen ini memakai usulannya:
 
 - OD-21: diputuskan 17 Desember 2026, sesuai usulan: Dinas Kesehatan sebagai pengendali, dasar pelaksanaan tugas dan kewenangan, nomor HP wajib. Isi pemberitahuan privasi masih diperiksa bagian hukum.
 - OD-22: masa simpan baris kunjungan, nomor HP, tanda tangan, dan foto (urutan hapus sudah diputuskan; angkanya belum).
@@ -151,6 +151,10 @@ OD-21 sampai OD-24 untuk slice ini dicatat di [keputusan-terbuka.md](keputusan-t
 Skenario uji ada di [katalog kebutuhan](katalog/kebutuhan.md) bagian CAP-15; operasi API di [katalog API](katalog/api.md), tag Buku tamu. Di prototipe, jalurnya `#/buku-tamu`, `#/titik-tamu`, `#/rekap-tamu`, dan `#/tamu/<token>` ([README prototipe](../../design/prototype/README.md)).
 
 ## Changelog
+
+### 2026-12-22 - v0.2.1
+
+- Bagian 6: kalimat pembuka tidak lagi menyebut keempat baris belum diputuskan; OD-21 dan OD-24 sudah diputuskan 17 Desember 2026.
 
 ### 2026-12-17 - v0.2.0
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.4`
+- Version: `v0.1.6`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -21,8 +21,10 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Butir                                              | Keadaan                                | Akibat bagi operator                                                                                                                                                                                                                      |
 | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wilayah, enkripsi, masa simpan, dan cadangan bucket pindaian (OD-25) | (ditetapkan pemilik; belum ditetapkan) | Bucketnya belum dibuat dan belum dibuktikan (penerapan.md bagian 12). Tanpa penyimpanan, unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Isinya wajib ikut cadangan (bagian 6 dan 7) |
-| Umur terbesar tanda tangan pemindai (OD-26)         | (ditetapkan pemilik; belum ditetapkan) | `clamd` belum dapat dipasang (bagian 8). Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
-| OD-03: pola nomor resmi                            | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi                                                                                                                         |
+| Umur terbesar tanda tangan pemindai (OD-26) | 7 hari (diputuskan 22 Desember 2026); **`clamd` belum dipasang** | Langkah pemasangannya di bagian 8. Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
+| OD-03: pola nomor resmi | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi. Kode klasifikasi jalur kertas sudah ditetapkan, 094 (22 Desember 2026), tetapi belum dipakai di pola mana pun |
+| MFA saat masuk bagi pejabat dan admin lembaga (OD-11) | Diputuskan 17 Desember 2026; **belum ditegakkan kode** | Akun pejabat tanpa faktor kedua tetap dapat masuk dan menyetujui ST dengan kata sandi. Minta setiap pejabat dan admin lembaga mendaftarkan autentikator sebelum mulai bekerja (bagian 2 langkah 8) |
+| Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 Desember 2026; **belum ada di kode** | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
 | Batas memori kontainer selain `clamav` (4 GiB)     | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
 | Jam cadangan                                       | Usulan: 18.00 UTC                      | Bawaan template (02.00 UTC) jatuh pada 09.00 WIB, jam kantor (bagian 7)                                                                                                                                                                   |
@@ -38,7 +40,7 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
 5. **Pemilik dan operator:** penyimpanan berkas dan variabelnya (bagian 8), jadwal cadangan pada jam usulan, cadangan luar-host pertama, dan latihan pemulihan yang berhasil (bagian 7).
 6. **Operator dan pemilik:** peringatan (bagian 10) dan batas memori (bagian 9).
 7. **Operator:** ganti `SSK_HOST` ke alamat sebenarnya dan nyalakan ulang `cms`; periksa kesehatan (langkah 7 dan 11).
-8. **Pemilik:** MFA berlaku bagi pejabat dan admin lembaga (OD-11); minta admin lembaga pertama masuk dan mengaktifkannya sebelum membuka untuk pengguna lain.
+8. **Pemilik dan operator:** MFA wajib bagi pejabat dan admin lembaga (OD-11). Syaratnya dua variabel MFA di [penerapan.md](penerapan.md) langkah 3. Minta admin lembaga pertama masuk dan mendaftarkan autentikator di layar akun (`/admin/account`) sebelum membuka untuk pengguna lain: tanpa faktor kedua ia tidak dapat menetapkan pejabat atau menerbitkan alur dan templat. **Kode belum memaksa pejabat mendaftar**, jadi minta setiap pejabat mendaftar sebelum ia mulai menyetujui.
 
 ## 3. Rilis biasa
 
@@ -139,6 +141,7 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 - **Jam (usulan, menunggu keputusan pemilik):** cadangan 18.00 UTC (01.00 WIB), salinan luar-host 18.15 UTC, latihan pemulihan mingguan. Bawaan template, 02.00 UTC, jatuh pada 09.00 WIB. Jadwal pekerja tidak menetapkan zona waktu dan mengikuti zona server; tetapkan dan catat saat memasang. Contoh baris cron ada di penerapan.md langkah 9.
 - **Isi penyimpanan pindaian harus ikut cadangan** bersama basis data, dalam jendela yang sama (bagian 8). Basis data tanpa berkasnya hanya menyisakan sidik jari.
 - **Latihan pemulihan:** `docker compose -p "$P" $F --profile restore-drill run --rm restore-drill`. Ia memulihkan ke basis data sementara, memeriksa, lalu membuangnya; ia tidak dapat menyentuh basis data hidup. Berhasil bila keluar dengan status 0 dan menambah bukti di volume cadangan. **Produksi tidak dibuka sebelum satu latihan berhasil.** Latihan menguji basis data; ia tidak menguji pindaian, jadi periksa secara terpisah bahwa isi penyimpanan pada salinan cadangan dapat dibaca.
+- **Kunci MFA tidak ada di cadangan basis data.** `AUTH_MFA_SECRET_ENCRYPTION_KEY` disimpan pemilik bersama rahasia lain ([penerapan.md](penerapan.md) langkah 3). Pemulihan ke server dengan kunci lain membuat kode autentikator setiap akun tidak dapat diperiksa.
 - **Umur cadangan:** `ops/ssk-backup-age-check.sh` gagal bila cadangan berhasil terakhir lebih tua dari 26 jam (bagian 10).
 - **Pemulihan sungguhan** (basis data rusak, migrasi gagal separuh, data terhapus): pekerjaan yang diputuskan **pemilik**, bukan otomatis. Prosedur ada di [deployment.md](../deployment.md): bagian "Restore drills default to isolated/disposable" untuk perintah pemulihan ke basis data yang ditentukan, dan paragraf "DB recovery when a rollback is not schema-compatible" untuk keputusan memulihkan atau memperbaiki maju. Urutannya: (1) hentikan `cms` dan jadwal pemindai agar tidak ada tulisan baru; (2) pulihkan **dulu ke basis data sementara** dan periksa; (3) pemilik memutuskan memulihkan ke basis data hidup; (4) pulihkan isi penyimpanan pindaian dari jendela cadangan yang sama; (5) nyalakan `cms` dan jadwal pemindai.
 - **Sesudah pemulihan, periksa:** `bun run ssk:metrics:check` berakhir `success` (khususnya selisih buku nomor dan dokumen 0), tiga atau empat surat contoh dapat dibuka dan pindaiannya dapat diunduh.
@@ -224,7 +227,8 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 | Menu SSK tidak muncul atau `403 ACCESS_DENIED`      | Pengguna belum diberi peran `ssk_<peran>` atau peran itu belum memegang izinnya                               | Layar peran dan penugasan pengguna                                                   | Admin tenant menugaskan peran (bagian 6)                                                                    |
 | Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja aktif di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
 | Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
-| Pejabat atau admin tidak dapat masuk                | MFA belum diaktifkan atau perangkat hilang                                                                    | Layar keamanan akun                                                                  | Prosedur pemulihan MFA platform; jangan menurunkan syarat MFA                                               |
+| Dialog kode autentikator muncul, tetapi pengguna tidak punya kode | Akun belum mendaftarkan faktor kedua; atau MFA belum dinyalakan di server, sehingga pendaftaran dijawab `MFA_DISABLED` | Layar akun (`/admin/account`); dua variabel MFA di penerapan.md langkah 3 | Pengguna mendaftarkan autentikator; operator menyalakan MFA bila belum |
+| Pejabat atau admin tidak dapat masuk | Faktor kedua terdaftar, tetapi perangkatnya hilang | Kode pemulihan milik pengguna | Kode pemulihan, atau pengaturan ulang faktor oleh pemegang izin `identity_access.mfa_admin.reset`; jangan menurunkan syarat MFA |
 | `503` saat mengunggah pindaian                      | Penyimpanan belum dikonfigurasi, konfigurasinya keliru, atau bucket atau direktorinya tidak terjangkau. Setelah lima kegagalan berturut-turut, bucket itu tidak dipanggil selama 30 detik | Bagian 8, `config:validate`, dan log `SSK file store request failed`                 | Operator memperbaiki konfigurasi, kunci, atau izin direktori                                                |
 | Pindaian tidak dapat diunduh (`409 FILE_NOT_READY`) | Berkas masih `pending` di pemindaian                                                                          | Bagian 8 dan 10                                                                      | Menunggu pemindaian; kode alasannya di bagian 8                                                                      |
 | Pengajuan ditolak `MEMBER_CONFLICT`                 | Seorang pegawai sudah ditugaskan pada waktu yang sama di ST lain                                              | Penolakan dicatat di audit sebagai pengajuan ditolak dengan alasan `member_conflict` | Pembuat mengubah tanggal atau anggota; ini fungsi sistem (REQ-010)                                          |
@@ -273,14 +277,28 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 
 - Pembersih terjadwal untuk berkas yatim.
 - Bucket pindaian di Cloudflare R2, kuncinya, pembuktiannya, dan cadangannya (OD-25; penerapan.md bagian 12).
-- `clamd` di server mana pun, batas umur tanda tangannya, dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13).
+- `clamd` di server mana pun dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13). Batas umur tanda tangannya sudah ditetapkan, 7 hari.
 - Saluran dan penerima peringatan, penggores metrik, dan batas memori.
-- Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK.
+- Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK. Kode klasifikasi 094 belum dipakai di pola mana pun.
+- Penegakan MFA saat masuk bagi pejabat dan admin lembaga (OD-11), dan verifikasi ulang apa pun untuk akun operator surat.
+- Daftar pilihan sumber dana dan kode rekening (OD-05); keduanya masih teks bebas.
 - Uji ekspor keluar ke lingkungan kosong yang sebenarnya, dan pemeriksaan jadwal retensi arsip instansi untuk salinannya.
 - Cadangan luar-host pertama dan satu latihan pemulihan yang berhasil di produksi: syarat membuka produksi, dikerjakan pemilik.
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.6
+
+- Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari, keputusan pemilik 22 Desember 2026 (OD-26). Yang belum ada tinggal `clamd` di server dan jadwal `ssk:files:scan`.
+
+### 2026-12-22 - v0.1.5
+
+- Bagian 1: baris OD-11 dan OD-05 (diputuskan, belum ada di kode), dan kode klasifikasi 094 pada baris OD-03.
+- Bagian 2 langkah 8: syarat dua variabel MFA, layar akun, dan bahwa kode belum memaksa pejabat mendaftar.
+- Bagian 7: kunci MFA tidak ikut cadangan basis data.
+- Bagian 12: baris MFA dipisah menjadi dua keadaan yang berbeda; baris lama menyebut pejabat tanpa MFA tidak dapat masuk, padahal ia dapat.
+- Bagian 17: tiga butir yang belum ada.
 
 ### 2026-12-22 - v0.1.4
 

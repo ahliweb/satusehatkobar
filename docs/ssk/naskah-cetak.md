@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-15`
-- Changeset: `Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
+- Version: `v0.1.1`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
 
 Halaman ini menunjukkan ketentuan mana yang diikuti, mana yang hanya usulan, dan mana yang belum dapat dipenuhi. Penyusunnya bukan penasihat hukum.
 
@@ -62,7 +62,7 @@ Diagram menunjukkan dua peraturan yang membentuk templat dan tiga keputusan yang
 2. **Penanda tangan ST di UPTD.** Perbup 7/2025 memberi wewenang kepada kepala UPTD. Perbup 2/2024 menyebut kepala perangkat daerah untuk perjalanan dinas pejabat eselon III ke bawah (OD-16).
 3. **Perjalanan dinas kepala dinas** ditandatangani Bupati, sehingga berada di luar SSK (OD-06).
 4. **SPD untuk setiap perjalanan dinas.** Perbup 2/2024 Pasal 6 mensyaratkan ST dan SPD sekaligus. SSK menerbitkan SPD hanya bila ada biaya, dengan anggapan bahwa tugas tanpa biaya bukan perjalanan dinas yang dibebankan ke APBD. Anggapan ini perlu dikonfirmasi bersama OD-04.
-5. **Kode klasifikasi.** Perbup 12/2020 memakai angka 094 untuk perjalanan pegawai. Permendagri 83/2022 memakai susunan lain. Kolom Kode No. pada SPD karena itu dikosongkan sampai OD-03 selesai.
+5. **Kode klasifikasi.** Perbup 12/2020 memakai angka 094 untuk perjalanan pegawai. Permendagri 83/2022 memakai susunan lain. Pemilik menegaskan 22 Desember 2026 (OD-03): jalur kertas memakai 094, dan lembaga yang memakai SRIKANDI mengikuti SRIKANDI. Keabsahan hukumnya tidak diperiksa. Kode itu belum dipakai di mana pun: pola nomor resmi belum ditetapkan, dan cetakan SPD di aplikasi belum memuat kolom Kode No. (kolom itu baru ada di prototipe).
 
 ## 5. Yang belum didukung
 
@@ -76,6 +76,10 @@ Diagram menunjukkan dua peraturan yang membentuk templat dan tiga keputusan yang
 Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD menjadi PDF dan memastikan jumlah halamannya. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.1
+
+- Bagian 4 butir 5: penegasan pemilik 22 Desember 2026 atas kode klasifikasi (OD-03), dan keadaannya di aplikasi.
 
 ### 2026-12-15 - v0.1.0
 

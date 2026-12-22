@@ -45,7 +45,7 @@ Pilihan A, ditambah pemeriksaan awal dari B: tipe dari isi berkas, dan penolakan
 - Alamat diambil dari variabel lingkungan `SSK_CLAMD_*`. Tanpa alamat, tidak tersambung, waktu habis, atau jawaban yang tidak dikenal: berkas tetap ditahan, tidak pernah dianggap bersih.
 - Batas ukuran `StreamMaxLength` di `clamd` harus tidak lebih kecil daripada batas unggah SSK; bila terlampaui, berkas ditahan.
 - `clamd` dipasang dengan `AlertExceedsMax yes`, dan hasil "batas terlampaui" dipetakan menjadi tertahan, bukan `infected` dan bukan bersih. Bawaan versi yang dipakai adalah `no`: berkas yang hanya diperiksa sebagian dijawab bersih.
-- Basis data tanda tangan yang terlalu tua membuat berkas ditahan; ambangnya `(ditetapkan pemilik; belum ditetapkan)`.
+- Basis data tanda tangan yang terlalu tua membuat berkas ditahan; ambangnya 7 hari (keputusan pemilik 22 Desember 2026, OD-26).
 - Soket `clamd` tidak berautentikasi: ia berada di jaringan khusus pekerjaan dan `clamd`, bukan jaringan bersama.
 - Berkas tertahan tidak boleh menghentikan antrean: pemindai membedakan gagal global dari gagal per berkas dan melewati yang tertahan. Satu jalan menanyakan semua berkas yang menunggu, yang terbaru lebih dulu. Uji: 50 berkas tertahan ditambah satu sehat tetap selesai.
 - Penjadwalan `ssk:files:scan` masih manual dan menjadi langkah lanjutan.
