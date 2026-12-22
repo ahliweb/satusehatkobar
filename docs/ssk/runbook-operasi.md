@@ -168,7 +168,7 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 | `store_unavailable` | Penyimpanan tidak dapat dibaca | Baca log `SSK file store request failed`: `403` berarti kuncinya salah atau dicabut, `NoSuchBucket` berarti nama bucketnya salah. Pada direktori: periksa izin berkasnya. Setelah tiga berturut-turut jalan itu berhenti |
 | `unknown_answer`, `scanner_error` | Jawaban yang tidak dikenal | Catat versinya dan laporkan; jangan menandai berkas dengan tangan |
 
-Lima baris pertama menyangkut daemonnya, jadi jalan itu berhenti lebih awal; begitu pula `scanner_timeout` dan `connection_lost` bila daemonnya tidak menjawab lagi selama satu menit. Sisanya menyangkut satu berkas, dan berkas lain tetap diperiksa. **Jangan mengubah `scan_status` dengan tangan** dan jangan menaikkan batas di `ops/ssk/clamd.conf` untuk meloloskan satu berkas.
+Lima baris pertama menyangkut daemonnya, jadi jalan itu berhenti lebih awal; begitu pula `scanner_timeout` dan `connection_lost` bila daemonnya tidak menjawab lagi selama dua menit. Sisanya menyangkut satu berkas, dan berkas lain tetap diperiksa. **Jangan mengubah `scan_status` dengan tangan** dan jangan menaikkan batas di `ops/ssk/clamd.conf` untuk meloloskan satu berkas.
 
 **Berkas yang lama diperiksa.** Berkas yang melampaui batas waktu daemon memakai 45 detik pada setiap jalan, dan satu jalan paling lama 15 menit. Bila belasan berkas seperti itu menunggu, berkas yang lebih tua dari mereka tidak sempat ditanya. Minta penggantinya; berkas yang sudah digantikan tidak ditanya lagi.
 
