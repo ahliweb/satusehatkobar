@@ -88,7 +88,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 /** Files whose container image references this report reads, and how. */
 const DOCKERFILES = ["apps/storefront/Dockerfile", "docker/backup/Dockerfile"];
-const COMPOSE_FILES = ["compose.yaml", "compose.production.yaml"];
+const COMPOSE_FILES = ["compose.yaml", "compose.production.yaml", "ops/ssk/clamav.override.yaml"];
 const TOOL_SOURCES = ["tools/ci/runners", "tools/ci/lib"];
 
 type PackageJson = {

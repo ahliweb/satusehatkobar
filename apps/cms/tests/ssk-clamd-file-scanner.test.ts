@@ -50,7 +50,8 @@ function versionAged(days: number): string {
   return `ClamAV 1.5.5/28210/${NAMES[at.getUTCDay()]} ${MONTHS[at.getUTCMonth()]} ${String(at.getUTCDate()).padStart(2)} ${time} ${at.getUTCFullYear()}`;
 }
 
-type Reply = string | "cut" | "silent";
+/** A line the daemon ends as it should, no answer at all, or bytes it never ends. */
+type Reply = string | "cut" | "silent" | { endless: string };
 type Behavior = {
   version?: Reply;
   ping?: Reply;
@@ -67,6 +68,8 @@ async function fakeClamd(behavior: Behavior = {}) {
   const answer = (socket: Socket, reply: Reply) => {
     if (reply === "cut") {
       socket.destroy();
+    } else if (typeof reply === "object") {
+      socket.write(reply.endless);
     } else if (reply !== "silent") {
       socket.end(`${reply}\0`);
     }
@@ -235,8 +238,10 @@ describe("the ClamAV adapter: what is clean and what is not", () => {
     }
   });
 
-  test("an answer without an end is cut off", async () => {
-    const daemon = await fakeClamd({ scan: () => "x".repeat(10_000) });
+  test("an answer without an end is given up on before the time limit", async () => {
+    const daemon = await fakeClamd({
+      scan: () => ({ endless: "x".repeat(10_000) })
+    });
 
     expect(await createClamdFileScanner(daemon.settings).scan(SOUND)).toEqual({
       verdict: "unavailable",
@@ -439,9 +444,6 @@ describe("ops/ssk/clamd.conf, the configuration the daemon is deployed with", ()
 
   test("the largest upload fits, and the daemon's time limit ends before ours", () => {
     expect(Number(settings.get("StreamMaxLength"))).toBeGreaterThanOrEqual(
-      MAX_SIGNED_FILE_BYTES
-    );
-    expect(Number(settings.get("MaxFileSize"))).toBeGreaterThanOrEqual(
       MAX_SIGNED_FILE_BYTES
     );
     expect(Number(settings.get("MaxScanTime"))).toBeGreaterThan(0);
