@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:62945ac89db430b8760493142b0f85b3d080cbdaf6dac25a7e99ffbcba501dcb -->
+<!-- i18n-source-hash: sha256:d6988cd0862f0666ceee55cc71ce318ceeb4079404e76dac1ad374f6cffb48f5 -->
 
 # `ssk`
 
@@ -56,7 +56,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 ## Belum dibangun
 
-Pemeriksaan tarif Perbup 12/2025 (OD-05); impor yang mencatat jabatan banyak pegawai sekaligus; cara menetapkan pola nomor resmi (OD-03; deret nomor memakai pola contoh); server yang menjalankan pemindai berkas (OD-26); bucket yang menyimpan pindaian bertanda tangan, dan pembersih objek tanpa baris (OD-25); jadwal retensi (OD-09: kedua puluh tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
+Pemeriksaan tarif Perbup 12/2025 (OD-05); impor yang mencatat jabatan banyak pegawai sekaligus; cara menetapkan pola nomor resmi (OD-03; deret nomor memakai pola contoh); server yang menjalankan pemindai berkas (OD-26); bucket yang menyimpan pindaian bertanda tangan, dan pembersih objek tanpa baris (OD-25); jadwal retensi (OD-09: kedua puluh satu tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
 
 Akibat S1/03 yang diketahui dan menunggu keputusan pemilik: tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit dinas pertama tidak dapat dibuat lewat API (uji menyemainya dengan SQL); admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; Plt dan Plh boleh tumpang tindih satu sama lain; tidak ada larangan menetapkan diri sendiri (penjaganya step-up, nomor keputusan, dan baris audit).
 
