@@ -257,7 +257,7 @@ Isi pindaian memuat nama, NIP, dan tanda tangan (THR-012), jadi tidak disimpan d
 
 1. **Pemilik membuat satu bucket per stack**, tanpa alamat publik: jangan menyalakan alamat `r2.dev` dan jangan memasang domain. Wilayah, enkripsi di sisi penyedia, masa simpan, dan cara mencadangkannya `(ditetapkan pemilik; belum ditetapkan)`.
 2. **Pemilik membuat dua token API R2** yang dibatasi ke bucket itu: "Object Read & Write" untuk `cms`, dan "Object Read only" untuk pemindai dan ekspor.
-3. **Isi enam variabel `SSK_FILE_STORE_S3_*`** di berkas `.env` stack; namanya ada di `ops/ssk/staging.env.example`. Jangan menulisnya di `apps/cms/.env`: semua layanan membaca berkas itu, sehingga pekerjaan latar ikut memegang kunci yang dapat menulis. Kosongkan `SSK_FILE_STORE_DIR` di `apps/cms/.env`. Sejak langkah ini `F` di semua perintah memuat juga `-f ops/ssk/object-store.override.yaml`.
+3. **Isi enam variabel `SSK_FILE_STORE_S3_*`** di berkas `.env` stack; namanya ada di `ops/ssk/staging.env.example`. Jangan menulisnya di berkas `.env` direktori `apps/cms`: semua layanan membaca berkas itu, sehingga pekerjaan latar ikut memegang kunci yang dapat menulis. Kosongkan `SSK_FILE_STORE_DIR` di berkas itu. Sejak langkah ini `F` di semua perintah memuat juga `-f ops/ssk/object-store.override.yaml`.
 4. **Buktikan bucketnya.** Yang diperiksa adalah hal yang tidak dapat dibuktikan uji tiruan: dari dua penulisan serentak ke kunci yang sama tepat satu yang diterima, kunci yang tidak ada dibedakan dari kegagalan, dan kunci pekerjaan latar tidak dapat menulis. Keduanya harus menjawab `OK`; bila tidak, bucket itu tidak dipakai:
 
 ```bash
@@ -276,7 +276,7 @@ unset SSK_FILE_STORE_S3_ACCESS_KEY_ID SSK_FILE_STORE_S3_SECRET_ACCESS_KEY
 
 5. **Nyalakan:** `docker compose -p "$P" $F up -d cms`, lalu kerjakan **Cek** di bawah.
 
-**Memakai direktori:** pilih satu jalur mutlak di luar direktori yang dilayani web server, misalnya `/var/lib/ssk/files`, milik pengguna layanan `cms`, mode `0700`. Aplikasi menulis berkas dengan mode `0600`. Pasang volume ke jalur itu di `cms` dan `jobs` pada berkas override per lingkungan, bukan pada `compose.production.yaml`, dan isi `SSK_FILE_STORE_DIR` di `apps/cms/.env`.
+**Memakai direktori:** pilih satu jalur mutlak di luar direktori yang dilayani web server, misalnya `/var/lib/ssk/files`, milik pengguna layanan `cms`, mode `0700`. Aplikasi menulis berkas dengan mode `0600`. Pasang volume ke jalur itu di `cms` dan `jobs` pada berkas override per lingkungan, bukan pada `compose.production.yaml`, dan isi `SSK_FILE_STORE_DIR` di berkas `.env` direktori `apps/cms`.
 
 **Untuk keduanya:**
 

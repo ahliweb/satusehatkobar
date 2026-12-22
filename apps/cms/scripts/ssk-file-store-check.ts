@@ -109,6 +109,10 @@ export async function checkFileStore(
       throw new Error("these keys can write");
     }
 
+    if (!answer.includes(" 403")) {
+      throw new Error(`a write was not refused, it failed: "${answer}"`);
+    }
+
     return `these keys read, and a write is refused ("${answer}")`;
   }
 

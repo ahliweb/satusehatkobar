@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.8`
+- Version: `v0.1.9`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -58,7 +58,7 @@ Diagram menunjukkan bahwa hanya proksi yang terbuka ke jaringan; database, pemin
 | `jobs` | Pekerjaan terjadwal, satu instans per nama lewat kunci advisori | Platform |
 | `jobs-dedicated` | Ekspor keluar satu tenant, dijalankan operator dengan peran basis data yang hanya dibuka selama ekspor | Layanannya platform; ekspornya ada ([ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)) |
 | PostgreSQL | Data, RLS, batasan, trigger, outbox | Platform |
-| Penyimpanan objek privat | Pindaian PDF | Platform untuk gambar; PDF **perlu ditambah** |
+| Penyimpanan objek privat | Pindaian PDF, dengan kunci terpisah untuk `cms` dan pekerjaan latar | Adaptor dan override compose ada, bucketnya **belum dibuat** ([ADR-SSK-0015](adr/0015-penyimpanan-objek-privat.md)) |
 | `clamd` | Memindai pindaian; hanya `jobs` yang satu jaringan dengannya | Adaptor dan layanan compose ada, **belum dipasang** ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)) |
 | `backup`, `offsite-copy`, `restore-drill` | Cadangan terenkripsi dan latihannya | Platform |
 | Proksi TLS | Sertifikat, pengalihan ke HTTPS | Disediakan server; belum dipilih |
@@ -157,10 +157,10 @@ sequenceDiagram
     participant D as PostgreSQL
     participant J as jobs
     participant V as clamd
-    B->>C: POST PDF
-    C->>D: periksa izin dan status (transaksi pendek)
-    C->>O: alirkan sambil menghitung SHA-256, batas 10 MB
-    C->>D: catat berkas, scan_status pending
+    B->>C: POST PDF, dibaca dengan batas 10 MB
+    C->>D: periksa izin, status, dan SHA-256 (transaksi pertama)
+    C->>O: simpan di kunci acak, tanpa menimpa
+    C->>D: periksa ulang, catat berkas, scan_status pending (transaksi kedua)
     C-->>B: 201, sedang diperiksa
     J->>D: baca yang pending, terbaru lebih dulu
     J->>O: baca berkas, cocokkan SHA-256
@@ -177,7 +177,7 @@ sequenceDiagram
 
 Diagram menunjukkan bahwa dokumen baru dianggap ditandatangani setelah pindaiannya lolos, dan tidak ada panggilan ke luar yang terjadi di dalam transaksi database.
 
-Berkas yang terlanjur tersimpan tanpa catatan, misalnya karena koneksi putus di langkah 4, dibersihkan pekerjaan harian setelah berumur lebih dari 24 jam.
+Bila pemeriksaan ulang menolak, objeknya dihapus lagi. Bila prosesnya mati atau sambungannya putus sebelum itu, objeknya tinggal tanpa catatan dan tidak pernah dilayani. Pembersih terjadwalnya belum ada; cara menemukannya ada di [penerapan.md](penerapan.md) bagian 12.
 
 ### 4.5 Memberi tahu
 
@@ -275,7 +275,7 @@ Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari keti
 | Jaringan putus setelah Ajukan | Tidak tahu berhasil atau tidak | Utuh; satu ST | Tekan ulang, jawaban pertama dikembalikan |
 | Database penuh atau macet | 503 dan waktu coba lagi | Tidak ada tulis sebagian | Pemutus arus platform membuka diri |
 | `cms` mati | Tidak dapat dibuka | Transaksi yang berjalan batal | Docker menyalakan ulang |
-| Penyimpanan objek mati | Unggah gagal dengan pesan jelas | ST dan nomor tidak terpengaruh | Unggah ulang nanti |
+| Penyimpanan objek mati | Unggah dan unduh pindaian gagal dengan pesan jelas | ST dan nomor tidak terpengaruh; pemindaian berhenti tanpa menolak berkas | Unggah ulang nanti |
 | `clamd` mati | "Berkas masih diperiksa" | `pending` menumpuk, tidak ada yang lolos | Pekerjaan menanyakan lagi pada jalan berikutnya |
 | Pekerja mati | Aplikasi tetap jalan; notifikasi dan pemindaian tertunda | Outbox menunggu | Peringatan umur antrean |
 | Konsumen peristiwa galat | Tidak terlihat | Diulang 7 kali selama sekitar 64 menit, lalu ditahan | Diputar ulang oleh admin |
@@ -363,6 +363,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.9
+
+- Bagian 1, 4.4, dan 7: bucket privat (ADR-SSK-0015), dan urutan unggah digambar menurut kode: penyimpanan dipanggil di antara dua transaksi. Pembersih harian untuk berkas tanpa catatan yang ditulis sebelumnya tidak pernah ada; kalimatnya dikoreksi.
 
 ### 2026-12-22 - v0.1.8
 

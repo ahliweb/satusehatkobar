@@ -340,15 +340,19 @@ describe("ssk:file-store:check", () => {
     );
   });
 
-  test("the keys of the jobs pass only when they cannot write", async () => {
-    const reader = fakeS3((request) =>
-      request.method === "GET" ? undefined : s3Error(403, "AccessDenied")
-    );
+  test("the keys of the jobs pass only when the provider refuses their write", async () => {
+    const answering = (status: number, code: string) =>
+      fakeS3((request) =>
+        request.method === "GET" ? undefined : s3Error(status, code)
+      ).store;
     const writer = fakeS3();
 
-    expect(await checkFileStore(reader.store, true)).toContain(
-      "403 AccessDenied"
-    );
+    expect(
+      await checkFileStore(answering(403, "AccessDenied"), true)
+    ).toContain("403 AccessDenied");
+    await expect(
+      checkFileStore(answering(503, "SlowDown"), true)
+    ).rejects.toThrow("a write was not refused");
     await expect(checkFileStore(writer.store, true)).rejects.toThrow(
       "these keys can write"
     );

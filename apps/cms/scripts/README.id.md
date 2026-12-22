@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:bf10adf42944b14a118b20c2109196f74031ad7bd19ae98ee0676d1e9ffbd010 -->
+<!-- i18n-source-hash: sha256:d114668abd10a53154d47ed684728acdd2e15a62a0aecd46395a983e33ebcb4c -->
 
 # Scripts AWCMS
 
