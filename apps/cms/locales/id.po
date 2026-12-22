@@ -18526,6 +18526,9 @@ msgstr "Tidak ada pejabat yang dapat memutuskan langkah {n} ({role}). Minta admi
 msgid "Loading the approval steps…"
 msgstr "Memuat langkah persetujuan…"
 
+msgid "The rank and travel class of the members below are not recorded. If you submit now, their letters print dots there. The administrator of their institution records them under Units and office holders."
+msgstr "Pangkat dan tingkat biaya pelaksana berikut belum dicatat. Bila ST diajukan sekarang, keduanya tercetak sebagai titik-titik di suratnya. Administrator lembaganya mencatatnya di layar Unit dan pejabat."
+
 msgid "Cancel the duty order"
 msgstr "Batalkan ST"
 

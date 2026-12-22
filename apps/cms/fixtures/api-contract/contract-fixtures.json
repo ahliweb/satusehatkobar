@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "52d50bb9a21c607f641f831662adb697e03f2d4d52f46c54acb342fdbfd887ee",
+  "contractSha256": "fb4fe017954a063275c1d77f309cf2bc9c35ad0a86dd0abb9cb3618521423fb8",
   "summary": {
     "operations": 1122,
     "fixtures": 2723,
@@ -59594,6 +59594,12 @@
                   "state": "waiting",
                   "skipReason": "example",
                   "isFinal": true
+                }
+              ],
+              "membersWithoutPosition": [
+                {
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example"
                 }
               ]
             },

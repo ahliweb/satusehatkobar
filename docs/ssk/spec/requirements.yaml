@@ -1308,10 +1308,12 @@ requirements:
       - Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
       - Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
       - Given mutasi pegawai dicatat untuk pekan depan, When jabatannya dicatat hari ini, Then lembaga lamanya yang dapat mencatat, hanya untuk tanggal mulai sebelum hari mutasi, dan lembaga barunya belum.
-    ui: [UI-10]
+      - Given dua pelaksana dan salah satunya tanpa jabatan tercatat yang berlaku, When pembuat ST membuka langkah terakhir, Then hanya nama pelaksana itu yang diperingatkan dan ST tetap dapat diajukan.
+      - Given semua pelaksana punya jabatan tercatat yang berlaku, termasuk pegawai non-ASN tanpa pangkat, When pembuat ST membuka langkah terakhir, Then tidak ada peringatan.
+    ui: [UI-05, UI-10]
     tbl: [awcms_ssk_staff_positions]
-    perm: [ssk.units.manage]
-    api: [sskStaffPositionList, sskStaffPositionRecord]
+    perm: [ssk.units.manage, ssk.duty_orders.read]
+    api: [sskStaffPositionList, sskStaffPositionRecord, sskApprovalPreview]
     thr: [THR-002, THR-006]
     alg: [ALG-007, ALG-009]
 
