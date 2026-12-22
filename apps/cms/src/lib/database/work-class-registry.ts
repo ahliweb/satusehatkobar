@@ -327,11 +327,10 @@ export const JOB_WORK_CLASS_REGISTRY: Readonly<
     rationale:
       "One-shot reference-data import (idn-regions:import, ADR-0046) — 91,599 rows written in a single transaction on deploy, not on a timer. Tolerant of delay and never latency-sensitive, but deliberately NOT background_sync: it is a long single write, so it belongs in the class sized for sweeps rather than the one sized for recurring dispatchers competing with request traffic."
   },
-  "scripts/ssk-export.ts": {
-    workClass: "maintenance",
-    rationale:
-      "Operator-run exit export of one tenant of Satu Sehat Kobar (ssk:export, issue S1/24, EXIT-001) - one long read-only repeatable-read transaction over the exported tables, then files written and signed originals read from the private store outside any transaction. Run by hand before the first release and on the owner's schedule for an off-host copy, never on a timer; tolerant of delay and never latency-sensitive, so it belongs in the class sized for sweeps."
-  },
+  // `scripts/ssk-export.ts` is NOT listed since ADR-SSK-0016, for the same reason as
+  // `scripts/social-publishing-dispatch.ts` above: it runs only as its own role
+  // (`src/modules/ssk/infrastructure/export-database-client.ts`). Every transaction of
+  // `exit-export.ts` still passes workClass: "maintenance".
   "scripts/ssk-files-scan.ts": {
     workClass: "background_sync",
     rationale:

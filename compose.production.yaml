@@ -246,6 +246,12 @@ services:
   # hand-maintained target-to-service map, which is exactly the hand-copied
   # list this wrapper exists to avoid; it is a separate decision, not a
   # follow-up this one implies.
+  #
+  # `ssk:export` runs here too, but only by hand, and its DSN is the
+  # exception: SSK_EXPORT_DATABASE_URL opens the letters, costs and employee
+  # numbers of every tenant, so it never goes into `apps/cms/.env`. An
+  # operator passes it to that one run with `-e` (docs/ssk/penerapan.md,
+  # section 14; ADR-SSK-0016).
   jobs-dedicated:
     build: *jobs-build
     image: ${AWCMS_ONE_CMS_JOBS_IMAGE:-awcms-one/cms-jobs:latest}

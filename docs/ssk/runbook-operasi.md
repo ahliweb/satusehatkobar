@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.1`
-- Last updated: `2026-12-18`
-- Changeset: `Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Version: `v0.1.2`
+- Last updated: `2026-12-22`
+- Changeset: `Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -22,7 +22,6 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OD-25: tempat penyimpanan pindaian bertanda tangan | (ditetapkan pemilik; belum ditetapkan) | Yang ada adalah adaptor direktori (`SSK_FILE_STORE_DIR`). Tanpa variabel itu unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Direktori itu wajib ikut cadangan (bagian 6 dan 7)                                             |
 | OD-26: produk pemindai berkas                      | (ditetapkan pemilik; belum ditetapkan) | Tidak ada pemindai sungguhan: berkas unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh. Peringatan `scan_pending` akan menyala 15 menit setelah setiap unggahan sampai produk dipasang (bagian 10) |
-| OD-27: apa yang boleh keluar dari ekspor keluar    | (ditetapkan pemilik; belum ditetapkan) | Ekspor berjalan dengan usulan terketat: tanpa biaya, NIP di surat disamarkan. Jangan mengubah hak baca `awcms_worker` untuk melonggarkannya                                                                                               |
 | OD-03: pola nomor resmi                            | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi                                                                                                                         |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
 | Batas memori kontainer                             | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
@@ -148,7 +147,7 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 ## 8. Berkas pindaian dan pemindai
 
 - **Direktori (operator, atas keputusan pemilik, OD-25):** satu jalur mutlak di luar direktori yang dilayani web server, pada volume yang masuk cadangan host, pemilik pengguna layanan `cms`, mode `0700`. Variabel `SSK_FILE_STORE_DIR=<jalur mutlak>` ([penerapan.md](penerapan.md) bagian 12); mulai ulang `cms`. Tanpa variabel itu unggah dan unduh menjawab `503` dan **tidak ada** yang disimpan di mana pun.
-- **Layanan `jobs` juga membutuhkannya** untuk ekspor keluar dan pemindaian.
+- **Layanan `jobs` juga membutuhkannya** untuk pemindaian. Ekspor keluar memasangnya sendiri, hanya-baca (bagian 15).
 - **Pemindai (OD-26):** belum dipilih. Tanpa pemindai sungguhan, `bun run ssk:files:scan` menolak berkas yang gagal pemeriksaan struktur dan **menahan** sisanya (`pending`). Unggahan berhasil dengan `scanStatus: pending`; mengunduhnya menjawab `409 FILE_NOT_READY`. Itu keadaan aman yang disengaja, bukan galat. Pekerjaan ini manual sampai pemilik memilih produk; langkah memilih dan memasangnya ada di penerapan.md bagian 13.
 - **Berkas yatim** (unggah dibatalkan setelah berkas ditulis): jangan menghapus sendiri. Daftar kunci yang tidak ada di kolom `storage_key` tabel `awcms_ssk_document_files` ditinjau bersama pemilik. Pembersih terjadwal belum ada.
 - **Cek:** unggah satu PDF sintetis di staging dengan akun operator surat: `201`, `scanStatus: pending`, satu berkas bermode `0600` di direktori.
@@ -232,7 +231,13 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 
 ## 15. Ekspor keluar
 
-Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) bagian 14. Ringkasnya: `bun run ssk:export -- --tenant-id=<id> --out=<folder baru>` oleh operator ke volume terenkripsi, catat SHA-256 manifest di tempat lain, dan `bun run ssk:export:verify -- --dir=<folder>`. Folder berisi data pribadi dan diperlakukan sebagai rahasia. Apa yang boleh keluar adalah OD-27 yang belum diputuskan.
+Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) bagian 14. Foldernya memuat biaya dan NIP lengkap dan rahasia seluruhnya (OD-27, [ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)). Pelakunya admin sistem yang ditunjuk pemilik. Ringkasnya:
+
+1. Pasang volume terenkripsi milik instansi, lalu buka peran `awcms_ssk_export` untuk satu ekspor.
+2. Jalankan `bun run ssk:export -- --tenant-id=<id> --operator-id=<id pengguna> --out=<folder baru>` lewat layanan `jobs-dedicated`, langsung ke volume itu.
+3. **Tutup peran itu segera**, juga bila ekspor gagal, dan akhiri sesinya yang masih terbuka. Pastikan tidak ada folder `.partial` yang tertinggal.
+4. Catat SHA-256 manifest di tempat lain dan periksa salinannya dengan `bun run ssk:export:verify -- --dir=<folder>`.
+5. Lepas volume dari server. Musnahkan salinannya setelah 30 hari, kecuali jadwal retensi arsip instansi lebih panjang.
 
 ## 16. Rollback
 
@@ -250,11 +255,15 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Adaptor penyimpanan objek (OD-25) dan pemindai sungguhan (OD-26).
 - Saluran dan penerima peringatan, penggores metrik, dan batas memori.
 - Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK.
-- Keputusan isi ekspor keluar (OD-27) dan uji ke lingkungan kosong yang sebenarnya.
+- Uji ekspor keluar ke lingkungan kosong yang sebenarnya, dan pemeriksaan jadwal retensi arsip instansi untuk salinannya.
 - Cadangan luar-host pertama dan satu latihan pemulihan yang berhasil di produksi: syarat membuka produksi, dikerjakan pemilik.
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.2
+
+- Bagian 15: ekspor keluar memuat biaya dan NIP lengkap dan memakai peran basis data sendiri yang dibuka untuk satu ekspor (ADR-SSK-0016). OD-27 keluar dari tabel keputusan terbuka di bagian 1.
 
 ### 2026-12-18 - v0.1.1
 

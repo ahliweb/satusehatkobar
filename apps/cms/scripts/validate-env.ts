@@ -1584,6 +1584,13 @@ export function validateEnv(env: EnvBag): string[] {
     problems.push(...socialDispatchLoginProblems(env));
   }
 
+  // Satu Sehat Kobar (ADR-SSK-0016): the login of one exit export, never of a deployment.
+  if ((env.SSK_EXPORT_DATABASE_URL ?? "").trim() !== "") {
+    problems.push(
+      "SSK_EXPORT_DATABASE_URL must not be part of a deployment's environment: every service reads it there, and it opens the costs and employee numbers of every tenant. Pass it to one `ssk:export` run only (docs/ssk/penerapan.md section 14)."
+    );
+  }
+
   if (
     env.SOCIAL_PUBLISHING_FACEBOOK_ENABLED === "true" &&
     env.SOCIAL_PUBLISHING_ENABLED !== "true"
