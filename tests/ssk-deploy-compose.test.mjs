@@ -196,7 +196,7 @@ describe("ops/ssk/clamav.override.yaml", () => {
     );
   });
 
-  test("the scan job is told where the daemon is, and the age limit has no default", () => {
+  test("the scan job is told where the daemon is, and only the env files carry the age limit", () => {
     expect(jobs.environment.SSK_CLAMD_HOST).toBe(
       "${COMPOSE_PROJECT_NAME}-clamav",
     );
@@ -206,8 +206,9 @@ describe("ops/ssk/clamav.override.yaml", () => {
     expect(jobs.environment.SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS).toStartWith(
       "${SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS:?",
     );
+    // Compose has no default. The examples carry the owner's decision of 2026-12-22 (OD-26).
     for (const env of [staging, production]) {
-      expect(env.SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS).toBe("<ditetapkan-pemilik>");
+      expect(env.SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS).toBe("7");
     }
     expect(Object.values(scanner.volumes)[0].name).toContain(
       "COMPOSE_PROJECT_NAME",

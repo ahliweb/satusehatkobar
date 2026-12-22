@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.2`
+- Version: `v0.2.3`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Changeset: `Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -42,7 +42,7 @@ Bila tidak ada pejabat yang memenuhi syarat, pengajuan ditolak dengan `NO_ELIGIB
 
 Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kode autentikator sekali lagi, atau kode pemulihan. Kata sandi saja tidak diterima, jadi akun tanpa faktor kedua tidak dapat melakukannya. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya MFA saat masuk. MFA wajib bagi peran `pejabat` dan `admin_lembaga`, tidak bagi `operator_surat` (OD-11, keputusan pemilik 17 Desember 2026).
 
-**Yang belum ditegakkan kode (22 Desember 2026).** Dengan kebijakan MFA tenant bawaan (`optional`), platform menantang MFA saat masuk hanya bagi akun yang sudah mendaftarkan faktor. Pejabat yang belum mendaftar tetap dapat masuk dengan kata sandi dan menyetujui ST, karena tidak ada izin SSK yang mensyaratkan faktor terdaftar. Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`; tidak satu pun milik `operator_surat`. Akun operator karena itu tidak pernah diminta verifikasi ulang, termasuk saat menerbitkan nomor dan dokumen.
+**Yang belum ditegakkan kode (22 Desember 2026).** Dengan kebijakan MFA tenant bawaan (`optional`), platform menantang MFA saat masuk hanya bagi akun yang sudah mendaftarkan faktor. Pejabat yang belum mendaftar tetap dapat masuk dengan kata sandi dan menyetujui ST, karena tidak ada izin SSK yang mensyaratkan faktor terdaftar. Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`; tidak satu pun milik `operator_surat`. Akun operator karena itu tidak pernah diminta verifikasi ulang, termasuk saat menerbitkan nomor dan dokumen. Pemilik memutuskan pada hari yang sama (OD-11): kewajiban bagi pejabat dan admin lembaga ditegakkan dengan menandai izin yang hanya mereka pegang sebagai wajib faktor kedua, dan keadaan akun operator diterima sebagai risiko. Penandaan itu belum ada di kode.
 
 ## 5. Auditor
 
@@ -106,6 +106,10 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-22 - v0.2.3
+
+- Bagian 4: pemilik memutuskan cara menegakkan MFA bagi pejabat dan admin lembaga (tanda wajib faktor kedua pada izin yang hanya mereka pegang) dan menerima akun operator tanpa verifikasi ulang sebagai risiko. Penandaannya belum ada di kode.
 
 ### 2026-12-22 - v0.2.2
 
