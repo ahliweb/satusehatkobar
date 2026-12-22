@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: "Satu Sehat Kobar API (slice S1, E1, E2, dan T1)"
   version: 0.1.0-draft.1
-  description: "DRAF langkah 8, sebelum Gerbang 9. Belum ada handler yang mengimplementasikannya.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
+  description: "Kontrak produk langkah 8; Gerbang 9 belum lolos. Operasi S1 sudah ada di kode; E1, E2, dan T1 belum.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
 servers:
   - url: http://localhost:4323
     description: "Mock lokal: bun run ssk:mock"
