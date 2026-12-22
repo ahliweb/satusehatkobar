@@ -101,12 +101,13 @@ describe("inspectPdf (structural pre-check)", () => {
 });
 
 describe("unconfiguredFileScanner (fails closed)", () => {
-  test("it never says clean, and it is what is resolved today", async () => {
+  test("it never says clean, and it is what is resolved without a configuration", async () => {
     expect(await unconfiguredFileScanner.scan(new Uint8Array())).toEqual({
       verdict: "unavailable",
-      reason: "no_scanner_configured"
+      reason: "no_scanner_configured",
+      scannerDown: true
     });
-    expect(resolveSskFileScanner()).toBe(unconfiguredFileScanner);
+    expect(resolveSskFileScanner({})).toBe(unconfiguredFileScanner);
   });
 });
 
@@ -192,14 +193,16 @@ describe("examine (the decision for one file)", () => {
         sha,
         answering({ verdict: "unavailable", reason: "timeout" }).scanner
       )
-    ).toEqual({ result: "held", reason: "timeout" });
+    ).toEqual({ result: "held", reason: "timeout", scannerDown: false });
     expect(await examine(PLAIN, sha, thrower)).toEqual({
       result: "held",
-      reason: "scanner_error"
+      reason: "scanner_error",
+      scannerDown: false
     });
     expect(await examine(PLAIN, sha, unconfiguredFileScanner)).toEqual({
       result: "held",
-      reason: "no_scanner_configured"
+      reason: "no_scanner_configured",
+      scannerDown: true
     });
   });
 });

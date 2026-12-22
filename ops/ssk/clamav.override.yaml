@@ -1,0 +1,75 @@
+# ops/ssk/clamav.override.yaml - the malware scanner of Satu Sehat Kobar (SSK),
+# ADR-SSK-0008.
+#
+# A fragment like traefik.override.yaml. Use it ON TOP of compose.production.yaml:
+#
+#   docker compose -p "$COMPOSE_PROJECT_NAME" \
+#     -f compose.production.yaml -f ops/ssk/traefik.override.yaml \
+#     -f ops/ssk/clamav.override.yaml <command>
+#
+# What it adds, and nothing else:
+#   - the service `clamav`: the ClamAV daemon plus freshclam, which fetches new
+#     signatures once a day;
+#   - a network between `clamav` and `jobs` alone. The daemon's socket has no
+#     login, so neither `cms` nor `postgres` nor another stack may reach it;
+#   - the address of the daemon and the age limit of its signatures, for `jobs`.
+#
+# Without this file, or while the daemon is down, uploaded files stay held.
+#
+# Required variables: COMPOSE_PROJECT_NAME and SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS
+# (the owner's decision; see docs/ssk/penerapan.md section 13).
+
+services:
+  clamav:
+    # Published for linux/amd64 only. The digest pins the program; the signatures
+    # in the image are only the start, freshclam replaces them in the volume.
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    container_name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required (ssk-staging or ssk-prod)}-clamav
+    restart: unless-stopped
+    # It parses files that strangers may have prepared: no root, no capabilities,
+    # nothing writable but the signatures, the logs and temporary files.
+    user: clamav
+    entrypoint: ["/init-unprivileged"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      - /var/log/clamav:size=16m,mode=1777
+    volumes:
+      - ./ops/ssk/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ssk-clamav-signatures:/var/lib/clamav
+    networks:
+      - scan
+      - scan-updates
+    deploy:
+      resources:
+        limits:
+          # Decided by the owner on 2026-12-22. New signatures are loaded next to
+          # the old ones, so the daemon needs about twice its usual memory then.
+          memory: 4G
+
+  jobs:
+    # Listing `networks` removes the implicit default network, so `default` is
+    # named again: the jobs must keep reaching `postgres` on it.
+    networks:
+      - default
+      - scan
+    environment:
+      # The container name, as for the database: a bare service name can mean
+      # another stack's container on a shared network.
+      SSK_CLAMD_HOST: ${COMPOSE_PROJECT_NAME}-clamav
+      SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS: ${SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS:?SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS is required (days; decided by the owner)}
+
+networks:
+  # No way out: only `clamav` and `jobs` are on it.
+  scan:
+    internal: true
+  # The daemon's own way out, for the signatures.
+  scan-updates: {}
+
+volumes:
+  ssk-clamav-signatures:
+    name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}-clamav-signatures

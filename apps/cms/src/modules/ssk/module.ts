@@ -357,14 +357,14 @@ export const sskModule = defineModule({
       schedule: {
         mode: "manual",
         because:
-          "No scanner product is chosen yet (OD-26, ADR-SSK-0008 is still proposed). Without one the job can only reject files that fail the structural pre-check and report the others as held in quarantine, so a timer would repeat that for nothing. The owner schedules it, every few minutes, when a product is configured."
+          "No scanner is installed yet (ADR-SSK-0008: a ClamAV daemon on our own server, a step of the owner). Without one the job can only reject files that fail the structural pre-check and report the others as held in quarantine, so a timer would repeat that for nothing. The owner schedules it, every few minutes, once the daemon runs."
       },
       purpose:
-        "Examine every pending signed scan of every active tenant: read the bytes from the private store, check the fingerprint and the type from content, refuse scripts, launch actions, embedded files and encryption, then ask the scanner. A clean file supersedes the older live files of its document and moves the document from `issued` to `signed` in the same transaction; a bad or missing file is `rejected`; a file the scanner cannot judge stays `pending`, never served. Fails closed: with no private store the run fails and touches nothing, with no scanner every file that passes the pre-check stays held and the run is `partial`. Idempotent: a file already judged is absent from the next scan.",
+        "Examine every pending signed scan of every active tenant: read the bytes from the private store, check the fingerprint and the type from content, refuse scripts, launch actions, embedded files and encryption, then ask the scanner. A clean file supersedes the older live files of its document and moves the document from `issued` to `signed` in the same transaction; a bad or missing file is `rejected`; a file the scanner cannot judge stays `pending`, never served. Fails closed: with no private store the run fails and touches nothing; with no scanner, or one that is down or whose signatures are too old, every file that passes the pre-check stays held and the run is `partial`. Idempotent: a file already judged is absent from the next scan.",
       recommendedSchedule:
-        "manually by an operator until a scanner is chosen (OD-26); then every 1-5 minutes via cron/systemd timer",
+        "manually by an operator until the scanner is installed (ADR-SSK-0008); then every 1-5 minutes via cron/systemd timer",
       environmentNotes:
-        "Runs as `awcms_worker` (column grants in `sql/9025` and `sql/9027`: SELECT on what the scan reads of the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner product is called outside any database transaction; no scanner is bundled. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as `awcms_worker` (column grants in `sql/9025` and `sql/9027`: SELECT on what the scan reads of the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner is a ClamAV daemon named by SSK_CLAMD_HOST, with SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS as the age limit of its signatures; it is called outside any database transaction, and `ops/ssk/clamav.override.yaml` runs it next to the jobs. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {
