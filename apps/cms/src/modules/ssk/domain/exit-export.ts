@@ -24,6 +24,7 @@ import {
   restoreCsvCell
 } from "../../../lib/security/csv-formula";
 import type { CanonicalValue } from "./duty-order-snapshot";
+import { EXIT_TABLES } from "./exit-tables";
 
 export const EXIT_FORMAT = "ssk-exit-export";
 export const EXIT_FORMAT_VERSION = 2;
@@ -32,13 +33,33 @@ export const EXIT_FORMAT_VERSION = 2;
 export const EXIT_SCOPE_CODE = "full_costs_and_employee_numbers";
 
 /**
- * The scope that belongs to each format version. Version 1 is from before ADR-SSK-0016:
- * it left the costs out and masked the employee numbers. A folder of that version can
- * still be checked, no longer written.
+ * The scope and the tables that belong to each format version. Version 1 is from before
+ * ADR-SSK-0016: it left the costs out and masked the employee numbers. A folder of that
+ * version can still be checked, no longer written. A table added to `EXIT_TABLES` needs a
+ * new version here, or the folders written before it stop verifying.
  */
-export const EXIT_SCOPE_BY_VERSION: ReadonlyMap<number, string> = new Map([
-  [1, "no_costs_masked_employee_numbers"],
-  [EXIT_FORMAT_VERSION, EXIT_SCOPE_CODE]
+export const EXIT_VERSIONS: ReadonlyMap<
+  number,
+  { scope: string; tables: readonly string[] }
+> = new Map([
+  [
+    1,
+    {
+      scope: "no_costs_masked_employee_numbers",
+      tables: EXIT_TABLES.map((entry) => entry.table).filter(
+        (table) =>
+          table !== "awcms_ssk_duty_order_cost_lines" &&
+          table !== "awcms_ssk_duty_order_round_parts"
+      )
+    }
+  ],
+  [
+    EXIT_FORMAT_VERSION,
+    {
+      scope: EXIT_SCOPE_CODE,
+      tables: EXIT_TABLES.map((entry) => entry.table)
+    }
+  ]
 ]);
 
 export function sha256OfText(text: string): string {

@@ -8,7 +8,8 @@
  *
  *   - every file is listed in `SHA256SUMS` with the right SHA-256 and nothing else is in
  *     the folder (a file added later is as suspect as one changed);
- *   - the manifest is the manifest the checksum list covers and has a known format;
+ *   - the manifest is the manifest the checksum list covers, has a known format, and lists
+ *     the tables of that format, no more and no fewer;
  *   - every table file has the columns, the row count, the size and the SHA-256 the
  *     manifest says, and parses as the CSV it claims to be;
  *   - every snapshot a table promises exists; a letter hashes to the `content_sha256` the
@@ -33,13 +34,21 @@ import {
 } from "../domain/duty-order-snapshot";
 import {
   EXIT_FORMAT,
-  EXIT_SCOPE_BY_VERSION,
+  EXIT_VERSIONS,
   isSafeExportPath,
   parseChecksumList,
   parseCsvDocument,
   sha256OfBytes,
   type ExitManifest
 } from "../domain/exit-export";
+import { EXIT_TABLES } from "../domain/exit-tables";
+
+/** Tables whose snapshots the database recorded a `content_sha256` for: letters and rounds. */
+const FINGERPRINTED = new Set(
+  EXIT_TABLES.filter(
+    (entry) => entry.json && entry.columns.includes("content_sha256")
+  ).map((entry) => entry.table)
+);
 
 export type VerifyIssue = {
   path: string;
@@ -175,16 +184,22 @@ export async function verifyExportDirectory(
     return result();
   }
 
-  const scope = EXIT_SCOPE_BY_VERSION.get(manifest.formatVersion);
+  const version = EXIT_VERSIONS.get(manifest.formatVersion);
 
-  if (manifest.format !== EXIT_FORMAT || scope === undefined) {
+  if (manifest.format !== EXIT_FORMAT || version === undefined) {
     fail("manifest.json", "an unknown format or format version");
 
     return result();
   }
 
-  if (manifest.scope !== scope) {
+  if (manifest.scope !== version.scope) {
     fail("manifest.json", "the scope does not belong to this format version");
+  }
+
+  const tablesListed = manifest.tables.map((table) => table.table).sort();
+
+  if (tablesListed.join() !== [...version.tables].sort().join()) {
+    fail("manifest.json", "the tables are not those of this format version");
   }
 
   const read = async (relative: string): Promise<Buffer | null> =>
@@ -286,7 +301,19 @@ export async function verifyExportDirectory(
       fail(snapshot.path, "the SHA-256 differs from the manifest");
     }
 
-    if (!snapshot.redacted && snapshot.recordedContentSha256 !== null) {
+    const unproven =
+      snapshot.redacted || snapshot.recordedContentSha256 === null;
+
+    // Only a version 1 folder may leave a letter or a round without its fingerprint.
+    if (
+      unproven &&
+      manifest.formatVersion > 1 &&
+      FINGERPRINTED.has(snapshot.table)
+    ) {
+      fail(snapshot.path, "the manifest names no fingerprint to check it by");
+    }
+
+    if (!unproven) {
       try {
         const value = JSON.parse(bytes.toString("utf8")) as CanonicalValue;
         const content =

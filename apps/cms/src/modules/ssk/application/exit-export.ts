@@ -67,7 +67,8 @@ export type ExitExportFailureCode =
   | "output_exists"
   | "output_invalid"
   | "store_unavailable"
-  | "verification_failed";
+  | "verification_failed"
+  | "interrupted";
 
 export class ExitExportError extends Error {
   constructor(
@@ -85,6 +86,8 @@ export type ExitExportInput = {
   operatorId: string;
   /** The folder to create. It must not exist, and its parent must. */
   outDir: string;
+  /** Aborted when the operator stops the run. The export then removes what it wrote. */
+  signal?: AbortSignal;
   exportId?: string;
   now?: () => Date;
 };
@@ -125,10 +128,20 @@ for (const entry of EXIT_TABLES) {
   }
 }
 
+function stopIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw new ExitExportError(
+      "interrupted",
+      "The export was stopped before it finished; nothing of it was kept."
+    );
+  }
+}
+
 /** Reads every exported table of one tenant in one consistent, read-only transaction. */
 async function readTenantTables(
   sql: Bun.SQL,
-  tenantId: string
+  tenantId: string,
+  signal: AbortSignal | undefined
 ): Promise<TableData[]> {
   return withTenantOrThrow(
     sql,
@@ -142,6 +155,8 @@ async function readTenantTables(
       const result: TableData[] = [];
 
       for (const table of EXIT_TABLES) {
+        stopIfAborted(signal);
+
         const select = exitReadableColumns(table)
           .map((column) => `"${column}"::text AS "${column}"`)
           .join(", ");
@@ -218,6 +233,26 @@ async function writeAudit(
       ),
     { workClass: "maintenance" }
   );
+}
+
+/** Best effort: the error that ended the export is the one to report, not one from here. */
+async function auditFailure(
+  sql: Bun.SQL,
+  tenantId: string,
+  operatorId: string,
+  event: Parameters<typeof recordExportAudit>[2]
+): Promise<void> {
+  // The second attempt names nobody: the database refuses an operator who was deactivated
+  // while the export ran, and the failure must still leave a row.
+  for (const actor of [operatorId, null]) {
+    try {
+      await writeAudit(sql, tenantId, actor, event);
+
+      return;
+    } catch {
+      // tx-swallow-ok: pooled client, not a transaction; the write above ran in its own.
+    }
+  }
 }
 
 /** Writes a file below `root`, creating the folders it needs; the file is private to its owner. */
@@ -316,7 +351,7 @@ export async function exportTenant(
   let stagingCreated = false;
 
   try {
-    const data = await readTenantTables(sql, tenantId);
+    const data = await readTenantTables(sql, tenantId, input.signal);
 
     await mkdir(staging, { mode: 0o700 });
     stagingCreated = true;
@@ -330,6 +365,8 @@ export async function exportTenant(
       relative: string,
       content: string | Uint8Array
     ): Promise<{ bytes: number; sha256: string }> => {
+      stopIfAborted(input.signal);
+
       const result = await writeBelow(staging, relative, content);
 
       written.push({ path: relative, sha256: result.sha256 });
@@ -426,6 +463,8 @@ export async function exportTenant(
         continue;
       }
 
+      stopIfAborted(input.signal);
+
       let bytes: Uint8Array | null;
 
       try {
@@ -511,6 +550,8 @@ export async function exportTenant(
         ? "partial"
         : "complete";
 
+    stopIfAborted(input.signal);
+
     // Before the rename: the database refuses this row when the operator is no longer valid,
     // and a folder with the costs in it must not exist without the row that says so.
     await writeAudit(sql, tenantId, operatorId, {
@@ -552,25 +593,14 @@ export async function exportTenant(
       await rm(staging, { recursive: true, force: true });
     }
 
-    const code: string =
-      error instanceof ExitExportError ? error.code : "export_failed";
-
-    // The second attempt names nobody: the database refuses an operator who was
-    // deactivated while the export ran, and the failure must still leave a row.
-    for (const actor of [operatorId, null]) {
-      try {
-        await writeAudit(sql, tenantId, actor, {
-          action: "exportFailed",
-          exportId,
-          attributes: { operationId: "sskExport", reason: code }
-        });
-        break;
-      } catch {
-        // tx-swallow-ok: this handle is the pooled client, not a transaction; the audit
-        // write above ran in a transaction of its own that has already ended. The
-        // original error is the one to report.
+    await auditFailure(sql, tenantId, operatorId, {
+      action: "exportFailed",
+      exportId,
+      attributes: {
+        operationId: "sskExport",
+        reason: error instanceof ExitExportError ? error.code : "export_failed"
       }
-    }
+    });
 
     throw error;
   }

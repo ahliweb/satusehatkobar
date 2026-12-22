@@ -349,7 +349,7 @@ export const sskModule = defineModule({
       recommendedSchedule:
         "manually by an operator: before Gate 15 as the EXIT-001 test, then on the owner's schedule for an off-host copy",
       environmentNotes:
-        "Runs as its own role `awcms_ssk_export` (`sql/9027`: column-level SELECT on the exported tables, insert of its own audit rows), connected through `SSK_EXPORT_DATABASE_URL` with no fallback, and refuses to start next to a shared login. The role ships NOLOGIN: the operator gives it a login for one run and takes it back right after, and never writes that connection string into the env file the other services read. Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder is confidential as a whole and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as its own role `awcms_ssk_export` (`sql/9027`: column-level SELECT on the exported tables, insert of its own audit rows), connected through SSK_EXPORT_DATABASE_URL with no fallback, and refuses to start next to a shared login. The role ships NOLOGIN: the operator gives it a login for one run and takes it back right after, and never writes that connection string into the env file the other services read. Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder is confidential as a whole and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {

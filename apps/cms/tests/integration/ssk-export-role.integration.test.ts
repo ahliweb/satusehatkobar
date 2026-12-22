@@ -9,6 +9,7 @@
  * written.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -141,6 +142,18 @@ suite("the readiness of the export role (ADR-SSK-0016)", () => {
       `${ROLE} is INHERIT`
     ],
     [
+      "a sequence",
+      `GRANT USAGE ON SEQUENCE awcms_abac_policy_version_seq TO ${ROLE}`,
+      [`REVOKE USAGE ON SEQUENCE awcms_abac_policy_version_seq FROM ${ROLE}`],
+      "over-granted: a privilege on the sequence awcms_abac_policy_version_seq"
+    ],
+    [
+      "a schema it cannot use",
+      `REVOKE USAGE ON SCHEMA public FROM ${ROLE}, PUBLIC`,
+      [`GRANT USAGE ON SCHEMA public TO ${ROLE}, PUBLIC`],
+      "cannot use the schema public"
+    ],
+    [
       "a SECURITY DEFINER function it reaches through PUBLIC",
       "CREATE FUNCTION awcms_zz_ssk_leak() RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS 'SELECT 1'",
       ["DROP FUNCTION IF EXISTS awcms_zz_ssk_leak()"],
@@ -167,6 +180,12 @@ suite("the readiness of the export role (ADR-SSK-0016)", () => {
       "the export would leave rows out without an error"
     ],
     [
+      "a policy that would hide the operator from it",
+      "CREATE POLICY awcms_zz_ssk_hide ON awcms_tenant_users AS RESTRICTIVE FOR SELECT USING (false)",
+      ["DROP POLICY IF EXISTS awcms_zz_ssk_hide ON awcms_tenant_users"],
+      "the restrictive policy awcms_zz_ssk_hide on awcms_tenant_users names no role"
+    ],
+    [
       "a scope policy that lets go of the worker",
       `ALTER POLICY awcms_ssk_duty_order_round_parts_scope_read ON ${ROUND_PARTS} TO awcms_app`,
       [
@@ -183,6 +202,48 @@ suite("the readiness of the export role (ADR-SSK-0016)", () => {
     const after = await checkSskExportRole();
 
     expect(after.status, after.evidence).toBe("pass");
+  });
+
+  test("a server that closed the schema to PUBLIC leaves the role its own right to use it", async () => {
+    const result = await whileChanged(
+      "REVOKE USAGE ON SCHEMA public FROM PUBLIC",
+      ["GRANT USAGE ON SCHEMA public TO PUBLIC"],
+      checkSskExportRole
+    );
+
+    expect(result.status, result.evidence).toBe("pass");
+  });
+
+  test("a session that outlives its login is a warning until it is ended", async () => {
+    const url = new URL(process.env.DATABASE_URL!);
+
+    url.username = ROLE;
+    url.password = randomUUID();
+    await admin.unsafe(`ALTER ROLE ${ROLE} LOGIN PASSWORD '${url.password}'`);
+
+    const left = new Bun.SQL(url.toString(), { max: 1 });
+
+    try {
+      await left`SELECT 1`;
+    } finally {
+      await admin.unsafe(`ALTER ROLE ${ROLE} NOLOGIN PASSWORD NULL`);
+    }
+
+    try {
+      const warned = await checkSskExportRoleHasNoLogin();
+
+      expect(warned).toMatchObject({ status: "fail", severity: "warning" });
+      expect(warned.evidence).toContain("1 open session(s)");
+      expect(warned.evidence).not.toContain("can log in");
+
+      // The statement the operator is told to run, with a wait for the sessions to be gone.
+      await admin.unsafe(
+        `SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE usename = '${ROLE}'`
+      );
+      expect((await checkSskExportRoleHasNoLogin()).status).toBe("pass");
+    } finally {
+      await left.close({ timeout: 1 }).catch(() => undefined);
+    }
   });
 
   test("a login left behind is a warning of its own, not a wider role", async () => {

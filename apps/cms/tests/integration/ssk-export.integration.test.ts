@@ -17,8 +17,8 @@
  *     user id is in the audit, and the database refuses every other audit row of the role;
  *   - a letter or a round that differs from its recorded fingerprint is reported;
  *   - tenant isolation: another tenant's rows never appear;
- *   - fail closed: an existing folder, an unreadable store and an inactive tenant stop
- *     the export, and a failure leaves no half-written folder behind.
+ *   - fail closed: an existing folder, an unreadable store, an inactive tenant and a signal
+ *     stop the export, and a failure leaves no half-written folder behind.
  *
  * Which columns the two roles hold is in `ssk-export-role.integration.test.ts`.
  *
@@ -113,13 +113,18 @@ let exportUrl = "";
 let foreignUser = "";
 const scratch: string[] = [];
 
-/** Gives the role a login for this file, as the operator does for one export. */
+/**
+ * Gives the role a login for this file, as the operator does for one export. A role belongs
+ * to the whole server, so this file and `ssk-export-role.integration.test.ts` must not run
+ * against one server at the same time.
+ */
 async function openAsExportRole(): Promise<void> {
-  const password = "integration_ssk_export_role_password";
+  const password = randomUUID();
+  const until = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
   const url = new URL(adminUrlForDatabase(EPHEMERAL_DATABASE_NAME));
 
   await getAdminSql().unsafe(
-    `ALTER ROLE ${SSK_EXPORT_ROLE_NAME} LOGIN PASSWORD '${password}'`
+    `ALTER ROLE ${SSK_EXPORT_ROLE_NAME} LOGIN PASSWORD '${password}' VALID UNTIL '${until}'`
   );
   url.username = SSK_EXPORT_ROLE_NAME;
   url.password = password;
@@ -494,12 +499,14 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       tenantId?: string;
       operatorId?: string;
       store?: SskFileStore;
+      signal?: AbortSignal;
     } = {}
   ) =>
     exportTenant(exportSql, change.tenantId ?? TENANT, {
       store: change.store ?? store.store,
       operatorId: change.operatorId ?? world.users.operatorDinas,
-      outDir
+      outDir,
+      signal: change.signal
     });
 
   async function exportTo(options: { status?: "complete" | "partial" } = {}) {
@@ -1081,6 +1088,38 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       });
     });
 
+    test("stopped halfway, it removes the folder it had begun and leaves a failed row", async () => {
+      const base = await scratchDir();
+      const stop = new AbortController();
+      const before = (await auditRows()).length;
+      let begun: string[] = [];
+
+      await expect(
+        run(path.join(base, "export"), {
+          signal: stop.signal,
+          store: {
+            ...store.store,
+            async get(key, maxBytes) {
+              begun = await readdir(path.join(base, "export.partial"));
+              stop.abort();
+
+              return store.store.get(key, maxBytes);
+            }
+          }
+        })
+      ).rejects.toMatchObject({ code: "interrupted" });
+      expect(begun).toContain("tables");
+      expect(await readdir(base)).toEqual([]);
+      expect(
+        (await auditRows())
+          .slice(before)
+          .map((row) => [row.action, row.attributes.reason])
+      ).toEqual([
+        ["ssk.export.started", undefined],
+        ["ssk.export.failed", "interrupted"]
+      ]);
+    });
+
     test("an inactive tenant is not exported and nothing is written", async () => {
       await getAdminSql()`UPDATE awcms_tenants SET status = 'suspended' WHERE id = ${TENANT_B}`;
 
@@ -1369,8 +1408,8 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
   });
 
   describe("the command itself, with the environment of the jobs-dedicated service", () => {
-    async function command(args: string[], env: Record<string, string>) {
-      const child = Bun.spawn(["bun", ...args], {
+    const start = (args: string[], env: Record<string, string>) =>
+      Bun.spawn(["bun", ...args], {
         cwd: path.join(import.meta.dir, "../.."),
         env: {
           PATH: process.env.PATH ?? "",
@@ -1384,6 +1423,8 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         stdout: "pipe",
         stderr: "pipe"
       });
+
+    async function ended(child: ReturnType<typeof start>) {
       const [stdout, stderr] = await Promise.all([
         new Response(child.stdout).text(),
         new Response(child.stderr).text()
@@ -1392,7 +1433,10 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       return { code: await child.exited, output: stdout + stderr };
     }
 
-    test("it refuses without an operator and next to a shared login, and otherwise writes a folder its own check accepts", async () => {
+    const command = (args: string[], env: Record<string, string>) =>
+      ended(start(args, env));
+
+    test("it refuses without an operator, next to a shared login and with a wrong password, and otherwise writes a folder its own check accepts", async () => {
       const files = await scratchDir();
       const base = await scratchDir();
       const out = path.join(base, "export");
@@ -1412,15 +1456,27 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         `--out=${out}`
       ];
       const operator = `--operator-id=${world.users.operatorDinas}`;
-      const [nobody, shared] = await Promise.all([
+      const wrong = new URL(exportUrl);
+
+      wrong.password = randomUUID();
+
+      const [nobody, shared, stranger] = await Promise.all([
         command(script, env),
-        command([...script, operator], { ...env, DATABASE_URL: exportUrl })
+        command([...script, operator], { ...env, DATABASE_URL: exportUrl }),
+        command([...script, operator], {
+          ...env,
+          SSK_EXPORT_DATABASE_URL: wrong.toString()
+        })
       ]);
 
       expect(nobody.code).toBe(64);
       expect(nobody.output).toContain("--operator-id");
-      expect(shared.code).toBe(1);
-      expect(shared.output).toContain("REFUSED");
+
+      for (const refused of [shared, stranger]) {
+        expect(refused.code).toBe(1);
+        expect(refused.output).toContain("REFUSED");
+      }
+
       expect(await readdir(base)).toEqual([]);
 
       const done = await command([...script, operator], env);
@@ -1436,9 +1492,74 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       expect(checked.output).toContain("ssk:export:verify OK");
       expect(checked.code).toBe(0);
 
-      for (const { output } of [nobody, shared, done]) {
+      for (const { output } of [nobody, shared, stranger, done]) {
         expect(output).not.toContain(new URL(exportUrl).password);
+        expect(output).not.toContain(wrong.password);
       }
+    });
+
+    test("stopped by a signal, it ends only after its failed row is written", async () => {
+      const base = await scratchDir();
+      const before = (await auditRows()).length;
+      const holder = new Bun.SQL(adminUrlForDatabase(EPHEMERAL_DATABASE_NAME), {
+        max: 1
+      });
+      let child: ReturnType<typeof start> | undefined;
+
+      try {
+        // The lock holds the export in the middle of its reading, on any machine.
+        await holder.begin(async (tx) => {
+          await tx.unsafe(
+            "LOCK TABLE awcms_ssk_document_files IN ACCESS EXCLUSIVE MODE"
+          );
+          child = start(
+            [
+              "scripts/ssk-export.ts",
+              `--tenant-id=${TENANT}`,
+              `--operator-id=${world.users.operatorDinas}`,
+              `--out=${path.join(base, "export")}`
+            ],
+            {
+              SSK_EXPORT_DATABASE_URL: exportUrl,
+              SSK_FILE_STORE_DIR: await scratchDir()
+            }
+          );
+
+          for (let waiting = 0; waiting === 0; await Bun.sleep(100)) {
+            expect(child.exitCode).toBeNull();
+
+            const [row] = (await getAdminSql()`
+              SELECT count(*)::int AS n FROM pg_stat_activity
+              WHERE usename = ${SSK_EXPORT_ROLE_NAME} AND wait_event_type = 'Lock'
+            `) as { n: number }[];
+
+            waiting = row!.n;
+          }
+
+          child.kill("SIGTERM");
+          // Longer than the second it gives its connection to close.
+          await Bun.sleep(2_500);
+          expect(child.exitCode).toBeNull();
+        });
+
+        const { code, output } = await ended(child!);
+
+        expect(code).toBe(1);
+        expect(output).toContain("terminated");
+      } finally {
+        child?.kill();
+        await holder.close({ timeout: 1 });
+      }
+
+      expect(await readdir(base)).toEqual([]);
+      expect(
+        (await auditRows())
+          .slice(before)
+          .map((row) => [row.action, row.attributes.reason])
+      ).toEqual([
+        ["ssk.export.started", undefined],
+        ["ssk.export.failed", "interrupted"]
+      ]);
     });
   });
 });

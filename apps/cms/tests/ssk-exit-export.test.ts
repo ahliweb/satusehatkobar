@@ -29,8 +29,8 @@ import {
   checksumList,
   csvDocument,
   EXIT_FORMAT_VERSION,
-  EXIT_SCOPE_BY_VERSION,
   EXIT_SCOPE_CODE,
+  EXIT_VERSIONS,
   isSafeExportPath,
   parseChecksumList,
   parseCsvDocument,
@@ -241,22 +241,80 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
   });
 
   test("a version that does not exist and the scope of another version are refused", async () => {
-    for (const change of [
-      { formatVersion: 3 },
-      { scope: EXIT_SCOPE_CODE },
-      { formatVersion: EXIT_FORMAT_VERSION }
-    ]) {
+    for (const [change, problem] of [
+      [{ formatVersion: 3 }, "an unknown format or format version"],
+      [
+        { scope: EXIT_SCOPE_CODE },
+        "the scope does not belong to this format version"
+      ],
+      [
+        { formatVersion: EXIT_FORMAT_VERSION },
+        "the scope does not belong to this format version"
+      ]
+    ] as const) {
       const result = await verifyExportDirectory(withManifest(change));
 
       expect(result.ok).toBe(false);
-      expect(result.issues[0]!.path).toBe("manifest.json");
+      expect(result.issues[0]).toEqual({ path: "manifest.json", problem });
     }
+  });
+
+  test("it cannot pass for a version 2 folder, which has the costs and a fingerprint for every letter and round", async () => {
+    const result = await verifyExportDirectory(
+      withManifest({
+        formatVersion: EXIT_FORMAT_VERSION,
+        scope: EXIT_SCOPE_CODE
+      })
+    );
+    const unproven = (
+      JSON.parse(files["manifest.json"]!) as ExitManifest
+    ).snapshots.filter(
+      (snapshot) => snapshot.table !== "awcms_ssk_document_templates"
+    );
+
+    expect(unproven.length).toBeGreaterThan(0);
+    expect(result.issues).toEqual([
+      {
+        path: "manifest.json",
+        problem: "the tables are not those of this format version"
+      },
+      ...unproven.map((snapshot) => ({
+        path: snapshot.path,
+        problem: "the manifest names no fingerprint to check it by"
+      }))
+    ]);
+  });
+
+  test("a table left out of the manifest and of the folder is missed", async () => {
+    const gone = "awcms_ssk_number_sequences";
+    const manifest = JSON.parse(files["manifest.json"]!) as ExitManifest;
+    const dir = withManifest({
+      tables: manifest.tables.filter((table) => table.table !== gone)
+    });
+
+    rmSync(path.join(dir, `tables/${gone}.csv`));
+
+    const sums = path.join(dir, "SHA256SUMS");
+
+    writeFileSync(
+      sums,
+      readFileSync(sums, "utf8")
+        .split("\n")
+        .filter((line) => !line.endsWith(`tables/${gone}.csv`))
+        .join("\n")
+    );
+    expect((await verifyExportDirectory(dir)).issues).toEqual([
+      {
+        path: "manifest.json",
+        problem: "the tables are not those of this format version"
+      }
+    ]);
   });
 
   test("the export writes version 2 now, and says that the costs and numbers are inside", () => {
     expect(EXIT_FORMAT_VERSION).toBe(2);
     expect(EXIT_SCOPE_CODE).toBe("full_costs_and_employee_numbers");
-    expect([...EXIT_SCOPE_BY_VERSION.keys()]).toEqual([1, 2]);
+    expect([...EXIT_VERSIONS.keys()]).toEqual([1, 2]);
   });
 });
 
@@ -290,9 +348,14 @@ describe("the grant lists against sql/9027", () => {
       SSK_EXPORT_ROLE_INSERT_COLUMNS
     );
     expect(granted("SELECT", "awcms_worker")).toEqual(SSK_WORKER_READ_COLUMNS);
-    // Nothing else is granted: every GRANT of the file is one of the three kinds above.
+    // Nothing else is granted: one line opens the schema, every other GRANT of the file is
+    // one of the three kinds above.
+    expect(migration).toContain(
+      "GRANT USAGE ON SCHEMA public TO awcms_ssk_export;"
+    );
     expect(migration.match(/^\s*GRANT /gm)!.length).toBe(
-      Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS).length +
+      1 +
+        Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS).length +
         Object.keys(SSK_EXPORT_ROLE_INSERT_COLUMNS).length +
         Object.keys(SSK_WORKER_READ_COLUMNS).length
     );

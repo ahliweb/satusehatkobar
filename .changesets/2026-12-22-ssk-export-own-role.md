@@ -12,5 +12,6 @@ The owner decided that an exit export carries the costs and the full employee nu
 - `bun run ssk:export` now needs `--operator-id=<user id>`: an active user of that tenant, recorded in the audit log. It connects through `SSK_EXPORT_DATABASE_URL` only and refuses to start next to a shared login. `bun run config:validate` fails when that variable is part of a deployment's environment.
 - The folder has format version 2, with the cost lines and the full numbers in it. `bun run ssk:export:verify` still checks version 1 folders.
 - A letter or a round that no longer matches its recorded fingerprint makes the export `partial`. It is still written, so one damaged row does not block an exit.
-- `bun run security:readiness` checks the exact rights of the role and warns while it can log in.
+- A run that is stopped (Ctrl-C, `SIGTERM`) removes its unfinished folder and records the failure. The limit of a run is four hours, not the 15 minutes of an ordinary job.
+- `bun run security:readiness` checks the exact rights of the role and warns while it can log in or still has an open session.
 - Nothing was run against a server. Opening and closing the role is an operator step (`docs/ssk/penerapan.md`, section 14).

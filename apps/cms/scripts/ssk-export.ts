@@ -16,7 +16,8 @@
  *     an id that is not an active user of the tenant stops the export before anything is read;
  *   - without `SSK_FILE_STORE_DIR` nothing is read (the signed originals live there);
  *   - an existing output folder is never written over;
- *   - a folder that is not a sound copy is removed, not kept.
+ *   - a folder that is not a sound copy is removed, not kept;
+ *   - a run that is stopped (SIGINT, SIGTERM) removes its folder too, and says so in the audit.
  *
  * Exit code: 0 complete, non-zero otherwise, as every job of this repository; the telemetry
  * `status` says `partial` (a clean original could not be written, a scan still waits for the
@@ -44,6 +45,12 @@ import {
 } from "../src/modules/ssk/infrastructure/export-database-client";
 import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 
+/**
+ * The 15 minutes of an ordinary job would end the export of a large office every time. An
+ * operator watches this one, so the limit is there only for a run that hangs.
+ */
+const TIMEOUT_MS = 4 * 60 * 60 * 1000;
+
 function option(name: string): string | undefined {
   const prefix = `--${name}=`;
 
@@ -66,6 +73,7 @@ async function main() {
 
   const cliOptions = parseJobCliArgs(process.argv.slice(2));
   let sql: Bun.SQL | undefined;
+  let running: ReturnType<typeof exportTenant> | undefined;
 
   try {
     try {
@@ -73,6 +81,7 @@ async function main() {
       sql = openExportDatabaseClient();
       await assertConnectedAsExportRole(sql);
     } catch (error) {
+      // tx-swallow-ok: pooled client, not a transaction; the run ends here with a failure code.
       logScriptFailure("ssk:export REFUSED", error);
       process.exitCode = 1;
 
@@ -85,6 +94,7 @@ async function main() {
         name: "ssk:export",
         description:
           "Writes the exit export of one tenant (CSV per table, JSON per snapshot, signed originals with SHA-256, manifest) into a new folder.",
+        timeoutMs: TIMEOUT_MS,
         handler: async (ctx): Promise<JobHandlerResult> => {
           const resolution = resolveSskFileStore();
 
@@ -102,11 +112,14 @@ async function main() {
             };
           }
 
-          const exported = await exportTenant(connection, tenantId, {
+          running = exportTenant(connection, tenantId, {
             store: resolution.store,
             operatorId,
-            outDir
+            outDir,
+            signal: ctx.signal
           });
+
+          const exported = await running;
 
           console.log(
             `ssk:export ${exported.status}: ${exported.counts.rows} row(s) in ${exported.counts.tables} table(s), ${exported.counts.snapshots} snapshot(s), ${exported.counts.filesWritten}/${exported.counts.files} signed original(s).`
@@ -154,6 +167,9 @@ async function main() {
 
     applyJobExitCode(result);
   } finally {
+    // A stopped run is reported at once, while the export is still removing its folder and
+    // writing its audit row. Both must end before the connection does.
+    await running?.catch(() => undefined);
     await sql?.close({ timeout: 1 });
   }
 }

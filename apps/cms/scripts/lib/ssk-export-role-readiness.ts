@@ -116,6 +116,21 @@ async function privilegeProblems(sql: Bun.SQL): Promise<string[]> {
       AND has_column_privilege(${ROLE}, c.oid, a.attnum, p.privilege)
     ORDER BY 1
   `) as { what: string }[];
+  // CREATE on the schema and the database is judged for every role by
+  // `findRestrictedCreatePrivileges`. These are the two it needs, and the kind it does not.
+  const around = (await sql`
+    SELECT 'cannot use the schema public' AS what
+      WHERE NOT has_schema_privilege(${ROLE}, 'public', 'USAGE')
+    UNION ALL
+    SELECT 'cannot connect to this database'
+      WHERE NOT has_database_privilege(${ROLE}, current_database(), 'CONNECT')
+    UNION ALL
+    SELECT 'over-granted: a privilege on the sequence ' || c.relname
+      FROM pg_class c
+      WHERE c.relkind = 'S'
+        AND has_sequence_privilege(${ROLE}, c.oid, 'USAGE, SELECT, UPDATE')
+    ORDER BY 1
+  `) as { what: string }[];
   const held = new Set(heldRows.map((row) => row.what));
   const reviewed = new Set([
     ...columnKeys("SELECT", SSK_EXPORT_ROLE_READ_COLUMNS),
@@ -125,6 +140,7 @@ async function privilegeProblems(sql: Bun.SQL): Promise<string[]> {
   const missing = [...reviewed].filter((key) => !held.has(key));
 
   return [
+    ...around.map((row) => `${ROLE} ${row.what}`),
     ...tableWide.map((row) => `${ROLE} holds the table-wide ${row.what}`),
     ...(extra.length > 0 ? [`${ROLE} over-granted: ${extra.join(", ")}`] : []),
     ...(missing.length > 0
@@ -146,7 +162,7 @@ async function policyProblems(sql: Bun.SQL): Promise<string[]> {
     FROM pg_policy p
     JOIN pg_class c ON c.oid = p.polrelid
     WHERE to_regrole(${ROLE})::oid = ANY (p.polroles)
-       OR c.relname LIKE 'awcms\\_ssk\\_%'
+       OR c.relname = ANY (${sql.array(Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS), "text")})
     ORDER BY 1, 2
   `) as {
     table_name: string;
@@ -276,17 +292,27 @@ export function checkSskExportRoleHasNoLogin(): Promise<SecurityCheckResult> {
     "SSK exit export role has no login between exports",
     "warning",
     async (sql) => {
-      const rows = (await sql`
-        SELECT rolcanlogin FROM pg_roles WHERE rolname = ${ROLE}
-      `) as { rolcanlogin: boolean }[];
+      const [state] = (await sql`
+        SELECT coalesce((SELECT rolcanlogin FROM pg_roles WHERE rolname = ${ROLE}), false) AS login,
+               (SELECT count(*)::int FROM pg_stat_activity WHERE usename = ${ROLE}) AS sessions
+      `) as { login: boolean; sessions: number }[];
+      const problems: string[] = [];
+
+      if (state!.login) {
+        problems.push(
+          `${ROLE} can log in, and whoever holds that login reads the costs and employee numbers of every tenant. When no export is running, take it back: ALTER ROLE ${ROLE} NOLOGIN PASSWORD NULL.`
+        );
+      }
+
+      if (state!.sessions > 0) {
+        problems.push(
+          `${ROLE} has ${state!.sessions} open session(s), and NOLOGIN ends none of them. When no export is running: SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '${ROLE}'.`
+        );
+      }
 
       return {
-        problems: rows[0]?.rolcanlogin
-          ? [
-              `${ROLE} can log in, and whoever holds that login reads the costs and employee numbers of every tenant. When no export is running, take it back: ALTER ROLE ${ROLE} NOLOGIN PASSWORD NULL.`
-            ]
-          : [],
-        pass: `${ROLE} cannot log in.`
+        problems,
+        pass: `${ROLE} cannot log in and has no open session.`
       };
     }
   );

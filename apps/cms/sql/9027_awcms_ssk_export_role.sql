@@ -12,15 +12,18 @@
 --   2. The scope policies of the cost lines and of the round parts named no role, so they
 --      applied to every role and asked for an acting user. A role without one would read
 --      zero rows and no error. They now name the request role and the worker: the export
---      role reads under tenant isolation, and the worker stays behind two walls (no grant,
---      and this policy).
+--      role reads under tenant isolation. For the worker the wall is the missing grant;
+--      the policy only stops a grant made by accident, because a session can name an
+--      acting user itself.
 --   3. The export role reads the columns of `domain/exit-tables.ts`, column by column, plus
 --      what it needs to check that the tenant is active and that the operator is an active
 --      user of it. `awcms_ssk_staff_positions` stays closed.
 --   4. It writes audit rows of the export and nothing else, and the database refuses a
 --      `started` or `finished` row that does not name such an operator (REQ-036).
 --   5. `awcms_worker` keeps the columns that `ssk:files:scan` and `ssk:metrics:check` read
---      (`domain/database-grants.ts`). It loses the letters' content among others.
+--      (`domain/database-grants.ts`). It loses the letters' content among others. This
+--      covers the tables of this module: the employee number in `awcms_hr_employments`
+--      stays readable for it (`sql/280`).
 --
 -- What this does not do: whoever holds the login of the export role can set the tenant of
 -- any export. That is why the login exists only while an export runs.
@@ -41,6 +44,8 @@ $$;
 
 COMMENT ON ROLE awcms_ssk_export IS
   'Role of the exit export bun run ssk:export only (ADR-SSK-0016): reads the exported columns of one tenant, costs and full employee numbers included, and writes its own audit rows. Ships NOLOGIN; the operator grants LOGIN for one export and removes it right after.';
+
+GRANT USAGE ON SCHEMA public TO awcms_ssk_export;
 
 -- 2. The two policies name the roles they hold back ------------------------------------------
 ALTER POLICY awcms_ssk_duty_order_cost_lines_scope

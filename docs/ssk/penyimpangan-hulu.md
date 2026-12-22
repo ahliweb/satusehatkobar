@@ -121,6 +121,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/security-readiness.ts` | Hak baca pekerja kini satu sumber, `SSK_WORKER_READ_COLUMNS` di `domain/database-grants.ts`: hanya kolom yang dibaca pemindai dan metrik pada tujuh tabel. Baris S1/21 dan S1/24 di atas tidak berlaku lagi untuk hak bacanya (`sql/9027` mencabutnya); hak `UPDATE` pemindai tetap. Dua pemeriksaan baru dipanggil: `checkSskExportRole` dan `checkSskExportRoleHasNoLogin` | ADR-SSK-0016 |
 | `apps/cms/scripts/lib/ssk-export-role-readiness.ts` | Berkas baru di folder skrip milik hulu: hak dan kebijakan persis peran `awcms_ssk_export`, dan peringatan selama peran itu bisa login | ADR-SSK-0016 |
 | `apps/cms/scripts/jobs-env-allowlist.ts` | Satu entri `DEDICATED_ROLE_CLIENT_FILES` (`infrastructure/export-database-client.ts`) dan satu entri `JOB_SCOPED` (`SSK_EXPORT_DATABASE_URL`, hanya untuk `ssk:export`) | ADR-SSK-0016 |
+| `apps/cms/tests/jobs-runner-env-and-volume.test.ts`, `apps/cms/tests/social-publishing-facebook.test.ts` | `ssk:export` masuk daftar pekerjaan berperan basis data sendiri yang dipatok kedua uji itu | ADR-SSK-0016 |
 | `apps/cms/src/lib/database/work-class-registry.ts` | Entri `apps/cms/scripts/ssk-export.ts` dari S1/24 dihapus: daftar itu hanya memuat skrip yang membuka sambungan pekerja atau setup, dan ekspor kini memakai perannya sendiri (sama dengan `social-publishing-dispatch.ts`) | ADR-SSK-0016 |
 | `apps/cms/scripts/validate-env.ts`, `apps/cms/.env.example` | `config:validate` gagal bila `SSK_EXPORT_DATABASE_URL` ada di lingkungan pemasangan; contoh env menjelaskan mengapa ia tidak diisi di sana | ADR-SSK-0016 |
 | `apps/cms/ops/run-job.sh`, `awcms-jobs.env-global`, `awcms-jobs.env-scoped`, `apps/cms/docs/awcms/repo-inventory.md`, `work-class-registry.generated.json`, `PROJECT_STATE*` | Hasil bangkitan: `ssk:export` di blok `dedicated-role jobs`, satu baris env per pekerjaan, satu migrasi | ADR-SSK-0016 |
@@ -132,7 +133,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-22 - v0.26.0
 
-- Baris ADR-SSK-0016: `security-readiness.ts` (hak pekerja dari satu sumber, dua pemeriksaan peran ekspor), berkas baru `apps/cms/scripts/lib/ssk-export-role-readiness.ts`, `jobs-env-allowlist.ts`, `work-class-registry.ts` (entri `ssk-export.ts` keluar), `validate-env.ts`, `.env.example`, dan hasil bangkitan.
+- Baris ADR-SSK-0016: `security-readiness.ts` (hak pekerja dari satu sumber, dua pemeriksaan peran ekspor), berkas baru `apps/cms/scripts/lib/ssk-export-role-readiness.ts`, `jobs-env-allowlist.ts`, `work-class-registry.ts` (entri `ssk-export.ts` keluar), `validate-env.ts`, `.env.example`, dua uji hulu yang mematok daftar pekerjaan berperan sendiri, dan hasil bangkitan.
 
 ### 2026-12-18 - v0.25.0
 

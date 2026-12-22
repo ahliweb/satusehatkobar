@@ -302,7 +302,7 @@ Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan da
 **Langkah operator (bukan oleh agent; belum dikerjakan):**
 
 1. **Siapkan.** Pasang volume terenkripsi itu di server dan buat satu folder di dalamnya milik uid 1000 (pengguna di dalam wadah), mode `0700`. Folder tujuan ekspor sendiri harus belum ada. Siapkan juga ID pengguna operator pada tenant itu: pengguna aktif, bukan akun delegasi.
-2. **Buka peran ekspor**, dari `psql` dengan akun `POSTGRES_USER`. `\password` menanyakan kata sandi tanpa menampilkannya, dan kata sandi itu tidak tertulis di riwayat perintah atau log. Batas waktunya cukup beberapa jam:
+2. **Buka peran ekspor**, dari `psql` dengan akun `POSTGRES_USER`. `\password` menanyakan kata sandi tanpa menampilkannya, dan yang sampai ke server hanya bentuk SCRAM-nya. Pakai kata sandi acak dari huruf dan angka saja, karena ia ditulis di dalam URL pada langkah 3. Batas waktunya cukup beberapa jam:
 
 ```
 docker compose -p "$P" $F exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -316,7 +316,7 @@ ALTER ROLE awcms_ssk_export LOGIN VALID UNTIL '<tanggal dan jam, dengan zona wak
 3. **Jalankan ekspor.** DSN-nya memakai peran `awcms_ssk_export` dan host `<nama-project>-postgres` (bagian 3), dan dibaca dari berkas berizin 600. **Jangan menulisnya ke `.env` mana pun:** semua layanan membaca berkas itu, dan `config:validate` menolaknya. Penyimpanan pindaian (bagian 12) dipasang hanya-baca pada jalur yang sama dengan `SSK_FILE_STORE_DIR`:
 
 ```bash
-export SSK_EXPORT_DATABASE_URL="$(cat <berkas berizin 600>)"
+SSK_EXPORT_DATABASE_URL="$(cat <berkas berizin 600>)" \
 docker compose -p "$P" $F --profile jobs-dedicated run --rm \
   -e SSK_EXPORT_DATABASE_URL \
   -v <folder di volume terenkripsi>:/export \
@@ -327,16 +327,27 @@ docker compose -p "$P" $F --profile jobs-dedicated run --rm \
 
 Layanannya harus `jobs-dedicated`: hanya layanan itu yang tidak membawa login bersama, dan ekspor menolak mulai bila menemukannya. `ops/run-job-compose.sh` tidak dapat dipakai karena tidak meneruskan variabel tambahan.
 
-4. **Tutup peran segera setelah selesai, juga bila ekspor gagal:** jalankan `ALTER ROLE awcms_ssk_export NOLOGIN PASSWORD NULL;` di `psql` yang sama, lalu `unset SSK_EXPORT_DATABASE_URL` dan hapus berkas DSN-nya. `bun run security:readiness` memberi peringatan selama peran itu masih bisa masuk.
+Ctrl-C sekali menghentikan ekspor dengan rapi: foldernya dihapus dan kegagalannya tercatat di audit. Bila prosesnya dimatikan paksa (Ctrl-C dua kali, `docker kill`, server mati), folder `<tujuan>.partial` bisa tertinggal di volume. Isinya sama rahasianya, jadi hapus sebelum volume dilepas.
+
+4. **Tutup peran segera setelah selesai, juga bila ekspor gagal**, di `psql` yang sama. `NOLOGIN` hanya menolak login baru; sesi yang sudah terbuka tetap bisa membaca sampai diakhiri, jadi hitungan di baris terakhir harus 0:
+
+```sql
+ALTER ROLE awcms_ssk_export NOLOGIN PASSWORD NULL;
+SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE usename = 'awcms_ssk_export';
+SELECT count(*) FROM pg_stat_activity WHERE usename = 'awcms_ssk_export';
+```
+
+Lalu hapus berkas DSN-nya. `bun run security:readiness` memberi peringatan selama peran itu masih bisa masuk atau masih punya sesi terbuka.
+
 5. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
 6. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
-7. Status `partial` (kode keluar 1) punya dua arti. Bila ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya, manifest menyebut berkasnya satu per satu: selesaikan penyebabnya, lalu ulangi ke folder baru. Bila isi sebuah surat atau putaran berbeda dari sidik jari yang tercatat, `ssk:export:verify` menyebut berkasnya: itu temuan tentang data di basis data, bukan tentang salinannya, dan mengulang ekspor tidak mengubahnya. Laporkan ke pemilik dan jangan menyunting barisnya.
+7. Kode keluar 1 berarti `partial`, gagal, atau ditolak: baca baris statusnya. Folder hanya ada pada `complete` dan `partial`. Status `partial` punya dua arti. Bila ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya, manifest menyebut berkasnya satu per satu: selesaikan penyebabnya, lalu ulangi ke folder baru. Bila isi sebuah surat atau putaran berbeda dari sidik jari yang tercatat, `ssk:export:verify` menyebut berkasnya: itu temuan tentang data di basis data, bukan tentang salinannya, dan mengulang ekspor tidak mengubahnya. Laporkan ke pemilik dan jangan menyunting barisnya.
 8. Lepas volume dari server, lalu musnahkan salinannya menurut keputusan pemilik di atas.
 9. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
 
-Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, dengan ID pengguna operator, kode, dan hitungan saja. ID operator yang kosong, tidak dikenal, tidak aktif, atau milik tenant lain menghentikan ekspor sebelum ada yang dibaca. ID itu **pernyataan yang dicocokkan dengan tenant, bukan bukti siapa yang mengetik perintahnya**.
+Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, dengan ID pengguna operator, kode, dan hitungan saja. ID operator yang kosong, tidak dikenal, tidak aktif, atau milik tenant lain menghentikan ekspor sebelum ada yang dibaca. ID itu **pernyataan yang dicocokkan dengan tenant, bukan bukti siapa yang mengetik perintahnya**. `ssk.export.finished` ditulis tepat sebelum folder mendapat nama akhirnya: bila `ssk.export.failed` menyusul untuk ID ekspor yang sama, salinan itu tidak jadi.
 
-**Sisa risiko:** pemegang DSN peran ekspor dapat membaca tenant mana pun. Karena itu peran dibuka hanya selama ekspor berjalan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
+**Sisa risiko:** pemegang DSN peran ekspor dapat membaca tenant mana pun, dan dapat menulis baris `ssk.export.*` atas nama pengguna aktif mana pun di tenant itu. Karena itu peran dibuka hanya selama ekspor berjalan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
 
 ## 15. Metrik dan peringatan (S1/25)
 

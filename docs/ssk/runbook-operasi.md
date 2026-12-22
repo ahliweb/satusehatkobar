@@ -235,7 +235,7 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 
 1. Pasang volume terenkripsi milik instansi, lalu buka peran `awcms_ssk_export` untuk satu ekspor.
 2. Jalankan `bun run ssk:export -- --tenant-id=<id> --operator-id=<id pengguna> --out=<folder baru>` lewat layanan `jobs-dedicated`, langsung ke volume itu.
-3. **Tutup peran itu segera**, juga bila ekspor gagal.
+3. **Tutup peran itu segera**, juga bila ekspor gagal, dan akhiri sesinya yang masih terbuka. Pastikan tidak ada folder `.partial` yang tertinggal.
 4. Catat SHA-256 manifest di tempat lain dan periksa salinannya dengan `bun run ssk:export:verify -- --dir=<folder>`.
 5. Lepas volume dari server. Musnahkan salinannya setelah 30 hari, kecuali jadwal retensi arsip instansi lebih panjang.
 
