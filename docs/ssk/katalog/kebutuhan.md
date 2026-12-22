@@ -481,6 +481,8 @@ Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pega
 - **TST-078-7:** Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
 - **TST-078-8:** Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
 - **TST-078-9:** Given mutasi pegawai dicatat untuk pekan depan, When jabatannya dicatat hari ini, Then lembaga lamanya yang dapat mencatat, hanya untuk tanggal mulai sebelum hari mutasi, dan lembaga barunya belum.
+- **TST-078-10:** Given dua pelaksana dan salah satunya tanpa jabatan tercatat yang berlaku, When pembuat ST membuka langkah terakhir, Then hanya nama pelaksana itu yang diperingatkan dan ST tetap dapat diajukan.
+- **TST-078-11:** Given semua pelaksana punya jabatan tercatat yang berlaku, termasuk pegawai non-ASN tanpa pangkat, When pembuat ST membuka langkah terakhir, Then tidak ada peringatan.
 
 ## CAP-06 Akses, audit, dan privasi
 
