@@ -71,6 +71,7 @@ import { clearSskActorContext } from "../../src/modules/ssk/application/ssk-acto
 import {
   judgeSignedFile,
   MAX_SIGNED_FILE_BYTES,
+  newStorageKey,
   sha256Hex
 } from "../../src/modules/ssk/domain/signed-file";
 import { unconfiguredFileScanner } from "../../src/modules/ssk/infrastructure/file-scanner-resolver";
@@ -241,13 +242,60 @@ const fileIdOf = (result: Awaited<ReturnType<typeof upload>>) =>
 const runScan = (
   store: SskFileStore,
   scanner: SskFileScanner,
-  batchLimit = 50
+  options: { pageSize?: number; signal?: AbortSignal } = {}
 ) =>
   scanPendingFilesForTenant(getWorkerRoleSql(), TENANT, {
     store,
     scanner,
-    batchLimit
+    ...options
   });
+
+/**
+ * `count` pending files of one document, written straight into the table: an upload would
+ * retire the earlier ones. One transaction gives them all the same `created_at`.
+ */
+async function pendingFiles(
+  store: SskFileStore,
+  document: { id: string; content_sha256: string },
+  count: number,
+  label: string
+) {
+  await getAdminSql().begin(async (tx) => {
+    for (let index = 0; index < count; index += 1) {
+      const bytes = pdf(`${label}-${index}`);
+      const key = newStorageKey(TENANT);
+
+      await store.put(key, bytes);
+      await tx`
+        INSERT INTO awcms_ssk_document_files
+          (tenant_id, document_id, document_content_sha256, storage_key,
+           file_sha256, byte_size, file_kind, created_by)
+        VALUES (${TENANT}, ${document.id}::uuid, ${document.content_sha256},
+                ${key}, ${await sha256Hex(bytes)}, ${bytes.length}, 'scan',
+                ${world.users.operatorDinas}::uuid)
+      `;
+    }
+  });
+}
+
+/** Cannot judge a file whose content names `label`; every other file is clean. */
+function scannerGivingUpOn(label: string) {
+  const asked: string[] = [];
+  const scanner: SskFileScanner = {
+    name: "fake",
+    async scan(bytes) {
+      const text = new TextDecoder().decode(bytes);
+
+      asked.push(text);
+
+      return text.includes(label)
+        ? { verdict: "unavailable", reason: "scan_limit_exceeded" }
+        : { verdict: "clean" };
+    }
+  };
+
+  return { scanner, asked };
+}
 
 async function fileRow(id: string) {
   const rows = (await getAdminSql()`
@@ -616,7 +664,7 @@ suite("ssk file scan (S1/21)", () => {
       });
     });
 
-    test("the batch is bounded, and a run for another tenant touches nothing here", async () => {
+    test("the pages follow each other in one run, and a run for another tenant touches nothing here", async () => {
       const memory = memoryStore();
       const a = await issuedDocument();
       const b = await issuedDocument();
@@ -632,17 +680,79 @@ suite("ssk file scan (S1/21)", () => {
 
       expect(other).toMatchObject({ examined: 0, clean: 0 });
 
-      expect(await runScan(memory.store, cleanScanner(), 1)).toMatchObject({
-        examined: 1,
-        clean: 1
+      expect(
+        await runScan(memory.store, cleanScanner(), { pageSize: 1 })
+      ).toMatchObject({ examined: 2, clean: 2 });
+      expect(
+        await runScan(memory.store, cleanScanner(), { pageSize: 1 })
+      ).toMatchObject({ examined: 0 });
+    });
+
+    test("fifty files the scanner cannot judge do not hold up the one it can, even when that one is the oldest", async () => {
+      const memory = memoryStore();
+      const sound = await issuedDocument();
+      const stuck = await issuedDocument();
+      const soundFile = fileIdOf(
+        await upload(memory.store, sound.id, pdf("sound"))
+      );
+
+      await pendingFiles(memory.store, stuck, 50, "stuck");
+
+      const { scanner, asked } = scannerGivingUpOn("stuck");
+
+      expect(await runScan(memory.store, scanner)).toMatchObject({
+        examined: 51,
+        held: 50,
+        heldReasons: { scan_limit_exceeded: 50 },
+        clean: 1,
+        signed: 1
       });
-      expect(await runScan(memory.store, cleanScanner(), 1)).toMatchObject({
-        examined: 1,
-        clean: 1
+      expect(await fileRow(soundFile)).toMatchObject({ scan_status: "clean" });
+      expect(await statusOf(sound.id)).toBe("signed");
+      expect(await statusOf(stuck.id)).toBe("issued");
+      // Every file was asked about once, although fifty share one `created_at`.
+      expect(new Set(asked).size).toBe(51);
+      expect(asked).toHaveLength(51);
+    });
+
+    test("a scanner that is down ends the run after the page it was noticed on", async () => {
+      const memory = memoryStore();
+
+      await pendingFiles(memory.store, await issuedDocument(), 5, "waiting");
+
+      expect(
+        await runScan(memory.store, unconfiguredFileScanner, { pageSize: 2 })
+      ).toMatchObject({
+        examined: 2,
+        held: 2,
+        heldReasons: { no_scanner_configured: 2 }
       });
-      expect(await runScan(memory.store, cleanScanner(), 1)).toMatchObject({
-        examined: 0
-      });
+    });
+
+    test("a run that is told to stop judges no further file and keeps what it wrote", async () => {
+      const memory = memoryStore();
+      const documents = [await issuedDocument(), await issuedDocument()];
+
+      for (const document of documents) {
+        await upload(memory.store, document.id, pdf(`stop-${document.id}`));
+      }
+
+      const stop = new AbortController();
+      const scanner: SskFileScanner = {
+        name: "fake",
+        async scan() {
+          stop.abort();
+
+          return { verdict: "clean" };
+        }
+      };
+
+      expect(
+        await runScan(memory.store, scanner, { signal: stop.signal })
+      ).toMatchObject({ examined: 1, clean: 1, signed: 1 });
+      expect(
+        (await Promise.all(documents.map(({ id }) => statusOf(id)))).sort()
+      ).toEqual(["issued", "signed"]);
     });
 
     test("the largest accepted file is scanned within the ceiling", async () => {

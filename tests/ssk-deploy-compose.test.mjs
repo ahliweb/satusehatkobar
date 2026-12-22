@@ -9,12 +9,17 @@ import { fileURLToPath } from "node:url";
  * `compose.production.yaml`; these assertions pin what it promises: only `cms`
  * joins the shared proxy network, nothing publishes a host port, router names
  * come from a variable, and no example file carries a secret.
+ *
+ * The scanner override (`ops/ssk/clamav.override.yaml`, ADR-SSK-0008) is checked
+ * the same way: the daemon's socket has no login, so who shares its network is
+ * the protection.
  */
 
 const REPO_ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const read = (rel) => readFileSync(join(REPO_ROOT, rel), "utf8");
 
 const override = Bun.YAML.parse(read("ops/ssk/traefik.override.yaml"));
+const scanner = Bun.YAML.parse(read("ops/ssk/clamav.override.yaml"));
 const base = Bun.YAML.parse(read("compose.production.yaml"));
 
 /** Minimal dotenv parser: KEY=value lines, comments and blanks skipped. */
@@ -116,6 +121,71 @@ describe("ops/ssk/traefik.override.yaml", () => {
   });
 });
 
+describe("ops/ssk/clamav.override.yaml", () => {
+  const { clamav, jobs } = scanner.services;
+
+  test("it adds the daemon and touches no service but jobs", () => {
+    expect(Object.keys(scanner.services).sort()).toEqual(["clamav", "jobs"]);
+    expect(Object.keys(base.services)).toContain("jobs");
+    expect(Object.keys(base.services)).not.toContain("clamav");
+  });
+
+  test("the daemon is reached by jobs alone, over a network without a way out", () => {
+    expect(clamav.networks).toEqual(["scan", "scan-updates"]);
+    expect(jobs.networks).toEqual(["default", "scan"]);
+    expect(scanner.networks.scan.internal).toBe(true);
+    expect(clamav.ports).toBeUndefined();
+    expect(clamav.network_mode).toBeUndefined();
+    // Neither the template nor the other override puts a service on these networks.
+    for (const service of [
+      ...Object.values(base.services),
+      ...Object.values(override.services),
+    ]) {
+      for (const network of service.networks ?? []) {
+        expect(["scan", "scan-updates"]).not.toContain(network);
+      }
+    }
+  });
+
+  test("the daemon is pinned, unprivileged and limited to 4 GiB", () => {
+    expect(clamav.image).toMatch(
+      /^clamav\/clamav:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/,
+    );
+    expect(clamav.user).toBe("clamav");
+    expect(clamav.entrypoint).toEqual(["/init-unprivileged"]);
+    expect(clamav.read_only).toBe(true);
+    expect(clamav.cap_drop).toEqual(["ALL"]);
+    expect(clamav.security_opt).toEqual(["no-new-privileges:true"]);
+    expect(clamav.deploy.resources.limits.memory).toBe("4G");
+  });
+
+  test("it runs the configuration of this repository, read-only", () => {
+    const [source, target, mode] = clamav.volumes[0].split(":");
+
+    expect(target).toBe("/etc/clamav/clamd.conf");
+    expect(mode).toBe("ro");
+    expect(read(source)).toMatch(/^AlertExceedsMax yes$/m);
+  });
+
+  test("the scan job is told where the daemon is, and the age limit has no default", () => {
+    expect(jobs.environment.SSK_CLAMD_HOST).toBe(
+      "${COMPOSE_PROJECT_NAME}-clamav",
+    );
+    expect(clamav.container_name).toMatch(
+      /^\$\{COMPOSE_PROJECT_NAME:\?[^}]+\}-clamav$/,
+    );
+    expect(jobs.environment.SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS).toStartWith(
+      "${SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS:?",
+    );
+    for (const env of [staging, production]) {
+      expect(env.SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS).toBe("<ditetapkan-pemilik>");
+    }
+    expect(Object.values(scanner.volumes)[0].name).toContain(
+      "COMPOSE_PROJECT_NAME",
+    );
+  });
+});
+
 describe("ops/ssk/*.env.example", () => {
   test("each file sets the right host, and the two stacks differ", () => {
     expect(staging.SSK_HOST).toBe("ssk-staging.dinkes.top");
@@ -190,6 +260,8 @@ describe("ops/ssk/*.env.example", () => {
   test("the files name no server, address or home path", () => {
     for (const file of [
       "traefik.override.yaml",
+      "clamav.override.yaml",
+      "clamd.conf",
       "staging.env.example",
       "production.env.example",
     ]) {
