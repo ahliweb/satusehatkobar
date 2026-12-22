@@ -1337,15 +1337,22 @@ const suiteBody = () => {
       }
     });
 
-    test("a store that fails is 503 with its reason in the audit; the same request works once it is back", async () => {
+    test("a store that fails is 503 with its reason in the audit, without waiting for it again; the same request works once it is back", async () => {
       if (!handlerReady) return;
       const document = await issuedDocument("Penyimpanan gagal");
       const bytes = pdfBytes("store-down");
       const send = () =>
         upload(fx.operator, document.id, bytes, { key: "sf-store-down" });
 
-      during = (request) =>
-        request.method === "PUT" ? s3Error(500, "InternalError") : undefined;
+      const removal = Promise.withResolvers<void>();
+
+      during = (request) => {
+        if (request.method === "PUT") return s3Error(500, "InternalError");
+
+        removal.resolve();
+
+        return new Promise<Response>(() => undefined);
+      };
 
       const refused = await send();
 
@@ -1357,7 +1364,8 @@ const suiteBody = () => {
           (row) => row.attributes.reason
         )
       ).toEqual(["store_unavailable"]);
-      // A write that failed may still have arrived.
+      // A write that failed may still have arrived. This removal is never answered.
+      await removal.promise;
       expect(s3.requests.at(-1)!.method).toBe("DELETE");
 
       during = () => undefined;

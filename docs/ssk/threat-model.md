@@ -117,7 +117,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Cara:** bucket publik, tautan yang dapat diteruskan, atau kunci bucket yang bocor.
 - **Mitigasi ([ADR-SSK-0015](adr/0015-penyimpanan-objek-privat.md)):** bucket privat khusus SSK; unduhan hanya lewat aplikasi dengan `no-store`; kunci objek acak. Alamat bertanda tangan dibuat dan dipakai di dalam proses, berlaku 60 detik, dan tidak pernah masuk jawaban atau log. Ada dua pasang kunci yang dibatasi ke satu bucket: pekerjaan latar hanya dapat membaca.
 - **Celah:** bucketnya belum dibuat. Bahwa ia tidak punya alamat publik adalah setelan di penyedia yang tidak dapat diperiksa aplikasi; pemilik memeriksanya saat membuatnya (penerapan.md bagian 12).
-- **Sisa risiko:** siapa pun yang memegang salah satu pasangan kunci dapat membaca semua pindaian, juga di luar aplikasi dan tanpa jejak audit di SSK.
+- **Sisa risiko:** siapa pun yang memegang salah satu pasangan kunci dapat membaca semua pindaian, juga di luar aplikasi dan tanpa jejak audit di SSK. Pasangan yang hanya membaca ada di lingkungan setiap pekerjaan di layanan `jobs` dan `jobs-dedicated`, bukan hanya pemindai dan ekspor.
 
 ### THR-013 Templat menyisipkan skrip
 
