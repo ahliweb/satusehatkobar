@@ -1289,6 +1289,28 @@ requirements:
     api: [sskApprovalTaskList, sskApprovalDecide, sskUnitCreate]
     thr: [THR-008]
     alg: []
+  - id: REQ-078
+    cap: CAP-05
+    title: Pangkat, jabatan, dan tingkat biaya pegawai
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pegawai beserta tanggal mulai berlakunya, dicatat oleh admin lembaga tempat pegawai itu bekerja.
+    measure: jumlah pegawai aktif tanpa jabatan tercatat yang berlaku hari ini
+    scenarios:
+      - Given pegawai tanpa jabatan tercatat, When admin lembaganya mencatat pangkat, jabatan, tingkat biaya, dan tanggal mulai, Then ST dan SPD yang diajukan sejak tanggal itu mencetaknya.
+      - Given jabatan yang sedang berlaku, When jabatan baru dicatat, Then jabatan lama berakhir pada tanggal mulai yang baru dan surat yang sudah terbit tidak berubah.
+      - Given salah ketik pada jabatan yang tercatat, When isian yang benar dicatat dengan tanggal mulai yang sama, Then isian lama dibatalkan tanpa dihapus dan isian baru yang berlaku.
+      - Given pegawai lembaga lain, When admin lembaga mencatat jabatannya, Then API dan database menolaknya.
+      - Given pegawai non-ASN, When pangkatnya dikosongkan, Then isian diterima dan tingkat biaya tetap wajib.
+      - Given pegawai pindah unit dan jabatannya di unit baru belum dicatat, When ST-nya diajukan, Then jabatan lama tidak tercetak dan pegawai itu tampil sebagai belum terisi.
+      - Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
+      - Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
+    ui: [UI-10]
+    tbl: [awcms_ssk_staff_positions]
+    perm: [ssk.units.manage]
+    api: [sskStaffPositionList, sskStaffPositionRecord]
+    thr: [THR-002, THR-006]
+    alg: [ALG-009]
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

@@ -51,6 +51,7 @@ export const SSK_AUDIT_MESSAGES = {
   officeHolderRevoked: "SSK office holder revoked",
   officeHolderStepUpRefused:
     "SSK office holder write refused: step-up required",
+  staffPositionRecorded: "SSK staff position recorded",
   serviceAreasReplaced: "SSK unit work areas replaced",
   approvalPolicyCreated: "SSK approval flow draft created",
   approvalPolicyPublished: "SSK approval flow version published",
@@ -102,6 +103,7 @@ export const SSK_AUDIT_ACTIONS = {
   officeHolderAssigned: "ssk.office_holder.assigned",
   officeHolderRevoked: "ssk.office_holder.revoked",
   officeHolderStepUpRefused: "ssk.office_holder.step_up_refused",
+  staffPositionRecorded: "ssk.staff_position.recorded",
   serviceAreasReplaced: "ssk.unit_service_areas.replaced",
   approvalPolicyCreated: "ssk.approval_policy.created",
   approvalPolicyPublished: "ssk.approval_policy.published",

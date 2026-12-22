@@ -34,9 +34,14 @@ import {
 } from "../../src/modules/ssk/application/approval-tasks";
 import { enterSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
 import {
+  recordStaffPosition,
+  type RecordPositionOutcome
+} from "../../src/modules/ssk/application/staff-position-directory";
+import {
   validateCostsWrite,
   type CostsWriteInput
 } from "../../src/modules/ssk/domain/duty-order-validation";
+import type { StaffPositionWriteInput } from "../../src/modules/ssk/domain/staff-position-validation";
 
 export const TENANT = "a1920000-0000-4000-8000-00000000000a";
 
@@ -182,6 +187,30 @@ async function seedMember(
   }
 
   return employment;
+}
+
+/** A person beyond the standard world: an account, an employment at the office, and roles. */
+export async function seedPerson(input: {
+  name: string;
+  officeCode: string;
+  roles: readonly string[];
+  employeeNo: string;
+}): Promise<{ userId: string; employmentId: string }> {
+  const officeId = await one(getAdminSql()`
+    SELECT id FROM awcms_offices
+    WHERE tenant_id = ${TENANT} AND office_code = ${input.officeCode}
+  `);
+  const userId = await seedUser(input.name);
+
+  return {
+    userId,
+    employmentId: await seedMember(
+      userId,
+      officeId,
+      input.roles,
+      input.employeeNo
+    )
+  };
 }
 
 export async function seedOfficeHolder(
@@ -469,6 +498,56 @@ export function enter(
     tenantUserId: userId,
     permissionKey
   });
+}
+
+/** The calendar day `offset` days from today in Asia/Jakarta, by the clock of the database. */
+export async function dayAt(tx: Bun.SQL, offset: number): Promise<string> {
+  const rows = (await tx`
+    SELECT to_char((now() AT TIME ZONE 'Asia/Jakarta')::date + ${offset}::int, 'YYYY-MM-DD') AS day
+  `) as { day: string }[];
+
+  return rows[0]!.day;
+}
+
+/** Records a position as the institution administrator `by`, from today unless `over` says otherwise. */
+export async function recordPosition(
+  tx: Bun.TransactionSQL,
+  by: string,
+  employmentId: string,
+  over: Partial<StaffPositionWriteInput> = {}
+): Promise<RecordPositionOutcome> {
+  const ctx = await enter(tx, by, "ssk.units.manage");
+
+  return recordStaffPosition(tx, ctx, {
+    employmentId,
+    rankGrade: "Penata (III/c)",
+    positionTitle: "Pengelola Program Contoh",
+    travelClass: "C",
+    effectiveFrom: await dayAt(tx, 0),
+    ...over
+  });
+}
+
+/** Moves a person to another office from `day` on, the way the personnel module records it. */
+export async function transfer(
+  tx: Bun.TransactionSQL,
+  employmentId: string,
+  officeCode: string,
+  day: string
+): Promise<void> {
+  await tx`
+    UPDATE awcms_hr_employment_terms SET effective_to = ${day}::date
+    WHERE tenant_id = ${TENANT} AND employment_id = ${employmentId}::uuid
+      AND effective_to IS NULL
+  `;
+  await tx`
+    INSERT INTO awcms_hr_employment_terms
+      (tenant_id, employment_id, office_id, employment_type, status, effective_from, job_title)
+    SELECT ${TENANT}, ${employmentId}::uuid, o.id, 'permanent', 'active', ${day}::date,
+           'Pengelola Program Contoh'
+    FROM awcms_offices o
+    WHERE o.tenant_id = ${TENANT} AND o.office_code = ${officeCode}
+  `;
 }
 
 /** A draft written by `userId` for `unitId`, made from `agendaId` when it is given. */

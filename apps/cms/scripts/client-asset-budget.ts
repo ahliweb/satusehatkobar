@@ -2381,8 +2381,17 @@ export const READER_BUDGET_BYTES = 39_000;
  * back sheet and the initials box; a clerk loads it only with a printed letter) and the
  * letter template screen (+789 B: the standard structure, and the check that a
  * form belongs to its letter). Same rounding rule as the raise above.
+ *
+ * **The staff positions of Satu Sehat Kobar S1/27 (derived product) then raise it to
+ * 747,500 B**, MEASURED 747,352 B on a local build of the S1/27 head (+8,540 B over
+ * the 738,812 B above). The delta is one section, the rank and position of the
+ * employees on `/admin/ssk-units`. It is a chunk of its own (7,791 B) that only an
+ * administrator of units downloads: inside the script of the page, that file would pass
+ * `PER_FILE_BUDGET_BYTES`. The page script gained 600 B and the shared API client 103 B
+ * (two methods). The form binds through `admin-form-client.ts` and its words are
+ * rendered into the page. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 739_000;
+export const APP_BUDGET_BYTES = 747_500;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

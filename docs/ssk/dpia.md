@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.3`
+- Version: `v0.3.4`
 - Last updated: `2026-12-22`
-- Changeset: `PRC-001: faktor kedua wajib ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 3: dasar pemrosesan dicatat sebagai keputusan pemilik (OD-10). PRC-001: MFA wajib belum ditegakkan kode. Sebelumnya: DPIA-001: folder ekspor keluar sebagai keluaran kedua, dengan retensi 30 hari dan risiko R10 (ADR-SSK-0016). Sebelumnya: DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
+- Changeset: `Bagian 2, 4, 5, dan 6: pangkat, jabatan, dan tingkat biaya pegawai dicatat admin lembaga (REQ-078, #249). Sebelumnya: PRC-001: faktor kedua wajib ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 3: dasar pemrosesan dicatat sebagai keputusan pemilik (OD-10). PRC-001: MFA wajib belum ditegakkan kode. Sebelumnya: DPIA-001: folder ekspor keluar sebagai keluaran kedua, dengan retensi 30 hari dan risiko R10 (ADR-SSK-0016). Sebelumnya: DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -28,6 +28,7 @@ Data dipakai untuk menugaskan pegawai, memeriksa kewajaran penugasan dan biaya, 
 | Data | Kelas | Subjek | Tempat |
 | --- | --- | --- | --- |
 | Nama, NIP, pangkat, jabatan | Pribadi umum (S2) | Pegawai pelaksana | modul kepegawaian; cuplikan putaran dan dokumen |
+| Pangkat, jabatan, dan tingkat biaya, bertanggal | Pribadi umum (S2) | Pegawai setiap unit | `awcms_ssk_staff_positions` |
 | Tanggal dan tujuan perjalanan | Pribadi umum (S2) | Pegawai pelaksana | `awcms_ssk_duty_order_destinations` |
 | Rincian biaya per orang | Pribadi umum (S2) | Pegawai pelaksana | `awcms_ssk_duty_order_cost_lines` |
 | Keputusan dan alasannya | Pribadi umum (S2) | Pejabat | `awcms_ssk_approval_decisions` |
@@ -44,6 +45,7 @@ Keputusan pemilik (OD-10, 15 Desember 2026): pelaksanaan tugas dan kewenangan pe
 ```mermaid
 flowchart LR
     HR[Modul kepegawaian] -->|nama, NIP, jabatan| ST[ST dan putaran]
+    AL[Admin lembaga] -->|pangkat, jabatan, tingkat biaya| ST
     ST -->|isi lengkap| A[Penyetuju langkah]
     ST -->|isi tanpa angka biaya| O[Operator surat]
     ST -->|baca saja| U[Auditor]
@@ -66,6 +68,7 @@ Angka berikut usulan dari konsep lama, menunggu jadwal retensi arsip resmi (OD-0
 | ST, putaran, keputusan, dokumen, pindaian | 5 tahun aktif dan 5 tahun inaktif | Dinilai kembali menurut jadwal resmi |
 | Agenda | 2 tahun aktif dan 3 tahun inaktif | Dinilai kembali |
 | Buku nomor | Selama dokumen terlama di dalamnya | Mengikuti dokumen |
+| Pangkat, jabatan, dan tingkat biaya bertanggal | (ditetapkan pemilik; belum ditetapkan) | Mengikuti OD-09 |
 | Folder ekspor keluar | 30 hari (ditetapkan pemilik 22 Desember 2026) | Dimusnahkan, kecuali jadwal retensi arsip instansi lebih panjang (belum diperiksa) |
 
 Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip negara sebelum waktunya lebih sulit dipulihkan daripada menyimpannya sedikit lebih lama.
@@ -75,7 +78,7 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 | Hak | Jalur |
 | --- | --- |
 | Akses | Pegawai melihat setiap ST yang memuat dirinya (REQ-013). Salinan lengkap lewat fitur hak subjek data modul `data_lifecycle` |
-| Koreksi | Data kepegawaian dikoreksi di modul kepegawaian. Dokumen terbit tidak diubah, melainkan dicabut dan diterbitkan ulang |
+| Koreksi | Data kepegawaian dikoreksi di modul kepegawaian. Pangkat, jabatan, dan tingkat biaya dikoreksi admin lembaga dengan isian baru; isian yang salah dibatalkan dan tetap tersimpan (REQ-078). Dokumen terbit tidak diubah, melainkan dicabut dan diterbitkan ulang |
 | Penghapusan | Dibatasi kewajiban kearsipan. Permohonan dicatat dan dijawab tertulis (SOP-004) |
 | Keberatan | Disampaikan ke pengendali (SOP-004) |
 
@@ -238,6 +241,10 @@ Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di 
 | Pengamanan | RLS, samaran nomor HP, berkas tanda tangan dan foto privat, audit pembukaan kontak dan foto, batas laju di rute tamu |
 
 ## Changelog
+
+### 2026-12-22 - v0.3.4
+
+- DPIA-001: pangkat, jabatan, dan tingkat biaya bertanggal menjadi baris data sendiri, dengan aliran dari admin lembaga, retensi yang belum ditetapkan (OD-09), dan jalur koreksinya (REQ-078, #249).
 
 ### 2026-12-22 - v0.3.3
 
