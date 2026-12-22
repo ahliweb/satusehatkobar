@@ -5,17 +5,17 @@
  *
  * For every active tenant it takes the signed scans that are still `pending`, examines
  * them (docs in `src/modules/ssk/application/file-scan.ts`) and writes the result: a
- * clean file moves its document from `issued` to `signed`; a file with a script, an
- * embedded file or a missing object is `rejected`; a file the scanner could not judge
- * stays `pending`, held in quarantine and never served.
+ * clean file moves its document from `issued` to `signed`; a file with a script or an
+ * embedded file, or one that changed in the store, is `rejected`; a file that could not
+ * be read or judged stays `pending`, held in quarantine and never served.
  *
  * Fails closed:
  *   - with no private store configured (`SSK_FILE_STORE_DIR`) the run ends `failed`
  *     (it throws before it reads anything) and touches nothing;
  *   - with no scanner (`SSK_CLAMD_*` unset or incomplete, the daemon out of reach, its
- *     signatures too old) the run still rejects files that fail the structural pre-check,
- *     leaves every other file pending, and ends `partial` with the count held and the
- *     reason, so the operator sees that files are waiting and why.
+ *     signatures too old) no file turns clean. The newest files of each tenant still get
+ *     the structural pre-check, then the run stops. It ends `partial` with the count held
+ *     and the reason, so the operator sees that files are waiting and why.
  */
 import { getWorkerDatabaseClient } from "../src/lib/database/client";
 import { fetchActiveTenants } from "../src/lib/jobs/batching";
@@ -97,16 +97,16 @@ async function main() {
 
             total.signed += counts.signed;
             total.skipped += counts.skipped;
-            total.storeUnavailable ||= counts.storeUnavailable;
+            total.stoppedEarly ||= counts.stoppedEarly;
           }
 
-          const trouble = total.storeUnavailable || total.held > 0;
           const reasons = Object.entries(total.heldReasons)
             .map(([reason, count]) => `${reason}: ${count}`)
             .join(", ");
 
           return {
-            status: trouble ? ("partial" as const) : ("success" as const),
+            status:
+              total.held > 0 ? ("partial" as const) : ("success" as const),
             itemCounts: {
               tenantsChecked: tenants.length,
               examined: total.examined,
@@ -116,10 +116,9 @@ async function main() {
               signed: total.signed,
               skipped: total.skipped
             },
-            detail: total.storeUnavailable
-              ? "The private file store could not be read; the run stopped early."
-              : total.held > 0
-                ? `${total.held} file(s) are held in quarantine: the scanner (${scanner.name}) could not give a verdict (${reasons}).`
+            detail:
+              total.held > 0
+                ? `${total.held} file(s) are held in quarantine without a verdict (${reasons}); scanner: ${scanner.name}.${total.stoppedEarly ? " The run stopped early: older files were not asked about." : ""}`
                 : undefined
           };
         }

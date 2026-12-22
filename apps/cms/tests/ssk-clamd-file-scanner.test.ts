@@ -51,8 +51,8 @@ function versionAged(days: number): string {
   return `ClamAV 1.5.5/28210/${NAMES[at.getUTCDay()]} ${MONTHS[at.getUTCMonth()]} ${String(at.getUTCDate()).padStart(2)} ${time} ${at.getUTCFullYear()}`;
 }
 
-/** A line the daemon ends as it should, no answer at all, or bytes it never ends. */
-type Reply = string | "cut" | "silent" | { endless: string };
+/** A line the daemon ends as it should, no answer at all, or exactly these pieces. */
+type Reply = string | "cut" | "silent" | { pieces: string[]; close?: boolean };
 type Behavior = {
   version?: Reply;
   ping?: Reply;
@@ -62,15 +62,22 @@ type Behavior = {
 const servers: Server[] = [];
 
 /** A daemon that answers as told, and keeps the commands and files it was sent. */
-async function fakeClamd(behavior: Behavior = {}) {
+async function fakeClamd(behavior: Behavior = {}, port = 0) {
   const commands: string[] = [];
   const files: Uint8Array[] = [];
 
-  const answer = (socket: Socket, reply: Reply) => {
+  const answer = async (socket: Socket, reply: Reply) => {
     if (reply === "cut") {
       socket.destroy();
     } else if (typeof reply === "object") {
-      socket.write(reply.endless);
+      for (const piece of reply.pieces) {
+        socket.write(piece);
+        await Bun.sleep(20);
+      }
+
+      if (reply.close) {
+        socket.end();
+      }
     } else if (reply !== "silent") {
       socket.end(`${reply}\0`);
     }
@@ -113,17 +120,21 @@ async function fakeClamd(behavior: Behavior = {}) {
   });
 
   servers.push(server);
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) =>
+    server.listen(port, "127.0.0.1", resolve)
+  );
 
   return {
     commands,
     files,
+    stop: () => new Promise((resolve) => server.close(resolve)),
     settings: {
       host: "127.0.0.1",
       port: (server.address() as AddressInfo).port,
       maxSignatureAgeDays: 7,
       questionTimeoutMs: 500,
-      scanTimeoutMs: 500
+      scanTimeoutMs: 500,
+      restartTimeoutMs: 0
     } satisfies ClamdSettings
   };
 }
@@ -241,13 +252,33 @@ describe("the ClamAV adapter: what is clean and what is not", () => {
 
   test("an answer without an end is given up on before the time limit", async () => {
     const daemon = await fakeClamd({
-      scan: () => ({ endless: "x".repeat(10_000) })
+      scan: () => ({ pieces: ["x".repeat(10_000)] })
     });
 
     expect(await createClamdFileScanner(daemon.settings).scan(SOUND)).toEqual({
       verdict: "unavailable",
       reason: "unknown_answer"
     });
+  });
+
+  test("`stream: OK` counts only once it is complete, whether it comes at once or in pieces", async () => {
+    const replies: Reply[] = [
+      { pieces: ["stream: OK"], close: true },
+      { pieces: ["stream: OK"] },
+      { pieces: ["stre", "am: OK", "\0"], close: true }
+    ];
+    const daemon = await fakeClamd({ scan: () => replies.shift()! });
+    const scanner = createClamdFileScanner(daemon.settings);
+
+    expect(await scanner.scan(SOUND)).toEqual({
+      verdict: "unavailable",
+      reason: "connection_lost"
+    });
+    expect(await scanner.scan(SOUND)).toEqual({
+      verdict: "unavailable",
+      reason: "scanner_timeout"
+    });
+    expect(await scanner.scan(SOUND)).toEqual({ verdict: "clean" });
   });
 });
 
@@ -311,6 +342,35 @@ describe("the ClamAV adapter: a dead daemon and a file it cannot judge", () => {
         scannerDown: true
       });
     }
+  });
+
+  test("a daemon that went down on a file and came back: that file is held, the next one judged", async () => {
+    const first = await fakeClamd({
+      ping: "cut",
+      scan: () => {
+        void first.stop();
+
+        return "cut";
+      }
+    });
+    const scanner = createClamdFileScanner({
+      ...first.settings,
+      restartTimeoutMs: 10_000
+    });
+    const held = scanner.scan(EICAR);
+
+    await Bun.sleep(800);
+
+    const second = await fakeClamd({}, first.settings.port);
+
+    expect(await held).toEqual({
+      verdict: "unavailable",
+      reason: "scanner_restarted"
+    });
+    expect(await scanner.scan(SOUND)).toEqual({ verdict: "clean" });
+    // It may have loaded other signatures, so their age is read again.
+    expect(second.commands.slice(-2)).toEqual(["zVERSION", "zINSTREAM"]);
+    expect(second.files).toEqual([SOUND]);
   });
 
   test("a connection cut before the answer is never clean", async () => {
@@ -469,8 +529,9 @@ describe("ops/ssk/clamd.conf, the configuration the daemon is deployed with", ()
     );
   });
 
-  test("nobody on the socket can stop the daemon, and its version can be read", () => {
+  test("nobody on the socket can stop the daemon or keep it loading, and its version can be read", () => {
     expect(settings.get("EnableShutdownCommand")).toBe("no");
+    expect(settings.get("EnableReloadCommand")).toBe("no");
     expect(settings.get("EnableVersionCommand") ?? "yes").toBe("yes");
     expect(settings.get("TCPSocket")).toBe("3310");
   });
