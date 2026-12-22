@@ -58,6 +58,7 @@ import {
   type SskUnitKind
 } from "./ssk-api-client";
 import type { SskUiText, SskUiTextKey } from "./ssk-master-data-text";
+import { tableCaption } from "./ssk-ui-kit";
 
 /**
  * What the caller may do, decided by the page with the platform's permission
@@ -497,7 +498,7 @@ export function mountSskMasterData(
       el(
         "table",
         { id, class: "data-table data-table--stack" },
-        el("caption", { id: captionId }, captionText),
+        tableCaption(captionId, captionText),
         el(
           "thead",
           {},
