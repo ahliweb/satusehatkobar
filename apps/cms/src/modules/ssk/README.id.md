@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:b83a7936a547de9f987332b450fc44404806bbf8f34ec00538adf229835df585 -->
+<!-- i18n-source-hash: sha256:506ae8d4b4e36401c59cac6bdfd342a8076dca43dc8c0d52fdf1164635e56079 -->
 
 # `ssk`
 
@@ -85,7 +85,7 @@ Pemicu (`SECURITY INVOKER`, `search_path` dipaku) menegakkan apa yang tidak bisa
 
 Daftar sumber dana dan kode rekening yang diisi admin, dan sesudahnya pemeriksaan tarif Perbup 12/2025 (OD-05); logo pada kop surat (isu #251); impor yang mencatat jabatan banyak pegawai sekaligus; cara menetapkan pola nomor resmi (OD-03; deret nomor memakai pola contoh); server yang menjalankan pemindai berkas (OD-26); bucket yang menyimpan pindaian bertanda tangan, dan pembersih objek tanpa baris (OD-25); jadwal retensi (OD-09: kedua puluh satu tabel dipertanggungjawabkan di `BOUNDED_BY_DESIGN` dan tidak ada yang menghapusnya). Detail dan garis waktu menyebut pemegang sebuah langkah dengan nama tampilan akun yang memegang jabatan (nama, tidak pernah nomor pegawai).
 
-Tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit pertama dibuat lewat perintah operator S1/26 dan bukan lewat API. Akibat S1/03 yang diketahui dan menunggu keputusan pemilik: admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; Plt dan Plh boleh tumpang tindih satu sama lain; tidak ada larangan menetapkan diri sendiri (penjaganya step-up, nomor keputusan, dan baris audit).
+Tidak ada peran yang memegang cakupan semua unit untuk `ssk.units.manage`, sehingga unit pertama dibuat lewat perintah operator S1/26 dan bukan lewat API. Batas S1/03 yang diketahui: admin dinas dapat membuat puskesmas tetapi sesudahnya tidak melihatnya maupun unit di bawahnya, karena puskesmas adalah lembaga tersendiri; perubahan induk kantor di platform dapat membuat hierarki unit tidak sinkron; Plt dan Plh boleh tumpang tindih satu sama lain. Tidak ada larangan menetapkan diri sendiri; penjaganya step-up, nomor keputusan, dan baris audit, dan apakah itu cukup adalah OD-29.
 
 ## Penyimpangan dari hulu
 

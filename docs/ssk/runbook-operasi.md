@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.10`
-- Last updated: `2026-12-22`
-- Changeset: `Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Version: `v0.1.11`
+- Last updated: `2026-12-23`
+- Changeset: `Bagian 1: awalan nomor darurat dan jadwal tinjauan register pejabat (OD-29) masuk tabel keputusan yang ditunggu. Sebelumnya: Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -27,6 +27,8 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 Desember 2026; **belum ada di kode** | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
 | Batas memori kontainer selain `clamav` (4 GiB)     | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
+| Awalan nomor darurat dan pemegang bukunya          | (ditetapkan pemilik; belum ditetapkan) | Bila aplikasi lama tidak dapat dipakai, surat manual belum punya nomor yang sah. Ditetapkan sebelum produksi dibuka (bagian 13)                                                                                                           |
+| Jadwal tinjauan register pejabat (OD-29)           | (ditetapkan pemilik; belum ditetapkan) | Penetapan pejabat yang keliru hanya terlihat bila seseorang membaca register atau catatan auditnya (SOP-002)                                                                                                                              |
 | Jam cadangan                                       | Usulan: 18.00 UTC                      | Bawaan template (02.00 UTC) jatuh pada 09.00 WIB, jam kantor (bagian 7)                                                                                                                                                                   |
 
 ## 2. Urutan pertama kali, sebelum produksi dibuka
@@ -296,6 +298,10 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-23 - v0.1.11
+
+- Bagian 1: dua nilai yang ditunggu dari pemilik ditambahkan, yaitu awalan nomor darurat (sebelumnya hanya di bagian 13) dan jadwal tinjauan register pejabat (OD-29).
 
 ### 2026-12-22 - v0.1.10
 
