@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.11`
+- Version: `v0.3.12`
 - Last updated: `2026-12-22`
-- Changeset: `THR-002 dan THR-006: jabatan pegawai dan tingkat biayanya dicatat admin lembaga (REQ-078, #249). Sebelumnya: THR-002: akun yang dibebani tercetak pada SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: THR-008: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077); sisa risikonya ditulis ulang. Sebelumnya: THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Changeset: `THR-001: cakupan mengikuti masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: THR-002 dan THR-006: jabatan pegawai dan tingkat biayanya dicatat admin lembaga (REQ-078, #249). Sebelumnya: THR-002: akun yang dibebani tercetak pada SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: THR-008: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077); sisa risikonya ditulis ulang. Sebelumnya: THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -35,8 +35,8 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 1, 5. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
 - **Cara:** mengganti ID pada alamat ST, atau daftar yang lupa menyaring unit.
-- **Mitigasi:** cakupan dihitung server; RLS `FORCE` per tenant; di luar cakupan dijawab 404, bukan 403, agar keberadaan ST tidak terungkap.
-- **Bukti yang dituntut:** TST-033-1, TST-033-2, uji akses silang setiap rute.
+- **Mitigasi:** cakupan dihitung server, dari unit pada masa kerja yang mencakup hari ini, jadi akses berpindah pada hari mutasi dan berakhir pada hari berhenti; RLS `FORCE` per tenant; di luar cakupan dijawab 404, bukan 403, agar keberadaan ST tidak terungkap.
+- **Bukti yang dituntut:** TST-033-1, TST-033-2, TST-033-3, uji akses silang setiap rute.
 
 ### THR-002 Data pribadi terbuka lebih dari perlu
 
@@ -255,6 +255,10 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.12
+
+- THR-001: cakupan mengikuti masa kerja yang mencakup hari ini, dengan bukti TST-033-3 (#254).
 
 ### 2026-12-22 - v0.3.11
 

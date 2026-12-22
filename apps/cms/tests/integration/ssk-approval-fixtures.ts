@@ -21,6 +21,7 @@ import { getAdminSql, getRuntimeSql } from "./harness";
 import { seedPublishedPolicy } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
+import { changeTerms } from "../../src/modules/hr-workforce/application/hr-workforce-directory";
 import {
   createDutyOrder,
   replaceCosts,
@@ -528,26 +529,67 @@ export async function recordPosition(
   });
 }
 
-/** Moves a person to another office from `day` on, the way the personnel module records it. */
+/**
+ * Records new terms from `day` on, through the personnel module itself: it closes the
+ * running term at once, also when the day is still to come.
+ */
+async function recordTerms(
+  tx: Bun.TransactionSQL,
+  employmentId: string,
+  day: string,
+  officeId: string,
+  status: "active" | "terminated"
+): Promise<void> {
+  const result = await changeTerms(
+    tx,
+    TENANT,
+    employmentId,
+    { actorTenantUserId: null, correlationId: undefined },
+    {
+      effectiveFrom: day,
+      terms: {
+        officeId,
+        managerEmploymentId: null,
+        jobTitle: "Pengelola Program Contoh",
+        employmentType: "permanent",
+        status
+      }
+    }
+  );
+
+  if (result.outcome !== "ok") {
+    throw new Error(`terms refused: ${result.outcome}`);
+  }
+}
+
+/** Moves a person to another office from `day` on. */
 export async function transfer(
   tx: Bun.TransactionSQL,
   employmentId: string,
   officeCode: string,
   day: string
 ): Promise<void> {
-  await tx`
-    UPDATE awcms_hr_employment_terms SET effective_to = ${day}::date
+  const officeId = await one(tx`
+    SELECT id FROM awcms_offices
+    WHERE tenant_id = ${TENANT} AND office_code = ${officeCode}
+  `);
+
+  await recordTerms(tx, employmentId, day, officeId, "active");
+}
+
+/** Ends an employment: `day` is the first day without work. The office stays on the term. */
+export async function endEmployment(
+  tx: Bun.TransactionSQL,
+  employmentId: string,
+  day: string
+): Promise<void> {
+  const officeId = await one(tx`
+    SELECT office_id AS id FROM awcms_hr_employment_terms
     WHERE tenant_id = ${TENANT} AND employment_id = ${employmentId}::uuid
       AND effective_to IS NULL
-  `;
-  await tx`
-    INSERT INTO awcms_hr_employment_terms
-      (tenant_id, employment_id, office_id, employment_type, status, effective_from, job_title)
-    SELECT ${TENANT}, ${employmentId}::uuid, o.id, 'permanent', 'active', ${day}::date,
-           'Pengelola Program Contoh'
-    FROM awcms_offices o
-    WHERE o.tenant_id = ${TENANT} AND o.office_code = ${officeCode}
-  `;
+  `);
+
+  await recordTerms(tx, employmentId, day, officeId, "terminated");
 }
 
 /** A draft written by `userId` for `unitId`, made from `agendaId` when it is given. */

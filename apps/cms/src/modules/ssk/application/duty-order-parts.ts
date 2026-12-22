@@ -13,6 +13,7 @@
  * permission; for any other the database returns no row (REQ-034).
  */
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
+import { TERM_TODAY } from "./employment-today";
 import { POSITION_IN_FORCE } from "./staff-position-rule";
 
 export type MemberView = {
@@ -69,8 +70,8 @@ type MemberRow = {
 
 /**
  * The executors of a duty order in the order they were entered, each in the unit they
- * work in now, with the rank and position in force today (the recorded position, else
- * the job title of the current employment term).
+ * work in today, with the rank and position in force (the recorded position, else the
+ * job title of the employment term).
  */
 export async function readMemberFacts(
   tx: Bun.SQL,
@@ -91,7 +92,7 @@ export async function readMemberFacts(
       ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
     LEFT JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     LEFT JOIN awcms_offices tuo
       ON tuo.tenant_id = t.tenant_id AND tuo.id = t.office_id
     LEFT JOIN awcms_ssk_units pu
