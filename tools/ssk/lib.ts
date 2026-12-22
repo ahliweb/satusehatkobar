@@ -24,7 +24,7 @@ export type Permission = { key: string; purpose: string; grants: Record<string, 
 /** OD-11: an account in one of these roles must hold an enrolled second factor. */
 const SECOND_FACTOR_ROLES = new Set(["pejabat", "admin_lembaga"]);
 
-/** True for a permission that no other role holds: only such a permission can demand the factor without refusing someone OD-11 exempts. */
+/** True for a permission that no other role holds: only such a permission can demand the factor without refusing a role OD-11 does not cover. */
 export const heldOnlyBySecondFactorRoles = (p: Permission): boolean => {
   const holders = Object.keys(p.grants);
   return holders.length > 0 && holders.every((role) => SECOND_FACTOR_ROLES.has(role));

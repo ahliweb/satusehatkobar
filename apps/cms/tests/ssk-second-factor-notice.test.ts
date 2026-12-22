@@ -61,7 +61,9 @@ function sskPages(): Page[] {
         path,
         source,
         entry: entry ? `ssk.${entry[1]}.${entry[2]}` : null,
-        flagged: keys.filter((key) => SSK_MFA_ENROLMENT_PERMISSION_KEYS.has(key))
+        flagged: keys.filter((key) =>
+          SSK_MFA_ENROLMENT_PERMISSION_KEYS.has(key)
+        )
       };
     });
 }

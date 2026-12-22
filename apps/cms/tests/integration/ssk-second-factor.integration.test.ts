@@ -7,7 +7,7 @@
  * `requiresMfaEnrolment` in the module descriptor, so the platform chokepoint
  * refuses it for an account without an enrolled factor. This file proves that the
  * refusal reaches the SSK routes, that it goes away with the factor, and that the
- * roles the owner exempted are never asked.
+ * roles OD-11 does not cover are never asked.
  *
  *   TST-077-1  an official without a factor is refused on the approval queue and
  *              on a decision, with `MFA_ENROLMENT_REQUIRED`; the refusal is in the

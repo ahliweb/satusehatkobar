@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.3`
+- Version: `v0.2.4`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Changeset: `Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -40,9 +40,15 @@ Bila tidak ada pejabat yang memenuhi syarat, pengajuan ditolak dengan `NO_ELIGIB
 
 ## 4. Verifikasi ulang
 
-Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kode autentikator sekali lagi, atau kode pemulihan. Kata sandi saja tidak diterima, jadi akun tanpa faktor kedua tidak dapat melakukannya. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya MFA saat masuk. MFA wajib bagi peran `pejabat` dan `admin_lembaga`, tidak bagi `operator_surat` (OD-11, keputusan pemilik 17 Desember 2026).
+Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kode autentikator sekali lagi, atau kode pemulihan. Kata sandi saja tidak diterima, jadi akun tanpa faktor kedua tidak dapat melakukannya. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya faktor kedua yang wajib terdaftar dan diminta saat masuk. MFA wajib bagi peran `pejabat` dan `admin_lembaga`, tidak bagi `operator_surat` (OD-11, keputusan pemilik 17 Desember 2026).
 
-**Yang belum ditegakkan kode (22 Desember 2026).** Dengan kebijakan MFA tenant bawaan (`optional`), platform menantang MFA saat masuk hanya bagi akun yang sudah mendaftarkan faktor. Pejabat yang belum mendaftar tetap dapat masuk dengan kata sandi dan menyetujui ST, karena tidak ada izin SSK yang mensyaratkan faktor terdaftar. Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`; tidak satu pun milik `operator_surat`. Akun operator karena itu tidak pernah diminta verifikasi ulang, termasuk saat menerbitkan nomor dan dokumen. Pemilik memutuskan pada hari yang sama (OD-11): kewajiban bagi pejabat dan admin lembaga ditegakkan dengan menandai izin yang hanya mereka pegang sebagai wajib faktor kedua, dan keadaan akun operator diterima sebagai risiko. Penandaan itu belum ada di kode.
+**Cara kewajiban itu ditegakkan (OD-11, REQ-077).** Dua puluh izin di [katalog akses](katalog/akses.md) bertanda †: izin yang hanya dipegang `pejabat` atau `admin_lembaga`. Akun yang belum mendaftarkan faktor kedua ditolak memakainya dengan `403 MFA_ENROLMENT_REQUIRED`, dan penolakan itu masuk log keputusan akses. Sebelas di antaranya sudah punya rute; sembilan lainnya ditandai di spesifikasi dan ikut ditegakkan saat rutenya dibangun. Tanpa faktor, pejabat atau admin lembaga tetap dapat masuk dengan kata sandi dan memakai izin yang tidak bertanda, misalnya membaca ST. Ia tidak dapat membuka antrean persetujuan, memutuskan, mendaftarkan unit, atau menyusun alur dan templat. Setelah faktornya terdaftar, platform meminta kode itu setiap kali ia masuk (kebijakan MFA tenant bawaan, `optional`, menantang akun yang sudah mendaftarkan faktor).
+
+Layar antrean persetujuan, yang pintu masuknya izin bertanda, mengatakan apa yang kurang dan menunjuk ke Akun saya (`/admin/account`). Enam layar lain yang menyembunyikan tombol karena alasan itu menampilkan pemberitahuan yang sama. Pemberitahuan itu bukan otorisasi; yang menolak tetap API.
+
+Empat batas aturan ini. Tanda itu melekat pada izin, bukan pada peran atau cakupan, jadi siapa pun yang diberi izin bertanda terkena, apa pun perannya. Sebaliknya, izin yang juga dipegang peran lain tidak bertanda: `ssk.agendas.cancel` dipegang pegawai untuk agendanya sendiri dan pejabat untuk agenda unitnya, jadi pejabat tanpa faktor kedua tetap dapat membatalkan agenda unitnya. Token mesin tidak pernah dapat memakai izin bertanda. Dan server harus menyalakan MFA ([penerapan.md](penerapan.md) langkah 3): tanpa itu tidak seorang pun dapat mendaftar, pemegang izin bertanda yang belum terdaftar tetap ditolak, dan pemeriksaan kesiapan keamanan (`security:readiness`) gagal.
+
+Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`; tidak satu pun milik `operator_surat`. Akun operator karena itu tidak pernah diminta faktor kedua maupun verifikasi ulang, termasuk saat menerbitkan nomor dan dokumen. Pemilik menerima keadaan itu sebagai risiko (OD-11, 22 Desember 2026).
 
 ## 5. Auditor
 
@@ -106,6 +112,12 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-22 - v0.2.4
+
+- Bagian 4: kewajiban faktor kedua ditegakkan. Dua puluh izin yang hanya dipegang `pejabat` atau `admin_lembaga` bertanda di spesifikasi; sebelas yang sudah punya rute ditolak platform dengan `403 MFA_ENROLMENT_REQUIRED` bagi akun tanpa faktor terdaftar (REQ-077).
+- Bagian 4: tujuh layar memberi tahu apa yang kurang; empat batas aturan (melekat pada izin, izin bersama tidak bertanda, token mesin, MFA harus menyala di server) dicatat.
+- Bagian 4: akun operator tetap tanpa faktor kedua dan tanpa verifikasi ulang, diterima pemilik sebagai risiko. Tidak berubah.
 
 ### 2026-12-22 - v0.2.3
 

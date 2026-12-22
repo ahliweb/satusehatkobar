@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
-- Last updated: `2026-12-17`
-- Changeset: `Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
+- Version: `v0.3.1`
+- Last updated: `2026-12-22`
+- Changeset: `Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -39,6 +39,7 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | F. Pengajuan dan persetujuan | REQ-011 sampai REQ-022, REQ-040 | S1/14 layar, S1/15 pengajuan, S1/16 keputusan, S1/17 penyatuan | M, M, M, S | C, E |
 | G. Dokumen | REQ-023 sampai REQ-028, REQ-049, REQ-050 | S1/18 layar, S1/19 penerbitan, S1/20 unggahan dan penyimpanan PDF, S1/21 pemindaian berkas, S1/22 penyatuan | M, M, M, M, S | F |
 | H. Kesiapan | REQ-037, NFR | S1/23 uji beban, S1/24 ekspor keluar, S1/25 metrik dan peringatan, S1/26 runbook | M, M, S, S | G |
+| I. Faktor kedua pejabat dan admin lembaga | REQ-077 | Tanpa nomor S1: keputusan pemilik 2026-12-22 atas OD-11, dari temuan #152 | S | A, F |
 
 ## Fase E1: setelah Gerbang 9 slice E1
 
@@ -87,6 +88,10 @@ Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas member
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-22 - v0.3.1
+
+- Fase S1 mendapat irisan I: faktor kedua bagi pejabat dan admin lembaga (REQ-077), atas keputusan pemilik 2026-12-22 tentang cara menegakkan OD-11.
 
 ### 2026-12-17 - v0.3.0
 

@@ -54,9 +54,10 @@ export type SskPermission = {
   /**
    * The spec's `mfa_enrolment` (OD-11): only an account with an enrolled second factor
    * may use the permission. Set on the permissions that only `pejabat` or
-   * `admin_lembaga` hold, so the operator and the employee, whom the owner exempted,
-   * are never refused by it. The platform enforces it at the chokepoint from the same
-   * flag in the module descriptor (`requiresMfaEnrolment`).
+   * `admin_lembaga` hold, so the roles OD-11 does not cover (the operator by the
+   * owner's choice, the employee and the others) are never refused by it. The
+   * platform enforces it at the chokepoint from the same flag in the module
+   * descriptor (`requiresMfaEnrolment`).
    */
   requiresMfaEnrolment?: true;
 };

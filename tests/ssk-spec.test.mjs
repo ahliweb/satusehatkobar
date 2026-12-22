@@ -54,13 +54,13 @@ describe("specification", () => {
     const flagged = spec.permissions.filter((p) => p.mfa_enrolment).map((p) => p.key);
     expect(flagged).toContain("ssk.duty_decisions.approve");
     expect(flagged).toContain("ssk.units.manage");
-    // The operator and the employee are exempt (OD-11), so nothing they hold is flagged.
+    // OD-11 covers these two roles only (the operator by the owner's choice), so nothing another role holds is flagged.
     for (const p of spec.permissions.filter((p) => p.mfa_enrolment))
       expect(Object.keys(p.grants).every((role) => role === "pejabat" || role === "admin_lembaga")).toBe(true);
     const permission = (s, key) => s.permissions.find((p) => p.key === key);
     expect(broken((s) => delete permission(s, "ssk.units.manage").mfa_enrolment)).toContain("permission ssk.units.manage: mfa_enrolment belongs");
     expect(broken((s) => (permission(s, "ssk.documents.publish").mfa_enrolment = true))).toContain("permission ssk.documents.publish: mfa_enrolment belongs");
-    // Sharing a flagged permission with an exempt role would refuse that role: the flag has to go first.
+    // Sharing a flagged permission with another role would refuse that role: the flag has to go first.
     expect(broken((s) => (permission(s, "ssk.agendas.approve").grants.pegawai = "milik"))).toContain("permission ssk.agendas.approve: mfa_enrolment belongs");
   });
 

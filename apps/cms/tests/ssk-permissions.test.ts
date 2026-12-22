@@ -210,10 +210,11 @@ describe("the SSK permission catalog has one source", () => {
     }
   });
 
-  test("no key of an exempt role needs a second factor", () => {
-    // The owner exempted the operator and the employee (OD-11). A flagged key in
-    // their hands would refuse them, so none of their keys may carry the flag.
-    const exempt = [
+  test("no key of another role needs a second factor", () => {
+    // OD-11 makes the factor mandatory for two roles and, by the owner's choice,
+    // not for the operator. A flagged key in any other role's hands would refuse
+    // that role, so none of their keys may carry the flag.
+    const otherRoles = [
       "pegawai",
       "keuangan",
       "operator_surat",
@@ -226,7 +227,7 @@ describe("the SSK permission catalog has one source", () => {
     for (const permission of SSK_PERMISSIONS) {
       if (permission.requiresMfaEnrolment !== true) continue;
 
-      for (const role of exempt) {
+      for (const role of otherRoles) {
         expect(permission.grants).not.toHaveProperty(role);
       }
     }
@@ -238,7 +239,7 @@ describe("the SSK permission catalog has one source", () => {
         )
       );
 
-    for (const role of exempt) {
+    for (const role of otherRoles) {
       expect(holdsSecondFactorPermission(keysOf(role))).toBe(false);
     }
     expect(holdsSecondFactorPermission(keysOf("pejabat"))).toBe(true);
