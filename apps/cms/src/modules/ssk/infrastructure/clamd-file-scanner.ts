@@ -13,7 +13,7 @@
  *   - signatures that are too old, or whose age cannot be read.
  *
  * One instance serves one run. It reads the age of the signatures once. A daemon that goes
- * down on a file gets a minute to come back, because the files after it should not wait for
+ * down on a file gets two minutes to come back, because the files after it should not wait for
  * the one that broke it. When it stays away, every later file is told so without asking.
  *
  * The socket has no authentication, so it belongs on a network that only the scan job
@@ -45,8 +45,8 @@ const QUESTION_TIMEOUT_MS = 5_000;
  */
 export const CLAMD_SCAN_TIMEOUT_MS = 60_000;
 
-/** Docker starts it again, and loading the signatures took it 12 to 14 seconds. */
-const RESTART_TIMEOUT_MS = 60_000;
+/** Docker starts it again; loading the signatures took it 12 seconds, or 42 on a busy machine. */
+const RESTART_TIMEOUT_MS = 120_000;
 const RESTART_POLL_MS = 500;
 
 /** An answer is one short line; a longer one is not an answer. */

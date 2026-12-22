@@ -62,14 +62,14 @@ Image resminya menjalankan daemon dan `freshclam` bersama. `ops/ssk/clamav.overr
 
 [Dokumentasi ClamAV](https://docs.clamav.net/manual/Installing/Docker.html) kurang menyarankan pemisahan ini, karena `freshclam` tidak dapat memberi tahu daemon bahwa ada basis data baru. Daemon memeriksanya sendiri tiap sepuluh menit, dan keterlambatan itu kecil dibanding batas umur yang dihitung dalam hari.
 
-Daemon dijalankan langsung, bukan lewat skrip awal image. Skrip itu tetap hidup setelah daemonnya mati, sehingga Docker tidak pernah menyalakannya lagi. Dengan cara ini, daemon yang mati saat memeriksa satu berkas hidup lagi, dan pekerjaan meneruskan ke berkas berikutnya setelah menunggu paling lama satu menit.
+Daemon dijalankan langsung, bukan lewat skrip awal image. Skrip itu tetap hidup setelah daemonnya mati, sehingga Docker tidak pernah menyalakannya lagi. Dengan cara ini, daemon yang mati saat memeriksa satu berkas hidup lagi, dan pekerjaan meneruskan ke berkas berikutnya setelah menunggu paling lama dua menit.
 
 ## Diukur pada daemon nyata (2026-12-22)
 
 Di mesin kerja, bukan di server: ClamAV 1.5.5 dengan tanda tangan 28210, `clamd.conf` dan pembatasan dari `ops/ssk/`.
 
 - **Memori:** daemon memakai 961 MiB saat diam dan paling tinggi 2,0 GiB selama memuat tanda tangan baru di samping yang lama. Dokumentasinya menyebut 2,4 GiB. @@FRESHCLAM@@
-- **Waktu:** daemon siap setelah 12 sampai 14 detik. PDF bersih 10 MiB dijawab dalam 125 milidetik.
+- **Waktu:** daemon siap setelah 12 sampai 14 detik, atau 23 detik saat mesinnya sibuk. PDF bersih 10 MiB dijawab dalam 125 milidetik.
 - **Ditolak:** berkas uji EICAR, juga di dalam aliran PDF yang terkompresi dan di belakang aliran lain.
 - **Ditahan, tidak pernah dinyatakan bersih:** isi yang melampaui batas daemon, misalnya satu aliran 128 MiB, dua belas aliran 64 MiB, gzip berisi 500 MiB, atau 10.500 objek. Yang paling lama memakai 45 detik.
 - **Dinilai bersih walaupun memuat EICAR:** aliran PDF yang rusak, yaitu yang terpotong atau tanpa kepala zlib. Daemon tidak membongkarnya. Ini sisa risiko THR-011.
