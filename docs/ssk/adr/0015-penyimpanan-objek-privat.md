@@ -60,7 +60,7 @@ Kodenya ada dan diuji terhadap server tiruan yang berbicara S3. Belum ada bucket
 - **Pemeriksaan pada bucket nyata.** `bun run ssk:file-store:check` menjalankan syarat 4 lima kali dan memeriksa bahwa kunci yang tidak ada dijawab sebagai tidak ada. Dengan `--read-only` ia memeriksa bahwa penulisan dengan pasangan kunci pekerjaan latar ditolak. R2 baru dipakai setelah keduanya menjawab `OK`. Bagaimana R2 menjawab saat ia sendiri gagal tidak ikut diperiksa.
 - **Objek yang tidak ada (syarat 2)** kini menahan berkasnya dan tidak lagi menolaknya ([ADR-SSK-0008](0008-pemindaian-pindaian.md)). Bucket yang kosong, keliru, atau baru sebagian tersalin karena itu tidak membuat satu berkas pun ditolak, dan pemindai tidak perlu memeriksa bucketnya di awal.
 - **Dua pasang kunci.** Izin token R2 yang dipakai: "Object Read & Write" untuk `cms`, "Object Read only" untuk layanan `jobs` dan `jobs-dedicated`, masing-masing dibatasi ke satu bucket. Keduanya juga dapat mendaftar isi bucket.
-- **Berkas yatim (syarat 1)** hanya terjadi bila proses mati atau hasil `COMMIT` tidak diketahui. Baris tanpa objek lebih buruk daripada objek tanpa baris, jadi pada keadaan kedua objeknya dibiarkan. Cara menemukannya ada di [penerapan.md](../penerapan.md) bagian 12.
+- **Berkas yatim (syarat 1)** dapat tertinggal bila proses mati, bila hasil `COMMIT` tidak diketahui, atau bila penyimpanan gagal saat mengunggah dan sekali lagi saat menghapus. Baris tanpa objek lebih buruk daripada objek tanpa baris, jadi pada keadaan kedua objeknya dibiarkan. Cara menemukannya ada di [penerapan.md](../penerapan.md) bagian 12.
 
 ## Belum diputuskan
 
