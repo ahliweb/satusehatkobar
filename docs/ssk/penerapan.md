@@ -290,12 +290,13 @@ F="-f compose.production.yaml -f ops/ssk/traefik.override.yaml -f <override-peny
 docker compose -p "$P" $F run --rm jobs sh -c 'find "$SSK_FILE_STORE_DIR/ssk-files" -type f | wc -l'
 ```
 
-4. **Nyalakan kedua layanan** dengan `F` yang sama. Kedua berkas konfigurasinya harus terbaca oleh semua pengguna (`-rw-r--r--`), karena kontainernya tidak berjalan sebagai root; clone yang dibuat dengan `umask 077` tidak memenuhinya. `clamav` harus menjadi `healthy`. Unduhan dari internet belum pernah dicoba dengan konfigurasi ini, jadi baca log `clamav-signatures` sampai ia menyatakan basis datanya mutakhir:
+4. **Nyalakan kedua layanan** dengan `F` yang sama. Kedua berkas konfigurasinya harus terbaca oleh semua pengguna (`-rw-r--r--`), karena kontainernya tidak berjalan sebagai root; clone yang dibuat dengan `umask 077` tidak memenuhinya. `clamav` harus menjadi `healthy`, dan lognya harus menyebut lebih dari 3 juta tanda tangan. Jumlah yang jauh lebih kecil berarti basis `main` tidak termuat, dan daemon seperti itu tetap menyatakan berkas bersih. Unduhan dari internet belum pernah dicoba dengan konfigurasi ini, jadi baca log `clamav-signatures` sampai ia menyatakan basis datanya mutakhir:
 
 ```bash
 ls -l ops/ssk/clamd.conf ops/ssk/freshclam.conf
 docker compose -p "$P" $F up -d clamav clamav-signatures
 docker compose -p "$P" $F ps clamav clamav-signatures
+docker compose -p "$P" $F logs clamav | grep signatures
 docker compose -p "$P" $F logs clamav-signatures
 ```
 

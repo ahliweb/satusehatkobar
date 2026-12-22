@@ -68,13 +68,14 @@ Daemon dijalankan langsung, bukan lewat skrip awal image. Skrip itu tetap hidup 
 
 Di mesin kerja, bukan di server: ClamAV 1.5.5 dengan tanda tangan 28210, `clamd.conf` dan pembatasan dari `ops/ssk/`.
 
-- **Memori:** daemon memakai 961 MiB saat diam dan paling tinggi 2,0 GiB selama memuat tanda tangan baru di samping yang lama. Dokumentasinya menyebut 2,4 GiB. @@FRESHCLAM@@
+- **Memori:** daemon memakai 961 MiB saat diam dan paling tinggi 2,0 GiB selama memuat tanda tangan baru di samping yang lama. Dokumentasinya menyebut 2,4 GiB. `freshclam` memakai paling tinggi 678 MiB saat menguji unduhannya.
 - **Waktu:** daemon siap setelah 12 sampai 14 detik, atau 23 detik saat mesinnya sibuk. PDF bersih 10 MiB dijawab dalam 125 milidetik.
 - **Ditolak:** berkas uji EICAR, juga di dalam aliran PDF yang terkompresi dan di belakang aliran lain.
 - **Ditahan, tidak pernah dinyatakan bersih:** isi yang melampaui batas daemon, misalnya satu aliran 128 MiB, dua belas aliran 64 MiB, gzip berisi 500 MiB, atau 10.500 objek. Yang paling lama memakai 45 detik.
 - **Dinilai bersih walaupun memuat EICAR:** aliran PDF yang rusak, yaitu yang terpotong atau tanpa kepala zlib. Daemon tidak membongkarnya. Ini sisa risiko THR-011.
 - **Kiriman di atas `StreamMaxLength`** tidak dijawab: daemon memutus sambungan. Berkas itu ditahan (`connection_lost`) dan berkas lain tetap diperiksa.
-- **Dua kontainernya:** @@SPLIT@@
+- **Dinilai bersih dengan tanda tangan yang tidak lengkap:** daemon yang hanya memuat basis `daily` tetap menjawab bersih, dan versinya tidak menunjukkan bahwa `main` tidak ada. Volume baru terisi lengkap dari image, jadi ini hanya terjadi bila isinya hilang. Jumlah tanda tangan di lognya membedakannya: 3,6 juta bila lengkap, 0,34 juta tanpa `main`.
+- **Dua kontainernya:** volume tanda tangan yang baru terisi dari image, walaupun daemon memasangnya hanya-baca. Daemon yang dimatikan paksa saat memeriksa satu berkas hidup lagi sendiri: berkas itu ditahan sebagai `scanner_restarted`, dan berkas berikutnya dinilai. `freshclam` mengambil tanda tangan dari cermin lokal dan mengujinya dalam 17 detik, lalu daemon memuatnya sendiri. Untuk uji itu jarak pemeriksaannya (`SelfCheck`) dipersingkat dari sepuluh menit menjadi lima detik.
 - **Belum diuji:** unduhan tanda tangan dari internet. Ujinya memakai cermin lokal.
 
 ## Versi yang dipatok
