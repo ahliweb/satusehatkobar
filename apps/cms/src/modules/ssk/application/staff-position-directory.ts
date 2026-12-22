@@ -1,0 +1,302 @@
+/**
+ * The recorded rank, position and travel class of an employee (REQ-078, REQ-007;
+ * ADR-SSK-0004): which one is in force, the list an administrator works through, and
+ * the write.
+ *
+ * A row is never rewritten. A new position closes the one that covers its start day
+ * and runs until the next recorded one; an entry with the same start day replaces the
+ * recorded one, which is voided and kept (`sql/9029` refuses anything else).
+ *
+ * The person stays in `hr_workforce` and `profile_identity`: the name and the masked
+ * employee number are read here and never copied.
+ */
+import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
+import type {
+  StaffPositionQuery,
+  StaffPositionWriteInput,
+  TravelClass
+} from "../domain/staff-position-validation";
+import { classifyMasterDataError, likePattern } from "./master-data-support";
+import type { SskActorContext } from "./ssk-actor-context";
+import { decodeStaffCursor, encodeStaffCursor } from "./staff-directory";
+import { POSITION_COVERS_TODAY, TODAY_WIB } from "./staff-position-rule";
+
+export type StaffPositionView = {
+  id: string;
+  unitId: string;
+  unitName: string;
+  rankGrade: string | null;
+  positionTitle: string;
+  travelClass: TravelClass;
+  effectiveFrom: string;
+};
+
+export type StaffPositionEntry = {
+  employmentId: string;
+  name: string;
+  nipMasked: string | null;
+  unitId: string;
+  unitName: string;
+  jobTitle: string | null;
+  /** In force today. Recorded for a former unit when its `unitId` is not the employee's. */
+  current: StaffPositionView | null;
+  /** The next one recorded for the employee's unit. */
+  upcoming: StaffPositionView | null;
+};
+
+type EntryRow = {
+  employment_id: string;
+  name: string;
+  employee_no: string | null;
+  unit_id: string;
+  unit_name: string;
+  job_title: string | null;
+  current_position: StaffPositionView | null;
+  upcoming_position: StaffPositionView | null;
+};
+
+/** The position `sp` as one JSON object, so a row can carry two of them. */
+const POSITION_JSON = `
+  jsonb_build_object(
+    'id', sp.id, 'unitId', sp.unit_id, 'unitName', so.office_name,
+    'rankGrade', sp.rank_grade, 'positionTitle', sp.position_title,
+    'travelClass', sp.travel_class,
+    'effectiveFrom', to_char(sp.effective_from, 'YYYY-MM-DD')
+  ) AS position
+`;
+
+/**
+ * The active employees of the units in scope, each with the position in force and the
+ * next one. `employmentId` narrows it to one person.
+ */
+async function selectEntries(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  filter: {
+    employmentId: string | null;
+    search: string | null;
+    missing: boolean;
+    after: { name: string; id: string } | null;
+    limit: number;
+  }
+): Promise<EntryRow[]> {
+  const searchLike = filter.search ? likePattern(filter.search) : null;
+  const afterName = filter.after?.name ?? null;
+  const afterId = filter.after?.id ?? null;
+
+  return (await tx`
+    SELECT e.id AS employment_id, p.display_name AS name, e.employee_no,
+           pu.id AS unit_id, o.office_name AS unit_name, t.job_title,
+           cur.position AS current_position, upc.position AS upcoming_position
+    FROM awcms_hr_employments e
+    JOIN awcms_profiles p
+      ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
+    JOIN awcms_hr_employment_terms t
+      ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
+     AND t.effective_to IS NULL AND t.status <> 'terminated'
+    JOIN awcms_ssk_units pu
+      ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
+    JOIN awcms_offices o
+      ON o.tenant_id = pu.tenant_id AND o.id = pu.office_id
+    LEFT JOIN LATERAL (
+      SELECT sp.unit_id, ${tx.unsafe(POSITION_JSON)}
+      FROM awcms_ssk_staff_positions sp
+      JOIN awcms_ssk_units su ON su.tenant_id = sp.tenant_id AND su.id = sp.unit_id
+      JOIN awcms_offices so ON so.tenant_id = su.tenant_id AND so.id = su.office_id
+      WHERE sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
+        AND ${tx.unsafe(POSITION_COVERS_TODAY)}
+      LIMIT 1
+    ) cur ON true
+    LEFT JOIN LATERAL (
+      SELECT ${tx.unsafe(POSITION_JSON)}
+      FROM awcms_ssk_staff_positions sp
+      JOIN awcms_ssk_units su ON su.tenant_id = sp.tenant_id AND su.id = sp.unit_id
+      JOIN awcms_offices so ON so.tenant_id = su.tenant_id AND so.id = su.office_id
+      WHERE sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
+        AND sp.voided_at IS NULL AND sp.unit_id = pu.id
+        AND sp.effective_from > ${tx.unsafe(TODAY_WIB)}
+      ORDER BY sp.effective_from
+      LIMIT 1
+    ) upc ON true
+    WHERE e.tenant_id = ${ctx.tenantId}
+      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+      AND p.deleted_at IS NULL
+      AND (${ctx.settings.scopeAll}::boolean
+           OR pu.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
+      AND (${filter.employmentId}::uuid IS NULL OR e.id = ${filter.employmentId}::uuid)
+      AND (${searchLike}::text IS NULL
+           OR p.display_name ILIKE ${searchLike}::text ESCAPE '\\')
+      AND (NOT ${filter.missing}::boolean OR cur.unit_id IS DISTINCT FROM pu.id)
+      AND (${afterName}::text IS NULL
+           OR (p.display_name, e.id) > (${afterName}::text, ${afterId}::uuid))
+    ORDER BY p.display_name ASC, e.id ASC
+    LIMIT ${filter.limit}
+  `) as EntryRow[];
+}
+
+function toEntry(row: EntryRow): StaffPositionEntry {
+  return {
+    employmentId: row.employment_id,
+    name: row.name,
+    nipMasked: maskEmployeeNumber(row.employee_no),
+    unitId: row.unit_id,
+    unitName: row.unit_name,
+    jobTitle: row.job_title,
+    current: row.current_position,
+    upcoming: row.upcoming_position
+  };
+}
+
+export type StaffPositionListOutcome =
+  | { outcome: "ok"; items: StaffPositionEntry[]; nextCursor: string | null }
+  | { outcome: "bad_cursor" };
+
+export async function listStaffPositions(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  query: StaffPositionQuery
+): Promise<StaffPositionListOutcome> {
+  const after = query.cursor ? decodeStaffCursor(query.cursor) : null;
+
+  if (query.cursor && !after) {
+    return { outcome: "bad_cursor" };
+  }
+
+  const rows = await selectEntries(tx, ctx, {
+    employmentId: null,
+    search: query.search,
+    missing: query.missing,
+    after,
+    limit: query.limit + 1
+  });
+  const page = rows.slice(0, query.limit);
+  const last = page[page.length - 1];
+
+  return {
+    outcome: "ok",
+    items: page.map(toEntry),
+    nextCursor:
+      rows.length > query.limit && last
+        ? encodeStaffCursor(last.name, last.employment_id)
+        : null
+  };
+}
+
+/** One employee as the list shows them, or `null` outside the scope. */
+export async function readStaffPositionEntry(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  employmentId: string
+): Promise<StaffPositionEntry | null> {
+  const rows = await selectEntries(tx, ctx, {
+    employmentId,
+    search: null,
+    missing: false,
+    after: null,
+    limit: 1
+  });
+
+  return rows[0] ? toEntry(rows[0]) : null;
+}
+
+export type RecordPositionOutcome =
+  | { outcome: "ok"; positionId: string; entry: StaffPositionEntry }
+  /** Unknown, left, without a unit or outside the scope: one answer for all. */
+  | { outcome: "employee_not_found" }
+  /** A position of the same unit already began between the given day and today. */
+  | { outcome: "later_position" };
+
+/**
+ * Records a position from `effectiveFrom`. The entries of one person are serialised by
+ * an advisory lock, so two administrators never both close the same row.
+ */
+export async function recordStaffPosition(
+  tx: Bun.TransactionSQL,
+  ctx: SskActorContext,
+  input: StaffPositionWriteInput
+): Promise<RecordPositionOutcome> {
+  const { employmentId, effectiveFrom } = input;
+
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${employmentId}::text, 9029))`;
+
+  const employee = await readStaffPositionEntry(tx, ctx, employmentId);
+
+  if (!employee) {
+    return { outcome: "employee_not_found" };
+  }
+
+  const later = (await tx`
+    SELECT sp.id
+    FROM awcms_ssk_staff_positions sp
+    WHERE sp.tenant_id = ${ctx.tenantId} AND sp.employment_id = ${employmentId}::uuid
+      AND sp.voided_at IS NULL AND sp.unit_id = ${employee.unitId}::uuid
+      AND sp.effective_from > ${effectiveFrom}::date
+      AND sp.effective_from <= ${tx.unsafe(TODAY_WIB)}
+    LIMIT 1
+  `) as { id: string }[];
+
+  if (later.length > 0) {
+    return { outcome: "later_position" };
+  }
+
+  let positionId = "";
+
+  try {
+    positionId = await tx.savepoint(async (sp) => {
+      // Replaced by this entry: the same start day, or a later start that was recorded
+      // for a unit the person no longer works in.
+      await sp`
+        UPDATE awcms_ssk_staff_positions
+        SET voided_at = now(), voided_by = ${ctx.actorId}::uuid
+        WHERE tenant_id = ${ctx.tenantId} AND employment_id = ${employmentId}::uuid
+          AND voided_at IS NULL
+          AND (effective_from = ${effectiveFrom}::date
+               OR (effective_from > ${effectiveFrom}::date
+                   AND unit_id <> ${employee.unitId}::uuid))
+      `;
+      await sp`
+        UPDATE awcms_ssk_staff_positions
+        SET effective_to = ${effectiveFrom}::date
+        WHERE tenant_id = ${ctx.tenantId} AND employment_id = ${employmentId}::uuid
+          AND voided_at IS NULL AND effective_from < ${effectiveFrom}::date
+          AND (effective_to IS NULL OR effective_to > ${effectiveFrom}::date)
+      `;
+
+      const rows = (await sp`
+        INSERT INTO awcms_ssk_staff_positions (
+          tenant_id, employment_id, unit_id, rank_grade, position_title, travel_class,
+          effective_from, effective_to, created_by
+        )
+        SELECT ${ctx.tenantId}::uuid, ${employmentId}::uuid, ${employee.unitId}::uuid,
+               ${input.rankGrade}::text, ${input.positionTitle}::text,
+               ${input.travelClass}::text, ${effectiveFrom}::date, min(n.effective_from),
+               ${ctx.actorId}::uuid
+        FROM awcms_ssk_staff_positions n
+        WHERE n.tenant_id = ${ctx.tenantId} AND n.employment_id = ${employmentId}::uuid
+          AND n.voided_at IS NULL AND n.effective_from > ${effectiveFrom}::date
+        RETURNING id
+      `) as { id: string }[];
+
+      return rows[0]!.id;
+    });
+  } catch (error) {
+    // tx-swallow-ok: the writes ran in a savepoint; a recognised refusal becomes the contract's answer.
+    const failure = classifyMasterDataError(error);
+
+    // The person was moved while this request ran: the database compares the unit again.
+    if (
+      failure?.kind === "POSITION_UNIT_MISMATCH" ||
+      failure?.kind === "SCOPE_DENIED"
+    ) {
+      return { outcome: "employee_not_found" };
+    }
+
+    throw error;
+  }
+
+  const entry = await readStaffPositionEntry(tx, ctx, employmentId);
+
+  return entry
+    ? { outcome: "ok", positionId, entry }
+    : { outcome: "employee_not_found" };
+}

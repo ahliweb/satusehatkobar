@@ -987,10 +987,12 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   // `sql/9013` refuses any other state).
   awcms_ssk_duty_order_members: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   // `sql/9012`: destinations and cost lines are replaced as sets and never changed
-  // in place (a trigger refuses UPDATE); the staff positions are read only.
+  // in place (a trigger refuses UPDATE).
   awcms_ssk_duty_order_destinations: ["SELECT", "INSERT", "DELETE"],
   awcms_ssk_duty_order_cost_lines: ["SELECT", "INSERT", "DELETE"],
-  awcms_ssk_staff_positions: ["SELECT"],
+  // `sql/9029` (issue #249): a recorded position only ends, by an earlier last day or
+  // by being voided; its guard freezes every other column.
+  awcms_ssk_staff_positions: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_duty_order_rounds: ["SELECT", "INSERT"],
   // `sql/9015` (issue S1/15): the full employee numbers and the cost lines of a
   // round, written with it and never changed.

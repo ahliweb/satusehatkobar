@@ -5482,6 +5482,346 @@ paths:
                       message: Anda tidak berwenang melakukan tindakan ini.
                     meta:
                       correlationId: corr-contoh-0001
+  /api/v1/ssk/staff-positions:
+    get:
+      tags:
+        - Data induk
+      operationId: sskStaffPositionList
+      summary: "Pangkat, jabatan, dan tingkat biaya pegawai"
+      description: "Pegawai aktif di unit dalam cakupan ssk.units.manage, urut nama, dengan jabatan tercatat yang berlaku hari ini (WIB) dan jabatan berikutnya yang sudah tercatat. current null berarti belum ada yang tercatat. current yang unitId-nya berbeda dari unitId pegawai dicatat untuk unit lamanya: ia tidak dicetak dan pegawai itu dihitung belum terisi. NIP tersamar. Pencarian hanya pada nama."
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-078
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+            minLength: 2
+          description: "Nama yang dicari, minimal 2 karakter."
+        - name: missing
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Hanya pegawai yang belum punya jabatan tercatat untuk unitnya hari ini.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Kursor keyset dari nextCursor.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+          description: Baris per halaman.
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Pegawai dan jabatannya
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/StaffPositionEntry"
+                      nextCursor:
+                        type:
+                          - string
+                          - "null"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - employmentId: 00000000-0000-4000-8000-000000000301
+                      name: Pegawai Contoh 01
+                      nipMasked: ••••••••••••••0001
+                      unitId: 00000000-0000-4000-8000-000000000101
+                      unitName: Bidang Contoh A
+                      jobTitle: Pengelola Program Contoh
+                      current:
+                        id: 00000000-0000-4000-8000-000000000321
+                        unitId: 00000000-0000-4000-8000-000000000101
+                        unitName: Bidang Contoh A
+                        rankGrade: "Penata, III/c"
+                        positionTitle: Pengelola Program Contoh
+                        travelClass: C
+                        effectiveFrom: 2026-04-01
+                      upcoming:
+                        id: 00000000-0000-4000-8000-000000000322
+                        unitId: 00000000-0000-4000-8000-000000000101
+                        unitName: Bidang Contoh A
+                        rankGrade: "Penata Tingkat I, III/d"
+                        positionTitle: Kepala Seksi Contoh
+                        travelClass: B
+                        effectiveFrom: 2027-04-01
+                    - employmentId: 00000000-0000-4000-8000-000000000302
+                      name: Pegawai Contoh 02
+                      nipMasked: ••••••••••••••0002
+                      unitId: 00000000-0000-4000-8000-000000000101
+                      unitName: Bidang Contoh A
+                      jobTitle: Analis Contoh
+                      current: null
+                      upcoming: null
+                    - employmentId: 00000000-0000-4000-8000-000000000303
+                      name: Pegawai Contoh 03
+                      nipMasked: null
+                      unitId: 00000000-0000-4000-8000-000000000101
+                      unitName: Bidang Contoh A
+                      jobTitle: null
+                      current:
+                        id: 00000000-0000-4000-8000-000000000323
+                        unitId: 00000000-0000-4000-8000-000000000102
+                        unitName: Bidang Contoh B
+                        rankGrade: null
+                        positionTitle: Pengemudi Contoh
+                        travelClass: C
+                        effectiveFrom: 2026-01-01
+                      upcoming: null
+                  nextCursor: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Permintaan tidak valid.
+                      details:
+                        fields:
+                          - field: search
+                            message: Ketik minimal 2 huruf untuk mencari.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Data induk
+      operationId: sskStaffPositionRecord
+      summary: "Mencatat pangkat, jabatan, dan tingkat biaya seorang pegawai"
+      description: "Mencatat jabatan seorang pegawai mulai effectiveFrom, tanggal kalender WIB. Unitnya diturunkan server dari penempatan pegawai saat ini. Jabatan yang mencakup tanggal itu berakhir pada tanggal itu, dan jabatan baru berlaku sampai jabatan berikutnya yang sudah tercatat, bila ada. Isian dengan tanggal mulai yang sama menggantikan isian lama: baris lama dibatalkan, tidak dihapus. Tanggal mulai yang lebih awal daripada jabatan yang sudah berjalan ditolak, karena isiannya tidak akan pernah berlaku. Pegawai yang tidak ada, sudah berhenti, tidak punya unit, atau berada di luar cakupan dijawab sama: 400 VALIDATION_ERROR pada employmentId. Surat yang sudah diajukan atau terbit tidak berubah. Pangkat dan jabatan tidak masuk jejak audit. Jawabannya baris pegawai itu seperti pada daftar."
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-078
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffPositionWrite"
+            example:
+              employmentId: 00000000-0000-4000-8000-000000000302
+              rankGrade: "Penata Muda, III/a"
+              positionTitle: Analis Contoh
+              travelClass: C
+              effectiveFrom: 2027-03-01
+      responses:
+        "201":
+          description: Jabatan tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/StaffPositionEntry"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  employmentId: 00000000-0000-4000-8000-000000000302
+                  name: Pegawai Contoh 02
+                  nipMasked: ••••••••••••••0002
+                  unitId: 00000000-0000-4000-8000-000000000101
+                  unitName: Bidang Contoh A
+                  jobTitle: Analis Contoh
+                  current:
+                    id: 00000000-0000-4000-8000-000000000324
+                    unitId: 00000000-0000-4000-8000-000000000101
+                    unitName: Bidang Contoh A
+                    rankGrade: "Penata Muda, III/a"
+                    positionTitle: Analis Contoh
+                    travelClass: C
+                    effectiveFrom: 2027-03-01
+                  upcoming: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: effectiveFrom
+                            message: Sudah ada jabatan yang mulai berlaku sesudah tanggal ini. Isi tanggal mulai jabatan itu atau sesudahnya.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
   /api/v1/ssk/office-holders:
     get:
       tags:
@@ -13797,6 +14137,117 @@ components:
           type: string
         unitName:
           type: string
+    TravelClass:
+      type: string
+      enum:
+        - A
+        - B
+        - C
+      description: Tingkat biaya perjalanan dinas menurut Perbup 2/2024 Pasal 7.
+    StaffPosition:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - unitId
+        - unitName
+        - rankGrade
+        - positionTitle
+        - travelClass
+        - effectiveFrom
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+          description: Unit tempat pegawai bekerja saat jabatan ini dicatat.
+        unitName:
+          type: string
+        rankGrade:
+          description: Pangkat dan golongan; null untuk non-ASN.
+          type:
+            - string
+            - "null"
+        positionTitle:
+          type: string
+        travelClass:
+          $ref: "#/components/schemas/TravelClass"
+        effectiveFrom:
+          type: string
+          format: date
+    StaffPositionEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentId
+        - name
+        - nipMasked
+        - unitId
+        - unitName
+        - jobTitle
+        - current
+        - upcoming
+      properties:
+        employmentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nipMasked:
+          type:
+            - string
+            - "null"
+        unitId:
+          type: string
+          format: uuid
+          description: Unit tempat pegawai bekerja sekarang.
+        unitName:
+          type: string
+        jobTitle:
+          description: "Nama jabatan di data kepegawaian; dicetak selama jabatan belum tercatat."
+          type:
+            - string
+            - "null"
+        current:
+          description: "Jabatan tercatat yang berlaku hari ini (WIB), atau null."
+          oneOf:
+            - $ref: "#/components/schemas/StaffPosition"
+            - type: "null"
+        upcoming:
+          description: "Jabatan berikutnya yang sudah tercatat, atau null."
+          oneOf:
+            - $ref: "#/components/schemas/StaffPosition"
+            - type: "null"
+    StaffPositionWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentId
+        - positionTitle
+        - travelClass
+        - effectiveFrom
+      properties:
+        employmentId:
+          type: string
+          format: uuid
+        rankGrade:
+          description: "Pangkat dan golongan, misalnya Penata, III/c. Kosong atau null untuk non-ASN."
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 80
+        positionTitle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        travelClass:
+          $ref: "#/components/schemas/TravelClass"
+        effectiveFrom:
+          type: string
+          format: date
     Agenda:
       type: object
       additionalProperties: false

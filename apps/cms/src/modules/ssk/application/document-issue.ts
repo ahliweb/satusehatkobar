@@ -46,6 +46,7 @@ import { scopePredicate } from "./duty-order-directory";
 import { readRoundSteps } from "./duty-order-approval";
 import { resolveEffectiveTemplate } from "./document-template-directory";
 import type { SskActorContext } from "./ssk-actor-context";
+import { POSITION_IN_FORCE } from "./staff-position-rule";
 
 // --- what the database refuses ----------------------------------------------------------
 
@@ -139,15 +140,13 @@ function text(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-async function todayInJakarta(
-  tx: Bun.SQL
-): Promise<{ today: string; year: number }> {
+/** The year of a number series: this year in Asia/Jakarta, by the clock of the database. */
+async function yearInJakarta(tx: Bun.SQL): Promise<number> {
   const rows = (await tx`
-    SELECT ((now() AT TIME ZONE 'Asia/Jakarta')::date)::text AS today,
-           extract(year FROM (now() AT TIME ZONE 'Asia/Jakarta'))::int AS year
-  `) as { today: string; year: number }[];
+    SELECT extract(year FROM (now() AT TIME ZONE 'Asia/Jakarta'))::int AS year
+  `) as { year: number }[];
 
-  return rows[0]!;
+  return rows[0]!.year;
 }
 
 type OrderRow = {
@@ -248,12 +247,15 @@ type HolderFacts = {
   positionRecorded: boolean;
 };
 
-/** The person who holds an office term: name from the profile, number and rank from the employment. */
+/**
+ * The person who holds an office term: the name from the profile, the number from the
+ * employment, the rank from the position in force where the person works, which can be
+ * another institution (an acting head, TST-078-7).
+ */
 async function readHolderFacts(
   tx: Bun.SQL,
   tenantId: string,
-  holderId: string,
-  today: string
+  holderId: string
 ): Promise<HolderFacts | null> {
   const rows = (await tx`
     SELECT h.id, h.capacity, p.display_name AS name, e.employee_no,
@@ -268,10 +270,14 @@ async function readHolderFacts(
     LEFT JOIN awcms_hr_employments e
       ON e.tenant_id = h.tenant_id AND e.tenant_user_id = h.tenant_user_id
      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+    LEFT JOIN awcms_hr_employment_terms t
+      ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
+     AND t.effective_to IS NULL AND t.status <> 'terminated'
+    LEFT JOIN awcms_ssk_units pu
+      ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
     LEFT JOIN awcms_ssk_staff_positions sp
       ON sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
-     AND sp.effective_from <= ${today}::date
-     AND (sp.effective_to IS NULL OR sp.effective_to > ${today}::date)
+     AND ${tx.unsafe(POSITION_IN_FORCE)}
     WHERE h.tenant_id = ${tenantId} AND h.id = ${holderId}::uuid
     LIMIT 1
   `) as {
@@ -504,7 +510,7 @@ export async function issueDocuments(
     return { outcome: "self_decision" };
   }
 
-  const { today, year } = await todayInJakarta(tx);
+  const year = await yearInJakarta(tx);
 
   // The checks that need no number come first (ALG-004 step 1).
   const stTemplate = await readTemplateInForce(
@@ -611,7 +617,7 @@ export async function issueDocuments(
   );
   const stSignerId = await findStSigner(tx, ctx.tenantId, round.id);
   const stSigner = stSignerId
-    ? await readHolderFacts(tx, ctx.tenantId, stSignerId, today)
+    ? await readHolderFacts(tx, ctx.tenantId, stSignerId)
     : null;
 
   if (!stSigner) {
@@ -699,8 +705,7 @@ export async function issueDocuments(
         const spdSigner = await readHolderFacts(
           sp,
           ctx.tenantId,
-          spdSignerId,
-          today
+          spdSignerId
         );
 
         if (!spdSigner) {

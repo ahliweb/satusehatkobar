@@ -280,6 +280,7 @@ export type MasterDataDbFailure =
   | { kind: "OUTSIDE_PARENT_AREA"; villageCode: string | null }
   | { kind: "AREA_IN_USE_BY_CHILD"; villageCode: string | null }
   | { kind: "UNIT_INACTIVE" }
+  | { kind: "POSITION_UNIT_MISMATCH" }
   | { kind: "SCOPE_DENIED" };
 
 type PgErrorShape = {
@@ -295,7 +296,7 @@ function tagOf(message: string): string | null {
 
 /**
  * Reads a PostgreSQL error raised by the master data constraints and guards
- * (`sql/9004`, `sql/9005`). `null` for any other error, which the caller rethrows.
+ * (`sql/9004`, `sql/9005`, `sql/9029`). `null` for any other error, which the caller rethrows.
  * Call it on an error caught around a SAVEPOINT, so the transaction is still usable.
  */
 export function classifyMasterDataError(
@@ -357,6 +358,10 @@ export function classifyMasterDataError(
 
   if (tag === "UNIT_INACTIVE") {
     return { kind: "UNIT_INACTIVE" };
+  }
+
+  if (tag === "POSITION_UNIT_MISMATCH") {
+    return { kind: "POSITION_UNIT_MISMATCH" };
   }
 
   // A row level security refusal of a write (42501): the scope does not reach the row.

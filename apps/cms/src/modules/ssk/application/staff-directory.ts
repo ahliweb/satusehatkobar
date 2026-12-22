@@ -4,15 +4,16 @@
  * `ssk.units.read` reaches, with the employee number ALREADY MASKED.
  *
  * Only a person with an active employment and a current term in a unit of the
- * scope is listed. The rank and the position are the staff position in force today,
- * else the job title of the current term. Nothing here returns an e-mail, a phone
- * number or the full employee number; a search matches the name only, so the
- * endpoint cannot be used to look a person up by number.
+ * scope is listed. The rank and the position are the recorded position in force today
+ * (`staff-position-rule.ts`), else the job title of the current term. Nothing here
+ * returns an e-mail, a phone number or the full employee number; a search matches the
+ * name only, so the endpoint cannot be used to look a person up by number.
  */
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
 import type { StaffQuery } from "../domain/duty-order-validation";
 import { likePattern } from "./master-data-support";
 import type { SskActorContext } from "./ssk-actor-context";
+import { POSITION_IN_FORCE } from "./staff-position-rule";
 
 export type StaffView = {
   employmentId: string;
@@ -88,20 +89,18 @@ export async function searchStaff(
     JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
      AND t.effective_to IS NULL AND t.status <> 'terminated'
-    JOIN awcms_ssk_units u
-      ON u.tenant_id = t.tenant_id AND u.office_id = t.office_id
+    JOIN awcms_ssk_units pu
+      ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
     JOIN awcms_offices o
-      ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+      ON o.tenant_id = pu.tenant_id AND o.id = pu.office_id
     LEFT JOIN awcms_ssk_staff_positions sp
       ON sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
-     AND sp.effective_from <= (now() AT TIME ZONE 'Asia/Jakarta')::date
-     AND (sp.effective_to IS NULL
-          OR sp.effective_to > (now() AT TIME ZONE 'Asia/Jakarta')::date)
+     AND ${tx.unsafe(POSITION_IN_FORCE)}
     WHERE e.tenant_id = ${ctx.tenantId}
       AND e.deleted_at IS NULL AND e.terminated_on IS NULL
       AND p.deleted_at IS NULL
       AND (${ctx.settings.scopeAll}::boolean
-           OR u.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
+           OR pu.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
       AND (${searchLike}::text IS NULL
            OR p.display_name ILIKE ${searchLike}::text ESCAPE '\\')
       AND (${cursorName}::text IS NULL

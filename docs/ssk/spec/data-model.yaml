@@ -38,15 +38,17 @@ tables:
     purpose: Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforce dan profile_identity.
     class: S2
     retention: RET-MASTER
-    rules: "Masa berlaku tidak tumpang tindih per employment_id (EXCLUDE). Hanya tambah; perubahan menutup baris lama. Tidak dapat dibaca peran worker maupun peran ekspor, jadi ekspor keluar tidak membawanya (sql/9026, sql/9027)."
+    rules: "Masa berlaku tidak tumpang tindih per employment_id di antara baris yang tidak dibatalkan (EXCLUDE). Isinya hanya tambah (trigger): jabatan baru menutup baris yang mencakup tanggal mulainya dan berlaku sampai jabatan berikutnya yang sudah tercatat; baris dengan tanggal mulai yang sama, dan baris yang mulai sesudahnya untuk unit lain, dibatalkan (voided_at), tidak dihapus. Sebuah baris hanya dihitung selama pegawai bekerja di unit yang dicatatnya. Yang menulis hanya admin lembaga tempat pegawai itu bekerja sekarang. Tidak dapat dibaca peran worker maupun peran ekspor, jadi ekspor keluar tidak membawanya (sql/9026, sql/9027)."
     columns:
       - "employment_id | uuid | wajib | S2 | FK awcms_hr_employments; nama dan NIP dibaca lewat port, tidak disalin"
-      - "unit_id | uuid | wajib | S1 | FK awcms_ssk_units"
+      - "unit_id | uuid | wajib | S1 | FK awcms_ssk_units; unit tempat pegawai bekerja saat dicatat, diturunkan server (trigger)"
       - "rank_grade | text | opsional | S2 | pangkat dan golongan; kosong untuk non-ASN"
       - "position_title | text | wajib | S2 | nama jabatan resmi"
       - "travel_class | text | wajib | S1 | A, B, atau C menurut Perbup 2/2024 Pasal 7; dicetak pada SPD"
       - "effective_from | date | wajib | S1 | mulai berlaku"
       - "effective_to | date | opsional | S1 | akhir eksklusif; kosong = masih berlaku"
+      - "voided_at | timestamptz | opsional | S1 | dibatalkan karena diganti isian lain; terisi bersama voided_by"
+      - "voided_by | uuid | opsional | S1 | FK awcms_tenant_users; siapa yang menggantinya"
   - name: awcms_ssk_office_holders
     purpose: Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
     class: S2
