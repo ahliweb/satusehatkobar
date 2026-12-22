@@ -1417,7 +1417,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
 
       expect(privileges[0]).toEqual({
         del: DELETABLE_BY_RUNTIME_ROLE.has(table),
-        // What the worker reads, it reads by column (sql/9027); ssk-export.integration.test.ts
+        // What the worker reads, it reads by column (sql/9027); ssk-export-role.integration.test.ts
         // proves the exact list.
         worker: false
       });

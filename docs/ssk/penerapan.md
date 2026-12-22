@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.9.0`
-- Last updated: `2026-12-18`
-- Changeset: `Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Version: `v0.10.0`
+- Last updated: `2026-12-22`
+- Changeset: `Bagian 14: ekspor keluar dengan peran basis data sendiri, biaya dan NIP lengkap ikut, langkah operator baru (ADR-SSK-0016). Sebelumnya: Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -291,27 +291,52 @@ Layanan `jobs` memakai `awcms_worker` dan harus melihat **direktori penyimpanan 
 
 ## 14. Ekspor keluar (S1/24)
 
-Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan data dapat dibawa keluar dalam bentuk yang terbuka dan teruji. Perintahnya `bun run ssk:export` berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna) dan menulis satu folder baru per tenant. Perintah itu manual: tidak ada jadwal dan tidak ada entri cron.
+Rencana keluar (EXIT-001, [blueprint.md](blueprint.md) bagian 8) mensyaratkan data dapat dibawa keluar dalam bentuk yang terbuka dan teruji. Perintahnya `bun run ssk:export` menulis satu folder baru per tenant. Ia berjalan dengan peran basis datanya sendiri, `awcms_ssk_export` (`sql/9027`, [ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)). Peran itu tidak bisa masuk sampai operator membukanya untuk satu ekspor. Perintah itu manual: tidak ada jadwal dan tidak ada entri cron.
 
-**Isi folder:** `tables/<tabel>.csv` (18 tabel, UTF-8, CRLF; sel yang diawali `=`, `+`, `-`, `@` dinetralkan dan dipulihkan oleh pembaca CSV di `domain/exit-export.ts`), `snapshots/<jenis>/<id>.json` (cuplikan beku surat, putaran, agenda, dan templat), `files/<id dokumen>/<id berkas>.pdf` (hanya pindaian bertanda tangan yang sudah `clean`, persis sama bajtnya), `manifest.json` (baris, ukuran, SHA-256, dan apa yang tidak dibawa) dan `SHA256SUMS`.
+**Isi folder:** `tables/<tabel>.csv` (20 tabel, UTF-8, CRLF; sel yang diawali `=`, `+`, `-`, `@` dinetralkan dan dipulihkan oleh pembaca CSV di `domain/exit-export.ts`), `snapshots/<jenis>/<id>.json` (cuplikan beku surat, putaran, biaya dan identitas tiap putaran, agenda, dan templat), `files/<id dokumen>/<id berkas>.pdf` (hanya pindaian bertanda tangan yang sudah `clean`, persis sama bajtnya), `manifest.json` (baris, ukuran, SHA-256, dan apa yang tidak dibawa) dan `SHA256SUMS`. Formatnya versi 2. Folder versi 1, dari sebelum ADR-SSK-0016, tetap dapat diperiksa dengan `ssk:export:verify`.
 
-**Yang sengaja tidak keluar:** rincian biaya, bagian putaran (biaya dan NIP lengkap), dan posisi staf. Peran worker tidak memiliki hak baca atas tiga tabel itu (`sql/9026`), jadi ini bukan sekadar pilihan di kode. NIP di dalam cuplikan surat disamarkan. **PDF asli bertanda tangan masih memuat nama dan NIP**, jadi seluruh folder diperlakukan sebagai rahasia. Apakah biaya dan NIP lengkap boleh pernah keluar adalah **OD-27** (belum diputuskan).
+**Seluruh folder rahasia.** Ia memuat rincian biaya, nama, NIP lengkap, dan tanda tangan (OD-27; pengecualian tertulis di REQ-034 dan REQ-035). Siapa pun yang memegangnya melihat semuanya, di luar pembatasan aplikasi. Yang tidak keluar hanya posisi staf: peran ekspor tidak punya hak baca atas tabel itu, dan manifest menyebutnya.
+
+**Keputusan pemilik (2026-12-22):** ekspor dijalankan admin sistem yang ditunjuk. Salinannya disimpan di volume terenkripsi offline milik instansi, dibuka hanya oleh penanggung jawab ekspor, dan tidak ditinggal di server. Salinan dimusnahkan setelah 30 hari, kecuali jadwal retensi arsip instansi lebih panjang (belum diperiksa). Nama orangnya dicatat instansi di luar repositori ini.
 
 **Langkah operator (bukan oleh agent; belum dikerjakan):**
 
-1. Pastikan `SSK_FILE_STORE_DIR` terlihat oleh layanan `jobs` (bagian 12) dan `awcms_worker` aktif (bagian 13).
-2. Pilih tujuan di volume yang **terenkripsi** dan hanya terbaca operator; folder tujuan harus belum ada:
+1. **Siapkan.** Pasang volume terenkripsi itu di server dan buat satu folder di dalamnya milik uid 1000 (pengguna di dalam wadah), mode `0700`. Folder tujuan ekspor sendiri harus belum ada. Siapkan juga ID pengguna operator pada tenant itu: pengguna aktif, bukan akun delegasi.
+2. **Buka peran ekspor**, dari `psql` dengan akun `POSTGRES_USER`. `\password` menanyakan kata sandi tanpa menampilkannya, dan kata sandi itu tidak tertulis di riwayat perintah atau log. Batas waktunya cukup beberapa jam:
 
 ```
-docker compose -p "$P" $F run --rm jobs bun run ssk:export -- --tenant-id=<id tenant> --out=/export/ssk-<tanggal>
+docker compose -p "$P" $F exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-3. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
-4. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
-5. Status `partial` (kode keluar 1) berarti ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya; manifest menyebut berkasnya satu per satu. Selesaikan dulu penyebabnya, lalu ulangi ke folder baru.
-6. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
+```sql
+\password awcms_ssk_export
+ALTER ROLE awcms_ssk_export LOGIN VALID UNTIL '<tanggal dan jam, dengan zona waktu>';
+```
 
-Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, hanya dengan kode dan hitungan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
+3. **Jalankan ekspor.** DSN-nya memakai peran `awcms_ssk_export` dan host `<nama-project>-postgres` (bagian 3), dan dibaca dari berkas berizin 600. **Jangan menulisnya ke `.env` mana pun:** semua layanan membaca berkas itu, dan `config:validate` menolaknya. Penyimpanan pindaian (bagian 12) dipasang hanya-baca pada jalur yang sama dengan `SSK_FILE_STORE_DIR`:
+
+```bash
+export SSK_EXPORT_DATABASE_URL="$(cat <berkas berizin 600>)"
+docker compose -p "$P" $F --profile jobs-dedicated run --rm \
+  -e SSK_EXPORT_DATABASE_URL \
+  -v <folder di volume terenkripsi>:/export \
+  -v <penyimpanan pindaian>:<nilai SSK_FILE_STORE_DIR>:ro \
+  jobs-dedicated bun run ssk:export -- \
+  --tenant-id=<id tenant> --operator-id=<id pengguna operator> --out=/export/ssk-<tanggal>
+```
+
+Layanannya harus `jobs-dedicated`: hanya layanan itu yang tidak membawa login bersama, dan ekspor menolak mulai bila menemukannya. `ops/run-job-compose.sh` tidak dapat dipakai karena tidak meneruskan variabel tambahan.
+
+4. **Tutup peran segera setelah selesai, juga bila ekspor gagal:** jalankan `ALTER ROLE awcms_ssk_export NOLOGIN PASSWORD NULL;` di `psql` yang sama, lalu `unset SSK_EXPORT_DATABASE_URL` dan hapus berkas DSN-nya. `bun run security:readiness` memberi peringatan selama peran itu masih bisa masuk.
+5. Catat **SHA-256 manifest** yang dicetak perintah itu di tempat lain daripada folder. Hanya itu yang membuktikan kemudian bahwa `manifest.json` dan `SHA256SUMS` tidak ditulis ulang bersama.
+6. Periksa salinan tanpa sambungan ke basis data: `bun run ssk:export:verify -- --dir=<folder>`. Kode keluar 0 berarti semua berkas cocok dengan daftar dan manifest.
+7. Status `partial` (kode keluar 1) punya dua arti. Bila ada pindaian yang masih menunggu pemindai, hilang, atau berubah isinya, manifest menyebut berkasnya satu per satu: selesaikan penyebabnya, lalu ulangi ke folder baru. Bila isi sebuah surat atau putaran berbeda dari sidik jari yang tercatat, `ssk:export:verify` menyebut berkasnya: itu temuan tentang data di basis data, bukan tentang salinannya, dan mengulang ekspor tidak mengubahnya. Laporkan ke pemilik dan jangan menyunting barisnya.
+8. Lepas volume dari server, lalu musnahkan salinannya menurut keputusan pemilik di atas.
+9. **Uji ke lingkungan kosong yang sebenarnya** sebelum Gerbang 15: pasang stack kosong, baca CSV ke tabel, dan cocokkan hitungan baris dan SHA-256 PDF dengan manifest. Uji integrasi sudah melakukannya ke skema kosong (`ssk-export.integration.test.ts`), tetapi bukan pengganti uji operator di mesin lain dan tidak membuktikan sistem lain dapat memuatnya (di luar lingkup S1/24).
+
+Setiap ekspor mencatat `ssk.export.started` dan `ssk.export.finished` (atau `ssk.export.failed`) di jejak audit, dengan ID pengguna operator, kode, dan hitungan saja. ID operator yang kosong, tidak dikenal, tidak aktif, atau milik tenant lain menghentikan ekspor sebelum ada yang dibaca. ID itu **pernyataan yang dicocokkan dengan tenant, bukan bukti siapa yang mengetik perintahnya**.
+
+**Sisa risiko:** pemegang DSN peran ekspor dapat membaca tenant mana pun. Karena itu peran dibuka hanya selama ekspor berjalan. **Mundur:** hapus foldernya; ekspor tidak mengubah apa pun di basis data selain jejak audit.
 
 ## 15. Metrik dan peringatan (S1/25)
 
@@ -358,6 +383,10 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-22 - v0.10.0
+
+- Bagian 14: ekspor keluar memakai peran basis data `awcms_ssk_export` (`sql/9027`, ADR-SSK-0016) dan memuat biaya serta NIP lengkap. Langkah operator ditulis ulang: buka dan tutup peran untuk satu ekspor, layanan `jobs-dedicated`, `--operator-id`, penyimpanan hanya-baca, arti `partial`, tempat dan lama simpan salinan.
 
 ### 2026-12-18 - v0.9.0
 

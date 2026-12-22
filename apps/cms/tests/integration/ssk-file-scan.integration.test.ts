@@ -662,7 +662,7 @@ suite("ssk file scan (S1/21)", () => {
   });
 
   describe("the scanner's seat, decided by the database (sql/9025, sql/9027)", () => {
-    // Reads are by column too since sql/9027; ssk-export.integration.test.ts proves the exact list.
+    // Reads are by column too since sql/9027; ssk-export-role.integration.test.ts proves the exact list.
     test("the worker holds exactly the scanner's privileges, none of them table-wide", async () => {
       const rows = (await getAdminSql()`
         SELECT

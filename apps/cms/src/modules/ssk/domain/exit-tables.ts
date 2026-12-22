@@ -388,7 +388,7 @@ export const EXIT_TABLES: readonly ExitTable[] = [
 /**
  * The `awcms_ssk_*` tables the export does not read, each with the reason. The role
  * that runs the export holds no privilege on them (`sql/9027` grants nothing), and
- * `tests/integration/ssk-export.integration.test.ts` proves it.
+ * `tests/integration/ssk-export-role.integration.test.ts` proves it.
  */
 export const EXIT_NOT_EXPORTED: Readonly<Record<string, string>> = {
   awcms_ssk_staff_positions:

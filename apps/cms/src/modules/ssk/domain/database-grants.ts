@@ -11,9 +11,9 @@
  *
  * The two lists are apart on purpose: when the export read as `awcms_worker`, a column
  * added to the export was a column added to every job. `tests/ssk-exit-export.test.ts`
- * holds them equal to the text of the migration,
- * `tests/integration/ssk-export.integration.test.ts` to the migrated database, and
- * `scripts/security-readiness.ts` checks a deployed one.
+ * holds them equal to the text of the migration, and `scripts/security-readiness.ts` to a
+ * database: the migrated one in `tests/integration/ssk-export-role.integration.test.ts`,
+ * the deployed one before a release.
  *
  * Pure data: no database, no clock.
  */

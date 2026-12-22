@@ -56,7 +56,7 @@ Nama orang yang ditunjuk dicatat instansi di luar repo ini.
 
 ## Akibat
 
-- Migrasi baru; `sql/9026` tidak diubah.
-
+- Migrasi baru `sql/9027`; `sql/9026` tidak diubah.
 - Folder ekspor setara arsip kepegawaian dan keuangan: siapa pun yang memegangnya melihat semuanya, di luar pembatasan aplikasi. Operator menyimpannya di volume terenkripsi.
-- Sampai migrasi itu ada, ekspor tetap tanpa biaya dengan NIP tersamar.
+- Peran ekspor dikirim `NOLOGIN`. Operator membukanya untuk satu ekspor dan menutupnya sesudahnya ([penerapan.md](../penerapan.md) bagian 14).
+- Surat atau putaran yang isinya berbeda dari sidik jari tercatatnya membuat ekspor berstatus `partial`, bukan gagal, supaya satu baris yang rusak tidak menghentikan rencana keluar.

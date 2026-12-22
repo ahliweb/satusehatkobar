@@ -54,6 +54,10 @@
 #   the SET so the wiring is still reviewed. A target in BOTH blocks is a
 #   contradiction (upstream cannot both withhold and require DATABASE_URL)
 #   and refuses rather than picking one.
+#   `ssk:export` is in that block as well, but it is not for this wrapper: its
+#   DSN is never in the env file and has to reach one run with `-e`, which
+#   this script does not pass on. Started from here it refuses to run; an
+#   operator calls compose directly (docs/ssk/penerapan.md, section 14).
 #
 # Env:
 #   COMPOSE_FILE            — defaults to compose.production.yaml, relative
