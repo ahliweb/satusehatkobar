@@ -51,6 +51,8 @@ import {
 } from "../src/modules/push-delivery/domain/push-payload-format";
 import { parseVapidConfig } from "../src/modules/push-delivery/domain/vapid-config";
 import { parseRecipientHashKeys } from "../src/modules/whatsapp-delivery/domain/whatsapp-recipient";
+import { readClamdSettings } from "../src/modules/ssk/infrastructure/file-scanner-resolver";
+import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 import {
   isValidTelegramBotToken,
   isValidTelegramWebhookSecret,
@@ -1588,6 +1590,24 @@ export function validateEnv(env: EnvBag): string[] {
   if ((env.SSK_EXPORT_DATABASE_URL ?? "").trim() !== "") {
     problems.push(
       "SSK_EXPORT_DATABASE_URL must not be part of a deployment's environment: every service reads it there, and it opens the costs and employee numbers of every tenant. Pass it to one `ssk:export` run only (docs/ssk/penerapan.md section 14)."
+    );
+  }
+
+  // Satu Sehat Kobar (ADR-SSK-0015): a mistake here leaves the application without a store.
+  const fileStore = resolveSskFileStore(env);
+
+  if (!fileStore.configured && fileStore.reason === "invalid_configuration") {
+    problems.push(
+      "SSK_FILE_STORE_* is set, but gives no usable file store: every signed scan would be refused with 503. Set all of SSK_FILE_STORE_S3_ENDPOINT (an https origin, no path), SSK_FILE_STORE_S3_BUCKET, SSK_FILE_STORE_S3_ACCESS_KEY_ID and SSK_FILE_STORE_S3_SECRET_ACCESS_KEY, or SSK_FILE_STORE_DIR (an absolute path), never both (docs/ssk/penerapan.md section 12)."
+    );
+  }
+
+  // Satu Sehat Kobar (ADR-SSK-0008): half a scanner configuration holds every upload.
+  const scanner = readClamdSettings(env);
+
+  if (scanner && "problem" in scanner) {
+    problems.push(
+      `SSK_CLAMD_HOST is set, but the scanner cannot be used (${scanner.problem}): every uploaded scan would stay held. SSK_CLAMD_PORT is a port number (empty means 3310), and SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS is required, a whole number of days from 1 to 365 (docs/ssk/penerapan.md section 13).`
     );
   }
 

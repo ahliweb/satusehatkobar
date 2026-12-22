@@ -4,10 +4,12 @@
  * exist" and nothing else, a read stops at its limit, and no failure shows a signed URL.
  *
  * That a real provider judges two writes at the same moment as this server does is proven
- * on the owner's bucket, not here.
+ * on the owner's bucket with `ssk:file-store:check`, whose own judgment is tested here.
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
+import { checkFileStore } from "../scripts/ssk-file-store-check";
+import { validateEnv } from "../scripts/validate-env";
 import { resetProviderCircuitBreakersForTests } from "../src/lib/database/circuit-breaker";
 import { SskFileStoreError } from "../src/modules/ssk/application/file-store";
 import {
@@ -303,5 +305,59 @@ describe("resolveSskFileStore with object storage", () => {
         resolveSskFileStore({ ...settings, SSK_FILE_STORE_S3_BUCKET: bucket })
       ).toEqual(invalid);
     }
+  });
+
+  test("config:validate reports settings that give no store", () => {
+    const about = (env: Record<string, string>) =>
+      validateEnv(env).filter((problem) =>
+        problem.startsWith("SSK_FILE_STORE_*")
+      );
+
+    expect(about({ ...settings, SSK_FILE_STORE_S3_BUCKET: "" })).toHaveLength(
+      1
+    );
+    expect(about({ SSK_FILE_STORE_DIR: "var/files" })).toHaveLength(1);
+    expect(about(settings)).toEqual([]);
+    expect(about({})).toEqual([]);
+  });
+});
+
+describe("ssk:file-store:check", () => {
+  test("a store that refuses a taken key passes, and nothing is left in it", async () => {
+    const { store, objects } = fakeS3();
+
+    expect(await checkFileStore(store, false)).toContain("never overwritten");
+    expect(objects.size).toBe(0);
+  });
+
+  test("a provider that ignores the condition of a write fails", async () => {
+    const { store } = fakeS3((request) =>
+      request.method === "PUT" ? new Response(null, { status: 200 }) : undefined
+    );
+
+    await expect(checkFileStore(store, false)).rejects.toThrow(
+      'two writers of one key were answered "written" and "written"'
+    );
+  });
+
+  test("the keys of the jobs pass only when they cannot write", async () => {
+    const reader = fakeS3((request) =>
+      request.method === "GET" ? undefined : s3Error(403, "AccessDenied")
+    );
+    const writer = fakeS3();
+
+    expect(await checkFileStore(reader.store, true)).toContain(
+      "403 AccessDenied"
+    );
+    await expect(checkFileStore(writer.store, true)).rejects.toThrow(
+      "these keys can write"
+    );
+    expect(writer.objects.size).toBe(0);
+  });
+
+  test("a bucket that does not exist fails", async () => {
+    await expect(
+      checkFileStore(fakeS3().storeOf("ssk-lain"), true)
+    ).rejects.toThrow("NoSuchBucket");
   });
 });

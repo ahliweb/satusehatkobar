@@ -4,7 +4,10 @@
  * of the four, is a mistake and gives no store. The caller then fails closed
  * (`503 STORAGE_UNAVAILABLE`): there is no default and no fallback from one to the other.
  */
-import type { SskFileStoreResolution } from "../application/file-store";
+import type {
+  SskFileStore,
+  SskFileStoreResolution
+} from "../application/file-store";
 import { createFilesystemFileStore } from "./filesystem-file-store";
 import { createS3FileStore } from "./s3-file-store";
 
@@ -66,4 +69,17 @@ export function resolveSskFileStore(
     configured: true,
     store: createS3FileStore({ endpoint, bucket, accessKeyId, secretAccessKey })
   };
+}
+
+/** The configured store, for a job that has nothing to do without one. */
+export function requireSskFileStore(): SskFileStore {
+  const resolution = resolveSskFileStore();
+
+  if (!resolution.configured) {
+    throw new Error(
+      `No usable private file store (${resolution.reason}): set all of SSK_FILE_STORE_S3_*, or SSK_FILE_STORE_DIR, never both.`
+    );
+  }
+
+  return resolution.store;
 }

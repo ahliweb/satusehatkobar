@@ -27,7 +27,7 @@ lalu membangun duplikatnya.
 
 <!-- Dihasilkan `bun run scripts:inventory:generate`. JANGAN diedit tangan. -->
 
-199 target menjalankan berkas di `scripts/`; 70 di antaranya
+200 target menjalankan berkas di `scripts/`; 70 di antaranya
 ada di rantai `bun run check` (kolom **Gate**), sisanya dijalankan manual,
 terjadwal, atau oleh workflow CI tertentu.
 
@@ -212,6 +212,7 @@ terjadwal, atau oleh workflow CI tertentu.
 | `ssk:bootstrap`                           | `ssk-bootstrap.ts`                             | —    |
 | `ssk:export`                              | `ssk-export.ts`                                | —    |
 | `ssk:export:verify`                       | `ssk-export-verify.ts`                         | —    |
+| `ssk:file-store:check`                    | `ssk-file-store-check.ts`                      | —    |
 | `ssk:files:scan`                          | `ssk-files-scan.ts`                            | —    |
 | `ssk:load`                                | `ssk-load-test.ts`                             | —    |
 | `ssk:metrics:check`                       | `ssk-metrics-check.ts`                         | —    |

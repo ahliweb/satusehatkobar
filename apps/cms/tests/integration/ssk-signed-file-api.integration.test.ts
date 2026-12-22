@@ -42,7 +42,6 @@ import { tmpdir } from "node:os";
 import { resetProviderCircuitBreakersForTests } from "../../src/lib/database/circuit-breaker";
 import { resetRateLimitForTests } from "../../src/lib/security/rate-limit";
 import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
-import { SSK_FILE_STORE_DIR_ENV } from "../../src/modules/ssk/application/file-store";
 import { sha256Hex } from "../../src/modules/ssk/domain/signed-file";
 import { resolveSskFileStore } from "../../src/modules/ssk/infrastructure/file-store-resolver";
 import { GET as downloadFile } from "../../src/pages/api/v1/ssk/documents/[documentId]/signed-files/[fileId]";
@@ -791,11 +790,11 @@ const suiteBody = () => {
 
   beforeAll(() => {
     storeDir = mkdtempSync(path.join(tmpdir(), "ssk-files-"));
-    process.env[SSK_FILE_STORE_DIR_ENV] = storeDir;
+    process.env.SSK_FILE_STORE_DIR = storeDir;
   });
 
   afterAll(() => {
-    delete process.env[SSK_FILE_STORE_DIR_ENV];
+    delete process.env.SSK_FILE_STORE_DIR;
     rmSync(storeDir, { recursive: true, force: true });
   });
 
@@ -1156,7 +1155,7 @@ const suiteBody = () => {
     const kept = await upload(fx.operator, document.id, pdfBytes("kept"));
 
     await markScan(kept.body.data!.id, "clean");
-    delete process.env[SSK_FILE_STORE_DIR_ENV];
+    delete process.env.SSK_FILE_STORE_DIR;
 
     try {
       const before = storedObjects().length;
@@ -1175,12 +1174,12 @@ const suiteBody = () => {
       ).toBe(503);
 
       // A relative directory is not a configuration either.
-      process.env[SSK_FILE_STORE_DIR_ENV] = "relative/dir";
+      process.env.SSK_FILE_STORE_DIR = "relative/dir";
       expect(
         (await upload(fx.operator, document.id, pdfBytes("rel"))).status
       ).toBe(503);
     } finally {
-      process.env[SSK_FILE_STORE_DIR_ENV] = storeDir;
+      process.env.SSK_FILE_STORE_DIR = storeDir;
     }
   });
 
@@ -1220,7 +1219,7 @@ const suiteBody = () => {
 
     beforeAll(() => {
       s3 = startFakeS3((request) => during(request));
-      delete process.env[SSK_FILE_STORE_DIR_ENV];
+      delete process.env.SSK_FILE_STORE_DIR;
       Object.assign(process.env, s3.env);
     });
 
@@ -1234,7 +1233,7 @@ const suiteBody = () => {
         delete process.env[name];
       }
 
-      process.env[SSK_FILE_STORE_DIR_ENV] = storeDir;
+      process.env.SSK_FILE_STORE_DIR = storeDir;
       await s3.stop();
     });
 

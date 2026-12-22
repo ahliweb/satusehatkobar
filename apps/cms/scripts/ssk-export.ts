@@ -14,7 +14,8 @@
  *   - without that connection, or next to a shared login, the job refuses to start;
  *   - `--operator-id` is the tenant user who runs the export. It is written to the audit, and
  *     an id that is not an active user of the tenant stops the export before anything is read;
- *   - without `SSK_FILE_STORE_DIR` nothing is read (the signed originals live there);
+ *   - without a private store (`SSK_FILE_STORE_*`) nothing is read (the signed originals live
+ *     there);
  *   - an existing output folder is never written over;
  *   - a folder that is not a sound copy is removed, not kept;
  *   - a run that is stopped (SIGINT, SIGTERM) removes its folder too, and says so in the audit.
@@ -43,7 +44,7 @@ import {
   assertNoSharedLogins,
   openExportDatabaseClient
 } from "../src/modules/ssk/infrastructure/export-database-client";
-import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
+import { requireSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 
 /**
  * The 15 minutes of an ordinary job would end the export of a large office every time. An
@@ -96,13 +97,7 @@ async function main() {
           "Writes the exit export of one tenant (CSV per table, JSON per snapshot, signed originals with SHA-256, manifest) into a new folder.",
         timeoutMs: TIMEOUT_MS,
         handler: async (ctx): Promise<JobHandlerResult> => {
-          const resolution = resolveSskFileStore();
-
-          if (!resolution.configured) {
-            throw new Error(
-              "No private file store is configured (SSK_FILE_STORE_DIR); nothing was read."
-            );
-          }
+          const store = requireSskFileStore();
 
           if (ctx.dryRun) {
             return {
@@ -113,7 +108,7 @@ async function main() {
           }
 
           running = exportTenant(connection, tenantId, {
-            store: resolution.store,
+            store,
             operatorId,
             outDir,
             signal: ctx.signal

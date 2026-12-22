@@ -43,9 +43,6 @@ export interface SskFileStore {
   remove(key: string): Promise<void>;
 }
 
-/** The environment variable that names the directory of the filesystem adapter. */
-export const SSK_FILE_STORE_DIR_ENV = "SSK_FILE_STORE_DIR";
-
 export type SskFileStoreResolution =
   | { configured: true; store: SskFileStore }
   | { configured: false; reason: "not_configured" | "invalid_configuration" };
