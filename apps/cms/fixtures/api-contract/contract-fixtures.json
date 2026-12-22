@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "8aed40275200a15b8cb3eedc089d041f5804395e0a1c6683cf5e508e46a76fcc",
+  "contractSha256": "371ad3602ad24b586924dee3d9a127c75469b767a30cd448ce76d4c5459eabbe",
   "summary": {
-    "operations": 1120,
-    "fixtures": 2719,
+    "operations": 1122,
+    "fixtures": 2723,
     "declared": 13,
-    "generated": 2706,
+    "generated": 2710,
     "skipped": 22
   },
   "sharedResponses": {
@@ -60296,6 +60296,136 @@
         }
       },
       "operationId": "sskStaffSearch"
+    },
+    "GET /api/v1/ssk/staff-positions": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "employmentId": "00000000-0000-4000-8000-000000000000",
+                  "name": "example",
+                  "nipMasked": "example",
+                  "unitId": "00000000-0000-4000-8000-000000000000",
+                  "unitName": "example",
+                  "jobTitle": "example",
+                  "current": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "unitId": "00000000-0000-4000-8000-000000000000",
+                    "unitName": "example",
+                    "rankGrade": "example",
+                    "positionTitle": "example",
+                    "travelClass": "A",
+                    "effectiveFrom": "2026-01-01"
+                  },
+                  "upcoming": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "unitId": "00000000-0000-4000-8000-000000000000",
+                    "unitName": "example",
+                    "rankGrade": "example",
+                    "positionTitle": "example",
+                    "travelClass": "A",
+                    "effectiveFrom": "2026-01-01"
+                  }
+                }
+              ],
+              "nextCursor": "example"
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskStaffPositionList"
+    },
+    "POST /api/v1/ssk/staff-positions": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "employmentId": "00000000-0000-4000-8000-000000000000",
+              "name": "example",
+              "nipMasked": "example",
+              "unitId": "00000000-0000-4000-8000-000000000000",
+              "unitName": "example",
+              "jobTitle": "example",
+              "current": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "unitId": "00000000-0000-4000-8000-000000000000",
+                "unitName": "example",
+                "rankGrade": "example",
+                "positionTitle": "example",
+                "travelClass": "A",
+                "effectiveFrom": "2026-01-01"
+              },
+              "upcoming": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "unitId": "00000000-0000-4000-8000-000000000000",
+                "unitName": "example",
+                "rankGrade": "example",
+                "positionTitle": "example",
+                "travelClass": "A",
+                "effectiveFrom": "2026-01-01"
+              }
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskStaffPositionRecord",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "employmentId": "00000000-0000-4000-8000-000000000000",
+          "rankGrade": "example",
+          "positionTitle": "example",
+          "travelClass": "A",
+          "effectiveFrom": "2026-01-01"
+        }
+      }
     },
     "GET /api/v1/ssk/units": {
       "responses": {

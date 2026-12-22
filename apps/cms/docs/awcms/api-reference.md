@@ -22807,6 +22807,59 @@ Gated by `ssk.units.read`. Employees by name inside the units the caller's `ssk.
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/staff-positions` — Employees with their rank, position and travel class
+
+- **operationId**: `sskStaffPositionList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. The active employees of the units in the caller's scope, name ascending, keyset paginated, each with the recorded position in force today (Asia/Jakarta) and the next one already recorded (REQ-078). `current` is null when none is recorded; a `current` whose `unitId` differs from the employee's was recorded for a former unit, is not printed and counts as missing. The employee number is MASKED (REQ-035) and the search matches the name only. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+
+**Parameters**
+
+| Name               | In     | Required | Type                   | Description                                                          |
+| ------------------ | ------ | -------- | ---------------------- | -------------------------------------------------------------------- |
+| `search`           | query  | no       | string                 | Keyword, two to 100 characters.                                      |
+| `missing`          | query  | no       | boolean                | Only the employees without a recorded position for their unit today. |
+| `cursor`           | query  | no       | string                 | Keyset cursor from nextCursor.                                       |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`) | Rows per page.                                                       |
+| `X-Correlation-ID` | header | no       | string                 |                                                                      |
+
+**Responses**
+
+| Status | Description                               | Schema                                 |
+| ------ | ----------------------------------------- | -------------------------------------- |
+| 200    | A page of employees with their positions. | object                                 |
+| 400    | Validation error.                         | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.               | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.               | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/staff-positions` — Record an employee's rank, position and travel class
+
+- **operationId**: `sskStaffPositionRecord`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. Records a position from `effectiveFrom`, a calendar day in Asia/Jakarta. The unit is derived from the employee's current term, never sent. The position that covers that day ends on it, and the new one runs until the next recorded position, if any. A position with the same start day replaces the recorded one, which is voided and kept. A start day earlier than a position that already runs is `400 VALIDATION_ERROR` on `effectiveFrom`, because such a position would never be in force; so is a day before the employee came to the unit they work in now, because those days belong to the former unit. An employee who does not exist, has left, has no unit or is outside the caller's scope answers the same: `400 VALIDATION_ERROR` on `employmentId`. Letters already submitted or issued do not change. The rank and the title never reach the audit log. `Idempotency-Key` is required; a replay answers with the employee as they are now (the stored record holds only the id), or on `employmentId` once they are out of reach. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskStaffPositionWrite`](#schema-sskstaffpositionwrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The employee with the recorded position.                                                                       | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT.                                                                                          | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/units` — List units in the caller's scope
 
 - **operationId**: `sskUnitList`
@@ -32968,6 +33021,28 @@ Enum values: `dinas`, `puskesmas`, `rumah_sakit`, `uptd`.
 }
 ```
 
+### Schema: SskStaffPositionWrite
+
+| Field           | Type                                       | Required | Nullable | Description                                                             |
+| --------------- | ------------------------------------------ | -------- | -------- | ----------------------------------------------------------------------- |
+| `employmentId`  | string (uuid)                              | yes      | no       |                                                                         |
+| `rankGrade`     | string                                     | no       | yes      | Rank and grade; absent or null for a person who is not a civil servant. |
+| `positionTitle` | string                                     | yes      | no       |                                                                         |
+| `travelClass`   | [`SskTravelClass`](#schema-ssktravelclass) | yes      | no       |                                                                         |
+| `effectiveFrom` | string (date)                              | yes      | no       |                                                                         |
+
+**Example**
+
+```json
+{
+  "employmentId": "00000000-0000-0000-0000-000000000000",
+  "rankGrade": "string",
+  "positionTitle": "string",
+  "travelClass": "A",
+  "effectiveFrom": "2026-01-01"
+}
+```
+
 ### Schema: SskTemplateBlock
 
 | Field         | Type                                                                                                                                                                                                                                                                           | Required | Nullable | Description                                                                                                                                                                                                                                                                                                               |
@@ -33010,6 +33085,18 @@ Enum values: `dinas`, `puskesmas`, `rumah_sakit`, `uptd`.
     }
   ]
 }
+```
+
+### Schema: SskTravelClass
+
+The class of official travel of Perbup 2/2024 article 7, printed on the travel order.
+
+Enum values: `A`, `B`, `C`.
+
+**Example**
+
+```json
+"A"
 ```
 
 ### Schema: SskUnitKind

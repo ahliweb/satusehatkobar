@@ -435,6 +435,44 @@ export type SskMember = {
 /** `Staff` of the contract: an employee who can be chosen as a member. */
 export type SskStaff = Omit<SskMember, "id" | "isLead">;
 
+/** The class of official travel that an SPD prints (Perbup 2/2024 article 7). */
+export type SskTravelClass = "A" | "B" | "C";
+
+/** `StaffPosition` of the contract: what one entry recorded, for the unit of that time. */
+export type SskStaffPosition = {
+  id: string;
+  unitId: string;
+  unitName: string;
+  rankGrade: string | null;
+  positionTitle: string;
+  travelClass: SskTravelClass;
+  /** A calendar day in WIB. */
+  effectiveFrom: string;
+};
+
+/** `StaffPositionEntry`: an employee with the position that covers today and the next one. */
+export type SskStaffPositionEntry = {
+  employmentId: string;
+  name: string;
+  /** Masked by the server (REQ-035). */
+  nipMasked: string | null;
+  unitId: string;
+  unitName: string;
+  /** The job title of the personnel data, for a person with nothing recorded. */
+  jobTitle: string | null;
+  /** Not printed when its `unitId` is not the employee's: the person has moved. */
+  current: SskStaffPosition | null;
+  upcoming: SskStaffPosition | null;
+};
+
+export type SskStaffPositionWrite = {
+  employmentId: string;
+  rankGrade: string | null;
+  positionTitle: string;
+  travelClass: SskTravelClass;
+  effectiveFrom: string;
+};
+
 export type SskDestination = {
   placeText: string;
   regionCode?: string | null;
@@ -954,6 +992,17 @@ export function createSskApi(options: SskApiOptions = {}) {
       cursor?: string;
       limit?: string;
     }) => read<SskPage<SskStaff>>("/staff", compact(query)),
+    /** `sskStaffPositionList`: the employees of the caller's units and what is recorded. */
+    listStaffPositions: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+      missing?: string;
+    }) =>
+      read<SskPage<SskStaffPositionEntry>>("/staff-positions", compact(query)),
+    /** `sskStaffPositionRecord`: a position from a day on; the answer is the whole row. */
+    recordStaffPosition: (body: SskStaffPositionWrite) =>
+      write<SskStaffPositionEntry>("POST", "/staff-positions", body),
     /** `sskDocumentList`: the issued documents of one duty order. */
     listDocuments: (dutyOrderId: string) =>
       read<{ documents: SskDocument[] }>(

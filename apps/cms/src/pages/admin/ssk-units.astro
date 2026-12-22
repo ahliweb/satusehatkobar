@@ -1,7 +1,8 @@
 ---
 /**
  * Satu Sehat Kobar, screen UI-10 "Unit dan pejabat" (issue S1/02): units and
- * their hierarchy, office holders with effective dates, and unit work areas.
+ * their hierarchy, office holders with effective dates, unit work areas, and the
+ * rank and position of the employees (REQ-078, a section with its own root).
  *
  * ## A client-rendered shell, on purpose
  *
@@ -15,7 +16,8 @@
  * The entry decision goes through `loadAdminScreen`, as every admin screen's
  * does, and asks for `ssk.units.read`. The same transaction then asks, with
  * `can`, for the keys that decide which controls exist: `ssk.office_holders.read`
- * (the register), `ssk.units.manage` (unit and work area forms and the pickers),
+ * (the register), `ssk.units.manage` (unit and work area forms, the pickers and the
+ * rank and position section),
  * `ssk.office_holders.assign` and `ssk.office_holders.revoke`. A control that is
  * not held is not rendered. That is a convenience only: the API enforces every
  * key again, and the database enforces the scope of rows.
@@ -28,10 +30,12 @@ import { lacksRequiredSecondFactor } from "../../modules/ssk/application/second-
 import { logAdminPageError } from "../../lib/logging/error-log";
 import { getTranslatorFor } from "../../lib/i18n";
 import { buildSskUiText } from "../../lib/ui/ssk-master-data-text";
+import { buildSskStaffPositionText } from "../../lib/ui/ssk-staff-position-text";
 
 const ssr = Astro.locals.ssrContext!;
 const { t } = getTranslatorFor(Astro.locals.locale);
 const text = buildSskUiText(t);
+const staffPositionText = buildSskStaffPositionText(t);
 
 const screen = await loadAdminScreen({
   ssr,
@@ -85,7 +89,7 @@ const screen = await loadAdminScreen({
 <AdminLayout
   title={t("Units and office holders")}
   description={t(
-    "Units, their hierarchy, the people who hold each office, and the villages each unit serves."
+    "Units, their hierarchy, the people who hold each office, the villages each unit serves, and the rank and position of the employees."
   )}
 >
   {screen.state === "denied" && (
@@ -111,6 +115,13 @@ const screen = await loadAdminScreen({
       data-capabilities={JSON.stringify(screen.data)}
     />
   )}
+  {screen.state === "allowed" && screen.data.manageUnits && (
+    <div
+      id="ssk-staff-position-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(staffPositionText)}
+    />
+  )}
 </AdminLayout>
 
 <script>
@@ -124,8 +135,11 @@ const screen = await loadAdminScreen({
     type SskScreenCapabilities
   } from "../../lib/ui/ssk-master-data-screen";
   import type { SskUiText } from "../../lib/ui/ssk-master-data-text";
+  import { mountSskStaffPositions } from "../../lib/ui/ssk-staff-position-section";
+  import type { SskStaffPositionText } from "../../lib/ui/ssk-staff-position-text";
 
   const root = document.getElementById("ssk-master-data-root");
+  const positions = document.getElementById("ssk-staff-position-root");
 
   if (root) {
     mountSskMasterData(root, {
@@ -137,6 +151,15 @@ const screen = await loadAdminScreen({
       // through tests/ssk-mock/harness.ts, never through this page. A step-up
       // refusal opens the authenticator code dialog the screen renders.
       api: createSskApi({ askStepUpCode: askSskStepUpCode })
+    });
+  }
+
+  if (positions) {
+    mountSskStaffPositions(positions, {
+      text: JSON.parse(
+        positions.dataset.uiText ?? "{}"
+      ) as SskStaffPositionText,
+      api: createSskApi()
     });
   }
 </script>
