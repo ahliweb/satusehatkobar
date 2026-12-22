@@ -48,9 +48,13 @@ Pilihan A.
 4. **Penulisan bersyarat dibuktikan.** Klien S3 bawaan Bun mungkin tidak mendukung `If-None-Match` (belum diverifikasi). Syarat menerima penyedia: dua `put` serentak atas kunci yang sama menghasilkan tepat satu keberhasilan. HEAD lalu PUT tidak setara.
 5. **`get` membatasi ukuran saat membaca aliran**, bukan sesudahnya.
 
+## Diputuskan 2026-12-22
+
+Penyedia: Cloudflare R2 (pemilik). Penyedia baru dipakai setelah syarat nomor 4 lulus pada R2.
+
 ## Belum diputuskan
 
-Penyedia, wilayah penyimpanan, enkripsi di sisi penyedia, masa simpan, dan cara mencadangkan: `(ditetapkan pemilik; belum ditetapkan)`.
+Wilayah penyimpanan, enkripsi di sisi penyedia, masa simpan, dan cara mencadangkan: `(ditetapkan pemilik; belum ditetapkan)`.
 
 ## Akibat
 

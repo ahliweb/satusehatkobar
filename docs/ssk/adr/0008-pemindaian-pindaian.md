@@ -50,4 +50,4 @@ Pilihan A, ditambah pemeriksaan awal dari B: tipe dari isi berkas, dan penolakan
 - Berkas tertahan tidak boleh menghentikan antrean: pemindai membedakan gagal global dari gagal per berkas dan melewati yang tertahan. Uji: 50 berkas tertahan ditambah satu sehat tetap selesai.
 - Penjadwalan `ssk:files:scan` masih manual dan menjadi langkah lanjutan.
 - Uji memakai server tiruan dan berkas uji EICAR, bukan malware nyata, termasuk batas terlampaui dan basis data usang.
-- Batas memori kontainer ditetapkan dan diukur sebelum pemasangan; nilainya `(ditetapkan pemilik; belum ditetapkan)`.
+- Batas memori kontainer 4 GiB (pemilik, 2026-12-22); sisa memori server diukur sebelum pemasangan.
