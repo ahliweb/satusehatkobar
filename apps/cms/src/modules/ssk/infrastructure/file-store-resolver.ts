@@ -14,16 +14,19 @@ import { createS3FileStore } from "./s3-file-store";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
-/** An origin and nothing after it, over TLS unless the server is on this machine. */
-function isStoreOrigin(endpoint: string): boolean {
+/**
+ * The origin that `endpoint` names, if it names nothing more, over TLS unless the server is
+ * on this machine; else `null`.
+ */
+function storeOrigin(endpoint: string): string | null {
   const url = URL.parse(endpoint);
 
-  return (
-    url !== null &&
+  return url &&
     (url.protocol === "https:" ||
       (url.protocol === "http:" && LOOPBACK.has(url.hostname))) &&
     [url.origin, `${url.origin}/`].includes(endpoint)
-  );
+    ? url.origin
+    : null;
 }
 
 /**
@@ -53,13 +56,14 @@ export function resolveSskFileStore(
     return store ? { configured: true, store } : invalid;
   }
 
+  const origin = storeOrigin(endpoint ?? "");
+
   if (
     directory ||
-    !endpoint ||
+    !origin ||
     !bucket ||
     !accessKeyId ||
     !secretAccessKey ||
-    !isStoreOrigin(endpoint) ||
     !BUCKET_NAME.test(bucket)
   ) {
     return invalid;
@@ -67,7 +71,12 @@ export function resolveSskFileStore(
 
   return {
     configured: true,
-    store: createS3FileStore({ endpoint, bucket, accessKeyId, secretAccessKey })
+    store: createS3FileStore({
+      endpoint: origin,
+      bucket,
+      accessKeyId,
+      secretAccessKey
+    })
   };
 }
 

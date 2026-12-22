@@ -295,10 +295,11 @@ export const POST: APIRoute = async (context) => {
 
   const { tenantId, upload, store } = accepted;
   const storageKey = newStorageKey(tenantId);
+  let stored = false;
   let saved = false;
 
   try {
-    const stored = await store.put(storageKey, upload.bytes).then(
+    stored = await store.put(storageKey, upload.bytes).then(
       () => true,
       (error: unknown) => {
         if (error instanceof SskFileStoreError) {
@@ -354,7 +355,12 @@ export const POST: APIRoute = async (context) => {
     })(context);
   } finally {
     if (!saved) {
-      await store.remove(storageKey).catch(() => undefined);
+      const removed = store.remove(storageKey).catch(() => undefined);
+
+      // A store that just failed can take as long again. The caller does not wait for it.
+      if (stored) {
+        await removed;
+      }
     }
   }
 };

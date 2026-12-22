@@ -27,7 +27,7 @@ import { requireSskFileStore } from "../src/modules/ssk/infrastructure/file-stor
 /** No tenant has this id, so a file left behind cannot be taken for a real one. */
 const NO_TENANT = "00000000-0000-0000-0000-000000000000";
 
-/** Two writers may miss each other once; not every time. */
+/** Two writers may miss each other once; hardly every time. */
 const ROUNDS = 5;
 const MAX_BYTES = 1024;
 
@@ -86,10 +86,12 @@ async function expectOneWinner(store: SskFileStore) {
     if (!kept || Buffer.compare(kept, winner) !== 0) {
       throw new Error("the file of the winner did not come back");
     }
-  } finally {
-    await store.remove(key);
+  } catch (error) {
+    await store.remove(key).catch(() => undefined);
+    throw error;
   }
 
+  await store.remove(key);
   await expectMissing(store, key);
 }
 

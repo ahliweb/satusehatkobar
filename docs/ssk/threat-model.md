@@ -106,9 +106,10 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 3, 6. **Jenis:** pengubahan data, gangguan layanan. **Risiko:** sedang.
 - **Cara:** berkas berbahaya bernama PDF, atau berkas sangat besar.
 - **Mitigasi:** tipe diperiksa dari isi; batas 10 MB sebelum dibaca penuh; tidak dapat diunduh sebelum pemindaian bersih; disajikan sebagai lampiran. Pemindaiannya gagal tertutup ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)): PDF berisi skrip, aksi peluncuran, atau berkas tertanam ditolak, lalu hanya jawaban bersih dari `clamd` dengan tanda tangan yang cukup baru yang membuka berkas. Jawaban lain menahannya.
-- **Daemonnya sendiri mengurai berkas asing**, jadi ia berjalan tanpa root dan tanpa kapabilitas, dengan sistem berkas hanya-baca, di jaringan yang hanya dipakai `jobs`. Ia tidak memegang kredensial basis data atau penyimpanan.
+- **Daemonnya sendiri mengurai berkas asing**, jadi ia berjalan tanpa root dan tanpa kapabilitas, dengan sistem berkas hanya-baca. Jaringannya hanya dipakai `jobs` dan tidak punya jalan keluar. Tanda tangannya diunduh kontainer lain, dan daemon tidak dapat mengubahnya. Ia tidak memegang kredensial basis data atau penyimpanan.
+- **Berkas yang mematikan daemon** hanya menahan dirinya sendiri: Docker menyalakan daemonnya lagi, pekerjaan menunggu paling lama satu menit lalu meneruskan ke berkas berikutnya, dan lognya menyebut berkas itu.
 - **Celah:** `clamd` belum dipasang di server mana pun, dan batas umur tanda tangannya belum ditetapkan pemilik (OD-26). Sampai itu terjadi, setiap unggahan ditahan.
-- **Sisa risiko:** pemindai hanya mengenali ancaman yang sudah punya tanda tangan. Berkas yang ditolak tetap tersimpan di penyimpanan privat dan tidak pernah dilayani.
+- **Sisa risiko:** pemindai hanya mengenali ancaman yang sudah punya tanda tangan. Aliran PDF yang rusak, misalnya terpotong, tidak dibongkarnya dan dinilai bersih; pembaca PDF umumnya juga tidak dapat membukanya. Pemegang izin unggah dapat memperlambat antrean: sebuah berkas dapat memakai 45 detik per jalan sebelum ditahan, dan satu jalan paling lama 15 menit. Berkas yang ditolak tetap tersimpan di penyimpanan privat dan tidak pernah dilayani.
 
 ### THR-012 Pindaian terbuka untuk umum
 
@@ -116,7 +117,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Cara:** bucket publik, tautan yang dapat diteruskan, atau kunci bucket yang bocor.
 - **Mitigasi ([ADR-SSK-0015](adr/0015-penyimpanan-objek-privat.md)):** bucket privat khusus SSK; unduhan hanya lewat aplikasi dengan `no-store`; kunci objek acak. Alamat bertanda tangan dibuat dan dipakai di dalam proses, berlaku 60 detik, dan tidak pernah masuk jawaban atau log. Ada dua pasang kunci yang dibatasi ke satu bucket: pekerjaan latar hanya dapat membaca.
 - **Celah:** bucketnya belum dibuat. Bahwa ia tidak punya alamat publik adalah setelan di penyedia yang tidak dapat diperiksa aplikasi; pemilik memeriksanya saat membuatnya (penerapan.md bagian 12).
-- **Sisa risiko:** siapa pun yang memegang salah satu pasangan kunci dapat membaca semua pindaian, juga di luar aplikasi dan tanpa jejak audit di SSK.
+- **Sisa risiko:** siapa pun yang memegang salah satu pasangan kunci dapat membaca semua pindaian, juga di luar aplikasi dan tanpa jejak audit di SSK. Pasangan yang hanya membaca ada di lingkungan setiap pekerjaan di layanan `jobs` dan `jobs-dedicated`, bukan hanya pemindai dan ekspor.
 
 ### THR-013 Templat menyisipkan skrip
 
@@ -260,7 +261,7 @@ Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ### 2026-12-22 - v0.3.5
 
-- THR-011: adaptor `clamd` dan pengurungan daemonnya (ADR-SSK-0008). Celahnya tinggal pemasangan dan batas umur tanda tangan; sisa risikonya ditulis.
+- THR-011: adaptor `clamd` dan pengurungan daemonnya, tanpa jalan keluar (ADR-SSK-0008). Celahnya tinggal pemasangan dan batas umur tanda tangan; sisa risikonya ditulis, termasuk aliran PDF yang rusak dan berkas yang lama diperiksa.
 
 ### 2026-12-22 - v0.3.4
 

@@ -427,7 +427,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 | `file_kind` | text | wajib | S1 | scan (pindaian), unsigned_pdf, atau signed_pdf; unggahan lewat API selalu scan |
 | `scan_status` | text | wajib | S1 | pending, clean, rejected; lahir pending, hanya pemindai yang mengubahnya, sekali |
 | `scanned_at` | timestamptz | opsional | S1 | waktu hasil pemindaian; terisi bersama scan_status selain pending, ditulis sekali |
-| `scan_reason` | text | opsional | S1 | kode pendek alasan penolakan atau penahanan (misalnya script, object_missing); bukan isi, nama berkas, atau tanda tangan |
+| `scan_reason` | text | opsional | S1 | kode pendek alasan penolakan (misalnya script, fingerprint_mismatch, infected); kosong selama berkas ditahan; bukan isi, nama berkas, atau tanda tangan |
 | `superseded_at` | timestamptz | opsional | S1 | digantikan unggahan baru; berkas bersih hanya digantikan pemindai, dan hanya selama ada berkas bersih lain yang berlaku |
 | `created_by` | uuid | wajib | S1 | FK awcms_tenant_users; hanya id pengunggah, bukan nama |
 | `created_at` | timestamptz | wajib | S1 | waktu unggah |

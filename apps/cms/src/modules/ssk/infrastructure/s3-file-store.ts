@@ -7,9 +7,9 @@
  * answers the port depends on:
  *
  *   - `put` sends `If-None-Match: *`, so the provider itself refuses a key that is taken
- *     (412), also when two writers arrive together. Looking first would not.
- *   - `get` answers `null` for `NoSuchKey` only. A missing bucket is a 404 as well, and a
- *     `null` makes the scanner reject a file for good.
+ *     (412) or being written (409). Looking first would let two writers through.
+ *   - `get` answers `null` for `NoSuchKey` only. A missing bucket is a 404 as well, and
+ *     that is a store that fails, not a file that is gone.
  *
  * A signed URL opens one object to whoever holds it, so it never reaches an answer, a log
  * or an error. `fetch` puts the URL on its errors; that is why they are not passed on.
@@ -162,7 +162,7 @@ export function createS3FileStore(settings: S3FileStoreSettings): SskFileStore {
           body: bytes as BodyInit
         },
         async (response) => {
-          if (response.status === 412) {
+          if (response.status === 412 || response.status === 409) {
             throw new SskFileStoreError("exists", "The storage key is taken.");
           }
 

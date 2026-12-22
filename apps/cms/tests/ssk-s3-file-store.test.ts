@@ -120,6 +120,14 @@ describe("the S3 store: writing, reading, removing", () => {
       expect(request.headers.get("if-none-match")).toBe("*");
     }
   });
+
+  test("a key that another writer is writing right now is taken as well", async () => {
+    const { store } = fakeS3(() => s3Error(409, "ConditionalRequestConflict"));
+
+    expect((await failureOf(store.put(newStorageKey(TENANT), PDF))).code).toBe(
+      "exists"
+    );
+  });
 });
 
 describe("the S3 store: what is not a missing file", () => {
@@ -136,7 +144,6 @@ describe("the S3 store: what is not a missing file", () => {
   test("every other refusal is `unavailable`, for each of the three requests", async () => {
     for (const refuse of [
       () => s3Error(403, "AccessDenied"),
-      () => s3Error(409, "ConditionalRequestConflict"),
       () => s3Error(500, "InternalError"),
       () => new Response("Not Found", { status: 404 }),
       () => Response.redirect("https://example.test/elsewhere", 302)
@@ -179,6 +186,34 @@ describe("the S3 store: what is not a missing file", () => {
 });
 
 describe("the S3 store: a provider that does not answer", () => {
+  test("a body that ends too early is a failure, never a shorter file", async () => {
+    const server = Bun.listen({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: {
+        data(socket) {
+          socket.end("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n%PDF-1.7");
+        }
+      }
+    });
+
+    try {
+      const store = createS3FileStore({
+        endpoint: `http://127.0.0.1:${server.port}`,
+        bucket: FAKE_S3_BUCKET,
+        accessKeyId: "synthetic-id",
+        secretAccessKey: FAKE_S3_SECRET,
+        timeoutMs: 2_000
+      });
+
+      expect(
+        (await failureOf(store.get(newStorageKey(TENANT), 1000))).code
+      ).toBe("unavailable");
+    } finally {
+      server.stop(true);
+    }
+  });
+
   test("neither a silent server nor a body that stalls holds the caller past the time limit", async () => {
     const stalls: S3Intercept[] = [
       () => new Promise<Response>(() => undefined),
@@ -250,14 +285,23 @@ describe("resolveSskFileStore with object storage", () => {
   } as const;
 
   test("its four variables give a store that writes to that server and that bucket", async () => {
-    const { env, objects } = fakeS3();
-    const resolution = resolveSskFileStore(env);
-    const key = newStorageKey(TENANT);
+    const { env, endpoint, objects } = fakeS3();
+    const keys: string[] = [];
 
-    if (!resolution.configured) throw new Error("no store");
+    for (const written of [endpoint, `${endpoint}/`]) {
+      const resolution = resolveSskFileStore({
+        ...env,
+        SSK_FILE_STORE_S3_ENDPOINT: written
+      });
+      const key = newStorageKey(TENANT);
 
-    await resolution.store.put(key, PDF);
-    expect([...objects.keys()]).toEqual([key]);
+      if (!resolution.configured) throw new Error("no store");
+
+      await resolution.store.put(key, PDF);
+      keys.push(key);
+    }
+
+    expect([...objects.keys()]).toEqual(keys);
     expect(resolveSskFileStore(settings).configured).toBe(true);
   });
 
@@ -330,9 +374,13 @@ describe("ssk:file-store:check", () => {
     expect(objects.size).toBe(0);
   });
 
-  test("a provider that ignores the condition of a write fails", async () => {
+  test("a provider that ignores the condition of a write fails, and says so even when it does not remove either", async () => {
     const { store } = fakeS3((request) =>
-      request.method === "PUT" ? new Response(null, { status: 200 }) : undefined
+      request.method === "PUT"
+        ? new Response(null, { status: 200 })
+        : request.method === "DELETE"
+          ? s3Error(403, "AccessDenied")
+          : undefined
     );
 
     await expect(checkFileStore(store, false)).rejects.toThrow(

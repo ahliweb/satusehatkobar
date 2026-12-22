@@ -27,6 +27,7 @@ import {
   beforeAll,
   describe,
   expect,
+  spyOn,
   test
 } from "bun:test";
 
@@ -369,7 +370,7 @@ suite("ssk file scan (S1/21)", () => {
         signed: 1,
         rejected: 0,
         held: 0,
-        storeUnavailable: false
+        stoppedEarly: false
       });
       expect(scanner.calls).toBe(1);
       expect(await statusOf(document.id)).toBe("signed");
@@ -550,7 +551,7 @@ suite("ssk file scan (S1/21)", () => {
       expect(await statusOf(document.id)).toBe("signed");
     });
 
-    test("a missing object and a changed object are rejected; an unreachable store changes nothing", async () => {
+    test("a changed object is rejected; a missing one is held, and judged once it is back", async () => {
       const first = await issuedDocument();
       const second = await issuedDocument();
       const memory = memoryStore();
@@ -565,6 +566,8 @@ suite("ssk file scan (S1/21)", () => {
       `) as { id: string; storage_key: string }[];
       const keyOf = (id: string) => keys.find((k) => k.id === id)!.storage_key;
 
+      const missing = memory.objects.get(keyOf(missingId))!;
+
       memory.objects.delete(keyOf(missingId));
       memory.objects.set(keyOf(changedId), pdf("tampered"));
 
@@ -572,62 +575,75 @@ suite("ssk file scan (S1/21)", () => {
 
       expect(await runScan(memory.store, scanner)).toMatchObject({
         examined: 2,
-        rejected: 2,
+        rejected: 1,
+        held: 1,
+        heldReasons: { object_missing: 1 },
         clean: 0
       });
       expect(scanner.calls).toBe(0);
-      expect((await fileRow(missingId)).scan_reason).toBe("object_missing");
+      expect(await fileRow(missingId)).toMatchObject({
+        scan_status: "pending",
+        scan_reason: null
+      });
       expect((await fileRow(changedId)).scan_reason).toBe(
         "fingerprint_mismatch"
       );
 
-      const third = await issuedDocument();
-      const thirdId = fileIdOf(
-        await upload(memory.store, third.id, pdf("store-down"))
-      );
-
-      memory.break();
+      memory.objects.set(keyOf(missingId), missing);
 
       expect(await runScan(memory.store, scanner)).toMatchObject({
-        storeUnavailable: true,
-        examined: 0,
-        clean: 0
+        examined: 1,
+        clean: 1,
+        signed: 1
       });
-      expect((await fileRow(thirdId)).scan_status).toBe("pending");
     });
 
-    test("a missing object is believed only once the store has shown another file of the tenant", async () => {
-      const [first, second] = [await issuedDocument(), await issuedDocument()];
+    test("one object that cannot be read holds up nobody; a store out of reach ends the run and changes nothing", async () => {
       const memory = memoryStore();
-      const empty = memoryStore();
-      const nothingDone = { storeUnavailable: true, examined: 0, rejected: 0 };
-      const knownId = fileIdOf(
-        await upload(memory.store, first.id, pdf("known"))
+      const sound = await issuedDocument();
+      const broken = await issuedDocument();
+      const soundFile = fileIdOf(
+        await upload(memory.store, sound.id, pdf("older"))
       );
-
-      // The wrong store: first with no other file to try it on, then with one.
-      expect(await runScan(empty.store, cleanScanner())).toMatchObject(
-        nothingDone
+      const brokenFile = fileIdOf(
+        await upload(memory.store, broken.id, pdf("newer"))
       );
+      const [{ storage_key: brokenKey }] = (await getAdminSql()`
+        SELECT storage_key FROM awcms_ssk_document_files
+        WHERE id = ${brokenFile}::uuid
+      `) as [{ storage_key: string }];
+      const store: SskFileStore = {
+        ...memory.store,
+        async get(key, maxBytes) {
+          if (key === brokenKey) {
+            throw new SskFileStoreError("unavailable", "Cannot be read.");
+          }
 
-      const lostId = fileIdOf(
-        await upload(memory.store, second.id, pdf("lost"))
-      );
+          return memory.store.get(key, maxBytes);
+        }
+      };
 
-      memory.objects.delete([...memory.objects.keys()].at(-1)!);
-
-      expect(await runScan(empty.store, cleanScanner())).toMatchObject(
-        nothingDone
-      );
-
-      // The right store: the newest file is gone, the older one is there.
-      expect(await runScan(memory.store, cleanScanner())).toMatchObject({
-        storeUnavailable: false,
+      expect(await runScan(store, cleanScanner())).toMatchObject({
+        examined: 2,
+        held: 1,
+        heldReasons: { store_unavailable: 1 },
         clean: 1,
-        rejected: 1
+        stoppedEarly: false
       });
-      expect((await fileRow(knownId)).scan_status).toBe("clean");
-      expect((await fileRow(lostId)).scan_reason).toBe("object_missing");
+      expect((await fileRow(soundFile)).scan_status).toBe("clean");
+
+      await pendingFiles(memory.store, broken, 5, "store-down");
+      memory.break();
+
+      expect(await runScan(memory.store, cleanScanner())).toMatchObject({
+        examined: 3,
+        held: 3,
+        heldReasons: { store_unavailable: 3 },
+        clean: 0,
+        rejected: 0,
+        stoppedEarly: true
+      });
+      expect((await fileRow(brokenFile)).scan_status).toBe("pending");
     });
 
     test("a file of a revoked document is left alone", async () => {
@@ -741,9 +757,11 @@ suite("ssk file scan (S1/21)", () => {
       expect(await fileRow(soundFile)).toMatchObject({ scan_status: "clean" });
       expect(await statusOf(sound.id)).toBe("signed");
       expect(await statusOf(stuck.id)).toBe("issued");
-      // Every file was asked about once, although fifty share one `created_at`.
+      // Every file was asked about once, although fifty share one `created_at`, and the
+      // newest came first.
       expect(new Set(asked).size).toBe(51);
       expect(asked).toHaveLength(51);
+      expect(asked.at(-1)).toContain("sound");
     });
 
     test("a scanner that is down ends the run after the page it was noticed on", async () => {
@@ -756,8 +774,36 @@ suite("ssk file scan (S1/21)", () => {
       ).toMatchObject({
         examined: 2,
         held: 2,
-        heldReasons: { no_scanner_configured: 2 }
+        heldReasons: { no_scanner_configured: 2 },
+        stoppedEarly: true
       });
+    });
+
+    test("the file on which the scanner went down is named in the log, the ones after it are not", async () => {
+      const memory = memoryStore();
+
+      await pendingFiles(memory.store, await issuedDocument(), 3, "waiting");
+
+      const newest = (await getAdminSql()`
+        SELECT id FROM awcms_ssk_document_files
+        ORDER BY created_at DESC, id DESC LIMIT 1
+      `) as { id: string }[];
+      const lines: string[] = [];
+      const output = spyOn(console, "log").mockImplementation((line) => {
+        lines.push(String(line));
+      });
+
+      try {
+        await runScan(memory.store, unconfiguredFileScanner);
+      } finally {
+        output.mockRestore();
+      }
+
+      const named = lines
+        .map((line) => JSON.parse(line) as { fileId?: string })
+        .flatMap(({ fileId }) => fileId ?? []);
+
+      expect(named).toEqual([newest[0]!.id]);
     });
 
     test("a run that is told to stop judges no further file and keeps what it wrote", async () => {
