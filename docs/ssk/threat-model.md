@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.10`
+- Version: `v0.3.11`
 - Last updated: `2026-12-22`
-- Changeset: `THR-002: akun yang dibebani tercetak pada SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: THR-008: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077); sisa risikonya ditulis ulang. Sebelumnya: THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Changeset: `THR-002 dan THR-006: jabatan pegawai dan tingkat biayanya dicatat admin lembaga (REQ-078, #249). Sebelumnya: THR-002: akun yang dibebani tercetak pada SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: THR-008: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077); sisa risikonya ditulis ulang. Sebelumnya: THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -42,8 +42,8 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 
 - **Aliran:** 1, 2, 3. **Jenis:** pengungkapan informasi. **Risiko:** tinggi.
 - **Cara:** NIP penuh di hasil pencarian, angka biaya di layar operator, nama di log; folder ekspor keluar, yang memuat semuanya, dibaca orang yang tidak berhak.
-- **Mitigasi:** NIP disamarkan di server; biaya berada di operasi terpisah dengan izin sendiri; payload peristiwa hanya berisi ID; cuplikan putaran tidak memuat NIP lengkap maupun biaya (CHECK di database), keduanya ada di bagian putaran yang dibaca dengan izin biaya atau `ssk.documents.read` dan dibuktikan dengan peran runtime. Ekspor keluar berjalan dengan peran basis data sendiri yang dikirim tanpa login dan dibuka operator untuk satu ekspor; ia menuntut dan mencatat ID pengguna operator. Dari tabel SSK, peran pekerja tidak dapat membaca biaya, NIP lengkap, atau isi surat (`sql/9027`).
-- **Bukti yang dituntut:** TST-034-1, TST-034-3, TST-034-4, TST-035-1, TST-035-3, TST-036-2, TST-036-3, TST-036-4.
+- **Mitigasi:** NIP disamarkan di server; biaya berada di operasi terpisah dengan izin sendiri; payload peristiwa hanya berisi ID; cuplikan putaran tidak memuat NIP lengkap maupun biaya (CHECK di database), keduanya ada di bagian putaran yang dibaca dengan izin biaya atau `ssk.documents.read` dan dibuktikan dengan peran runtime. Pangkat, jabatan, dan tingkat biaya pegawai ditulis dan didaftar menurut unit tempat orangnya bekerja, di API dan di database; pembaca sebuah ST hanya membaca milik pelaksana dan pejabat yang menyetujuinya (`sql/9029`). Ekspor keluar berjalan dengan peran basis data sendiri yang dikirim tanpa login dan dibuka operator untuk satu ekspor; ia menuntut dan mencatat ID pengguna operator. Dari tabel SSK, peran pekerja tidak dapat membaca biaya, NIP lengkap, atau isi surat (`sql/9027`).
+- **Bukti yang dituntut:** TST-034-1, TST-034-3, TST-034-4, TST-035-1, TST-035-3, TST-036-2, TST-036-3, TST-036-4, TST-078-4, TST-078-7.
 - **Sisa risiko:** pembaca cetakan SPD melihat akun yang dibebani, atau sumber dananya bila kode rekening kosong, karena formulir Lampiran I memintanya (REQ-034). Jumlah uang tidak ikut, tetapi kedua isian itu teks bebas sampai daftar pilihannya ada (OD-05), jadi angka yang diketik di sana ikut tercetak. Siapa pun yang memegang folder ekspor melihat biaya dan NIP lengkap di luar pembatasan aplikasi; yang melindunginya adalah volume terenkripsi offline dan pemusnahan setelah 30 hari ([penerapan.md](penerapan.md) bagian 14). Pemegang DSN peran ekspor dapat membaca tenant mana pun. Peran pekerja tetap membaca NIP di data kepegawaian platform (`awcms_hr_employments`), menurut hak baca hulu (`sql/280`). ID operator adalah pernyataan yang dicocokkan dengan tenant, bukan bukti siapa yang mengetik perintahnya.
 
 ### THR-003 Keputusan oleh orang yang tidak menjabat
@@ -71,9 +71,10 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 ### THR-006 Biaya dimanipulasi atau ganda
 
 - **Aliran:** 1. **Jenis:** pengubahan data. **Risiko:** tinggi.
-- **Cara:** total kiriman klien dipercaya; satu pegawai pada dua perjalanan berbiaya di tanggal sama.
-- **Mitigasi:** jumlah dihitung database; bentrok diperiksa di dalam transaksi pengajuan dengan kunci per pegawai.
-- **Sisa risiko:** perjalanan yang dibuat di luar SSK tidak terlihat.
+- **Cara:** total kiriman klien dipercaya; satu pegawai pada dua perjalanan berbiaya di tanggal sama; admin lembaga mencatat tingkat biaya yang lebih tinggi daripada hak pegawainya, atau mengubahnya setelah surat terbit.
+- **Mitigasi:** jumlah dihitung database; bentrok diperiksa di dalam transaksi pengajuan dengan kunci per pegawai; isian jabatan tidak dapat diubah atau dihapus, menyimpan nama pencatat dan pembatalnya, dan setiap pencatatan masuk jejak audit; surat yang terbit membawa salinannya sendiri.
+- **Bukti yang dituntut:** TST-078-2, TST-078-3.
+- **Sisa risiko:** perjalanan yang dibuat di luar SSK tidak terlihat. Tingkat biaya tidak dicocokkan dengan golongan pegawai dan tidak tampil di layar persetujuan; yang melihatnya adalah admin lembaga dan pembaca cetakan SPD, termasuk penerbitnya sebelum menandatangani.
 
 ### THR-007 Alur dilonggarkan lewat konfigurasi
 
@@ -254,6 +255,11 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.11
+
+- THR-002: siapa membaca dan menulis jabatan pegawai, dengan bukti TST-078-4 dan TST-078-7.
+- THR-006: tingkat biaya yang dicatat terlalu tinggi, mitigasi, dan sisa risikonya (REQ-078, #249).
 
 ### 2026-12-22 - v0.3.10
 

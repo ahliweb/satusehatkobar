@@ -1,0 +1,18 @@
+---
+bump: minor
+type: content
+impact: public
+---
+
+# Record the rank, the position and the travel class of an employee
+
+A duty letter and a travel order print the rank, the position and the travel class of each employee (REQ-049), but nothing could record them, so every letter carried dots to be filled in by hand. The administrator of an institution now records them in the screen "Unit dan pejabat" (REQ-078, issue #249).
+
+- The list shows the active employees of the administrator's units, each with what is recorded now and what is already recorded for a later day. A filter shows those who have nothing yet.
+- An entry begins on a day. A new one ends the earlier one on that day. An entry with the same first day replaces a mistake: the replaced one is voided and kept. Letters already issued do not change.
+- After a transfer the position of the former unit is no longer printed. The employee counts as not filled in until the new institution records one.
+- The rank of an official who signs for another institution, such as an acting head sent by the dinas, is now printed on the letters of that institution. The positions of the other employees of the dinas stay hidden from it.
+- Migration `9029` adds the void columns, the guards and the write policies of `awcms_ssk_staff_positions`. It writes no row. There is no new permission: recording a position belongs to managing units (`ssk.units.manage`), which needs a second factor since REQ-077.
+- A duty order whose executor has no recorded position can still be submitted, and its letters print dots. Whether it should be refused is an open decision (OD-28).
+- Do not install an earlier version again once a position has been corrected: it does not know voided entries and reads that employee twice (runbook section 16).
+- Positions are recorded one at a time. There is no import, and the personnel data of the platform is not changed.

@@ -83,7 +83,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-075 | UI-01, UI-21 | THR-028 | ALG-012 | TST-075-1, TST-075-2, TST-075-3, TST-075-4 | `sskGuestVisitPhotoGet`, `sskGuestVisitList`, `sskGuestExportCreate` |
 | REQ-076 | UI-21 | THR-028 | ALG-012 | TST-076-1, TST-076-2 | `sskGuestVisitPhotoGet` |
 | REQ-077 | UI-01, UI-03, UI-07, UI-08, UI-10, UI-11, UI-12 | THR-008 | tidak ada | TST-077-1, TST-077-2, TST-077-3 | `sskApprovalTaskList`, `sskApprovalDecide`, `sskUnitCreate` |
-| REQ-078 | UI-10 | THR-002 | ALG-009 | TST-078-1, TST-078-2, TST-078-3, TST-078-4, TST-078-5, TST-078-6, TST-078-7 | `sskStaffPositionList`, `sskStaffPositionRecord` |
+| REQ-078 | UI-10 | THR-002, THR-006 | ALG-009 | TST-078-1, TST-078-2, TST-078-3, TST-078-4, TST-078-5, TST-078-6, TST-078-7 | `sskStaffPositionList`, `sskStaffPositionRecord` |
 
 ## Layar ke kebutuhan
 

@@ -1308,7 +1308,7 @@ requirements:
     tbl: [awcms_ssk_staff_positions]
     perm: [ssk.units.manage]
     api: [sskStaffPositionList, sskStaffPositionRecord]
-    thr: [THR-002]
+    thr: [THR-002, THR-006]
     alg: [ALG-009]
 
 personas:

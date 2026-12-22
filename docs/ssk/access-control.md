@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.5`
+- Version: `v0.2.6`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Changeset: `Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -31,6 +31,12 @@ Layar hanya mencerminkan jawaban lapisan ini. Menyembunyikan tombol bukan pengam
 - **Jabatan** memberi wewenang memutuskan. Sumbernya register pejabat dengan tanggal berlaku.
 
 Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antrean kosong dan tidak dapat memutuskan apa pun.
+
+**Jabatan yang dicetak pada surat** adalah hal ketiga: pangkat, nama jabatan, dan tingkat biaya seorang pegawai (REQ-078). Ia data pegawai dan tidak memberi wewenang apa pun.
+
+- **Mencatat:** admin lembaga (`ssk.units.manage`), hanya untuk pegawai yang sekarang bekerja di unit dalam lembaganya. Unitnya dibaca dari data kepegawaian, bukan dipilih. Setelah pegawai pindah, lembaga barunya yang mencatat dan mengakhiri isian lama.
+- **Mengubah:** isian yang tercatat tidak berubah dan tidak dihapus. Ia hanya berakhir pada tanggal mulai isian berikutnya, atau dibatalkan karena diganti. Database menolak yang lain (`sql/9029`).
+- **Membaca:** daftar lengkap dengan tingkat biayanya hanya untuk admin lembaga. Pangkat dan jabatan juga tampil di pemilih pegawai (`ssk.units.read`, dalam cakupan pembacanya) dan pada ST yang boleh dibaca: milik pelaksananya, dan milik pejabat yang menyetujuinya walaupun pejabat itu dari lembaga lain, misalnya Plt. dari dinas. Jabatan pegawai lain di lembaga itu tetap tertutup.
 
 ## 3. Pemisahan tugas
 
@@ -114,6 +120,10 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-22 - v0.2.6
+
+- Bagian 2: jabatan yang dicetak pada surat dibedakan dari jabatan yang memberi wewenang, dengan aturan siapa mencatat dan siapa membacanya (REQ-078, #249).
 
 ### 2026-12-22 - v0.2.5
 
