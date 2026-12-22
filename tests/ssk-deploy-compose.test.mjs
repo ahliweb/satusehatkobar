@@ -12,7 +12,9 @@ import { fileURLToPath } from "node:url";
  *
  * The scanner override (`ops/ssk/clamav.override.yaml`, ADR-SSK-0008) is checked
  * the same way: the daemon parses files of strangers and its socket has no login,
- * so what it can reach, and who can reach it, is the protection.
+ * so what it can reach, and who can reach it, is the protection. So is the bucket
+ * override (`ops/ssk/object-store.override.yaml`, ADR-SSK-0015): the jobs may never
+ * hold the pair of keys that writes.
  */
 
 const REPO_ROOT = join(fileURLToPath(import.meta.url), "..", "..");
@@ -20,6 +22,7 @@ const read = (rel) => readFileSync(join(REPO_ROOT, rel), "utf8");
 
 const override = Bun.YAML.parse(read("ops/ssk/traefik.override.yaml"));
 const scanner = Bun.YAML.parse(read("ops/ssk/clamav.override.yaml"));
+const bucket = Bun.YAML.parse(read("ops/ssk/object-store.override.yaml"));
 const base = Bun.YAML.parse(read("compose.production.yaml"));
 
 /** Minimal dotenv parser: KEY=value lines, comments and blanks skipped. */
@@ -212,6 +215,55 @@ describe("ops/ssk/clamav.override.yaml", () => {
   });
 });
 
+describe("ops/ssk/object-store.override.yaml", () => {
+  const { cms, jobs, ...others } = bucket.services;
+  const sourceOf = (value) => value.match(/^\$\{([A-Z0-9_]+)/)[1];
+  const sourcesOf = (service) =>
+    Object.fromEntries(
+      Object.entries(service.environment).map(([name, value]) => [
+        name,
+        sourceOf(value),
+      ]),
+    );
+  const place = {
+    SSK_FILE_STORE_S3_ENDPOINT: "SSK_FILE_STORE_S3_ENDPOINT",
+    SSK_FILE_STORE_S3_BUCKET: "SSK_FILE_STORE_S3_BUCKET",
+  };
+
+  test("the web application alone gets the pair that writes", () => {
+    expect(sourcesOf(cms)).toEqual({
+      ...place,
+      SSK_FILE_STORE_S3_ACCESS_KEY_ID: "SSK_FILE_STORE_S3_ACCESS_KEY_ID",
+      SSK_FILE_STORE_S3_SECRET_ACCESS_KEY:
+        "SSK_FILE_STORE_S3_SECRET_ACCESS_KEY",
+    });
+    expect(Object.keys(others)).toEqual(["jobs-dedicated"]);
+    for (const service of [jobs, others["jobs-dedicated"]]) {
+      expect(sourcesOf(service)).toEqual({
+        ...place,
+        SSK_FILE_STORE_S3_ACCESS_KEY_ID: "SSK_FILE_STORE_S3_READ_ACCESS_KEY_ID",
+        SSK_FILE_STORE_S3_SECRET_ACCESS_KEY:
+          "SSK_FILE_STORE_S3_READ_SECRET_ACCESS_KEY",
+      });
+    }
+  });
+
+  test("every value is required, and the example files name each one", () => {
+    const raw = read("ops/ssk/object-store.override.yaml");
+    const names = new Set(
+      [...raw.matchAll(/\$\{([A-Z0-9_]+)/g)].map((m) => m[1]),
+    );
+
+    expect(names.size).toBe(6);
+    for (const name of names) {
+      expect(raw).toContain(`\${${name}:?`);
+      for (const env of [staging, production]) {
+        expect(env[name]).toMatch(PLACEHOLDER);
+      }
+    }
+  });
+});
+
 describe("ops/ssk/*.env.example", () => {
   test("each file sets the right host, and the two stacks differ", () => {
     expect(staging.SSK_HOST).toBe("ssk-staging.dinkes.top");
@@ -289,6 +341,7 @@ describe("ops/ssk/*.env.example", () => {
       "clamav.override.yaml",
       "clamd.conf",
       "freshclam.conf",
+      "object-store.override.yaml",
       "staging.env.example",
       "production.env.example",
     ]) {

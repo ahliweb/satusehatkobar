@@ -72,6 +72,7 @@
     "ssk:export": "bun scripts/ssk-export.ts",
     "ssk:export:verify": "bun scripts/ssk-export-verify.ts",
     "ssk:files:scan": "bun scripts/ssk-files-scan.ts",
+    "ssk:file-store:check": "bun scripts/ssk-file-store-check.ts",
     "ssk:metrics:check": "bun scripts/ssk-metrics-check.ts",
     "ssk:bootstrap": "bun scripts/ssk-bootstrap.ts",
     "ssk:load": "bun scripts/ssk-load-test.ts",

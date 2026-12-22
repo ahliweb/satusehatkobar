@@ -349,7 +349,7 @@ export const sskModule = defineModule({
       recommendedSchedule:
         "manually by an operator: before Gate 15 as the EXIT-001 test, then on the owner's schedule for an off-host copy",
       environmentNotes:
-        "Runs as its own role `awcms_ssk_export` (`sql/9027`: column-level SELECT on the exported tables, insert of its own audit rows), connected through SSK_EXPORT_DATABASE_URL with no fallback, and refuses to start next to a shared login. The role ships NOLOGIN: the operator gives it a login for one run and takes it back right after, and never writes that connection string into the env file the other services read. Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to. Writes under `--out` only; the folder is confidential as a whole and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as its own role `awcms_ssk_export` (`sql/9027`: column-level SELECT on the exported tables, insert of its own audit rows), connected through SSK_EXPORT_DATABASE_URL with no fallback, and refuses to start next to a shared login. The role ships NOLOGIN: the operator gives it a login for one run and takes it back right after, and never writes that connection string into the env file the other services read. Reads the signed originals from the private store of the application (SSK_FILE_STORE_*), with a pair of keys that only reads when that store is a bucket. Writes under `--out` only; the folder is confidential as a whole and belongs on an encrypted volume. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {
@@ -364,7 +364,7 @@ export const sskModule = defineModule({
       recommendedSchedule:
         "manually by an operator until the scanner is installed (ADR-SSK-0008); then every 1-5 minutes via cron/systemd timer",
       environmentNotes:
-        "Runs as `awcms_worker` (column grants in `sql/9025` and `sql/9027`: SELECT on what the scan reads of the files and documents, UPDATE on four result columns of a file and on the status of a document). Needs `SSK_FILE_STORE_DIR` to point at the same private directory the application writes to (a shared volume). The scanner is a ClamAV daemon named by SSK_CLAMD_HOST, with SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS as the age limit of its signatures; it is called outside any database transaction, and `ops/ssk/clamav.override.yaml` runs it next to the jobs. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
+        "Runs as `awcms_worker` (column grants in `sql/9025` and `sql/9027`: SELECT on what the scan reads of the files and documents, UPDATE on four result columns of a file and on the status of a document). Reads the private store the application writes to (SSK_FILE_STORE_*): a bucket, with a pair of keys that only reads, or a directory on a shared volume. The scanner is a ClamAV daemon named by SSK_CLAMD_HOST, with SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS as the age limit of its signatures; it is called outside any database transaction, and `ops/ssk/clamav.override.yaml` runs it next to the jobs. Runs from the `awcms-jobs` image; the `runtime` image does not carry `scripts/`.",
       safeInOfflineLan: true
     },
     {

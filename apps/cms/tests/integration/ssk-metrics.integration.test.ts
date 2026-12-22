@@ -47,7 +47,7 @@ import {
   type SskFileStore
 } from "../../src/modules/ssk/application/file-store";
 import { collectSskMetrics } from "../../src/modules/ssk/application/ssk-metrics";
-import { uploadSignedFile } from "../../src/modules/ssk/application/signed-file";
+import { uploadSignedFile } from "../support/ssk-signed-file";
 import {
   SSK_METRIC_KEYS,
   evaluateMetrics
