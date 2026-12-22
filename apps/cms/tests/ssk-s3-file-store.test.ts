@@ -14,6 +14,7 @@ import {
   MAX_SIGNED_FILE_BYTES,
   newStorageKey
 } from "../src/modules/ssk/domain/signed-file";
+import { resolveSskFileStore } from "../src/modules/ssk/infrastructure/file-store-resolver";
 import { createS3FileStore } from "../src/modules/ssk/infrastructure/s3-file-store";
 
 const BUCKET = "ssk-contoh";
@@ -277,5 +278,79 @@ describe("the S3 store: a provider that does not answer", () => {
     }
 
     expect(requests).toHaveLength(5);
+  });
+});
+
+describe("resolveSskFileStore with object storage", () => {
+  const settings = {
+    SSK_FILE_STORE_S3_ENDPOINT: "https://contoh.objects.test",
+    SSK_FILE_STORE_S3_BUCKET: BUCKET,
+    SSK_FILE_STORE_S3_ACCESS_KEY_ID: "synthetic-id",
+    SSK_FILE_STORE_S3_SECRET_ACCESS_KEY: SECRET
+  };
+  const invalid = {
+    configured: false,
+    reason: "invalid_configuration"
+  } as const;
+
+  test("its four variables give a store that writes to that server and that bucket", async () => {
+    const { server, objects } = fakeS3();
+    const resolution = resolveSskFileStore({
+      ...settings,
+      SSK_FILE_STORE_S3_ENDPOINT: `http://127.0.0.1:${server.port}`
+    });
+    const key = newStorageKey(TENANT);
+
+    if (!resolution.configured) throw new Error("no store");
+
+    await resolution.store.put(key, PDF);
+    expect([...objects.keys()]).toEqual([key]);
+    expect(resolveSskFileStore(settings).configured).toBe(true);
+  });
+
+  test("a part of the four, or a directory next to any of them, gives no store", () => {
+    for (const [name, value] of Object.entries(settings)) {
+      expect(resolveSskFileStore({ ...settings, [name]: " " })).toEqual(
+        invalid
+      );
+      expect(
+        resolveSskFileStore({
+          SSK_FILE_STORE_DIR: "/var/lib/ssk/files",
+          [name]: value
+        })
+      ).toEqual(invalid);
+    }
+
+    expect(
+      resolveSskFileStore({
+        ...settings,
+        SSK_FILE_STORE_DIR: "/var/lib/ssk/files"
+      })
+    ).toEqual(invalid);
+  });
+
+  test("an address that is not the bare origin of a TLS server gives no store", () => {
+    for (const endpoint of [
+      "contoh.objects.test",
+      "http://contoh.objects.test",
+      `https://contoh.objects.test/${BUCKET}`,
+      "https://user:word@contoh.objects.test",
+      "https://contoh.objects.test?x=1"
+    ]) {
+      expect(
+        resolveSskFileStore({
+          ...settings,
+          SSK_FILE_STORE_S3_ENDPOINT: endpoint
+        })
+      ).toEqual(invalid);
+    }
+  });
+
+  test("a bucket name that would change the path of a request gives no store", () => {
+    for (const bucket of ["ssk/contoh", "..", "SSK-contoh", "-ssk", "ss"]) {
+      expect(
+        resolveSskFileStore({ ...settings, SSK_FILE_STORE_S3_BUCKET: bucket })
+      ).toEqual(invalid);
+    }
   });
 });
