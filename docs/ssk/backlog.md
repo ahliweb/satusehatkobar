@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.2`
-- Last updated: `2026-12-22`
-- Changeset: `Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
+- Version: `v0.3.3`
+- Last updated: `2026-12-23`
+- Changeset: `Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -41,6 +41,7 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | H. Kesiapan | REQ-037, NFR | S1/23 uji beban, S1/24 ekspor keluar, S1/25 metrik dan peringatan, S1/26 runbook | M, M, S, S | G |
 | I. Faktor kedua pejabat dan admin lembaga | REQ-077 | Tanpa nomor S1: keputusan pemilik 2026-12-22 atas OD-11, dari temuan #152 | S | A, F |
 | Susulan dokumen, dari pemeriksaan cetakan | REQ-007, REQ-034, REQ-049 | S1/27 isian pangkat, jabatan, dan tingkat biaya (#249), S1/28 susunan cetak menurut Lampiran I (#250), S1/29 logo pada kop surat (#251) | M, M, M | G |
+| Susulan isian pegawai, dari pemeriksaan #249 | REQ-007, REQ-033, REQ-037, REQ-078 | S1/30 judul tabel di layar sempit (#253), S1/31 unit pegawai menurut masa kerja hari ini (#254) | S, M | S1/27 |
 
 ## Fase E1: setelah Gerbang 9 slice E1
 
@@ -89,6 +90,10 @@ Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas member
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-23 - v0.3.3
+
+- Fase S1: dua isu susulan isian pegawai (#253, #254).
 
 ### 2026-12-22 - v0.3.2
 

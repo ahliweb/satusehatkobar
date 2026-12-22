@@ -12,7 +12,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2 | `sskAgendaCancel` |
 | REQ-005 | UI-03, UI-05 | tidak ada | ALG-002 | TST-005-1, TST-005-2 | `sskDutyOrderCreate` |
 | REQ-006 | UI-05 | tidak ada | ALG-002 | TST-006-1, TST-006-2 | `sskDutyOrderCreate`, `sskDutyOrderUpdate` |
-| REQ-007 | UI-05 | THR-002 | ALG-002 | TST-007-1, TST-007-2 | `sskDutyOrderUpdate`, `sskStaffSearch` |
+| REQ-007 | UI-05 | THR-002 | ALG-002, ALG-007 | TST-007-1, TST-007-2, TST-007-3 | `sskDutyOrderUpdate`, `sskStaffSearch` |
 | REQ-008 | UI-05 | tidak ada | ALG-005 | TST-008-1, TST-008-2 | `sskDutyOrderUpdate` |
 | REQ-009 | UI-05 | THR-006 | ALG-006 | TST-009-1, TST-009-2 | `sskDutyCostsGet`, `sskDutyCostsReplace` |
 | REQ-010 | UI-05, UI-07 | THR-006 | ALG-005 | TST-010-1, TST-010-2 | `sskDutyConflictCheck`, `sskDutyOrderSubmit` |
@@ -44,7 +44,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-038 | UI-10 | tidak ada | ALG-007 | TST-038-1, TST-038-2 | `sskUnitCreate`, `sskUnitUpdate`, `sskOfficeSearch` |
 | REQ-039 | UI-10 | tidak ada | ALG-007 | TST-039-1, TST-039-2 | `sskServiceAreasGet`, `sskServiceAreasReplace` |
 | REQ-040 | UI-05, UI-11 | THR-007 | ALG-003 | TST-040-1, TST-040-2, TST-040-3 | `sskApprovalPreview`, `sskDutyOrderSubmit` |
-| REQ-033 | UI-04 | THR-001 | tidak ada | TST-033-1, TST-033-2 | `sskDutyOrderGet`, `sskDutyOrderList` |
+| REQ-033 | UI-04 | THR-001 | ALG-007 | TST-033-1, TST-033-2, TST-033-3 | `sskDutyOrderGet`, `sskDutyOrderList` |
 | REQ-034 | UI-06, UI-07 | THR-002 | tidak ada | TST-034-1, TST-034-2, TST-034-3, TST-034-4 | `sskDutyCostsGet` |
 | REQ-035 | UI-05, UI-09 | THR-002 | tidak ada | TST-035-1, TST-035-2, TST-035-3 | `sskStaffSearch`, `sskDocumentPrint` |
 | REQ-036 | UI-06 | THR-008 | tidak ada | TST-036-1, TST-036-2, TST-036-3, TST-036-4 | `sskDutyOrderTimeline` |
@@ -83,7 +83,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-075 | UI-01, UI-21 | THR-028 | ALG-012 | TST-075-1, TST-075-2, TST-075-3, TST-075-4 | `sskGuestVisitPhotoGet`, `sskGuestVisitList`, `sskGuestExportCreate` |
 | REQ-076 | UI-21 | THR-028 | ALG-012 | TST-076-1, TST-076-2 | `sskGuestVisitPhotoGet` |
 | REQ-077 | UI-01, UI-03, UI-07, UI-08, UI-10, UI-11, UI-12 | THR-008 | tidak ada | TST-077-1, TST-077-2, TST-077-3 | `sskApprovalTaskList`, `sskApprovalDecide`, `sskUnitCreate` |
-| REQ-078 | UI-10 | THR-002, THR-006 | ALG-009 | TST-078-1, TST-078-2, TST-078-3, TST-078-4, TST-078-5, TST-078-6, TST-078-7, TST-078-8 | `sskStaffPositionList`, `sskStaffPositionRecord` |
+| REQ-078 | UI-10 | THR-002, THR-006 | ALG-007, ALG-009 | TST-078-1, TST-078-2, TST-078-3, TST-078-4, TST-078-5, TST-078-6, TST-078-7, TST-078-8, TST-078-9 | `sskStaffPositionList`, `sskStaffPositionRecord` |
 
 ## Layar ke kebutuhan
 

@@ -45,6 +45,11 @@ import { getDocumentView, type DocumentView } from "./document-directory";
 import { scopePredicate } from "./duty-order-directory";
 import { readRoundSteps } from "./duty-order-approval";
 import { resolveEffectiveTemplate } from "./document-template-directory";
+import {
+  EMPLOYED_TODAY,
+  NEWER_EMPLOYMENT_FIRST,
+  TERM_TODAY
+} from "./employment-today";
 import type { SskActorContext } from "./ssk-actor-context";
 import { POSITION_IN_FORCE } from "./staff-position-rule";
 
@@ -250,7 +255,8 @@ type HolderFacts = {
 /**
  * The person who holds an office term: the name from the profile, the number from the
  * employment, the rank from the position in force where the person works, which can be
- * another institution (an acting head, TST-078-7).
+ * another institution (an acting head, TST-078-7). Of two employments it reads the one
+ * that decides the access of the account (`ssk-actor-context.ts`).
  */
 async function readHolderFacts(
   tx: Bun.SQL,
@@ -269,16 +275,17 @@ async function readHolderFacts(
       ON p.tenant_id = i.tenant_id AND p.id = i.profile_id
     LEFT JOIN awcms_hr_employments e
       ON e.tenant_id = h.tenant_id AND e.tenant_user_id = h.tenant_user_id
-     AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+     AND ${tx.unsafe(EMPLOYED_TODAY)}
     LEFT JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     LEFT JOIN awcms_ssk_units pu
       ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
     LEFT JOIN awcms_ssk_staff_positions sp
       ON sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
      AND ${tx.unsafe(POSITION_IN_FORCE)}
     WHERE h.tenant_id = ${tenantId} AND h.id = ${holderId}::uuid
+    ORDER BY pu.id IS NULL, ${tx.unsafe(NEWER_EMPLOYMENT_FIRST)}
     LIMIT 1
   `) as {
     id: string;

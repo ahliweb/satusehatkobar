@@ -130,12 +130,13 @@ requirements:
     scenarios:
       - Given pegawai dipilih sebagai pelaksana, When ST diajukan, Then jabatan yang berlaku hari itu tersimpan dalam cuplikan ST.
       - Given pelaksana naik jabatan setelah ST diajukan, When ST dicetak, Then jabatan pada cuplikan yang tampil.
+      - Given akhir masa kerja pegawai dicatat untuk pekan depan, When ST diajukan hari ini, Then ia tetap diterima sebagai pelaksana; mulai harinya ia ditolak.
     ui: [UI-05]
     tbl: [awcms_ssk_duty_order_members, awcms_ssk_staff_positions, awcms_ssk_duty_order_rounds]
     perm: [ssk.duty_orders.update, ssk.units.read]
     api: [sskDutyOrderUpdate, sskStaffSearch]
     thr: [THR-002]
-    alg: [ALG-002]
+    alg: [ALG-002, ALG-007]
   - id: REQ-008
     cap: CAP-02
     title: Tujuan dan tanggal
@@ -659,12 +660,13 @@ requirements:
     scenarios:
       - Given pegawai Puskesmas A, When ia meminta ST Puskesmas B lewat ID-nya, Then jawabannya tidak ditemukan dan percobaan tercatat.
       - Given koneksi database tanpa konteks pengguna, When tabel SSK dibaca, Then hasilnya nol baris.
+      - Given mutasi pegawai dicatat untuk pekan depan, When ia membuka SSK hari ini, Then cakupannya masih unit lamanya; mulai harinya, unit barunya.
     ui: [UI-04]
     tbl: [awcms_ssk_duty_orders, awcms_ssk_agendas, awcms_ssk_documents]
     perm: [ssk.duty_orders.read]
     api: [sskDutyOrderGet, sskDutyOrderList]
     thr: [THR-001]
-    alg: []
+    alg: [ALG-007]
   - id: REQ-034
     cap: CAP-06
     title: Biaya hanya bagi yang berkepentingan
@@ -1305,12 +1307,13 @@ requirements:
       - Given pegawai pindah unit dan jabatannya di unit baru belum dicatat, When ST-nya diajukan, Then jabatan lama tidak tercetak dan pegawai itu tampil sebagai belum terisi.
       - Given ST puskesmas ditandatangani Plt. dari dinas, When operator puskesmas menerbitkannya, Then pangkat penanda tangan tercetak dan jabatan pegawai dinas lain tetap tidak terbaca olehnya.
       - Given pegawai pindah unit, When lembaga barunya mencatat jabatan mulai tanggal sebelum kepindahannya, Then isian ditolak dengan tanggal paling awalnya dan jabatan di unit lama tidak berubah.
+      - Given mutasi pegawai dicatat untuk pekan depan, When jabatannya dicatat hari ini, Then lembaga lamanya yang dapat mencatat, hanya untuk tanggal mulai sebelum hari mutasi, dan lembaga barunya belum.
     ui: [UI-10]
     tbl: [awcms_ssk_staff_positions]
     perm: [ssk.units.manage]
     api: [sskStaffPositionList, sskStaffPositionRecord]
     thr: [THR-002, THR-006]
-    alg: [ALG-009]
+    alg: [ALG-007, ALG-009]
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

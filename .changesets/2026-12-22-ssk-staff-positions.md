@@ -17,4 +17,3 @@ A duty letter and a travel order print the rank, the position and the travel cla
 - Do not install an earlier version again once a position has been recorded through the screen: it does not know voided entries, reads such an employee twice and can print a voided rank on a new letter (runbook section 16).
 - Positions are recorded one at a time. There is no import, and the personnel data of the platform is not changed.
 - In every form of Satu Sehat Kobar the links of the error summary now stand far enough apart to be hit one by one (WCAG 2.2, 2.5.8).
-- A transfer that is entered in the personnel data before its day takes effect in the whole module at once. That was so before this change and is tracked as issue #254.

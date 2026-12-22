@@ -50,6 +50,7 @@ import {
   type BootstrapPlan
 } from "../domain/bootstrap-plan";
 import { checkParentKind } from "../domain/unit-hierarchy";
+import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
 import { recordBootstrapAudit } from "./ssk-audit-log";
 
 export type BootstrapUnitAction =
@@ -82,7 +83,7 @@ export type BootstrapReport = {
     roleCreated: boolean;
     permissionsGranted: number;
     assigned: boolean;
-    /** A warning, not a refusal: the user has no active employment in an SSK unit yet. */
+    /** A warning, not a refusal: the user does not work in an SSK unit today. */
     employedInUnit: boolean | null;
   };
   conflicts: BootstrapConflictCode[];
@@ -522,10 +523,10 @@ async function grantInstitutionAdmin(
     FROM awcms_hr_employments e
     JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     JOIN awcms_ssk_units u ON u.tenant_id = t.tenant_id AND u.office_id = t.office_id
     WHERE e.tenant_id = ${tenantId} AND e.tenant_user_id = ${adminUserId}::uuid
-      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+      AND ${tx.unsafe(EMPLOYED_TODAY)}
     LIMIT 1
   `) as unknown[];
 

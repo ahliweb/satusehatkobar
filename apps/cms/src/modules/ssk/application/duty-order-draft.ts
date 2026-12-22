@@ -50,6 +50,7 @@ import {
   type DutyOrder
 } from "./duty-order-directory";
 import { readRoundSteps } from "./duty-order-approval";
+import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
 import {
   readCostLines,
   readDestinations,
@@ -291,12 +292,12 @@ async function selectableEmployments(
     FROM awcms_hr_employments e
     JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     JOIN awcms_ssk_units u
       ON u.tenant_id = t.tenant_id AND u.office_id = t.office_id
     WHERE e.tenant_id = ${ctx.tenantId}
       AND e.id = ANY (${employmentIds as string[]}::uuid[])
-      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+      AND ${tx.unsafe(EMPLOYED_TODAY)}
       AND (${reach.all}::boolean OR u.id = ANY (${reach.unitIds as string[]}::uuid[]))
   `) as { id: string }[];
 
@@ -1149,7 +1150,7 @@ export async function submitDutyOrder(
       SELECT e.id FROM awcms_hr_employments e
       WHERE e.tenant_id = ${ctx.tenantId}
         AND e.id = ANY (${members.map((member) => member.employmentId)}::uuid[])
-        AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+        AND ${tx.unsafe(EMPLOYED_TODAY)}
     `) as { id: string }[];
     const activeIds = new Set(active.map((row) => row.id));
 

@@ -3,14 +3,15 @@
  * `sskStaffSearch`): employees by name, inside the units the caller's
  * `ssk.units.read` reaches, with the employee number ALREADY MASKED.
  *
- * Only a person with an active employment and a current term in a unit of the
- * scope is listed. The rank and the position are the recorded position in force today
- * (`staff-position-rule.ts`), else the job title of the current term. Nothing here
+ * Only a person who works in a unit of the scope today is listed
+ * (`employment-today.ts`). The rank and the position are the recorded position in force
+ * today (`staff-position-rule.ts`), else the job title of the term. Nothing here
  * returns an e-mail, a phone number or the full employee number; a search matches the
  * name only, so the endpoint cannot be used to look a person up by number.
  */
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
 import type { StaffQuery } from "../domain/duty-order-validation";
+import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
 import { likePattern } from "./master-data-support";
 import type { SskActorContext } from "./ssk-actor-context";
 import { POSITION_IN_FORCE } from "./staff-position-rule";
@@ -88,7 +89,7 @@ export async function searchStaff(
       ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
     JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND t.effective_to IS NULL AND t.status <> 'terminated'
+     AND ${tx.unsafe(TERM_TODAY)}
     JOIN awcms_ssk_units pu
       ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
     JOIN awcms_offices o
@@ -97,7 +98,7 @@ export async function searchStaff(
       ON sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
      AND ${tx.unsafe(POSITION_IN_FORCE)}
     WHERE e.tenant_id = ${ctx.tenantId}
-      AND e.deleted_at IS NULL AND e.terminated_on IS NULL
+      AND ${tx.unsafe(EMPLOYED_TODAY)}
       AND p.deleted_at IS NULL
       AND (${ctx.settings.scopeAll}::boolean
            OR pu.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
