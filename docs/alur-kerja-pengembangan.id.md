@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](alur-kerja-pengembangan.md)
 
-<!-- i18n-source-hash: sha256:e39186815fc78857c0d2c70e5bb4264c023b6c2d5c2333e8daaff82b252a40b9 -->
+<!-- i18n-source-hash: sha256:70b87b00ff175e8a6f26b46ec9a135b034a8e8446e52a891cddeb7d4a51ffa11 -->
 
 # Alur kerja pengembangan
 
@@ -114,7 +114,7 @@ Mendorong (push) tag itu tidak lagi mempublikasikan apa pun dengan sendirinya (i
 | `overrides` root | registry npm vs versi yang di-resolve `bun.lock` | keempat override keamanan/kompatibilitas di `package.json` root |
 | Advisory | `bun audit --json` | seluruh lockfile; pemblokir = high/critical tanpa entri di `tools/ci/dependency-audit-exceptions.json`, yakni aturan yang sama dengan gate audit |
 | Pin Bun | rilis Bun terbaru (GitHub `oven-sh/bun` lebih dulu, paket npm `bun` sebagai cadangan) vs `packageManager`; batas bawah `engines.bun`; `ARG BUN_VERSION` Dockerfile storefront | |
-| Image kontainer | tag Docker Hub | setiap `FROM` di `apps/storefront/Dockerfile` dan `docker/backup/Dockerfile`, nilai `image:` literal di `compose.yaml` / `compose.production.yaml`, dan image alat local-ci di `tools/ci` (`postgres:18.7`, gitleaks yang di-pin digest — tag-nya dipulihkan dari registry, karena digest tidak menyebut rilis mana) |
+| Image kontainer | tag Docker Hub | setiap `FROM` di `apps/storefront/Dockerfile` dan `docker/backup/Dockerfile`, nilai `image:` literal di `compose.yaml` / `compose.production.yaml` / `ops/ssk/clamav.override.yaml`, dan image alat local-ci di `tools/ci` (`postgres:18.7`, gitleaks yang di-pin digest — tag-nya dipulihkan dari registry, karena digest tidak menyebut rilis mana) |
 | Register tertahan | `tools/deps-held-back.json` | setiap dependensi atau image yang sengaja tidak diambil |
 
 Setiap dependensi yang tertinggal mendapat **disposisi**: `candidate` (patch/minor yang bisa diambil PR atomik berikutnya), `held` (versi lebih baru ada dan register menjelaskan kenapa tidak, lengkap dengan pemilik dan tanggal tinjau) atau `needs-decision` (mayor yang belum punya PR peningkatan maupun penahanan tercatat). Tidak ada yang lain yang merupakan penilaian bebas.
