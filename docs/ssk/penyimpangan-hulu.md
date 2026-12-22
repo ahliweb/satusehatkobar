@@ -141,6 +141,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 739.000 B (terukur 738.812 B) beserta satu paragraf docblock; selisih 4.209 B: lembar gaya cetak surat (3.420 B) dan layar templat (789 B) | S1/28 (#250) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Lima kalimat layar templat: tiga nama blok, tombol susunan baku, dan penolakan formulir milik naskah lain; `Itinerary` diganti `Back sheet of the travel order` | S1/28 (#250) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: dua jenis blok templat, satu migrasi, dan satu tombol di layar templat | S1/28 (#250) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 747.500 B (terukur 747.352 B) beserta satu paragraf docblock; selisih 8.540 B: bagian Pangkat dan jabatan pegawai, 7.791 B di potongan sendiri yang hanya diunduh admin unit | S1/27 (#249) |
 | `apps/cms/scripts/security-readiness.ts` | Matriks privilese: `awcms_ssk_staff_positions` kini SELECT/INSERT/UPDATE tingkat tabel (baris S1/12 di atas hanya SELECT); pagar `sql/9029` membekukan semua kolom kecuali `effective_to` dan dua kolom pembatalan; tanpa DELETE | S1/27 (#249) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Kalimat bagian Pangkat dan jabatan pegawai di layar Unit dan pejabat, dan keterangan halamannya yang diperluas | S1/27 (#249) |
 | `apps/cms/scripts/data-lifecycle-table-coverage-check.ts`, `apps/cms/tests/data-lifecycle-table-coverage.test.ts` | Satu tabel (`awcms_ssk_staff_positions`, kini dapat ditulis) di `BOUNDED_BY_DESIGN`; plafon 78 menjadi 79; retensi menunggu OD-09 | S1/27 (#249) |
@@ -152,7 +153,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-22 - v0.32.0
 
-- Baris S1/27 (#249): `awcms_ssk_staff_positions` SELECT/INSERT/UPDATE di `security-readiness.ts`, tabel itu di `BOUNDED_BY_DESIGN` dan plafon 78 menjadi 79, kalimat layar Unit dan pejabat di `locales`, dan hasil bangkitan.
+- Baris S1/27 (#249): `APP_BUDGET_BYTES` 747.500 B, `awcms_ssk_staff_positions` SELECT/INSERT/UPDATE di `security-readiness.ts`, tabel itu di `BOUNDED_BY_DESIGN` dan plafon 78 menjadi 79, kalimat layar Unit dan pejabat di `locales`, dan hasil bangkitan.
 
 ### 2026-12-22 - v0.31.0
 

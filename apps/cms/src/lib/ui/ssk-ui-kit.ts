@@ -150,11 +150,12 @@ export function showErrors(
     // foreground colour and underline the link so it still reads as one.
     link.style.setProperty("color", "inherit");
     link.style.setProperty("text-decoration", "underline");
-    // One link per line, so each line is a target of its own: at least 24 px high
-    // (WCAG 2.2, success criterion 2.5.8).
-    link.style.setProperty("display", "inline-block");
-    link.style.setProperty("padding-block", "var(--sp-1)");
-    items.push(el("li", {}, link));
+    const item = el("li", {}, link);
+
+    // One link per line. The space keeps two of them at least 24 px apart, so each is
+    // a target of its own (WCAG 2.2, success criterion 2.5.8).
+    item.style.setProperty("padding-block", "var(--sp-1)");
+    items.push(item);
   }
 
   if (items.length === 0 && !general) {
