@@ -14995,12 +14995,15 @@ components:
         - kind
       properties:
         kind:
+          description: "duty_form adalah isi Surat Tugas (judul, nomor, Dasar, Kepada, Untuk) dan hanya untuk ST. travel_form adalah formulir SPD halaman depan (sepuluh baris) dan hanya untuk SPD. itinerary adalah halaman belakang SPD. Blok yang bukan milik jenis naskahnya ditolak pada blocks.N.kind (ALG-009)."
           type: string
           enum:
             - letterhead
             - heading
             - text
             - field
+            - duty_form
+            - travel_form
             - members
             - destinations
             - itinerary

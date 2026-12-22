@@ -45,6 +45,8 @@ export const SSK_TEMPLATE_BLOCK_KINDS = [
   "heading",
   "text",
   "field",
+  "duty_form",
+  "travel_form",
   "members",
   "destinations",
   "itinerary",
@@ -52,6 +54,12 @@ export const SSK_TEMPLATE_BLOCK_KINDS = [
   "signature"
 ] as const;
 export type SskTemplateBlockKind = (typeof SSK_TEMPLATE_BLOCK_KINDS)[number];
+
+/** The letter a fixed form belongs to (ALG-009); every other block fits both. */
+const FORM_OF: Partial<Record<SskTemplateBlockKind, SskDocumentType>> = {
+  duty_form: "st",
+  travel_form: "spd"
+};
 
 /**
  * The closed list of values a `field` block may name. A copy of the contract's
@@ -104,6 +112,7 @@ export const VERSION_MESSAGES = {
   blocks: "Isi 1 sampai 60 blok.",
   block: "Blok tidak sah.",
   blockKind: "Jenis blok tidak dikenal.",
+  blockOtherLetter: "Blok ini milik jenis naskah yang lain.",
   blockText:
     "Isi teks 1 sampai 2000 karakter, tanpa tanda kurung sudut: templat bukan HTML.",
   blockTextNotAllowed: "Jenis blok ini tidak memuat teks.",
@@ -462,6 +471,18 @@ export function validateTemplateWrite(
 
       const kind = entry.kind;
       const block: TemplateBlockInput = { kind };
+      const letter = FORM_OF[kind];
+
+      if (
+        letter !== undefined &&
+        oneOf(SSK_DOCUMENT_TYPES, raw.documentType) &&
+        letter !== raw.documentType
+      ) {
+        errors.push({
+          field: `${at}kind`,
+          message: VERSION_MESSAGES.blockOtherLetter
+        });
+      }
 
       if (kind === "heading" || kind === "text") {
         const text = typeof entry.text === "string" ? entry.text.trim() : null;

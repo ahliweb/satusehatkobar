@@ -388,6 +388,9 @@ Sistem HARUS mencetak ST dan SPD dengan susunan Lampiran I Peraturan Bupati Kota
 
 - **TST-049-1:** Given ST puskesmas sudah terbit, When operator membuka pratinjau cetak, Then kop memuat pemerintah kabupaten, dinas kesehatan, dan nama puskesmas yang ditebalkan.
 - **TST-049-2:** Given SPD untuk satu pelaksana, When operator mencetaknya, Then keluar dua halaman A4 dengan halaman belakang berisi kolom tiba dan berangkat.
+- **TST-049-3:** Given ST berbiaya yang disetujui, When SPD satu pelaksana dicetak, Then sepuluh baris formulir tampil bernomor, termasuk alat angkut, tempat berangkat, lama perjalanan, akun, dan nomor ST-nya.
+- **TST-049-4:** Given SPD dengan sampai empat tujuan, When halaman belakangnya dicetak, Then bagian I sampai VIII tampil berurutan.
+- **TST-049-5:** Given ST dengan empat pelaksana, When dicetak, Then Dasar, Kepada, dan Untuk tampil berurutan pada satu halaman A4.
 
 ### REQ-050 Penanda tangan SPD terpisah
 
@@ -476,7 +479,7 @@ Sistem HARUS menolak setiap baca dan tulis di luar cakupan pengguna, baik di API
 
 ### REQ-034 Biaya hanya bagi yang berkepentingan
 
-Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri.
+Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri. Akun yang dibebani tercetak pada SPD tanpa jumlah uang (ALG-009 butir 10), sehingga pembaca cetakan melihatnya.
 
 - **Persona:** PSN-03
 - **Prioritas:** Must
@@ -485,6 +488,7 @@ Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuj
 - **TST-034-1:** Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
 - **TST-034-2:** Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
 - **TST-034-3:** Given ST berbiaya pada tenant yang diekspor, When operator menjalankan ekspor keluar, Then baris biaya di folder sama dengan basis data dan lebih dari nol, sedangkan peran worker tetap ditolak membacanya.
+- **TST-034-4:** Given operator surat mencetak SPD, When cetakan tampil, Then akun pembebanan tampil tanpa satu pun jumlah uang.
 
 ### REQ-035 NIP tersamar
 

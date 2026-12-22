@@ -599,7 +599,8 @@ export async function submit(
 
 /**
  * A complete order of `unitId` written by `userId`, with a cost or without, ready to
- * submit. Returns the order as of its last write.
+ * submit. Returns the order as of its last write. `costsOf` gives other costs than the
+ * default ones; it gets the executors of the order, whose ids a cost line may name.
  */
 export async function readyOrder(
   tx: Bun.TransactionSQL,
@@ -607,13 +608,22 @@ export async function readyOrder(
   unitId: string,
   executors: string[],
   withCost: boolean,
-  title = "Supervisi program Contoh"
+  title = "Supervisi program Contoh",
+  costsOf: (
+    members: readonly { id: string }[]
+  ) => Record<string, unknown> = () => ({})
 ) {
   const draft = await makeDraft(tx, userId, unitId, title);
   let order = await fill(tx, userId, draft.id, draft.rowVersion, executors);
 
   if (withCost) {
-    const costed = await writeCosts(tx, userId, order.id, order.rowVersion);
+    const costed = await writeCosts(
+      tx,
+      userId,
+      order.id,
+      order.rowVersion,
+      costsOf(order.members)
+    );
 
     if (costed.outcome !== "ok") {
       throw new Error(`costs refused: ${JSON.stringify(costed)}`);

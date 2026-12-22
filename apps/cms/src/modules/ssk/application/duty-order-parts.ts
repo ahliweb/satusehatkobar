@@ -49,6 +49,7 @@ export type CostLineView = {
 
 /** A member with the full employee number: only for the snapshot of a round. */
 export type MemberFacts = MemberView & {
+  institutionName: string | null;
   employeeNumber: string | null;
   travelClass: string | null;
   sortNo: number;
@@ -65,6 +66,7 @@ type MemberRow = {
   position_title: string | null;
   travel_class: string | null;
   unit_name: string | null;
+  institution_name: string | null;
 };
 
 /**
@@ -82,7 +84,8 @@ export async function readMemberFacts(
            p.display_name AS name, e.employee_no,
            sp.rank_grade, sp.travel_class,
            coalesce(sp.position_title, t.job_title) AS position_title,
-           coalesce(spo.office_name, tuo.office_name) AS unit_name
+           coalesce(spo.office_name, tuo.office_name) AS unit_name,
+           coalesce(spi.office_name, tui.office_name) AS institution_name
     FROM awcms_ssk_duty_order_members m
     JOIN awcms_hr_employments e
       ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
@@ -96,11 +99,17 @@ export async function readMemberFacts(
       ON spu.tenant_id = sp.tenant_id AND spu.id = sp.unit_id
     LEFT JOIN awcms_offices spo
       ON spo.tenant_id = spu.tenant_id AND spo.id = spu.office_id
+    LEFT JOIN awcms_offices spi
+      ON spi.tenant_id = spu.tenant_id AND spi.id = spu.institution_office_id
     LEFT JOIN awcms_hr_employment_terms t
       ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
      AND t.effective_to IS NULL AND t.status <> 'terminated'
     LEFT JOIN awcms_offices tuo
       ON tuo.tenant_id = t.tenant_id AND tuo.id = t.office_id
+    LEFT JOIN awcms_ssk_units tu
+      ON tu.tenant_id = t.tenant_id AND tu.office_id = t.office_id
+    LEFT JOIN awcms_offices tui
+      ON tui.tenant_id = tu.tenant_id AND tui.id = tu.institution_office_id
     WHERE m.tenant_id = ${tenantId} AND m.duty_order_id = ${dutyOrderId}::uuid
     ORDER BY m.sort_no, m.id
   `) as MemberRow[];
@@ -114,6 +123,7 @@ export async function readMemberFacts(
     positionTitle: row.position_title ?? "-",
     unitName: row.unit_name ?? "-",
     isLead: row.is_lead,
+    institutionName: row.institution_name,
     employeeNumber: row.employee_no,
     travelClass: row.travel_class,
     sortNo: row.sort_no
@@ -130,6 +140,7 @@ export async function readMembers(
 
   return facts.map(
     ({
+      institutionName: _institution,
       employeeNumber: _number,
       travelClass: _class,
       sortNo: _sort,
