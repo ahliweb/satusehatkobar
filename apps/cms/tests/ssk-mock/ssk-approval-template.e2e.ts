@@ -1,7 +1,7 @@
 /**
  * Stage 11.1 evidence of issue S1/05: every scenario of REQ-032 (approval flow,
- * TST-032-1 and TST-032-2) and REQ-029 (letter templates, TST-029-1 and
- * TST-029-2) runs in a real browser against the mock generated from the contract
+ * TST-032-1 and TST-032-2) and REQ-029 (letter templates, TST-029-1 to
+ * TST-029-3) runs in a real browser against the mock generated from the contract
  * (`tools/ssk/mock.ts`), through the harness pages `/policies` and `/templates`.
  *
  * The mock keeps no state, so what a test can prove is the screen's side of each
@@ -694,7 +694,7 @@ test.describe("REQ-029 Mengelola templat naskah", () => {
     ["st", ["letterhead", "duty_form", "initials", "signature"]],
     ["spd", ["letterhead", "travel_form", "initials", "signature", "itinerary"]]
   ] as const) {
-    test(`REQ-049 the standard structure of the ${type} fills an empty letter in one step`, async ({
+    test(`TST-029-3 the standard structure of the ${type} fills an empty letter in one step`, async ({
       page
     }) => {
       const standard = page.getByRole("button", { name: "Pakai susunan baku" });

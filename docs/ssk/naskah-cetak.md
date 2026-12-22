@@ -58,7 +58,7 @@ Templat adalah daftar blok yang disusun admin lembaga di layar Templat naskah. S
 | ST | Kop surat, Isi Surat Tugas, Kotak paraf, Tanda tangan |
 | SPD | Kop surat, Formulir SPD, Kotak paraf, Tanda tangan, Halaman belakang SPD |
 
-Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk naskah yang bentuknya berbeda. Surat yang sudah terbit tidak mengikuti templat baru: isinya dibekukan saat terbit.
+Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk naskah yang bentuknya berbeda. Surat yang sudah terbit tidak mengikuti templat baru: isinya dibekukan saat terbit. Sebaliknya, bentuk tiap blok milik aplikasi, bukan templat: surat baru dari templat lama memakai daftar blok templat itu dengan bentuk blok yang sekarang.
 
 ## 4. Yang tidak diatur dan menjadi usulan
 

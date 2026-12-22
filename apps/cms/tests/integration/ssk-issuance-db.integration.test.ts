@@ -57,6 +57,8 @@ import {
 import {
   approveAllAs,
   enter,
+  fill,
+  makeDraft,
   readyOrder,
   refusedInSavepoint,
   Rollback,
@@ -173,9 +175,42 @@ async function adminRolledBack<T>(
 }
 
 /**
- * A complete order written, submitted and approved by the whole flow of its unit.
- * The flow of a bidang is: head, secretary, (finance when there is a cost), final.
+ * Submits an order of the bidang and approves it by the whole flow of its unit:
+ * head, secretary, (finance when there is a cost), final.
  */
+async function approve(
+  tx: Bun.TransactionSQL,
+  order: { id: string; rowVersion: number },
+  withCost = false
+): Promise<{ id: string; rowVersion: number }> {
+  const submitted = await submit(
+    tx,
+    world.users.creatorBidang,
+    order.id,
+    order.rowVersion
+  );
+
+  if (submitted.outcome !== "ok") {
+    throw new Error(`submit refused: ${JSON.stringify(submitted)}`);
+  }
+
+  const chain = [world.users.headBidang, world.users.sekretaris];
+
+  if (withCost) {
+    chain.push(world.users.keuanganDinas);
+  }
+
+  chain.push(world.users.kadis);
+  await approveAllAs(tx, order.id, chain);
+
+  const rows = (await tx`
+    SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+  `) as { row_version: number }[];
+
+  return { id: order.id, rowVersion: rows[0]!.row_version };
+}
+
+/** A complete order written, submitted and approved. */
 async function approvedOrder(
   tx: Bun.TransactionSQL,
   options: {
@@ -195,31 +230,8 @@ async function approvedOrder(
     options.title,
     options.costsOf
   );
-  const submitted = await submit(
-    tx,
-    world.users.creatorBidang,
-    order.id,
-    order.rowVersion
-  );
 
-  if (submitted.outcome !== "ok") {
-    throw new Error(`submit refused: ${JSON.stringify(submitted)}`);
-  }
-
-  const chain = [world.users.headBidang, world.users.sekretaris];
-
-  if (options.withCost) {
-    chain.push(world.users.keuanganDinas);
-  }
-
-  chain.push(world.users.kadis);
-  await approveAllAs(tx, order.id, chain);
-
-  const rows = (await tx`
-    SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
-  `) as { row_version: number }[];
-
-  return { id: order.id, rowVersion: rows[0]!.row_version };
+  return approve(tx, order, options.withCost);
 }
 
 async function issue(
@@ -1041,7 +1053,106 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       });
     });
 
-    test("TST-049-3, TST-034-4: the ten rows of an SPD come from the approved round, with the account and no amount", async () => {
+    test("TST-049-5: an order without a written basis names the agenda it was made from, on the days of its own time zone", async () => {
+      await adminRolledBack(async (tx) => {
+        // 12 February 00:30 to 14 February 23:30 in WIB; in UTC the first is the 11th.
+        const agenda = (await tx`
+          INSERT INTO awcms_ssk_agendas
+            (tenant_id, unit_id, title, starts_at, ends_at, location_text, created_by)
+          VALUES (${TENANT}, ${world.units.bidang}::uuid, 'Pembinaan Contoh',
+                  '2027-02-11T17:30:00Z', '2027-02-14T16:30:00Z', 'Lokasi Contoh',
+                  ${world.users.creatorBidang}::uuid)
+          RETURNING id
+        `) as { id: string }[];
+
+        await tx`UPDATE awcms_ssk_agendas SET status = 'proposed', row_version = 2 WHERE id = ${agenda[0]!.id}::uuid`;
+        await tx`UPDATE awcms_ssk_agendas SET status = 'confirmed', row_version = 3 WHERE id = ${agenda[0]!.id}::uuid`;
+
+        const draft = await makeDraft(
+          tx,
+          world.users.creatorBidang,
+          world.units.bidang,
+          "Supervisi program Contoh",
+          agenda[0]!.id
+        );
+        const order = await fill(
+          tx,
+          world.users.creatorBidang,
+          draft.id,
+          draft.rowVersion,
+          [world.employments.execBidang],
+          { basisText: null }
+        );
+        const result = await issue(tx, await approve(tx, order));
+
+        if (result.outcome !== "ok") {
+          throw new Error(`issue refused: ${JSON.stringify(result)}`);
+        }
+
+        expect(
+          await printHtml(
+            tx,
+            world.users.operatorDinas,
+            result.documents[0]!.id
+          )
+        ).toContain(
+          "<h2>Dasar</h2><p>Agenda Pembinaan Contoh, 12 sampai 14 Februari 2027</p>"
+        );
+      });
+    });
+
+    test("TST-049-3, TST-049-5: the letters say what was approved, not what the order holds now", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await approvedOrder(tx, { withCost: true });
+        const later = "Diubah sesudah disetujui";
+
+        // The guards refuse these writes. Only a superuser who switches them off can
+        // show which of the two copies the letters are written from.
+        await tx.unsafe("SET LOCAL session_replication_role = replica");
+        await tx`
+          UPDATE awcms_ssk_duty_orders
+          SET title = ${later}, task_text = ${later}, basis_text = ${later},
+              depart_from = ${later}, transport_mode = ${later}
+          WHERE id = ${order.id}::uuid
+        `;
+        await tx`
+          UPDATE awcms_ssk_duty_order_destinations SET place_text = ${later}
+          WHERE duty_order_id = ${order.id}::uuid
+        `;
+        await tx`
+          UPDATE awcms_ssk_duty_order_cost_lines
+          SET funding_source = ${later}, account_code = ${later}
+          WHERE duty_order_id = ${order.id}::uuid
+        `;
+        await tx`
+          UPDATE awcms_ssk_staff_positions SET rank_grade = ${later}
+          WHERE employment_id = ${world.employments.execBidang}::uuid
+        `;
+        await tx.unsafe("SET LOCAL session_replication_role = origin");
+
+        const result = await issue(tx, order);
+
+        if (result.outcome !== "ok") {
+          throw new Error(`issue refused: ${JSON.stringify(result)}`);
+        }
+
+        expect(result.documents).toHaveLength(2);
+
+        for (const document of result.documents) {
+          const html = await printHtml(
+            tx,
+            world.users.operatorDinas,
+            document.id
+          );
+
+          expect(html).not.toContain(later);
+          expect(html).toContain("Supervisi program Contoh");
+          expect(html).toContain("Penata (III/c)");
+        }
+      });
+    });
+
+    test("TST-049-3, TST-034-4: the ten rows of an SPD, with the account and no amount", async () => {
       await rolledBack(async (tx) => {
         const { documents } = await issued(tx, {
           withCost: true,

@@ -54,7 +54,7 @@ Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`;
 
 Auditor membaca semua unit tanpa hak tulis. Penetapannya wajib bertanggal akhir, dan setiap pembukaan dokumen serta biaya olehnya diaudit seperti pengguna lain.
 
-Operator surat tidak punya izin biaya: di layar ia hanya melihat keterangan berbiaya (TST-034-1). Formulir SPD menurut Lampiran I meminta akun yang dibebani, jadi cetakannya memuat akun itu tanpa satu pun jumlah uang (REQ-034, ALG-009 butir 10). Siapa pun yang boleh membuka cetakan (`ssk.documents.read`) melihatnya, bersama NIP lengkap, dan setiap pembukaan dicatat di jejak audit. Di database, akun itu disalin saat pengajuan ke bagian putaran yang dijaga izin yang sama; baris biayanya tetap tertutup.
+Operator surat tidak punya izin biaya: di layar ia hanya melihat keterangan berbiaya (TST-034-1). Formulir SPD menurut Lampiran I meminta akun yang dibebani, jadi cetakannya memuat akun itu, atau sumber dananya bila kode rekening kosong (REQ-034, ALG-009 butir 10). Jumlah uang tidak ikut. Kedua isian itu teks bebas sampai daftar pilihannya ada (OD-05), jadi angka yang diketik pembuat di sana ikut tercetak. Siapa pun yang boleh membuka cetakan (`ssk.documents.read`) melihatnya, bersama NIP lengkap, dan setiap pembukaan dicatat di jejak audit. Di database, keduanya disalin saat pengajuan ke bagian putaran yang dijaga izin yang sama; baris biayanya tetap tertutup.
 
 ## 6. Pengelola teknis
 

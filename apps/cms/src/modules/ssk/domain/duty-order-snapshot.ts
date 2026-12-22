@@ -208,6 +208,26 @@ export const SNAPSHOT_SECTIONS = [
 export type SnapshotSection = (typeof SNAPSHOT_SECTIONS)[number];
 
 /**
+ * The executors of a round, reduced to what an earlier round stored about them. A
+ * round submitted before a release that records one more fact cannot say whether that
+ * fact changed, so its absence alone must not mark the executors as changed.
+ */
+function membersAsRecordedIn(
+  earlier: CanonicalValue | undefined,
+  members: CanonicalValue | undefined
+): CanonicalValue {
+  const recorded = new Set(
+    asList(earlier).flatMap((member) => Object.keys(asRecord(member)))
+  );
+
+  return asList(members).map((member) =>
+    Object.fromEntries(
+      Object.entries(asRecord(member)).filter(([key]) => recorded.has(key))
+    )
+  );
+}
+
+/**
  * The sections of the content that differ from the previous round (TST-020-2).
  * It compares the masked snapshot and the costs part, which is all the creator of
  * a resubmission may read; the employee number of the same person is not compared
@@ -235,7 +255,9 @@ export function changedSections(
     changed.push("basics");
   }
 
-  if (differs(before.members, after.members)) {
+  if (
+    differs(before.members, membersAsRecordedIn(before.members, after.members))
+  ) {
     changed.push("members");
   }
 

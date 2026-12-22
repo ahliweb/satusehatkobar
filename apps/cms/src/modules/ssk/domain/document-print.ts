@@ -159,8 +159,9 @@ function clause(label: string | undefined, content: string): string {
 
 /**
  * The numbered form of a travel order. A row with an empty number belongs to the item
- * above it, whose number cell spans them all. A numbered row of four cells holds the
- * titles of the columns below it (the companions).
+ * above it, whose number cell spans them all. Only the label of a row is a header: the
+ * titles beside `Pengikut` are plain cells, because a column header in the middle of a
+ * table is read out with every row below it, the budget and the remarks included.
  */
 function formTable(rows: readonly string[][]): string {
   const body = rows.map(([number = "", label = "", ...values], index) => {
@@ -174,18 +175,12 @@ function formTable(rows: readonly string[][]): string {
       number === ""
         ? ""
         : `<td class="no"${span > 1 ? ` rowspan="${span}"` : ""}>${escapeHtml(number)}</td>`;
-    const titles = number !== "" && values.length > 1;
+    const wide = values.length === 1 ? ' colspan="2"' : "";
     const cells = values
-      .map((value, at) => {
-        const wide = values.length === 1 && at === 0 ? ' colspan="2"' : "";
-
-        return titles
-          ? `<th scope="col">${escapeHtml(value)}</th>`
-          : `<td${wide}>${escapeHtml(value)}</td>`;
-      })
+      .map((value) => `<td${wide}>${escapeHtml(value)}</td>`)
       .join("");
 
-    return `<tr${number === "" && values.length === 1 ? ' class="more"' : ""}>${first}<th scope="${titles ? "col" : "row"}">${escapeHtml(label)}</th>${cells}</tr>`;
+    return `<tr${number === "" && values.length === 1 ? ' class="more"' : ""}>${first}<th scope="row">${escapeHtml(label)}</th>${cells}</tr>`;
   });
 
   return `<table class="form"><tbody>${body.join("")}</tbody></table>`;

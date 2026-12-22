@@ -732,6 +732,52 @@ describe("the closing of a letter (ALG-009 items 4 and 11)", () => {
   });
 });
 
+describe("a template published before the fixed forms (REQ-029, REQ-049)", () => {
+  const print = (over: Partial<SnapshotFacts>): Block[] =>
+    blocksOf(
+      buildDocumentSnapshot(
+        [
+          { kind: "letterhead" },
+          { kind: "heading" },
+          { kind: "members" },
+          { kind: "initials" },
+          { kind: "signature" },
+          { kind: "itinerary" }
+        ],
+        { ...facts, ...over }
+      )
+    );
+
+  test("a new letter has no numbered form, and each of its blocks has its present shape", () => {
+    const duty = print({});
+    const travel = print({ documentType: "spd" });
+
+    expect(duty.map((block) => block.kind)).toEqual([
+      "letterhead",
+      "heading",
+      "members",
+      "initials",
+      "signature",
+      "itinerary"
+    ]);
+    expect(travel.map((block) => block.kind)).toEqual([
+      "letterhead",
+      "heading",
+      "members",
+      "initials",
+      "signature",
+      "legs",
+      "remarks",
+      "signature"
+    ]);
+    expect(travel[3]!.lines![0]).toBe("Paraf hierarki");
+    expect(travel[4]!.lines!.slice(0, 2)).toEqual([
+      `Dikeluarkan di ${BLANK}`,
+      "Tanggal 3 Februari 2027"
+    ]);
+  });
+});
+
 describe("the print form of an issued document", () => {
   test("the ten rows are one table: a number spans its rows and each label is a row head", () => {
     const html = renderDocumentHtml({
@@ -754,8 +800,10 @@ describe("the print form of an issued document", () => {
       '<th scope="row">a. Lamanya perjalanan dinas</th><td colspan="2">a. 3 hari</td>'
     );
     expect(html).toContain(
-      '<th scope="col">Pengikut: nama</th><th scope="col">Tanggal lahir</th><th scope="col">Keterangan</th>'
+      '<th scope="row">Pengikut: nama</th><td>Tanggal lahir</td><td>Keterangan</td>'
     );
+    // A column header here would be announced with every row below it.
+    expect(html).not.toContain('scope="col"');
     expect(html).toContain(
       '<tr><th scope="row">1.</th><td></td><td></td></tr>'
     );

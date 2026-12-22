@@ -34,7 +34,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-026 | UI-08, UI-09 | THR-002 | tidak ada | TST-026-1, TST-026-2 | `sskDocumentPrint`, `sskDocumentList` |
 | REQ-027 | UI-08 | THR-011, THR-012 | ALG-002 | TST-027-1, TST-027-2 | `sskSignedFileUpload`, `sskSignedFileDownload` |
 | REQ-028 | UI-08 | THR-008 | ALG-002, ALG-004 | TST-028-1, TST-028-2 | `sskDocumentRevoke` |
-| REQ-029 | UI-12 | THR-013 | tidak ada | TST-029-1, TST-029-2 | `sskTemplateList`, `sskTemplateCreate`, `sskTemplatePublish` |
+| REQ-029 | UI-12 | THR-013 | tidak ada | TST-029-1, TST-029-2, TST-029-3 | `sskTemplateList`, `sskTemplateCreate`, `sskTemplatePublish` |
 | REQ-049 | UI-09, UI-12 | tidak ada | ALG-009 | TST-049-1, TST-049-2, TST-049-3, TST-049-4, TST-049-5 | `sskDocumentPrint`, `sskTemplateList` |
 | REQ-050 | UI-08, UI-10 | THR-003 | ALG-004, ALG-009 | TST-050-1, TST-050-2 | `sskDocumentIssue`, `sskOfficeHolderList` |
 | REQ-051 | UI-05 | tidak ada | ALG-009 | TST-051-1, TST-051-2 | `sskDutyCostsReplace` |

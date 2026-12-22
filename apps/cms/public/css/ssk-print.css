@@ -226,7 +226,7 @@ dd::before {
   text-align: center;
 }
 
-.form th[scope="row"] {
+.form th {
   width: 46%;
 }
 

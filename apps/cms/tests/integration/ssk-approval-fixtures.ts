@@ -471,17 +471,18 @@ export function enter(
   });
 }
 
-/** A draft written by `userId` for `unitId`. */
+/** A draft written by `userId` for `unitId`, made from `agendaId` when it is given. */
 export async function makeDraft(
   tx: Bun.TransactionSQL,
   userId: string,
   unitId: string,
-  title = "Supervisi program Contoh"
+  title = "Supervisi program Contoh",
+  agendaId: string | null = null
 ) {
   const ctx = await enter(tx, userId, "ssk.duty_orders.create");
   const result = await createDutyOrder(tx, ctx, {
     unitId,
-    agendaId: null,
+    agendaId,
     title
   });
 

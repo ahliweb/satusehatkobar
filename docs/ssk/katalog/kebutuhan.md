@@ -377,6 +377,7 @@ Sistem HARUS menerbitkan perubahan templat naskah sebagai versi baru yang disetu
 
 - **TST-029-1:** Given draf templat disusun admin A, When admin B menerbitkannya, Then versi baru berlaku untuk dokumen berikutnya.
 - **TST-029-2:** Given draf templat disusun admin A, When admin A mencoba menerbitkannya, Then sistem menolak.
+- **TST-029-3:** Given daftar blok templat masih kosong, When admin memilih "Pakai susunan baku", Then blok susunan Lampiran I untuk naskah itu terisi berurutan dan belum tersimpan.
 
 ### REQ-049 Bentuk cetak menurut tata naskah daerah
 
@@ -479,7 +480,7 @@ Sistem HARUS menolak setiap baca dan tulis di luar cakupan pengguna, baik di API
 
 ### REQ-034 Biaya hanya bagi yang berkepentingan
 
-Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri. Akun yang dibebani tercetak pada SPD tanpa jumlah uang (ALG-009 butir 10), sehingga pembaca cetakan melihatnya.
+Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri. Akun yang dibebani, atau sumber dananya bila kode rekening kosong, tercetak pada SPD tanpa jumlah uang (ALG-009 butir 10), sehingga pembaca cetakan melihatnya.
 
 - **Persona:** PSN-03
 - **Prioritas:** Must

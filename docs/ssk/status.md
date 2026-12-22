@@ -45,7 +45,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 - Sumber dana dan kode rekening masih isian teks bebas. Daftar pilihan yang diisi admin (OD-05) belum punya tabel, izin, rute, atau layar.
 - Kode klasifikasi 094 untuk jalur kertas (OD-03, 22 Desember 2026) belum dipakai di mana pun: pola nomor resmi belum ditetapkan, nomor terbit berawalan `CONTOH/`, dan kolom Kode No. pada cetakan SPD masih titik-titik.
 - Pangkat, golongan, jabatan, dan tingkat biaya pegawai punya tabel (`awcms_ssk_staff_positions`), tetapi belum punya rute atau layar untuk mengisinya (#249). Sampai ada, surat mencetak titik-titik untuk pangkat dan tingkat biaya, dan jabatannya diambil dari data kepegawaian platform.
-- Akun yang dibebani tercetak pada SPD tanpa jumlah uang, jadi operator surat melihat akun itu walaupun tidak punya izin biaya ([access-control.md](access-control.md) bagian 5).
+- Akun yang dibebani, atau sumber dananya bila kode rekening kosong, tercetak pada SPD, jadi operator surat melihatnya walaupun tidak punya izin biaya. Jumlah uang tidak ikut, kecuali seseorang mengetiknya di salah satu isian teks bebas itu ([access-control.md](access-control.md) bagian 5).
 - Isi surat yang sudah terbit tidak berubah, tetapi tata letaknya mengikuti lembar gaya yang terpasang: cetakan ulang surat lama memakai ukuran huruf dan jarak yang baru.
 - Belum ada penilaian hukum. Kolom dasar hukum di [dpia.md](dpia.md) adalah usulan untuk diperiksa.
 
@@ -54,7 +54,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 ### 2026-12-22 - v0.2.43
 
 - Bentuk cetak ST dan SPD menurut Lampiran I ada di kode (#250): migrasi 9028 (dua blok formulir dan batasannya per jenis naskah), tombol "Pakai susunan baku" di layar Templat naskah, dan sepuluh baris SPD yang diisi dari putaran yang disetujui. Belum dipasang di server.
-- Yang tidak boleh diasumsikan: isian pangkat dan tingkat biaya belum ada (#249), logo kop belum ada (#251), dan akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang.
+- Yang tidak boleh diasumsikan: isian pangkat dan tingkat biaya belum ada (#249), logo kop belum ada (#251), dan akun atau sumber dana yang dibebani terbaca pada cetakan SPD.
 
 ### 2026-12-22 - v0.2.42
 
