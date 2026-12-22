@@ -184,7 +184,7 @@ tables:
       - "duty_order_id | uuid | wajib | S1 | FK awcms_ssk_duty_orders"
       - "round_no | smallint | wajib | S1 | mulai 1"
       - "policy_id | uuid | wajib | S1 | versi kebijakan yang dipakai"
-      - "snapshot | jsonb | wajib | S2 | isi ST tanpa NIP lengkap dan tanpa biaya: nama, NIP tersamar (nipMasked), pangkat, jabatan pelaksana saat itu"
+      - "snapshot | jsonb | wajib | S2 | isi ST tanpa NIP lengkap dan tanpa biaya: nama, NIP tersamar (nipMasked), pangkat, jabatan, unit, dan lembaga (institutionName) pelaksana saat itu"
       - "content_sha256 | text | wajib | S1 | sidik jari JSON kanonis dari isi LENGKAP (cuplikan tersamar, NIP lengkap, dan biaya disatukan kembali)"
       - "changed_sections | text[] | wajib | S1 | bagian isi yang berbeda dari putaran sebelumnya: basics, members, destinations, costs; kosong pada putaran 1"
   - name: awcms_ssk_duty_order_round_parts
@@ -196,7 +196,7 @@ tables:
       - "round_id | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds"
       - "duty_order_id | uuid | wajib | S1 | salinan dari putaran untuk kebijakan RLS"
       - "part_kind | text | wajib | S1 | costs atau identities"
-      - "content | jsonb | wajib | S2 | costs: {lines, total}; identities: [{sortNo, employeeNumber}] dengan NIP lengkap"
+      - "content | jsonb | wajib | S2 | costs: {lines, total}; identities: [{sortNo, employeeNumber, budgetCodes}] dengan NIP lengkap dan akun yang dibebani tanpa jumlah uang (ALG-009); budgetCodes tidak ada pada putaran yang diajukan sebelum blok formulir SPD ada"
   - name: awcms_ssk_approval_steps
     purpose: Langkah nyata satu putaran.
     class: S1
@@ -260,7 +260,7 @@ tables:
       - "document_type | text | wajib | S1 | st atau spd"
       - "version | integer | wajib | S1 | naik satu per terbit"
       - "status | text | wajib | S1 | draft, published, retired"
-      - "body | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas"
+      - "body | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas. Blok duty_form hanya pada ST dan travel_form hanya pada SPD (CHECK, sql/9028)"
       - "legal_basis | text | wajib | S0 | peraturan yang diikuti bentuknya, misalnya Perbup 7/2025 Lampiran I"
       - "signer_title | text | opsional | S1 | sebutan penerbit SPD: Pejabat Pembuat Komitmen atau Pengguna Anggaran/Kuasa Pengguna Anggaran (OD-04); hanya untuk SPD"
       - "effective_from | date | opsional | S1 | wajib saat terbit; naskah memakai versi terbit dengan effective_from terbesar yang tidak melewati tanggal naskah"

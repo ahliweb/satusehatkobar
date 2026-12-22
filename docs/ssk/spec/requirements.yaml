@@ -505,8 +505,11 @@ requirements:
     scenarios:
       - Given ST puskesmas sudah terbit, When operator membuka pratinjau cetak, Then kop memuat pemerintah kabupaten, dinas kesehatan, dan nama puskesmas yang ditebalkan.
       - Given SPD untuk satu pelaksana, When operator mencetaknya, Then keluar dua halaman A4 dengan halaman belakang berisi kolom tiba dan berangkat.
+      - Given ST berbiaya yang disetujui, When SPD satu pelaksana dicetak, Then sepuluh baris formulir tampil bernomor, termasuk alat angkut, tempat berangkat, lama perjalanan, akun, dan nomor ST-nya.
+      - Given SPD dengan sampai empat tujuan, When halaman belakangnya dicetak, Then bagian I sampai VIII tampil berurutan.
+      - Given ST dengan empat pelaksana, When dicetak, Then Dasar, Kepada, dan Untuk tampil berurutan pada satu halaman A4.
     ui: [UI-09, UI-12]
-    tbl: [awcms_ssk_document_templates, awcms_ssk_documents, awcms_ssk_units]
+    tbl: [awcms_ssk_document_templates, awcms_ssk_documents, awcms_ssk_units, awcms_ssk_duty_order_round_parts]
     perm: [ssk.documents.read, ssk.document_templates.read]
     api: [sskDocumentPrint, sskTemplateList]
     thr: []
@@ -672,6 +675,7 @@ requirements:
       - Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
       - Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
       - Given ST berbiaya pada tenant yang diekspor, When operator menjalankan ekspor keluar, Then baris biaya di folder sama dengan basis data dan lebih dari nol, sedangkan peran worker tetap ditolak membacanya.
+      - Given operator surat mencetak SPD, When cetakan tampil, Then akun pembebanan tampil tanpa satu pun jumlah uang.
     ui: [UI-06, UI-07]
     tbl: [awcms_ssk_duty_order_cost_lines, awcms_ssk_duty_order_round_parts]
     perm: [ssk.duty_costs.read]

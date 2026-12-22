@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.2`
+- Version: `v0.3.3`
 - Last updated: `2026-12-22`
-- Changeset: `ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -181,8 +181,25 @@ Aturan tambahan:
 3. **SPD** ditandatangani pemegang jabatan `commitment_officer` di lembaga itu. Bila kosong, seluruh penerbitan ditolak dengan `NO_SPD_ISSUER` sebelum nomor diambil. Sebutannya berasal dari templat.
 4. **Blok tanda tangan** memuat nama, pangkat dan golongan, serta NIP. Pada SPD pangkat tidak dicetak, mengikuti contoh lampirannya.
 5. **Paraf hierarki** berisi jabatan yang menyetujui di bawah penanda tangan, dari yang tertinggi, paling banyak tiga. Langkah yang dilewati tidak dicetak. Letaknya di lembar terakhir ST dan lembar pertama SPD.
-6. **Halaman belakang SPD** mencetak nama tempat berurutan: kedudukan, setiap tujuan, lalu kembali ke kedudukan. Tanggal, nama, dan NIP pejabat setempat dibiarkan kosong karena merekalah yang mengesahkannya.
-7. Rincian biaya **tidak** dicetak pada SPD, karena formulirnya tidak memuatnya.
+6. **Halaman belakang SPD** (blok `itinerary`) mencetak nama tempat berurutan pada bagian I sampai VI: kedudukan, setiap tujuan, lalu kembali ke kedudukan. Tanggal, nama, dan NIP pejabat setempat dibiarkan kosong karena merekalah yang mengesahkannya. Bagian VII catatan lain-lain, VIII PERHATIAN, lalu tanda tangan penerbit.
+7. Rincian biaya **tidak** dicetak pada SPD, karena formulirnya tidak memuatnya. Yang tercetak hanya akun yang dibebani (butir 10).
+8. **Isi ST** (blok `duty_form`) berurutan: judul dan nomor, Dasar, MEMERINTAHKAN, Kepada, Untuk. Dasar memakai dasar yang ditulis pembuat; bila kosong, judul dan tanggal agendanya. Untuk memuat tiga butir: judul dan uraian tugas, tempat, lalu waktu beserta jumlah harinya.
+9. **Formulir SPD** (blok `travel_form`) memuat "Lembar ke", "Kode No.", dan nomor, lalu sepuluh baris menurut tabel di bawah. Isinya dari putaran yang disetujui, bukan dari ST yang sedang berjalan.
+10. **Akun** pada baris 9 adalah kode rekening pada baris biaya pelaksana itu dan baris biaya bersama. Baris tanpa kode rekening memakai sumber dananya. Kode itu disalin tanpa jumlah uang ke bagian `identities` saat ST diajukan, karena operator surat tidak dapat membaca bagian biaya (REQ-034).
+11. **Isian tanpa sumber data** dicetak sebagai titik-titik untuk diisi tangan dan tidak ditebak: "Lembar ke", "Kode No.", tempat penetapan, akun yang tidak tercatat, serta pangkat dan tingkat biaya pelaksana yang jabatannya belum tercatat. Pangkat pegawai yang jabatannya tercatat tanpa pangkat (non-ASN) dicetak "-".
+
+| Baris | Isi | Sumber |
+| ----- | --- | ------ |
+| 1 | Sebutan penerbit SPD | sebutan dari templat, nama dari register pejabat |
+| 2 | Nama/NIP pegawai | pelaksana; NIP penuh |
+| 3 | Pangkat dan golongan, jabatan/instansi, tingkat biaya | pelaksana saat ST diajukan |
+| 4 | Maksud perjalanan dinas | judul ST |
+| 5 | Alat angkut | ST |
+| 6 | Tempat berangkat dan tujuan | ST |
+| 7 | Lama, tanggal berangkat, tanggal kembali | tanggal ST; lama dihitung termasuk hari pertama dan terakhir |
+| 8 | Pengikut | dicetak kosong ([dpia.md](dpia.md)) |
+| 9 | Pembebanan anggaran: instansi dan akun | lembaga pembuat ST; akun menurut butir 10 |
+| 10 | Keterangan lain-lain | nomor ST |
 
 | Keadaan                            | Kop       | Penanda tangan ST                  | Penanda tangan SPD     |
 | ---------------------------------- | --------- | ---------------------------------- | ---------------------- |
@@ -191,7 +208,7 @@ Aturan tambahan:
 | ST pustu                           | Puskesmas | Kepala Puskesmas Contoh 1          | penerbit SPD puskesmas |
 | ST seksi rumah sakit               | RSUD      | Direktur RSUD Pratama Contoh       | penerbit SPD RSUD      |
 
-Halaman belakang menampung empat tujuan. Tujuan kelima dan seterusnya memerlukan lembar tambahan, yang belum dirancang.
+Bagian I sampai VI menampung empat tujuan. Dengan lima tujuan atau lebih, semua tempat dicetak sebagai tabel supaya tidak ada yang hilang; lembar tambahan menurut formulir resmi belum dirancang.
 
 ### ALG-010 Jalur naskah dan tanda tangan elektronik
 
@@ -281,6 +298,10 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.3
+
+- ALG-009: butir 6, 7, dan 8 sampai 11, tabel sepuluh baris SPD, dan cetakan untuk lima tujuan atau lebih (REQ-049, #250).
 
 ### 2026-12-22 - v0.3.2
 
