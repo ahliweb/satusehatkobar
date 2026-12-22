@@ -111,11 +111,12 @@ const READER_KEYS = [
   "ssk.documents.read"
 ] as const;
 
-/** The blocks of every template this file publishes: the letterhead is the unit's. */
+/** The blocks of every template this file publishes: the standard structure of an ST. */
 const TEMPLATE_BLOCKS = [
   { kind: "letterhead" },
-  { kind: "heading", text: "Surat Tugas" },
-  { kind: "field", placeholder: "document.number" }
+  { kind: "duty_form" },
+  { kind: "initials" },
+  { kind: "signature" }
 ] as const;
 
 const REASON = "Tanggal pelaksanaan salah tercetak pada surat.";
@@ -971,11 +972,14 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     });
     await page.goto(`/api/v1/ssk/documents/${document!.id}/print`);
     await expect(page.locator("h1")).toHaveCSS("text-align", "center");
-    await expect(page.locator("h1")).toHaveCSS(
-      "text-decoration-line",
-      "underline"
-    );
+    await expect(page.locator(".clause").first()).toHaveCSS("display", "grid");
     expect(blocked).toEqual([]);
+    // The body in the order of the regulation (TST-049-5).
+    await expect(page.locator(".clause h2")).toHaveText([
+      "Dasar",
+      "Kepada",
+      "Untuk"
+    ]);
 
     // A pegawai who is not the order's own sees no trace of it: not the print either.
     const outside = await api(

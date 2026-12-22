@@ -83,13 +83,14 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 - **Tempat penetapan** dan **Kode No.** belum punya sumber data. Keduanya dicetak sebagai titik-titik.
 - **Pangkat dan tingkat biaya** dicetak dari data jabatan pegawai, tetapi belum ada layar untuk mengisi data itu (#249). Sampai terisi, keduanya dicetak sebagai titik-titik.
 - **Kata penyambung** (Pasal 29) pada ST yang lebih dari satu halaman. ST dengan sampai empat pelaksana muat di satu halaman.
+- **Isian yang sangat panjang** menambah halaman. Satu halaman untuk ST dan dua halaman untuk SPD berlaku untuk isian sepanjang contoh.
 - Lembar tambahan untuk SPD dengan lebih dari empat tujuan. Semua tempat tetap tercetak, sebagai tabel dan bukan kotak I sampai VI.
 - Pengikut pada SPD. Kolomnya dicetak kosong karena tanggal lahir keluarga belum dinilai di [dpia.md](dpia.md).
 - Tembusan (Pasal 32). Contoh ST tidak memuatnya.
 
 ## 7. Cara memeriksa
 
-Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD prototipe menjadi PDF dan memastikan jumlah halamannya; uji peramban aplikasi melakukan hal yang sama atas surat yang benar-benar diterbitkan. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
+Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD prototipe menjadi PDF dan memastikan jumlah halamannya; uji peramban `ssk-letter-print.e2e.ts` melakukan hal yang sama atas surat yang dibuat fungsi cetak aplikasi dari data contoh. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
 
 ## Changelog
 

@@ -23,7 +23,12 @@
  *   TST-028-2  an operator without the final office cannot revoke.
  *   TST-049-1  the letterhead of a puskesmas ST names the government, the health
  *              office and the puskesmas, the last one in bold.
- *   TST-049-2  an SPD has a back sheet with the arrival and departure columns.
+ *   TST-049-2  an SPD has a back sheet with the arrival and departure columns (that it
+ *              is the second of two pages: `tests/ssk-mock/ssk-letter-print.e2e.ts`).
+ *   TST-049-3  the ten numbered rows of an SPD, filled from the approved round.
+ *   TST-049-4  parts I to VIII of the back sheet, in order.
+ *   TST-049-5  Dasar, Kepada and Untuk of an ST, in order (the page count is there too).
+ *   TST-034-4  the letter office sees the account of an SPD and no amount.
  *   TST-050-1  an SPD names the registered signer and the ST names the head.
  *   TST-050-2  without a registered signer nothing is issued and no number is spent.
  * And every guard of `sql/9021` attacked with a statement that must fail: a gap, a
@@ -66,6 +71,7 @@ import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
+import { STANDARD_BLOCKS } from "../../src/lib/ui/ssk-template-screen";
 import {
   getDocumentView,
   listDocumentsOfOrder,
@@ -78,30 +84,20 @@ import {
 } from "../../src/modules/ssk/application/document-issue";
 import { readDocumentForPrint } from "../../src/modules/ssk/application/document-print";
 import { renderDocumentHtml } from "../../src/modules/ssk/domain/document-print";
+import { BLANK } from "../../src/modules/ssk/domain/letter-forms";
 
 const suite = integrationEnabled ? describe : describe.skip;
 
 const DATED_ON = "2027-02-03";
 const REASON = "Tanggal pelaksanaan salah tercetak.";
 
-const ST_BLOCKS = [
-  { kind: "letterhead" },
-  { kind: "heading", text: "SURAT TUGAS" },
-  { kind: "field", placeholder: "document.number" },
-  { kind: "field", placeholder: "duty_order.purpose" },
-  { kind: "members" },
-  { kind: "initials" },
-  { kind: "signature" }
-];
-const SPD_BLOCKS = [
-  { kind: "letterhead" },
-  { kind: "heading", text: "SURAT PERJALANAN DINAS" },
-  { kind: "field", placeholder: "document.number" },
-  { kind: "members" },
-  { kind: "destinations" },
-  { kind: "signature" },
-  { kind: "itinerary" }
-];
+/** The standard structure of the two letters, as the template screen offers it. */
+const ST_BLOCKS = STANDARD_BLOCKS.st.map((kind) => ({ kind }));
+const SPD_BLOCKS = STANDARD_BLOCKS.spd.map((kind) => ({ kind }));
+
+/** Two account codes: one that both executors share, one of the first executor only. */
+const SHARED_ACCOUNT = "CONTOH.5.1.02.04.01.0001";
+const OWN_ACCOUNT = "CONTOH.5.1.02.04.01.0003";
 
 let world: ApprovalWorld;
 let stTemplateId = "";
@@ -138,6 +134,24 @@ async function seedBidangExecutor(
   return employment[0]!.id;
 }
 
+/** The position of `userId` as the personnel record has it (no screen writes it yet). */
+async function seedPosition(
+  userId: string,
+  unitId: string,
+  rankGrade: string,
+  travelClass: string
+): Promise<void> {
+  await getAdminSql()`
+    INSERT INTO awcms_ssk_staff_positions
+      (tenant_id, employment_id, unit_id, rank_grade, position_title, travel_class,
+       effective_from, created_by)
+    SELECT ${TENANT}, e.id, ${unitId}::uuid, ${rankGrade}, 'Pengelola Program Contoh',
+           ${travelClass}, '2026-01-01', ${world.users.auditor}::uuid
+    FROM awcms_hr_employments e
+    WHERE e.tenant_id = ${TENANT} AND e.tenant_user_id = ${userId}::uuid
+  `;
+}
+
 /** A superuser transaction that is always rolled back, for the tests that change the offices. */
 async function adminRolledBack<T>(
   fn: (tx: Bun.TransactionSQL) => Promise<T>
@@ -164,7 +178,12 @@ async function adminRolledBack<T>(
  */
 async function approvedOrder(
   tx: Bun.TransactionSQL,
-  options: { withCost?: boolean; executors?: string[]; title?: string } = {}
+  options: {
+    withCost?: boolean;
+    executors?: string[];
+    title?: string;
+    costsOf?: Parameters<typeof readyOrder>[6];
+  } = {}
 ): Promise<{ id: string; rowVersion: number }> {
   const executors = options.executors ?? [world.employments.execBidang];
   const order = await readyOrder(
@@ -173,7 +192,8 @@ async function approvedOrder(
     world.units.bidang,
     executors,
     options.withCost ?? false,
-    options.title
+    options.title,
+    options.costsOf
   );
   const submitted = await submit(
     tx,
@@ -265,6 +285,21 @@ async function printHtml(
   });
 }
 
+/** Every part is on the page, each after the one before it. */
+function expectInOrder(html: string, parts: readonly string[]): void {
+  let from = 0;
+
+  for (const part of parts) {
+    const at = html.indexOf(part, from);
+
+    if (at < 0) {
+      throw new Error(`not on the page, or before position ${from}: ${part}`);
+    }
+
+    from = at + part.length;
+  }
+}
+
 suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
   beforeAll(async () => {
     await setupIntegrationDatabase();
@@ -297,6 +332,20 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       world.users.plhBidang,
       world.users.auditor,
       "commitment_officer"
+    );
+    // The first executor and the head of the dinas have a recorded position; the
+    // other executors have none, as every person has on a new server.
+    await seedPosition(
+      world.users.execBidang,
+      world.units.bidang,
+      "Penata (III/c)",
+      "C"
+    );
+    await seedPosition(
+      world.users.kadis,
+      world.units.d0,
+      "Pembina Tk. I (IV/b)",
+      "B"
     );
   });
 
@@ -951,7 +1000,132 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       });
     });
 
-    test("TST-049-2: an SPD has a back sheet with the arrival and departure columns", async () => {
+    test("TST-049-5: the body of an ST is Dasar, Kepada and Untuk, with the rank of a recorded position and dots for an unrecorded one", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx, {
+          executors: bidangExecutors.slice(0, 2)
+        });
+        const html = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+
+        expectInOrder(html, [
+          "<h1>SURAT TUGAS</h1>",
+          `NOMOR ${documents[0]!.number}`,
+          "<h2>Dasar</h2><p>Surat Contoh nomor CONTOH/001.</p>",
+          "MEMERINTAHKAN:",
+          "<h2>Kepada</h2>",
+          "Pelaksana Contoh 01",
+          "<dt>Pangkat/gol</dt><dd>Penata (III/c)</dd>",
+          "<dt>NIP</dt><dd>990000000000000101</dd>",
+          "Pelaksana Contoh 11",
+          `<dt>Pangkat/gol</dt><dd>${BLANK}</dd>`,
+          "<dt>NIP</dt><dd>990000000000000111</dd>",
+          "<h2>Untuk</h2>",
+          "Supervisi program Contoh. Melakukan supervisi dan pendampingan.",
+          "Tempat: Puskesmas Contoh 1.",
+          "Waktu: 12 sampai 14 Februari 2027 (3 hari).",
+          "Paraf hierarki",
+          "Kepala Kantor d0,",
+          "Pejabat Contoh 04",
+          "Pembina Tk. I (IV/b)",
+          "NIP 99700010"
+        ]);
+        expect(html).toContain(
+          '<link rel="stylesheet" href="/css/ssk-print.css">'
+        );
+        expect(html).not.toContain("<style");
+        expect(html).not.toContain("<script");
+      });
+    });
+
+    test("TST-049-3, TST-034-4: the ten rows of an SPD come from the approved round, with the account and no amount", async () => {
+      await rolledBack(async (tx) => {
+        const { documents } = await issued(tx, {
+          withCost: true,
+          executors: bidangExecutors.slice(0, 2),
+          costsOf: ([first]) => ({
+            lines: [
+              {
+                component: "daily_allowance",
+                fundingSource: "Sumber Contoh",
+                accountCode: SHARED_ACCOUNT,
+                quantity: "3.00",
+                unitLabel: "hari",
+                unitPrice: "100000.00"
+              },
+              {
+                memberId: first!.id,
+                component: "transport",
+                fundingSource: "Sumber Contoh",
+                accountCode: OWN_ACCOUNT,
+                quantity: "1.00",
+                unitLabel: "kali",
+                unitPrice: "250000.00"
+              }
+            ]
+          })
+        });
+        const own = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[1]!.id
+        );
+        const other = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[2]!.id
+        );
+
+        expect(
+          [...own.matchAll(/<td class="no"[^>]*>(\d+)<\/td>/g)].map(
+            (match) => match[1]
+          )
+        ).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+        expectInOrder(own, [
+          `<dt>Nomor</dt><dd>${documents[1]!.number}</dd>`,
+          "SURAT PERJALANAN DINAS (SPD)",
+          "Pejabat Pembuat Komitmen",
+          "Pejabat Contoh 09",
+          "Pelaksana Contoh 01\nNIP 990000000000000101",
+          "a. Penata (III/c)",
+          "b. Pengelola Program Contoh, Kantor d0",
+          "c. C",
+          "Supervisi program Contoh",
+          "Alat angkut yang dipergunakan",
+          "Mobil dinas",
+          "a. Kantor Contoh",
+          "b. Puskesmas Contoh 1",
+          "a. 3 hari",
+          "b. 12 Februari 2027",
+          "c. 14 Februari 2027",
+          "Pembebanan anggaran",
+          "a. Kantor d0",
+          `b. ${SHARED_ACCOUNT}, ${OWN_ACCOUNT}`,
+          `Surat Tugas Nomor ${documents[0]!.number}`
+        ]);
+
+        // An executor without a recorded position, charged to the shared account only.
+        expectInOrder(other, [
+          "Pelaksana Contoh 11\nNIP 990000000000000111",
+          `a. ${BLANK}`,
+          "b. Pengelola Program Contoh, Kantor d0",
+          `c. ${BLANK}`,
+          `b. ${SHARED_ACCOUNT}</td>`
+        ]);
+        expect(other).not.toContain(OWN_ACCOUNT);
+
+        // The letter office reads this print and may not read a cost (REQ-034).
+        for (const html of [own, other]) {
+          expect(html).not.toMatch(/100[.,]?000|250[.,]?000|300[.,]?000/);
+          expect(html).not.toMatch(/550[.,]?000|\bRp\b/);
+        }
+      });
+    });
+
+    test("TST-049-2, TST-049-4: the back of an SPD has parts I to VIII, the arrival left and the departure right", async () => {
       await rolledBack(async (tx) => {
         const { documents } = await issued(tx, { withCost: true });
         const html = await printHtml(
@@ -960,9 +1134,25 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           documents[1]!.id
         );
 
-        expect(html).toContain('class="back-sheet"');
-        expect(html).toContain("Tiba (tanggal, nama, NIP)");
-        expect(html).toContain("Berangkat (tanggal, nama, NIP)");
+        expectInOrder(html, [
+          'class="legs"',
+          "<strong>I.</strong>",
+          "Berangkat dari (tempat kedudukan)</dt><dd>Kantor Contoh",
+          "<dt>Ke</dt><dd>Puskesmas Contoh 1",
+          "<strong>II.</strong>",
+          "Tiba di</dt><dd>Puskesmas Contoh 1",
+          "Berangkat dari</dt><dd>Puskesmas Contoh 1",
+          "<dt>Ke</dt><dd>Kantor Contoh",
+          "<strong>III.</strong>",
+          "Tiba di</dt><dd>Kantor Contoh",
+          "<strong>IV.</strong>",
+          "<strong>V.</strong>",
+          "<strong>VI.</strong>",
+          "VII. Catatan lain-lain",
+          "VIII. PERHATIAN: PPK yang menerbitkan SPD",
+          "Pejabat Pembuat Komitmen,",
+          "Pejabat Contoh 09"
+        ]);
         expect(html).toContain(
           '<link rel="stylesheet" href="/css/ssk-print.css">'
         );

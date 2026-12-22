@@ -13,10 +13,11 @@
  *
  * The form edits a list of structured blocks: a heading or paragraph with plain
  * text, a field that names a value from the closed list of placeholders, and
- * fixed sections (letterhead, executors, destinations, itinerary, initials,
- * signature). There is no HTML box. The text field refuses angle brackets here
- * and the server refuses them again; values placed into the letter later are
- * escaped when it is rendered.
+ * fixed sections (letterhead, the form of the letter, executors, destinations,
+ * back sheet, initials, signature). There is no HTML box. The text field refuses
+ * angle brackets here and the server refuses them again; values placed into the
+ * letter later are escaped when it is rendered. An empty letter can be filled with
+ * the standard structure of its type (REQ-049); the administrator still saves it.
  *
  * ## Values awaiting the owner
  *

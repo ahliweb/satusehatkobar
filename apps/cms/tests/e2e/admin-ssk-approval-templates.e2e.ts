@@ -190,27 +190,29 @@ async function policyInForce(
   return rows[0]?.id;
 }
 
-/** Drafts a template through the form and returns its id, found by the legal basis typed. */
+/**
+ * Drafts a template of the standard structure (REQ-049) through the form and returns its
+ * id, found by the legal basis typed. The server and the table keep it as it was sent.
+ */
 async function draftTemplate(page: Page, legalBasis: string): Promise<string> {
   await page.locator("#ssk-template-documentType").selectOption("st");
   await page.locator("#ssk-template-legalBasis").fill(legalBasis);
-  await page.locator("#ssk-template-add-block").click();
-  await page.locator("#ssk-template-block-0-kind").selectOption("heading");
-  await page.locator("#ssk-template-block-0-text").fill("SURAT TUGAS CONTOH");
-  await page.locator("#ssk-template-add-block").click();
-  await page.locator("#ssk-template-block-1-kind").selectOption("field");
-  await page
-    .locator("#ssk-template-block-1-placeholder")
-    .selectOption("document.number");
+  await page.getByRole("button", { name: "Pakai susunan baku" }).click();
   await page.locator("#ssk-template-submit").click();
   await expect(page.locator("#ssk-flash")).toHaveText("Draf tersimpan.");
 
   const rows = (await world.sql`
-    SELECT id FROM awcms_ssk_document_templates
+    SELECT id, body FROM awcms_ssk_document_templates
     WHERE tenant_id = ${world.tenantId} AND legal_basis = ${legalBasis}
-  `) as { id: string }[];
+  `) as { id: string; body: unknown }[];
 
   expect(rows).toHaveLength(1);
+  expect(rows[0]!.body).toEqual([
+    { kind: "letterhead" },
+    { kind: "duty_form" },
+    { kind: "initials" },
+    { kind: "signature" }
+  ]);
 
   return rows[0]!.id;
 }

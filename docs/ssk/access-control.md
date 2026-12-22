@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.4`
+- Version: `v0.2.5`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Changeset: `Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -50,9 +50,11 @@ Empat batas aturan ini. Tanda itu melekat pada izin, bukan pada peran atau cakup
 
 Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`; tidak satu pun milik `operator_surat`. Akun operator karena itu tidak pernah diminta faktor kedua maupun verifikasi ulang, termasuk saat menerbitkan nomor dan dokumen. Pemilik menerima keadaan itu sebagai risiko (OD-11, 22 Desember 2026).
 
-## 5. Auditor
+## 5. Auditor dan pembaca cetakan
 
 Auditor membaca semua unit tanpa hak tulis. Penetapannya wajib bertanggal akhir, dan setiap pembukaan dokumen serta biaya olehnya diaudit seperti pengguna lain.
+
+Operator surat tidak punya izin biaya: di layar ia hanya melihat keterangan berbiaya (TST-034-1). Formulir SPD menurut Lampiran I meminta akun yang dibebani, jadi cetakannya memuat akun itu tanpa satu pun jumlah uang (REQ-034, ALG-009 butir 10). Siapa pun yang boleh membuka cetakan (`ssk.documents.read`) melihatnya, bersama NIP lengkap, dan setiap pembukaan dicatat di jejak audit. Di database, akun itu disalin saat pengajuan ke bagian putaran yang dijaga izin yang sama; baris biayanya tetap tertutup.
 
 ## 6. Pengelola teknis
 
@@ -112,6 +114,10 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-22 - v0.2.5
+
+- Bagian 5: pembaca cetakan SPD melihat akun yang dibebani tanpa jumlah uang (REQ-034, #250).
 
 ### 2026-12-22 - v0.2.4
 

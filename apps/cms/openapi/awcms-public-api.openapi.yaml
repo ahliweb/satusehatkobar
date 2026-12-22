@@ -79194,11 +79194,14 @@ components:
       properties:
         kind:
           type: string
+          description: "`duty_form` is the body of a duty letter (title, number, Dasar, Kepada, Untuk) and belongs to `st` only. `travel_form` is the front of a travel order (ten numbered rows) and belongs to `spd` only. `itinerary` is the back sheet of a travel order. A form on the other letter is refused at `blocks.N.kind` (ALG-009)."
           enum:
             - letterhead
             - heading
             - text
             - field
+            - duty_form
+            - travel_form
             - members
             - destinations
             - itinerary

@@ -27,9 +27,7 @@ import {
 } from "../src/lib/ui/ssk-template-screen";
 
 const REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
-const contract = YAML.parse(
-  readFileSync(path.join(REPO_ROOT, "docs/ssk/kontrak/openapi.yaml"), "utf8")
-) as {
+type Contract = {
   components: {
     schemas: Record<
       string,
@@ -40,7 +38,10 @@ const contract = YAML.parse(
     >;
   };
 };
-const schemas = contract.components.schemas;
+const readSchemas = (file: string) =>
+  (YAML.parse(readFileSync(path.join(REPO_ROOT, file), "utf8")) as Contract)
+    .components.schemas;
+const schemas = readSchemas("docs/ssk/kontrak/openapi.yaml");
 
 const block = (over: Partial<DraftBlock>): DraftBlock => ({
   kind: "text",
@@ -232,6 +233,17 @@ describe("the screen's closed lists are the contract's enums", () => {
   test("the letter types", () => {
     expect([...SSK_DOCUMENT_TYPES] as string[]).toEqual(
       schemas.DocumentType!.enum!
+    );
+  });
+
+  test("the module's own contract names the same kinds and placeholders", () => {
+    const block = readSchemas("apps/cms/openapi/modules/ssk.openapi.yaml")
+      .SskTemplateBlock!.properties!;
+    expect([...SSK_TEMPLATE_BLOCK_KINDS] as string[]).toEqual(
+      block.kind!.enum!
+    );
+    expect([...SSK_TEMPLATE_PLACEHOLDERS] as string[]).toEqual(
+      block.placeholder!.enum!
     );
   });
 });

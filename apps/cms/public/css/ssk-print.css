@@ -283,7 +283,10 @@ dd::before {
   margin: 0;
 }
 
+/* One box, on the page of the signature that follows it. */
 .remarks {
+  break-inside: avoid;
+  break-after: avoid;
   font-size: 9pt;
   line-height: 1.25;
   border: 1px solid #000;
