@@ -46,6 +46,7 @@ import {
 const DEDICATED_ROLE_JOBS = new Set([
   "payroll:catalog-boundary:job",
   "social-publishing:dispatch",
+  "ssk:export",
   "telegram-engagement:dispatch"
 ]);
 

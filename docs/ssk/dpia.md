@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
-- Last updated: `2026-12-17`
-- Changeset: `DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
+- Version: `v0.3.1`
+- Last updated: `2026-12-22`
+- Changeset: `DPIA-001: folder ekspor keluar sebagai keluaran kedua, dengan retensi 30 hari dan risiko R10 (ADR-SSK-0016). Sebelumnya: DPIA-003: foto tamu wajib di kedua saluran (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): inventaris, tujuan, akses, retensi lebih awal, risiko, akibat penolakan, status foto wajah menurut UU 27/2022, dan poin terbuka. Sebelumnya: DPIA-003 buku tamu dan register PRC-002; Pengendali dan PPDP menurut OD-10 (#152).`
 
 Dua pemrosesan dinilai terpisah karena subjeknya berbeda: pegawai (bagian 1 sampai 10) dan perangkat wilayah (bagian 11).
 
@@ -49,9 +49,11 @@ flowchart LR
     ST -->|baca saja| U[Auditor]
     ST --> D[Dokumen dan pindaian]
     D --> X[Cetakan kertas]
+    ST -->|biaya dan NIP lengkap| K[Folder ekspor keluar]
+    D --> K
 ```
 
-Diagram menunjukkan bahwa data berhenti di dalam lembaga; satu-satunya keluaran ke luar sistem adalah cetakan kertas.
+Diagram menunjukkan bahwa data berhenti di dalam lembaga. Dua hal keluar dari sistem: cetakan kertas, dan folder ekspor keluar ([ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)). Folder itu dibuat admin sistem yang ditunjuk dan disimpan di volume terenkripsi offline milik instansi.
 
 Tidak ada pengiriman ke pihak ketiga atau ke luar negeri pada S1. Slice E2 mengubahnya; lihat bagian 12. Lokasi server dan penyimpanan belum dipilih dan harus dicatat di sini sebelum pilot.
 
@@ -64,6 +66,7 @@ Angka berikut usulan dari konsep lama, menunggu jadwal retensi arsip resmi (OD-0
 | ST, putaran, keputusan, dokumen, pindaian | 5 tahun aktif dan 5 tahun inaktif | Dinilai kembali menurut jadwal resmi |
 | Agenda | 2 tahun aktif dan 3 tahun inaktif | Dinilai kembali |
 | Buku nomor | Selama dokumen terlama di dalamnya | Mengikuti dokumen |
+| Folder ekspor keluar | 30 hari (ditetapkan pemilik 22 Desember 2026) | Dimusnahkan, kecuali jadwal retensi arsip instansi lebih panjang (belum diperiksa) |
 
 Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip negara sebelum waktunya lebih sulit dipulihkan daripada menyimpannya sedikit lebih lama.
 
@@ -85,6 +88,7 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 | R3 | Pola perjalanan dipakai menilai individu | Rendah | Tinggi | Tujuan dibatasi, tidak ada peringkat individu | Sedang |
 | R4 | Pindaian tanda tangan disalahgunakan | Rendah | Tinggi | Penyimpanan privat, unduhan diaudit | Sedang |
 | R5 | Data pasien ditulis di uraian tugas | Sedang | Tinggi | Petunjuk isian, tinjauan pejabat unit, pencabutan | Sedang |
+| R10 | Folder ekspor keluar, dengan biaya dan NIP lengkap semua pegawai, dibaca orang yang tidak berhak | Rendah | Tinggi | Volume terenkripsi offline, operator ditunjuk dan tercatat di audit, login peran hanya selama ekspor, musnah setelah 30 hari | Sedang |
 
 ## 8. Privasi sejak desain
 
@@ -103,7 +107,7 @@ Penghapusan otomatis **tidak** dinyalakan sampai OD-09 selesai. Menghapus arsip 
 | ID | PRC-001 |
 | Kegiatan | Penugasan dan perjalanan dinas pegawai |
 | Kategori subjek | Pegawai ASN dan non-ASN, pejabat |
-| Penerima | Pejabat penyetuju, keuangan, penerbit SPD, operator surat, auditor. Pada slice E2 juga SRIKANDI (bagian 12) |
+| Penerima | Pejabat penyetuju, keuangan, penerbit SPD, operator surat, auditor, penanggung jawab ekspor keluar. Pada slice E2 juga SRIKANDI (bagian 12) |
 | Transfer luar negeri | Tidak ada menurut rancangan; diperiksa lagi saat memilih penyimpanan |
 | Pengamanan | RLS, samaran, audit, MFA wajib bagi pejabat dan admin lembaga (OD-11; operator surat tidak), enkripsi saat transit |
 
@@ -234,6 +238,10 @@ Tamu meminta perbaikan atau penghapusan lewat petugas atau kontak pengendali di 
 | Pengamanan | RLS, samaran nomor HP, berkas tanda tangan dan foto privat, audit pembukaan kontak dan foto, batas laju di rute tamu |
 
 ## Changelog
+
+### 2026-12-22 - v0.3.1
+
+- DPIA-001: folder ekspor keluar memuat biaya dan NIP lengkap (OD-27, ADR-SSK-0016). Aliran, retensi, risiko R10, dan penerima ditambahkan. Keadaannya tetap draf yang belum disetujui.
 
 ### 2026-12-17 - v0.3.0
 

@@ -476,7 +476,7 @@ Sistem HARUS menolak setiap baca dan tulis di luar cakupan pengguna, baik di API
 
 ### REQ-034 Biaya hanya bagi yang berkepentingan
 
-Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor.
+Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri.
 
 - **Persona:** PSN-03
 - **Prioritas:** Must
@@ -484,10 +484,11 @@ Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuj
 
 - **TST-034-1:** Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.
 - **TST-034-2:** Given keuangan Puskesmas A, When ia membuka biaya ST Puskesmas B, Then sistem menolak.
+- **TST-034-3:** Given ST berbiaya pada tenant yang diekspor, When operator menjalankan ekspor keluar, Then baris biaya di folder sama dengan basis data dan lebih dari nol, sedangkan peran worker tetap ditolak membacanya.
 
 ### REQ-035 NIP tersamar
 
-Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya menampilkannya penuh pada cetakan dokumen dan layar penerbitan.
+Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya menampilkannya penuh pada cetakan dokumen dan layar penerbitan. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa NIP lengkap dengan syarat yang sama seperti biaya.
 
 - **Persona:** PSN-07
 - **Prioritas:** Must
@@ -495,6 +496,7 @@ Sistem HARUS menyamarkan NIP pada setiap daftar dan hasil pencarian, dan hanya m
 
 - **TST-035-1:** Given daftar pelaksana, When ditampilkan, Then NIP tampil dengan hanya 4 digit terakhir.
 - **TST-035-2:** Given cetakan ST terbit, When dibuka operator surat, Then NIP tampil penuh dan pembukaannya tercatat.
+- **TST-035-3:** Given surat terbit yang memuat NIP, When ekspor keluar dijalankan, Then cuplikan surat dan bagian identitas putaran memuat NIP lengkap dan cocok dengan sidik jari yang tercatat.
 
 ### REQ-036 Jejak audit
 
@@ -506,6 +508,8 @@ Sistem HARUS mencatat pelaku, waktu, objek, dan hasil setiap tulis dan setiap pe
 
 - **TST-036-1:** Given sebuah keputusan persetujuan, When auditor mencari kode pelacakannya, Then catatan pelaku, waktu, dan hasil ditemukan.
 - **TST-036-2:** Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
+- **TST-036-3:** Given ekspor keluar tanpa ID operator, atau dengan ID yang bukan pengguna aktif tenant itu, When perintah dijalankan, Then ekspor ditolak sebelum data dibaca dan ID yang tidak sah meninggalkan catatan gagal.
+- **TST-036-4:** Given ekspor keluar yang selesai, When catatan auditnya dibaca, Then ID pengguna operator ada pada catatan mulai dan selesai, tanpa nama, NIP, atau angka biaya.
 
 ### REQ-037 Dapat dipakai di ponsel
 
