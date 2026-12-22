@@ -133,6 +133,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/package.json` | Satu skrip, `ssk:file-store:check` | ADR-SSK-0015 |
 | `apps/cms/ops/awcms-jobs.env-global`, `awcms-jobs.env-scoped`, `awcms-jobs.crontab`, `apps/cms/docs/awcms/repo-inventory.md`, `apps/cms/scripts/README.md` | Hasil bangkitan: variabel itu, satu skrip, dan satu berkas uji | ADR-SSK-0015 |
 | `apps/cms/src/components/SskSecondFactorNotice.astro` | Berkas baru di folder komponen milik hulu: pemberitahuan faktor kedua yang dipakai tujuh layar SSK | OD-11 (REQ-077) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 734.800 B (terukur 734.603 B) beserta satu paragraf docblock; selisih 631 B terhadap 733.972 B: kalimat penolakan `MFA_ENROLMENT_REQUIRED` di layar SSK | OD-11 (REQ-077) |
 | `apps/cms/tests/support/ssk-second-factor.ts`, `apps/cms/tests/ssk-second-factor-notice.test.ts` | Berkas baru di folder uji milik hulu: data uji yang memberi faktor kedua pada akun pemegang izin bertanda (menulis `awcms_principal_mfa_factors` langsung, hanya di uji), dan kontrak sumber layar | OD-11 (REQ-077) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Lima kalimat: tiga di pemberitahuan faktor kedua, satu di beranda (daftar ST yang menunggu keputusan tidak ditampilkan), dan satu untuk tindakan yang ditolak setelah layar dibuka | OD-11 (REQ-077) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `PROJECT_STATE*` | Hasil bangkitan: kalimat penolakan `MFA_ENROLMENT_REQUIRED` pada enam belas operasi, satu komponen, dan dua berkas uji | OD-11 (REQ-077) |
@@ -148,7 +149,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-22 - v0.29.0
 
-- Baris OD-11 (REQ-077): `SskSecondFactorNotice.astro`, `apps/cms/tests/support/ssk-second-factor.ts`, `apps/cms/tests/ssk-second-factor-notice.test.ts`, lima kalimat di `locales`, dan hasil bangkitan.
+- Baris OD-11 (REQ-077): `SskSecondFactorNotice.astro`, `apps/cms/tests/support/ssk-second-factor.ts`, `apps/cms/tests/ssk-second-factor-notice.test.ts`, lima kalimat di `locales`, `APP_BUDGET_BYTES` 734.800 B, dan hasil bangkitan.
 
 ### 2026-12-22 - v0.28.0
 
