@@ -105,7 +105,7 @@ function asList(value: CanonicalValue | undefined): readonly CanonicalValue[] {
 export type RoundParts = {
   /** The snapshot with no full employee number (`members[].nipMasked`) and no cost (`costs` is absent). Readable with the duty order. */
   masked: CanonicalValue;
-  /** `[{ sortNo, employeeNumber }]`: read only with `ssk.documents.read`. */
+  /** `[{ sortNo, employeeNumber }]`: read only with `ssk.documents.read`. The stored part adds `budgetCodes`. */
   identities: CanonicalValue;
   /** `{ lines, total }`: read only with a cost permission. */
   costs: CanonicalValue;
@@ -142,6 +142,34 @@ export function splitSnapshot(full: CanonicalValue): RoundParts {
     })),
     costs: asRecord(costs ?? { lines: [], total: "0.00" })
   };
+}
+
+/**
+ * The identities part as a round stores it: each executor with what the journey is
+ * charged to, the account codes of the cost lines that are theirs or shared. A line
+ * without an account code gives its funding source. The letter office prints them on
+ * the travel order (ALG-009 item 10) and cannot read the costs (REQ-034), so they are
+ * copied here WITHOUT any amount. A copy adds nothing to the content, so
+ * `reconstructRoundSnapshot` leaves it out and the fingerprint stays the same.
+ */
+export function identitiesWithBudgetCodes(parts: RoundParts): CanonicalValue {
+  const lines = asList(asRecord(parts.costs).lines).map((line) =>
+    asRecord(line)
+  );
+
+  return asList(parts.identities).map((entry) => {
+    const identity = asRecord(entry);
+    const codes = lines
+      .filter(
+        (line) =>
+          (line.memberSortNo ?? null) === null ||
+          line.memberSortNo === identity.sortNo
+      )
+      .map((line) => line.accountCode ?? line.fundingSource)
+      .filter((code) => typeof code === "string");
+
+    return { ...identity, budgetCodes: [...new Set(codes)] };
+  });
 }
 
 /**

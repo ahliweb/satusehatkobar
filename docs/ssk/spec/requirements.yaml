@@ -669,7 +669,7 @@ requirements:
     title: Biaya hanya bagi yang berkepentingan
     persona: PSN-03
     moscow: Must
-    statement: Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri.
+    statement: Sistem HARUS menampilkan rincian biaya hanya kepada pembuat, pelaksana, penyetuju langkah, keuangan dalam cakupannya, dan auditor. Pengecualian tertulis (ADR-SSK-0016), ekspor keluar membawa rincian biaya dan hanya dijalankan operator yang ditunjuk, dengan peran basis data tersendiri. Akun yang dibebani tercetak pada SPD tanpa jumlah uang (ALG-009 butir 10), sehingga pembaca cetakan melihatnya.
     measure: jumlah akses biaya yang ditolak
     scenarios:
       - Given operator surat membuka ST berbiaya, When halaman tampil, Then ia melihat keterangan berbiaya tanpa angka.

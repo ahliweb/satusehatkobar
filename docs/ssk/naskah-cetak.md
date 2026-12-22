@@ -51,7 +51,7 @@ Kolom Penerapan menggambarkan cetakan aplikasi. Prototipe mencetak bentuk yang s
 
 ## 3. Blok templat yang membentuk susunan itu
 
-Templat adalah daftar blok yang disusun admin lembaga di layar Templat naskah. Susunan Lampiran I terbentuk dari blok berikut, menurut urutannya. Aplikasi tidak mengisinya sendiri: server baru belum punya templat.
+Templat adalah daftar blok yang disusun admin lembaga di layar Templat naskah. Susunan Lampiran I terbentuk dari blok berikut, menurut urutannya. Server baru belum punya templat. Selama daftar bloknya kosong, tombol "Pakai susunan baku" mengisinya dengan susunan di bawah; admin tetap memeriksa, menyimpan draf, dan meminta admin lain menerbitkannya.
 
 | Naskah | Blok |
 | --- | --- |

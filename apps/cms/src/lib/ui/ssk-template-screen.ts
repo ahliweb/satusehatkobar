@@ -129,18 +129,45 @@ export type DraftBlock = {
 const ANGLE = /[<>]/;
 
 /**
+ * The structure of Lampiran I for each letter (REQ-049; `docs/ssk/naskah-cetak.md`
+ * section 3). Every block of it is a fixed section, so the kinds say it all.
+ */
+export const STANDARD_BLOCKS: Record<
+  SskDocumentType,
+  readonly SskTemplateBlockKind[]
+> = {
+  st: ["letterhead", "duty_form", "initials", "signature"],
+  spd: ["letterhead", "travel_form", "initials", "signature", "itinerary"]
+};
+
+/** The letter a fixed form belongs to; every other block fits both. */
+const FORM_OF: Partial<Record<SskTemplateBlockKind, SskDocumentType>> = {
+  duty_form: "st",
+  travel_form: "spd"
+};
+
+export type BlockProblem = {
+  index: number;
+  field: "kind" | "text" | "placeholder";
+};
+
+/**
  * The first problem of a list of blocks, per block, as the form shows it, or an
  * empty object when the list can be sent. The server applies the same rules
- * (`VALIDATION_ERROR` with `blocks.N.text` or `blocks.N.placeholder`).
+ * (`VALIDATION_ERROR` with `blocks.N.kind`, `.text` or `.placeholder`).
  */
 export function checkBlocks(
-  blocks: readonly DraftBlock[]
-): { index: number; field: "text" | "placeholder" }[] {
-  const problems: { index: number; field: "text" | "placeholder" }[] = [];
+  blocks: readonly DraftBlock[],
+  documentType: SskDocumentType
+): BlockProblem[] {
+  const problems: BlockProblem[] = [];
 
   blocks.forEach((block, index) => {
     const text = block.text.trim();
 
+    if ((FORM_OF[block.kind] ?? documentType) !== documentType) {
+      problems.push({ index, field: "kind" });
+    }
     if (
       (block.kind === "heading" || block.kind === "text") &&
       (text.length === 0 || text.length > 2000 || ANGLE.test(text))
@@ -180,11 +207,18 @@ const KIND_KEY: Record<SskTemplateBlockKind, SskVersionedTextKey> = {
   heading: "blockHeading",
   text: "blockText",
   field: "blockField",
+  duty_form: "blockDutyForm",
+  travel_form: "blockTravelForm",
   members: "blockMembers",
   destinations: "blockDestinations",
   itinerary: "blockItinerary",
   initials: "blockInitials",
   signature: "blockSignature"
+};
+const PROBLEM_KEY: Record<BlockProblem["field"], SskVersionedTextKey> = {
+  kind: "errBlockOtherLetter",
+  text: "errBlockText",
+  placeholder: "errBlockPlaceholder"
 };
 const PLACEHOLDER_KEY: Record<SskTemplatePlaceholder, SskVersionedTextKey> = {
   "document.number": "phDocumentNumber",
@@ -528,6 +562,16 @@ export function mountSskTemplates(
       "button",
       {
         type: "button",
+        id: "ssk-template-standard",
+        class: "module-toggle",
+        "data-ssk-standard-blocks": ""
+      },
+      say("standardBlocks")
+    ),
+    el(
+      "button",
+      {
+        type: "button",
         id: "ssk-template-add-block",
         class: "module-toggle",
         "data-ssk-add-block": ""
@@ -649,6 +693,9 @@ export function mountSskTemplates(
     const next = add.cloneNode(true) as HTMLButtonElement;
     next.disabled = state.blocks.length >= MAX_BLOCKS;
     add.replaceWith(next);
+    // Offered for an empty letter only, so it never replaces what was composed.
+    templateForm.querySelector<HTMLElement>("#ssk-template-standard")!.hidden =
+      state.blocks.length > 0;
   }
 
   /** Copies what the person typed back into the state before the blocks are redrawn. */
@@ -694,6 +741,10 @@ export function mountSskTemplates(
     state.blocks.forEach((_, index) => {
       specs.push(
         {
+          id: blockId(index, "kind"),
+          label: `${say("blockLegend", { no: String(index + 1) })}: ${say("fieldBlockKind")}`
+        },
+        {
           id: blockId(index, "text"),
           label: `${say("blockLegend", { no: String(index + 1) })}: ${say("fieldBlockText")}`
         },
@@ -728,7 +779,7 @@ export function mountSskTemplates(
 
     if (Array.isArray(fields)) {
       for (const entry of fields as { field?: string; message?: string }[]) {
-        const match = /^blocks\.(\d+)\.(text|placeholder)$/.exec(
+        const match = /^blocks\.(\d+)\.(kind|text|placeholder)$/.exec(
           entry.field ?? ""
         );
         const id = match
@@ -760,11 +811,10 @@ export function mountSskTemplates(
     if (state.blocks.length === 0)
       errors[blocksSpec.id] = say("errBlocksRequired");
 
-    for (const problem of checkBlocks(state.blocks)) {
-      errors[blockId(problem.index, problem.field)] =
-        problem.field === "text"
-          ? say("errBlockText")
-          : say("errBlockPlaceholder");
+    for (const problem of checkBlocks(state.blocks, documentType)) {
+      errors[blockId(problem.index, problem.field)] = say(
+        PROBLEM_KEY[problem.field]
+      );
     }
 
     if (Object.keys(errors).length > 0) {
@@ -927,6 +977,17 @@ export function mountSskTemplates(
   onSubmit("ssk-template-form", submitTemplate);
   onSubmit("ssk-publish-form", submitPublish);
 
+  onAction("[data-ssk-standard-blocks]", () => {
+    const type = control(typeSpec.id).value as SskDocumentType;
+
+    state.blocks = STANDARD_BLOCKS[type].map((kind) => ({
+      kind,
+      text: "",
+      placeholder: ""
+    }));
+    renderBlocks();
+    blocksHost.querySelector<HTMLElement>(`#${blockId(0, "kind")}`)?.focus();
+  });
   onAction("[data-ssk-add-block]", () => {
     syncBlocks();
     if (state.blocks.length >= MAX_BLOCKS) return;

@@ -230,6 +230,8 @@ export type SskTemplateBlockKind =
   | "heading"
   | "text"
   | "field"
+  | "duty_form"
+  | "travel_form"
   | "members"
   | "destinations"
   | "itinerary"
@@ -240,6 +242,8 @@ export const SSK_TEMPLATE_BLOCK_KINDS: readonly SskTemplateBlockKind[] = [
   "heading",
   "text",
   "field",
+  "duty_form",
+  "travel_form",
   "members",
   "destinations",
   "itinerary",

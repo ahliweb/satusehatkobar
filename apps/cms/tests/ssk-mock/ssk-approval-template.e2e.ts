@@ -690,6 +690,61 @@ test.describe("REQ-029 Mengelola templat naskah", () => {
     });
   });
 
+  for (const [type, kinds] of [
+    ["st", ["letterhead", "duty_form", "initials", "signature"]],
+    ["spd", ["letterhead", "travel_form", "initials", "signature", "itinerary"]]
+  ] as const) {
+    test(`REQ-049 the standard structure of the ${type} fills an empty letter in one step`, async ({
+      page
+    }) => {
+      const standard = page.getByRole("button", { name: "Pakai susunan baku" });
+
+      await openTemplates(page);
+      await page.locator("#ssk-template-documentType").selectOption(type);
+      await page.locator("#ssk-template-legalBasis").fill("Perbup 7/2025");
+      await standard.click();
+
+      for (const [index, kind] of kinds.entries()) {
+        await expect(
+          page.locator(`#ssk-template-block-${index}-kind`)
+        ).toHaveValue(kind);
+      }
+      await expect(page.locator("#ssk-template-block-0-kind")).toBeFocused();
+      // It never replaces what is there: it is offered for an empty letter only.
+      await expect(standard).toBeHidden();
+      await page.locator("#ssk-template-submit").click();
+
+      await expect(page.locator("#ssk-flash")).toHaveText("Draf tersimpan.");
+      await expect(standard).toBeVisible();
+      const post = (await requests(page)).find(
+        (entry) => entry.method === "POST" && entry.path === TEMPLATES
+      )!;
+      expect(post.body).toMatchObject({
+        documentType: type,
+        blocks: kinds.map((kind) => ({ kind }))
+      });
+    });
+  }
+
+  test("REQ-049 the form of the other letter is refused at its kind and nothing is sent", async ({
+    page
+  }) => {
+    await openTemplates(page);
+    await page.locator("#ssk-template-legalBasis").fill("Perbup 7/2025");
+    await page.getByRole("button", { name: "Pakai susunan baku" }).click();
+    // The letter is changed after its structure was filled in.
+    await page.locator("#ssk-template-documentType").selectOption("spd");
+    await page.locator("#ssk-template-submit").click();
+
+    await expect(page.locator("#ssk-template-block-1-kind-error")).toHaveText(
+      "Blok ini milik jenis naskah yang lain."
+    );
+    await expect(page.locator("#ssk-template-summary")).toContainText("Blok 2");
+    expect(
+      (await requests(page)).filter((entry) => entry.method === "POST")
+    ).toHaveLength(0);
+  });
+
   test("THR-013 text with angle brackets is refused at the field and nothing is sent", async ({
     page
   }) => {

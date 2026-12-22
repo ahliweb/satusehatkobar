@@ -35,7 +35,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-027 | UI-08 | THR-011, THR-012 | ALG-002 | TST-027-1, TST-027-2 | `sskSignedFileUpload`, `sskSignedFileDownload` |
 | REQ-028 | UI-08 | THR-008 | ALG-002, ALG-004 | TST-028-1, TST-028-2 | `sskDocumentRevoke` |
 | REQ-029 | UI-12 | THR-013 | tidak ada | TST-029-1, TST-029-2 | `sskTemplateList`, `sskTemplateCreate`, `sskTemplatePublish` |
-| REQ-049 | UI-09, UI-12 | tidak ada | ALG-009 | TST-049-1, TST-049-2 | `sskDocumentPrint`, `sskTemplateList` |
+| REQ-049 | UI-09, UI-12 | tidak ada | ALG-009 | TST-049-1, TST-049-2, TST-049-3, TST-049-4, TST-049-5 | `sskDocumentPrint`, `sskTemplateList` |
 | REQ-050 | UI-08, UI-10 | THR-003 | ALG-004, ALG-009 | TST-050-1, TST-050-2 | `sskDocumentIssue`, `sskOfficeHolderList` |
 | REQ-051 | UI-05 | tidak ada | ALG-009 | TST-051-1, TST-051-2 | `sskDutyCostsReplace` |
 | REQ-030 | UI-10 | tidak ada | tidak ada | TST-030-1, TST-030-2 | `sskUnitList`, `sskUnitCreate`, `sskUnitUpdate`, `sskOfficeSearch` |
@@ -45,7 +45,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-039 | UI-10 | tidak ada | ALG-007 | TST-039-1, TST-039-2 | `sskServiceAreasGet`, `sskServiceAreasReplace` |
 | REQ-040 | UI-05, UI-11 | THR-007 | ALG-003 | TST-040-1, TST-040-2, TST-040-3 | `sskApprovalPreview`, `sskDutyOrderSubmit` |
 | REQ-033 | UI-04 | THR-001 | tidak ada | TST-033-1, TST-033-2 | `sskDutyOrderGet`, `sskDutyOrderList` |
-| REQ-034 | UI-06, UI-07 | THR-002 | tidak ada | TST-034-1, TST-034-2, TST-034-3 | `sskDutyCostsGet` |
+| REQ-034 | UI-06, UI-07 | THR-002 | tidak ada | TST-034-1, TST-034-2, TST-034-3, TST-034-4 | `sskDutyCostsGet` |
 | REQ-035 | UI-05, UI-09 | THR-002 | tidak ada | TST-035-1, TST-035-2, TST-035-3 | `sskStaffSearch`, `sskDocumentPrint` |
 | REQ-036 | UI-06 | THR-008 | tidak ada | TST-036-1, TST-036-2, TST-036-3, TST-036-4 | `sskDutyOrderTimeline` |
 | REQ-037 | UI-01, UI-07 | tidak ada | tidak ada | TST-037-1, TST-037-2 | `sskApprovalTaskList`, `sskApprovalDecide` |

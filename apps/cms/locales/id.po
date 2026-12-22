@@ -17611,14 +17611,20 @@ msgstr "Judul"
 msgid "Paragraph"
 msgstr "Paragraf"
 
+msgid "Body of the duty letter"
+msgstr "Isi Surat Tugas"
+
+msgid "Form of the travel order"
+msgstr "Formulir SPD"
+
 msgid "List of executors"
 msgstr "Daftar pelaksana"
 
 msgid "Destinations"
 msgstr "Tujuan"
 
-msgid "Itinerary"
-msgstr "Rincian perjalanan"
+msgid "Back sheet of the travel order"
+msgstr "Halaman belakang SPD"
 
 msgid "Initials boxes"
 msgstr "Kotak paraf"
@@ -17692,6 +17698,9 @@ msgstr "Teks biasa. Tanda kurung sudut tidak diperbolehkan."
 msgid "Value placed here"
 msgstr "Nilai yang dipasang"
 
+msgid "Use the standard structure"
+msgstr "Pakai susunan baku"
+
 msgid "Add a block"
 msgstr "Tambah blok"
 
@@ -17706,6 +17715,9 @@ msgstr "Turunkan blok {no}"
 
 msgid "Add at least one block."
 msgstr "Tambahkan sedikitnya satu blok."
+
+msgid "This block belongs to the other kind of letter."
+msgstr "Blok ini milik jenis naskah yang lain."
 
 msgid "Enter text for this block (at most 2000 characters, no angle brackets)."
 msgstr "Isi teks blok ini (paling banyak 2000 karakter, tanpa tanda kurung sudut)."

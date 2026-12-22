@@ -1,71 +1,306 @@
 /*
- * The print form of a letter of Satu Sehat Kobar (ST and SPD), issue S1/19. Served
- * from the application itself because the page policy is `style-src 'self'`.
+ * The print form of a letter of Satu Sehat Kobar (ST and SPD), REQ-049. Served from
+ * the application itself because the page policy is `style-src 'self'`.
  * A4 sheets, margins left 3 cm, right 2 cm, bottom 2.5 cm (docs/ssk/naskah-cetak.md
- * section 3: a proposal, not a rule of the regulation).
+ * section 4: a proposal, not a rule of the regulation). The text is Arial 12 pt; the
+ * form of a travel order is 10 pt and its back sheet 9 pt, so that each fits one page.
  */
 @page {
   size: A4;
-  margin: 2cm 2cm 2.5cm 3cm;
+  margin: 1.2cm 2cm 2.5cm 3cm;
+}
+
+/* The back of a travel order may come closer to the lower edge. */
+@page back {
+  margin-bottom: 1.5cm;
 }
 
 body {
   font:
     12pt/1.4 Arial,
+    "Liberation Sans",
     Helvetica,
     sans-serif;
   margin: 0;
   color: #000;
+  overflow-wrap: break-word;
 }
 
 h1 {
-  font-size: 14pt;
+  font-size: 12pt;
+  font-weight: 400;
   text-align: center;
   text-decoration: underline;
-  margin: 1em 0;
+  margin: 4mm 0;
 }
 
-.letterhead {
-  text-align: center;
-  border-bottom: 2px solid #000;
-  margin-bottom: 1em;
+h2 {
+  font: inherit;
+  margin: 0;
 }
 
 p {
-  margin: 0.25em 0;
+  margin: 1mm 0;
+}
+
+dl,
+dd {
+  margin: 0;
+}
+
+/* A line break that the writer typed stays a line break. */
+p,
+li,
+dd,
+td {
+  white-space: pre-line;
 }
 
 table {
   border-collapse: collapse;
   width: 100%;
-  margin: 0.5em 0;
+  margin: 2mm 0;
 }
 
 th,
 td {
   border: 1px solid #000;
-  padding: 0.2em 0.4em;
+  padding: 1mm 1.5mm;
+  font-weight: 400;
   vertical-align: top;
   text-align: left;
 }
 
-.signature {
-  margin-top: 2em;
-  margin-left: 55%;
+/* Label and value, the colons in one column. */
+dl > div {
+  display: grid;
+  grid-template-columns: 28mm minmax(0, 1fr);
+}
+
+dd {
+  position: relative;
+  padding-left: 2.5mm;
+}
+
+dd::before {
+  content: ":";
+  position: absolute;
+  left: 0;
+}
+
+/* Letterhead: the offices in capitals, the institution bold and 4 to 3 in size. */
+.letterhead {
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.25;
+  border-bottom: 1.5pt solid #000;
+  padding-bottom: 2mm;
+  margin-bottom: 4mm;
+}
+
+.letterhead p {
+  margin: 0;
+}
+
+/* Every office below the government is bold. */
+.letterhead > p + p {
+  font-weight: 700;
+}
+
+.letterhead strong {
+  font-size: 16pt;
+}
+
+.letterhead .contact {
+  font-size: 9pt;
+  margin-top: 1mm;
+  text-transform: none;
+}
+
+/* The duty letter. */
+.title,
+.command {
+  text-align: center;
+  margin: 4mm 0;
+}
+
+.title h1 {
+  text-decoration: none;
+  margin: 0;
+}
+
+.title p,
+.clause p {
+  margin: 0;
+}
+
+.clause {
+  display: grid;
+  grid-template-columns: 21mm minmax(0, 1fr);
+  margin: 4mm 0;
+}
+
+.clause h2 {
+  display: flex;
+  justify-content: space-between;
+  padding-right: 2mm;
+}
+
+.clause h2::after {
+  content: ":";
+}
+
+.clause ol {
+  margin: 0;
+  padding-left: 6mm;
+}
+
+.clause li {
+  padding: 0 0 1.5mm 1mm;
   break-inside: avoid;
 }
 
+/* Initials at the left, the signature at the right with room for ink and the stamp. */
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80mm;
+  gap: 6mm;
+  align-items: end;
+  margin-top: 6mm;
+  break-inside: avoid;
+}
+
+.signature {
+  width: 80mm;
+  margin: 6mm 0 0 auto;
+  break-inside: avoid;
+}
+
+.foot .signature {
+  margin: 0;
+}
+
+.signature p {
+  margin: 0;
+}
+
+.signature p:empty {
+  height: 8.5mm;
+}
+
 .initials {
+  width: auto;
+  max-width: 62mm;
+  margin: 0;
+  font-size: 8pt;
+}
+
+.initials caption {
+  text-align: left;
+  padding-bottom: 1mm;
+}
+
+.initials td {
+  width: 16mm;
+}
+
+/* The front of a travel order. */
+.codes {
+  width: 98mm;
+  margin-left: auto;
   font-size: 10pt;
 }
 
+.form {
+  table-layout: fixed;
+  font-size: 10pt;
+  line-height: 1.3;
+}
+
+.form :is(th, td) {
+  padding: 0.8mm 1.5mm;
+}
+
+.form .no {
+  width: 8mm;
+  text-align: center;
+}
+
+.form th[scope="row"] {
+  width: 46%;
+}
+
+/* The parts a, b and c of one item have no line between them. */
+.form .more > * {
+  border-top-style: hidden;
+  padding-top: 0;
+}
+
+.note {
+  font-size: 9pt;
+}
+
 /* The back of a travel order is its own sheet. */
+.legs,
 .back-sheet {
   break-before: page;
 }
 
+.legs,
+.back-sheet,
+.remarks,
+.remarks ~ .signature {
+  page: back;
+}
+
 .back-sheet td {
   height: 2.2cm;
+}
+
+.legs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 9pt;
+  line-height: 1.25;
+  border: 1px solid #000;
+}
+
+.legs > div {
+  border: 1px solid #000;
+  margin: -0.5px;
+  padding: 1mm 2mm;
+}
+
+.legs dl > div {
+  grid-template-columns: 30mm minmax(0, 1fr);
+}
+
+.legs .sign {
+  margin-top: 5.5mm;
+}
+
+.legs .sign p {
+  margin: 0;
+}
+
+.remarks {
+  font-size: 9pt;
+  line-height: 1.25;
+  border: 1px solid #000;
+  padding: 1mm 2mm;
+}
+
+.remarks p:first-child {
+  margin-bottom: 5mm;
+}
+
+.remarks ~ .signature {
+  font-size: 10pt;
+  margin-top: 4mm;
+}
+
+.remarks ~ .signature p:empty {
+  height: 5mm;
 }
 
 /* A revoked letter prints with the word across it. */

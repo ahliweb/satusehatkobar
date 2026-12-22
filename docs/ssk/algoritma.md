@@ -186,7 +186,7 @@ Aturan tambahan:
 8. **Isi ST** (blok `duty_form`) berurutan: judul dan nomor, Dasar, MEMERINTAHKAN, Kepada, Untuk. Dasar memakai dasar yang ditulis pembuat; bila kosong, judul dan tanggal agendanya. Untuk memuat tiga butir: judul dan uraian tugas, tempat, lalu waktu beserta jumlah harinya.
 9. **Formulir SPD** (blok `travel_form`) memuat "Lembar ke", "Kode No.", dan nomor, lalu sepuluh baris menurut tabel di bawah. Isinya dari putaran yang disetujui, bukan dari ST yang sedang berjalan.
 10. **Akun** pada baris 9 adalah kode rekening pada baris biaya pelaksana itu dan baris biaya bersama. Baris tanpa kode rekening memakai sumber dananya. Kode itu disalin tanpa jumlah uang ke bagian `identities` saat ST diajukan, karena operator surat tidak dapat membaca bagian biaya (REQ-034).
-11. **Isian tanpa sumber data** dicetak sebagai titik-titik untuk diisi tangan dan tidak ditebak: "Lembar ke", "Kode No.", tempat penetapan, akun yang tidak tercatat, serta pangkat dan tingkat biaya pelaksana yang jabatannya belum tercatat. Pangkat pegawai yang jabatannya tercatat tanpa pangkat (non-ASN) dicetak "-".
+11. **Isian tanpa sumber data** dicetak sebagai titik-titik untuk diisi tangan dan tidak ditebak: "Lembar ke", "Kode No.", tempat penetapan, akun yang tidak tercatat, serta pangkat dan tingkat biaya pelaksana yang jabatannya belum tercatat. Hal yang sama berlaku untuk pangkat penanda tangan ST. Pangkat pegawai yang jabatannya tercatat tanpa pangkat (non-ASN) dicetak "-"; pada tanda tangan barisnya tidak ada.
 
 | Baris | Isi | Sumber |
 | ----- | --- | ------ |

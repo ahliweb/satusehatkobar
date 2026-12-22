@@ -18,6 +18,7 @@ import {
   type SskTemplate
 } from "../src/lib/ui/ssk-api-client";
 import {
+  STANDARD_BLOCKS,
   buildTemplateBlocks,
   checkBlocks,
   orderTemplates,
@@ -63,21 +64,24 @@ const template = (over: Partial<SskTemplate>): SskTemplate => ({
 
 describe("checkBlocks (THR-013)", () => {
   test("a heading or a paragraph needs plain text of 1 to 2000 characters", () => {
-    expect(checkBlocks([block({ text: "  " })])).toEqual([
+    expect(checkBlocks([block({ text: "  " })], "st")).toEqual([
       { index: 0, field: "text" }
     ]);
-    expect(checkBlocks([block({ text: "x".repeat(2001) })])).toEqual([
+    expect(checkBlocks([block({ text: "x".repeat(2001) })], "st")).toEqual([
       { index: 0, field: "text" }
     ]);
-    expect(checkBlocks([block({ text: "x".repeat(2000) })])).toEqual([]);
+    expect(checkBlocks([block({ text: "x".repeat(2000) })], "st")).toEqual([]);
   });
 
   test("angle brackets are refused: a template is not markup", () => {
     expect(
-      checkBlocks([
-        block({ kind: "heading", text: "<script>alert(1)</script>" }),
-        block({ text: "a > b" })
-      ])
+      checkBlocks(
+        [
+          block({ kind: "heading", text: "<script>alert(1)</script>" }),
+          block({ text: "a > b" })
+        ],
+        "st"
+      )
     ).toEqual([
       { index: 0, field: "text" },
       { index: 1, field: "text" }
@@ -85,20 +89,60 @@ describe("checkBlocks (THR-013)", () => {
   });
 
   test("a value block needs a value from the closed list", () => {
-    expect(checkBlocks([block({ kind: "field", text: "" })])).toEqual([
+    expect(checkBlocks([block({ kind: "field", text: "" })], "st")).toEqual([
       { index: 0, field: "placeholder" }
     ]);
     expect(
-      checkBlocks([
-        block({ kind: "field", text: "", placeholder: "signer.name" })
-      ])
+      checkBlocks(
+        [block({ kind: "field", text: "", placeholder: "signer.name" })],
+        "st"
+      )
     ).toEqual([]);
   });
 
   test("a fixed section holds nothing, so it has nothing to check", () => {
-    expect(checkBlocks([block({ kind: "signature", text: "<b>" })])).toEqual(
-      []
-    );
+    expect(
+      checkBlocks([block({ kind: "signature", text: "<b>" })], "st")
+    ).toEqual([]);
+  });
+
+  test("REQ-049: a form is refused on the other letter, at its kind", () => {
+    const forms = [
+      block({ kind: "duty_form", text: "" }),
+      block({ kind: "travel_form", text: "" })
+    ];
+
+    expect(checkBlocks(forms, "st")).toEqual([{ index: 1, field: "kind" }]);
+    expect(checkBlocks(forms, "spd")).toEqual([{ index: 0, field: "kind" }]);
+  });
+});
+
+describe("the standard structure of Lampiran I (REQ-049)", () => {
+  test("each letter gets its own form, the signature, and nothing that has to be typed", () => {
+    expect(STANDARD_BLOCKS.st).toEqual([
+      "letterhead",
+      "duty_form",
+      "initials",
+      "signature"
+    ]);
+    expect(STANDARD_BLOCKS.spd).toEqual([
+      "letterhead",
+      "travel_form",
+      "initials",
+      "signature",
+      "itinerary"
+    ]);
+
+    for (const type of SSK_DOCUMENT_TYPES) {
+      const blocks = STANDARD_BLOCKS[type].map((kind) =>
+        block({ kind, text: "" })
+      );
+
+      expect(checkBlocks(blocks, type)).toEqual([]);
+      expect(buildTemplateBlocks(blocks)).toEqual(
+        STANDARD_BLOCKS[type].map((kind) => ({ kind }))
+      );
+    }
   });
 });
 

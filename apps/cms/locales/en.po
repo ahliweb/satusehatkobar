@@ -17695,13 +17695,19 @@ msgstr ""
 msgid "Paragraph"
 msgstr ""
 
+msgid "Body of the duty letter"
+msgstr ""
+
+msgid "Form of the travel order"
+msgstr ""
+
 msgid "List of executors"
 msgstr ""
 
 msgid "Destinations"
 msgstr ""
 
-msgid "Itinerary"
+msgid "Back sheet of the travel order"
 msgstr ""
 
 msgid "Initials boxes"
@@ -17776,6 +17782,9 @@ msgstr ""
 msgid "Value placed here"
 msgstr ""
 
+msgid "Use the standard structure"
+msgstr ""
+
 msgid "Add a block"
 msgstr ""
 
@@ -17789,6 +17798,9 @@ msgid "Move block {no} down"
 msgstr ""
 
 msgid "Add at least one block."
+msgstr ""
+
+msgid "This block belongs to the other kind of letter."
 msgstr ""
 
 msgid "Enter text for this block (at most 2000 characters, no angle brackets)."
