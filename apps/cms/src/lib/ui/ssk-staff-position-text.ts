@@ -73,9 +73,7 @@ export function buildSskStaffPositionText(t: Translator) {
     save: t("Save"),
     cancel: t("Cancel"),
     saved: t("The position of {name} was saved."),
-    savedLater: t(
-      "The position of {name} was saved. It is valid from {date}."
-    ),
+    savedLater: t("The position of {name} was saved. It is valid from {date}."),
     errSummary: t("Check the marked fields."),
     errTitle: t("Enter the position."),
     errClass: t("Choose a travel class."),

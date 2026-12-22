@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](ui-single-flight-audit.md)
 
-<!-- i18n-source-hash: sha256:a600896fec5c732cc89aa2f55d714d7d3acd28307d11b9c9671b8dc38c85668c -->
+<!-- i18n-source-hash: sha256:b35e945898b39f2137c6ee14690b7a825a751c80887dd0f6ce49f9d5f1746e1e -->
 
 # Single flight secara bawaan: audit setiap form dan titik masuk mutasi
 
@@ -77,7 +77,7 @@ diklasifikasikan dilaporkan sebagai `none`, tidak pernah dibuang, dan fakta
 
 <!-- BEGIN GENERATED: single-flight-audit -->
 
-485 titik masuk di 132 berkas; 372 mengirim request yang mengubah data dan 113 tidak. Sebelum #1224 ke-372 itu dijaga `lockElement`/`mutateAndReload` pada 301, flag buatan sendiri pada 11, dan tidak ada sama sekali pada 60. Sesudahnya: 478 dari 485 dipasang lewat helper bersama (single flight secara bawaan); 7 sisanya adalah pengecualian terdaftar yang mempertahankan penjaganya sendiri yang sudah ditinjau.
+491 titik masuk di 133 berkas; 372 mengirim request yang mengubah data dan 119 tidak. Sebelum #1224 ke-372 itu dijaga `lockElement`/`mutateAndReload` pada 301, flag buatan sendiri pada 11, dan tidak ada sama sekali pada 60. Sesudahnya: 484 dari 491 dipasang lewat helper bersama (single flight secara bawaan); 7 sisanya adalah pengecualian terdaftar yang mempertahankan penjaganya sendiri yang sudah ditinjau.
 
 | Berkas                                             | Target                                         | Dipasang sebagai (kini) | Sebelum #1224                                                                                                                              | Sesudah #1224             | Idempotency-Key dikirim |
 | -------------------------------------------------- | ---------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ----------------------- |
@@ -201,6 +201,12 @@ diklasifikasikan dilaporkan sebagai `none`, tidak pernah dibuang, dan fakta
 | `src/lib/ui/ssk-master-data-screen.ts`             | `[data-ssk-areas]`                             | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-master-data-screen.ts`             | `[data-ssk-revoke]`                            | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-master-data-screen.ts`             | `[data-ssk-cancel-revoke]`                     | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-staff-position-section.ts`         | `ssk-position-filter`                          | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-staff-position-section.ts`         | `ssk-position-form`                            | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-staff-position-section.ts`         | `[data-ssk-position-edit]`                     | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-staff-position-section.ts`         | `[data-ssk-position-cancel]`                   | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-staff-position-section.ts`         | `[data-ssk-more-positions]`                    | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-staff-position-section.ts`         | `[data-ssk-retry-positions]`                   | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `ssk-template-form`                            | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `ssk-publish-form`                             | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-template-screen.ts`                | `[data-ssk-standard-blocks]`                   | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |

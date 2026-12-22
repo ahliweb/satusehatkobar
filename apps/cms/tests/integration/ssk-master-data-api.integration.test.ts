@@ -22,6 +22,9 @@
  *   TST-039-2  a village of one puskesmas cannot join another, and the owner is named.
  *   THR-003    appointing and ending a term need a fresh step-up; the audit row
  *              holds no name, no decree number and no reason.
+ *   TST-078-1  the rank, the position and the travel class of an employee are recorded
+ *              and listed (`/api/v1/ssk/staff-positions`, issue #249).
+ *   TST-078-4  an employee of another institution is answered like an unknown one.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -53,6 +56,10 @@ import {
 import { POST as revokeHolder } from "../../src/pages/api/v1/ssk/office-holders/[officeHolderId]/revoke";
 import { GET as searchAccounts } from "../../src/pages/api/v1/ssk/accounts";
 import { GET as searchOffices } from "../../src/pages/api/v1/ssk/offices";
+import {
+  GET as listPositions,
+  POST as recordPosition
+} from "../../src/pages/api/v1/ssk/staff-positions/index";
 import { PATCH as patchUnit } from "../../src/pages/api/v1/ssk/units/[unitId]";
 import {
   GET as getAreas,
@@ -1680,6 +1687,250 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
     });
   });
   // --- pickers: sskOfficeSearch, sskAccountSearch -----------------------------------------------
+
+  describe("staff positions (issue #249, REQ-078)", () => {
+    const PATH = "/api/v1/ssk/staff-positions";
+    type Position = {
+      id: string;
+      unitId: string;
+      unitName: string;
+      rankGrade: string | null;
+      positionTitle: string;
+      travelClass: string;
+      effectiveFrom: string;
+    };
+    type Entry = {
+      employmentId: string;
+      name: string;
+      nipMasked: string | null;
+      unitId: string;
+      unitName: string;
+      jobTitle: string | null;
+      current: Position | null;
+      upcoming: Position | null;
+    };
+    type Page = { items: Entry[]; nextCursor: string | null };
+
+    let employmentId = "";
+
+    const bodyOf = (over: Record<string, unknown> = {}) => ({
+      employmentId,
+      rankGrade: "Penata Muda, III/a",
+      positionTitle: "Analis Contoh",
+      travelClass: "C",
+      effectiveFrom: "2026-01-01",
+      ...over
+    });
+    const list = (token: string | null, query = "") =>
+      call<Page>(listPositions, "GET", PATH, token, { query });
+    const record = (token: string | null, body: unknown, key?: string | null) =>
+      call<Entry>(recordPosition, "POST", PATH, token, { body, key });
+    const fieldsOf = (reply: { body: Envelope }) =>
+      reply.body.error?.details?.fields as {
+        field: string;
+        message: string;
+      }[];
+    const written = async () =>
+      (await admin()`
+        SELECT id FROM awcms_ssk_staff_positions WHERE tenant_id = ${tenantId}
+      `) as { id: string }[];
+
+    beforeAll(async () => {
+      if (!handlerReady) return;
+      employmentId = await one(admin()`
+        SELECT id FROM awcms_hr_employments
+        WHERE tenant_id = ${tenantId} AND tenant_user_id = ${fx.pegawai.userId}::uuid
+      `);
+    });
+
+    test("default-deny: no token is 401, and 403 without the right to manage units, on both operations", async () => {
+      if (!handlerReady) return;
+      for (const token of [
+        null,
+        fx.noRole.token,
+        fx.pegawai.token,
+        fx.auditor.token
+      ]) {
+        const status = token === null ? 401 : 403;
+
+        expect((await list(token)).status).toBe(status);
+        expect((await record(token, bodyOf())).status).toBe(status);
+      }
+
+      expect(await written()).toEqual([]);
+    });
+
+    test("validation: each field that is wrong is named, and an unknown field is refused", async () => {
+      if (!handlerReady) return;
+      const reply = await record(fx.dinasAdmin.token, {
+        employmentId: "bukan-uuid",
+        rankGrade: "x".repeat(81),
+        positionTitle: " ",
+        travelClass: "D",
+        effectiveFrom: "2027-02-30",
+        note: "tidak dikenal"
+      });
+
+      expect(reply.status).toBe(400);
+      expect(reply.body.error?.code).toBe("VALIDATION_ERROR");
+      expect(
+        fieldsOf(reply)
+          .map((entry) => entry.field)
+          .sort()
+      ).toEqual([
+        "effectiveFrom",
+        "employmentId",
+        "note",
+        "positionTitle",
+        "rankGrade",
+        "travelClass"
+      ]);
+
+      for (const query of [
+        "limit=7",
+        "search=P",
+        "missing=mungkin",
+        "cursor=bukan-kursor"
+      ]) {
+        const refused = await list(fx.dinasAdmin.token, query);
+
+        expect(refused.status).toBe(400);
+        expect(fieldsOf(refused).map((entry) => entry.field)).toEqual([
+          query.split("=")[0]!
+        ]);
+      }
+
+      expect(await written()).toEqual([]);
+    });
+
+    test("TST-078-4: an employee of another institution is answered like one who does not exist", async () => {
+      if (!handlerReady) return;
+      const foreign = await record(fx.pkm1Admin.token, bodyOf());
+      const unknown = await record(
+        fx.pkm1Admin.token,
+        bodyOf({ employmentId: "00000000-0000-4000-8000-000000000999" })
+      );
+
+      expect(foreign.status).toBe(400);
+      expect(fieldsOf(foreign).map((entry) => entry.field)).toEqual([
+        "employmentId"
+      ]);
+      expect(foreign.body.error).toEqual(unknown.body.error!);
+      expect(
+        (await list(fx.pkm1Admin.token, "search=Pegawai")).body.data!.items
+      ).toEqual([]);
+      expect(await written()).toEqual([]);
+    });
+
+    test("TST-078-1: an administrator finds who is not filled in, records the position and reads it back", async () => {
+      if (!handlerReady) return;
+      const person = {
+        employmentId,
+        name: "Pegawai Contoh 01",
+        nipMasked: expect.stringMatching(/^•+\d{4}$/),
+        unitId: fx.units.bid,
+        unitName: "Kantor bid",
+        jobTitle: null
+      };
+      const missing = await list(
+        fx.dinasAdmin.token,
+        "missing=true&search=Pegawai"
+      );
+
+      expect(missing.status).toBe(200);
+      expect(missing.body.data).toEqual({
+        items: [{ ...person, current: null, upcoming: null }],
+        nextCursor: null
+      });
+
+      const reply = await record(fx.dinasAdmin.token, bodyOf());
+
+      expect(reply.status).toBe(201);
+      expect(reply.body.data).toEqual({
+        ...person,
+        current: {
+          id: expect.any(String),
+          unitId: fx.units.bid,
+          unitName: "Kantor bid",
+          rankGrade: "Penata Muda, III/a",
+          positionTitle: "Analis Contoh",
+          travelClass: "C",
+          effectiveFrom: "2026-01-01"
+        },
+        upcoming: null
+      });
+      expect(
+        (await list(fx.dinasAdmin.token, "missing=true&search=Pegawai")).body
+          .data!.items
+      ).toEqual([]);
+      expect(
+        (await list(fx.dinasAdmin.token, "search=Pegawai")).body.data!.items
+      ).toEqual([reply.body.data!]);
+
+      // The audit names the row by id. It repeats no rank, no position and no name.
+      const audit = await auditRows(
+        "ssk.staff_position.recorded",
+        reply.body.data!.current!.id
+      );
+
+      expect(audit).toHaveLength(1);
+      expect(audit[0]!.attributes).toEqual({
+        operationId: "sskStaffPositionRecord",
+        permissionKey: "ssk.units.manage"
+      });
+      expect(JSON.stringify(audit)).not.toMatch(/Penata|Analis|Pegawai/);
+    });
+
+    test("a day before a position that already began is refused at the day", async () => {
+      if (!handlerReady) return;
+      const reply = await record(
+        fx.dinasAdmin.token,
+        bodyOf({ effectiveFrom: "2025-12-01" })
+      );
+
+      expect(reply.status).toBe(400);
+      expect(fieldsOf(reply).map((entry) => entry.field)).toEqual([
+        "effectiveFrom"
+      ]);
+      expect(await written()).toHaveLength(1);
+    });
+
+    test("idempotency: the same key replays the answer; another request with that key is 409; no key is 400", async () => {
+      if (!handlerReady) return;
+      const key = "md-staff-position-1";
+      const body = bodyOf({
+        positionTitle: "Ketua Tim Contoh",
+        effectiveFrom: "2026-02-01"
+      });
+      const first = await record(fx.dinasAdmin.token, body, key);
+      const replay = await record(fx.dinasAdmin.token, body, key);
+
+      expect(first.status).toBe(201);
+      expect(replay.status).toBe(201);
+      expect(replay.body.data).toEqual(first.body.data!);
+      expect(await written()).toHaveLength(2);
+      expect(
+        (
+          await record(
+            fx.dinasAdmin.token,
+            { ...body, positionTitle: "Jabatan Lain" },
+            key
+          )
+        ).status
+      ).toBe(409);
+      expect((await record(fx.dinasAdmin.token, body, null)).status).toBe(400);
+      expect(await written()).toHaveLength(2);
+
+      // What is kept for the replay holds the id of the employment and nothing else.
+      const [stored] = (await admin()`
+        SELECT response_body::text AS body FROM awcms_idempotency_keys
+        WHERE tenant_id = ${tenantId} AND idempotency_key = ${key}
+      `) as { body: string }[];
+
+      expect(stored!.body).toContain(employmentId);
+      expect(stored!.body).not.toMatch(/Ketua|Penata|Pegawai/);
+    });
+  });
 
   describe("pickers", () => {
     type OfficeItem = {

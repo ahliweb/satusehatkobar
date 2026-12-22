@@ -156,7 +156,9 @@ const screen = await loadAdminScreen({
 
   if (positions) {
     mountSskStaffPositions(positions, {
-      text: JSON.parse(positions.dataset.uiText ?? "{}") as SskStaffPositionText,
+      text: JSON.parse(
+        positions.dataset.uiText ?? "{}"
+      ) as SskStaffPositionText,
       api: createSskApi()
     });
   }

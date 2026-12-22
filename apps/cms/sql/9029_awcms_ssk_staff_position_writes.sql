@@ -18,8 +18,8 @@
 --      dinas (TST-078-7). Nobody else of that institution becomes readable.
 --
 -- "Which row is in force" is the application's rule, in one place
--- (`application/staff-position-directory.ts`): not voided, covering the day, and
--- recorded for the unit the person works in now.
+-- (`application/staff-position-rule.ts`): not voided, covering the day, and recorded
+-- for the unit the person works in now.
 
 -- 1. A row can be voided --------------------------------------------------------------------
 ALTER TABLE awcms_ssk_staff_positions

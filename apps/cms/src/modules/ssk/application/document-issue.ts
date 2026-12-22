@@ -702,11 +702,7 @@ export async function issueDocuments(
       });
 
       if (spdTemplate && spdSignerId) {
-        const spdSigner = await readHolderFacts(
-          sp,
-          ctx.tenantId,
-          spdSignerId
-        );
+        const spdSigner = await readHolderFacts(sp, ctx.tenantId, spdSignerId);
 
         if (!spdSigner) {
           throw new Error(

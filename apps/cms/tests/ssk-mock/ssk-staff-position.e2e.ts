@@ -307,7 +307,9 @@ test.describe("The list", () => {
     await page.locator("#ssk-position-recorded").selectOption("missing");
     await answerPage(page, [], null);
     await page.locator("#ssk-position-apply").click();
-    await expect(words).toContainText("Semua pegawai di unit Anda sudah diisi.");
+    await expect(words).toContainText(
+      "Semua pegawai di unit Anda sudah diisi."
+    );
 
     await page.locator("#ssk-position-search").fill("Tidak Ada");
     await answerPage(page, [], null);
@@ -389,7 +391,8 @@ for (const width of [1280, 360]) {
       const overflow = () =>
         page.evaluate(() => {
           const form = document.querySelector("#ssk-position-dialog")!;
-          const sideways = (node: Element) => node.scrollWidth - node.clientWidth;
+          const sideways = (node: Element) =>
+            node.scrollWidth - node.clientWidth;
 
           return Math.max(sideways(document.documentElement), sideways(form));
         });

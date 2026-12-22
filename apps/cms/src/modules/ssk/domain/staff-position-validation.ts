@@ -147,10 +147,14 @@ export function validateStaffPositionWrite(
   let rankGrade: string | null = null;
 
   if (body.rankGrade !== undefined && body.rankGrade !== null) {
-    const text = typeof body.rankGrade === "string" ? body.rankGrade.trim() : "";
+    const text =
+      typeof body.rankGrade === "string" ? body.rankGrade.trim() : "";
 
     if (text.length < 1 || text.length > RANK_GRADE_MAX) {
-      errors.push({ field: "rankGrade", message: STAFF_POSITION_MESSAGES.rank });
+      errors.push({
+        field: "rankGrade",
+        message: STAFF_POSITION_MESSAGES.rank
+      });
     } else {
       rankGrade = text;
     }

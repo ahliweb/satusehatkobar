@@ -31,6 +31,11 @@
  *   TST-034-4  the letter office sees the account of an SPD and no amount.
  *   TST-050-1  an SPD names the registered signer and the ST names the head.
  *   TST-050-2  without a registered signer nothing is issued and no number is spent.
+ *   TST-078-1  a position an administrator records is on the ST and the SPD.
+ *   TST-078-2  a later position leaves an issued letter as it was.
+ *   TST-078-6  after a transfer the former position is not printed.
+ *   TST-078-7  an acting head from another institution signs with their rank, and the
+ *              letter office reads no other position of that institution.
  * And every guard of `sql/9021` attacked with a statement that must fail: a gap, a
  * counter that goes down, a number deleted or changed or reused, a number void
  * without its revoked document, a revocation by someone else, SOD-04.
@@ -56,17 +61,21 @@ import {
 } from "./harness";
 import {
   approveAllAs,
+  dayAt,
   enter,
   fill,
   makeDraft,
   readyOrder,
+  recordPosition,
   refusedInSavepoint,
   Rollback,
   rolledBack,
   seedApprovalWorld,
   seedOfficeHolder,
+  seedPerson,
   submit,
   TENANT,
+  transfer,
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
 import { seedDocumentNumber } from "./ssk-issuance-fixtures";
@@ -106,6 +115,9 @@ let stTemplateId = "";
 let spdTemplateId = "";
 /** Employees of the bidang who are neither officials nor creators: executors of an order. */
 let bidangExecutors: string[] = [];
+let adminDinas = "";
+let adminPkm = "";
+let operatorPkm = "";
 
 async function seedBidangExecutor(
   name: string,
@@ -136,7 +148,7 @@ async function seedBidangExecutor(
   return employment[0]!.id;
 }
 
-/** The position of `userId` as the personnel record has it (no screen writes it yet). */
+/** The position of `userId`, there before the first test. */
 async function seedPosition(
   userId: string,
   unitId: string,
@@ -338,6 +350,30 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       await seedBidangExecutor("Pelaksana Contoh 11", "990000000000000111"),
       await seedBidangExecutor("Pelaksana Contoh 12", "990000000000000112")
     ];
+    adminDinas = (
+      await seedPerson({
+        name: "Admin Contoh 01",
+        officeCode: "d0",
+        roles: ["ssk_admin_lembaga"],
+        employeeNo: "99700031"
+      })
+    ).userId;
+    adminPkm = (
+      await seedPerson({
+        name: "Admin Contoh 02",
+        officeCode: "pkm",
+        roles: ["ssk_admin_lembaga"],
+        employeeNo: "99700032"
+      })
+    ).userId;
+    operatorPkm = (
+      await seedPerson({
+        name: "Operator Contoh 02",
+        officeCode: "pkm",
+        roles: ["ssk_operator_surat"],
+        employeeNo: "99700033"
+      })
+    ).userId;
     // The signer of the travel orders of the dinas (OD-04): the commitment officer.
     await seedOfficeHolder(
       world.units.d0,
@@ -1269,6 +1305,208 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         );
         expect(html).not.toContain("<style");
         expect(html).not.toContain("<script");
+      });
+    });
+  });
+
+  // --- REQ-078: the recorded position on the letters -------------------------------------------
+
+  describe("the recorded position on the letters (REQ-078)", () => {
+    test("TST-078-1: what an administrator records is on the ST and the SPD of the next order", async () => {
+      await rolledBack(async (tx) => {
+        // Nothing is recorded for this executor: the letters would print dots.
+        const executor = bidangExecutors[1]!;
+        const recorded = await recordPosition(tx, adminDinas, executor, {
+          rankGrade: "Penata Muda (III/a)",
+          positionTitle: "Analis Contoh",
+          travelClass: "B"
+        });
+
+        expect(recorded.outcome).toBe("ok");
+
+        const { documents } = await issued(tx, {
+          withCost: true,
+          executors: [executor]
+        });
+        const st = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[0]!.id
+        );
+        const spd = await printHtml(
+          tx,
+          world.users.operatorDinas,
+          documents[1]!.id
+        );
+
+        expectInOrder(st, [
+          "Pelaksana Contoh 11",
+          "<dt>Pangkat/gol</dt><dd>Penata Muda (III/a)</dd>",
+          "Analis Contoh"
+        ]);
+        expectInOrder(spd, [
+          "Pelaksana Contoh 11\nNIP 990000000000000111",
+          "a. Penata Muda (III/a)",
+          "b. Analis Contoh, Kantor d0",
+          "c. B"
+        ]);
+      });
+    });
+
+    test("TST-078-2: a later position leaves the issued letter as it was, and the next letter prints it", async () => {
+      await rolledBack(async (tx) => {
+        const executor = world.employments.execBidang;
+        const { documents } = await issued(tx);
+        const print = (id: string) =>
+          printHtml(tx, world.users.operatorDinas, id);
+        const before = await print(documents[0]!.id);
+
+        expect(before).toContain("Penata (III/c)");
+
+        const promoted = await recordPosition(tx, adminDinas, executor, {
+          rankGrade: "Penata Tk. I (III/d)",
+          positionTitle: "Ketua Tim Contoh"
+        });
+
+        expect(promoted.outcome).toBe("ok");
+        expect(await print(documents[0]!.id)).toBe(before);
+
+        const next = await issued(tx, {
+          title: "Perjalanan Contoh Berikutnya"
+        });
+
+        expectInOrder(await print(next.documents[0]!.id), [
+          "Pelaksana Contoh 01",
+          "<dd>Penata Tk. I (III/d)</dd>",
+          "Ketua Tim Contoh"
+        ]);
+      });
+    });
+
+    test("TST-078-6: after a transfer the former rank, position and class are not printed", async () => {
+      await rolledBack(async (tx) => {
+        const executor = world.employments.execBidang;
+        const draft = await readyOrder(
+          tx,
+          world.users.creatorBidang,
+          world.units.bidang,
+          [executor],
+          true
+        );
+
+        await transfer(tx, executor, "bidang2", await dayAt(tx, 0));
+
+        const order = await approve(tx, draft, true);
+        const result = await issue(tx, order);
+
+        if (result.outcome !== "ok") {
+          throw new Error(`issue refused: ${JSON.stringify(result)}`);
+        }
+
+        const [st, spd] = [
+          await printHtml(
+            tx,
+            world.users.operatorDinas,
+            result.documents[0]!.id
+          ),
+          await printHtml(
+            tx,
+            world.users.operatorDinas,
+            result.documents[1]!.id
+          )
+        ];
+
+        expect(st).not.toContain("Penata (III/c)");
+        expectInOrder(st, [
+          "Pelaksana Contoh 01",
+          `<dt>Pangkat/gol</dt><dd>${BLANK}</dd>`
+        ]);
+        expectInOrder(spd, [
+          "Pelaksana Contoh 01\nNIP 990000000000000101",
+          `a. ${BLANK}`,
+          `c. ${BLANK}`
+        ]);
+      });
+    });
+
+    test("TST-078-7: an acting head sent by the dinas signs a letter of the puskesmas with their rank, and the letter office reads no other position of the dinas", async () => {
+      await rolledBack(async (tx) => {
+        const acting = world.users.pltKadis;
+        const employmentOf = async (userId: string) => {
+          const rows = (await tx`
+            SELECT id FROM awcms_hr_employments
+            WHERE tenant_id = ${TENANT} AND tenant_user_id = ${userId}::uuid
+          `) as { id: string }[];
+
+          return rows[0]!.id;
+        };
+        const actingEmployment = await employmentOf(acting);
+
+        expect(
+          (
+            await recordPosition(tx, adminDinas, actingEmployment, {
+              rankGrade: "Pembina (IV/a)",
+              positionTitle: "Pejabat Sekretariat Contoh"
+            })
+          ).outcome
+        ).toBe("ok");
+
+        // The puskesmas registers the decree: the acting holder signs, not the head.
+        await enter(tx, adminPkm, "ssk.office_holders.assign");
+        await tx`
+          INSERT INTO awcms_ssk_office_holders
+            (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+             effective_from, effective_to, created_by)
+          VALUES (${TENANT}, ${world.units.pkm}::uuid, 'final_approver', ${acting}::uuid,
+                  'acting_vacant', 'SK Contoh 09', now() - interval '1 day',
+                  '2099-01-01T00:00:00Z', ${adminPkm}::uuid)
+        `;
+
+        const ready = await readyOrder(
+          tx,
+          world.users.creatorPkm,
+          world.units.pkm,
+          [world.employments.execPkm],
+          false
+        );
+        const submitted = await submit(
+          tx,
+          world.users.creatorPkm,
+          ready.id,
+          ready.rowVersion
+        );
+
+        expect(submitted.outcome).toBe("ok");
+        await approveAllAs(tx, ready.id, [world.users.kepalaTu, acting]);
+
+        const [order] = (await tx`
+          SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders
+          WHERE id = ${ready.id}::uuid
+        `) as { row_version: number }[];
+        const result = await issue(
+          tx,
+          { id: ready.id, rowVersion: order!.row_version },
+          operatorPkm
+        );
+
+        if (result.outcome !== "ok") {
+          throw new Error(`issue refused: ${JSON.stringify(result)}`);
+        }
+
+        expectInOrder(
+          await printHtml(tx, operatorPkm, result.documents[0]!.id),
+          ["Plt. Kepala Kantor pkm", "Pejabat Contoh 10", "Pembina (IV/a)"]
+        );
+
+        // Positions exist for the head of the dinas and an executor of the bidang too.
+        await enter(tx, operatorPkm, "ssk.documents.publish");
+        const readable = (await tx`
+          SELECT employment_id FROM awcms_ssk_staff_positions
+        `) as { employment_id: string }[];
+
+        expect(readable.map((row) => row.employment_id)).toEqual([
+          actingEmployment
+        ]);
       });
     });
   });

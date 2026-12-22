@@ -174,8 +174,7 @@ export function mountSskStaffPositions(
 
   function entryRow(entry: SskStaffPositionEntry): Node[] {
     const printed = inForce(entry);
-    const action =
-      printed || entry.upcoming ? say("change") : say("fillIn");
+    const action = printed || entry.upcoming ? say("change") : say("fillIn");
 
     return [
       el(
