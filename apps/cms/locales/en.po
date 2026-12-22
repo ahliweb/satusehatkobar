@@ -19054,7 +19054,10 @@ msgstr ""
 msgid "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
 msgstr ""
 
-msgid "Part of this screen is hidden because it needs two-factor authentication. Set it up under My account, then open this screen again."
+msgid "The parts of this screen that need two-factor authentication are hidden until you set it up under My account and open this screen again."
+msgstr ""
+
+msgid "This action needs two-factor authentication. Set it up under My account, then try again."
 msgstr ""
 
 msgid "Open My account"

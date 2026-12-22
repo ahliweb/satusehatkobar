@@ -18970,8 +18970,11 @@ msgstr "Buka surat dari surat tugas ini"
 msgid "This screen needs two-factor authentication. Set it up under My account, then open this screen again."
 msgstr "Layar ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu buka kembali layar ini."
 
-msgid "Part of this screen is hidden because it needs two-factor authentication. Set it up under My account, then open this screen again."
-msgstr "Sebagian layar ini disembunyikan karena mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu buka kembali layar ini."
+msgid "The parts of this screen that need two-factor authentication are hidden until you set it up under My account and open this screen again."
+msgstr "Bagian layar ini yang mewajibkan autentikasi dua faktor disembunyikan sampai Anda menyiapkannya di Akun saya dan membuka kembali layar ini."
+
+msgid "This action needs two-factor authentication. Set it up under My account, then try again."
+msgstr "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
 
 msgid "Open My account"
 msgstr "Buka Akun saya"

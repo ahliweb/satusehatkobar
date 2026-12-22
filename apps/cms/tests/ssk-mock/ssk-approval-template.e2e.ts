@@ -405,6 +405,29 @@ test.describe("REQ-032 Kebijakan alur berversi", () => {
     await expect(page.locator("#ssk-publish-dialog")).toBeVisible();
   });
 
+  test("REQ-077: publishing without a second factor points to My account", async ({
+    page
+  }) => {
+    await forceList(page, POLICIES, [
+      policy({ id: ID(852), version: 2, status: "draft", effectiveFrom: null })
+    ]);
+    await openPolicies(page);
+    await forceCode(
+      page,
+      "POST",
+      `${POLICIES}/${ID(852)}/publish`,
+      "MFA_ENROLMENT_REQUIRED"
+    );
+    await page.locator(`[data-ssk-publish-policy="${ID(852)}"]`).click();
+    await page.locator("#ssk-publish-effectiveFrom").fill("2027-04-01");
+    await page.locator("#ssk-publish-submit").click();
+
+    await expect(page.locator("#ssk-publish-summary")).toContainText(
+      "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
+    );
+    await expect(page.locator("#ssk-publish-dialog")).toBeVisible();
+  });
+
   test("publishing asks for the authenticator code and repeats the same request with the same key", async ({
     page
   }) => {

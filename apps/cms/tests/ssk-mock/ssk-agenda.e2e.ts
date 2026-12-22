@@ -331,6 +331,27 @@ test.describe("REQ-002 Konfirmasi agenda", () => {
     );
   });
 
+  test("REQ-077: a confirmation refused for want of a second factor points to My account", async ({
+    page
+  }) => {
+    await forceOne(page, agenda({ status: "proposed", createdByMe: false }));
+    await openDetail(page);
+    await forceError(
+      page,
+      "POST",
+      `${AGENDAS}/${ID(201)}/confirm`,
+      403,
+      "MFA_ENROLMENT_REQUIRED"
+    );
+
+    await page.locator("#ssk-agenda-confirm").click();
+
+    await expect(page.locator("#ssk-agenda-problem")).toContainText(
+      "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
+    );
+    await expect(page.locator("#ssk-agenda-summary")).toContainText("Diajukan");
+  });
+
   test("returning a proposal asks for a reason first", async ({ page }) => {
     await forceOne(page, agenda({ status: "proposed", createdByMe: false }));
     await openDetail(page);

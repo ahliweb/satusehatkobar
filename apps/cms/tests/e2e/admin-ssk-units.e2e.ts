@@ -372,10 +372,10 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     await page.locator("#ssk-stepup-code").fill("000000");
     await page.locator("#ssk-stepup-confirm").click();
 
-    // The account has no authenticator enrolled (a test cannot enrol one), which
-    // the platform answers as `MFA_NOT_ACTIVE`; the screen says so in words.
+    // The seeded factor holds a placeholder secret, so no code can match it. The
+    // platform answers `MFA_INVALID_CODE`; the screen says so in words.
     await expect(page.locator("#ssk-holder-summary")).toContainText(
-      /autentikator|Kode tidak diterima/
+      "Kode tidak diterima"
     );
     await expect(page.locator("#ssk-flash")).toBeHidden();
     const after = (await world.sql`

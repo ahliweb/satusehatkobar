@@ -691,6 +691,11 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     await expect(notice.locator("a")).toHaveAttribute("href", "/admin/account");
     await expect(page.locator("#ssk-approval-root")).toHaveCount(0);
 
+    // The link ends where the factor is set up, not at a dead end.
+    await notice.locator("a").click();
+    await expect(page).toHaveURL(/\/admin\/account$/);
+    await expect(page.locator("#account-mfa-enrol")).toBeVisible();
+
     // The home screen needs no such permission. It opens, and the notice says why
     // the tasks are missing.
     await page.goto("/admin/ssk-home");
@@ -717,7 +722,11 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     const refused = await page.request.get("/api/v1/ssk/approval-tasks");
 
     expect(refused.status()).toBe(403);
-    expect((await refused.json()).error.code).toBe("MFA_ENROLMENT_REQUIRED");
+    // `not_enrolled`, not `enrolment_unavailable`: this server lets a person enrol.
+    expect((await refused.json()).error).toMatchObject({
+      code: "MFA_ENROLMENT_REQUIRED",
+      details: { reason: "not_enrolled" }
+    });
 
     // An official with a factor sees no notice.
     await signIn(page, head);

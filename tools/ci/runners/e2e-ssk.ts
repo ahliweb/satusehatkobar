@@ -24,6 +24,11 @@
  * (the documents spec needs `SSK_FILE_STORE_DIR`) would otherwise pass unseen.
  * The leg gives the app and the specs one private file store, created in the
  * system temp directory and removed with the container.
+ *
+ * The app runs with the second factor switched on, as the installation guide asks
+ * of a server (REQ-077). With it off, every refusal says `enrolment_unavailable` and
+ * My account offers no enrolment, so the specs would pass on a state in which no
+ * server may be released.
  */
 import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -202,7 +207,10 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
       E2E_LOGIN_IDENTIFIER: OWNER.loginIdentifier,
       E2E_PASSWORD: OWNER.password,
       E2E_OFFICE_CODE: OWNER.officeCode,
-      SSK_FILE_STORE_DIR: fileStoreDir
+      SSK_FILE_STORE_DIR: fileStoreDir,
+      AUTH_MFA_ENABLED: "true",
+      // Made for this run; it protects nothing but the disposable database.
+      AUTH_MFA_SECRET_ENCRYPTION_KEY: randomBytes(32).toString("base64")
     };
 
     const migrate = await run(["bun", "run", "db:migrate"], {

@@ -235,6 +235,7 @@ export function mountSskApprovals(
     if (!result.ok) {
       listProblem(body, result, "data-ssk-retry-queue", {
         denied: text.queueDenied,
+        secondFactor: text.queueSecondFactor,
         loadError: text.queueLoadFailed,
         retry: say("retry")
       });
@@ -486,6 +487,7 @@ export function mountSskApprovals(
     if ("ok" in found) {
       listProblem(body, found, "data-ssk-retry-review", {
         denied: text.queueDenied,
+        secondFactor: text.queueSecondFactor,
         loadError: text.queueLoadFailed,
         retry: say("retry")
       });
