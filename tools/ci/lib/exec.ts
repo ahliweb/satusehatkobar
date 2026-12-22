@@ -118,6 +118,11 @@ function installSignalForwarders(): void {
  */
 export async function run(argv: string[], options: RunOptions = {}): Promise<RunResult> {
   const hasBudget = options.timeoutMs !== undefined;
+  // Before the spawn, not after it: on a busy host this process can lose the CPU
+  // right after the fork, and a signal that arrives then would end it the default way
+  // and leave the step running. A forwarder is a callback of the event loop, so it
+  // runs after the group below is recorded.
+  if (hasBudget) installSignalForwarders();
   const proc = Bun.spawn(argv, {
     cwd: options.cwd,
     env: options.env as Record<string, string> | undefined,
@@ -128,10 +133,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<Run
     detached: hasBudget
   });
 
-  if (hasBudget) {
-    installSignalForwarders();
-    liveGroups.add(proc.pid);
-  }
+  if (hasBudget) liveGroups.add(proc.pid);
 
   let timedOut = false;
   let killTimer: ReturnType<typeof setTimeout> | undefined;

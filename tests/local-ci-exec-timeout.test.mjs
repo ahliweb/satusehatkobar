@@ -30,6 +30,17 @@ async function waitGone(pid, ms = 3000) {
   return !alive(pid);
 }
 
+/** The PID a step's shell writes to a file, once the whole line is there. */
+async function readPid(pidFile, ms = 5000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const text = existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "";
+    if (text.endsWith("\n")) return Number(text);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error(`no PID in ${pidFile} after ${ms} ms`);
+}
+
 describe("tools/ci/lib/exec.ts wall-clock timeout (issue #532)", () => {
   test("terminates the whole process group, including a child that ignores SIGTERM", async () => {
     // The shell prints its background child's PID, then itself ignores SIGTERM
@@ -66,13 +77,40 @@ describe("tools/ci/lib/exec.ts wall-clock timeout (issue #532)", () => {
           `await run(["sh", "-c", "sleep 60 & echo $! > ${pidFile}; wait"], { timeoutMs: 60_000 });\n`,
       );
       const orchestrator = Bun.spawn(["bun", script], { stdout: "ignore", stderr: "ignore" });
-      const end = Date.now() + 5000;
-      while (!existsSync(pidFile) && Date.now() < end) await new Promise((r) => setTimeout(r, 25));
-      const childPid = Number(readFileSync(pidFile, "utf8").trim());
+      const childPid = await readPid(pidFile);
       expect(alive(childPid)).toBe(true);
       orchestrator.kill("SIGTERM");
       await orchestrator.exited;
       expect(await waitGone(childPid)).toBe(true);
+    } finally {
+      removeTempTree(dir);
+    }
+  });
+
+  test("a SIGTERM that arrives before the spawn call returns is forwarded too", async () => {
+    // On a busy host the orchestrator can lose the CPU right after the fork: the
+    // step already runs when the signal arrives. The wrapped `Bun.spawn` returns late
+    // to make that gap certain instead of rare.
+    const dir = mkdtempSync(join(tmpdir(), "local-ci-late-"));
+    try {
+      const pidFile = join(dir, "child.pid");
+      const script = join(dir, "orchestrator.ts");
+      const execPath = join(import.meta.dir, "..", "tools", "ci", "lib", "exec.ts");
+      await Bun.write(
+        script,
+        `import { run } from ${JSON.stringify(execPath)};\n` +
+          `const spawn = Bun.spawn;\n` +
+          `Bun.spawn = ((...args: Parameters<typeof spawn>) => { const proc = spawn(...args); Bun.sleepSync(1000); return proc; }) as typeof spawn;\n` +
+          `await run(["sh", "-c", "sleep 60 & echo $! > ${pidFile}; wait"], { timeoutMs: 60_000 });\n`,
+      );
+      const orchestrator = Bun.spawn(["bun", script], { stdout: "ignore", stderr: "ignore" });
+      const childPid = await readPid(pidFile);
+      expect(alive(childPid)).toBe(true);
+      orchestrator.kill("SIGTERM");
+      await orchestrator.exited;
+      const gone = await waitGone(childPid);
+      if (!gone) process.kill(childPid, "SIGKILL"); // never leave the child of a red run behind
+      expect(gone).toBe(true);
     } finally {
       removeTempTree(dir);
     }
