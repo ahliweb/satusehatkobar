@@ -141,6 +141,23 @@ export async function readMembers(
   );
 }
 
+/**
+ * The executors with no position in force today: submitted now, their letters print
+ * dots for the rank and the travel class (REQ-078, OD-28). A position without a rank
+ * is a recorded one, so it is not in this list.
+ */
+export async function readMembersWithoutPosition(
+  tx: Bun.SQL,
+  tenantId: string,
+  dutyOrderId: string
+): Promise<{ employmentId: string; name: string }[]> {
+  const facts = await readMemberFacts(tx, tenantId, dutyOrderId);
+
+  return facts
+    .filter((member) => member.travelClass === null)
+    .map(({ employmentId, name }) => ({ employmentId, name }));
+}
+
 type DestinationRow = {
   place_text: string;
   region_code: string | null;

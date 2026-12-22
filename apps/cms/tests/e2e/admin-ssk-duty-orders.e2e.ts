@@ -566,6 +566,11 @@ test.describe("admin ssk duty orders against the real server (issue S1/13)", () 
     await expect(page.locator("#ssk-duty-missing")).toContainText(
       "Semua isian wajib sudah terisi"
     );
+    // TST-078-10: nobody recorded this executor's rank and travel class. The screen
+    // names them and the submission below goes through.
+    await expect(page.locator("#ssk-duty-missing-positions")).toContainText(
+      executors[0]!.name
+    );
     await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
     await page.locator("#ssk-duty-submit").click();
     await expect(page.locator("#ssk-flash")).toContainText(
