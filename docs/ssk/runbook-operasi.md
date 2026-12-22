@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.7`
+- Version: `v0.1.8`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -41,12 +41,14 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
 6. **Operator dan pemilik:** peringatan (bagian 10) dan batas memori (bagian 9).
 7. **Operator:** ganti `SSK_HOST` ke alamat sebenarnya dan nyalakan ulang `cms`; periksa kesehatan (langkah 7 dan 11).
 8. **Pemilik dan operator:** MFA wajib bagi pejabat dan admin lembaga (OD-11). Syaratnya dua variabel MFA di [penerapan.md](penerapan.md) langkah 3. Minta admin lembaga pertama masuk dan mendaftarkan autentikator di layar akun (`/admin/account`) sebelum membuka untuk pengguna lain: tanpa faktor kedua ia tidak dapat mendaftarkan unit, menetapkan pejabat, atau menyusun dan menerbitkan alur dan templat (`403 MFA_ENROLMENT_REQUIRED`). Hal yang sama berlaku bagi setiap pejabat: tanpa faktor kedua ia tidak dapat membuka antrean persetujuan. `bun run security:readiness` menyebut berapa pemegang izin itu yang belum mendaftar, per tenant, sebagai peringatan.
+9. **Dua admin lembaga:** alur persetujuan per jenjang dan templat ST serta SPD. Tanpa alur yang terbit ST tidak dapat diajukan, dan tanpa templat yang terbit surat tidak dapat diterbitkan. Versi diterbitkan admin selain penyusunnya, jadi satu admin saja tidak cukup. Di layar Templat naskah, tombol "Pakai susunan baku" mengisi templat kosong dengan susunan Lampiran I ([naskah-cetak.md](naskah-cetak.md) bagian 3).
 
 ## 3. Rilis biasa
 
 - **Operator.** Ikuti [penerapan.md](penerapan.md) langkah 2, 4, 5, 6, dan 7: tarik commit yang ditetapkan, bangun image, jalankan `migrate`, nyalakan ulang `cms`, periksa kesehatan.
 - **Urutan platform:** cadangkan, migrasi dengan peran pemilik, ganti `cms` dan `jobs` ke versi yang sama, periksa kesehatan, catat ([system-design.md](system-design.md) bagian 10). Cadangan segar dan lolos sebelum migrasi adalah syarat, bukan saran.
 - **Sebelum rilis yang membawa kewajiban faktor kedua (REQ-077):** minta setiap pejabat dan admin lembaga mendaftarkan autentikator di `/admin/account`, dan pastikan dua variabel MFA terisi ([penerapan.md](penerapan.md) langkah 3). Sesudah rilis itu, akun kedua peran yang belum mendaftar dijawab `403 MFA_ENROLMENT_REQUIRED` pada antrean persetujuan, keputusan, dan pengaturan lembaga sampai ia mendaftar; pekerjaannya sebagai pegawai tidak terganggu.
+- **Sesudah rilis yang membawa susunan Lampiran I (migrasi 9028):** admin lembaga menyusun versi baru templat ST dan SPD dengan "Pakai susunan baku", dan admin lain menerbitkannya. Sampai itu terjadi, templat yang sudah terbit tetap memakai daftar bloknya, jadi suratnya belum memuat Dasar, Kepada, Untuk, dan sepuluh baris SPD. Bloknya sendiri langsung mencetak bentuk yang baru: judul di atas kotak paraf, titik-titik untuk pangkat penanda tangan yang belum tercatat, tempat dan tanggal pada SPD, serta bagian I sampai VIII di halaman belakangnya. ST yang diajukan sebelum rilis dan terbit sesudahnya mencetak titik-titik untuk akun, dan nama unit pegawai sebagai instansinya; operator melengkapinya dengan tangan.
 - **Sesudah rilis** yang menambah izin SSK (rilis slice berikutnya): jalankan ulang rencana bootstrap yang sama (bagian 5); izin baru diberikan pada peran admin lembaga dan tidak ada yang lain berubah. Untuk peran lain lihat bagian 6.
 - **Cek:** `cms` berstatus `healthy`, `GET /api/v1/health` menjawab 200, `ops/synthetic-check.sh` tidak melaporkan `databaseReachable: false`, dan `bun run ssk:metrics:check` berakhir `success` di staging.
 
@@ -271,6 +273,7 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | Rilis gagal sebelum migrasi                  | Kembali ke commit sebelumnya, bangun ulang, `up -d cms` ([penerapan.md](penerapan.md) langkah 10)                                                   | Operator      |
 | Migrasi sudah berjalan lalu rilis bermasalah | **Berhenti.** Jangan mundur otomatis. Pemilik memutuskan: perbaiki maju dengan migrasi baru, atau pulihkan dari cadangan sebelum migrasi (bagian 7) | Pemilik       |
+| Templat dengan blok Isi Surat Tugas atau Formulir SPD sudah terbit (sejak migrasi 9028) | Jangan memasang versi sebelum rilis itu. Versi lama melewati blok yang tidak dikenalnya: ia memberi nomor dan membekukan surat tanpa isi, dan cetakan ulang kehilangan isi formulirnya. Surat yang sudah terbit tetap utuh di basis data. Perbaiki maju | Pemilik |
 | Konfigurasi salah (variabel, batas memori)   | Kembalikan salinan sebelumnya, `up -d <layanan>` (bukan `restart`)                                                                                  | Operator      |
 | Bootstrap salah isi                          | Perbaiki lewat layar unit; bukan dengan basis data                                                                                                  | Admin lembaga |
 | Peringatan salah atau terlalu berisik        | Hapus entri jadwal `ssk:metrics:check`; pekerjaan tidak mengubah apa pun                                                                            | Operator      |
@@ -289,6 +292,12 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.8
+
+- Bagian 2 langkah 9: alur persetujuan dan templat diterbitkan sebelum ST pertama, oleh dua admin.
+- Bagian 3: templat yang sudah terbit tidak ikut berubah saat rilis.
+- Bagian 16: jangan mundur ke versi sebelum susunan Lampiran I bila sudah ada surat yang terbit dengannya.
 
 ### 2026-12-22 - v0.1.7
 

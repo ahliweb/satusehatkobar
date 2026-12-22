@@ -105,7 +105,7 @@ function asList(value: CanonicalValue | undefined): readonly CanonicalValue[] {
 export type RoundParts = {
   /** The snapshot with no full employee number (`members[].nipMasked`) and no cost (`costs` is absent). Readable with the duty order. */
   masked: CanonicalValue;
-  /** `[{ sortNo, employeeNumber }]`: read only with `ssk.documents.read`. */
+  /** `[{ sortNo, employeeNumber }]`: read only with `ssk.documents.read`. The stored part adds `budgetCodes`. */
   identities: CanonicalValue;
   /** `{ lines, total }`: read only with a cost permission. */
   costs: CanonicalValue;
@@ -145,6 +145,34 @@ export function splitSnapshot(full: CanonicalValue): RoundParts {
 }
 
 /**
+ * The identities part as a round stores it: each executor with what the journey is
+ * charged to, the account codes of the cost lines that are theirs or shared. A line
+ * without an account code gives its funding source. The letter office prints them on
+ * the travel order (ALG-009 item 10) and cannot read the costs (REQ-034), so they are
+ * copied here WITHOUT any amount. A copy adds nothing to the content, so
+ * `reconstructRoundSnapshot` leaves it out and the fingerprint stays the same.
+ */
+export function identitiesWithBudgetCodes(parts: RoundParts): CanonicalValue {
+  const lines = asList(asRecord(parts.costs).lines).map((line) =>
+    asRecord(line)
+  );
+
+  return asList(parts.identities).map((entry) => {
+    const identity = asRecord(entry);
+    const codes = lines
+      .filter(
+        (line) =>
+          (line.memberSortNo ?? null) === null ||
+          line.memberSortNo === identity.sortNo
+      )
+      .map((line) => line.accountCode ?? line.fundingSource)
+      .filter((code) => typeof code === "string");
+
+    return { ...identity, budgetCodes: [...new Set(codes)] };
+  });
+}
+
+/**
  * Puts the three pieces back into the full snapshot whose SHA-256 the round
  * records. A reader that holds both permissions can check a decision's hash against
  * the stored round; nobody else needs to.
@@ -180,6 +208,26 @@ export const SNAPSHOT_SECTIONS = [
 export type SnapshotSection = (typeof SNAPSHOT_SECTIONS)[number];
 
 /**
+ * The executors of a round, reduced to what an earlier round stored about them. A
+ * round submitted before a release that records one more fact cannot say whether that
+ * fact changed, so its absence alone must not mark the executors as changed.
+ */
+function membersAsRecordedIn(
+  earlier: CanonicalValue | undefined,
+  members: CanonicalValue | undefined
+): CanonicalValue {
+  const recorded = new Set(
+    asList(earlier).flatMap((member) => Object.keys(asRecord(member)))
+  );
+
+  return asList(members).map((member) =>
+    Object.fromEntries(
+      Object.entries(asRecord(member)).filter(([key]) => recorded.has(key))
+    )
+  );
+}
+
+/**
  * The sections of the content that differ from the previous round (TST-020-2).
  * It compares the masked snapshot and the costs part, which is all the creator of
  * a resubmission may read; the employee number of the same person is not compared
@@ -207,7 +255,9 @@ export function changedSections(
     changed.push("basics");
   }
 
-  if (differs(before.members, after.members)) {
+  if (
+    differs(before.members, membersAsRecordedIn(before.members, after.members))
+  ) {
     changed.push("members");
   }
 

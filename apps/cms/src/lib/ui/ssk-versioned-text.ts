@@ -120,6 +120,8 @@ export type SskVersionedTextKey =
   | "blockHeading"
   | "blockText"
   | "blockField"
+  | "blockDutyForm"
+  | "blockTravelForm"
   | "blockMembers"
   | "blockDestinations"
   | "blockItinerary"
@@ -152,6 +154,7 @@ export type SskVersionedTextKey =
   | "fieldBlockText"
   | "hintBlockText"
   | "fieldBlockPlaceholder"
+  | "standardBlocks"
   | "addBlock"
   | "removeBlock"
   | "moveBlockUp"
@@ -159,6 +162,7 @@ export type SskVersionedTextKey =
   | "saveTemplate"
   | "savedTemplate"
   | "errBlocksRequired"
+  | "errBlockOtherLetter"
   | "errBlockText"
   | "errBlockPlaceholder"
   | "errLegalBasis"
@@ -321,9 +325,11 @@ export function buildSskVersionedText(t: Translator["t"]): SskVersionedText {
     blockHeading: t("Heading"),
     blockText: t("Paragraph"),
     blockField: t("Value"),
+    blockDutyForm: t("Body of the duty letter"),
+    blockTravelForm: t("Form of the travel order"),
     blockMembers: t("List of executors"),
     blockDestinations: t("Destinations"),
-    blockItinerary: t("Itinerary"),
+    blockItinerary: t("Back sheet of the travel order"),
     blockInitials: t("Initials boxes"),
     blockSignature: t("Signature"),
     phDocumentNumber: t("Letter number"),
@@ -359,6 +365,7 @@ export function buildSskVersionedText(t: Translator["t"]): SskVersionedText {
     fieldBlockText: t("Text"),
     hintBlockText: t("Plain text. Angle brackets are not allowed."),
     fieldBlockPlaceholder: t("Value placed here"),
+    standardBlocks: t("Use the standard structure"),
     addBlock: t("Add a block"),
     removeBlock: t("Remove block {no}"),
     moveBlockUp: t("Move block {no} up"),
@@ -366,6 +373,7 @@ export function buildSskVersionedText(t: Translator["t"]): SskVersionedText {
     saveTemplate: t("Save draft"),
     savedTemplate: t("Draft saved."),
     errBlocksRequired: t("Add at least one block."),
+    errBlockOtherLetter: t("This block belongs to the other kind of letter."),
     errBlockText: t(
       "Enter text for this block (at most 2000 characters, no angle brackets)."
     ),

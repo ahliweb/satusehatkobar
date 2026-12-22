@@ -37,6 +37,7 @@ import {
 import {
   changedSections,
   contentSha256,
+  identitiesWithBudgetCodes,
   splitSnapshot,
   type CanonicalValue
 } from "../domain/duty-order-snapshot";
@@ -1067,6 +1068,7 @@ async function buildSnapshot(
       positionTitle: member.positionTitle,
       travelClass: member.travelClass,
       unitName: member.unitName,
+      institutionName: member.institutionName,
       isLead: member.isLead
     })),
     destinations: destinations.map((destination, index) => ({
@@ -1233,7 +1235,8 @@ export async function submitDutyOrder(
         )
         VALUES
           (${ctx.tenantId}, ${roundId}::uuid, ${dutyOrderId}::uuid,
-           'identities', ${parts.identities}::jsonb, ${ctx.actorId}::uuid),
+           'identities', ${identitiesWithBudgetCodes(parts)}::jsonb,
+           ${ctx.actorId}::uuid),
           (${ctx.tenantId}, ${roundId}::uuid, ${dutyOrderId}::uuid,
            'costs', ${parts.costs}::jsonb, ${ctx.actorId}::uuid)
       `;

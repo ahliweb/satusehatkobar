@@ -54,6 +54,7 @@ import {
 import { decodeKeysetCursor } from "../../src/modules/_shared/keyset-pagination";
 import { enterSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
 import {
+  SSK_TEMPLATE_BLOCK_KINDS,
   SSK_TEMPLATE_PLACEHOLDERS,
   type PolicyStepInput,
   type TemplateBlockInput
@@ -1593,6 +1594,35 @@ suite("ssk approval flows and letter templates: the database layer", () => {
           void label;
         }
 
+        // A fixed form belongs to one letter and holds no value of its own (sql/9028).
+        for (const [documentType, form, other] of [
+          ["st", "duty_form", "travel_form"],
+          ["spd", "travel_form", "duty_form"]
+        ] as const) {
+          await tx.savepoint((sp) =>
+            insert([{ kind: "letterhead" }, { kind: form }], { documentType })(
+              sp
+            )
+          );
+          await refusedInSavepoint(
+            tx,
+            insert([{ kind: "letterhead" }, { kind: other }], { documentType }),
+            /form_check/
+          );
+          await refusedInSavepoint(
+            tx,
+            insert([{ kind: form, text: "x" }], { documentType }),
+            /blocks_check/
+          );
+          await refusedInSavepoint(
+            tx,
+            insert([{ kind: form, placeholder: "unit.name" }], {
+              documentType
+            }),
+            /blocks_check/
+          );
+        }
+
         // Signer title: only a travel order has one.
         await refusedInSavepoint(
           tx,
@@ -1739,6 +1769,30 @@ suite("ssk approval flows and letter templates: the database layer", () => {
       expect(rows.map((row) => row.value).sort()).toEqual(
         [...SSK_TEMPLATE_PLACEHOLDERS].sort()
       );
+    });
+
+    test("parity: the database accepts every kind of block of the TypeScript list and no other", async () => {
+      const valid = async (kind: string) => {
+        const block = {
+          kind,
+          ...(kind === "heading" || kind === "text" ? { text: "Contoh" } : {}),
+          ...(kind === "field" ? { placeholder: "unit.name" } : {})
+        };
+        const rows = (await getAdminSql()`
+          SELECT awcms_ssk_template_block_valid(${block}::jsonb) AS valid
+        `) as { valid: boolean }[];
+
+        return rows[0]!.valid;
+      };
+
+      for (const kind of SSK_TEMPLATE_BLOCK_KINDS) {
+        expect([kind, await valid(kind)]).toEqual([kind, true]);
+      }
+
+      // Kinds that only a finished letter has, never a template.
+      for (const kind of ["title", "clause", "form", "legs", "remarks"]) {
+        expect([kind, await valid(kind)]).toEqual([kind, false]);
+      }
     });
   });
 

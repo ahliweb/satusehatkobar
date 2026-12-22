@@ -1120,6 +1120,12 @@ suite(
               /"costs"|unitPrice|250000|300000/
             );
             expect(rows[0]!.text).toContain(`${"•".repeat(14)}0101`);
+            // The institution of the executor, for the travel order; no account.
+            expect(JSON.parse(rows[0]!.text).members[0]).toMatchObject({
+              unitName: "Kantor bidang",
+              institutionName: "Kantor d0"
+            });
+            expect(rows[0]!.text).not.toMatch(/budgetCodes|Sumber Contoh/);
           }
         });
       });
@@ -1171,6 +1177,15 @@ suite(
             "identities"
           ]);
           expect(identities[0]!.text).toContain("990000000000000101");
+          // What the journey is charged to is there for the travel order, no amount is
+          // (ALG-009 item 10). These costs name no account, so the source stands in.
+          expect(JSON.parse(identities[0]!.text)).toEqual([
+            {
+              sortNo: 1,
+              employeeNumber: "990000000000000101",
+              budgetCodes: ["Sumber Contoh"]
+            }
+          ]);
 
           // Another unit's cost permission reaches neither part (the order is out of reach).
           await enter(tx, world.users.creatorBidang2, "ssk.duty_costs.read");

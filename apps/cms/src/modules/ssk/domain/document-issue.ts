@@ -5,8 +5,9 @@
  *   - the request body, validated;
  *   - the number pattern and how a number is written from it;
  *   - the snapshot a document freezes, built from the blocks of the template in force
- *     and the facts the application read: every placeholder is replaced by its value,
- *     so the print form (`document-print.ts`) draws a document from the row alone.
+ *     and the facts the application read: every placeholder is replaced by its value
+ *     and every fixed form is written out (`letter-forms.ts`), so the print form
+ *     (`document-print.ts`) draws a document from the row alone.
  *
  * The official number pattern and the classification code wait for OD-03
  * (`(ditetapkan pemilik; belum ditetapkan)`): the default patterns below are SAMPLES
@@ -16,6 +17,16 @@
  * Pure: no database, no clock.
  */
 import type { CanonicalValue } from "./duty-order-snapshot";
+import {
+  backSheetBlocks,
+  closingLines,
+  dutyFormBlocks,
+  formatLongDate,
+  itineraryTable,
+  placesOf,
+  travelFormBlocks,
+  type SnapshotBlock
+} from "./letter-forms";
 import {
   MASTER_DATA_MESSAGES,
   type FieldError,
@@ -108,34 +119,6 @@ export function formatDocumentNumber(
     .replaceAll("{year}", String(parts.year));
 }
 
-// --- dates, written the way a letter writes them ---------------------------------------------
-
-const MONTHS_ID = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember"
-] as const;
-
-/** `2027-02-03` as `3 Februari 2027`; anything that is not a day is returned as it is. */
-export function formatLongDate(day: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-
-  if (!match) {
-    return day;
-  }
-
-  return `${Number(match[3])} ${MONTHS_ID[Number(match[2]) - 1] ?? match[2]} ${match[1]}`;
-}
-
 // --- the snapshot --------------------------------------------------------------------------
 
 export type TemplateBlockFacts = {
@@ -150,7 +133,13 @@ export type SnapshotMemberFacts = {
   rankGrade: string | null;
   employeeNumber: string | null;
   positionTitle: string;
+  /** Required on a recorded position, so `null` means that none is recorded. */
   travelClass: string | null;
+  unitName: string;
+  /** `null` on a round submitted before the institution was kept with the executor. */
+  institutionName: string | null;
+  /** What the journey is charged to, without an amount (ALG-009 item 10). */
+  budgetCodes: readonly string[];
 };
 
 export type SnapshotDestinationFacts = {
@@ -171,19 +160,32 @@ export type SnapshotFacts = {
   unitAddress: string | null;
   /** The contact line of the letterhead (telephone, e-mail), under the address. */
   unitContact: string | null;
+  /** The institution of the order: the letterhead's, and the one that pays. */
+  institutionName: string;
+  title: string;
   taskText: string;
   basisText: string | null;
+  /** The agenda the order was made from, as it was then. */
+  agenda: { title: string; startsOn: string; endsOn: string } | null;
   startsOn: string;
   endsOn: string;
   /** The seat of the executors: where a journey starts and ends. */
   seat: string | null;
+  transportMode: string | null;
+  /** The number of the ST a travel order belongs to. */
+  dutyLetterNumber: string | null;
   /** The executors the letter names: all of them for an ST, one for an SPD. */
   members: readonly SnapshotMemberFacts[];
   destinations: readonly SnapshotDestinationFacts[];
   signer: {
     name: string;
+    /** The title under the letter, with `Plt.` or `Plh.` when it applies. */
     title: string;
+    /** The title without the acting prefix: row 1 of a travel order. */
+    office: string;
     rank: string | null;
+    /** Whether a position is recorded: without one the rank is unknown, not absent. */
+    positionRecorded: boolean;
     employeeNumber: string | null;
   };
   /** The offices that approved below the signer, highest first, at most three (ALG-009). */
@@ -215,9 +217,7 @@ function placeholderValue(placeholder: string, facts: SnapshotFacts): string {
     case "duty_order.purpose":
       return facts.taskText;
     case "duty_order.location":
-      return [...new Set(facts.destinations.map((d) => d.placeText))].join(
-        "; "
-      );
+      return placesOf(facts);
     case "duty_order.starts_on":
       return formatLongDate(facts.startsOn);
     case "duty_order.ends_on":
@@ -259,33 +259,6 @@ function memberRows(facts: SnapshotFacts): string[][] {
 const MEMBER_HEAD: Readonly<Record<SskDocumentType, readonly string[]>> = {
   st: ["No", "Nama", "Pangkat/Golongan", "NIP", "Jabatan"],
   spd: ["Nama", "Pangkat/Golongan", "NIP", "Jabatan", "Tingkat biaya"]
-};
-
-function signatureLines(facts: SnapshotFacts): string[] {
-  const dateLine = facts.place
-    ? `${facts.place}, ${formatLongDate(facts.datedOn)}`
-    : formatLongDate(facts.datedOn);
-  const lines = [dateLine, facts.signer.title, "", "", facts.signer.name];
-  const rank = facts.documentType === "spd" ? null : facts.signer.rank;
-
-  if (rank) {
-    lines.push(rank);
-  }
-
-  if (facts.signer.employeeNumber) {
-    lines.push(`NIP ${facts.signer.employeeNumber}`);
-  }
-
-  return lines;
-}
-
-type SnapshotBlock = {
-  kind: string;
-  text?: string;
-  lines?: string[];
-  head?: string[];
-  rows?: string[][];
-  strong?: number;
 };
 
 /**
@@ -362,40 +335,31 @@ export function buildDocumentSnapshot(
           ])
         });
         break;
-      case "itinerary": {
-        // The back of the travel order: the seat, every destination in turn, then
-        // the seat again. The arrival and departure cells stay empty: the officials
-        // at each place write the date, name and employee number themselves.
-        const seat = facts.seat ?? facts.unitName;
-        const stops = [
-          seat,
-          ...facts.destinations.map((destination) => destination.placeText),
-          seat
-        ];
-
-        blocks.push({
-          kind: "itinerary",
-          head: [
-            "No",
-            "Tempat",
-            "Tiba (tanggal, nama, NIP)",
-            "Berangkat (tanggal, nama, NIP)"
-          ],
-          rows: stops.map((stop, index) => [String(index + 1), stop, "", ""])
-        });
+      case "duty_form":
+        blocks.push(...dutyFormBlocks(facts));
         break;
-      }
+      case "travel_form":
+        blocks.push(...travelFormBlocks(facts));
+        break;
+      case "itinerary":
+        // The back of a travel order. On a duty letter it is the stops alone.
+        blocks.push(
+          ...(facts.documentType === "spd"
+            ? backSheetBlocks(facts)
+            : [itineraryTable(facts)])
+        );
+        break;
       case "initials":
         if (facts.initials.length > 0) {
           blocks.push({
             kind: "initials",
-            lines: ["Paraf:", ...facts.initials.slice(0, MAX_INITIALS)]
+            lines: ["Paraf hierarki", ...facts.initials.slice(0, MAX_INITIALS)]
           });
         }
 
         break;
       case "signature":
-        blocks.push({ kind: "signature", lines: signatureLines(facts) });
+        blocks.push({ kind: "signature", lines: closingLines(facts) });
         break;
       default:
         break;

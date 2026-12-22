@@ -2,8 +2,8 @@
  * Issuing a document, with no database in it (REQ-023, REQ-025, REQ-026, REQ-049,
  * REQ-050; ALG-004; contract `IssueWrite`): the request, the number text, the date
  * as a letter writes it, and the snapshot built from the template blocks and the
- * facts. Plus the print form's changes of S1/19: the stylesheet link, the table head,
- * the back sheet, the bold line and the revoked mark.
+ * facts, the fixed forms of Lampiran I included (ALG-009). Plus the print form: the
+ * stylesheet link, the tables, the back sheet, the bold line and the revoked mark.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -13,7 +13,6 @@ import {
   MAX_INITIALS,
   buildDocumentSnapshot,
   formatDocumentNumber,
-  formatLongDate,
   validateIssueWrite,
   type SnapshotFacts
 } from "../src/modules/ssk/domain/document-issue";
@@ -21,6 +20,13 @@ import {
   PRINT_STYLESHEET_PATH,
   renderDocumentHtml
 } from "../src/modules/ssk/domain/document-print";
+import {
+  BACK_SHEET_DESTINATIONS,
+  BLANK,
+  dayCount,
+  formatDayRange,
+  formatLongDate
+} from "../src/modules/ssk/domain/letter-forms";
 
 const facts: SnapshotFacts = {
   documentType: "st",
@@ -35,11 +41,16 @@ const facts: SnapshotFacts = {
   unitName: "Puskesmas Contoh",
   unitAddress: "Jalan Contoh 1",
   unitContact: "Telepon 000",
+  institutionName: "Puskesmas Contoh",
+  title: "Supervisi program contoh",
   taskText: "Melakukan supervisi.",
   basisText: "Surat Contoh nomor CONTOH/001.",
+  agenda: null,
   startsOn: "2027-02-10",
   endsOn: "2027-02-12",
   seat: null,
+  transportMode: null,
+  dutyLetterNumber: null,
   members: [
     {
       sortNo: 1,
@@ -47,7 +58,10 @@ const facts: SnapshotFacts = {
       rankGrade: "Penata (III/c)",
       employeeNumber: "••••••••••••••0001",
       positionTitle: "Pengelola Program Contoh",
-      travelClass: "C"
+      travelClass: "C",
+      unitName: "Puskesmas Contoh",
+      institutionName: "Puskesmas Contoh",
+      budgetCodes: []
     },
     {
       sortNo: 2,
@@ -55,7 +69,10 @@ const facts: SnapshotFacts = {
       rankGrade: null,
       employeeNumber: null,
       positionTitle: "Pengelola Program Contoh",
-      travelClass: null
+      travelClass: null,
+      unitName: "Puskesmas Contoh",
+      institutionName: "Puskesmas Contoh",
+      budgetCodes: []
     }
   ],
   destinations: [
@@ -73,7 +90,9 @@ const facts: SnapshotFacts = {
   signer: {
     name: "Pejabat Contoh 01",
     title: "Kepala Dinas Kesehatan",
+    office: "Kepala Dinas Kesehatan",
     rank: "Pembina (IV/a)",
+    positionRecorded: true,
     employeeNumber: "990000000000000099"
   },
   initials: ["Sekretaris", "Kepala Bidang", "Kepala Seksi", "Staf", "Lebih"]
@@ -171,6 +190,20 @@ describe("dates as a letter writes them", () => {
     expect(formatLongDate("2027-12-31")).toBe("31 Desember 2027");
     expect(formatLongDate("not a day")).toBe("not a day");
   });
+
+  test("two days are written once where they share a month, and counted with both ends", () => {
+    expect(formatDayRange("2027-02-10", "2027-02-10")).toBe("10 Februari 2027");
+    expect(formatDayRange("2027-02-10", "2027-02-12")).toBe(
+      "10 sampai 12 Februari 2027"
+    );
+    expect(formatDayRange("2027-12-30", "2028-01-02")).toBe(
+      "30 Desember 2027 sampai 2 Januari 2028"
+    );
+    expect(dayCount("2027-02-10", "2027-02-10")).toBe(1);
+    expect(dayCount("2027-02-10", "2027-02-12")).toBe(3);
+    // 2028 is a leap year.
+    expect(dayCount("2028-02-28", "2028-03-01")).toBe(3);
+  });
 });
 
 describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
@@ -258,13 +291,12 @@ describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
     expect(members.rows![1]![2]).toBe("");
   });
 
-  test("an SPD names one person with the cost class, no rank for the signer, and a back sheet that closes at the seat", () => {
+  test("an SPD names one person with the cost class and prints no rank for the signer", () => {
     const spd = buildDocumentSnapshot(
       [
         { kind: "members" },
         { kind: "field", placeholder: "signer.rank" },
-        { kind: "signature" },
-        { kind: "itinerary" }
+        { kind: "signature" }
       ],
       { ...facts, documentType: "spd", members: [facts.members[0]!] }
     );
@@ -279,15 +311,18 @@ describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
     ]);
     expect(blocks[0]!.rows![0]![4]).toBe("C");
     // The SPD form does not print the rank of the signer (ALG-009 item 4).
-    expect(blocks.map((block) => block.kind)).toEqual([
-      "members",
-      "signature",
-      "itinerary"
-    ]);
+    expect(blocks.map((block) => block.kind)).toEqual(["members", "signature"]);
     expect(blocks[1]!.lines).not.toContain("Pembina (IV/a)");
+  });
 
-    const sheet = blocks[2]!;
+  test("an itinerary on a duty letter is one table that closes at the seat", () => {
+    const blocks = blocksOf(
+      buildDocumentSnapshot([{ kind: "itinerary" }], facts)
+    );
+    const sheet = blocks[0]!;
 
+    expect(blocks).toHaveLength(1);
+    expect(sheet.kind).toBe("itinerary");
     expect(sheet.head).toEqual([
       "No",
       "Tempat",
@@ -317,7 +352,7 @@ describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
 
     expect(MAX_INITIALS).toBe(3);
     expect(initials(facts.initials)[0]!.lines).toEqual([
-      "Paraf:",
+      "Paraf hierarki",
       "Sekretaris",
       "Kepala Bidang",
       "Kepala Seksi"
@@ -331,9 +366,10 @@ describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
         buildDocumentSnapshot([{ kind: "signature" }], { ...facts, place })
       )[0]!.lines;
 
+    // The place has no source yet: dots, to be filled in by hand.
     expect(signature(null)).toEqual([
-      "3 Februari 2027",
-      "Kepala Dinas Kesehatan",
+      "...................., 3 Februari 2027",
+      "Kepala Dinas Kesehatan,",
       "",
       "",
       "Pejabat Contoh 01",
@@ -358,7 +394,555 @@ describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
   });
 });
 
+describe("the body of a duty letter (REQ-049, ALG-009 item 8)", () => {
+  const body = (over: Partial<SnapshotFacts> = {}): Block[] =>
+    blocksOf(
+      buildDocumentSnapshot([{ kind: "duty_form" }], { ...facts, ...over })
+    );
+  const clause = (blocks: Block[], label: string): string[] =>
+    blocks.find((block) => block.text === label)!.lines!;
+
+  test("the number, Dasar, MEMERINTAHKAN, Kepada and Untuk, in that order", () => {
+    expect(body()).toEqual([
+      {
+        kind: "title",
+        text: "SURAT TUGAS",
+        lines: ["NOMOR CONTOH/001/DNS/2027"]
+      },
+      {
+        kind: "clause",
+        text: "Dasar",
+        lines: ["Surat Contoh nomor CONTOH/001."]
+      },
+      { kind: "command", text: "MEMERINTAHKAN:" },
+      {
+        kind: "people",
+        text: "Kepada",
+        head: ["Nama", "Pangkat/gol", "NIP", "Jabatan"],
+        rows: [
+          [
+            "Pegawai Contoh 01",
+            "Penata (III/c)",
+            "••••••••••••••0001",
+            "Pengelola Program Contoh"
+          ],
+          // No position is recorded: the rank is unknown, so it is not a dash.
+          ["Pegawai Contoh 02", BLANK, "-", "Pengelola Program Contoh"]
+        ]
+      },
+      {
+        kind: "clause",
+        text: "Untuk",
+        lines: [
+          "Supervisi program contoh. Melakukan supervisi.",
+          "Tempat: Puskesmas Contoh 1; Puskesmas Contoh 2.",
+          "Waktu: 10 sampai 12 Februari 2027 (3 hari)."
+        ]
+      }
+    ]);
+  });
+
+  test("a recorded position without a rank prints a dash", () => {
+    const people = body({
+      members: [{ ...facts.members[0]!, rankGrade: null }]
+    }).find((block) => block.kind === "people")!;
+
+    expect(people.rows![0]![1]).toBe("-");
+  });
+
+  test("without a written basis the agenda is the basis, and without an agenda the line stays open", () => {
+    expect(
+      clause(
+        body({
+          basisText: null,
+          agenda: {
+            title: "Lokakarya mini contoh",
+            startsOn: "2027-02-10",
+            endsOn: "2027-02-11"
+          }
+        }),
+        "Dasar"
+      )
+    ).toEqual(["Agenda Lokakarya mini contoh, 10 sampai 11 Februari 2027"]);
+    expect(clause(body({ basisText: null }), "Dasar")).toEqual([BLANK]);
+  });
+
+  test("a task that repeats the title, a place visited twice and a single day are each written once", () => {
+    const untuk = clause(
+      body({
+        taskText: facts.title,
+        endsOn: facts.startsOn,
+        destinations: [facts.destinations[0]!, facts.destinations[0]!]
+      }),
+      "Untuk"
+    );
+
+    expect(untuk).toEqual([
+      "Supervisi program contoh.",
+      "Tempat: Puskesmas Contoh 1.",
+      "Waktu: 10 Februari 2027 (1 hari)."
+    ]);
+  });
+});
+
+describe("the travel order (REQ-049, ALG-009 items 6, 9, 10 and 11)", () => {
+  const travel: SnapshotFacts = {
+    ...facts,
+    documentType: "spd",
+    number: "CONTOH/SPD/001/DNS/2027",
+    seat: "Kantor Contoh",
+    transportMode: "Mobil dinas",
+    dutyLetterNumber: "CONTOH/001/DNS/2027",
+    members: [
+      {
+        ...facts.members[0]!,
+        unitName: "Pustu Contoh",
+        budgetCodes: ["CONTOH.5.1.02.04", "CONTOH.5.1.02.05"]
+      }
+    ],
+    signer: {
+      name: "Pejabat Contoh 02",
+      title: "Plh. Pejabat Pembuat Komitmen",
+      office: "Pejabat Pembuat Komitmen",
+      rank: null,
+      positionRecorded: true,
+      employeeNumber: "990000000000000088"
+    }
+  };
+  const front = (over: Partial<SnapshotFacts> = {}): Block[] =>
+    blocksOf(
+      buildDocumentSnapshot([{ kind: "travel_form" }], { ...travel, ...over })
+    );
+  const back = (over: Partial<SnapshotFacts> = {}): Block[] =>
+    blocksOf(
+      buildDocumentSnapshot([{ kind: "itinerary" }], { ...travel, ...over })
+    );
+  const stops = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      placeText: `Balai Desa Contoh ${index + 1}`,
+      arriveOn: "2027-02-10",
+      leaveOn: "2027-02-10"
+    }));
+
+  test("the front has the three codes, the title and the ten numbered rows", () => {
+    const [codes, title, form, note] = front();
+
+    expect(codes!.rows).toEqual([
+      ["Lembar ke", BLANK],
+      ["Kode No.", BLANK],
+      ["Nomor", "CONTOH/SPD/001/DNS/2027"]
+    ]);
+    expect(title).toEqual({
+      kind: "heading",
+      text: "SURAT PERJALANAN DINAS (SPD)"
+    });
+    expect(form!.rows).toEqual([
+      // The office that is replaced, without "Plh.", and the person who signs.
+      ["1", "Pejabat Pembuat Komitmen", "Pejabat Contoh 02"],
+      [
+        "2",
+        "Nama/NIP pegawai yang melaksanakan perjalanan dinas",
+        "Pegawai Contoh 01\nNIP ••••••••••••••0001"
+      ],
+      ["3", "a. Pangkat dan golongan", "a. Penata (III/c)"],
+      [
+        "",
+        "b. Jabatan/instansi",
+        "b. Pengelola Program Contoh, Puskesmas Contoh"
+      ],
+      ["", "c. Tingkat biaya perjalanan dinas", "c. C"],
+      ["4", "Maksud perjalanan dinas", "Supervisi program contoh"],
+      ["5", "Alat angkut yang dipergunakan", "Mobil dinas"],
+      ["6", "a. Tempat berangkat", "a. Kantor Contoh"],
+      ["", "b. Tempat tujuan", "b. Puskesmas Contoh 1; Puskesmas Contoh 2"],
+      ["7", "a. Lamanya perjalanan dinas", "a. 3 hari"],
+      ["", "b. Tanggal berangkat", "b. 10 Februari 2027"],
+      [
+        "",
+        "c. Tanggal harus kembali/tiba di tempat baru *)",
+        "c. 12 Februari 2027"
+      ],
+      ["8", "Pengikut: nama", "Tanggal lahir", "Keterangan"],
+      ["", "1.", "", ""],
+      ["9", "Pembebanan anggaran", ""],
+      ["", "a. Instansi", "a. Puskesmas Contoh"],
+      ["", "b. Akun", "b. CONTOH.5.1.02.04, CONTOH.5.1.02.05"],
+      ["10", "Keterangan lain-lain", "Surat Tugas Nomor CONTOH/001/DNS/2027"]
+    ]);
+    expect(note!.text).toBe("*) coret yang tidak perlu");
+  });
+
+  test("a value nobody recorded is dots to fill in, never a guess", () => {
+    const rows = front({
+      seat: null,
+      transportMode: null,
+      dutyLetterNumber: null,
+      members: [
+        {
+          ...travel.members[0]!,
+          rankGrade: null,
+          travelClass: null,
+          institutionName: null,
+          budgetCodes: []
+        }
+      ]
+    })[2]!.rows!;
+    const value = (label: string): string =>
+      rows.find((row) => row[1] === label)![2]!;
+
+    expect(value("a. Pangkat dan golongan")).toBe(`a. ${BLANK}`);
+    expect(value("c. Tingkat biaya perjalanan dinas")).toBe(`c. ${BLANK}`);
+    expect(value("Alat angkut yang dipergunakan")).toBe(BLANK);
+    expect(value("a. Tempat berangkat")).toBe(`a. ${BLANK}`);
+    expect(value("b. Akun")).toBe(`b. ${BLANK}`);
+    expect(value("Keterangan lain-lain")).toBe(`Surat Tugas Nomor ${BLANK}`);
+    // A round submitted before the institution was kept names the unit.
+    expect(value("b. Jabatan/instansi")).toBe(
+      "b. Pengelola Program Contoh, Pustu Contoh"
+    );
+  });
+
+  test("an SPD without an executor has no form", () => {
+    expect(front({ members: [] })).toEqual([]);
+  });
+
+  test("the back has parts I to VI in order, from the seat and back to it, then VII, VIII and the issuer", () => {
+    const [legs, remarks, signature, ...rest] = back();
+    const boxes = legs!.rows!;
+
+    expect(rest).toEqual([]);
+    expect(legs!.kind).toBe("legs");
+    // Six parts, arrival left and departure right; part I only departs.
+    expect(boxes).toHaveLength(12);
+    expect(boxes[0]).toEqual([]);
+    expect(boxes[1]).toEqual([
+      "I.",
+      "Berangkat dari (tempat kedudukan)",
+      "Kantor Contoh",
+      "Ke",
+      "Puskesmas Contoh 1",
+      "Pada tanggal",
+      BLANK,
+      "Kepala",
+      BLANK
+    ]);
+
+    const arrival = (part: number) => boxes[2 * part - 2]!;
+    const departure = (part: number) => boxes[2 * part - 1]!;
+
+    expect([2, 3, 4, 5, 6].map((part) => arrival(part)[0])).toEqual([
+      "II.",
+      "III.",
+      "IV.",
+      "V.",
+      "VI."
+    ]);
+    expect([2, 3, 4, 5, 6].map((part) => arrival(part)[2])).toEqual([
+      "Puskesmas Contoh 1",
+      "Puskesmas Contoh 2",
+      "Kantor Contoh",
+      BLANK,
+      BLANK
+    ]);
+    // [departs from, to]
+    expect(
+      [2, 3, 4, 5, 6].map((part) => [departure(part)[2], departure(part)[4]])
+    ).toEqual([
+      ["Puskesmas Contoh 1", "Puskesmas Contoh 2"],
+      ["Puskesmas Contoh 2", "Kantor Contoh"],
+      [BLANK, BLANK],
+      [BLANK, BLANK],
+      [BLANK, BLANK]
+    ]);
+
+    expect(remarks!.lines![0]).toBe("VII. Catatan lain-lain");
+    expect(remarks!.lines![1]).toStartWith(
+      "VIII. PERHATIAN: PPK yang menerbitkan SPD, "
+    );
+    // The place and the date are on the front; the title keeps its "Plh.".
+    expect(signature!.lines).toEqual([
+      "Plh. Pejabat Pembuat Komitmen,",
+      "",
+      "",
+      "Pejabat Contoh 02",
+      "NIP 990000000000000088"
+    ]);
+  });
+
+  test("four destinations fill the six parts; a fifth makes it a table that loses no place", () => {
+    const four = back({ destinations: stops(BACK_SHEET_DESTINATIONS) })[0]!;
+
+    expect(four.kind).toBe("legs");
+    expect(four.rows![10]![2]).toBe("Kantor Contoh");
+    expect(JSON.stringify(four.rows)).toContain("Balai Desa Contoh 4");
+
+    const five = back({ destinations: stops(BACK_SHEET_DESTINATIONS + 1) });
+
+    expect(five.map((block) => block.kind)).toEqual([
+      "itinerary",
+      "remarks",
+      "signature"
+    ]);
+    expect(five[0]!.rows!.map((row) => row[1])).toEqual([
+      "Kantor Contoh",
+      ...stops(5).map((stop) => stop.placeText),
+      "Kantor Contoh"
+    ]);
+  });
+
+  test("another issuer is named in part VIII and in row 1 (OD-04)", () => {
+    const signer = {
+      ...travel.signer,
+      title: "Kuasa Pengguna Anggaran",
+      office: "Kuasa Pengguna Anggaran"
+    };
+
+    expect(back({ signer })[1]!.lines![1]).toStartWith(
+      "VIII. PERHATIAN: Kuasa Pengguna Anggaran yang menerbitkan SPD, "
+    );
+    expect(front({ signer })[2]!.rows![0]![1]).toBe("Kuasa Pengguna Anggaran");
+  });
+});
+
+describe("the closing of a letter (ALG-009 items 4 and 11)", () => {
+  const closing = (over: Partial<SnapshotFacts>): string[] =>
+    blocksOf(
+      buildDocumentSnapshot([{ kind: "signature" }], { ...facts, ...over })
+    )[0]!.lines!;
+
+  test("the rank of a duty letter's signer: written, open when no position is recorded, absent when there is none", () => {
+    const signer = { ...facts.signer, rank: null };
+
+    expect(closing({})).toContain("Pembina (IV/a)");
+    expect(
+      closing({ signer: { ...signer, positionRecorded: false } }).slice(-3)
+    ).toEqual(["Pejabat Contoh 01", BLANK, "NIP 990000000000000099"]);
+    expect(closing({ signer }).slice(-2)).toEqual([
+      "Pejabat Contoh 01",
+      "NIP 990000000000000099"
+    ]);
+  });
+
+  test("a travel order writes where and when on two lines", () => {
+    expect(closing({ documentType: "spd" }).slice(0, 3)).toEqual([
+      `Dikeluarkan di ${BLANK}`,
+      "Tanggal 3 Februari 2027",
+      "Kepala Dinas Kesehatan,"
+    ]);
+  });
+});
+
+describe("a template published before the fixed forms (REQ-029, REQ-049)", () => {
+  const print = (over: Partial<SnapshotFacts>): Block[] =>
+    blocksOf(
+      buildDocumentSnapshot(
+        [
+          { kind: "letterhead" },
+          { kind: "heading" },
+          { kind: "members" },
+          { kind: "initials" },
+          { kind: "signature" },
+          { kind: "itinerary" }
+        ],
+        { ...facts, ...over }
+      )
+    );
+
+  test("a new letter has no numbered form, and each of its blocks has its present shape", () => {
+    const duty = print({});
+    const travel = print({ documentType: "spd" });
+
+    expect(duty.map((block) => block.kind)).toEqual([
+      "letterhead",
+      "heading",
+      "members",
+      "initials",
+      "signature",
+      "itinerary"
+    ]);
+    expect(travel.map((block) => block.kind)).toEqual([
+      "letterhead",
+      "heading",
+      "members",
+      "initials",
+      "signature",
+      "legs",
+      "remarks",
+      "signature"
+    ]);
+    expect(travel[3]!.lines![0]).toBe("Paraf hierarki");
+    expect(travel[4]!.lines!.slice(0, 2)).toEqual([
+      `Dikeluarkan di ${BLANK}`,
+      "Tanggal 3 Februari 2027"
+    ]);
+  });
+});
+
 describe("the print form of an issued document", () => {
+  test("the ten rows are one table: a number spans its rows and each label is a row head", () => {
+    const html = renderDocumentHtml({
+      v: 1,
+      blocks: [
+        {
+          kind: "form",
+          rows: [
+            ["7", "a. Lamanya perjalanan dinas", "a. 3 hari"],
+            ["", "b. Tanggal berangkat", "b. 10 Februari 2027"],
+            ["8", "Pengikut: nama", "Tanggal lahir", "Keterangan"],
+            ["", "1.", "", ""]
+          ]
+        }
+      ]
+    });
+
+    expect(html).toContain('<td class="no" rowspan="2">7</td>');
+    expect(html).toContain(
+      '<th scope="row">a. Lamanya perjalanan dinas</th><td colspan="2">a. 3 hari</td>'
+    );
+    expect(html).toContain(
+      '<th scope="row">Pengikut: nama</th><td>Tanggal lahir</td><td>Keterangan</td>'
+    );
+    // A column header here would be announced with every row below it.
+    expect(html).not.toContain('scope="col"');
+    expect(html).toContain(
+      '<tr><th scope="row">1.</th><td></td><td></td></tr>'
+    );
+  });
+
+  test("every word of the fixed forms is escaped", () => {
+    const evil = "<img src=x onerror=alert(1)>";
+    const html = renderDocumentHtml({
+      v: 1,
+      title: evil,
+      blocks: [
+        { kind: "letterhead", lines: [evil, evil], strong: 0 },
+        { kind: "title", text: evil, lines: [evil] },
+        { kind: "clause", text: evil, lines: [evil] },
+        { kind: "clause", text: evil, lines: [evil, evil] },
+        { kind: "command", text: evil },
+        { kind: "people", text: evil, head: [evil], rows: [[evil]] },
+        { kind: "codes", rows: [[evil, evil]] },
+        {
+          kind: "form",
+          rows: [
+            [evil, evil, evil],
+            [evil, evil, evil, evil]
+          ]
+        },
+        { kind: "note", text: evil },
+        { kind: "legs", rows: [[evil, evil, evil]], lines: [evil] },
+        { kind: "remarks", lines: [evil] },
+        { kind: "initials", lines: [evil, evil] },
+        { kind: "signature", lines: [evil] }
+      ]
+    });
+
+    expect(html).not.toContain("<img");
+    // One per word above: the title twice, then each block's own.
+    expect(html.match(/&lt;img src=x onerror=alert\(1\)&gt;/g)).toHaveLength(
+      1 + 2 + 2 + 2 + 3 + 1 + 3 + 2 + 7 + 1 + 4 + 1 + 2 + 1
+    );
+  });
+
+  test("a fixed form with a malformed content prints nothing of it and does not fail", () => {
+    const html = renderDocumentHtml({
+      v: 1,
+      blocks: [
+        "clause",
+        ...["clause", "people", "codes", "form", "legs", "remarks"].map(
+          (kind) => ({ kind, lines: [1], rows: [["x", 2]] })
+        )
+      ]
+    });
+
+    expect(html).not.toContain(">x<");
+    expect(html).toEndWith("</body></html>");
+  });
+
+  test("initials and the signature that follows them share the foot; apart they do not", () => {
+    const initials = {
+      kind: "initials",
+      lines: ["Paraf hierarki", "Sekretaris"]
+    };
+    const signature = { kind: "signature", lines: ["Kepala Contoh,"] };
+    const text = { kind: "text", text: "Isi." };
+    const html = (blocks: unknown[]) => renderDocumentHtml({ v: 1, blocks });
+
+    expect(html([initials, signature])).toContain(
+      '<div class="foot"><table class="initials"><caption>Paraf hierarki</caption><tbody><tr><th scope="row">Sekretaris</th><td></td></tr></tbody></table><section class="signature"><p>Kepala Contoh,</p></section></div>'
+    );
+    expect(html([signature, initials])).not.toContain('class="foot"');
+    expect(html([initials, text, signature])).not.toContain('class="foot"');
+  });
+
+  test("REQ-025: a letter issued before the fixed forms prints the same words in the same order", () => {
+    const words = (html: string): string[] =>
+      html
+        .replace(/^.*<body[^>]*>/s, "")
+        .split(/<[^>]*>/)
+        .filter((part) => part !== "");
+
+    expect(
+      words(
+        renderDocumentHtml({
+          v: 1,
+          documentType: "spd",
+          title: "SURAT PERJALANAN DINAS",
+          number: "CONTOH/SPD/001/DNS/2026",
+          blocks: [
+            {
+              kind: "letterhead",
+              lines: ["Pemerintah Kabupaten Contoh", "Dinas", "Jalan Contoh 1"],
+              strong: 1
+            },
+            { kind: "heading", text: "SURAT PERJALANAN DINAS" },
+            { kind: "text", text: "CONTOH/SPD/001/DNS/2026" },
+            {
+              kind: "members",
+              head: ["Nama", "NIP"],
+              rows: [["Pegawai Contoh 01", "990001"]]
+            },
+            { kind: "initials", lines: ["Paraf:", "Sekretaris"] },
+            {
+              kind: "signature",
+              lines: [
+                "3 Februari 2026",
+                "Kepala Dinas",
+                "",
+                "",
+                "Pejabat Contoh"
+              ]
+            },
+            {
+              kind: "itinerary",
+              head: ["No", "Tempat"],
+              rows: [["1", "Puskesmas Contoh"]]
+            }
+          ]
+        })
+      )
+    ).toEqual([
+      "Pemerintah Kabupaten Contoh",
+      "Dinas",
+      "Jalan Contoh 1",
+      "SURAT PERJALANAN DINAS",
+      "CONTOH/SPD/001/DNS/2026",
+      "Nama",
+      "NIP",
+      "Pegawai Contoh 01",
+      "990001",
+      "Paraf:",
+      "Sekretaris",
+      "3 Februari 2026",
+      "Kepala Dinas",
+      "Pejabat Contoh",
+      "No",
+      "Tempat",
+      "1",
+      "Puskesmas Contoh"
+    ]);
+  });
+
   test("a stylesheet is linked, never inlined, and no script is carried", () => {
     const html = renderDocumentHtml({
       v: 1,

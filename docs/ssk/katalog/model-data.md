@@ -262,7 +262,7 @@ Satu pengajuan; cuplikan tersamar yang ditinjau. NIP lengkap dan angka biaya ter
 | `duty_order_id` | uuid | wajib | S1 | FK awcms_ssk_duty_orders |
 | `round_no` | smallint | wajib | S1 | mulai 1 |
 | `policy_id` | uuid | wajib | S1 | versi kebijakan yang dipakai |
-| `snapshot` | jsonb | wajib | S2 | isi ST tanpa NIP lengkap dan tanpa biaya: nama, NIP tersamar (nipMasked), pangkat, jabatan pelaksana saat itu |
+| `snapshot` | jsonb | wajib | S2 | isi ST tanpa NIP lengkap dan tanpa biaya: nama, NIP tersamar (nipMasked), pangkat, jabatan, unit, dan lembaga (institutionName) pelaksana saat itu |
 | `content_sha256` | text | wajib | S1 | sidik jari JSON kanonis dari isi LENGKAP (cuplikan tersamar, NIP lengkap, dan biaya disatukan kembali) |
 | `changed_sections` | text[] | wajib | S1 | bagian isi yang berbeda dari putaran sebelumnya: basics, members, destinations, costs; kosong pada putaran 1 |
 
@@ -273,14 +273,14 @@ Isi putaran yang dipisah dari cuplikan karena dibaca dengan izin sendiri (REQ-03
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (round_id, part_kind). Ditulis bersama putarannya pada transaksi yang sama oleh pembuat putaran, tidak diubah dan tidak dihapus. Bagian costs hanya terbaca bila permintaan membuka konteks dengan izin biaya; bagian identities hanya dengan ssk.documents.read. Tidak dapat dibaca peran worker. Ekspor keluar membawa kedua bagian lewat peran basis data tersendiri awcms_ssk_export (REQ-034, REQ-035, ADR-SSK-0016, sql/9027).
-- **Kebutuhan:** REQ-034, REQ-035
+- **Kebutuhan:** REQ-049, REQ-034, REQ-035
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
 | `round_id` | uuid | wajib | S1 | FK awcms_ssk_duty_order_rounds |
 | `duty_order_id` | uuid | wajib | S1 | salinan dari putaran untuk kebijakan RLS |
 | `part_kind` | text | wajib | S1 | costs atau identities |
-| `content` | jsonb | wajib | S2 | costs: {lines, total}; identities: [{sortNo, employeeNumber}] dengan NIP lengkap |
+| `content` | jsonb | wajib | S2 | costs: {lines, total}; identities: [{sortNo, employeeNumber, budgetCodes}] dengan NIP lengkap dan akun yang dibebani tanpa jumlah uang (ALG-009); budgetCodes tidak ada pada putaran yang diajukan sebelum blok formulir SPD ada |
 
 ## awcms_ssk_approval_steps
 
@@ -374,7 +374,7 @@ Versi templat naskah ST dan SPD.
 | `document_type` | text | wajib | S1 | st atau spd |
 | `version` | integer | wajib | S1 | naik satu per terbit |
 | `status` | text | wajib | S1 | draft, published, retired |
-| `body` | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas |
+| `body` | jsonb | wajib | S1 | blok terstruktur dengan daftar placeholder tertutup; bukan HTML bebas. Blok duty_form hanya pada ST dan travel_form hanya pada SPD (CHECK, sql/9028) |
 | `legal_basis` | text | wajib | S0 | peraturan yang diikuti bentuknya, misalnya Perbup 7/2025 Lampiran I |
 | `signer_title` | text | opsional | S1 | sebutan penerbit SPD: Pejabat Pembuat Komitmen atau Pengguna Anggaran/Kuasa Pengguna Anggaran (OD-04); hanya untuk SPD |
 | `effective_from` | date | opsional | S1 | wajib saat terbit; naskah memakai versi terbit dengan effective_from terbesar yang tidak melewati tanggal naskah |

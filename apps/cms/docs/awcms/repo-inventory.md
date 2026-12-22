@@ -8,11 +8,11 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 465   |
+| Migrations                          | 466   |
 | `awcms_*` tables                    | 406   |
 | Tables with `FORCE` RLS             | 385   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1212  |
+| Test files                          | 1213  |
 | Route files                         | 1027  |
 | ADR                                 | 348   |
 
@@ -532,6 +532,7 @@
 | 463 | `sql/9025_awcms_ssk_file_scanning.sql`                                      |
 | 464 | `sql/9026_awcms_ssk_exit_export.sql`                                        |
 | 465 | `sql/9027_awcms_ssk_export_role.sql`                                        |
+| 466 | `sql/9028_awcms_ssk_letter_forms.sql`                                       |
 
 ### Tables & Row-Level Security
 
@@ -951,7 +952,7 @@
 | `(root)`      | 838        |
 | `e2e`         | 42         |
 | `integration` | 324        |
-| `ssk-mock`    | 6          |
+| `ssk-mock`    | 7          |
 | `unit`        | 2          |
 
 ### Routes

@@ -19,6 +19,7 @@ import {
   SSK_TEMPLATE_BLOCK_KINDS,
   SSK_TEMPLATE_PLACEHOLDERS,
   TEMPLATE_MAX_BLOCKS,
+  VERSION_MESSAGES,
   isCalendarDay,
   validatePolicyWrite,
   validatePublish,
@@ -245,6 +246,44 @@ describe("templates", () => {
     expect(
       fieldsOf(validateTemplateWrite({ ...base, blocks: [{ kind: "x" }] }))
     ).toEqual(["blocks.0.kind"]);
+  });
+
+  test("REQ-049: a form belongs to one letter; on the other it is refused at its kind", () => {
+    const result = (documentType: string, kind: string) =>
+      validateTemplateWrite({
+        ...base,
+        documentType,
+        blocks: [{ kind: "letterhead" }, { kind }]
+      });
+
+    expect(result("st", "duty_form").valid).toBe(true);
+    expect(result("spd", "travel_form").valid).toBe(true);
+
+    for (const [documentType, kind] of [
+      ["st", "travel_form"],
+      ["spd", "duty_form"]
+    ] as const) {
+      const refused = result(documentType, kind);
+
+      expect(refused.valid ? [] : refused.errors).toEqual([
+        {
+          field: "blocks.1.kind",
+          message: VERSION_MESSAGES.blockOtherLetter
+        }
+      ]);
+    }
+
+    // An unknown letter is one problem, not two.
+    expect(fieldsOf(result("sk", "duty_form"))).toEqual(["documentType"]);
+    // Like every fixed section, a form holds nothing.
+    expect(
+      fieldsOf(
+        validateTemplateWrite({
+          ...base,
+          blocks: [{ kind: "duty_form", text: "x", placeholder: "unit.name" }]
+        })
+      ).sort()
+    ).toEqual(["blocks.0.placeholder", "blocks.0.text"]);
   });
 
   test("the signer title belongs to a travel order only", () => {

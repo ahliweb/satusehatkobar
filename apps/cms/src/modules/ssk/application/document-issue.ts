@@ -35,8 +35,12 @@ import {
   type SnapshotMemberFacts,
   type TemplateBlockFacts
 } from "../domain/document-issue";
+import { DEFAULT_TRAVEL_ORDER_ISSUER } from "../domain/letter-forms";
 import { roleLabel } from "../domain/ssk-labels";
-import type { SskDocumentType } from "../domain/version-validation";
+import {
+  wibCalendarDay,
+  type SskDocumentType
+} from "../domain/version-validation";
 import { getDocumentView, type DocumentView } from "./document-directory";
 import { scopePredicate } from "./duty-order-directory";
 import { readRoundSteps } from "./duty-order-approval";
@@ -241,6 +245,7 @@ type HolderFacts = {
   name: string;
   employeeNumber: string | null;
   rankGrade: string | null;
+  positionRecorded: boolean;
 };
 
 /** The person who holds an office term: name from the profile, number and rank from the employment. */
@@ -252,7 +257,7 @@ async function readHolderFacts(
 ): Promise<HolderFacts | null> {
   const rows = (await tx`
     SELECT h.id, h.capacity, p.display_name AS name, e.employee_no,
-           sp.rank_grade
+           sp.rank_grade, sp.id IS NOT NULL AS position_recorded
     FROM awcms_ssk_office_holders h
     JOIN awcms_tenant_users tu
       ON tu.tenant_id = h.tenant_id AND tu.id = h.tenant_user_id
@@ -275,6 +280,7 @@ async function readHolderFacts(
     name: string;
     employee_no: string | null;
     rank_grade: string | null;
+    position_recorded: boolean;
   }[];
   const row = rows[0];
 
@@ -284,7 +290,8 @@ async function readHolderFacts(
         capacity: row.capacity,
         name: row.name,
         employeeNumber: row.employee_no,
-        rankGrade: row.rank_grade
+        rankGrade: row.rank_grade,
+        positionRecorded: row.position_recorded
       }
     : null;
 }
@@ -446,6 +453,22 @@ export type IssueOutcome =
 
 type RoundMember = SnapshotMemberFacts & { employmentId: string };
 
+/** The agenda an order was made from, as the round keeps it (REQ-005). */
+function readAgenda(value: unknown): SnapshotFacts["agenda"] {
+  const agenda = asRecord(value);
+  const title = text(agenda.title);
+  const startsAt = text(agenda.startsAt);
+  const endsAt = text(agenda.endsAt);
+
+  return title && startsAt && endsAt
+    ? {
+        title,
+        startsOn: wibCalendarDay(new Date(startsAt)),
+        endsOn: wibCalendarDay(new Date(endsAt))
+      }
+    : null;
+}
+
 export async function issueDocuments(
   tx: Bun.TransactionSQL,
   ctx: SskActorContext,
@@ -540,11 +563,11 @@ export async function issueDocuments(
     WHERE p.tenant_id = ${ctx.tenantId} AND p.round_id = ${round.id}::uuid
       AND p.part_kind = 'identities'
   `) as { content: unknown }[];
-  const numberOfSort = new Map<number, string | null>(
+  const identityOf = new Map(
     asList(identityRows[0]?.content).map((entry) => {
       const row = asRecord(entry);
 
-      return [Number(row.sortNo), text(row.employeeNumber)] as const;
+      return [Number(row.sortNo), row] as const;
     })
   );
   const snapshot = asRecord(round.snapshot);
@@ -552,15 +575,21 @@ export async function issueDocuments(
   const members: RoundMember[] = asList(snapshot.members).map((entry) => {
     const member = asRecord(entry);
     const sortNo = Number(member.sortNo);
+    const identity = asRecord(identityOf.get(sortNo));
 
     return {
       sortNo,
       employmentId: text(member.employmentId) ?? "",
       name: text(member.name) ?? "",
       rankGrade: text(member.rankGrade),
-      employeeNumber: numberOfSort.get(sortNo) ?? null,
+      employeeNumber: text(identity.employeeNumber),
       positionTitle: text(member.positionTitle) ?? "",
-      travelClass: text(member.travelClass)
+      travelClass: text(member.travelClass),
+      unitName: text(member.unitName) ?? "",
+      institutionName: text(member.institutionName),
+      budgetCodes: asList(identity.budgetCodes).filter(
+        (code): code is string => typeof code === "string"
+      )
     };
   });
   const destinations: SnapshotDestinationFacts[] = asList(
@@ -596,7 +625,7 @@ export async function issueDocuments(
     .slice(0, MAX_INITIALS)
     .map((step) => `${roleLabel(step.roleKey)} ${step.unitName}`);
   const leadTitle = order.org_level === "rumah_sakit" ? "Direktur" : "Kepala";
-  const stSignerTitle = `${actingPrefix(stSigner.capacity)}${leadTitle} ${letterhead.institutionName}`;
+  const stSignerOffice = `${leadTitle} ${letterhead.institutionName}`;
 
   const baseFacts = {
     letterheadLines: letterhead.names,
@@ -604,11 +633,15 @@ export async function issueDocuments(
     unitName: order.unit_name,
     unitAddress: letterhead.address,
     unitContact: letterhead.contact,
+    institutionName: letterhead.institutionName,
+    title: text(orderPart.title) ?? "",
     taskText: text(orderPart.taskText) ?? "",
     basisText: text(orderPart.basisText),
+    agenda: readAgenda(orderPart.agendaSnapshot),
     startsOn: text(orderPart.startsOn) ?? "",
     endsOn: text(orderPart.endsOn) ?? "",
     seat: text(orderPart.departFrom) ?? letterhead.institutionName,
+    transportMode: text(orderPart.transportMode),
     destinations,
     initials,
     datedOn: input.datedOn
@@ -624,7 +657,7 @@ export async function issueDocuments(
         template: TemplateInForce,
         memberId: string | null,
         facts: Omit<SnapshotFacts, "documentType" | "number">
-      ): Promise<void> => {
+      ): Promise<string> => {
         const number = await takeNumber(sp, ctx, order, documentType, year);
         const content = buildDocumentSnapshot(template.blocks, {
           ...facts,
@@ -644,15 +677,20 @@ export async function issueDocuments(
         `) as { id: string }[];
 
         documentIds.push(inserted[0]!.id);
+
+        return number.formatted;
       };
 
-      await write("st", stTemplate, null, {
+      const dutyLetterNumber = await write("st", stTemplate, null, {
         ...baseFacts,
+        dutyLetterNumber: null,
         members,
         signer: {
           name: stSigner.name,
-          title: stSignerTitle,
+          title: `${actingPrefix(stSigner.capacity)}${stSignerOffice}`,
+          office: stSignerOffice,
           rank: stSigner.rankGrade,
+          positionRecorded: stSigner.positionRecorded,
           employeeNumber: stSigner.employeeNumber
         }
       });
@@ -677,7 +715,8 @@ export async function issueDocuments(
           WHERE m.tenant_id = ${ctx.tenantId} AND m.duty_order_id = ${dutyOrderId}::uuid
           ORDER BY m.sort_no, m.id
         `) as { id: string; employment_id: string }[];
-        const spdTitle = `${actingPrefix(spdSigner.capacity)}${spdTemplate.signerTitle ?? "Pejabat Pembuat Komitmen"}`;
+        const spdOffice =
+          spdTemplate.signerTitle ?? DEFAULT_TRAVEL_ORDER_ISSUER;
 
         for (const row of stored) {
           const member = members.find(
@@ -692,11 +731,14 @@ export async function issueDocuments(
 
           await write("spd", spdTemplate, row.id, {
             ...baseFacts,
+            dutyLetterNumber,
             members: [member],
             signer: {
               name: spdSigner.name,
-              title: spdTitle,
+              title: `${actingPrefix(spdSigner.capacity)}${spdOffice}`,
+              office: spdOffice,
               rank: null,
+              positionRecorded: spdSigner.positionRecorded,
               employeeNumber: spdSigner.employeeNumber
             }
           });
