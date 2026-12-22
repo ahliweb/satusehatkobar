@@ -189,6 +189,19 @@ export function serverFieldErrors(
   return out;
 }
 
+/**
+ * The title of a table. On a narrow screen the platform's style sheet turns the table
+ * into cards and leaves the title in a table box of its own, which shrinks to one word
+ * per line; the minimum width keeps it as wide as the cards (REQ-037).
+ */
+export function tableCaption(id: string, text: string): HTMLElement {
+  const caption = el("caption", { id }, text);
+
+  caption.style.setProperty("min-width", "min(80vw, 20rem)");
+
+  return caption;
+}
+
 export function table(
   id: string,
   captionText: string,
@@ -208,7 +221,7 @@ export function table(
     el(
       "table",
       { id, class: "data-table data-table--stack" },
-      el("caption", { id: captionId }, captionText),
+      tableCaption(captionId, captionText),
       el(
         "thead",
         {},
