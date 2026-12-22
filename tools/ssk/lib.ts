@@ -19,7 +19,16 @@ export type Requirement = {
   ui: string[]; tbl: string[]; perm: string[]; api: string[]; thr: string[]; alg: string[];
 };
 type Named = { id: string; name: string };
-export type Permission = { key: string; purpose: string; grants: Record<string, string>; step_up?: boolean };
+export type Permission = { key: string; purpose: string; grants: Record<string, string>; step_up?: boolean; mfa_enrolment?: boolean };
+
+/** OD-11: an account in one of these roles must hold an enrolled second factor. */
+const SECOND_FACTOR_ROLES = new Set(["pejabat", "admin_lembaga"]);
+
+/** True for a permission that no other role holds: only such a permission can demand the factor without refusing someone OD-11 exempts. */
+export const heldOnlyBySecondFactorRoles = (p: Permission): boolean => {
+  const holders = Object.keys(p.grants);
+  return holders.length > 0 && holders.every((role) => SECOND_FACTOR_ROLES.has(role));
+};
 export type Table = { name: string; purpose: string; class: string; retention: string; rules: string; columns: string[] };
 export type Screen = Named & { template: string; menu: string; proto: string };
 type Json = Record<string, any>;
@@ -276,6 +285,7 @@ export function checkSpec(spec: Spec): string[] {
   for (const p of spec.permissions) {
     if (!ops.some((o) => o.op["x-permission"] === p.key) && p.key !== "ssk.duty_decisions.reject") out.push(`permission ${p.key} guards no operation`);
     if (Object.keys(p.grants).length === 0) out.push(`permission ${p.key} is granted to no role`);
+    if (Boolean(p.mfa_enrolment) !== heldOnlyBySecondFactorRoles(p)) out.push(`permission ${p.key}: mfa_enrolment belongs to the permissions that only pejabat or admin_lembaga hold, and to all of them (OD-11)`);
     for (const [role, scope] of Object.entries(p.grants)) {
       if (!roles.has(role)) out.push(`permission ${p.key}: unknown role ${role}`);
       if (!scopes.has(scope)) out.push(`permission ${p.key}: unknown scope ${scope}`);
@@ -306,6 +316,9 @@ export function checkSpec(spec: Spec): string[] {
     const perm = spec.permissions.find((p) => p.key === op["x-permission"]);
     if (!perm) out.push(`operation ${id}: unknown permission ${op["x-permission"]}`);
     else if (Boolean(perm.step_up) !== Boolean(op["x-step-up"])) out.push(`operation ${id}: step-up differs from permission ${perm.key}`);
+    // The refusal of an account without a second factor is part of the contract: a screen is built against it.
+    const declaresEnrolment = Boolean(op.responses?.["403"]?.content?.["application/json"]?.examples?.MFA_ENROLMENT_REQUIRED);
+    if (perm && Boolean(perm.mfa_enrolment) !== declaresEnrolment) out.push(`operation ${id}: 403 MFA_ENROLMENT_REQUIRED is declared exactly when permission ${perm.key} needs an enrolled second factor`);
     for (const r of op["x-requirements"] ?? []) if (!reqIds.has(r)) out.push(`operation ${id}: unknown requirement ${r}`);
     const refs = (op.parameters as Json[]).map((p) => p.$ref ?? "");
     if ((method !== "get") !== refs.includes("#/components/parameters/IdempotencyKey")) out.push(`operation ${id}: Idempotency-Key must be on every write and only there`);
@@ -379,8 +392,8 @@ export function renderCatalog(spec: Spec): Record<string, string> {
     "## Peran",
     table(["Peran", "Catatan"], spec.roles.map((r) => [r.name, r.note])),
     "## Izin per peran",
-    "Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verifikasi ulang (step-up).",
-    table(["Izin", ...spec.roles.map((r) => r.name)], spec.permissions.map((p) => [code(p.key) + (p.step_up ? " *" : ""), ...spec.roles.map((r) => p.grants[r.id] ?? "-")])),
+    "Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verifikasi ulang (step-up). Tanda † berarti hanya dapat dipakai akun yang sudah mendaftarkan faktor kedua (OD-11).",
+    table(["Izin", ...spec.roles.map((r) => r.name)], spec.permissions.map((p) => [code(p.key) + (p.step_up ? " *" : "") + (p.mfa_enrolment ? " †" : ""), ...spec.roles.map((r) => p.grants[r.id] ?? "-")])),
     "## Pemisahan tugas",
     table(["ID", "Aturan"], spec.separation.map((s) => [s.id, s.rule]))
   ]);

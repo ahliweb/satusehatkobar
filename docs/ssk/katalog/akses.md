@@ -31,14 +31,14 @@
 
 ## Izin per peran
 
-Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verifikasi ulang (step-up).
+Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verifikasi ulang (step-up). Tanda † berarti hanya dapat dipakai akun yang sudah mendaftarkan faktor kedua (OD-11).
 
 | Izin | Pegawai | Pejabat | Keuangan | Operator surat | Admin lembaga | Auditor | Petugas buku tamu | Tamu lewat QR | Mitra wilayah |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ssk.agendas.read` | unit | unit | unit | lembaga | lembaga | semua | - | - | - |
 | `ssk.agendas.create` | unit | - | - | - | - | - | - | - | - |
 | `ssk.agendas.update` | milik | - | - | - | - | - | - | - | - |
-| `ssk.agendas.approve` | - | unit | - | - | - | - | - | - | - |
+| `ssk.agendas.approve` † | - | unit | - | - | - | - | - | - | - |
 | `ssk.agendas.cancel` | milik | unit | - | - | - | - | - | - | - |
 | `ssk.duty_orders.read` | milik | langkah | lembaga | lembaga | lembaga | semua | - | - | - |
 | `ssk.duty_orders.create` | unit | - | - | - | - | - | - | - | - |
@@ -47,44 +47,44 @@ Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verif
 | `ssk.duty_costs.read` | milik | langkah | lembaga | - | - | semua | - | - | - |
 | `ssk.duty_costs.update` | milik | - | - | - | - | - | - | - | - |
 | `ssk.duty_submissions.create` | milik | - | - | - | - | - | - | - | - |
-| `ssk.duty_decisions.approve` | - | langkah | - | - | - | - | - | - | - |
-| `ssk.duty_decisions.reject` | - | langkah | - | - | - | - | - | - | - |
+| `ssk.duty_decisions.approve` † | - | langkah | - | - | - | - | - | - | - |
+| `ssk.duty_decisions.reject` † | - | langkah | - | - | - | - | - | - | - |
 | `ssk.documents.read` | milik | langkah | - | lembaga | - | semua | - | - | - |
 | `ssk.documents.publish` | - | - | - | lembaga | - | - | - | - | - |
 | `ssk.documents.update` | - | - | - | lembaga | - | - | - | - | - |
-| `ssk.documents.revoke` * | - | langkah | - | - | - | - | - | - | - |
+| `ssk.documents.revoke` * † | - | langkah | - | - | - | - | - | - | - |
 | `ssk.units.read` | lembaga | lembaga | lembaga | lembaga | lembaga | semua | - | - | - |
-| `ssk.units.manage` | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.units.manage` † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.office_holders.read` | - | lembaga | - | lembaga | lembaga | semua | - | - | - |
-| `ssk.office_holders.assign` * | - | - | - | - | lembaga | - | - | - | - |
-| `ssk.office_holders.revoke` * | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.office_holders.assign` * † | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.office_holders.revoke` * † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.approval_policies.read` | lembaga | lembaga | - | - | lembaga | semua | - | - | - |
-| `ssk.approval_policies.configure` | - | - | - | - | lembaga | - | - | - | - |
-| `ssk.approval_policies.publish` * | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.approval_policies.configure` † | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.approval_policies.publish` * † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.document_templates.read` | - | - | - | lembaga | lembaga | semua | - | - | - |
-| `ssk.document_templates.configure` | - | - | - | - | lembaga | - | - | - | - |
-| `ssk.document_templates.publish` * | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.document_templates.configure` † | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.document_templates.publish` * † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.agenda_shares.read` | unit | unit | - | - | lembaga | semua | - | - | - |
-| `ssk.agenda_shares.publish` | - | unit | - | - | - | - | - | - | - |
-| `ssk.agenda_shares.revoke` | - | unit | - | - | - | - | - | - | - |
+| `ssk.agenda_shares.publish` † | - | unit | - | - | - | - | - | - | - |
+| `ssk.agenda_shares.revoke` † | - | unit | - | - | - | - | - | - | - |
 | `ssk.neighborhoods.read` | lembaga | lembaga | - | - | lembaga | semua | - | - | - |
-| `ssk.neighborhoods.manage` | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.neighborhoods.manage` † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.stakeholders.read` | - | - | - | - | lembaga | semua | - | - | - |
-| `ssk.stakeholders.assign` * | - | - | - | - | lembaga | - | - | - | - |
-| `ssk.stakeholders.revoke` | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.stakeholders.assign` * † | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.stakeholders.revoke` † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.regional_schedules.read` | - | - | - | - | - | - | - | - | wilayah |
 | `ssk.regional_summaries.read` | - | - | - | - | - | - | - | - | wilayah |
 | `ssk.share_acknowledgements.create` | - | - | - | - | - | - | - | - | wilayah |
 | `ssk.signatures.read` | milik | langkah | - | lembaga | - | semua | - | - | - |
-| `ssk.signatures.create` | - | langkah | - | - | - | - | - | - | - |
+| `ssk.signatures.create` † | - | langkah | - | - | - | - | - | - | - |
 | `ssk.archive_registrations.read` | - | - | - | lembaga | lembaga | semua | - | - | - |
 | `ssk.archive_registrations.create` | - | - | - | lembaga | - | - | - | - | - |
 | `ssk.archive_registrations.update` | - | - | - | lembaga | - | - | - | - | - |
 | `ssk.issuance_modes.read` | - | lembaga | - | lembaga | lembaga | semua | - | - | - |
-| `ssk.issuance_modes.configure` | - | - | - | - | lembaga | - | - | - | - |
-| `ssk.issuance_modes.publish` * | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.issuance_modes.configure` † | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.issuance_modes.publish` * † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.guestbook_points.read` | - | unit | - | - | lembaga | semua | unit | - | - |
-| `ssk.guestbook_points.configure` * | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.guestbook_points.configure` * † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.guest_visits.read` | dituju | unit | - | - | lembaga | semua | unit | - | - |
 | `ssk.guest_visits.create` | - | - | - | - | - | - | unit | - | - |
 | `ssk.guest_visits.update` | - | - | - | - | - | - | unit | - | - |

@@ -915,7 +915,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, SELF_DECISION, NOT_OFFICE_HOLDER"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, SELF_DECISION, NOT_OFFICE_HOLDER"
           content:
             application/json:
               schema:
@@ -943,6 +943,14 @@ paths:
                     error:
                       code: NOT_OFFICE_HOLDER
                       message: Anda tidak sedang menjabat pejabat unit ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -1105,7 +1113,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -1117,6 +1125,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -3307,7 +3323,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -3319,6 +3335,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
   "/api/v1/ssk/approval-tasks/{taskId}/decisions":
@@ -3414,7 +3438,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, SELF_DECISION, NOT_OFFICE_HOLDER"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, SELF_DECISION, NOT_OFFICE_HOLDER"
           content:
             application/json:
               schema:
@@ -3442,6 +3466,14 @@ paths:
                     error:
                       code: NOT_OFFICE_HOLDER
                       message: Anda tidak sedang memegang jabatan langkah ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -4395,7 +4427,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED, NOT_OFFICE_HOLDER"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, NOT_OFFICE_HOLDER"
           content:
             application/json:
               schema:
@@ -4423,6 +4455,14 @@ paths:
                     error:
                       code: NOT_OFFICE_HOLDER
                       message: Hanya pejabat akhir yang dapat mencabut.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -4834,7 +4874,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -4846,6 +4886,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -4986,7 +5034,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -4998,6 +5046,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -5166,7 +5222,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -5178,6 +5234,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
   /api/v1/ssk/accounts:
@@ -5281,7 +5345,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -5293,6 +5357,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
   /api/v1/ssk/staff:
@@ -5637,7 +5709,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED"
           content:
             application/json:
               schema:
@@ -5657,6 +5729,14 @@ paths:
                     error:
                       code: STEP_UP_REQUIRED
                       message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -5801,7 +5881,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED"
           content:
             application/json:
               schema:
@@ -5821,6 +5901,14 @@ paths:
                     error:
                       code: STEP_UP_REQUIRED
                       message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -6150,7 +6238,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -6162,6 +6250,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -6317,7 +6413,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED, SELF_DECISION"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, SELF_DECISION"
           content:
             application/json:
               schema:
@@ -6345,6 +6441,14 @@ paths:
                     error:
                       code: SELF_DECISION
                       message: Penyusun draf tidak dapat menerbitkannya.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -6634,7 +6738,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -6646,6 +6750,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -6784,7 +6896,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED, SELF_DECISION"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, SELF_DECISION"
           content:
             application/json:
               schema:
@@ -6812,6 +6924,14 @@ paths:
                     error:
                       code: SELF_DECISION
                       message: Penyusun draf tidak dapat menerbitkannya.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -7061,7 +7181,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -7073,6 +7193,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -7367,7 +7495,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -7379,6 +7507,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -7644,7 +7780,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED"
           content:
             application/json:
               schema:
@@ -7664,6 +7800,14 @@ paths:
                     error:
                       code: STEP_UP_REQUIRED
                       message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -7814,7 +7958,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -7826,6 +7970,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -8094,7 +8246,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -8106,6 +8258,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -8276,7 +8436,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -8288,6 +8448,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -9051,7 +9219,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -9063,6 +9231,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -9178,7 +9354,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, STEP_UP_REQUIRED, SELF_DECISION"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, SELF_DECISION"
           content:
             application/json:
               schema:
@@ -9206,6 +9382,14 @@ paths:
                     error:
                       code: SELF_DECISION
                       message: Penyusun draf tidak dapat memberlakukannya.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -9328,7 +9512,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
           content:
             application/json:
               schema:
@@ -9340,6 +9524,14 @@ paths:
                     error:
                       code: ACCESS_DENIED
                       message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "503":
@@ -9548,7 +9740,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, NOT_OFFICE_HOLDER"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, NOT_OFFICE_HOLDER"
           content:
             application/json:
               schema:
@@ -9568,6 +9760,14 @@ paths:
                     error:
                       code: NOT_OFFICE_HOLDER
                       message: Anda bukan penanda tangan dokumen ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -9798,7 +9998,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: "ACCESS_DENIED, NOT_OFFICE_HOLDER"
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, NOT_OFFICE_HOLDER"
           content:
             application/json:
               schema:
@@ -9818,6 +10018,14 @@ paths:
                     error:
                       code: NOT_OFFICE_HOLDER
                       message: Anda bukan penanda tangan dokumen ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -10922,7 +11130,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED"
           content:
             application/json:
               schema:
@@ -10942,6 +11150,14 @@ paths:
                     error:
                       code: STEP_UP_REQUIRED
                       message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "409":
@@ -11067,7 +11283,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED"
           content:
             application/json:
               schema:
@@ -11087,6 +11303,14 @@ paths:
                     error:
                       code: STEP_UP_REQUIRED
                       message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":
@@ -11310,7 +11534,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "403":
-          description: ACCESS_DENIED, STEP_UP_REQUIRED
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED, STEP_UP_REQUIRED"
           content:
             application/json:
               schema:
@@ -11330,6 +11554,14 @@ paths:
                     error:
                       code: STEP_UP_REQUIRED
                       message: Masukkan kode autentikator atau kode pemulihan Anda sekali lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan faktor kedua. Daftarkan autentikator di layar Akun, lalu coba lagi.
                     meta:
                       correlationId: corr-contoh-0001
         "404":

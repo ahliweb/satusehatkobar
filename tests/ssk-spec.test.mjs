@@ -50,6 +50,29 @@ describe("specification", () => {
     expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.documents.revoke").grants.auditor = "semua"))).toContain("read-only");
   });
 
+  test("a permission that only pejabat or admin_lembaga hold needs an enrolled second factor, and no other one does", () => {
+    const flagged = spec.permissions.filter((p) => p.mfa_enrolment).map((p) => p.key);
+    expect(flagged).toContain("ssk.duty_decisions.approve");
+    expect(flagged).toContain("ssk.units.manage");
+    // The operator and the employee are exempt (OD-11), so nothing they hold is flagged.
+    for (const p of spec.permissions.filter((p) => p.mfa_enrolment))
+      expect(Object.keys(p.grants).every((role) => role === "pejabat" || role === "admin_lembaga")).toBe(true);
+    const permission = (s, key) => s.permissions.find((p) => p.key === key);
+    expect(broken((s) => delete permission(s, "ssk.units.manage").mfa_enrolment)).toContain("permission ssk.units.manage: mfa_enrolment belongs");
+    expect(broken((s) => (permission(s, "ssk.documents.publish").mfa_enrolment = true))).toContain("permission ssk.documents.publish: mfa_enrolment belongs");
+    // Sharing a flagged permission with an exempt role would refuse that role: the flag has to go first.
+    expect(broken((s) => (permission(s, "ssk.agendas.approve").grants.pegawai = "milik"))).toContain("permission ssk.agendas.approve: mfa_enrolment belongs");
+  });
+
+  test("an operation behind such a permission declares the refusal, and no other operation does", () => {
+    const refusal = (op) => op.responses["403"]?.content["application/json"].examples?.MFA_ENROLMENT_REQUIRED;
+    const find = (s, id) => operations(s.openapi).find((o) => o.id === id).op;
+    expect(refusal(find(spec, "sskApprovalDecide")).value.error.code).toBe("MFA_ENROLMENT_REQUIRED");
+    expect(refusal(find(spec, "sskDocumentIssue"))).toBeUndefined();
+    expect(broken((s) => delete find(s, "sskApprovalDecide").responses["403"].content["application/json"].examples.MFA_ENROLMENT_REQUIRED)).toContain("operation sskApprovalDecide: 403 MFA_ENROLMENT_REQUIRED is declared exactly when");
+    expect(broken((s) => (find(s, "sskDocumentIssue").responses["403"].content["application/json"].examples.MFA_ENROLMENT_REQUIRED = refusal(find(spec, "sskApprovalDecide"))))).toContain("operation sskDocumentIssue: 403 MFA_ENROLMENT_REQUIRED is declared exactly when");
+  });
+
   test("a broken organisation is a finding", () => {
     const org = (change) => broken((s) => change(s.organization));
     expect(org((o) => (o.unit_kinds.find((k) => k.id === "pustu").parents = ["nothing"]))).toContain("unknown parent nothing");

@@ -51,6 +51,14 @@ export type SskPermission = {
   purpose: string;
   /** The widest scope each role may reach with this permission. A role not listed is refused. */
   grants: Readonly<Partial<Record<SskRoleId, SskScopeId>>>;
+  /**
+   * The spec's `mfa_enrolment` (OD-11): only an account with an enrolled second factor
+   * may use the permission. Set on the permissions that only `pejabat` or
+   * `admin_lembaga` hold, so the operator and the employee, whom the owner exempted,
+   * are never refused by it. The platform enforces it at the chokepoint from the same
+   * flag in the module descriptor (`requiresMfaEnrolment`).
+   */
+  requiresMfaEnrolment?: true;
 };
 
 export const SSK_PERMISSIONS: readonly SskPermission[] = [
@@ -87,7 +95,8 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "agendas",
     action: "approve",
     purpose: "Mengonfirmasi atau mengembalikan agenda",
-    grants: { pejabat: "unit" }
+    grants: { pejabat: "unit" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.agendas.cancel",
@@ -162,14 +171,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "duty_decisions",
     action: "approve",
     purpose: "Menyetujui atau mengembalikan",
-    grants: { pejabat: "langkah" }
+    grants: { pejabat: "langkah" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.duty_decisions.reject",
     activityCode: "duty_decisions",
     action: "reject",
     purpose: "Menolak ST",
-    grants: { pejabat: "langkah" }
+    grants: { pejabat: "langkah" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.documents.read",
@@ -202,7 +213,8 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "documents",
     action: "revoke",
     purpose: "Mencabut dokumen terbit",
-    grants: { pejabat: "langkah" }
+    grants: { pejabat: "langkah" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.units.read",
@@ -223,7 +235,8 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "units",
     action: "manage",
     purpose: "Mengelola unit dan jabatan pegawai",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.office_holders.read",
@@ -242,14 +255,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "office_holders",
     action: "assign",
     purpose: "Menetapkan pejabat",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.office_holders.revoke",
     activityCode: "office_holders",
     action: "revoke",
     purpose: "Mengakhiri masa jabatan",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.approval_policies.read",
@@ -268,14 +283,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "approval_policies",
     action: "configure",
     purpose: "Menyusun draf alur",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.approval_policies.publish",
     activityCode: "approval_policies",
     action: "publish",
     purpose: "Menerbitkan versi alur",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.document_templates.read",
@@ -293,14 +310,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "document_templates",
     action: "configure",
     purpose: "Menyusun draf templat",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.document_templates.publish",
     activityCode: "document_templates",
     action: "publish",
     purpose: "Menerbitkan versi templat",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.agenda_shares.read",
@@ -319,14 +338,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "agenda_shares",
     action: "publish",
     purpose: "Membagikan ringkasan agenda ke wilayah",
-    grants: { pejabat: "unit" }
+    grants: { pejabat: "unit" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.agenda_shares.revoke",
     activityCode: "agenda_shares",
     action: "revoke",
     purpose: "Menarik ringkasan yang dibagikan",
-    grants: { pejabat: "unit" }
+    grants: { pejabat: "unit" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.neighborhoods.read",
@@ -345,7 +366,8 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "neighborhoods",
     action: "manage",
     purpose: "Mengelola daftar RW dan RT",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.stakeholders.read",
@@ -359,14 +381,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "stakeholders",
     action: "assign",
     purpose: "Memberi akses mitra",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.stakeholders.revoke",
     activityCode: "stakeholders",
     action: "revoke",
     purpose: "Mengakhiri akses mitra",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.regional_schedules.read",
@@ -406,7 +430,8 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "signatures",
     action: "create",
     purpose: "Menandatangani secara elektronik",
-    grants: { pejabat: "langkah" }
+    grants: { pejabat: "langkah" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.archive_registrations.read",
@@ -450,14 +475,16 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "issuance_modes",
     action: "configure",
     purpose: "Menyusun draf jalur naskah",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.issuance_modes.publish",
     activityCode: "issuance_modes",
     action: "publish",
     purpose: "Memberlakukan jalur naskah",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.guestbook_points.read",
@@ -476,7 +503,8 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "guestbook_points",
     action: "configure",
     purpose: "Menambah titik, mengatur QR dan kata sandi, mengganti QR",
-    grants: { admin_lembaga: "lembaga" }
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
   },
   {
     key: "ssk.guest_visits.read",
@@ -618,6 +646,17 @@ export const SSK_DOCUMENT_ACCESS_PERMISSIONS: readonly string[] = [
   // Issuing freezes the full employee numbers into the letter (S1/19).
   "ssk.documents.publish"
 ];
+
+/**
+ * The keys only an account with an enrolled second factor may use (OD-11), from the
+ * catalog above. Screens use it to tell a refusal that enrolling would lift from one
+ * that it would not.
+ */
+export const SSK_MFA_ENROLMENT_PERMISSION_KEYS: ReadonlySet<string> = new Set(
+  SSK_PERMISSIONS.filter(
+    (permission) => permission.requiresMfaEnrolment === true
+  ).map((permission) => permission.key)
+);
 
 export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.duty_orders.read",
