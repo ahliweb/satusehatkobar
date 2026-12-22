@@ -165,4 +165,45 @@ describe("ssk round snapshot parts (S1/15)", () => {
     expect(changedSections(before, edited)).toEqual(["basics", "costs"]);
     expect(changedSections(before, moved)).toEqual(["destinations"]);
   });
+
+  test("TST-020-2: a fact that the earlier round did not record is no change; a changed or added executor still is", () => {
+    // `FULL` is a round of an earlier release: it records no institution.
+    const before = splitSnapshot(FULL);
+    const members = (FULL as { members: Record<string, CanonicalValue>[] })
+      .members;
+    const resubmitted = (next: Record<string, CanonicalValue>[]) =>
+      splitSnapshot({
+        ...(FULL as Record<string, CanonicalValue>),
+        members: next.map((member) => ({
+          ...member,
+          institutionName: "Puskesmas Contoh"
+        }))
+      });
+
+    expect(changedSections(before, resubmitted(members))).toEqual([]);
+    expect(
+      changedSections(
+        before,
+        resubmitted([
+          { ...members[0]!, name: "Pegawai Contoh 04" },
+          ...members.slice(1)
+        ])
+      )
+    ).toEqual(["members"]);
+    expect(changedSections(before, resubmitted(members.slice(1)))).toEqual([
+      "members"
+    ]);
+
+    // Once a round records the institution, a change of it is a change.
+    const recorded = resubmitted(members);
+    const elsewhere = splitSnapshot({
+      ...(FULL as Record<string, CanonicalValue>),
+      members: members.map((member) => ({
+        ...member,
+        institutionName: "Puskesmas Lain"
+      }))
+    });
+
+    expect(changedSections(recorded, elsewhere)).toEqual(["members"]);
+  });
 });
