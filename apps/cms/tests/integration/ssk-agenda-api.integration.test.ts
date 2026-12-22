@@ -41,6 +41,10 @@ import {
   resetHandlerDatabase,
   teardownHandlerDatabase
 } from "./harness";
+import {
+  enrolSecondFactor,
+  needsSecondFactor
+} from "../support/ssk-second-factor";
 import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
@@ -141,6 +145,12 @@ async function seedActor(
     INSERT INTO awcms_sessions (tenant_id, identity_id, token_hash, expires_at)
     VALUES (${tenantId}, ${identityId}, ${hashSessionToken(token)}, now() + interval '8 hours')
   `;
+
+  // OD-11: a key that only an official or an institution administrator holds
+  // is refused without an enrolled second factor, so the seeded account has one.
+  if (needsSecondFactor(grants.flatMap((grant) => grant.keys))) {
+    await enrolSecondFactor(sql, identityId, `${tag}@example.test`);
+  }
 
   for (const grant of grants) {
     const existing = (await sql`

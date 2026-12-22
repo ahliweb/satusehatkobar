@@ -1,6 +1,8 @@
 # Sumber tunggal izin, peran, dan cakupan Satu Sehat Kobar (langkah 6).
 # Kosakata aksi mengikuti AccessAction awcms; tidak ada aksi baru yang ditambahkan ke kode hulu.
 # Sel matriks: cakupan terluas yang boleh dicapai peran itu. Peran yang tidak disebut = ditolak.
+# mfa_enrolment: izin itu hanya dapat dipakai akun yang sudah mendaftarkan faktor kedua (OD-11). Tanda ini milik izin yang hanya
+# dipegang pejabat atau admin_lembaga, dan milik semuanya; pemeriksa menolak tanda yang tidak mengikuti aturan itu.
 
 scopes:
   - { id: milik, name: Milik sendiri, rule: "pembuat atau pelaksana catatan itu" }
@@ -27,7 +29,7 @@ permissions:
   - { key: ssk.agendas.read, purpose: Membaca agenda, grants: { pegawai: unit, pejabat: unit, keuangan: unit, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.agendas.create, purpose: Membuat agenda, grants: { pegawai: unit } }
   - { key: ssk.agendas.update, purpose: Mengubah draf agenda, grants: { pegawai: milik } }
-  - { key: ssk.agendas.approve, purpose: Mengonfirmasi atau mengembalikan agenda, grants: { pejabat: unit } }
+  - { key: ssk.agendas.approve, purpose: Mengonfirmasi atau mengembalikan agenda, grants: { pejabat: unit }, mfa_enrolment: true }
   - { key: ssk.agendas.cancel, purpose: Membatalkan agenda, grants: { pegawai: milik, pejabat: unit } }
   - { key: ssk.duty_orders.read, purpose: Membaca ST dan garis waktunya, grants: { pegawai: milik, pejabat: langkah, keuangan: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.duty_orders.create, purpose: Membuat draf ST, grants: { pegawai: unit } }
@@ -36,44 +38,44 @@ permissions:
   - { key: ssk.duty_costs.read, purpose: Membaca rincian biaya, grants: { pegawai: milik, pejabat: langkah, keuangan: lembaga, auditor: semua } }
   - { key: ssk.duty_costs.update, purpose: Mengubah rincian biaya pada draf, grants: { pegawai: milik } }
   - { key: ssk.duty_submissions.create, purpose: Mengajukan dan mengajukan ulang ST, grants: { pegawai: milik } }
-  - { key: ssk.duty_decisions.approve, purpose: Menyetujui atau mengembalikan, grants: { pejabat: langkah }, step_up: false }
-  - { key: ssk.duty_decisions.reject, purpose: Menolak ST, grants: { pejabat: langkah } }
+  - { key: ssk.duty_decisions.approve, purpose: Menyetujui atau mengembalikan, grants: { pejabat: langkah }, step_up: false, mfa_enrolment: true }
+  - { key: ssk.duty_decisions.reject, purpose: Menolak ST, grants: { pejabat: langkah }, mfa_enrolment: true }
   - { key: ssk.documents.read, purpose: "Membaca, mencetak, dan mengunduh dokumen", grants: { pegawai: milik, pejabat: langkah, operator_surat: lembaga, auditor: semua } }
   - { key: ssk.documents.publish, purpose: Menerbitkan dokumen dan memakai nomor, grants: { operator_surat: lembaga } }
   - { key: ssk.documents.update, purpose: Mengunggah pindaian bertanda tangan, grants: { operator_surat: lembaga } }
-  - { key: ssk.documents.revoke, purpose: Mencabut dokumen terbit, grants: { pejabat: langkah }, step_up: true }
+  - { key: ssk.documents.revoke, purpose: Mencabut dokumen terbit, grants: { pejabat: langkah }, step_up: true, mfa_enrolment: true }
   - { key: ssk.units.read, purpose: Membaca unit dan mencari pegawai, grants: { pegawai: lembaga, pejabat: lembaga, keuangan: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.units.manage, purpose: Mengelola unit dan jabatan pegawai, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.units.manage, purpose: Mengelola unit dan jabatan pegawai, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
   - { key: ssk.office_holders.read, purpose: Membaca register pejabat, grants: { pejabat: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.office_holders.assign, purpose: Menetapkan pejabat, grants: { admin_lembaga: lembaga }, step_up: true }
-  - { key: ssk.office_holders.revoke, purpose: Mengakhiri masa jabatan, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.office_holders.assign, purpose: Menetapkan pejabat, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
+  - { key: ssk.office_holders.revoke, purpose: Mengakhiri masa jabatan, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
   - { key: ssk.approval_policies.read, purpose: Membaca alur persetujuan, grants: { pegawai: lembaga, pejabat: lembaga, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.approval_policies.configure, purpose: Menyusun draf alur, grants: { admin_lembaga: lembaga } }
-  - { key: ssk.approval_policies.publish, purpose: Menerbitkan versi alur, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.approval_policies.configure, purpose: Menyusun draf alur, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
+  - { key: ssk.approval_policies.publish, purpose: Menerbitkan versi alur, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
   - { key: ssk.document_templates.read, purpose: Membaca templat naskah, grants: { operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.document_templates.configure, purpose: Menyusun draf templat, grants: { admin_lembaga: lembaga } }
-  - { key: ssk.document_templates.publish, purpose: Menerbitkan versi templat, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.document_templates.configure, purpose: Menyusun draf templat, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
+  - { key: ssk.document_templates.publish, purpose: Menerbitkan versi templat, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
   - { key: ssk.agenda_shares.read, purpose: Melihat pembagian dan penerimaannya, grants: { pegawai: unit, pejabat: unit, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.agenda_shares.publish, purpose: Membagikan ringkasan agenda ke wilayah, grants: { pejabat: unit } }
-  - { key: ssk.agenda_shares.revoke, purpose: Menarik ringkasan yang dibagikan, grants: { pejabat: unit } }
+  - { key: ssk.agenda_shares.publish, purpose: Membagikan ringkasan agenda ke wilayah, grants: { pejabat: unit }, mfa_enrolment: true }
+  - { key: ssk.agenda_shares.revoke, purpose: Menarik ringkasan yang dibagikan, grants: { pejabat: unit }, mfa_enrolment: true }
   - { key: ssk.neighborhoods.read, purpose: Membaca daftar RW dan RT, grants: { pegawai: lembaga, pejabat: lembaga, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.neighborhoods.manage, purpose: Mengelola daftar RW dan RT, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.neighborhoods.manage, purpose: Mengelola daftar RW dan RT, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
   - { key: ssk.stakeholders.read, purpose: Membaca daftar akun mitra, grants: { admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.stakeholders.assign, purpose: Memberi akses mitra, grants: { admin_lembaga: lembaga }, step_up: true }
-  - { key: ssk.stakeholders.revoke, purpose: Mengakhiri akses mitra, grants: { admin_lembaga: lembaga } }
+  - { key: ssk.stakeholders.assign, purpose: Memberi akses mitra, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
+  - { key: ssk.stakeholders.revoke, purpose: Mengakhiri akses mitra, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
   - { key: ssk.regional_schedules.read, purpose: Membaca jadwal yang dibagikan, grants: { mitra: wilayah } }
   - { key: ssk.regional_summaries.read, purpose: Membaca rekap kegiatan, grants: { mitra: wilayah } }
   - { key: ssk.share_acknowledgements.create, purpose: Menandai jadwal sudah diterima, grants: { mitra: wilayah } }
   - { key: ssk.signatures.read, purpose: Melihat berkas dan keadaan tanda tangan elektronik, grants: { pegawai: milik, pejabat: langkah, operator_surat: lembaga, auditor: semua } }
-  - { key: ssk.signatures.create, purpose: Menandatangani secara elektronik, grants: { pejabat: langkah } }
+  - { key: ssk.signatures.create, purpose: Menandatangani secara elektronik, grants: { pejabat: langkah }, mfa_enrolment: true }
   - { key: ssk.archive_registrations.read, purpose: Melihat antrean arsip SRIKANDI, grants: { operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.archive_registrations.create, purpose: Mengirim ulang ke SRIKANDI, grants: { operator_surat: lembaga } }
   - { key: ssk.archive_registrations.update, purpose: Mencatat nomor dan registrasi SRIKANDI, grants: { operator_surat: lembaga } }
   - { key: ssk.issuance_modes.read, purpose: Membaca jalur naskah lembaga, grants: { pejabat: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.issuance_modes.configure, purpose: Menyusun draf jalur naskah, grants: { admin_lembaga: lembaga } }
-  - { key: ssk.issuance_modes.publish, purpose: Memberlakukan jalur naskah, grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.issuance_modes.configure, purpose: Menyusun draf jalur naskah, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
+  - { key: ssk.issuance_modes.publish, purpose: Memberlakukan jalur naskah, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
   - { key: ssk.guestbook_points.read, purpose: "Membaca titik buku tamu dan kode QR-nya", grants: { pejabat: unit, petugas_tamu: unit, admin_lembaga: lembaga, auditor: semua } }
-  - { key: ssk.guestbook_points.configure, purpose: "Menambah titik, mengatur QR dan kata sandi, mengganti QR", grants: { admin_lembaga: lembaga }, step_up: true }
+  - { key: ssk.guestbook_points.configure, purpose: "Menambah titik, mengatur QR dan kata sandi, mengganti QR", grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
   - { key: ssk.guest_visits.read, purpose: Membaca kunjungan tamu dengan nomor HP disamarkan, grants: { pegawai: dituju, pejabat: unit, petugas_tamu: unit, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.guest_visits.create, purpose: Mencatat kedatangan tamu, grants: { petugas_tamu: unit } }
   - { key: ssk.guest_visits.update, purpose: Mencatat waktu pulang dan mengoreksi isian, grants: { petugas_tamu: unit } }

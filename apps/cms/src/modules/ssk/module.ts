@@ -180,6 +180,9 @@ export const sskModule = defineModule({
   // Only what a guard enforces today (see `SSK_ENFORCED_PERMISSION_KEYS`, kept
   // equal by tests/ssk-permissions.test.ts); sql/9000 and sql/9003 seed the same
   // set. Written as literals so the sensitive-read gate can read them.
+  // `requiresMfaEnrolment` is the spec's `mfa_enrolment` (OD-11): the chokepoint
+  // refuses an account without an enrolled second factor on these, and on no
+  // permission an operator or an employee holds.
   permissions: [
     {
       activityCode: "duty_orders",
@@ -194,6 +197,7 @@ export const sskModule = defineModule({
     {
       activityCode: "units",
       action: "manage",
+      requiresMfaEnrolment: true,
       description: "Mengelola unit dan jabatan pegawai"
     },
     {
@@ -204,11 +208,13 @@ export const sskModule = defineModule({
     {
       activityCode: "office_holders",
       action: "assign",
+      requiresMfaEnrolment: true,
       description: "Menetapkan pejabat"
     },
     {
       activityCode: "office_holders",
       action: "revoke",
+      requiresMfaEnrolment: true,
       description: "Mengakhiri masa jabatan"
     },
     {
@@ -219,11 +225,13 @@ export const sskModule = defineModule({
     {
       activityCode: "approval_policies",
       action: "configure",
+      requiresMfaEnrolment: true,
       description: "Menyusun draf alur"
     },
     {
       activityCode: "approval_policies",
       action: "publish",
+      requiresMfaEnrolment: true,
       description: "Menerbitkan versi alur"
     },
     {
@@ -234,11 +242,13 @@ export const sskModule = defineModule({
     {
       activityCode: "document_templates",
       action: "configure",
+      requiresMfaEnrolment: true,
       description: "Menyusun draf templat"
     },
     {
       activityCode: "document_templates",
       action: "publish",
+      requiresMfaEnrolment: true,
       description: "Menerbitkan versi templat"
     },
     {
@@ -259,6 +269,7 @@ export const sskModule = defineModule({
     {
       activityCode: "agendas",
       action: "approve",
+      requiresMfaEnrolment: true,
       description: "Mengonfirmasi atau mengembalikan agenda"
     },
     {
@@ -299,11 +310,13 @@ export const sskModule = defineModule({
     {
       activityCode: "duty_decisions",
       action: "approve",
+      requiresMfaEnrolment: true,
       description: "Menyetujui atau mengembalikan"
     },
     {
       activityCode: "duty_decisions",
       action: "reject",
+      requiresMfaEnrolment: true,
       description: "Menolak ST"
     },
     {
@@ -324,6 +337,7 @@ export const sskModule = defineModule({
     {
       activityCode: "documents",
       action: "revoke",
+      requiresMfaEnrolment: true,
       description: "Mencabut dokumen terbit"
     }
   ],

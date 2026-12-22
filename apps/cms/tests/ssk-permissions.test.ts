@@ -17,7 +17,13 @@ import { YAML } from "bun";
 
 import { listModules } from "../src/modules";
 import {
+  collectMfaRequiredPermissionKeys,
+  mfaRequiredPermissionKeys
+} from "../src/modules/identity-access/domain/mfa-required-permissions";
+import { holdsSecondFactorPermission } from "../src/modules/ssk/application/second-factor-status";
+import {
   SSK_ENFORCED_PERMISSION_KEYS,
+  SSK_MFA_ENROLMENT_PERMISSION_KEYS,
   SSK_PERMISSIONS,
   SSK_ROLE_IDS
 } from "../src/modules/ssk/domain/ssk-permissions";
@@ -34,6 +40,7 @@ type YamlPermission = {
   key: string;
   purpose: string;
   grants: Record<string, string>;
+  mfa_enrolment?: boolean;
 };
 type Spec = {
   roles: { id: string }[];
@@ -158,6 +165,86 @@ describe("the SSK permission catalog has one source", () => {
     for (const key of declared) {
       expect(known.has(key)).toBe(true);
     }
+  });
+
+  test("a second factor is needed exactly where access.yaml says so (OD-11, REQ-077)", () => {
+    const flagged = spec.permissions
+      .filter((permission) => permission.mfa_enrolment === true)
+      .map((permission) => permission.key)
+      .sort();
+
+    expect(flagged.length).toBeGreaterThan(0);
+
+    // The code copy of the catalog, and the set the screens read.
+    expect(
+      SSK_PERMISSIONS.filter(
+        (permission) => permission.requiresMfaEnrolment === true
+      )
+        .map((permission) => permission.key)
+        .sort()
+    ).toEqual(flagged);
+    expect([...SSK_MFA_ENROLMENT_PERMISSION_KEYS].sort()).toEqual(flagged);
+
+    // The module descriptor: what the platform chokepoint enforces. Only the
+    // permissions a guard uses today are declared, so the flag follows them.
+    const enforced = new Set(SSK_ENFORCED_PERMISSION_KEYS);
+    const module = listModules().find((entry) => entry.key === "ssk")!;
+    const declared = (module.permissions ?? [])
+      .filter((permission) => permission.requiresMfaEnrolment === true)
+      .map(
+        (permission) => `ssk.${permission.activityCode}.${permission.action}`
+      )
+      .sort();
+
+    expect(declared).toEqual(flagged.filter((key) => enforced.has(key)));
+    expect(declared.length).toBeGreaterThan(0);
+
+    // The registry the chokepoint reads holds those keys and no other SSK key.
+    for (const registry of [
+      collectMfaRequiredPermissionKeys(listModules()),
+      mfaRequiredPermissionKeys()
+    ]) {
+      expect(
+        [...registry].filter((key) => key.startsWith("ssk.")).sort()
+      ).toEqual(declared);
+    }
+  });
+
+  test("no key of another role needs a second factor", () => {
+    // OD-11 makes the factor mandatory for two roles and, by the owner's choice,
+    // not for the operator. A flagged key in any other role's hands would refuse
+    // that role, so none of their keys may carry the flag.
+    const otherRoles = [
+      "pegawai",
+      "keuangan",
+      "operator_surat",
+      "auditor",
+      "petugas_tamu",
+      "tamu",
+      "mitra"
+    ];
+
+    for (const permission of SSK_PERMISSIONS) {
+      if (permission.requiresMfaEnrolment !== true) continue;
+
+      for (const role of otherRoles) {
+        expect(permission.grants).not.toHaveProperty(role);
+      }
+    }
+
+    const keysOf = (role: string) =>
+      new Set(
+        SSK_PERMISSIONS.filter((permission) => role in permission.grants).map(
+          (permission) => permission.key
+        )
+      );
+
+    for (const role of otherRoles) {
+      expect(holdsSecondFactorPermission(keysOf(role))).toBe(false);
+    }
+    expect(holdsSecondFactorPermission(keysOf("pejabat"))).toBe(true);
+    expect(holdsSecondFactorPermission(keysOf("admin_lembaga"))).toBe(true);
+    expect(holdsSecondFactorPermission(new Set())).toBe(false);
   });
 
   test("the seed creates no role and no assignment", () => {

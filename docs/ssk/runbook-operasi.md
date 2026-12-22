@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.6`
+- Version: `v0.1.7`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -23,7 +23,7 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Wilayah, enkripsi, masa simpan, dan cadangan bucket pindaian (OD-25) | (ditetapkan pemilik; belum ditetapkan) | Bucketnya belum dibuat dan belum dibuktikan (penerapan.md bagian 12). Tanpa penyimpanan, unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Isinya wajib ikut cadangan (bagian 6 dan 7) |
 | Umur terbesar tanda tangan pemindai (OD-26) | 7 hari (diputuskan 22 Desember 2026); **`clamd` belum dipasang** | Langkah pemasangannya di bagian 8. Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
 | OD-03: pola nomor resmi | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi. Kode klasifikasi jalur kertas sudah ditetapkan, 094 (22 Desember 2026), tetapi belum dipakai di pola mana pun |
-| MFA saat masuk bagi pejabat dan admin lembaga (OD-11) | Diputuskan 17 Desember 2026; **belum ditegakkan kode** | Akun pejabat tanpa faktor kedua tetap dapat masuk dan menyetujui ST dengan kata sandi. Minta setiap pejabat dan admin lembaga mendaftarkan autentikator sebelum mulai bekerja (bagian 2 langkah 8) |
+| Faktor kedua bagi pejabat dan admin lembaga (OD-11) | Diputuskan 17 Desember 2026; ditegakkan kode sejak REQ-077, **belum pernah dijalankan di server** | Pejabat atau admin lembaga tanpa faktor kedua dapat masuk, tetapi antrean persetujuan, keputusan, dan pengaturan lembaga dijawab `403 MFA_ENROLMENT_REQUIRED`. Minta mereka mendaftarkan autentikator sebelum versi ini dirilis (bagian 2 langkah 8 dan bagian 3) |
 | Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 Desember 2026; **belum ada di kode** | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
 | Batas memori kontainer selain `clamav` (4 GiB)     | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
@@ -40,12 +40,13 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
 5. **Pemilik dan operator:** penyimpanan berkas dan variabelnya (bagian 8), jadwal cadangan pada jam usulan, cadangan luar-host pertama, dan latihan pemulihan yang berhasil (bagian 7).
 6. **Operator dan pemilik:** peringatan (bagian 10) dan batas memori (bagian 9).
 7. **Operator:** ganti `SSK_HOST` ke alamat sebenarnya dan nyalakan ulang `cms`; periksa kesehatan (langkah 7 dan 11).
-8. **Pemilik dan operator:** MFA wajib bagi pejabat dan admin lembaga (OD-11). Syaratnya dua variabel MFA di [penerapan.md](penerapan.md) langkah 3. Minta admin lembaga pertama masuk dan mendaftarkan autentikator di layar akun (`/admin/account`) sebelum membuka untuk pengguna lain: tanpa faktor kedua ia tidak dapat menetapkan pejabat atau menerbitkan alur dan templat. **Kode belum memaksa pejabat mendaftar**, jadi minta setiap pejabat mendaftar sebelum ia mulai menyetujui.
+8. **Pemilik dan operator:** MFA wajib bagi pejabat dan admin lembaga (OD-11). Syaratnya dua variabel MFA di [penerapan.md](penerapan.md) langkah 3. Minta admin lembaga pertama masuk dan mendaftarkan autentikator di layar akun (`/admin/account`) sebelum membuka untuk pengguna lain: tanpa faktor kedua ia tidak dapat mendaftarkan unit, menetapkan pejabat, atau menyusun dan menerbitkan alur dan templat (`403 MFA_ENROLMENT_REQUIRED`). Hal yang sama berlaku bagi setiap pejabat: tanpa faktor kedua ia tidak dapat membuka antrean persetujuan. `bun run security:readiness` menyebut berapa pemegang izin itu yang belum mendaftar, per tenant, sebagai peringatan.
 
 ## 3. Rilis biasa
 
 - **Operator.** Ikuti [penerapan.md](penerapan.md) langkah 2, 4, 5, 6, dan 7: tarik commit yang ditetapkan, bangun image, jalankan `migrate`, nyalakan ulang `cms`, periksa kesehatan.
 - **Urutan platform:** cadangkan, migrasi dengan peran pemilik, ganti `cms` dan `jobs` ke versi yang sama, periksa kesehatan, catat ([system-design.md](system-design.md) bagian 10). Cadangan segar dan lolos sebelum migrasi adalah syarat, bukan saran.
+- **Sebelum rilis yang membawa kewajiban faktor kedua (REQ-077):** minta setiap pejabat dan admin lembaga mendaftarkan autentikator di `/admin/account`, dan pastikan dua variabel MFA terisi ([penerapan.md](penerapan.md) langkah 3). Sesudah rilis itu, akun kedua peran yang belum mendaftar dijawab `403 MFA_ENROLMENT_REQUIRED` pada antrean persetujuan, keputusan, dan pengaturan lembaga sampai ia mendaftar; pekerjaannya sebagai pegawai tidak terganggu.
 - **Sesudah rilis** yang menambah izin SSK (rilis slice berikutnya): jalankan ulang rencana bootstrap yang sama (bagian 5); izin baru diberikan pada peran admin lembaga dan tidak ada yang lain berubah. Untuk peran lain lihat bagian 6.
 - **Cek:** `cms` berstatus `healthy`, `GET /api/v1/health` menjawab 200, `ops/synthetic-check.sh` tidak melaporkan `databaseReachable: false`, dan `bun run ssk:metrics:check` berakhir `success` di staging.
 
@@ -227,6 +228,7 @@ Operator tidak membuka isi surat untuk membantu pengguna. Periksa penyebab dari 
 | Menu SSK tidak muncul atau `403 ACCESS_DENIED`      | Pengguna belum diberi peran `ssk_<peran>` atau peran itu belum memegang izinnya                               | Layar peran dan penugasan pengguna                                                   | Admin tenant menugaskan peran (bagian 6)                                                                    |
 | Daftar kosong padahal ada data                      | Pengguna tidak punya masa kerja aktif di sebuah kantor yang memiliki unit SSK, sehingga cakupan "unit" kosong | Data kepegawaian pengguna                                                            | SDM menempatkan pengguna di unitnya                                                                         |
 | Pejabat tidak melihat tugas                         | Pejabat belum ditetapkan sebagai pemegang jabatan unit itu, atau masa berlakunya habis                        | Layar pejabat unit                                                                   | Admin menetapkan pejabat atau Plh dengan dasar tertulis (SOP-002); langkah ini meminta kode MFA sekali lagi |
+| `403 MFA_ENROLMENT_REQUIRED`, atau layar meminta autentikasi dua faktor | Akun memegang izin yang hanya dipegang pejabat atau admin lembaga dan belum mendaftarkan faktor kedua (OD-11) | Layar akun (`/admin/account`); `bun run security:readiness` menyebut jumlahnya per tenant | Pengguna mendaftarkan autentikator, lalu membuka kembali layarnya. Jangan mencabut tanda izinnya |
 | Dialog kode autentikator muncul, tetapi pengguna tidak punya kode | Akun belum mendaftarkan faktor kedua; atau MFA belum dinyalakan di server, sehingga pendaftaran dijawab `MFA_DISABLED` | Layar akun (`/admin/account`); dua variabel MFA di penerapan.md langkah 3 | Pengguna mendaftarkan autentikator; operator menyalakan MFA bila belum |
 | Pejabat atau admin tidak dapat masuk | Faktor kedua terdaftar, tetapi perangkatnya hilang | Kode pemulihan milik pengguna | Kode pemulihan, atau pengaturan ulang faktor oleh pemegang izin `identity_access.mfa_admin.reset`; jangan menurunkan syarat MFA |
 | `503` saat mengunggah pindaian                      | Penyimpanan belum dikonfigurasi, konfigurasinya keliru, atau bucket atau direktorinya tidak terjangkau. Setelah lima kegagalan berturut-turut, bucket itu tidak dipanggil selama 30 detik | Bagian 8, `config:validate`, dan log `SSK file store request failed`                 | Operator memperbaiki konfigurasi, kunci, atau izin direktori                                                |
@@ -280,13 +282,21 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - `clamd` di server mana pun dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13). Batas umur tanda tangannya sudah ditetapkan, 7 hari.
 - Saluran dan penerima peringatan, penggores metrik, dan batas memori.
 - Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK. Kode klasifikasi 094 belum dipakai di pola mana pun.
-- Penegakan MFA saat masuk bagi pejabat dan admin lembaga (OD-11), dan verifikasi ulang apa pun untuk akun operator surat.
+- Faktor kedua atau verifikasi ulang apa pun untuk akun operator surat (diterima pemilik sebagai risiko, OD-11). Kewajiban faktor kedua bagi pejabat dan admin lembaga ada di kode, tetapi belum pernah dijalankan di server.
 - Daftar pilihan sumber dana dan kode rekening (OD-05); keduanya masih teks bebas.
 - Uji ekspor keluar ke lingkungan kosong yang sebenarnya, dan pemeriksaan jadwal retensi arsip instansi untuk salinannya.
 - Cadangan luar-host pertama dan satu latihan pemulihan yang berhasil di produksi: syarat membuka produksi, dikerjakan pemilik.
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.7
+
+- Bagian 1: baris OD-11 menyebut penegakannya (REQ-077) dan bahwa ia belum pernah dijalankan di server.
+- Bagian 2 langkah 8: tanpa faktor kedua admin lembaga dan pejabat ditolak, tidak lagi sekadar diminta mendaftar.
+- Bagian 3: langkah sebelum rilis yang membawa kewajiban itu.
+- Bagian 12: baris dukungan untuk `403 MFA_ENROLMENT_REQUIRED`.
+- Bagian 17: yang belum ada tinggal faktor kedua dan verifikasi ulang untuk akun operator, yang diterima pemilik sebagai risiko.
 
 ### 2026-12-22 - v0.1.6
 

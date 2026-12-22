@@ -25,6 +25,8 @@
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
 import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import SskSecondFactorNotice from "../../components/SskSecondFactorNotice.astro";
+import { lacksRequiredSecondFactor } from "../../modules/ssk/application/second-factor-status";
 import { logAdminPageError } from "../../lib/logging/error-log";
 import { getTranslatorFor } from "../../lib/i18n";
 import { buildSskVersionedText } from "../../lib/ui/ssk-versioned-text";
@@ -43,7 +45,7 @@ const screen = await loadAdminScreen({
   },
   // No rows are read here: the screen reads through the API. Only the questions
   // that decide which controls exist are asked, one decision each.
-  load: async ({ can }) => ({
+  load: async ({ can, tx }) => ({
     configure: await can({
       moduleKey: "ssk",
       activityCode: "approval_policies",
@@ -53,7 +55,10 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "approval_policies",
       action: "publish"
-    })
+    }),
+    // OD-11: a control that needs the second factor is hidden from an account
+    // without one; the notice below says so. Not an authorization.
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr)
   }),
   onError: (error) => {
     logAdminPageError(
@@ -75,6 +80,9 @@ const screen = await loadAdminScreen({
     <p class="state-notice fade-in-up" id="ssk-policies-error">
       {text.polLoadFailed}
     </p>
+  )}
+  {screen.state === "allowed" && screen.data.secondFactorMissing && (
+    <SskSecondFactorNotice variant="actions" />
   )}
   {screen.state === "allowed" && (
     <div
