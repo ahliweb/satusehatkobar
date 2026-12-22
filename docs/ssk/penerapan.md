@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.12.1`
+- Version: `v0.12.2`
 - Last updated: `2026-12-22`
-- Changeset: `Langkah 3: dua variabel MFA wajib diisi, dan kuncinya disimpan di luar cadangan basis data (OD-11). Sebelumnya: Bagian 12: pindaian di bucket privat Cloudflare R2 lewat override compose dengan dua pasang kunci, dan perintah pembuktiannya; belum dipasang (ADR-SSK-0015). Sebelumnya: Bagian 13: pemindai clamd punya adaptor, override compose, dan langkah pasang; belum dipasang (ADR-SSK-0008). Sebelumnya: Bagian 14: ekspor keluar dengan peran basis data sendiri, biaya dan NIP lengkap ikut, langkah operator baru (ADR-SSK-0016). Sebelumnya: Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Changeset: `Bagian 13 langkah 2: batas umur tanda tangan pemindai 7 hari (OD-26). Sebelumnya: Langkah 3: dua variabel MFA wajib diisi, dan kuncinya disimpan di luar cadangan basis data (OD-11). Sebelumnya: Bagian 12: pindaian di bucket privat Cloudflare R2 lewat override compose dengan dua pasang kunci, dan perintah pembuktiannya; belum dipasang (ADR-SSK-0015). Sebelumnya: Bagian 13: pemindai clamd punya adaptor, override compose, dan langkah pasang; belum dipasang (ADR-SSK-0008). Sebelumnya: Bagian 14: ekspor keluar dengan peran basis data sendiri, biaya dan NIP lengkap ikut, langkah operator baru (ADR-SSK-0016). Sebelumnya: Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -310,7 +310,7 @@ Satu jalan menanyakan semua berkas yang menunggu, yang terbaru lebih dulu, sehin
 Langkahnya:
 
 1. **Ukur memori bebas** server dengan `free -h`. Kedua kontainer bersama dibatasi 4 GiB (keputusan pemilik 2026-12-22): 3 GiB untuk daemon dan 1 GiB untuk `freshclam`. Bila server tidak menyisakan sebanyak itu, berhenti dan laporkan ke pemilik.
-2. **Isi `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS`** di berkas `.env` stack: umur terbesar, dalam hari, tanda tangan yang masih boleh menyatakan berkas bersih. Nilainya `(ditetapkan pemilik; belum ditetapkan)`, sedikitnya 2: tanda tangan baru terbit sekali atau dua kali sehari, jadi batas 1 hari ikut menahan berkas saat semuanya berjalan baik. Selama kosong, compose menolak berjalan dengan override ini.
+2. **Isi `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS`** di berkas `.env` stack: umur terbesar, dalam hari, tanda tangan yang masih boleh menyatakan berkas bersih. Nilainya 7 (keputusan pemilik 22 Desember 2026, OD-26), dan kedua berkas contoh `.env` sudah memuatnya. Jangan di bawah 2: tanda tangan baru terbit sekali atau dua kali sehari, jadi batas 1 hari ikut menahan berkas saat semuanya berjalan baik. Selama kosong, compose menolak berjalan dengan override ini.
 3. **Pastikan `jobs` membaca penyimpanan yang sama dengan `cms`** (bagian 12). Penyimpanan yang salah menahan setiap berkas sebagai `object_missing`. `ops/ssk/object-store.override.yaml` memberi keduanya bucket yang sama. Untuk direktori, pasang volume yang sama dan pastikan hitungan ini sama dengan jumlah berkas di `cms`:
 
 ```bash
@@ -463,6 +463,10 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-22 - v0.12.2
+
+- Bagian 13 langkah 2: `SSK_CLAMD_MAX_SIGNATURE_AGE_DAYS` bernilai 7, keputusan pemilik 22 Desember 2026 (OD-26). Kedua berkas contoh `.env` memuatnya.
 
 ### 2026-12-22 - v0.12.1
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.7`
+- Version: `v0.3.8`
 - Last updated: `2026-12-22`
-- Changeset: `THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Changeset: `THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -86,7 +86,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 2, 3. **Jenis:** penyangkalan. **Risiko:** sedang.
 - **Cara:** pejabat mengatakan tidak pernah menolak atau mencabut.
 - **Mitigasi:** buku keputusan hanya tambah, memuat jabatan, kapasitas, alasan, waktu, dan sidik jari isi; aplikasi tidak punya hak UPDATE atau DELETE. Setiap keputusan dan setiap penolakannya diaudit dengan kode saja (`ssk.approval.decided` dan `ssk.approval.decision_refused`).
-- **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA wajib untuk pejabat dan admin lembaga (OD-11). **Kewajiban itu belum ditegakkan kode** (22 Desember 2026): pejabat yang belum mendaftarkan faktor tetap dapat masuk dan memutuskan dengan kata sandi, jadi sampai ditegakkan yang menahan hanya kebijakan. Akun operator surat tidak wajib MFA dan tidak punya tindakan berverifikasi ulang, jadi peminjaman akun operator hanya ditahan kebijakan.
+- **Sisa risiko:** akun yang dipinjamkan. Diatasi kebijakan dan MFA wajib untuk pejabat dan admin lembaga (OD-11). **Kewajiban itu belum ditegakkan kode** (22 Desember 2026): pejabat yang belum mendaftarkan faktor tetap dapat masuk dan memutuskan dengan kata sandi, jadi sampai ditegakkan yang menahan hanya kebijakan. Pemilik memutuskan cara menegakkannya pada hari yang sama: izin yang hanya dipegang kedua peran itu ditandai wajib faktor kedua. Akun operator surat tidak wajib MFA dan tidak punya tindakan berverifikasi ulang, jadi peminjaman akun operator hanya ditahan kebijakan. Pemilik menerima risiko itu (OD-11, 22 Desember 2026): operator hanya dapat menerbitkan ST yang sudah disetujui pejabat, dan setiap penerbitan, juga yang ditolak, tercatat di audit.
 
 ### THR-009 Pemberitahuan membocorkan isi
 
@@ -108,7 +108,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Mitigasi:** tipe diperiksa dari isi; batas 10 MB sebelum dibaca penuh; tidak dapat diunduh sebelum pemindaian bersih; disajikan sebagai lampiran. Pemindaiannya gagal tertutup ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)): PDF berisi skrip, aksi peluncuran, atau berkas tertanam ditolak, lalu hanya jawaban bersih dari `clamd` dengan tanda tangan yang cukup baru yang membuka berkas. Jawaban lain menahannya.
 - **Daemonnya sendiri mengurai berkas asing**, jadi ia berjalan tanpa root dan tanpa kapabilitas, dengan sistem berkas hanya-baca. Jaringannya hanya dipakai `jobs` dan tidak punya jalan keluar. Tanda tangannya diunduh kontainer lain, dan daemon tidak dapat mengubahnya. Ia tidak memegang kredensial basis data atau penyimpanan.
 - **Berkas yang mematikan daemon** hanya menahan dirinya sendiri: Docker menyalakan daemonnya lagi, pekerjaan menunggu paling lama dua menit lalu meneruskan ke berkas berikutnya, dan lognya menyebut berkas itu.
-- **Celah:** `clamd` belum dipasang di server mana pun, dan batas umur tanda tangannya belum ditetapkan pemilik (OD-26). Sampai itu terjadi, setiap unggahan ditahan.
+- **Celah:** `clamd` belum dipasang di server mana pun. Sampai dipasang, setiap unggahan ditahan. Batas umur tanda tangannya 7 hari (OD-26, keputusan pemilik 22 Desember 2026).
 - **Sisa risiko:** pemindai hanya mengenali ancaman yang sudah punya tanda tangan. Aliran PDF yang rusak, misalnya terpotong, tidak dibongkarnya dan dinilai bersih; pembaca PDF umumnya juga tidak dapat membukanya. Daemon yang kehilangan basis tanda tangan `main` juga tetap menjawab bersih; jumlah tanda tangannya diperiksa saat pemasangan ([penerapan.md](penerapan.md) bagian 13). Pemegang izin unggah dapat memperlambat antrean: sebuah berkas dapat memakai 45 detik per jalan sebelum ditahan, dan satu jalan paling lama 15 menit. Berkas yang ditolak tetap tersimpan di penyimpanan privat dan tidak pernah dilayani.
 
 ### THR-012 Pindaian terbuka untuk umum
@@ -254,6 +254,11 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-22 - v0.3.8
+
+- THR-008: pemilik memutuskan cara menegakkan MFA bagi pejabat dan admin lembaga, dan menerima akun operator tanpa verifikasi ulang sebagai risiko (22 Desember 2026).
+- THR-011: batas umur tanda tangan pemindai 7 hari (OD-26); celahnya tinggal pemasangan `clamd`.
 
 ### 2026-12-22 - v0.3.7
 

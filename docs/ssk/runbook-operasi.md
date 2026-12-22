@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.5`
+- Version: `v0.1.6`
 - Last updated: `2026-12-22`
-- Changeset: `Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -21,7 +21,7 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Butir                                              | Keadaan                                | Akibat bagi operator                                                                                                                                                                                                                      |
 | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Wilayah, enkripsi, masa simpan, dan cadangan bucket pindaian (OD-25) | (ditetapkan pemilik; belum ditetapkan) | Bucketnya belum dibuat dan belum dibuktikan (penerapan.md bagian 12). Tanpa penyimpanan, unggah dan unduh pindaian menjawab `503 STORAGE_UNAVAILABLE`. Isinya wajib ikut cadangan (bagian 6 dan 7) |
-| Umur terbesar tanda tangan pemindai (OD-26)         | (ditetapkan pemilik; belum ditetapkan) | `clamd` belum dapat dipasang (bagian 8). Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
+| Umur terbesar tanda tangan pemindai (OD-26) | 7 hari (diputuskan 22 Desember 2026); **`clamd` belum dipasang** | Langkah pemasangannya di bagian 8. Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
 | OD-03: pola nomor resmi | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi. Kode klasifikasi jalur kertas sudah ditetapkan, 094 (22 Desember 2026), tetapi belum dipakai di pola mana pun |
 | MFA saat masuk bagi pejabat dan admin lembaga (OD-11) | Diputuskan 17 Desember 2026; **belum ditegakkan kode** | Akun pejabat tanpa faktor kedua tetap dapat masuk dan menyetujui ST dengan kata sandi. Minta setiap pejabat dan admin lembaga mendaftarkan autentikator sebelum mulai bekerja (bagian 2 langkah 8) |
 | Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 Desember 2026; **belum ada di kode** | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak |
@@ -277,7 +277,7 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 
 - Pembersih terjadwal untuk berkas yatim.
 - Bucket pindaian di Cloudflare R2, kuncinya, pembuktiannya, dan cadangannya (OD-25; penerapan.md bagian 12).
-- `clamd` di server mana pun, batas umur tanda tangannya, dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13).
+- `clamd` di server mana pun dan jadwal `ssk:files:scan` (OD-26; penerapan.md bagian 13). Batas umur tanda tangannya sudah ditetapkan, 7 hari.
 - Saluran dan penerima peringatan, penggores metrik, dan batas memori.
 - Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK. Kode klasifikasi 094 belum dipakai di pola mana pun.
 - Penegakan MFA saat masuk bagi pejabat dan admin lembaga (OD-11), dan verifikasi ulang apa pun untuk akun operator surat.
@@ -287,6 +287,10 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-22 - v0.1.6
+
+- Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari, keputusan pemilik 22 Desember 2026 (OD-26). Yang belum ada tinggal `clamd` di server dan jadwal `ssk:files:scan`.
 
 ### 2026-12-22 - v0.1.5
 
