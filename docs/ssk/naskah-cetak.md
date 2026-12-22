@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
-- Last updated: `2026-12-22`
-- Changeset: `Pangkat dan tingkat biaya dicetak dari jabatan yang dicatat admin lembaga (REQ-078, #249); bagian 5 butir 6 mencatat siapa yang berwenang menetapkan tingkat biaya. Sebelumnya: Bagian 2 dibedakan antara ketentuan dan yang sudah dicetak aplikasi; bagian 3 baru tentang blok templat; bagian 6 mencatat logo, tempat penetapan, dan Kode No. sebagai belum didukung (#250, #251). Sebelumnya: Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
+- Version: `v0.3.1`
+- Last updated: `2026-12-23`
+- Changeset: `Bagian 6: kertas berkop pra-cetak belum bisa dipakai, diukur pada cetakan (#251). Sebelumnya: Pangkat dan tingkat biaya dicetak dari jabatan yang dicatat admin lembaga (REQ-078, #249); bagian 5 butir 6 mencatat siapa yang berwenang menetapkan tingkat biaya. Sebelumnya: Bagian 2 dibedakan antara ketentuan dan yang sudah dicetak aplikasi; bagian 3 baru tentang blok templat; bagian 6 mencatat logo, tempat penetapan, dan Kode No. sebagai belum didukung (#250, #251). Sebelumnya: Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
 
 Halaman ini menunjukkan ketentuan mana yang diikuti, mana yang hanya usulan, dan mana yang belum dapat dipenuhi. Penyusunnya bukan penasihat hukum.
 
@@ -80,7 +80,7 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 
 ## 6. Yang belum didukung
 
-- **Logo daerah dan logo UPTD** pada kop. Belum ada tempat mengunggahnya (#251). Sementara itu kertas berkop yang sudah berlogo dapat dipakai.
+- **Logo daerah dan logo UPTD** pada kop. Belum ada tempat mengunggahnya (#251). Kertas berkop pra-cetak juga belum bisa dipakai: teks kop SSK tercetak 1,2 cm dari tepi atas, jadi menimpa kop pada kertas. Templat tanpa blok Kop surat tidak menolong, karena judul surat lalu tercetak 1,6 cm dari tepi atas. Diukur pada PDF 23 Desember 2026.
 - **Tempat penetapan** dan **Kode No.** belum punya sumber data. Keduanya dicetak sebagai titik-titik.
 - **Mengisi pangkat dan tingkat biaya banyak pegawai sekaligus.** Admin lembaga mengisinya satu per satu di layar Unit dan pejabat; belum ada impor.
 - **Kata penyambung** (Pasal 29) pada ST yang lebih dari satu halaman. ST dengan sampai empat pelaksana muat di satu halaman.
@@ -94,6 +94,10 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD prototipe menjadi PDF dan memastikan jumlah halamannya; uji peramban `ssk-letter-print.e2e.ts` melakukan hal yang sama atas surat yang dibuat fungsi cetak aplikasi dari data contoh. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
 
 ## Changelog
+
+### 2026-12-23 - v0.3.1
+
+- Bagian 6 dibetulkan: kertas berkop pra-cetak disebut dapat dipakai, padahal cetakan SSK menimpa kopnya (#251).
 
 ### 2026-12-22 - v0.3.0
 
