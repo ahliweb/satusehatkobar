@@ -6,14 +6,20 @@
  *
  * One file, in this order, and every step can only keep a file out of service:
  *
- *   1. read the bytes from the private store; an object that is gone, or whose SHA-256
- *      no longer matches the one on record, is `rejected`; a store that cannot be
- *      reached stops the run and changes nothing;
+ *   1. read the bytes from the private store. A file whose object is not there is held:
+ *      the store may be the wrong one, or not filled yet, and a rejection is final. An
+ *      object whose SHA-256 no longer matches the one on record is `rejected`;
  *   2. the type is judged again from the content, then the structural pre-check
  *      (`inspectPdf`) refuses scripts, launch actions, embedded files and encryption;
  *   3. only then the scanner is asked. `clean` is the only verdict that opens the file;
  *      `infected` rejects it; `unavailable`, and anything the adapter throws, leaves it
  *      `pending`: held, never served, asked again on the next run.
+ *
+ * A run asks about every pending file once, page by page, the newest first. A file nobody
+ * can judge stays pending for good, so it must not keep its place in front of the others:
+ * neither a page full of such files nor a run cut off by its time limit hides a file that
+ * was just uploaded. The run stops early only when the store is out of reach, when the
+ * scanner is (the page at hand still gets the pre-check of step 2), or when it is told to.
  *
  * The scanner is called OUTSIDE any database transaction (no call to the outside inside
  * one). The result is then written in a short transaction of its own that re-reads the
@@ -37,14 +43,16 @@ export type ScanCounts = {
   examined: number;
   clean: number;
   rejected: number;
-  /** Left pending because the scanner could not answer. */
+  /** Left pending: the file could not be read, or the scanner could not answer. */
   held: number;
+  /** The same files, counted by reason code. */
+  heldReasons: Record<string, number>;
   /** Documents moved from `issued` to `signed`. */
   signed: number;
   /** Skipped because the file or its document changed while it was being examined. */
   skipped: number;
-  /** The run stopped early because the store could not be read. */
-  storeUnavailable: boolean;
+  /** Older files were not asked about: the store or the scanner was out of reach. */
+  stoppedEarly: boolean;
 };
 
 export const emptyScanCounts = (): ScanCounts => ({
@@ -52,21 +60,30 @@ export const emptyScanCounts = (): ScanCounts => ({
   clean: 0,
   rejected: 0,
   held: 0,
+  heldReasons: {},
   signed: 0,
   skipped: 0,
-  storeUnavailable: false
+  stoppedEarly: false
 });
+
+/** How many pending files are read from the database at a time. */
+const PAGE_SIZE = 50;
+
+/** So many failed reads in a row are the fault of the store, fewer can be that of a file. */
+const STORE_FAILURE_LIMIT = 3;
 
 type Candidate = {
   id: string;
   storage_key: string;
   file_sha256: string;
+  /** As text: a `Date` would lose the microseconds the next page starts from. */
+  created_at: string;
 };
 
 type Decision =
   | { result: "clean"; reason: null }
   | { result: "rejected"; reason: string }
-  | { result: "held"; reason: string };
+  | { result: "held"; reason: string; scannerDown: boolean };
 
 /** Examines the bytes of one candidate; no database access. */
 export async function examine(
@@ -75,7 +92,7 @@ export async function examine(
   scanner: SskFileScanner
 ): Promise<Decision> {
   if (bytes === null) {
-    return { result: "rejected", reason: "object_missing" };
+    return { result: "held", reason: "object_missing", scannerDown: false };
   }
 
   if ((await sha256Hex(bytes)) !== recordedSha256) {
@@ -106,11 +123,15 @@ export async function examine(
           reason: codeOf(answer.reason, "infected")
         };
       default:
-        return { result: "held", reason: codeOf(answer.reason, "unavailable") };
+        return {
+          result: "held",
+          reason: codeOf(answer.reason, "unavailable"),
+          scannerDown: answer.scannerDown === true
+        };
     }
   } catch {
     // A scanner that throws did not say clean.
-    return { result: "held", reason: "scanner_error" };
+    return { result: "held", reason: "scanner_error", scannerDown: false };
   }
 }
 
@@ -122,88 +143,163 @@ function codeOf(value: string, fallback: string): string {
 export async function scanPendingFilesForTenant(
   sql: Bun.SQL,
   tenantId: string,
-  deps: { store: SskFileStore; scanner: SskFileScanner; batchLimit?: number }
+  deps: {
+    store: SskFileStore;
+    scanner: SskFileScanner;
+    pageSize?: number;
+    /** Checked before every file; an aborted run keeps what it has written. */
+    signal?: AbortSignal;
+  }
 ): Promise<ScanCounts> {
   const counts = emptyScanCounts();
-  const candidates = await withTenantOrThrow(
+  const pageSize = deps.pageSize ?? PAGE_SIZE;
+  let last: Candidate | undefined;
+  let goOn = true;
+  let scannerDown = false;
+  let storeFailures = 0;
+
+  const hold = (candidate: Candidate, reason: string, detail?: string) => {
+    counts.held += 1;
+    counts.heldReasons[reason] = (counts.heldReasons[reason] ?? 0) + 1;
+
+    // Once the scanner is down only the first file is named: it was being examined when
+    // that happened, so it may be the cause.
+    if (!scannerDown) {
+      log("warning", "SSK file held: it could not be judged.", {
+        tenantId,
+        fileId: candidate.id,
+        reason,
+        detail,
+        scanner: deps.scanner.name
+      });
+    }
+  };
+
+  while (goOn) {
+    const page = await readPendingPage(sql, tenantId, pageSize, last);
+
+    last = page.at(-1);
+    goOn = page.length === pageSize;
+
+    for (const candidate of page) {
+      if (deps.signal?.aborted) {
+        goOn = false;
+        break;
+      }
+
+      counts.examined += 1;
+
+      let bytes: Uint8Array | null;
+
+      try {
+        bytes = await deps.store.get(
+          candidate.storage_key,
+          MAX_SIGNED_FILE_BYTES
+        );
+        storeFailures = 0;
+      } catch (error) {
+        if (!(error instanceof SskFileStoreError)) {
+          throw error;
+        }
+
+        hold(candidate, "store_unavailable", error.message);
+        storeFailures += 1;
+
+        if (storeFailures === STORE_FAILURE_LIMIT) {
+          counts.stoppedEarly ||= goOn || candidate !== last;
+          goOn = false;
+          break;
+        }
+
+        continue;
+      }
+
+      const decision = await examine(
+        bytes,
+        candidate.file_sha256,
+        deps.scanner
+      );
+
+      if (decision.result === "held") {
+        hold(candidate, decision.reason);
+
+        if (decision.scannerDown) {
+          // The rest of this page still gets the structural pre-check.
+          scannerDown = true;
+          counts.stoppedEarly ||= goOn;
+          goOn = false;
+        }
+
+        continue;
+      }
+
+      const applied = await applyDecision(
+        sql,
+        tenantId,
+        candidate.id,
+        decision
+      );
+
+      if (applied === "skipped") {
+        counts.skipped += 1;
+      } else if (decision.result === "clean") {
+        counts.clean += 1;
+        counts.signed += applied === "signed" ? 1 : 0;
+      } else {
+        counts.rejected += 1;
+        log("info", "SSK file rejected by the scan.", {
+          tenantId,
+          fileId: candidate.id,
+          reason: decision.reason,
+          scanner: deps.scanner.name
+        });
+      }
+    }
+  }
+
+  if (counts.held > 0) {
+    log("warning", "SSK files are held in quarantine without a verdict.", {
+      tenantId,
+      held: counts.held,
+      reasons: counts.heldReasons,
+      stoppedEarly: counts.stoppedEarly,
+      scanner: deps.scanner.name
+    });
+  }
+
+  return counts;
+}
+
+/** The pending files after `last` (from the newest when there is none), newest first. */
+async function readPendingPage(
+  sql: Bun.SQL,
+  tenantId: string,
+  pageSize: number,
+  last: Candidate | undefined
+): Promise<Candidate[]> {
+  return withTenantOrThrow(
     sql,
     tenantId,
     async (tx) =>
       (await tx`
-        SELECT f.id, f.storage_key, f.file_sha256
+        SELECT f.id, f.storage_key, f.file_sha256,
+               f.created_at::text AS created_at
         FROM awcms_ssk_document_files f
         JOIN awcms_ssk_documents d
           ON d.tenant_id = f.tenant_id AND d.id = f.document_id
         WHERE f.tenant_id = ${tenantId}
           AND f.scan_status = 'pending' AND f.superseded_at IS NULL
           AND d.status IN ('issued', 'signed')
-        ORDER BY f.created_at, f.id
-        LIMIT ${deps.batchLimit ?? 50}
+          AND ${
+            last
+              ? tx`(f.created_at, f.id) < (${last.created_at}::timestamptz, ${last.id}::uuid)`
+              : tx`true`
+          }
+        ORDER BY f.created_at DESC, f.id DESC
+        LIMIT ${pageSize}
       `) as Candidate[],
     { workClass: "background_sync" }
   );
-
-  for (const candidate of candidates) {
-    let bytes: Uint8Array | null;
-
-    try {
-      bytes = await deps.store.get(
-        candidate.storage_key,
-        MAX_SIGNED_FILE_BYTES
-      );
-    } catch (error) {
-      if (error instanceof SskFileStoreError) {
-        counts.storeUnavailable = true;
-        log(
-          "warning",
-          "SSK file scan stopped: the private store cannot be read.",
-          {
-            tenantId,
-            scanner: deps.scanner.name
-          }
-        );
-        break;
-      }
-
-      throw error;
-    }
-
-    counts.examined += 1;
-
-    const decision = await examine(bytes, candidate.file_sha256, deps.scanner);
-
-    if (decision.result === "held") {
-      counts.held += 1;
-      continue;
-    }
-
-    const applied = await applyDecision(sql, tenantId, candidate.id, decision);
-
-    if (applied === "skipped") {
-      counts.skipped += 1;
-    } else if (decision.result === "clean") {
-      counts.clean += 1;
-      counts.signed += applied === "signed" ? 1 : 0;
-    } else {
-      counts.rejected += 1;
-      log("info", "SSK file rejected by the scan.", {
-        tenantId,
-        fileId: candidate.id,
-        reason: decision.reason,
-        scanner: deps.scanner.name
-      });
-    }
-  }
-
-  if (counts.held > 0) {
-    log(
-      "warning",
-      "SSK files are held in quarantine: the scanner could not give a verdict.",
-      { tenantId, held: counts.held, scanner: deps.scanner.name }
-    );
-  }
-
-  return counts;
 }
 
 type Applied = "skipped" | "recorded" | "signed";
