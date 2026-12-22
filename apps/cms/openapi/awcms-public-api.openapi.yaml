@@ -50213,6 +50213,127 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/ssk/staff-positions:
+    get:
+      operationId: sskStaffPositionList
+      tags:
+        - Satu Sehat Kobar
+      summary: Employees with their rank, position and travel class
+      description: Gated by `ssk.units.manage`. The active employees of the units in the caller's scope, name ascending, keyset paginated, each with the recorded position in force today (Asia/Jakarta) and the next one already recorded (REQ-078). `current` is null when none is recorded; a `current` whose `unitId` differs from the employee's was recorded for a former unit, is not printed and counts as missing. The employee number is MASKED (REQ-035) and the search matches the name only. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+      x-permission: ssk.units.manage
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Keyword, two to 100 characters.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: missing
+          in: query
+          required: false
+          description: Only the employees without a recorded position for their unit today.
+          schema:
+            type: boolean
+            default: false
+        - name: cursor
+          in: query
+          required: false
+          description: Keyset cursor from nextCursor.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Rows per page.
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 25
+              - 50
+            default: 25
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: A page of employees with their positions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskStaffPositionEntry"
+                      nextCursor:
+                        type: string
+                        nullable: true
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: sskStaffPositionRecord
+      tags:
+        - Satu Sehat Kobar
+      summary: Record an employee's rank, position and travel class
+      description: "Gated by `ssk.units.manage`. Records a position from `effectiveFrom`, a calendar day in Asia/Jakarta. The unit is derived from the employee's current term, never sent. The position that covers that day ends on it, and the new one runs until the next recorded position, if any. A position with the same start day replaces the recorded one, which is voided and kept. A start day earlier than a position that already runs is `400 VALIDATION_ERROR` on `effectiveFrom`, because such a position would never be in force; so is a day before the employee came to the unit they work in now, because those days belong to the former unit. An employee who does not exist, has left, has no unit or is outside the caller's scope answers the same: `400 VALIDATION_ERROR` on `employmentId`. Letters already submitted or issued do not change. The rank and the title never reach the audit log. `Idempotency-Key` is required; a replay answers with the employee as they are now (the stored record holds only the id), or on `employmentId` once they are out of reach. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
+      x-permission: ssk.units.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SskStaffPositionWrite"
+      responses:
+        "201":
+          description: The employee with the recorded position.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskStaffPositionEntry"
+                  meta:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: IDEMPOTENCY_CONFLICT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/ssk/units:
     get:
       operationId: sskUnitList
@@ -79124,6 +79245,106 @@ components:
           type: string
         unitName:
           type: string
+    SskStaffPosition:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - unitId
+        - unitName
+        - rankGrade
+        - positionTitle
+        - travelClass
+        - effectiveFrom
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+          description: The unit the employee worked in when the position was recorded.
+        unitName:
+          type: string
+        rankGrade:
+          type: string
+          nullable: true
+          description: Rank and grade; null for a person who is not a civil servant.
+        positionTitle:
+          type: string
+        travelClass:
+          $ref: "#/components/schemas/SskTravelClass"
+        effectiveFrom:
+          type: string
+          format: date
+    SskStaffPositionEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentId
+        - name
+        - nipMasked
+        - unitId
+        - unitName
+        - jobTitle
+        - current
+        - upcoming
+      properties:
+        employmentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nipMasked:
+          type: string
+          nullable: true
+        unitId:
+          type: string
+          format: uuid
+          description: The unit the employee works in now.
+        unitName:
+          type: string
+        jobTitle:
+          type: string
+          nullable: true
+          description: The job title of the personnel record; printed while no position is recorded.
+        current:
+          description: The recorded position in force today (Asia/Jakarta), or null.
+          oneOf:
+            - $ref: "#/components/schemas/SskStaffPosition"
+            - type: "null"
+        upcoming:
+          description: The next position recorded for the unit the employee works in now, or null.
+          oneOf:
+            - $ref: "#/components/schemas/SskStaffPosition"
+            - type: "null"
+    SskStaffPositionWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - employmentId
+        - positionTitle
+        - travelClass
+        - effectiveFrom
+      properties:
+        employmentId:
+          type: string
+          format: uuid
+        rankGrade:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+          description: Rank and grade; absent or null for a person who is not a civil servant.
+        positionTitle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        travelClass:
+          $ref: "#/components/schemas/SskTravelClass"
+        effectiveFrom:
+          type: string
+          format: date
     SskSubmission:
       type: object
       additionalProperties: false
@@ -79309,6 +79530,13 @@ components:
         reason:
           type: string
           nullable: true
+    SskTravelClass:
+      type: string
+      enum:
+        - A
+        - B
+        - C
+      description: The class of official travel of Perbup 2/2024 article 7, printed on the travel order.
     SskUnit:
       type: object
       required:

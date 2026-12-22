@@ -17410,8 +17410,8 @@ msgstr "Unit di bawah puskesmas ini masih melayani desa {village}. Lepaskan dulu
 msgid "This request key was already used for a different request. Reload and try again."
 msgstr "Kunci permintaan ini sudah dipakai untuk permintaan lain. Muat ulang lalu coba lagi."
 
-msgid "Units, their hierarchy, the people who hold each office, and the villages each unit serves."
-msgstr "Unit, hierarkinya, orang yang memegang tiap jabatan, dan desa yang dilayani tiap unit."
+msgid "Units, their hierarchy, the people who hold each office, the villages each unit serves, and the rank and position of the employees."
+msgstr "Unit, hierarkinya, orang yang memegang tiap jabatan, desa yang dilayani tiap unit, serta pangkat dan jabatan pegawai."
 
 msgid "You do not have permission to view units and office holders."
 msgstr "Anda tidak berwenang melihat unit dan pejabat."
@@ -18990,3 +18990,114 @@ msgstr "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, la
 
 msgid "Open My account"
 msgstr "Buka Akun saya"
+
+msgid "Rank and position of the employees"
+msgstr "Pangkat dan jabatan pegawai"
+
+msgid "Duty orders and travel orders print what is recorded here. Until then the rank and the travel class are printed as dots."
+msgstr "Surat tugas dan SPD mencetak isian di bagian ini. Sebelum diisi, pangkat dan tingkat biaya tercetak sebagai titik-titik."
+
+msgid "Employee name"
+msgstr "Nama pegawai"
+
+msgid "Recorded data"
+msgstr "Isian jabatan"
+
+msgid "All employees"
+msgstr "Semua pegawai"
+
+msgid "Not filled in yet"
+msgstr "Belum diisi"
+
+msgid "Show the employees"
+msgstr "Tampilkan"
+
+msgid "Employees of your units, by name"
+msgstr "Pegawai di unit Anda, urut nama"
+
+msgid "Employee"
+msgstr "Pegawai"
+
+msgid "Position and rank"
+msgstr "Jabatan dan pangkat"
+
+msgid "Travel class"
+msgstr "Tingkat biaya"
+
+msgid "Valid since"
+msgstr "Berlaku sejak"
+
+msgid "No rank"
+msgstr "Tanpa pangkat"
+
+msgid "Personnel data: {title}"
+msgstr "Data kepegawaian: {title}"
+
+msgid "Recorded for {unit}, so it is not printed."
+msgstr "Tercatat untuk {unit}, jadi tidak dicetak."
+
+msgid "From {date}: {position}, class {travelClass}"
+msgstr "Mulai {date}: {position}, tingkat {travelClass}"
+
+msgid "Fill in"
+msgstr "Isi"
+
+msgid "No employee works in your units yet. An employee appears here once the personnel data places them in a unit."
+msgstr "Belum ada pegawai di unit Anda. Pegawai muncul di sini setelah data kepegawaian menempatkannya di sebuah unit."
+
+msgid "Every employee of your units has been filled in."
+msgstr "Semua pegawai di unit Anda sudah diisi."
+
+msgid "Rank and position of {name}"
+msgstr "Pangkat dan jabatan {name}"
+
+msgid "For example Penata Muda, III/a. Leave it empty for an employee outside the civil service."
+msgstr "Contoh: Penata Muda, III/a. Kosongkan untuk pegawai non-ASN."
+
+msgid "Position as printed on the letter"
+msgstr "Jabatan, seperti tercetak di surat"
+
+msgid "Class of official travel"
+msgstr "Tingkat biaya perjalanan dinas"
+
+msgid "Choose a class"
+msgstr "Pilih tingkat"
+
+msgid "A: state officials, heads of the regional council"
+msgstr "A: pejabat negara, pimpinan DPRD"
+
+msgid "B: echelon II, members of the regional council"
+msgstr "B: eselon II, anggota DPRD"
+
+msgid "C: echelon III and IV, other civil servants, PPPK"
+msgstr "C: eselon III dan IV, PNS lainnya, PPPK"
+
+msgid "Perbup 2/2024 article 7. For an employee outside the civil service the budget holder (PA/KPA) decides."
+msgstr "Perbup 2/2024 Pasal 7. Untuk pegawai non-ASN, PA/KPA yang menentukan."
+
+msgid "Used by letters submitted from this day on. A day in the future is allowed."
+msgstr "Dipakai surat yang diajukan mulai tanggal ini. Boleh tanggal yang akan datang."
+
+msgid "What is recorded now is valid since {date}. Enter that day to correct a mistake in it."
+msgstr "Yang tercatat sekarang berlaku sejak {date}. Isi tanggal itu bila hanya membetulkan salah ketik."
+
+msgid "Already recorded from {date}: {position}, class {travelClass}. Enter that day to replace it."
+msgstr "Sudah tercatat mulai {date}: {position}, tingkat {travelClass}. Isi tanggal itu untuk menggantinya."
+
+msgid "The position of {name} was saved."
+msgstr "Jabatan {name} tersimpan."
+
+msgid "The position of {name} was saved. It is valid from {date}."
+msgstr "Jabatan {name} tersimpan dan berlaku mulai {date}."
+
+msgid "The position of {name} was not saved. {reason}"
+msgstr "Jabatan {name} tidak tersimpan. {reason}"
+
+msgid "Enter the position."
+msgstr "Isi jabatannya."
+
+msgid "Choose a travel class."
+msgstr "Pilih tingkat biaya."
+
+msgid "This employee no longer works in one of your units. Close this form and show the employees again."
+msgstr "Pegawai ini tidak lagi bekerja di unit Anda. Tutup formulir ini, lalu tampilkan ulang daftarnya."

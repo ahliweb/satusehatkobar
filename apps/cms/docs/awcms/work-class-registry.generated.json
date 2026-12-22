@@ -3287,6 +3287,11 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/staff-positions/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/staff.ts",
       "workClass": "interactive",
       "source": "factory"

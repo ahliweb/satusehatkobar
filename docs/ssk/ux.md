@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.1`
-- Last updated: `2026-12-17`
-- Changeset: `Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Version: `v0.3.2`
+- Last updated: `2026-12-22`
+- Changeset: `UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -50,7 +50,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-07 | Antrean dan tinjauan | Layak disetujui? | Setujui |
 | UI-08 | Penerbitan dokumen | Nomor dan berkas apa yang keluar? | Terbitkan |
 | UI-09 | Pratinjau cetak ([bentuknya](naskah-cetak.md)) | Suratnya benar? | Cetak |
-| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? | Tetapkan pejabat |
+| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? Pegawai mana yang pangkatnya belum dicatat? | Tetapkan pejabat |
 | UI-11 | Alur persetujuan | Langkah apa yang berlaku? | Susun versi baru |
 | UI-12 | Templat naskah | Bentuk surat yang berlaku? | Susun versi baru |
 | UI-13 | Jadwal wilayah | Kegiatan apa yang akan datang ke wilayah saya? | Sudah saya terima |
@@ -171,6 +171,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-22 - v0.3.2
+
+- UI-10: layar Unit dan pejabat juga memuat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Bagian itu tidak ada di prototipe dan belum diuji pengguna.
 
 ### 2026-12-17 - v0.3.1
 

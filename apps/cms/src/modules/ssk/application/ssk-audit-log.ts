@@ -67,6 +67,7 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   officeHolderAssigned: "ssk_office_holder",
   officeHolderRevoked: "ssk_office_holder",
   officeHolderStepUpRefused: "ssk_unit",
+  staffPositionRecorded: "ssk_staff_position",
   serviceAreasReplaced: "ssk_unit",
   approvalPolicyCreated: "ssk_approval_policy",
   approvalPolicyPublished: "ssk_approval_policy",
@@ -104,7 +105,8 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
 };
 
 /**
- * One audit row for a master data write (units, office holders, work areas).
+ * One audit row for a master data write (units, office holders, staff positions, work
+ * areas).
  *
  * The row names the resource by id and carries codes and counts only. The decree
  * number, the revocation reason and the names of people are free text or personal

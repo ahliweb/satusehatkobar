@@ -3,7 +3,8 @@
  * UI-08, `/admin/ssk-documents`, UI-08 and the number book, `/admin/ssk-documents/[id]`,
  * UI-09) against the REAL server and database, for REQ-023 to REQ-028, REQ-049 and
  * REQ-027 (TST-023-1, TST-023-2, TST-024-1, TST-024-2, TST-025-1, TST-026-2,
- * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1).
+ * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1), and for REQ-078 the whole
+ * way from the units screen to the printed letter (TST-078-1).
  *
  * Every scenario drives the pages the way a letter office and a final approver do and
  * then reads the database to prove what the screen claims: which numbers exist and
@@ -989,6 +990,51 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     );
 
     expect([403, 404]).toContain(outside.status);
+  });
+
+  test("REQ-078 TST-078-1: the rank an administrator records on the units screen is printed on the next letter, for the executor and for the signer", async ({
+    page
+  }) => {
+    const ranks: [name: string, rank: string][] = [
+      [`Pelaksana Contoh Surat ${world.run}`, "Penata Muda, III/a"],
+      [finalApprover.displayName, "Pembina, IV/a"]
+    ];
+
+    await signIn(page, world.adminLab);
+    await page.goto("/admin/ssk-units");
+
+    for (const [name, rank] of ranks) {
+      await page.locator("#ssk-position-search").fill(name);
+      await page.locator("#ssk-position-apply").click();
+      await page.getByRole("button", { name: `Isi: ${name}` }).click();
+      await page.locator("#ssk-position-positionTitle").fill("Jabatan Contoh");
+      await page.locator("#ssk-position-rankGrade").fill(rank);
+      await page.locator("#ssk-position-travelClass").selectOption("C");
+      await page.locator("#ssk-position-save").click();
+      await expect(page.locator("#ssk-position-flash")).toHaveText(
+        `Jabatan ${name} tersimpan.`
+      );
+    }
+
+    const order = await approvedAndApproved("Surat Berpangkat");
+    const issued = await api(
+      operator,
+      "POST",
+      `/api/v1/ssk/duty-orders/${order.id}/documents`,
+      { datedOn: DATED_ON, rowVersion: order.rowVersion }
+    );
+
+    expect(issued.status).toBe(201);
+
+    const [document] = await documentsOf(order.id);
+
+    await signIn(page, operator);
+    await page.goto(`/api/v1/ssk/documents/${document!.id}/print`);
+    await expect(page.locator("h1")).toBeVisible();
+
+    for (const [, rank] of ranks) {
+      await expect(page.locator("body")).toContainText(rank);
+    }
   });
 
   test("the controls follow the permissions: the creator of an order sees its letters and no control, and nobody outside the letter office can issue", async ({

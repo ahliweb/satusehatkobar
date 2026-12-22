@@ -1265,11 +1265,28 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
 
           expect(result.outcome).toBe("ok");
 
-          // The person is promoted after the submission: the round does not change.
-          await getAdminSql()`
-            UPDATE awcms_ssk_staff_positions SET rank_grade = 'Penata Tk. I, III/d'
-            WHERE employment_id = ${world.employments.execA1}::uuid
-          `.catch(() => undefined);
+          // The person is promoted after the submission: the recorded position ends
+          // today and the next one begins. A new draft reads it, the round does not.
+          await getAdminSql().begin(async (promotion) => {
+            await promotion`
+              UPDATE awcms_ssk_staff_positions
+              SET effective_to = (now() AT TIME ZONE 'Asia/Jakarta')::date
+              WHERE employment_id = ${world.employments.execA1}::uuid
+            `;
+            await promotion`
+              INSERT INTO awcms_ssk_staff_positions
+                (tenant_id, employment_id, unit_id, rank_grade, position_title, travel_class,
+                 effective_from, created_by)
+              VALUES (${TENANT}, ${world.employments.execA1}::uuid, ${world.units.a}::uuid,
+                      'Penata Tk. I, III/d', 'Pengelola Program Contoh', 'B',
+                      (now() AT TIME ZONE 'Asia/Jakarta')::date, ${world.users.auditor}::uuid)
+            `;
+          });
+
+          const next = await makeDraft(tx, "Perjalanan Contoh Berikutnya");
+          const nextFilled = await fill(tx, A(), next.id, 1);
+
+          expect(nextFilled.members[0]!.rankGrade).toBe("Penata Tk. I, III/d");
 
           const round = (await tx`
             SELECT snapshot FROM awcms_ssk_duty_order_rounds WHERE duty_order_id = ${draft.id}::uuid
@@ -1550,19 +1567,9 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
       });
     });
 
-    test("the runtime role cannot write staff positions, update destinations or reach the worker grants", async () => {
+    test("the runtime role cannot update destinations, and the worker role reads none of the tables of a draft", async () => {
       await rolledBack(async (tx) => {
         await enter(tx, A(), "ssk.duty_orders.update");
-        await refusedInSavepoint(
-          tx,
-          (sp) => sp`
-            INSERT INTO awcms_ssk_staff_positions
-              (tenant_id, employment_id, unit_id, position_title, effective_from, created_by)
-            VALUES (${TENANT}, ${world.employments.execA1}::uuid, ${world.units.a}::uuid,
-                    'Jabatan Asing', '2026-01-01', ${A()}::uuid)
-          `,
-          /permission denied/
-        );
         await refusedInSavepoint(
           tx,
           (sp) =>
@@ -1574,21 +1581,10 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
       const privileges = (await getAdminSql()`
         SELECT has_table_privilege('awcms_worker', 'public.awcms_ssk_duty_order_cost_lines', 'SELECT') AS cost,
                has_table_privilege('awcms_worker', 'public.awcms_ssk_duty_order_destinations', 'SELECT') AS dest,
-               has_table_privilege('awcms_worker', 'public.awcms_ssk_staff_positions', 'SELECT') AS pos,
-               has_table_privilege('awcms_app', 'public.awcms_ssk_staff_positions', 'INSERT') AS app_pos_insert
-      `) as {
-        cost: boolean;
-        dest: boolean;
-        pos: boolean;
-        app_pos_insert: boolean;
-      }[];
+               has_table_privilege('awcms_worker', 'public.awcms_ssk_staff_positions', 'SELECT') AS pos
+      `) as { cost: boolean; dest: boolean; pos: boolean }[];
 
-      expect(privileges[0]).toEqual({
-        cost: false,
-        dest: false,
-        pos: false,
-        app_pos_insert: false
-      });
+      expect(privileges[0]).toEqual({ cost: false, dest: false, pos: false });
     });
 
     test("the print form of a document is read in scope: the order's creator and the letter office see it, another unit does not", async () => {

@@ -489,7 +489,7 @@ export const sskModule = defineModule({
       exportable: true,
       erasure: "retain_under_obligation",
       rationale:
-        "The rank, position and travel class an employee held over a period, kept so a letter can show them as of its date. The row reaches the person through the employment, so the employee's own history is part of their export. Retained as the administrative record behind issued duty letters; the retention period is the owner's decision (OD-09)."
+        "The rank, position and travel class an employee held over a period, kept so a letter can show them as of its date. The row reaches the person through the employment, so the employee's own history is part of their export. The `created_by` and `voided_by` stamps name the administrator who recorded or withdrew an entry and are not followed: they would put other people's history in that administrator's export. Retained as the administrative record behind issued duty letters; the retention period is the owner's decision (OD-09)."
     },
     stampOnly({
       key: "duty_order_rounds",

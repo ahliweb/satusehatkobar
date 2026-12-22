@@ -677,7 +677,11 @@ describe("the real repository", () => {
       // **+1 (cap 78) since Satu Sehat Kobar (issue S1/20).** The metadata of the
       // signed scans: bounded by the documents, retained with the object it points
       // to until OD-09 is decided.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(78);
+      // **+1 (cap 79) since Satu Sehat Kobar (issue S1/27).** The recorded rank,
+      // position and travel class of an employee, writable since `sql/9029`:
+      // authored by an administrator, a replaced entry is voided and kept, retained
+      // until OD-09 is decided.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(79);
     });
 
     test("every entry names a table that really exists in sql/", () => {
