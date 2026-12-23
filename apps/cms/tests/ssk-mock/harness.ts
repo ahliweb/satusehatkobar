@@ -20,7 +20,9 @@
  * One origin serves the page, the bundled screen script and the API, and the API
  * is the in-process mock built from `docs/ssk/kontrak/openapi.yaml`. Serving the
  * API from the page's own origin is what lets the screen keep its default
- * same-origin base URL, and what avoids CORS and CSP differences from the admin.
+ * same-origin base URL, and what avoids CORS differences from the admin. The pages
+ * carry the platform's own security headers, so that a style or a script the content
+ * policy refuses in the admin is refused here too.
  *
  * It is a test and development aid, not product code: the real page is
  * `src/pages/admin/ssk-units.astro`, which has the admin layout and the real
@@ -44,6 +46,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { getTranslatorFor } from "../../src/lib/i18n";
+import { buildSecurityHeaders } from "../../src/lib/security/security-headers";
 import { buildSskAgendaText } from "../../src/lib/ui/ssk-agenda-text";
 import { buildSskDocumentText } from "../../src/lib/ui/ssk-document-text";
 import { buildSskDutyOrderText } from "../../src/lib/ui/ssk-duty-order-text";
@@ -216,7 +219,10 @@ export async function startHarness(port = 0) {
 
       if (pages[url.pathname])
         return new Response(pages[url.pathname], {
-          headers: { "Content-Type": "text/html; charset=utf-8" }
+          headers: [
+            ...buildSecurityHeaders({ isProduction: false }),
+            ["Content-Type", "text/html; charset=utf-8"]
+          ]
         });
       if (scripts[url.pathname])
         return new Response(scripts[url.pathname], {

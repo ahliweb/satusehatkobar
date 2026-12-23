@@ -1,16 +1,15 @@
 /**
- * DOM building blocks that the Satu Sehat Kobar screens of the versioned
- * configuration (UI-11 approval flow, UI-12 letter templates) share: element
+ * DOM building blocks that the Satu Sehat Kobar screens share: element
  * construction, labelled fields, the error summary above a form, the stacked
- * table, status pills and the publish and step-up dialogs.
+ * table, status pills and the dialogs.
  *
  * Every function builds nodes with DOM calls and `textContent`, never
  * `innerHTML`, so data that comes from the API cannot become markup. Nothing
  * here knows the contract or the server: the screens own that.
  *
- * The master data screen (`ssk-master-data-screen.ts`, UI-10) has its own copies
- * of the same helpers from before this module existed. It is left as it is so
- * that a change to it stays a change to UI-10; a later cleanup can point it here.
+ * A form is `admin-card admin-form` and a strip of filters `admin-filter-form`, the
+ * platform's own classes. What those classes leave open is set here through the style
+ * object: the page's content policy refuses a style attribute.
  */
 import {
   promptStepUpCode,
@@ -20,7 +19,10 @@ import {
 import type { SskApiFailure } from "./ssk-api-client";
 
 export type Child = Node | string | null | undefined | false;
-export type Attrs = Record<string, string | boolean | undefined>;
+export type Attrs = Record<string, string | boolean | undefined> & {
+  /** Refused by the content policy: use `styled()`. */
+  style?: never;
+};
 
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -54,15 +56,35 @@ export function fill(target: HTMLElement, ...children: Child[]): void {
   );
 }
 
+export function styled<T extends HTMLElement>(
+  node: T,
+  properties: Record<string, string>
+): T {
+  for (const [name, value] of Object.entries(properties)) {
+    node.style.setProperty(name, value);
+  }
+
+  return node;
+}
+
+/** The heading of a form or a dialog, spaced by the gap of the form. */
+export function formHeading(id: string, text = ""): HTMLElement {
+  return styled(el("h3", { id }, text), { margin: "0" });
+}
+
 export type FieldSpec = { id: string; label: string };
 export type FieldErrors = Record<string, string>;
 
-/** A label, the control, an optional hint and the inline error slot of one field. */
+/**
+ * One field: the label above the control, and below it the hint, the slot of its error
+ * and anything else that belongs to it (rule 11 of docs/ssk/ux.md).
+ */
 export function field(
   spec: FieldSpec,
   input: HTMLElement,
-  hint?: string
-): Child[] {
+  hint?: string,
+  ...below: Child[]
+): HTMLElement {
   input.id = spec.id;
   input.setAttribute("name", spec.id.replace(/^ssk-[a-z]+-/, ""));
   const describedBy = [hint ? `${spec.id}-hint` : "", `${spec.id}-error`]
@@ -75,21 +97,25 @@ export function field(
   });
   error.hidden = true;
 
-  return [
+  return el(
+    "div",
+    { class: "admin-field" },
     el("label", { for: spec.id }, spec.label),
     input,
     hint
       ? el("span", { id: `${spec.id}-hint`, class: "cell-muted" }, hint)
       : null,
-    error
-  ];
+    error,
+    ...below
+  );
 }
 
 export function select(
   spec: FieldSpec,
   options: { value: string; label: string }[],
-  hint?: string
-): Child[] {
+  hint?: string,
+  ...below: Child[]
+): HTMLElement {
   return field(
     spec,
     el(
@@ -99,8 +125,83 @@ export function select(
         el("option", { value: option.value }, option.label)
       )
     ),
-    hint
+    hint,
+    ...below
   );
+}
+
+/** Lets fields share a row while each has 14 rem, and stack when they do not. */
+export function sharing(...fields: HTMLElement[]): HTMLElement[] {
+  return fields.map((node) =>
+    styled(node, { flex: "1 1 14rem", "min-inline-size": "0" })
+  );
+}
+
+export function fieldRow(...fields: HTMLElement[]): HTMLElement {
+  return el("div", { class: "admin-form-row" }, ...sharing(...fields));
+}
+
+/** A checkbox or a radio button, with its name to the right of it. */
+export function choice(spec: FieldSpec, attrs: Attrs): HTMLElement {
+  return styled(
+    el(
+      "div",
+      { class: "admin-checkbox" },
+      el("input", { ...attrs, id: spec.id }),
+      styled(el("label", { for: spec.id }, spec.label), { color: "inherit" })
+    ),
+    { display: "flex", "min-block-size": "2rem" }
+  );
+}
+
+/** A paragraph inside a form, spaced by the gap of the form. */
+export function formNote(attrs: Attrs, ...children: Child[]): HTMLElement {
+  return styled(el("p", attrs, ...children), { margin: "0" });
+}
+
+/** The buttons under a form. Only the one that sends it is `btn-primary` (rule 12). */
+export function formActions(...buttons: Child[]): HTMLElement {
+  return el("div", { class: "admin-form-actions" }, ...buttons);
+}
+
+/** A small button for work inside a form or a row; it never sends the form. */
+export function toolButton(label: string, attrs: Attrs): HTMLElement {
+  return el(
+    "button",
+    { type: "button", class: "module-toggle", ...attrs },
+    label
+  );
+}
+
+/** A link drawn as a tool button. The platform styles only the button itself. */
+export function toolLink(label: string, attrs: Attrs): HTMLElement {
+  return styled(el("a", { class: "module-toggle", ...attrs }, label), {
+    display: "inline-flex",
+    "align-items": "center",
+    "justify-content": "center",
+    "text-align": "center",
+    "text-decoration": "none"
+  });
+}
+
+export function toolRow(...tools: Child[]): HTMLElement {
+  return el("div", { class: "row-actions" }, ...tools);
+}
+
+/** A list that acts as soon as an entry is chosen, so no form stands around it. */
+export function chooser(spec: FieldSpec, list: HTMLSelectElement): HTMLElement {
+  return styled(field(spec, list), {
+    "max-inline-size": "24rem",
+    "margin-block-end": "var(--sp-4)"
+  });
+}
+
+/** Where the groups of a form are drawn again as they change, one below the other. */
+export function groupHost(id: string): HTMLElement {
+  return styled(el("div", { id, tabindex: "-1" }), {
+    display: "grid",
+    gap: "var(--sp-4)"
+  });
 }
 
 export function summaryBox(id: string): HTMLElement {
@@ -214,8 +315,7 @@ export function table(
   rows: Node[][]
 ): HTMLElement {
   const captionId = `${id}-caption`;
-
-  return el(
+  const grid = el(
     "div",
     {
       class: "data-table-scroll",
@@ -262,6 +362,8 @@ export function table(
       )
     )
   );
+
+  return styled(grid, { "margin-block-end": "var(--sp-4)" });
 }
 
 export function emptyState(message: string): HTMLElement {
@@ -285,31 +387,29 @@ export function pill(label: string, tone: string, glyph: string): HTMLElement {
 }
 
 /**
- * A labelled group of fields inside an `.admin-create-form` (a flex container).
- * The stylesheet has no fieldset rule, so the layout is set here: full width of
- * the row, its own wrapping row of fields, and `min-inline-size: 0`, because a
- * fieldset's default minimum width is its content and would push a 360 px page
- * sideways.
+ * A labelled group of fields inside an `.admin-form`, framed so that one group is told
+ * from the next. `min-inline-size: 0`, because a fieldset's default minimum width is
+ * its content and would push a 360 px page sideways.
  */
 export function fieldGroup(
   id: string,
   legend: string,
   ...children: Child[]
 ): HTMLElement {
-  const group = el("fieldset", { id }, el("legend", {}, legend), ...children);
-
-  group.style.setProperty("display", "flex");
-  group.style.setProperty("flex-wrap", "wrap");
-  group.style.setProperty("align-items", "flex-end");
-  group.style.setProperty("gap", "var(--sp-3)");
-  group.style.setProperty("flex", "1 1 100%");
-  group.style.setProperty("min-inline-size", "0");
-  group.style.setProperty("margin", "0");
-  group.style.setProperty("padding", "var(--sp-3)");
-  group.style.setProperty("border", "1px solid var(--color-border)");
-  group.style.setProperty("border-radius", "var(--radius-md)");
-
-  return group;
+  return styled(
+    el(
+      "fieldset",
+      { id },
+      styled(el("legend", {}, legend), { "padding-inline": "var(--sp-1)" }),
+      ...children
+    ),
+    {
+      "min-inline-size": "0",
+      padding: "var(--sp-3)",
+      border: "1px solid var(--color-border)",
+      "border-radius": "var(--radius-md)"
+    }
+  );
 }
 
 export function section(
@@ -379,6 +479,8 @@ export type FailureWords = {
   stateConflict: string;
   idempotency: string;
   selfDecision: string;
+  /** For a screen that sends a row version: the record changed since it was read. */
+  stale?: string;
   generic: string;
 };
 
@@ -408,6 +510,8 @@ export function failureText(
       return words.selfDecision;
     case "RATE_LIMITED":
       return words.rate;
+    case "STALE_VERSION":
+      return words.stale ?? words.generic;
     case "NOT_FOUND":
       return words.notFound;
     case "STATE_CONFLICT":
@@ -426,6 +530,112 @@ export function askStepUpCodeIn(
   return () => promptStepUpCode(dialogId);
 }
 
+/**
+ * A native dialog in the frame of the admin's cards instead of the browser's own black
+ * one, at most 36 rem wide (rule 12 of docs/ssk/ux.md).
+ */
+export function dialogBox(
+  attrs: Attrs,
+  ...children: Child[]
+): HTMLDialogElement {
+  return styled(el("dialog", attrs, ...children), {
+    "box-sizing": "border-box",
+    width: "min(36rem, calc(100vw - 2rem))",
+    padding: "var(--sp-5)",
+    border: "1px solid var(--color-border)",
+    "border-radius": "var(--radius-md)",
+    background: "var(--color-surface)",
+    color: "var(--color-text)",
+    "box-shadow": "var(--shadow-lg)"
+  });
+}
+
+export type AskDialog = {
+  dialog: HTMLDialogElement;
+  open(title: string, confirm: string, message?: string): void;
+  close(): void;
+  /** Shows a refusal in the summary, and against the field when `fieldText` is given. */
+  show(general?: string, fieldText?: string): void;
+  value(): string;
+};
+
+/**
+ * A dialog that asks for one thing before an action goes on, such as a reason (rule 5
+ * of docs/ssk/ux.md). The caller binds the submit of `<prefix>-form` and the click on
+ * the button that carries `cancelAttr`.
+ */
+export function askDialog(
+  prefix: string,
+  spec: FieldSpec,
+  control: HTMLInputElement | HTMLTextAreaElement,
+  words: { hint?: string; cancel: string; errSummary: string },
+  cancelAttr: string
+): AskDialog {
+  const title = formHeading(`${prefix}-title`);
+  const message = formNote({ id: `${prefix}-message` });
+  const summary = summaryBox(`${prefix}-summary`);
+  const confirm = el("button", {
+    type: "submit",
+    id: `${prefix}-submit`,
+    class: "btn-primary"
+  });
+  const form = el(
+    "form",
+    {
+      id: `${prefix}-form`,
+      class: "admin-form",
+      novalidate: true,
+      "aria-labelledby": `${prefix}-title`
+    },
+    title,
+    message,
+    summary,
+    field(spec, control, words.hint),
+    formActions(
+      el(
+        "button",
+        { type: "button", class: "btn-secondary", [cancelAttr]: "" },
+        words.cancel
+      ),
+      confirm
+    )
+  );
+  const dialog = dialogBox(
+    {
+      id: `${prefix}-dialog`,
+      "aria-labelledby": `${prefix}-title`,
+      "aria-describedby": `${prefix}-message`
+    },
+    form
+  );
+  const show = (general?: string, fieldText?: string): void =>
+    showErrors(
+      summary,
+      form,
+      [spec],
+      fieldText ? { [spec.id]: fieldText } : {},
+      words.errSummary,
+      general
+    );
+
+  return {
+    dialog,
+    open(heading, confirmLabel, text = "") {
+      title.textContent = heading;
+      message.textContent = text;
+      message.hidden = text === "";
+      confirm.textContent = confirmLabel;
+      control.value = "";
+      show();
+      dialog.showModal();
+      control.focus();
+    },
+    close: () => dialog.close(),
+    show,
+    value: () => control.value.trim()
+  };
+}
+
 /** The native dialog that `promptStepUpCode` fills in (the helper the other admin screens use). */
 export function stepUpDialog(
   id: string,
@@ -437,8 +647,7 @@ export function stepUpDialog(
     cancel: string;
   }
 ): HTMLElement {
-  return el(
-    "dialog",
+  return dialogBox(
     {
       id,
       role: "alertdialog",
@@ -447,28 +656,39 @@ export function stepUpDialog(
     },
     el(
       "div",
-      { class: "admin-create-form" },
-      el("h3", { id: `${id}-title` }, words.title),
-      el("p", { id: `${id}-message` }, words.message),
-      el("label", { for: `${id}-code` }, words.code),
-      el("input", {
-        id: `${id}-code`,
-        name: "code",
-        type: "text",
-        inputmode: "numeric",
-        autocomplete: "one-time-code",
-        spellcheck: "false",
-        maxlength: "20"
-      }),
+      { class: "admin-form" },
+      formHeading(`${id}-title`, words.title),
+      formNote({ id: `${id}-message` }, words.message),
       el(
-        "button",
-        { type: "button", class: "module-toggle", "data-stepup-cancel": "" },
-        words.cancel
+        "div",
+        { class: "admin-field" },
+        el("label", { for: `${id}-code` }, words.code),
+        el("input", {
+          id: `${id}-code`,
+          name: "code",
+          type: "text",
+          inputmode: "numeric",
+          autocomplete: "one-time-code",
+          spellcheck: "false",
+          maxlength: "20"
+        })
       ),
-      el(
-        "button",
-        { type: "button", id: `${id}-confirm`, "data-stepup-confirm": "" },
-        words.confirm
+      formActions(
+        el(
+          "button",
+          { type: "button", class: "btn-secondary", "data-stepup-cancel": "" },
+          words.cancel
+        ),
+        el(
+          "button",
+          {
+            type: "button",
+            id: `${id}-confirm`,
+            class: "btn-primary",
+            "data-stepup-confirm": ""
+          },
+          words.confirm
+        )
       )
     )
   );

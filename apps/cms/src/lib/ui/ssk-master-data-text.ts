@@ -173,8 +173,8 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     colParent: t("Parent unit"),
     colStatus: t("Status"),
     colActions: t("Actions"),
-    colRole: t("Office"),
-    colUnit: t("Unit"),
+    colRole: t("Office held"),
+    colUnit: t("Organizational unit"),
     colHolder: t("Holder"),
     colCapacity: t("Capacity"),
     colDecree: t("Decree reference"),
@@ -244,8 +244,8 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     filterUnit: t("Show office holders of"),
     allUnits: t("All units"),
     formAssign: t("Set an office holder"),
-    fieldHolderUnit: t("Unit"),
-    fieldRole: t("Office"),
+    fieldHolderUnit: t("Organizational unit"),
+    fieldRole: t("Office held"),
     fieldUser: t("Account of the holder"),
     hintUser: t(
       "Type at least 2 letters of the name, then choose the login account that will receive the approval queue."
@@ -275,7 +275,7 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     roleFinalApprover: t("Final approver"),
     roleCommitmentOfficer: t("Commitment officer"),
     areasPick: t("Choose a unit to see or set its villages."),
-    areasUnit: t("Unit"),
+    areasUnit: t("Organizational unit"),
     areasEmpty: t("This unit has no villages yet."),
     fieldVillages: t("Village codes (one per line)"),
     hintVillages: t(

@@ -88,7 +88,7 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
             "a",
             {
               id: "ssk-home-open-queue",
-              class: "btn btn-primary",
+              class: "btn-primary",
               href: options.queueHref
             },
             say("homeOpenQueue")

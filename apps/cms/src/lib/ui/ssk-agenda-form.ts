@@ -19,6 +19,10 @@ import type { SskAgendaText, SskAgendaTextKey } from "./ssk-agenda-text";
 import {
   el,
   field,
+  fieldRow,
+  formActions,
+  formHeading,
+  formNote,
   select,
   serverFieldErrors,
   showErrors,
@@ -105,7 +109,8 @@ export type AgendaFormOptions = {
   say: Say;
   /** `ssk-agenda` or `ssk-agendaedit`: the prefix of every id in the form. */
   prefix: string;
-  legend: string;
+  /** The heading of the form, or the id of the heading that already stands above it. */
+  title: { text: string } | { headingId: string };
   hint?: string;
   submitLabel: string;
   /** Extra buttons placed after the submit button (a cancel, say). */
@@ -141,35 +146,40 @@ export function createAgendaForm(options: AgendaFormOptions): AgendaFormHandle {
     label: label[name]
   });
   const summary = summaryBox(`${prefix}-summary`);
-  const legendId = `${prefix}-legend`;
+  const { title } = options;
+  const headingId = "headingId" in title ? title.headingId : `${prefix}-legend`;
 
   const description = el("textarea", { rows: "3", maxlength: "2000" });
   const form = el(
     "form",
     {
       id: `${prefix}-form`,
-      class: "admin-create-form",
+      class: "admin-card admin-form",
       novalidate: true,
-      "aria-labelledby": legendId
+      "aria-labelledby": headingId
     },
-    el("p", { class: "form-legend", id: legendId }, options.legend),
-    options.hint ? el("p", { class: "cell-muted" }, options.hint) : null,
+    "text" in title ? formHeading(headingId, title.text) : null,
+    options.hint ? formNote({ class: "cell-muted" }, options.hint) : null,
     summary,
-    ...select(specOf("unitId"), [{ value: "", label: say("unitPlaceholder") }]),
-    ...field(specOf("title"), el("input", { type: "text", maxlength: "200" })),
-    ...field(specOf("description"), description, say("hintDescription")),
-    ...field(specOf("startsAt"), el("input", { type: "datetime-local" })),
-    ...field(specOf("endsAt"), el("input", { type: "datetime-local" })),
-    ...field(
+    select(specOf("unitId"), [{ value: "", label: say("unitPlaceholder") }]),
+    field(specOf("title"), el("input", { type: "text", maxlength: "200" })),
+    field(specOf("description"), description, say("hintDescription")),
+    fieldRow(
+      field(specOf("startsAt"), el("input", { type: "datetime-local" })),
+      field(specOf("endsAt"), el("input", { type: "datetime-local" }))
+    ),
+    field(
       specOf("locationText"),
       el("input", { type: "text", maxlength: "200" })
     ),
-    el(
-      "button",
-      { type: "submit", id: `${prefix}-submit` },
-      options.submitLabel
-    ),
-    ...(options.extra ?? [])
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: `${prefix}-submit`, class: "btn-primary" },
+        options.submitLabel
+      ),
+      ...(options.extra ?? [])
+    )
   );
 
   const control = (name: AgendaFormField) =>

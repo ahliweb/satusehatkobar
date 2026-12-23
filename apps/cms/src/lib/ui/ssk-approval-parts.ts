@@ -1,7 +1,7 @@
 /**
  * The parts that draw an approval round: the steps with who holds each and why a
- * step was skipped, the events of the timeline, and the reason dialog of an
- * action that must say why (REQ-012, REQ-013, REQ-014, REQ-015, REQ-019, REQ-020).
+ * step was skipped, and the events of the timeline (REQ-012, REQ-013, REQ-014,
+ * REQ-015, REQ-019, REQ-020).
  *
  * They hold no state of their own and call no API: what they show is what the
  * server returned, in the words of the screen. The duty order screen (UI-05,
@@ -22,16 +22,7 @@ import type {
   SskTimelineEvent
 } from "./ssk-api-client";
 import type { SayDutyOrder, SskDutyOrderTextKey } from "./ssk-duty-order-text";
-import {
-  el,
-  field,
-  pill,
-  section,
-  showErrors,
-  summaryBox,
-  table,
-  type FieldSpec
-} from "./ssk-ui-kit";
+import { el, pill, section, table } from "./ssk-ui-kit";
 
 const STATE_KEY: Record<SskStepState, SskDutyOrderTextKey> = {
   waiting: "stepWaiting",
@@ -177,98 +168,4 @@ export function timelineSection(
       ? el("p", { id: "ssk-duty-timeline-empty" }, say("timelineEmpty"))
       : eventsTable(say, "ssk-duty-events-table", timeline.events)
   );
-}
-
-// ---- the reason dialog -----------------------------------------------------------------
-
-export type ReasonDialog = {
-  dialog: HTMLDialogElement;
-  form: HTMLFormElement;
-  open(title: string, message: string, confirm: string): void;
-  close(): void;
-  /** Shows a refusal in the summary, optionally against the reason field. */
-  show(general?: string, fieldText?: string): void;
-  value(): string;
-};
-
-/**
- * A modal that asks for a reason (ux rule 5). The caller binds the submit of
- * `form` with `onSubmit(`${idPrefix}-form`, ...)` and the close button with
- * `[data-ssk-close-reason]`.
- */
-export function createReasonDialog(
-  say: SayDutyOrder,
-  idPrefix: string
-): ReasonDialog {
-  const spec: FieldSpec = {
-    id: `${idPrefix}-reason`,
-    label: say("fieldReason")
-  };
-  const title = el("h3", { id: `${idPrefix}-title` });
-  const message = el("p", { id: `${idPrefix}-message` });
-  const summary = summaryBox(`${idPrefix}-summary`);
-  const confirmButton = el("button", {
-    type: "submit",
-    id: `${idPrefix}-submit`
-  });
-  const form = el(
-    "form",
-    {
-      id: `${idPrefix}-form`,
-      class: "admin-create-form",
-      novalidate: true,
-      "aria-labelledby": `${idPrefix}-title`
-    },
-    title,
-    message,
-    summary,
-    ...field(
-      spec,
-      el("textarea", { rows: "4", maxlength: "1000" }),
-      say("hintReason")
-    ),
-    el(
-      "button",
-      { type: "button", class: "module-toggle", "data-ssk-close-reason": "" },
-      say("closeDialog")
-    ),
-    confirmButton
-  );
-  const dialog = el(
-    "dialog",
-    {
-      id: `${idPrefix}-dialog`,
-      role: "dialog",
-      "aria-labelledby": `${idPrefix}-title`,
-      "aria-describedby": `${idPrefix}-message`
-    },
-    form
-  );
-  const input = form.querySelector<HTMLTextAreaElement>(`#${spec.id}`)!;
-  const show = (general?: string, fieldText?: string): void =>
-    showErrors(
-      summary,
-      form,
-      [spec],
-      fieldText ? { [spec.id]: fieldText } : {},
-      say("errSummary"),
-      general
-    );
-
-  return {
-    dialog,
-    form,
-    open(heading, text, confirm) {
-      title.textContent = heading;
-      message.textContent = text;
-      confirmButton.textContent = confirm;
-      input.value = "";
-      show();
-      dialog.showModal();
-      input.focus();
-    },
-    close: () => dialog.close(),
-    show,
-    value: () => input.value.trim()
-  };
 }

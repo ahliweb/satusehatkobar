@@ -23,10 +23,10 @@ import type {
 import {
   sayDocument,
   type SayDocument,
-  type SskDocumentText,
-  type SskDocumentTextKey
+  type SskDocumentText
 } from "./ssk-document-text";
 import {
+  chooser,
   el,
   emptyState,
   field,
@@ -34,32 +34,18 @@ import {
   listProblem,
   pill,
   select,
-  table
+  sharing,
+  table,
+  toolLink
 } from "./ssk-ui-kit";
-import { formatPeriod } from "./ssk-duty-order-display";
+import {
+  DUTY_ORDER_STATUS_KEY,
+  dutyOrderStatusPill,
+  formatPeriod
+} from "./ssk-duty-order-display";
 
 /** The statuses a duty order can be listed under on this screen (ALG-002, after approval). */
 const LETTER_STATUSES = ["approved", "issued", "signed", "revoked"] as const;
-
-const STATUS_KEY: Record<(typeof LETTER_STATUSES)[number], SskDocumentTextKey> =
-  {
-    approved: "statusApproved",
-    issued: "statusIssued",
-    signed: "statusSigned",
-    revoked: "statusRevoked"
-  };
-const STATUS_TONE: Record<(typeof LETTER_STATUSES)[number], string> = {
-  approved: "warning",
-  issued: "success",
-  signed: "success",
-  revoked: "danger"
-};
-const STATUS_GLYPH: Record<(typeof LETTER_STATUSES)[number], string> = {
-  approved: "\u2026",
-  issued: "\u2713",
-  signed: "\u2713",
-  revoked: "\u2715"
-};
 
 export type SskDocumentListOptions = {
   text: SskDocumentText;
@@ -110,41 +96,23 @@ export function mountSskDocumentList(
     "select",
     {},
     ...LETTER_STATUSES.map((status) =>
-      el("option", { value: status }, say(STATUS_KEY[status]))
+      el("option", { value: status }, say(DUTY_ORDER_STATUS_KEY[status]))
     )
   );
-  // The select applies by itself, so there is no submit control and no form.
-  const statusFilter = el(
-    "div",
-    { id: "ssk-doc-status-filter", class: "admin-create-form" },
-    ...field(statusSpec, statusSelect)
-  );
+  const statusFilter = chooser(statusSpec, statusSelect);
 
   function orderRow(order: SskDutyOrderItem): Node[] {
-    const status = isLetterStatus(order.status) ? order.status : null;
-
     return [
       el("span", { class: "ssk-code" }, order.trackingCode),
       el("a", { href: options.orderHref(order.id) }, order.title),
       el("span", {}, order.unitName),
       el("span", {}, formatPeriod(order.startsOn, order.endsOn)),
       el("span", {}, order.hasCost ? say("costYes") : say("costNo")),
-      status
-        ? pill(
-            say(STATUS_KEY[status]),
-            STATUS_TONE[status],
-            STATUS_GLYPH[status]
-          )
-        : el("span", {}, order.status),
-      el(
-        "a",
-        {
-          class: "module-toggle",
-          href: options.orderHref(order.id),
-          "data-ssk-open-order": order.id
-        },
-        say("openOrder")
-      )
+      dutyOrderStatusPill(say, order.status),
+      toolLink(say("openOrder"), {
+        href: options.orderHref(order.id),
+        "data-ssk-open-order": order.id
+      })
     ];
   }
 
@@ -229,28 +197,30 @@ export function mountSskDocumentList(
     "form",
     {
       id: "ssk-doc-ledger-form",
-      class: "admin-create-form",
+      class: "admin-filter-form",
       novalidate: true,
       "aria-labelledby": "ssk-doc-ledger-heading"
     },
-    ...field(
-      yearSpec,
-      el("input", {
-        type: "text",
-        inputmode: "numeric",
-        maxlength: "4",
-        value: state.year
-      })
+    ...sharing(
+      field(
+        yearSpec,
+        el("input", {
+          type: "text",
+          inputmode: "numeric",
+          maxlength: "4",
+          value: state.year
+        })
+      ),
+      select(kindSpec, [
+        { value: "", label: say("ledgerAll") },
+        { value: "st", label: say("typeSt") },
+        { value: "spd", label: say("typeSpd") }
+      ]),
+      field(searchSpec, el("input", { type: "search", maxlength: "100" }))
     ),
-    ...select(kindSpec, [
-      { value: "", label: say("ledgerAll") },
-      { value: "st", label: say("typeSt") },
-      { value: "spd", label: say("typeSpd") }
-    ]),
-    ...field(searchSpec, el("input", { type: "search", maxlength: "100" })),
     el(
       "button",
-      { type: "submit", id: "ssk-doc-ledger-apply" },
+      { type: "submit", id: "ssk-doc-ledger-apply", class: "btn-secondary" },
       say("ledgerApply")
     )
   );
@@ -274,11 +244,9 @@ export function mountSskDocumentList(
         { "data-ssk-void-reason": voided ? "" : undefined },
         entry.voidReason ?? "-"
       ),
-      el(
-        "a",
-        { class: "module-toggle", href: options.printHref(entry.documentId) },
-        say("printSiblingOpen")
-      )
+      toolLink(say("printSiblingOpen"), {
+        href: options.printHref(entry.documentId)
+      })
     ];
   }
 

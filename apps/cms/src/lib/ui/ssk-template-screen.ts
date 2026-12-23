@@ -40,6 +40,7 @@ import {
   type SskTemplatePlaceholder
 } from "./ssk-api-client";
 import {
+  askDialog,
   askStepUpCodeIn,
   el,
   emptyState,
@@ -47,7 +48,11 @@ import {
   field,
   fieldGroup,
   fill,
+  formActions,
   formatCalendarDay,
+  formHeading,
+  formNote,
+  groupHost,
   listProblem,
   pill,
   section,
@@ -55,8 +60,11 @@ import {
   serverFieldErrors,
   showErrors,
   stepUpDialog,
+  styled,
   summaryBox,
   table,
+  toolButton,
+  toolRow,
   versionState,
   wibToday,
   type FailureWords,
@@ -432,15 +440,18 @@ export function mountSskTemplates(
               document.createTextNode(
                 template.signerTitle ?? say("noSignerTitle")
               ),
-              el(
-                "ol",
-                {
-                  class: "ssk-blocks",
-                  id: `ssk-template-blocks-${template.id}`
-                },
-                ...template.blocks.map((block) =>
-                  el("li", {}, blockLine(block))
-                )
+              styled(
+                el(
+                  "ol",
+                  {
+                    class: "ssk-blocks",
+                    id: `ssk-template-blocks-${template.id}`
+                  },
+                  ...template.blocks.map((block) =>
+                    el("li", {}, blockLine(block))
+                  )
+                ),
+                { "text-align": "start" }
               ),
               actions
             ];
@@ -513,7 +524,7 @@ export function mountSskTemplates(
     label: say("blocksLegend")
   };
 
-  const blocksHost = el("div", { id: "ssk-template-blocks", tabindex: "-1" });
+  const blocksHost = groupHost("ssk-template-blocks");
   const blocksError = el("span", {
     id: "ssk-template-blocks-error",
     class: "admin-create-error"
@@ -524,65 +535,52 @@ export function mountSskTemplates(
     "form",
     {
       id: "ssk-template-form",
-      class: "admin-create-form",
+      class: "admin-card admin-form",
       novalidate: true,
       "aria-labelledby": "ssk-template-legend"
     },
-    el(
-      "p",
-      { class: "form-legend", id: "ssk-template-legend" },
-      say("tplFormLegend")
-    ),
-    el("p", { class: "cell-muted" }, say("tplFormHint")),
+    formHeading("ssk-template-legend", say("tplFormLegend")),
+    formNote({ class: "cell-muted" }, say("tplFormHint")),
     templateSummary,
-    ...select(
+    select(
       typeSpec,
       SSK_DOCUMENT_TYPES.map((type) => ({
         value: type,
         label: say(TYPE_KEY[type])
       }))
     ),
-    ...field(
+    field(
       basisSpec,
       el("input", { type: "text", autocomplete: "off", maxlength: "160" }),
       say("hintLegalBasis")
     ),
-    ...field(
+    field(
       signerSpec,
       el("input", { type: "text", autocomplete: "off", maxlength: "80" }),
       say("hintSignerTitle")
     ),
-    el(
-      "p",
-      { class: "form-legend", id: "ssk-template-blocks-legend" },
-      say("blocksLegend")
+    styled(
+      el("h4", { id: "ssk-template-blocks-legend" }, say("blocksLegend")),
+      { margin: "0" }
     ),
     blocksHost,
     blocksError,
-    el(
-      "button",
-      {
-        type: "button",
+    toolRow(
+      toolButton(say("standardBlocks"), {
         id: "ssk-template-standard",
-        class: "module-toggle",
         "data-ssk-standard-blocks": ""
-      },
-      say("standardBlocks")
-    ),
-    el(
-      "button",
-      {
-        type: "button",
+      }),
+      toolButton(say("addBlock"), {
         id: "ssk-template-add-block",
-        class: "module-toggle",
         "data-ssk-add-block": ""
-      },
-      say("addBlock")
+      })
     ),
-    el(
-      "button",
-      { type: "submit", id: "ssk-template-submit" },
-      say("saveTemplate")
+    formActions(
+      el(
+        "button",
+        { type: "submit", id: "ssk-template-submit", class: "btn-primary" },
+        say("saveTemplate")
+      )
     )
   );
 
@@ -619,37 +617,21 @@ export function mountSskTemplates(
     const group = fieldGroup(
       `ssk-template-block-${index}`,
       say("blockLegend", { no: number }),
-      ...kindSelect,
-      ...textField,
-      ...placeholderField,
-      el(
-        "button",
-        {
-          type: "button",
-          class: "module-toggle",
+      kindSelect,
+      textField,
+      placeholderField,
+      toolRow(
+        toolButton(say("moveBlockUp", { no: number }), {
           "data-ssk-move-block": `${index}:-1`,
           disabled: index === 0
-        },
-        say("moveBlockUp", { no: number })
-      ),
-      el(
-        "button",
-        {
-          type: "button",
-          class: "module-toggle",
+        }),
+        toolButton(say("moveBlockDown", { no: number }), {
           "data-ssk-move-block": `${index}:1`,
           disabled: index === state.blocks.length - 1
-        },
-        say("moveBlockDown", { no: number })
-      ),
-      el(
-        "button",
-        {
-          type: "button",
-          class: "module-toggle",
+        }),
+        toolButton(say("removeBlock", { no: number }), {
           "data-ssk-remove-block": String(index)
-        },
-        say("removeBlock", { no: number })
+        })
       )
     );
 
@@ -659,19 +641,9 @@ export function mountSskTemplates(
     // kind needs is shown, and the others are cleared so they are not sent.
     const sync = (): void => {
       const kind = control("kind").value as SskTemplateBlockKind;
-      const showText = kind === "heading" || kind === "text";
-      const showPlaceholder = kind === "field";
 
-      for (const [name, shown] of [
-        ["text", showText],
-        ["placeholder", showPlaceholder]
-      ] as const) {
-        for (const node of group.querySelectorAll<HTMLElement>(
-          `[for="${blockId(index, name)}"], #${blockId(index, name)}, #${blockId(index, name)}-hint, #${blockId(index, name)}-error`
-        )) {
-          node.hidden = !shown || node.id.endsWith("-error");
-        }
-      }
+      textField.hidden = kind !== "heading" && kind !== "text";
+      placeholderField.hidden = kind !== "field";
     };
 
     control("kind").value = values.kind;
@@ -857,60 +829,26 @@ export function mountSskTemplates(
 
   // ---- publishing ----------------------------------------------------------
 
-  const dateSpec: FieldSpec = {
-    id: "ssk-publish-effectiveFrom",
-    label: say("fieldEffectiveFrom")
-  };
-  const publishTitle = el("h3", { id: "ssk-publish-title" });
-  const publishSummary = summaryBox("ssk-publish-summary");
-  const publishForm = el(
-    "form",
+  const effectiveFrom = el("input", { type: "date" });
+  const publishDialog = askDialog(
+    "ssk-publish",
+    { id: "ssk-publish-effectiveFrom", label: say("fieldEffectiveFrom") },
+    effectiveFrom,
     {
-      id: "ssk-publish-form",
-      class: "admin-create-form",
-      novalidate: true,
-      "aria-labelledby": "ssk-publish-title"
+      hint: say("hintEffectiveFrom"),
+      cancel: say("cancel"),
+      errSummary: say("errSummary")
     },
-    publishTitle,
-    el("p", { id: "ssk-publish-message" }, say("publishMessage")),
-    publishSummary,
-    ...field(dateSpec, el("input", { type: "date" }), say("hintEffectiveFrom")),
-    el(
-      "button",
-      {
-        type: "button",
-        class: "module-toggle",
-        "data-ssk-cancel-publish": ""
-      },
-      say("cancel")
-    ),
-    el("button", { type: "submit", id: "ssk-publish-submit" }, say("publish"))
-  );
-  const publishDialog = el(
-    "dialog",
-    {
-      id: "ssk-publish-dialog",
-      role: "dialog",
-      "aria-labelledby": "ssk-publish-title",
-      "aria-describedby": "ssk-publish-message"
-    },
-    publishForm
+    "data-ssk-cancel-publish"
   );
 
-  async function submitPublish({ data }: SubmitContext): Promise<void> {
+  async function submitPublish(): Promise<void> {
     const template = state.publishing;
     if (!template) return;
-    const day = String(data.get("effectiveFrom") ?? "").trim();
-    const specs = [dateSpec];
+    const day = publishDialog.value();
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today()) {
-      showErrors(
-        publishSummary,
-        publishForm,
-        specs,
-        { [dateSpec.id]: say("errEffectiveFrom") },
-        say("errSummary")
-      );
+      publishDialog.show(undefined, say("errEffectiveFrom"));
 
       return;
     }
@@ -918,24 +856,17 @@ export function mountSskTemplates(
     const result = await api.publishTemplate(template.id, day);
 
     if (!result.ok) {
-      const fieldErrors = serverFieldErrors(result, {
-        effectiveFrom: dateSpec.id
+      const { day: wrongDay } = serverFieldErrors(result, {
+        effectiveFrom: "day"
       });
-      let general: string | undefined;
 
-      if (Object.keys(fieldErrors).length === 0) {
-        general =
-          result.code === "STATE_CONFLICT"
+      publishDialog.show(
+        wrongDay
+          ? undefined
+          : result.code === "STATE_CONFLICT"
             ? say("errPublishState")
-            : failureText(result, words);
-      }
-      showErrors(
-        publishSummary,
-        publishForm,
-        specs,
-        fieldErrors,
-        say("errSummary"),
-        general
+            : failureText(result, words),
+        wrongDay
       );
 
       return;
@@ -964,7 +895,7 @@ export function mountSskTemplates(
       versionsMore,
       caps.configure ? templateForm : null
     ),
-    caps.publish ? publishDialog : null,
+    caps.publish ? publishDialog.dialog : null,
     stepUpDialog(SSK_TEMPLATE_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),
       message: say("stepUpMessage"),
@@ -1044,17 +975,14 @@ export function mountSskTemplates(
     );
     if (!template) return;
     state.publishing = template;
-    publishTitle.textContent = say("publishVersion", {
-      version: `${template.version} (${say(TYPE_KEY[template.documentType])})`
-    });
-    const date = publishForm.querySelector<HTMLInputElement>(
-      "#ssk-publish-effectiveFrom"
-    )!;
-    date.value = "";
-    date.min = today();
-    showErrors(publishSummary, publishForm, [dateSpec], {}, say("errSummary"));
-    publishDialog.showModal();
-    date.focus();
+    effectiveFrom.min = today();
+    publishDialog.open(
+      say("publishVersion", {
+        version: `${template.version} (${say(TYPE_KEY[template.documentType])})`
+      }),
+      say("publish"),
+      say("publishMessage")
+    );
   });
   onAction("[data-ssk-cancel-publish]", () => {
     publishDialog.close();
