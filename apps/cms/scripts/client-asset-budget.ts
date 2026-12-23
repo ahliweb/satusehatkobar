@@ -2413,7 +2413,7 @@ export const READER_BUDGET_BYTES = 39_000;
  * raises above.
  *
  * **The messages of Satu Sehat Kobar S1/35 (derived product) then raise it to 751,200 B**,
- * MEASURED 751,041 B on a local build of the S1/35 head (+878 B over the 750,163 B of
+ * MEASURED 751,080 B on a local build of the S1/35 head (+917 B over the 750,163 B of
  * S1/32). The delta is the wizard's rules on what is unsaved or refused (+1.7 kB) and the
  * page messages in the shared kit (+1.1 kB), against the copies of both that the screens
  * no longer carry. Same rounding rule as the raises above.

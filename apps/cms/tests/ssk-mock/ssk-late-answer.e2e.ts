@@ -400,6 +400,25 @@ for (const asked of DIALOGS) {
   });
 }
 
+test("the page ends with what was done last, not with an earlier answer that waited for the dialog", async ({
+  page
+}) => {
+  const release = await hold(page, `${AGENDAS}/${AGENDA.id}/confirm`);
+
+  await answerWith(page, `${AGENDAS}/${AGENDA.id}`, AGENDA);
+  await page.goto(`${harness.origin}/agenda?id=${AGENDA.id}`);
+  await page.locator("#ssk-agenda-confirm").click();
+  await page.locator("#ssk-agenda-cancel").click();
+  await page.locator("#ssk-reason-reason").fill(REASON);
+  release();
+  // The agenda is confirmed below the open dialog, and then cancelled.
+  await expect(page.locator("#ssk-agenda-confirm")).toHaveCount(0);
+  await page.locator("#ssk-reason-submit").click();
+  await expect(page.locator("#ssk-reason-dialog")).toBeHidden();
+  await expect(page.locator("#ssk-reason-submit")).toBeEnabled();
+  await expect(page.locator("#ssk-flash")).toHaveText("Agenda dibatalkan.");
+});
+
 /* ---------------------------------------------------- the panels below the letters (not dialogs) */
 
 const LETTERS = "/api/v1/ssk/documents";
