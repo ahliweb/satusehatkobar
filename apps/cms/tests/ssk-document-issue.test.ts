@@ -17,7 +17,9 @@ import {
   type SnapshotFacts
 } from "../src/modules/ssk/domain/document-issue";
 import {
+  PRINT_CONTENT_POLICY,
   PRINT_STYLESHEET_PATH,
+  logosNamedBy,
   renderDocumentHtml
 } from "../src/modules/ssk/domain/document-print";
 import {
@@ -41,6 +43,7 @@ const facts: SnapshotFacts = {
   unitName: "Puskesmas Contoh",
   unitAddress: "Jalan Contoh 1",
   unitContact: "Telepon 000",
+  logos: [],
   institutionName: "Puskesmas Contoh",
   title: "Supervisi program contoh",
   taskText: "Melakukan supervisi.",
@@ -106,6 +109,20 @@ type Block = {
   rows?: string[][];
   strong?: number;
 };
+
+/** The logos that a letter of a health centre names: the region's and its own. */
+const REGION_LOGO = {
+  side: "left",
+  id: "a2510000-0000-4000-8000-000000000001",
+  sha256: "a".repeat(64),
+  alt: "Logo daerah"
+} as const;
+const OWN_LOGO = {
+  side: "right",
+  id: "a2510000-0000-4000-8000-000000000002",
+  sha256: "b".repeat(64),
+  alt: "Logo Puskesmas <Contoh>"
+} as const;
 
 function blocksOf(snapshot: unknown): Block[] {
   return (snapshot as { blocks: Block[] }).blocks;
@@ -240,6 +257,29 @@ describe("the snapshot (REQ-025, REQ-026, REQ-049)", () => {
       "Telepon 000"
     ]);
     expect(letterhead.strong).toBe(2);
+  });
+
+  test("REQ-080: the letterhead names its logos, and is what it was when there is none", () => {
+    const letterhead = (logos: SnapshotFacts["logos"]) =>
+      blocksOf(
+        buildDocumentSnapshot([{ kind: "letterhead" }], { ...facts, logos })
+      );
+    const before = {
+      kind: "letterhead",
+      lines: [
+        "Pemerintah Kabupaten Contoh",
+        "Dinas Kesehatan",
+        "Puskesmas Contoh",
+        "Jalan Contoh 1",
+        "Telepon 000"
+      ],
+      strong: 2
+    };
+
+    expect(letterhead([])).toStrictEqual([before]);
+    expect(letterhead([REGION_LOGO, OWN_LOGO])).toStrictEqual([
+      { ...before, logos: [REGION_LOGO, OWN_LOGO] }
+    ] as unknown as Block[]);
   });
 
   test("an empty value is left out rather than printed as an empty line", () => {
@@ -1012,5 +1052,120 @@ describe("the print form of an issued document", () => {
     expect(renderDocumentHtml(snapshot, { revoked: false })).not.toContain(
       "DICABUT"
     );
+  });
+});
+
+describe("the logos of a printed letterhead (REQ-080, ALG-009 item 13)", () => {
+  const letter = (logos?: unknown) => ({
+    v: 1,
+    title: "ST",
+    blocks: [
+      {
+        kind: "letterhead",
+        lines: ["Dinas Kesehatan", "Puskesmas Contoh", "Jalan Contoh 1"],
+        strong: 1,
+        ...(logos === undefined ? {} : { logos })
+      }
+    ]
+  });
+  const pictures = new Map([
+    [
+      REGION_LOGO.id as string,
+      {
+        mediaType: "image/png" as const,
+        content: Uint8Array.of(0x89, 0x50, 0x4e, 0x47)
+      }
+    ],
+    [
+      OWN_LOGO.id as string,
+      {
+        mediaType: "image/jpeg" as const,
+        content: Uint8Array.of(0xff, 0xd8, 0xff)
+      }
+    ]
+  ]);
+  const print = (logos?: unknown, over = pictures) =>
+    renderDocumentHtml(letter(logos), { pictures: over });
+  const left =
+    '<img class="left" alt="Logo daerah" src="data:image/png;base64,iVBORw==">';
+  const right =
+    '<img class="right" alt="Logo Puskesmas &lt;Contoh&gt;" src="data:image/jpeg;base64,/9j/">';
+  const names =
+    '<p>Dinas Kesehatan</p><p><strong>Puskesmas Contoh</strong></p><div class="contact"><p>Jalan Contoh 1</p></div>';
+  const withLogos = (before: string, after: string) =>
+    `<header class="letterhead logos">${before}<div class="names">${names}</div>${after}</header>`;
+
+  test("the region is drawn at the left and the institution at the right, each with its alternative text, whatever their order", () => {
+    expect(print([REGION_LOGO, OWN_LOGO])).toContain(withLogos(left, right));
+    expect(print([OWN_LOGO, REGION_LOGO])).toContain(withLogos(left, right));
+  });
+
+  test("a letterhead with one logo keeps the names between the two sides", () => {
+    expect(print([REGION_LOGO])).toContain(withLogos(left, ""));
+    expect(print([OWN_LOGO])).toContain(withLogos("", right));
+  });
+
+  test("TST-080-7: without a logo the page is the same as before there were any", () => {
+    const before = renderDocumentHtml(letter());
+
+    expect(before).toContain(`<header class="letterhead">${names}</header>`);
+    expect(print([])).toBe(before);
+  });
+
+  test("a logo whose picture cannot be read is named by its text, and no other picture takes its place", () => {
+    const onlyOwn = new Map([...pictures].filter(([id]) => id === OWN_LOGO.id));
+
+    expect(print([REGION_LOGO, OWN_LOGO], onlyOwn)).toContain(
+      withLogos('<img class="left" alt="Logo daerah">', right)
+    );
+    expect(renderDocumentHtml(letter([REGION_LOGO]))).toContain(
+      withLogos('<img class="left" alt="Logo daerah">', "")
+    );
+  });
+
+  test("a malformed logo is skipped, neither drawn nor asked for", () => {
+    const malformed = [
+      "x",
+      null,
+      { ...REGION_LOGO, side: "top" },
+      { ...REGION_LOGO, id: "x" },
+      { ...REGION_LOGO, sha256: 1 },
+      { ...REGION_LOGO, alt: null }
+    ];
+    const plain = renderDocumentHtml(letter());
+
+    for (const logos of ["x", {}, malformed]) {
+      expect(print(logos)).toBe(plain);
+      expect(logosNamedBy(letter(logos))).toEqual([]);
+    }
+
+    expect(print([...malformed, OWN_LOGO])).toContain(withLogos("", right));
+  });
+
+  test("a letter asks for the pictures it names, by id and fingerprint", () => {
+    expect(logosNamedBy(letter([REGION_LOGO, OWN_LOGO]))).toEqual([
+      { id: REGION_LOGO.id, sha256: REGION_LOGO.sha256 },
+      { id: OWN_LOGO.id, sha256: OWN_LOGO.sha256 }
+    ]);
+
+    for (const snapshot of [letter(), null, "x", { blocks: "x" }]) {
+      expect(logosNamedBy(snapshot)).toEqual([]);
+    }
+
+    // Only a letterhead carries logos.
+    expect(
+      logosNamedBy({ blocks: [{ kind: "text", logos: [REGION_LOGO] }] })
+    ).toEqual([]);
+  });
+
+  test("the page may show pictures that it carries itself, and load none", () => {
+    expect(PRINT_CONTENT_POLICY.split("; ")).toEqual([
+      "default-src 'none'",
+      "style-src 'self'",
+      "img-src data:",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'self'"
+    ]);
   });
 });

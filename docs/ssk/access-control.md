@@ -48,7 +48,7 @@ Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antre
 **Logo kop surat** (REQ-080, OD-30) memakai izin unit yang sudah ada, bukan izin baru.
 
 - **Mengunggah dan melepas:** admin lembaga (`ssk.units.manage`, dengan faktor kedua). Logo daerah tercetak pada surat semua lembaga, jadi hanya admin lembaga dinas yang boleh menggantinya. Logo sebuah UPTD hanya diganti admin UPTD itu; admin dinas pun tidak, karena UPTD bukan bagian lembaganya. API dan database memeriksa keduanya.
-- **Melihat:** pemegang `ssk.units.read` melihat logo daerah dan logo lembaga dalam cakupannya di layar. Database membuka gambarnya bagi setiap aktor SSK di tenant itu, karena pembaca surat harus dapat mencetak logonya. Logo bukan data pribadi dan bukan rahasia.
+- **Melihat:** layarnya hanya memuat bagian logo bagi admin lembaga. API menjawab setiap pemegang `ssk.units.read` dengan logo daerah dan logo lembaga dalam cakupannya, dan database membuka gambarnya bagi setiap aktor SSK di tenant itu, karena pembaca surat harus dapat mencetak logonya. Logo bukan data pribadi dan bukan rahasia.
 
 ## 3. Pemisahan tugas
 

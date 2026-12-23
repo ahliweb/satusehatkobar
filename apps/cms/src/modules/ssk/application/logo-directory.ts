@@ -1,6 +1,7 @@
 /**
  * The logos of the letterhead (REQ-080, ADR-SSK-0017): which place has which logo,
- * putting one there, taking it off, and its picture.
+ * putting one there, taking it off, its picture, and the logos of a letter (ALG-009
+ * item 13): those in force when it is issued, and their pictures when it is printed.
  *
  * A place is the region (`unitId` is null; printed on the letters of every institution)
  * or an institution other than the dinas (printed on its own letters). A logo is never
@@ -11,6 +12,8 @@
  * institution its own: checked here first, so that the caller gets the contract's
  * answer, and again by the policies of `sql/9033`.
  */
+import type { LogoPictures } from "../domain/document-print";
+import type { SnapshotLogo } from "../domain/letter-forms";
 import type { LogoImage, LogoMediaType } from "../domain/logo-validation";
 import { scopeHoldsDinas, type SskActorContext } from "./ssk-actor-context";
 import { isoInstant, lockVersionGroup } from "./version-support";
@@ -235,6 +238,61 @@ export async function retireLogo(
     outcome: "ok",
     place: { unit: unit ? toUnit(unit) : null, logo: null }
   };
+}
+
+/**
+ * The logos that a letter of this institution carries when it is issued now: that of the
+ * region, and its own. `unitId` is null for an institution that is no SSK unit.
+ */
+export async function readLetterheadLogos(
+  tx: Bun.SQL,
+  tenantId: string,
+  institution: { unitId: string | null; name: string }
+): Promise<SnapshotLogo[]> {
+  const rows = (await tx`
+    SELECT id, unit_id, content_sha256
+    FROM awcms_ssk_logos
+    WHERE tenant_id = ${tenantId} AND retired_at IS NULL
+      AND (unit_id IS NULL OR unit_id = ${institution.unitId}::uuid)
+    ORDER BY unit_id NULLS FIRST
+  `) as { id: string; unit_id: string | null; content_sha256: string }[];
+
+  return rows.map((row) => ({
+    side: row.unit_id === null ? "left" : "right",
+    id: row.id,
+    sha256: row.content_sha256,
+    alt: row.unit_id === null ? "Logo daerah" : `Logo ${institution.name}`
+  }));
+}
+
+/**
+ * The pictures of the logos that a letter names, in force or not. A picture with another
+ * fingerprint than the letter names is not the logo it was issued with, so it is left out.
+ */
+export async function readLogoPictures(
+  tx: Bun.SQL,
+  tenantId: string,
+  named: readonly Pick<SnapshotLogo, "id" | "sha256">[]
+): Promise<LogoPictures> {
+  if (named.length === 0) {
+    return new Map();
+  }
+
+  const rows = (await tx`
+    SELECT l.id, l.media_type, l.content
+    FROM awcms_ssk_logos l
+    JOIN unnest(${named.map((logo) => logo.id)}::uuid[],
+                ${named.map((logo) => logo.sha256)}::text[]) AS n (id, sha256)
+      ON n.id = l.id AND n.sha256 = l.content_sha256
+    WHERE l.tenant_id = ${tenantId}
+  `) as { id: string; media_type: LogoMediaType; content: Uint8Array }[];
+
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { mediaType: row.media_type, content: row.content }
+    ])
+  );
 }
 
 /** The file as it was uploaded, also of a logo that is no longer in force. */

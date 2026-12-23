@@ -14,6 +14,14 @@
  */
 import type { SnapshotFacts, SnapshotMemberFacts } from "./document-issue";
 
+/** A logo on a letterhead (ALG-009 item 13): which one it was, never the picture itself. */
+export type SnapshotLogo = {
+  side: "left" | "right";
+  id: string;
+  sha256: string;
+  alt: string;
+};
+
 export type SnapshotBlock = {
   kind: string;
   text?: string;
@@ -21,6 +29,7 @@ export type SnapshotBlock = {
   head?: string[];
   rows?: string[][];
   strong?: number;
+  logos?: SnapshotLogo[];
 };
 
 /** The place of a value that is filled in by hand. */

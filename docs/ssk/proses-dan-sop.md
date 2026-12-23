@@ -152,7 +152,7 @@ Butir nonaktif tidak dapat dipilih lagi. Draf yang memakainya baru dapat diajuka
 
 Admin lembaga dinas memasang logo daerah; admin puskesmas atau UPTD memasang logo lembaganya sendiri. Lakukan sebelum surat pertama terbit, karena surat yang terbit tanpa logo tetap tanpa logo.
 
-1. Siapkan berkas logo resminya; dinas yang menyediakannya. Pakai PNG atau JPEG paling besar 1 MiB dan 4000 piksel per sisi. PNG berlatar bening paling rapi di kertas.
+1. Siapkan berkas logo resminya; dinas yang menyediakannya. Pakai PNG atau JPEG paling besar 1 MB dan 4000 piksel per sisi. PNG berlatar bening paling rapi di kertas.
 2. Buka Unit dan pejabat, bagian Logo kop surat. Pilih berkasnya, periksa pratinjaunya, lalu simpan.
 3. Cetak satu surat yang terbit sesudahnya. Bandingkan kopnya dengan contoh di Lampiran I Perbup 7/2025 sebelum surat itu ditandatangani.
 

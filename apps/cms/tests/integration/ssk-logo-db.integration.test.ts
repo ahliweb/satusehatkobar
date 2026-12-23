@@ -51,6 +51,7 @@ import {
   listLogoPlaces,
   mayManageLogo,
   readLogoImage,
+  readLogoPictures,
   retireLogo,
   uploadLogo,
   type LogoPlace
@@ -299,6 +300,38 @@ suite("ssk letterhead logos: database layer (issue #251, REQ-080)", () => {
           place: { unit: null, logo: null }
         });
       });
+    });
+  });
+
+  test("a letter gets the pictures of the logos it names, only when they are the ones it was issued with", async () => {
+    await rolledBack(async (tx) => {
+      const other = pngImage(60, 72, [160, 30, 30]);
+      const region = await uploaded(tx, admins.dinas, null);
+      const own = await uploaded(tx, admins.pkm, world.units.pkm, other);
+      const sha256 = (content: Uint8Array) =>
+        new Bun.CryptoHasher("sha256").update(content).digest("hex");
+
+      await takeOff(tx, admins.pkm, own.id);
+      await enter(tx, world.users.creatorPkm, "ssk.documents.read");
+
+      const pictures = await readLogoPictures(tx, TENANT, [
+        { id: region.id, sha256: sha256(pngImage(60, 72)) },
+        { id: own.id, sha256: sha256(other) }
+      ]);
+
+      expect(pictures.size).toBe(2);
+      expect(pictures.get(region.id)!.mediaType).toBe("image/png");
+      expect(new Uint8Array(pictures.get(own.id)!.content)).toEqual(other);
+      // The fingerprint of another picture, a logo that is not there, and no logo at all.
+      expect(
+        (
+          await readLogoPictures(tx, TENANT, [
+            { id: region.id, sha256: sha256(other) },
+            { id: crypto.randomUUID(), sha256: sha256(other) }
+          ])
+        ).size
+      ).toBe(0);
+      expect((await readLogoPictures(tx, TENANT, [])).size).toBe(0);
     });
   });
 

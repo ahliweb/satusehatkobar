@@ -56,7 +56,10 @@ const refusal = (status: string, code: string) =>
   upload.responses[status]!.content["application/json"].examples[code]!.value
     .error;
 
-const invalid = (message: string) => ({ outcome: "invalid", message });
+const invalid = (message: string) => ({
+  outcome: "invalid" as const,
+  message
+});
 
 describe("the picture of a logo (REQ-080)", () => {
   test("TST-080-4: a PNG and a JPEG are taken, with the size their header states", () => {
@@ -83,7 +86,9 @@ describe("the picture of a logo (REQ-080)", () => {
       expect(readLogo(content)).toEqual({ outcome: "unsupported" });
     }
 
-    expect(LOGO_MESSAGES.type).toBe(refusal("415", "UNSUPPORTED_FILE").message);
+    expect<string>(LOGO_MESSAGES.type).toBe(
+      refusal("415", "UNSUPPORTED_FILE").message
+    );
   });
 
   test("TST-080-5: 4000 pixels a side are taken and 4001 are not, in both directions", () => {
@@ -99,14 +104,14 @@ describe("the picture of a logo (REQ-080)", () => {
       expect(readLogo(picture)).toEqual(invalid(LOGO_MESSAGES.side));
     }
 
-    expect(LOGO_MESSAGES.side).toBe(
+    expect<string>(LOGO_MESSAGES.side).toBe(
       refusal("400", "VALIDATION_ERROR").details!.fields[0]!.message
     );
   });
 
   test("TST-080-5: the limit is 1 MiB, in the words of the contract", () => {
     expect(LOGO_LIMIT_BYTES).toBe(1_048_576);
-    expect(LOGO_MESSAGES.size).toBe(
+    expect<string>(LOGO_MESSAGES.size).toBe(
       refusal("413", "PAYLOAD_TOO_LARGE").message
     );
   });

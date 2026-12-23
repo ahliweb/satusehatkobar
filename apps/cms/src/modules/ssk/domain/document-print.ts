@@ -1,8 +1,9 @@
 /**
- * The print form of an issued document (REQ-026, REQ-035, REQ-049; contract
+ * The print form of an issued document (REQ-026, REQ-035, REQ-049, REQ-080; contract
  * operation `sskDocumentPrint`), drawn from the document's own frozen snapshot and
  * from nothing else: whatever the position of a person is today, the page shows what
- * was reviewed and signed.
+ * was reviewed and signed. The pictures of its logos are the one thing the snapshot only
+ * names, by id and fingerprint; the caller brings them (`logosNamedBy`).
  *
  * The snapshot a document stores is a list of already resolved blocks (the issuing
  * service fills the placeholders and writes the fixed forms out before it stores the
@@ -12,7 +13,9 @@
  *       { "kind": "...", "text": "...", "lines": ["...", ...],
  *         "head": ["...", ...], "rows": [["cell", ...], ...] } ] }
  *
- *   letterhead, heading, text, note, command, remarks   lines of text
+ *   letterhead                   the offices, address and contact, between the logos
+ *                                (`"logos": [{ "side", "id", "sha256", "alt" }]`)
+ *   heading, text, note, command, remarks               lines of text
  *   title                        the name of the letter, its number below
  *   clause, people               a label with one text, a numbered list, or persons
  *   members, destinations        a table with column titles
@@ -29,7 +32,8 @@
  *
  * Every text is escaped, the page carries no script, and its one resource is the
  * same-origin style sheet below: the page policy of the platform is `style-src
- * 'self'`, which an inline `<style>` would break (finding of S1/18). A revoked
+ * 'self'`, which an inline `<style>` would break (finding of S1/18). The logos are
+ * part of the page, so none is missing on paper because it had not arrived yet. A revoked
  * document prints with the word DICABUT across it (TST-028-1); the revocation is
  * read from the document's own row, never from the snapshot, which does not change.
  * The full employee number appears only because the snapshot holds it (REQ-035: a
@@ -37,6 +41,10 @@
  *
  * Pure: no database, no clock.
  */
+import type { SnapshotLogo } from "./letter-forms";
+import type { LogoMediaType } from "./logo-validation";
+import { isUuid } from "./master-data-validation";
+
 type Block = {
   kind: string;
   text?: string;
@@ -45,10 +53,21 @@ type Block = {
   rows?: string[][];
   /** The index of the line printed in bold: the name of the institution on a letterhead. */
   strong?: number;
+  logos?: SnapshotLogo[];
 };
+
+/** The picture of a logo, as it was uploaded. */
+export type LogoPicture = { mediaType: LogoMediaType; content: Uint8Array };
+
+/** The pictures of the logos that a snapshot names, by the id of the logo. */
+export type LogoPictures = ReadonlyMap<string, LogoPicture>;
 
 /** The style sheet of the print form, served by the application itself. */
 export const PRINT_STYLESHEET_PATH = "/css/ssk-print.css";
+
+/** What the page may load: its style sheet, and the pictures it carries itself. */
+export const PRINT_CONTENT_POLICY =
+  "default-src 'none'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "&": "&amp;",
@@ -88,6 +107,19 @@ function rowList(value: unknown): string[][] | undefined {
     : undefined;
 }
 
+function logoList(value: unknown): SnapshotLogo[] {
+  return (Array.isArray(value) ? value : []).flatMap((entry) => {
+    const { side, id, sha256, alt } = isRecord(entry) ? entry : {};
+
+    return (side === "left" || side === "right") &&
+      isUuid(id) &&
+      typeof sha256 === "string" &&
+      typeof alt === "string"
+      ? [{ side, id, sha256, alt }]
+      : [];
+  });
+}
+
 function readBlocks(value: unknown): Block[] {
   if (!Array.isArray(value)) {
     return [];
@@ -109,7 +141,8 @@ function readBlocks(value: unknown): Block[] {
       strong:
         typeof entry.strong === "number" && Number.isInteger(entry.strong)
           ? entry.strong
-          : undefined
+          : undefined,
+      logos: entry.kind === "letterhead" ? logoList(entry.logos) : undefined
     });
   }
 
@@ -128,17 +161,41 @@ function paragraphs(block: Block): string {
     .join("");
 }
 
-/** The offices, the institution in bold, and below it the address and the contact. */
-function letterhead(block: Block): string {
+/** Without its picture a logo is the text that names it. */
+function logoImage(logo: SnapshotLogo, picture?: LogoPicture): string {
+  const source = picture
+    ? ` src="data:${picture.mediaType};base64,${Buffer.from(picture.content).toString("base64")}"`
+    : "";
+
+  return `<img class="${logo.side}" alt="${escapeHtml(logo.alt)}"${source}>`;
+}
+
+/**
+ * The offices, the institution in bold, and below it the address and the contact. The
+ * logo of the region stands at their left and that of the institution at their right.
+ */
+function letterhead(block: Block, pictures: LogoPictures): string {
   const lines = block.lines ?? [];
+  const logos = block.logos ?? [];
   const names = block.strong === undefined ? lines.length : block.strong + 1;
   const contact = lines.slice(names);
-
-  return `<header class="letterhead">${paragraphs({ ...block, lines: lines.slice(0, names) })}${
+  const content = `${paragraphs({ ...block, lines: lines.slice(0, names) })}${
     contact.length > 0
       ? `<div class="contact">${paragraphs({ kind: "text", lines: contact })}</div>`
       : ""
-  }</header>`;
+  }`;
+
+  if (logos.length === 0) {
+    return `<header class="letterhead">${content}</header>`;
+  }
+
+  const at = (side: SnapshotLogo["side"]) => {
+    const logo = logos.find((entry) => entry.side === side);
+
+    return logo ? logoImage(logo, pictures.get(logo.id)) : "";
+  };
+
+  return `<header class="letterhead logos">${at("left")}<div class="names">${content}</div>${at("right")}</header>`;
 }
 
 /** Label and value pairs; a pair without a value is not a pair. */
@@ -197,10 +254,10 @@ function legBoxes(block: Block): string {
     .join("");
 }
 
-function renderBlock(block: Block): string {
+function renderBlock(block: Block, pictures: LogoPictures): string {
   switch (block.kind) {
     case "letterhead":
-      return letterhead(block);
+      return letterhead(block, pictures);
     case "title":
       return `<div class="title"><h1>${escapeHtml(block.text ?? "")}</h1>${paragraphs({ kind: "text", lines: block.lines })}</div>`;
     case "clause": {
@@ -273,7 +330,10 @@ function renderBlock(block: Block): string {
 }
 
 /** The blocks in their order; initials followed by a signature share one foot. */
-function renderBlocks(blocks: readonly Block[]): string {
+function renderBlocks(
+  blocks: readonly Block[],
+  pictures: LogoPictures
+): string {
   let html = "";
 
   for (let index = 0; index < blocks.length; index += 1) {
@@ -281,25 +341,37 @@ function renderBlocks(blocks: readonly Block[]): string {
     const next = blocks[index + 1];
 
     if (block.kind === "initials" && next?.kind === "signature") {
-      html += `<div class="foot">${renderBlock(block)}${renderBlock(next)}</div>`;
+      html += `<div class="foot">${renderBlock(block, pictures)}${renderBlock(next, pictures)}</div>`;
       index += 1;
     } else {
-      html += renderBlock(block);
+      html += renderBlock(block, pictures);
     }
   }
 
   return html;
 }
 
+/** The logos whose pictures the page of this snapshot needs. */
+export function logosNamedBy(
+  snapshot: unknown
+): Pick<SnapshotLogo, "id" | "sha256">[] {
+  return readBlocks(isRecord(snapshot) ? snapshot.blocks : undefined).flatMap(
+    (block) => (block.logos ?? []).map(({ id, sha256 }) => ({ id, sha256 }))
+  );
+}
+
 /** The whole HTML page of a document snapshot. */
 export function renderDocumentHtml(
   snapshot: unknown,
-  options: { revoked?: boolean } = {}
+  options: { revoked?: boolean; pictures?: LogoPictures } = {}
 ): string {
   const record = isRecord(snapshot) ? snapshot : {};
   const title = textOf(record.title) ?? "Dokumen";
   const number = textOf(record.number);
-  const body = renderBlocks(readBlocks(record.blocks));
+  const body = renderBlocks(
+    readBlocks(record.blocks),
+    options.pictures ?? new Map()
+  );
   const mark = options.revoked
     ? '<div class="revoked-mark" role="note">DICABUT</div>'
     : "";

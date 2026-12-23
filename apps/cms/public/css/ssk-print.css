@@ -103,7 +103,8 @@ dd::before {
 }
 
 /* Every office below the government is bold. */
-.letterhead > p + p {
+.letterhead > p + p,
+.names > p + p {
   font-weight: 700;
 }
 
@@ -115,6 +116,34 @@ dd::before {
   font-size: 9pt;
   margin-top: 1mm;
   text-transform: none;
+}
+
+/*
+ * The logo of the region at the left, that of the institution at the right (REQ-080).
+ * Both sides are kept when there is one logo, so the names stay in the middle.
+ */
+.logos {
+  display: grid;
+  grid-template-columns: 22mm minmax(0, 1fr) 22mm;
+  column-gap: 3mm;
+  align-items: center;
+}
+
+.logos img {
+  width: 22mm;
+  height: 22mm;
+  object-fit: contain;
+  /* The text that stands for a picture that cannot be read. */
+  font-size: 8pt;
+  text-transform: none;
+}
+
+.names {
+  grid-column: 2;
+}
+
+.logos .right {
+  grid-column: 3;
 }
 
 /* The duty letter. */

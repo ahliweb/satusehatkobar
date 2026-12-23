@@ -22,7 +22,7 @@ export const LOGO_MAX_SIDE_PX = 4000;
 
 export const LOGO_MESSAGES = {
   missing: "Pilih berkas gambar.",
-  size: "Gambar melebihi 1 MiB.",
+  size: "Gambar melebihi 1 MB.",
   type: "Isi berkas bukan PNG atau JPEG.",
   side: "Sisi gambar paling panjang 4000 piksel.",
   unreadable: "Ukuran gambar tidak terbaca dari berkasnya.",

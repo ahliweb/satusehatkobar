@@ -35,13 +35,17 @@ import {
   type SnapshotMemberFacts,
   type TemplateBlockFacts
 } from "../domain/document-issue";
-import { DEFAULT_TRAVEL_ORDER_ISSUER } from "../domain/letter-forms";
+import {
+  DEFAULT_TRAVEL_ORDER_ISSUER,
+  type SnapshotLogo
+} from "../domain/letter-forms";
 import { roleLabel } from "../domain/ssk-labels";
 import {
   wibCalendarDay,
   type SskDocumentType
 } from "../domain/version-validation";
 import { getDocumentView, type DocumentView } from "./document-directory";
+import { readLetterheadLogos } from "./logo-directory";
 import { scopePredicate } from "./duty-order-directory";
 import { readRoundSteps } from "./duty-order-approval";
 import { resolveEffectiveTemplate } from "./document-template-directory";
@@ -365,7 +369,8 @@ async function findStSigner(
 
 /**
  * The letterhead of the institution: the offices above it and itself, the last three
- * (the government, the department, the institution), then its address and contact.
+ * (the government, the department, the institution), then its address and contact, and
+ * the logos in force.
  */
 async function readLetterhead(
   tx: Bun.SQL,
@@ -376,6 +381,7 @@ async function readLetterhead(
   institutionName: string;
   address: string | null;
   contact: string | null;
+  logos: SnapshotLogo[];
 }> {
   const chain = (await tx`
     WITH RECURSIVE chain AS (
@@ -391,20 +397,26 @@ async function readLetterhead(
     SELECT office_name FROM chain ORDER BY depth DESC
   `) as { office_name: string }[];
   const unit = (await tx`
-    SELECT u.letterhead_address, u.letterhead_contact
+    SELECT u.id, u.letterhead_address, u.letterhead_contact
     FROM awcms_ssk_units u
     WHERE u.tenant_id = ${tenantId} AND u.office_id = ${institutionOfficeId}::uuid
   `) as {
+    id: string;
     letterhead_address: string | null;
     letterhead_contact: string | null;
   }[];
   const names = chain.map((row) => row.office_name);
+  const institutionName = names[names.length - 1] ?? "";
 
   return {
     names,
-    institutionName: names[names.length - 1] ?? "",
+    institutionName,
     address: unit[0]?.letterhead_address ?? null,
-    contact: unit[0]?.letterhead_contact ?? null
+    contact: unit[0]?.letterhead_contact ?? null,
+    logos: await readLetterheadLogos(tx, tenantId, {
+      unitId: unit[0]?.id ?? null,
+      name: institutionName
+    })
   };
 }
 
@@ -646,6 +658,7 @@ export async function issueDocuments(
     unitName: order.unit_name,
     unitAddress: letterhead.address,
     unitContact: letterhead.contact,
+    logos: letterhead.logos,
     institutionName: letterhead.institutionName,
     title: text(orderPart.title) ?? "",
     taskText: text(orderPart.taskText) ?? "",
