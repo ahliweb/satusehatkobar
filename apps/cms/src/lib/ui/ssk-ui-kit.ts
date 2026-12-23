@@ -242,7 +242,7 @@ const reader = {
 const usable = (node: unknown): node is HTMLElement =>
   node instanceof HTMLElement &&
   node.getClientRects().length > 0 &&
-  !node.matches(":disabled, [inert] *");
+  !node.matches(":disabled");
 
 /** Nobody has the keyboard. A reader who has gone on elsewhere, or to a dialog, keeps it. */
 function keyboardIsFree(): boolean {
@@ -288,9 +288,9 @@ export function goOnAt(value: string | null | undefined, name = ""): void {
 }
 
 /**
- * Gives the keyboard back: to the same control, also when it was drawn again; else to
- * another one about the same record. Once every action has ended it goes to the heading
- * of the section, or to the message.
+ * Gives the keyboard back to the same control, also when that was drawn again. If it is
+ * gone, then once every action has ended: to another control about the same record, to
+ * the heading of the section, or to the message.
  */
 export function resume(): void {
   const { control, heading, running, told } = reader;
@@ -300,16 +300,15 @@ export function resume(): void {
     .getAttributeNames()
     .find((attribute) => attribute.startsWith("data-ssk-"));
   const value = name ? control.getAttribute(name)! : "";
-  const target = [
-    control,
-    control.id
-      ? document.getElementById(control.id)
-      : name &&
-        document.querySelector<HTMLElement>(`[${name}="${CSS.escape(value)}"]`),
+  const same = control.id
+    ? document.getElementById(control.id)
+    : name && document.querySelector(`[${name}="${CSS.escape(value)}"]`);
+  const others = running === 0 && [
     /^[0-9a-f-]{36}$/.test(value) && controlsAbout(value)[0],
-    running === 0 && document.getElementById(heading),
-    running === 0 && told
-  ].find(usable);
+    document.getElementById(heading),
+    told
+  ];
+  const target = [same, ...(others || [])].find(usable);
 
   if (target) focusOn(target);
 }

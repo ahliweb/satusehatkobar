@@ -11,7 +11,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness } from "./harness";
-import { hold } from "./helpers";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -233,6 +233,27 @@ async function press(
   release();
 }
 
+/**
+ * From now on each answer is there before the browser draws again. Until then the button
+ * that is switched off has the focus, which other browsers leave there for good.
+ */
+const answerAtOnce = (page: Page) =>
+  page.evaluate(() => {
+    window.fetch = (async (url, { method = "GET", headers, body } = {}) => {
+      const request = new XMLHttpRequest();
+
+      request.open(method, String(url), false);
+      new Headers(headers).forEach((value, name) =>
+        request.setRequestHeader(name, value)
+      );
+      request.send(body as string | null);
+      const { status, responseText } = request;
+      const json = async () => JSON.parse(responseText);
+
+      return { ok: status < 400, status, json } as Response;
+    }) as typeof fetch;
+  });
+
 type Case = {
   name: string;
   run: (page: Page) => Promise<unknown>;
@@ -389,6 +410,17 @@ const ROW: Case[] = [
       await visit(page, "/");
       await press(page, "[data-ssk-edit-unit]");
       await press(page, "#ssk-unit-submit", `${UNITS}/*`);
+      await expect(page.locator("#ssk-units-flash")).toBeVisible();
+    },
+    at: "[data-ssk-edit-unit]"
+  },
+  {
+    name: "saving a unit where the pressed button keeps the focus, as in Firefox",
+    run: async (page) => {
+      await visit(page, "/");
+      await press(page, "[data-ssk-edit-unit]");
+      await answerAtOnce(page);
+      await press(page, "#ssk-unit-submit");
       await expect(page.locator("#ssk-units-flash")).toBeVisible();
     },
     at: "[data-ssk-edit-unit]"
@@ -710,6 +742,24 @@ test.describe("the keyboard goes on at the first new row of", () => {
   }
 });
 
+test("the page scrolls to where the keyboard goes on, whatever an older message says", async ({
+  page
+}) => {
+  const row = page.locator("[data-ssk-edit-unit]").first();
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await visit(page, "/");
+  await page.locator("[data-ssk-areas]").first().press("Enter");
+  await page.locator("#ssk-areas-submit").press("Enter");
+  await expect(page.locator("#ssk-areas-flash")).toBeVisible();
+  await row.press("Enter");
+  await page.locator("[data-ssk-cancel-edit]").focus();
+  await expect(row).not.toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(row).toBeFocused();
+  await expectInView(row);
+});
+
 test.describe("a list that is drawn again under the reader", () => {
   const second = {
     ...PERSON,
@@ -812,16 +862,36 @@ test.describe("an answer that comes late", () => {
     await expect(elsewhere).toBeFocused();
   });
 
-  test("does not scroll the page back to the button", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 400 });
-    await visit(page, "/documents");
-    const release = await hold(page, `${LEDGER}?**`, "reads");
+  for (const [how, scrollUp] of Object.entries({
+    "the wheel": (page: Page) => page.mouse.wheel(0, -9999),
+    "the keys": (page: Page) => page.keyboard.press("Home"),
+    "a finger": async (page: Page) => {
+      const touch = await page.context().newCDPSession(page);
 
-    await page.locator("#ssk-doc-ledger-apply").press("Enter");
-    await expect(page.locator("body")).toBeFocused();
-    await page.evaluate(() => scrollTo(0, 0));
-    release();
-    await expect(page.locator("#ssk-doc-ledger-apply")).toBeFocused();
-    expect(await page.evaluate(() => scrollY)).toBe(0);
-  });
+      await touch.send("Input.synthesizeScrollGesture", {
+        x: 600,
+        y: 200,
+        yDistance: 9999,
+        speed: 99999,
+        gestureSourceType: "touch"
+      });
+    }
+  })) {
+    test(`does not pull a reader back who has scrolled on with ${how}`, async ({
+      page
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 400 });
+      await visit(page, "/documents");
+      const release = await hold(page, `${LEDGER}?**`, "reads");
+
+      await page.locator("#ssk-doc-ledger-apply").press("Enter");
+      await expect(page.locator("body")).toBeFocused();
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      await scrollUp(page);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      release();
+      await expect(page.locator("#ssk-doc-ledger-apply")).toBeFocused();
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+  }
 });
