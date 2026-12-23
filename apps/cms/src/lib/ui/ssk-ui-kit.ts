@@ -403,6 +403,7 @@ function followed<T>(
     document.addEventListener(input, onInput, { passive: true });
 
   return async (given) => {
+    dropPasteNotices(document.body);
     // Not every browser moves the focus to a button that is clicked.
     remember(pressed(given));
     // An earlier action still runs: the reader has gone on from it to this one.
@@ -562,7 +563,6 @@ export function showErrors(
   form
     .querySelectorAll("[aria-invalid]")
     .forEach((node) => node.removeAttribute("aria-invalid"));
-  dropPasteNotices(form);
 
   const items: Node[] = [];
 
@@ -621,6 +621,14 @@ export function refusedFields(
   return Array.isArray(fields)
     ? fields.filter((entry) => entry.field && entry.message)
     : [];
+}
+
+/** The server's words about one field, when the refusal names it. */
+export function wordsAbout(
+  failure: SskApiFailure,
+  field: string
+): string | undefined {
+  return refusedFields(failure).find((entry) => entry.field === field)?.message;
 }
 
 /** Server field names to the ids of one form (`steps.2.roleKey` is looked up as `steps`). */
@@ -773,7 +781,8 @@ export function section(
  * The words of a list that could not be read, with a retry button when a retry can
  * help. `secondFactor` is for a list behind a permission that needs an enrolled
  * second factor (OD-11): "try again later" would be wrong there, because only
- * enrolling helps.
+ * enrolling helps. `search` is the label of the search box of the list, for a search
+ * that the server refuses (rule 17 of docs/ssk/ux.md).
  */
 export function listProblem(
   target: HTMLElement,
@@ -784,10 +793,12 @@ export function listProblem(
     loadError: string;
     retry: string;
     secondFactor?: string;
+    search?: string;
   }
 ): void {
   const secondFactor =
     failure.code === "MFA_ENROLMENT_REQUIRED" ? words.secondFactor : undefined;
+  const wrongSearch = words.search && wordsAbout(failure, "search");
 
   fill(
     target,
@@ -796,9 +807,11 @@ export function listProblem(
       { class: "state-notice state-notice--error", role: "alert" },
       failure.code === "ACCESS_DENIED"
         ? words.denied
-        : (secondFactor ?? words.loadError)
+        : wrongSearch
+          ? `${words.search}: ${wrongSearch}`
+          : (secondFactor ?? words.loadError)
     ),
-    failure.code === "ACCESS_DENIED"
+    failure.code === "ACCESS_DENIED" || wrongSearch
       ? null
       : el(
           "button",

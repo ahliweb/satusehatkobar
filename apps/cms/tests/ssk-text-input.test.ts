@@ -35,9 +35,11 @@ import {
   TEXTS_OF_SEVERAL_LINES
 } from "../src/modules/ssk/domain/text-input";
 import {
+  contractRouteFiles,
   contractTexts,
   SSK_ROUTES,
-  sskRouteFiles
+  sskRouteFiles,
+  textsOf
 } from "./support/ssk-contract-texts";
 import { HOSTILE_TEXTS, type Verdict } from "./support/ssk-hostile-texts";
 
@@ -249,6 +251,28 @@ describe("the texts of a body (ALG-013 points 1, 3, 4 and 6)", () => {
 });
 
 describe("no path goes around the rule", () => {
+  test("the contract knows every route, so every text is in the lists of these tests", () => {
+    expect(sskRouteFiles.length).toBeGreaterThan(35);
+    expect(
+      sskRouteFiles.filter((file) => !contractRouteFiles.has(file))
+    ).toEqual([]);
+  });
+
+  test("a part of the contract that these tests cannot read is not passed over", () => {
+    const text = { type: "string" };
+
+    for (const schema of [
+      { oneOf: [text, { type: "null" }] },
+      { anyOf: [text] },
+      { allOf: [{ properties: { note: text } }] },
+      { additionalProperties: text },
+      { additionalProperties: true },
+      { properties: { open: { patternProperties: { "^x": text } } } }
+    ]) {
+      expect(() => textsOf(schema, "body")).toThrow("body");
+    }
+  });
+
   test("the texts of several lines are the ones that the contract marks", () => {
     const marked = contractTexts.filter((text) => text.lines);
 

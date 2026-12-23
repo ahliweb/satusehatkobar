@@ -79,6 +79,7 @@ import {
   stepUpDialog,
   summaryBox,
   table,
+  wordsAbout,
   type FailureWords,
   type FieldErrors,
   type FieldSpec,
@@ -394,7 +395,7 @@ export function mountSskMasterData(
             ? say("denied")
             : result.code === "MFA_ENROLMENT_REQUIRED"
               ? say("errSecondFactor")
-              : say("pickerError");
+              : (wordsAbout(result, "search") ?? say("pickerError"));
 
         return;
       }
@@ -1079,12 +1080,17 @@ export function mountSskMasterData(
     const same = state.revoking?.id === holder.id;
 
     if (!result.ok) {
+      const wrongReason = wordsAbout(result, "reason");
+
       revoke.refuse(
         same,
         (why) => say("notRevoked", { holder: holder.holderName, reason: why }),
-        result.code === "STATE_CONFLICT"
-          ? say("errTermEnded")
-          : failureText(result, words)
+        wrongReason
+          ? undefined
+          : result.code === "STATE_CONFLICT"
+            ? say("errTermEnded")
+            : failureText(result, words),
+        wrongReason
       );
 
       return;

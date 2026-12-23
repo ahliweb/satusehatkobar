@@ -174,7 +174,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 762.100 B (terukur 761.967 B) beserta satu paragraf docblock; selisih 2.616 B: tempat papan ketik sesudah tindakan di kit bersama, dan layar unit yang memuat ulang data yang diubah orang lain | S1/36 (#272) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Dua msgid: unit atau wilayah kerja yang berubah sejak dibuka sudah dimuat ulang | S1/36 (#272) |
 | `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: dua berkas uji | S1/36 (#272) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 763.300 B (terukur 763.195 B) beserta satu paragraf docblock; selisih 1.228 B: pembersih teks yang ditempel dan pemberitahuannya di kit bersama | S1/37 (#276) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 763.600 B (terukur 763.446 B) beserta satu paragraf docblock; selisih 1.479 B: pembersih teks yang ditempel dan pemberitahuannya di kit bersama, serta pesan server pada alasan dan pencarian yang ditolak | S1/37 (#276) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Satu msgid: jumlah karakter tak terlihat yang dibersihkan dari teks yang ditempel | S1/37 (#276) |
 | `apps/cms/openapi/awcms-public-api.src.yaml` | Isi tag "Satu Sehat Kobar" ditulis ulang: cakupan modul sekarang, NIP yang disamarkan, izin rincian biaya, dan aturan teks isian | S1/37 (#276) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: isi tag yang sama, dan dua berkas uji | S1/37 (#276) |
@@ -185,7 +185,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-24 - v0.41.0
 
-- Baris S1/37 (#276): `APP_BUDGET_BYTES` 763.300 B, satu kalimat di `locales`, isi tag kontrak, dan hasil bangkitan.
+- Baris S1/37 (#276): `APP_BUDGET_BYTES` 763.600 B, satu kalimat di `locales`, isi tag kontrak, dan hasil bangkitan.
 
 ### 2026-12-23 - v0.40.0
 

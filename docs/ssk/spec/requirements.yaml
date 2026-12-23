@@ -1373,7 +1373,7 @@ requirements:
     scenarios:
       - Given judul agenda dengan pengatur arah tulisan, When agenda disimpan lewat API, Then sistem menolaknya dengan VALIDATION_ERROR yang menyebut isian, kode HIDDEN_CHARACTER, dan posisinya, tanpa mengulang isinya.
       - Given teks dengan karakter NUL di isian mana pun, When teks itu dikirim, Then jawabannya 400 dan tidak ada yang tersimpan.
-      - Given uraian tugas dengan baris baru dan tab, When draf ST disimpan, Then teksnya tersimpan apa adanya.
+      - Given uraian tugas dengan baris baru dan tab, When draf ST disimpan, Then baris baru dan tabnya ikut tersimpan.
       - Given judul agenda dengan baris baru, When agenda disimpan lewat API, Then sistem menolaknya, sebab judul hanya satu baris.
       - Given keterangan agenda dengan emoji gabungan, When agenda disimpan, Then teksnya diterima.
       - Given keterangan sumber dana yang hurufnya disusun dari dua karakter, When butir itu disimpan, Then yang tersimpan adalah bentuk satu karakternya.

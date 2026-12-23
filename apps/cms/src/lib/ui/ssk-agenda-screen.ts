@@ -517,7 +517,8 @@ export function mountSskAgendaList(
         {
           denied: text.listDenied,
           loadError: text.listError,
-          retry: say("retry")
+          retry: say("retry"),
+          search: say("fieldSearch")
         }
       );
 

@@ -7,13 +7,23 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { YAML } from "bun";
 
+/** What `textsOf` does not follow. A text behind one of these would go untested. */
+const UNREAD = [
+  "oneOf",
+  "anyOf",
+  "allOf",
+  "prefixItems",
+  "patternProperties"
+] as const;
+
 type Schema = {
   $ref?: string;
   type?: string | string[];
   properties?: Record<string, Schema>;
   items?: Schema;
+  additionalProperties?: boolean | Schema;
   "x-multiline"?: true;
-};
+} & Partial<Record<(typeof UNREAD)[number], unknown>>;
 type Operation = {
   operationId: string;
   parameters?: { $ref?: string; name?: string; in?: string }[];
@@ -77,10 +87,25 @@ const built = Object.entries(contract.paths).flatMap(([url, operations]) => {
     : [];
 });
 
+/** The route files that answer an operation of the contract. */
+export const contractRouteFiles: ReadonlySet<string> = new Set(
+  built.map(({ at }) => at.routeFile)
+);
+
 /** The texts of a schema by path, the first entry of a list standing for all of them. */
-function textsOf(schema: Schema, at = ""): { field: string; lines: boolean }[] {
+export function textsOf(
+  schema: Schema,
+  at = ""
+): { field: string; lines: boolean }[] {
   if (schema.$ref) {
     return textsOf(contract.components.schemas[lastOf(schema.$ref)]!, at);
+  }
+
+  const unread: string[] = UNREAD.filter((key) => Object.hasOwn(schema, key));
+
+  if (schema.additionalProperties) unread.push("additionalProperties");
+  if (unread.length > 0) {
+    throw new Error(`textsOf() cannot read ${unread.join(", ")} at "${at}".`);
   }
 
   const under = (key: string) => (at ? `${at}.${key}` : key);

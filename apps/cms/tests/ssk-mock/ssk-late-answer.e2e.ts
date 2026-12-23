@@ -13,7 +13,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView, hold, pressAt } from "./helpers";
+import { expectCleanPastes, expectInView, hold, pressAt } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -859,6 +859,13 @@ const REASONS = [
 ];
 
 for (const { name, path, field, send, fill } of REASONS) {
+  test(`TST-081-9: ${name}: a paste into the reason is cleaned`, async ({
+    page
+  }) => {
+    await fill(page);
+    await expectCleanPastes(page);
+  });
+
   test(`TST-081-1: ${name}: the reason that is refused says at which place`, async ({
     page
   }) => {

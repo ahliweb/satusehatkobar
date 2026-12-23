@@ -608,7 +608,7 @@ Sistem HARUS menolak teks isian yang memuat karakter kendali, pengatur arah tuli
 
 - **TST-081-1:** Given judul agenda dengan pengatur arah tulisan, When agenda disimpan lewat API, Then sistem menolaknya dengan VALIDATION_ERROR yang menyebut isian, kode HIDDEN_CHARACTER, dan posisinya, tanpa mengulang isinya.
 - **TST-081-2:** Given teks dengan karakter NUL di isian mana pun, When teks itu dikirim, Then jawabannya 400 dan tidak ada yang tersimpan.
-- **TST-081-3:** Given uraian tugas dengan baris baru dan tab, When draf ST disimpan, Then teksnya tersimpan apa adanya.
+- **TST-081-3:** Given uraian tugas dengan baris baru dan tab, When draf ST disimpan, Then baris baru dan tabnya ikut tersimpan.
 - **TST-081-4:** Given judul agenda dengan baris baru, When agenda disimpan lewat API, Then sistem menolaknya, sebab judul hanya satu baris.
 - **TST-081-5:** Given keterangan agenda dengan emoji gabungan, When agenda disimpan, Then teksnya diterima.
 - **TST-081-6:** Given keterangan sumber dana yang hurufnya disusun dari dua karakter, When butir itu disimpan, Then yang tersimpan adalah bentuk satu karakternya.

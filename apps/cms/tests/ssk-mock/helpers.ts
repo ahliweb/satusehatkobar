@@ -1,6 +1,6 @@
 /**
  * What the suites of this folder share: an answer that is held back until the test
- * lets it go, and the question whether a reader sees a node without scrolling.
+ * lets it go, the question whether a reader sees a node without scrolling, and a paste.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 
@@ -56,4 +56,44 @@ export async function expectInView(node: Locator): Promise<void> {
       })
     )
     .toBe("in view");
+}
+
+/** Pastes into the field that has the keyboard, on the clipboard of the browser. */
+export async function paste(page: Page, text: string): Promise<void> {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin
+  });
+  await page.evaluate((given) => navigator.clipboard.writeText(given), text);
+  await page.keyboard.press("ControlOrMeta+v");
+}
+
+export const pasteCleaned = (count: number): string =>
+  `${count} karakter tak terlihat di teks tempelan sudah dibersihkan.`;
+
+/** What is said about a paste stands in the group of its field. */
+export const pasteNotice = (field: Locator): Locator =>
+  field.locator("xpath=..").getByRole("status");
+
+/**
+ * Rule 17 of docs/ssk/ux.md for every text field that the reader can write in now: in the
+ * open dialog, or else on the page.
+ */
+export async function expectCleanPastes(page: Page): Promise<void> {
+  const dialog = await page.locator("dialog[open]").count();
+  const fields = page
+    .locator(dialog > 0 ? "dialog[open]" : "main")
+    .locator(
+      ":is(input[type=text], input[type=search], textarea):visible:enabled"
+    );
+
+  await expect(fields.first()).toBeVisible();
+
+  for (const field of await fields.all()) {
+    await field.focus();
+    // Some are filled in already, the year of the number book to its full length.
+    await page.keyboard.press("ControlOrMeta+a");
+    await paste(page, "2027\u200b");
+    await expect(pasteNotice(field)).toHaveText(pasteCleaned(1));
+    await expect(field).toHaveValue("2027");
+  }
 }

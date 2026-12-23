@@ -239,7 +239,7 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Aliran:** 1, 2, 3, 4. **Jenis:** pengubahan data. **Risiko:** sedang.
 - **Cara:** (a) pengatur arah tulisan membuat judul atau uraian ST terbaca lain di layar pejabat daripada yang tersimpan; (b) karakter lebar nol atau huruf dalam dua bentuk membuat dua kode atau dua nama tampak sama padahal berbeda, sehingga pemeriksaan kembar dan pencarian meleset; (c) karakter yang tidak dapat disimpan database menggagalkan permintaan dengan galat server, bukan dengan penolakan yang dapat diperbaiki.
 - **Mitigasi:** ALG-013 di satu tempat untuk semua tulis, semua kata kunci, dan rencana bootstrap; pengujian membaca kontrak, jadi rute atau isian baru ikut diperiksa. Teks yang ditempel dibersihkan di depan penulisnya, dan server tetap menolak karakter yang sama.
-- **Sisa risiko:** huruf aksara lain yang bentuknya mirip huruf Latin diterima, karena nama dan istilah asing sah. Karakter tak terlihat di luar daftar standar, misalnya U+00AD, U+2060, dan U+200E, juga masih diterima. Nama pegawai dan nama kantor berasal dari layar platform dan tidak melewati pemeriksaan ini.
+- **Sisa risiko:** huruf aksara lain yang bentuknya mirip huruf Latin diterima, karena nama dan istilah asing sah. Karakter tak terlihat di luar daftar standar, misalnya U+00AD, U+2060, dan U+200E, juga masih diterima. Penyambung U+200D diterima di antara dua emoji mana pun; bila keduanya tidak punya gabungan, teksnya tampak sama dengan yang tanpa penyambung. Nama pegawai dan nama kantor berasal dari layar platform dan tidak melewati pemeriksaan ini.
 - **Bukti yang dituntut:** TST-081-1, TST-081-2, TST-081-7, TST-081-8, TST-081-9.
 
 ## Ditangani fondasi

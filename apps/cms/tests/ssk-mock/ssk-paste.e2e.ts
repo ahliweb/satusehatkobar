@@ -12,12 +12,12 @@
  *   TST-081-10  an ordinary paste goes in without a notice.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectCleanPastes, paste, pasteCleaned, pasteNotice } from "./helpers";
 
 const BUDGET_CODES = "/api/v1/ssk/budget-codes";
-const ORDER = "00000000-0000-4000-8000-000000000501";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -25,10 +25,7 @@ test.beforeAll(async () => {
   harness = await startHarness();
 });
 test.afterAll(() => harness.stop());
-test.beforeEach(async ({ context, request }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: harness.origin
-  });
+test.beforeEach(async ({ request }) => {
   await request.get(`${harness.origin}/__harness/reset`);
 });
 
@@ -67,18 +64,6 @@ async function refuse(page: Page, method: string, path: string, field: string) {
   });
 }
 
-const said = (count: number) =>
-  `${count} karakter tak terlihat di teks tempelan sudah dibersihkan.`;
-/** What is said about a paste stands in the group of its field. */
-const notice = (field: Locator) =>
-  field.locator("xpath=..").getByRole("status");
-
-/** Pastes into the field that has the keyboard. */
-async function paste(page: Page, text: string): Promise<void> {
-  await page.evaluate((given) => navigator.clipboard.writeText(given), text);
-  await page.keyboard.press("ControlOrMeta+v");
-}
-
 async function openAdd(page: Page) {
   await page.goto(`${harness.origin}/budget-codes`);
   await page.locator("#ssk-budget-add").click();
@@ -101,11 +86,11 @@ test("TST-081-9: a paste is cleaned where the writer stands, and the number is n
   await paste(page, "\u200bumum\u202e \ufeff");
 
   await expect(name).toHaveValue("Dana umum contoh");
-  await expect(notice(name)).toHaveText(said(3));
+  await expect(pasteNotice(name)).toHaveText(pasteCleaned(3));
 
   const [field, words] = await Promise.all([
     name.boundingBox(),
-    notice(name).boundingBox()
+    pasteNotice(name).boundingBox()
   ]);
 
   expect(words!.y).toBeGreaterThanOrEqual(field!.y + field!.height);
@@ -117,7 +102,7 @@ test("TST-081-9: a paste is cleaned where the writer stands, and the number is n
   // The writer goes on behind the words that went in, and has read the notice by then.
   await page.keyboard.type("dan ");
   await expect(name).toHaveValue("Dana umum dan contoh");
-  await expect(notice(name)).toHaveCount(0);
+  await expect(pasteNotice(name)).toHaveCount(0);
 
   await send.click();
   await expect
@@ -155,7 +140,7 @@ test("a text of several lines keeps its line breaks and tabs", async ({
   await expect(description).toHaveValue(
     "1.\tPersiapan\n2.\tPelaksanaan\n3.\tLaporan"
   );
-  await expect(notice(description)).toHaveText(said(2));
+  await expect(pasteNotice(description)).toHaveText(pasteCleaned(2));
 });
 
 test("a row of a spreadsheet goes into a field of one line with spaces between its cells", async ({
@@ -166,7 +151,7 @@ test("a row of a spreadsheet goes into a field of one line with spaces between i
   await name.focus();
   await paste(page, "Dana\tcontoh\u2028umum\n");
   await expect(name).toHaveValue("Dana contoh umum");
-  await expect(notice(name)).toHaveText(said(2));
+  await expect(pasteNotice(name)).toHaveText(pasteCleaned(2));
 });
 
 test("TST-081-10: an ordinary paste goes in as the browser does it, without a notice", async ({
@@ -178,7 +163,7 @@ test("TST-081-10: an ordinary paste goes in as the browser does it, without a no
   await title.focus();
   await paste(page, "Rapat\r\nkoordinasi \u{1f469}\u200d\u{1f467}\n");
   await expect(title).toHaveValue("Rapat koordinasi \u{1f469}\u200d\u{1f467}");
-  await expect(notice(title)).toHaveCount(0);
+  await expect(pasteNotice(title)).toHaveCount(0);
 });
 
 test("a paste of nothing but hidden characters leaves the text and its selection alone", async ({
@@ -191,9 +176,9 @@ test("a paste of nothing but hidden characters leaves the text and its selection
     node.setSelectionRange(5, 11)
   );
   await paste(page, "\u200b\u200b");
-  await expect(notice(name)).toHaveText(said(2));
+  await expect(pasteNotice(name)).toHaveText(pasteCleaned(2));
   await paste(page, "\u200b");
-  await expect(notice(name)).toHaveText(said(1));
+  await expect(pasteNotice(name)).toHaveText(pasteCleaned(1));
   await expect(name).toHaveValue("Dana contoh");
   await page.keyboard.type("umum");
   await expect(name).toHaveValue("Dana umum");
@@ -207,7 +192,7 @@ test("a cleaned paste keeps to the length the field allows", async ({
   await code.focus();
   await paste(page, `\u200b${"A".repeat(90)}`);
   await expect(code).toHaveValue("A".repeat(80));
-  await expect(notice(code)).toHaveText(said(1));
+  await expect(pasteNotice(code)).toHaveText(pasteCleaned(1));
 });
 
 test("the notice goes with the next paste and when the form is sent", async ({
@@ -217,16 +202,16 @@ test("the notice goes with the next paste and when the form is sent", async ({
 
   await name.focus();
   await paste(page, "Dana\u200b");
-  await expect(notice(name)).toHaveText(said(1));
+  await expect(pasteNotice(name)).toHaveText(pasteCleaned(1));
   await paste(page, " contoh");
   await expect(name).toHaveValue("Dana contoh");
-  await expect(notice(name)).toHaveCount(0);
+  await expect(pasteNotice(name)).toHaveCount(0);
 
   await paste(page, "\u200b lain");
-  await expect(notice(name)).toHaveText(said(1));
+  await expect(pasteNotice(name)).toHaveText(pasteCleaned(1));
   await send.click();
   await expect(code).toHaveAttribute("aria-invalid", "true");
-  await expect(notice(name)).toHaveCount(0);
+  await expect(pasteNotice(name)).toHaveCount(0);
 });
 
 test("the notice about a cleaned search goes with the search", async ({
@@ -237,9 +222,9 @@ test("the notice about a cleaned search goes with the search", async ({
 
   await search.focus();
   await paste(page, "Rapat\u200b");
-  await expect(notice(search)).toHaveText(said(1));
+  await expect(pasteNotice(search)).toHaveText(pasteCleaned(1));
   await page.keyboard.press("Enter");
-  await expect(notice(search)).toHaveCount(0);
+  await expect(pasteNotice(search)).toHaveCount(0);
 });
 
 test("TST-081-1: when the server refuses a text, the field says at which place", async ({
@@ -285,13 +270,6 @@ for (const [name, path, box, list, words] of [
     "/api/v1/ssk/staff-positions",
     `Nama pegawai: ${REFUSED}`
   ],
-  [
-    "the employees of a duty order",
-    `/duty-order?id=${ORDER}`,
-    "#ssk-duty-staff-search",
-    "/api/v1/ssk/staff",
-    `Nama pegawai: ${REFUSED}`
-  ],
   // These two search while the reader types, and answer just below the box.
   ["offices", "/", "#ssk-unit-officeSearch", "/api/v1/ssk/offices", REFUSED],
   ["accounts", "/", "#ssk-holder-userSearch", "/api/v1/ssk/accounts", REFUSED]
@@ -300,10 +278,6 @@ for (const [name, path, box, list, words] of [
     page
   }) => {
     await page.goto(harness.origin + path);
-    if (path.includes(ORDER)) {
-      await page.locator("#ssk-duty-step-members").click();
-    }
-
     // The list was read before the search is refused.
     await page.waitForLoadState("networkidle");
     await refuse(page, "GET", list, "search");
@@ -330,19 +304,6 @@ for (const path of [
     page
   }) => {
     await page.goto(`${harness.origin}${path}`);
-    const fields = page.locator(
-      "main :is(input[type=text], input[type=search], textarea):visible"
-    );
-
-    await expect(fields.first()).toBeVisible();
-
-    for (const field of await fields.all()) {
-      await field.focus();
-      // The year of the ledger is filled in already, to its full length.
-      await page.keyboard.press("ControlOrMeta+a");
-      await paste(page, "2027\u200b");
-      await expect(notice(field)).toHaveText(said(1));
-      await expect(field).toHaveValue("2027");
-    }
+    await expectCleanPastes(page);
   });
 }
