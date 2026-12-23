@@ -5,10 +5,10 @@
  * This file is the single source of three things that must never drift apart:
  *
  *   1. the columns the export reads and writes (CSV, plus one JSON file per row for
- *      each `jsonb` column);
- *   2. the columns `sql/9027` and `sql/9032` grant to `awcms_ssk_export`, the database
- *      role the export runs as (ADR-SSK-0016; column-level `SELECT`, so a column added
- *      later is NOT readable until someone lists it here and in a migration);
+ *      each `jsonb` column and one picture per row of the logos);
+ *   2. the columns `sql/9027`, `sql/9032` and `sql/9033` grant to `awcms_ssk_export`, the
+ *      database role the export runs as (ADR-SSK-0016; column-level `SELECT`, so a column
+ *      added later is NOT readable until someone lists it here and in a migration);
  *   3. the tables that are NOT exported, each with its reason.
  *
  * `tests/ssk-exit-export.test.ts` and `tests/integration/ssk-export.integration.test.ts`
@@ -27,12 +27,20 @@ export type ExitJsonColumn = {
     "documents" | "rounds" | "round-parts" | "duty-order-agendas" | "templates";
 };
 
+export type ExitPictureColumn = { column: string; directory: string };
+
 export type ExitTable = {
   table: string;
-  /** The columns written to the CSV, in order. Never a `jsonb` column. */
+  /** The columns written to the CSV, in order. Never a `jsonb` or `bytea` column. */
   columns: readonly string[];
   /** The `jsonb` columns, each written as one JSON file per row instead of a CSV cell. */
   json?: readonly ExitJsonColumn[];
+  /**
+   * The `bytea` column of a picture, written as one file per row instead of a CSV cell
+   * (`picturePath` in `domain/exit-export.ts`). Its table records the `media_type` and
+   * the `content_sha256` of the picture.
+   */
+  picture?: ExitPictureColumn;
   /** A total order, so two exports of an unchanged tenant are byte-identical. */
   orderBy: string;
 };
@@ -396,6 +404,24 @@ export const EXIT_TABLES: readonly ExitTable[] = [
       "scan_reason"
     ],
     orderBy: "created_at, id"
+  },
+  {
+    // Ended logos too: a letter names the logos it was issued with (ADR-SSK-0017).
+    table: "awcms_ssk_logos",
+    columns: [
+      "id",
+      "tenant_id",
+      "unit_id",
+      "media_type",
+      "width_px",
+      "height_px",
+      "content_sha256",
+      ...stamp,
+      "retired_at",
+      "retired_by"
+    ],
+    picture: { column: "content", directory: "logos" },
+    orderBy: "created_at, id"
   }
 ];
 
@@ -413,7 +439,11 @@ export const EXIT_TABLE_NAMES: readonly string[] = EXIT_TABLES.map(
   (entry) => entry.table
 );
 
-/** Every column the export may read from a table: the CSV columns and the JSON columns. */
+/** Every column the export may read from a table: those of the CSV, the JSON files and the pictures. */
 export function exitReadableColumns(table: ExitTable): readonly string[] {
-  return [...table.columns, ...(table.json ?? []).map((json) => json.column)];
+  return [
+    ...table.columns,
+    ...(table.json ?? []).map((json) => json.column),
+    ...(table.picture ? [table.picture.column] : [])
+  ];
 }

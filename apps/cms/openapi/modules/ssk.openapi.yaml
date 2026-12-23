@@ -1033,13 +1033,206 @@ paths:
                     $ref: "#/components/schemas/SskBudgetCode"
                   meta:
                     type: object
+  /api/v1/ssk/logos:
+    get:
+      operationId: sskLogoList
+      tags:
+        - Satu Sehat Kobar
+      summary: The logos of the letterhead, place by place
+      description: "Gated by `ssk.units.read`. The places a logo is printed in (REQ-080): that of the region first (`unit` is null), then every active institution other than the dinas in the caller's scope, by name. A place without a logo is included, with `logo` null. `canManage` says where the caller may change the logo: that of the region for the administrator of the dinas only, that of an institution for its own administrator only."
+      x-permission: ssk.units.read
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The places, each with the logo in force.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SskLogoPlace"
+                  meta:
+                    type: object
+    post:
+      operationId: sskLogoUpload
+      tags:
+        - Satu Sehat Kobar
+      summary: Put a logo on the letterhead, or replace it
+      description: "Gated by `ssk.units.manage`. The body is the picture, at most 1 MiB (`413 PAYLOAD_TOO_LARGE`). The type is decided from the CONTENT, not from the name or the header: a body that is no PNG and no JPEG is `415 UNSUPPORTED_FILE`. A side of more than 4000 pixels is `400 VALIDATION_ERROR` at `image`. A refused picture is not stored and the logo in force stays. The logo is printed on the letters issued from now on; the one it replaces is kept, because issued letters name it. The logo of the region is changed by the administrator of the dinas only: another institution's administrator is refused with `403 ACCESS_DENIED`, by the API and by the database. A unit outside the caller's scope answers `404 NOT_FOUND`, like one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
+      x-permission: ssk.units.manage
+      parameters:
+        - name: place
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "`region` for the logo of the region, or the id of an institution other than the dinas for its own."
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "IDEMPOTENCY_CONFLICT: the key was used for another request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: more than 1 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: "UNSUPPORTED_FILE: the content is no PNG and no JPEG."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "201":
+          description: The place, with its new logo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskLogoPlace"
+                  meta:
+                    type: object
+  /api/v1/ssk/logos/{logoId}/image:
+    get:
+      operationId: sskLogoImage
+      tags:
+        - Satu Sehat Kobar
+      summary: The picture of a logo
+      description: "Gated by `ssk.units.read`. The file as it was uploaded, also of a logo that is no longer in force. A picture never changes. Every reader of the tenant may open every logo, because the letters they read print them. Sent with `Cache-Control: no-store` and `nosniff`."
+      x-permission: ssk.units.read
+      parameters:
+        - name: logoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "200":
+          description: The picture.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+  /api/v1/ssk/logos/{logoId}/retire:
+    post:
+      operationId: sskLogoRetire
+      tags:
+        - Satu Sehat Kobar
+      summary: Take a logo off the letterhead
+      description: "Gated by `ssk.units.manage`. The letters issued from now on do not carry the logo; issued letters keep it. A logo that was replaced or taken off already is `409 STATE_CONFLICT`. A logo outside the caller's scope answers `404 NOT_FOUND`, like one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
+      x-permission: ssk.units.manage
+      parameters:
+        - name: logoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "STATE_CONFLICT or IDEMPOTENCY_CONFLICT."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "200":
+          description: The place, without a logo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SskLogoPlace"
+                  meta:
+                    type: object
   /api/v1/ssk/documents/{documentId}/print:
     get:
       operationId: sskDocumentPrint
       tags:
         - Satu Sehat Kobar
       summary: Print view of a document snapshot
-      description: "Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's frozen snapshot and from nothing else. It carries the FULL employee number (REQ-035: the one place that does), so every opening is audited. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, also audited. The page has no script and no external resource (CSP `default-src 'none'`, `nosniff`, `no-store`)."
+      description: "Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's frozen snapshot and from nothing else but the pictures of the logos that snapshot names, embedded in the page. It carries the FULL employee number (REQ-035: the one place that does), so every opening is audited. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, also audited. The page has no script and no external resource (CSP `default-src 'none'` with `img-src data:`, `nosniff`, `no-store`)."
       x-permission: ssk.documents.read
       parameters:
         - name: documentId
@@ -4266,6 +4459,56 @@ components:
             - inactive
         rowVersion:
           type: integer
+    SskLogo:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - mediaType
+        - width
+        - height
+        - byteSize
+        - uploadedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        mediaType:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+        width:
+          type: integer
+          description: In pixels.
+        height:
+          type: integer
+          description: In pixels.
+        byteSize:
+          type: integer
+        uploadedAt:
+          type: string
+          format: date-time
+    SskLogoPlace:
+      type: object
+      additionalProperties: false
+      required:
+        - unit
+        - canManage
+        - logo
+      properties:
+        unit:
+          description: The institution whose logo it is, or null for the region.
+          oneOf:
+            - $ref: "#/components/schemas/SskUnitRef"
+            - type: "null"
+        canManage:
+          type: boolean
+        logo:
+          description: The logo in force, or null.
+          oneOf:
+            - $ref: "#/components/schemas/SskLogo"
+            - type: "null"
     SskDocument:
       type: object
       additionalProperties: false

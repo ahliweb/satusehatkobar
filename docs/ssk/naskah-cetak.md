@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.1`
+- Version: `v0.4.0`
 - Last updated: `2026-12-23`
-- Changeset: `Bagian 6: kertas berkop pra-cetak belum bisa dipakai, diukur pada cetakan (#251). Sebelumnya: Pangkat dan tingkat biaya dicetak dari jabatan yang dicatat admin lembaga (REQ-078, #249); bagian 5 butir 6 mencatat siapa yang berwenang menetapkan tingkat biaya. Sebelumnya: Bagian 2 dibedakan antara ketentuan dan yang sudah dicetak aplikasi; bagian 3 baru tentang blok templat; bagian 6 mencatat logo, tempat penetapan, dan Kode No. sebagai belum didukung (#250, #251). Sebelumnya: Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
+- Changeset: `Bagian 2, 4, dan 6: logo daerah dan logo UPTD tercetak pada kop (REQ-080, #251). Sebelumnya: Bagian 6: kertas berkop pra-cetak belum bisa dipakai, diukur pada cetakan (#251). Sebelumnya: Pangkat dan tingkat biaya dicetak dari jabatan yang dicatat admin lembaga (REQ-078, #249); bagian 5 butir 6 mencatat siapa yang berwenang menetapkan tingkat biaya. Sebelumnya: Bagian 2 dibedakan antara ketentuan dan yang sudah dicetak aplikasi; bagian 3 baru tentang blok templat; bagian 6 mencatat logo, tempat penetapan, dan Kode No. sebagai belum didukung (#250, #251). Sebelumnya: Bagian 4 butir 5: kode klasifikasi jalur kertas ditetapkan 094 (OD-03), belum dipakai di kode. Sebelumnya: Pemetaan pasal tata naskah dinas daerah ke bentuk cetak ST dan SPD.`
 
 Halaman ini menunjukkan ketentuan mana yang diikuti, mana yang hanya usulan, dan mana yang belum dapat dipenuhi. Penyusunnya bukan penasihat hukum.
 
@@ -31,13 +31,13 @@ Diagram menunjukkan dua peraturan yang membentuk templat dan tiga keputusan yang
 
 ## 2. Ketentuan dan penerapannya
 
-Kolom Penerapan menggambarkan cetakan aplikasi. Prototipe mencetak bentuk yang sama, ditambah tempat logo.
+Kolom Penerapan menggambarkan cetakan aplikasi. Prototipe mencetak bentuk yang sama, dengan tulisan di tempat logonya.
 
 | Hal | Ketentuan | Penerapan |
 | --- | --- | --- |
 | Kertas | Pasal 24: HVS A4, paling sedikit 70 gram | Ukuran A4 ditetapkan di halaman cetak; jenis kertas urusan operator |
-| Kop dinas | Lampiran I bagian II.B: logo daerah di kiri, nama perangkat daerah ditebalkan, perbandingan huruf 3 banding 4, Arial | Sama, kecuali logo: aplikasi belum dapat mencetaknya (#251) |
-| Kop puskesmas | Contoh di Lampiran I: pemerintah kabupaten, dinas, nama puskesmas; logo UPTD di kanan | Sama, kecuali kedua logo (#251). Dipakai juga untuk rumah sakit, farmasi, dan laboratorium |
+| Kop dinas | Lampiran I bagian II.B: logo daerah di kiri, nama perangkat daerah ditebalkan, perbandingan huruf 3 banding 4, Arial | Sama. Logo daerah tercetak pada surat yang terbit setelah admin lembaga dinas mengunggahnya (REQ-080) |
+| Kop puskesmas | Contoh di Lampiran I: pemerintah kabupaten, dinas, nama puskesmas; logo UPTD di kanan | Sama. Logo di kanan diunggah admin lembaga itu sendiri (REQ-080). Dipakai juga untuk rumah sakit, farmasi, dan laboratorium |
 | Susunan ST | Lampiran I bagian I.A.2 | Nomor, Dasar, MEMERINTAHKAN, Kepada, Untuk, tempat dan tanggal, tanda tangan. Tempatnya titik-titik untuk diisi tangan |
 | Isi paling sedikit ST | Perbup 2/2024 Pasal 6 ayat (3): pemberi tugas, pelaksana, waktu, tempat | Waktu dan tempat menjadi butir 2 dan 3 pada "Untuk" |
 | Susunan SPD | Lampiran I bagian I.A.3, dua halaman | Sepuluh baris di depan, delapan bagian di belakang |
@@ -67,6 +67,7 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 | Huruf naskah penugasan | Pasal 28 hanya mengatur pengaturan, penetapan, korespondensi, dan khusus | Arial 12, sama dengan korespondensi. Formulir SPD 10 supaya muat |
 | Ruang tepi naskah penugasan | Pasal 30 hanya mengatur korespondensi dan khusus | Kiri 3 cm, kanan 2 cm, bawah 2,5 cm. Halaman belakang SPD boleh lebih rapat di bawah |
 | Kop untuk ST bidang | Tidak disebut | Memakai kop dinas, bukan nama bidang |
+| Ukuran logo | Lampiran I menunjukkan letaknya, tanpa ukuran | Paling lebar dan paling tinggi 22 mm, perbandingan sisinya tetap |
 | Salah ketik pada formulir SPD | Tiga kata di bagian PERHATIAN | Ejaannya diperbaiki; maknanya sama |
 
 ## 5. Yang belum selaras
@@ -80,7 +81,7 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 
 ## 6. Yang belum didukung
 
-- **Logo daerah dan logo UPTD** pada kop. Belum ada tempat mengunggahnya (#251). Kertas berkop pra-cetak juga belum bisa dipakai: teks kop SSK tercetak 1,2 cm dari tepi atas, jadi menimpa kop pada kertas. Templat tanpa blok Kop surat tidak menolong, karena judul surat lalu tercetak 1,6 cm dari tepi atas. Diukur pada PDF 23 Desember 2026. Pemilik memilih logo di aplikasi (OD-30).
+- **Kertas berkop pra-cetak.** Pakai kertas polos: teks kop SSK tercetak 1,2 cm dari tepi atas, jadi menimpa kop pada kertas. Templat tanpa blok Kop surat tidak menolong, karena judul surat lalu tercetak 1,6 cm dari tepi atas. Diukur pada PDF 23 Desember 2026. Pemilik memilih logo di aplikasi (OD-30), bukan kertas berkop.
 - **Tempat penetapan** dan **Kode No.** belum punya sumber data. Keduanya dicetak sebagai titik-titik.
 - **Mengisi pangkat dan tingkat biaya banyak pegawai sekaligus.** Admin lembaga mengisinya satu per satu di layar Unit dan pejabat; belum ada impor.
 - **Kata penyambung** (Pasal 29) pada ST yang lebih dari satu halaman. ST dengan sampai empat pelaksana muat di satu halaman.
@@ -94,6 +95,12 @@ Blok lain (judul, paragraf, nilai, daftar pelaksana, tujuan) tetap ada untuk nas
 Contoh cetaknya ada di [`design/prototype/samples/`](../../design/prototype/samples/duty-and-travel-letters.pdf). `bun run ssk:prototype:check` mencetak ST dan SPD prototipe menjadi PDF dan memastikan jumlah halamannya; uji peramban `ssk-letter-print.e2e.ts` melakukan hal yang sama atas surat yang dibuat fungsi cetak aplikasi dari data contoh. Kesesuaian akhirnya diperiksa operator surat dengan membandingkan cetakan dan Lampiran I pada uji UXT-005.
 
 ## Changelog
+
+### 2026-12-23 - v0.4.0
+
+- Bagian 2: kop memuat logo daerah dan logo UPTD yang diunggah admin lembaga (REQ-080, OD-30, #251). Butir itu keluar dari bagian 6.
+- Bagian 4: ukuran logo 22 mm adalah usulan, karena lampirannya hanya menunjukkan letaknya.
+- Bagian 6: kertas berkop pra-cetak tetap tidak didukung, dan menjadi butir sendiri.
 
 ### 2026-12-23 - v0.3.1
 

@@ -38,6 +38,11 @@
  *              letter office reads no other position of that institution.
  *   ALG-007 6  a signer whose last day is still to come keeps number and rank, also
  *              when they already work elsewhere as well.
+ *   TST-080-1  the letters of a puskesmas carry the logo of the region at the left.
+ *   TST-080-2  a puskesmas prints its own logo at the right; no other letter has it.
+ *   TST-080-6  an issued letter keeps its logos when they are replaced or taken off.
+ *   TST-080-8  every logo has a text that names whose it is (how a letter with logos
+ *              looks: `tests/ssk-mock/ssk-letter-print.e2e.ts`).
  * And every guard of `sql/9021` attacked with a statement that must fail: a gap, a
  * counter that goes down, a number deleted or changed or reused, a number void
  * without its revoked document, a revocation by someone else, SOD-04.
@@ -90,6 +95,7 @@ import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { STANDARD_BLOCKS } from "../../src/lib/ui/ssk-template-screen";
+import { pngImage } from "../support/ssk-logo-image";
 import {
   getDocumentView,
   listDocumentsOfOrder,
@@ -101,6 +107,10 @@ import {
   type IssueOutcome
 } from "../../src/modules/ssk/application/document-issue";
 import { readDocumentForPrint } from "../../src/modules/ssk/application/document-print";
+import {
+  retireLogo,
+  uploadLogo
+} from "../../src/modules/ssk/application/logo-directory";
 import { renderDocumentHtml } from "../../src/modules/ssk/domain/document-print";
 import { BLANK } from "../../src/modules/ssk/domain/letter-forms";
 
@@ -124,6 +134,7 @@ let spdTemplateId = "";
 let bidangExecutors: string[] = [];
 let adminDinas = "";
 let adminPkm = "";
+let adminRs = "";
 let operatorPkm = "";
 
 async function seedBidangExecutor(
@@ -312,7 +323,8 @@ async function printHtml(
   }
 
   return renderDocumentHtml(document.snapshot, {
-    revoked: document.status === "revoked"
+    revoked: document.status === "revoked",
+    pictures: document.pictures
   });
 }
 
@@ -338,28 +350,19 @@ async function actForPkm(
   }
 }
 
-/** The printed ST of an order of the puskesmas that `approver` and then `signer` approve. */
-async function letterOfPkm(
+/** The ST of an order written by `creator` in the puskesmas, approved by `approvers` in turn. */
+async function issuedByPkm(
   tx: Bun.TransactionSQL,
-  approver: string,
-  signer: string
+  approvers: string[],
+  creator = world.users.creatorPkm,
+  unitId = world.units.pkm,
+  executor = world.employments.execPkm
 ): Promise<string> {
-  const ready = await readyOrder(
-    tx,
-    world.users.creatorPkm,
-    world.units.pkm,
-    [world.employments.execPkm],
-    false
-  );
-  const submitted = await submit(
-    tx,
-    world.users.creatorPkm,
-    ready.id,
-    ready.rowVersion
-  );
+  const ready = await readyOrder(tx, creator, unitId, [executor], false);
+  const submitted = await submit(tx, creator, ready.id, ready.rowVersion);
 
   expect(submitted.outcome).toBe("ok");
-  await approveAllAs(tx, ready.id, [approver, signer]);
+  await approveAllAs(tx, ready.id, approvers);
 
   const [order] = (await tx`
     SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders
@@ -375,7 +378,16 @@ async function letterOfPkm(
     throw new Error(`issue refused: ${JSON.stringify(result)}`);
   }
 
-  return printHtml(tx, operatorPkm, result.documents[0]!.id);
+  return result.documents[0]!.id;
+}
+
+/** The printed ST of an order of the puskesmas that `approver` and then `signer` approve. */
+async function letterOfPkm(
+  tx: Bun.TransactionSQL,
+  approver: string,
+  signer: string
+): Promise<string> {
+  return printHtml(tx, operatorPkm, await issuedByPkm(tx, [approver, signer]));
 }
 
 /** Every part is on the page, each after the one before it. */
@@ -439,6 +451,14 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         officeCode: "pkm",
         roles: ["ssk_admin_lembaga"],
         employeeNo: "99700032"
+      })
+    ).userId;
+    adminRs = (
+      await seedPerson({
+        name: "Admin Contoh 03",
+        officeCode: "rs",
+        roles: ["ssk_admin_lembaga"],
+        employeeNo: "99700034"
       })
     ).userId;
     operatorPkm = (
@@ -1584,6 +1604,152 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           "Pembina (IV/a)",
           "99700018"
         ]);
+      });
+    });
+  });
+
+  describe("the logos of the letterhead (REQ-080, ALG-009 item 13)", () => {
+    const REGION = pngImage(60, 72);
+    const OTHER_REGION = pngImage(60, 72, [10, 120, 60]);
+    const OWN = pngImage(72, 60, [160, 30, 30]);
+    const OTHER_OWN = pngImage(72, 60, [90, 40, 140]);
+
+    /** An administrator puts a logo on the letterhead; `null` is the place of the region. */
+    const putLogo = async (
+      tx: Bun.TransactionSQL,
+      by: string,
+      unitId: string | null,
+      content: Uint8Array
+    ): Promise<string> => {
+      const result = await uploadLogo(
+        tx,
+        await enter(tx, by, "ssk.units.manage"),
+        unitId,
+        { mediaType: "image/png", width: 60, height: 60, content }
+      );
+
+      if (result.outcome !== "ok") {
+        throw new Error(`the logo was refused: ${result.outcome}`);
+      }
+
+      return result.place.logo!.id;
+    };
+
+    /** Side, text and picture of every logo that a printed letter draws. */
+    const logosOn = (html: string) =>
+      [
+        ...html.matchAll(
+          /<img class="(\w+)" alt="([^"]*)" src="data:image\/png;base64,([^"]*)">/g
+        )
+      ].map(([, side, alt, data]) => [side, alt, data]);
+    const drawn = (side: string, alt: string, content: Uint8Array) => [
+      side,
+      alt,
+      Buffer.from(content).toString("base64")
+    ];
+
+    /** The letters of the puskesmas come from the puskesmas itself and from its pustu. */
+    const letterOfPustu = (tx: Bun.TransactionSQL) =>
+      issuedByPkm(
+        tx,
+        [world.users.pjPustu, world.users.kepalaTu, world.users.kapus],
+        world.users.creatorPustu,
+        world.units.pustu,
+        world.employments.execPustu
+      );
+
+    test("TST-080-1, TST-080-2, TST-080-8: a puskesmas prints the logo of the region and its own, the dinas that of the region alone", async () => {
+      await rolledBack(async (tx) => {
+        await putLogo(tx, adminDinas, null, REGION);
+        await putLogo(tx, adminPkm, world.units.pkm, OWN);
+        await putLogo(tx, adminRs, world.units.rs, OTHER_OWN);
+
+        const both = [
+          drawn("left", "Logo daerah", REGION),
+          drawn("right", "Logo Kantor pkm", OWN)
+        ];
+
+        expect(
+          logosOn(
+            await letterOfPkm(tx, world.users.kepalaTu, world.users.kapus)
+          )
+        ).toEqual(both);
+        expect(
+          logosOn(await printHtml(tx, operatorPkm, await letterOfPustu(tx)))
+        ).toEqual(both);
+
+        // The ST and the SPD of an order of the dinas.
+        const { documents } = await issued(tx, { withCost: true });
+
+        expect(documents).toHaveLength(2);
+
+        for (const { id } of documents) {
+          expect(
+            logosOn(await printHtml(tx, world.users.operatorDinas, id))
+          ).toEqual([drawn("left", "Logo daerah", REGION)]);
+        }
+      });
+    });
+
+    test("TST-080-6: an issued letter keeps its logos when one is replaced and the other taken off; the next letter has what is in force", async () => {
+      await rolledBack(async (tx) => {
+        const region = await putLogo(tx, adminDinas, null, REGION);
+        const own = await putLogo(tx, adminPkm, world.units.pkm, OWN);
+        const letter = await letterOfPustu(tx);
+        const before = await printHtml(tx, operatorPkm, letter);
+        const [row] = (await tx`
+          SELECT content_snapshot #> '{blocks,0,logos}' AS logos
+          FROM awcms_ssk_documents WHERE id = ${letter}::uuid
+        `) as { logos: unknown }[];
+        const sha256 = (content: Uint8Array) =>
+          new Bun.CryptoHasher("sha256").update(content).digest("hex");
+
+        expect(row!.logos).toEqual([
+          {
+            side: "left",
+            id: region,
+            sha256: sha256(REGION),
+            alt: "Logo daerah"
+          },
+          {
+            side: "right",
+            id: own,
+            sha256: sha256(OWN),
+            alt: "Logo Kantor pkm"
+          }
+        ]);
+        expect(logosOn(before)).toHaveLength(2);
+
+        await putLogo(tx, adminDinas, null, OTHER_REGION);
+        expect(
+          (
+            await retireLogo(
+              tx,
+              await enter(tx, adminPkm, "ssk.units.manage"),
+              own
+            )
+          ).outcome
+        ).toBe("ok");
+        expect(await printHtml(tx, operatorPkm, letter)).toBe(before);
+        expect(
+          logosOn(await printHtml(tx, operatorPkm, await letterOfPustu(tx)))
+        ).toEqual([drawn("left", "Logo daerah", OTHER_REGION)]);
+
+        await putLogo(tx, adminPkm, world.units.pkm, OTHER_OWN);
+        expect(await printHtml(tx, operatorPkm, letter)).toBe(before);
+      });
+    });
+
+    test("TST-080-7: a letter issued before the first logo stays without one", async () => {
+      await rolledBack(async (tx) => {
+        const letter = await letterOfPustu(tx);
+        const before = await printHtml(tx, operatorPkm, letter);
+
+        await putLogo(tx, adminDinas, null, REGION);
+        await putLogo(tx, adminPkm, world.units.pkm, OWN);
+
+        expect(before).not.toContain("<img");
+        expect(await printHtml(tx, operatorPkm, letter)).toBe(before);
       });
     });
   });

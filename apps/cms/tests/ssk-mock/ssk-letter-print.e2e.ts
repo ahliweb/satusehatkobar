@@ -1,6 +1,7 @@
 /**
- * REQ-049 on paper: how many A4 pages a letter takes and what is on them, in a real
- * browser with the real print sheet. The letters are made by the product's own
+ * REQ-049 and REQ-080 on paper: how many A4 pages a letter takes, what is on them and
+ * where its logos stand, in a real browser with the real print sheet and the content
+ * policy of the print operation. The letters are made by the product's own
  * functions from synthetic facts, so no server and no database takes part; the page and
  * the sheet are answered by the test itself. What the rows say is proved by
  * `tests/ssk-document-issue.test.ts`, and that they come from the approved round by
@@ -18,9 +19,13 @@ import {
   type SnapshotFacts
 } from "../../src/modules/ssk/domain/document-issue";
 import {
+  PRINT_CONTENT_POLICY,
   PRINT_STYLESHEET_PATH,
-  renderDocumentHtml
+  renderDocumentHtml,
+  type LogoPicture
 } from "../../src/modules/ssk/domain/document-print";
+import type { SnapshotLogo } from "../../src/modules/ssk/domain/letter-forms";
+import { pngImage } from "../support/ssk-logo-image";
 
 const ORIGIN = "http://ssk-print.test";
 const SHEET = readFileSync(
@@ -60,6 +65,7 @@ const ST: SnapshotFacts = {
   unitName: "Puskesmas Contoh 1",
   unitAddress: "Jalan Contoh Nomor 2, Desa Contoh 1, Provinsi Contoh 00000",
   unitContact: "Telepon 000",
+  logos: [],
   institutionName: "Puskesmas Contoh 1",
   title: "Pembinaan kader posyandu",
   taskText: "Membina kader posyandu di dua desa.",
@@ -103,19 +109,51 @@ const SPD: SnapshotFacts = {
   }
 };
 
+const REGION_LOGO: SnapshotLogo = {
+  side: "left",
+  id: "a2510000-0000-4000-8000-000000000001",
+  sha256: "a".repeat(64),
+  alt: "Logo daerah"
+};
+const OWN_LOGO: SnapshotLogo = {
+  side: "right",
+  id: "a2510000-0000-4000-8000-000000000002",
+  sha256: "b".repeat(64),
+  alt: "Logo Puskesmas Contoh 1"
+};
+/** One picture is tall and the other wide, so that a stretched one would show. */
+const PICTURES = new Map<string, LogoPicture>([
+  [
+    REGION_LOGO.id,
+    { mediaType: "image/png", content: pngImage(60, 120, [20, 90, 160]) }
+  ],
+  [
+    OWN_LOGO.id,
+    { mediaType: "image/png", content: pngImage(120, 60, [160, 30, 30]) }
+  ]
+]);
+const MM = 96 / 25.4;
+/** The width between the margins of an A4 sheet: 21 cm less 3 cm and 2 cm. */
+const PRINTED_WIDTH = 605;
+
 /** Opens a letter of the standard structure, as the print operation answers it. */
 async function openLetter(page: Page, facts: SnapshotFacts): Promise<void> {
   const html = renderDocumentHtml(
     buildDocumentSnapshot(
       STANDARD_BLOCKS[facts.documentType].map((kind) => ({ kind })),
       facts
-    )
+    ),
+    { pictures: PICTURES }
   );
 
   await page.route(`${ORIGIN}/**`, (route) =>
     new URL(route.request().url()).pathname === PRINT_STYLESHEET_PATH
       ? route.fulfill({ contentType: "text/css", body: SHEET })
-      : route.fulfill({ contentType: "text/html; charset=utf-8", body: html })
+      : route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          headers: { "content-security-policy": PRINT_CONTENT_POLICY },
+          body: html
+        })
   );
   await page.goto(`${ORIGIN}/print`);
   // The sheet is in force, or the page count below would say nothing about it.
@@ -243,8 +281,7 @@ test.describe("REQ-049 Bentuk cetak", () => {
     }) => {
       const unbroken = "https://contoh.test/".padEnd(200, "x");
 
-      // The width between the margins of an A4 sheet: 21 cm less 3 cm and 2 cm.
-      await page.setViewportSize({ width: 605, height: 900 });
+      await page.setViewportSize({ width: PRINTED_WIDTH, height: 900 });
       await page.emulateMedia({ media: "print" });
       await openLetter(page, {
         ...facts,
@@ -280,7 +317,7 @@ test.describe("REQ-049 Bentuk cetak", () => {
     test(`axe finds no serious or critical violation on an ${name}`, async ({
       page
     }) => {
-      await openLetter(page, facts);
+      await openLetter(page, { ...facts, logos: [REGION_LOGO, OWN_LOGO] });
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
@@ -293,4 +330,80 @@ test.describe("REQ-049 Bentuk cetak", () => {
       ).toEqual([]);
     });
   }
+});
+
+test.describe("REQ-080 Logo pada kop surat", () => {
+  for (const [label, logos] of [
+    ["the logo of the region", [REGION_LOGO]],
+    ["the logo of the institution", [OWN_LOGO]],
+    ["both logos", [REGION_LOGO, OWN_LOGO]]
+  ] as const) {
+    test(`TST-080-1, TST-080-2, TST-080-8 a letter with ${label}: each at its side, at most 22 mm, the names in the middle`, async ({
+      page
+    }) => {
+      await page.setViewportSize({ width: PRINTED_WIDTH, height: 900 });
+      await page.emulateMedia({ media: "print" });
+      await openLetter(page, {
+        ...ST,
+        // As long as the name of a government gets, on one line beside both logos.
+        letterheadLines: [
+          "Pemerintah Kabupaten Contoh Nama Panjang",
+          ...ST.letterheadLines.slice(1)
+        ],
+        logos
+      });
+
+      const names = (await page.locator(".letterhead .names").boundingBox())!;
+      const line = (await page.locator(".names p").first().boundingBox())!;
+
+      expect(names.x + names.width / 2).toBeCloseTo(PRINTED_WIDTH / 2, 0);
+      expect(line.height).toBeLessThan(2 * 12 * (96 / 72));
+      await expect(page.getByRole("img")).toHaveCount(logos.length);
+
+      for (const { side, alt } of logos) {
+        const logo = page.getByRole("img", { name: alt, exact: true });
+        const box = (await logo.boundingBox())!;
+
+        // Loaded and drawn under the policy, not only present.
+        expect(
+          await logo.evaluate(
+            (image) => (image as HTMLImageElement).naturalWidth
+          )
+        ).toBeGreaterThan(0);
+        await expect(logo).toHaveCSS("object-fit", "contain");
+        expect(box.width).toBeCloseTo(22 * MM, 0);
+        expect(box.height).toBeCloseTo(22 * MM, 0);
+
+        if (side === "left") {
+          expect(box.x).toBeCloseTo(0, 0);
+          expect(box.x + box.width).toBeLessThan(names.x);
+        } else {
+          expect(box.x).toBeGreaterThan(names.x + names.width);
+          expect(box.x + box.width).toBeCloseTo(PRINTED_WIDTH, 0);
+        }
+      }
+
+      // The offices under the government stay bold, the address does not.
+      await expect(page.locator(".names p")).toHaveCount(5);
+      expect(
+        await page
+          .locator(".names p")
+          .evaluateAll((lines) =>
+            lines.map((text) => getComputedStyle(text).fontWeight)
+          )
+      ).toEqual(["400", "700", "700", "400", "400"]);
+    });
+  }
+
+  test("logos take no page more: an ST with four executors is one page, an SPD two", async ({
+    page
+  }) => {
+    const logos = [REGION_LOGO, OWN_LOGO];
+
+    await openLetter(page, { ...ST, logos });
+    expect(await pagesOf(page)).toBe(1);
+    await page.unrouteAll();
+    await openLetter(page, { ...SPD, destinations: places(4), logos });
+    expect(await pagesOf(page)).toBe(2);
+  });
 });

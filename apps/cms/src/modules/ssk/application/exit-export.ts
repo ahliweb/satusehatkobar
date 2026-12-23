@@ -5,6 +5,7 @@
  *
  *   tables/<table>.csv                 one CSV per table (UTF-8, header row, CRLF)
  *   snapshots/<kind>/<row id>.json     one JSON file per frozen snapshot
+ *   logos/<row id>.png or .jpg         the logos of the letterhead, as they were uploaded
  *   files/<document id>/<file id>.pdf  the signed originals, byte for byte
  *   manifest.json                      what was written: rows, bytes, SHA-256, what was left out
  *   SHA256SUMS                         `sha256sum -c` compatible, covers every file above
@@ -20,12 +21,13 @@
  * is the connection string of the role.
  *
  * Reads happen in one `REPEATABLE READ`, read-only transaction, so the tables agree with
- * each other. The folder is written under a `.partial` name, checked by the same
- * verification the operator can run offline (`application/exit-export-verify.ts`), and
- * renamed to its final name only when the copy is sound; a failure removes it. Nothing is
- * ever written over an existing folder. Every export is audited: one row when it starts
- * and one when it ends (`ssk.export.*`), with the operator's id, codes and counts only
- * (REQ-036).
+ * each other. Only the pictures of the logos are read later, one at a time, so that their
+ * number does not decide how much memory an export takes. The folder is written under a
+ * `.partial` name, checked by the same verification the operator can run offline
+ * (`application/exit-export-verify.ts`), and renamed to its final name only when the copy
+ * is sound; a failure removes it. Nothing is ever written over an existing folder. Every
+ * export is audited: one row when it starts and one when it ends (`ssk.export.*`), with
+ * the operator's id, codes and counts only (REQ-036).
  */
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
@@ -42,6 +44,7 @@ import {
   EXIT_FORMAT_VERSION,
   EXIT_SCOPE_CODE,
   isUuid,
+  picturePath,
   sha256OfBytes,
   sha256OfText,
   snapshotText,
@@ -137,7 +140,10 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
   }
 }
 
-/** Reads every exported table of one tenant in one consistent, read-only transaction. */
+/**
+ * Reads every exported table of one tenant in one consistent, read-only transaction. The
+ * pictures are left to {@link readPicture}.
+ */
 async function readTenantTables(
   sql: Bun.SQL,
   tenantId: string,
@@ -158,6 +164,7 @@ async function readTenantTables(
         stopIfAborted(signal);
 
         const select = exitReadableColumns(table)
+          .filter((column) => column !== table.picture?.column)
           .map((column) => `"${column}"::text AS "${column}"`)
           .join(", ");
         // The table, the columns and the order are constants of `domain/exit-tables.ts`
@@ -171,6 +178,35 @@ async function readTenantTables(
       }
 
       return result;
+    },
+    { workClass: "maintenance" }
+  );
+}
+
+/**
+ * Reads one picture. It still belongs to the row that was read before, because a logo
+ * never changes and is never deleted (`sql/9033`).
+ */
+async function readPicture(
+  sql: Bun.SQL,
+  tenantId: string,
+  table: string,
+  column: string,
+  rowId: string
+): Promise<Uint8Array> {
+  return withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) => {
+      await tx.unsafe("SET TRANSACTION READ ONLY");
+
+      // As base64, whatever `bytea_output` says. The names are the constants checked above.
+      const [row] = (await tx.unsafe(
+        `SELECT encode("${column}", 'base64') AS "${column}" FROM ${table} WHERE tenant_id = $1::uuid AND id = $2::uuid`,
+        [tenantId, rowId]
+      )) as RowText[];
+
+      return Buffer.from(row![column]!, "base64");
     },
     { workClass: "maintenance" }
   );
@@ -392,8 +428,20 @@ export async function exportTenant(
         jsonColumns: (table.json ?? []).map((json) => ({
           column: json.column,
           directory: `snapshots/${json.directory}`
-        }))
+        })),
+        picture: table.picture
       });
+
+      if (table.picture) {
+        const { column, directory } = table.picture;
+
+        for (const row of rows) {
+          await track(
+            picturePath(directory, row.id!, row.media_type!),
+            await readPicture(sql, tenantId, table.table, column, row.id!)
+          );
+        }
+      }
 
       for (const json of table.json ?? []) {
         for (const row of rows) {

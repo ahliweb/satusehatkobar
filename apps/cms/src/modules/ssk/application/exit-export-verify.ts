@@ -15,7 +15,8 @@
  *   - every snapshot a table promises exists; a letter hashes to the `content_sha256` the
  *     database recorded for it, and so does a round once its costs and employee numbers
  *     are put back (in a version 1 folder: only the letters that were not masked);
- *   - every signed original has the SHA-256 the database recorded.
+ *   - every logo has its picture, and that and every signed original has the SHA-256 the
+ *     database recorded.
  *
  * Content that does not match its recorded fingerprint is a finding about the source, not
  * about the copy, and is marked `contentMismatch`: `exportTenant` reports it and keeps the
@@ -38,6 +39,7 @@ import {
   isSafeExportPath,
   parseChecksumList,
   parseCsvDocument,
+  picturePath,
   sha256OfBytes,
   type ExitManifest
 } from "../domain/exit-export";
@@ -257,6 +259,39 @@ export async function verifyExportDirectory(
           `${row[roundId]} ${row[partKind]}`,
           `${table.jsonColumns[0]?.directory}/${row[id]}.json`
         );
+      }
+    }
+
+    const picture = EXIT_TABLES.find(
+      (entry) => entry.table === table.table
+    )?.picture;
+
+    if (picture) {
+      const [id, mediaType, recorded] = [
+        "id",
+        "media_type",
+        "content_sha256"
+      ].map((column) => parsed.header.indexOf(column)) as [
+        number,
+        number,
+        number
+      ];
+
+      for (const row of parsed.rows) {
+        const file = picturePath(
+          picture.directory,
+          `${row[id]}`,
+          `${row[mediaType]}`
+        );
+        const content = await read(file);
+
+        claimed.add(file);
+
+        if (content === null) {
+          fail(file, "the picture is missing");
+        } else if (sha256OfBytes(content) !== row[recorded]) {
+          fail(file, "the picture does not match the recorded SHA-256");
+        }
       }
     }
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.8`
+- Version: `v0.2.9`
 - Last updated: `2026-12-23`
-- Changeset: `Bagian 2: siapa mengisi, membaca, dan memakai daftar sumber dana dan kode rekening (REQ-079, #260). Bagian 4 dan 5 mengikutinya. Sebelumnya: Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Changeset: `Bagian 2: siapa mengunggah, melepas, dan melihat logo kop surat (REQ-080, #251). Sebelumnya: Bagian 2: siapa mengisi, membaca, dan memakai daftar sumber dana dan kode rekening (REQ-079, #260). Bagian 4 dan 5 mengikutinya. Sebelumnya: Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -44,6 +44,11 @@ Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antre
 - **Mengisi:** hanya admin lembaga dinas, yaitu pemegang `ssk.budget_codes.manage` yang cakupannya memuat unit tingkat dinas. Admin lembaga puskesmas dan UPTD memegang peran dan izin yang sama, tetapi ditolak API dan database.
 - **Membaca:** semua peran yang membuat, memutuskan, atau memeriksa biaya, di semua lembaga. Daftarnya tidak memuat jumlah uang dan bukan milik satu lembaga.
 - **Memakai:** baris biaya ST hanya menerima butir yang aktif. Database memeriksanya sekali lagi saat baris itu ditulis.
+
+**Logo kop surat** (REQ-080, OD-30) memakai izin unit yang sudah ada, bukan izin baru.
+
+- **Mengunggah dan melepas:** admin lembaga (`ssk.units.manage`, dengan faktor kedua). Logo daerah tercetak pada surat semua lembaga, jadi hanya admin lembaga dinas yang boleh menggantinya. Logo sebuah UPTD hanya diganti admin UPTD itu; admin dinas pun tidak, karena UPTD bukan bagian lembaganya. API dan database memeriksa keduanya.
+- **Melihat:** layarnya hanya memuat bagian logo bagi admin lembaga. API menjawab setiap pemegang `ssk.units.read` dengan logo daerah dan logo lembaga dalam cakupannya, dan database membuka gambarnya bagi setiap aktor SSK di tenant itu, karena pembaca surat harus dapat mencetak logonya. Logo bukan data pribadi dan bukan rahasia.
 
 ## 3. Pemisahan tugas
 
@@ -127,6 +132,10 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-23 - v0.2.9
+
+- Bagian 2: logo daerah hanya diganti admin lembaga dinas, logo UPTD hanya oleh admin UPTD itu (REQ-080, OD-30, #251). Tidak ada izin baru.
 
 ### 2026-12-23 - v0.2.8
 

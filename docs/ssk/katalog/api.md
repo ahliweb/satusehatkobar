@@ -26,9 +26,9 @@
 | `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037, REQ-077 |
 | `sskApprovalDecide` | POST /api/v1/ssk/approval-tasks/{taskId}/decisions | `ssk.duty_decisions.approve` | REQ-016, REQ-017, REQ-018, REQ-019, REQ-037, REQ-077 |
 | `sskDocumentList` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.read` | REQ-026 |
-| `sskDocumentIssue` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.publish` | REQ-023, REQ-025, REQ-050 |
+| `sskDocumentIssue` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.publish` | REQ-023, REQ-025, REQ-050, REQ-080 |
 | `sskDocumentGet` | GET /api/v1/ssk/documents/{documentId} | `ssk.documents.read` | REQ-025 |
-| `sskDocumentPrint` | GET /api/v1/ssk/documents/{documentId}/print | `ssk.documents.read` | REQ-026, REQ-035, REQ-049 |
+| `sskDocumentPrint` | GET /api/v1/ssk/documents/{documentId}/print | `ssk.documents.read` | REQ-026, REQ-035, REQ-049, REQ-080 |
 | `sskSignedFileUpload` | POST /api/v1/ssk/documents/{documentId}/signed-files | `ssk.documents.update` | REQ-027 |
 | `sskSignedFileDownload` | GET /api/v1/ssk/documents/{documentId}/signed-files/{fileId} | `ssk.documents.read` | REQ-027 |
 | `sskDocumentRevoke` | POST /api/v1/ssk/documents/{documentId}/revoke | `ssk.documents.revoke` | REQ-024, REQ-028 |
@@ -44,6 +44,10 @@
 | `sskBudgetCodeList` | GET /api/v1/ssk/budget-codes | `ssk.budget_codes.read` | REQ-079 |
 | `sskBudgetCodeCreate` | POST /api/v1/ssk/budget-codes | `ssk.budget_codes.manage` | REQ-077, REQ-079 |
 | `sskBudgetCodeUpdate` | PATCH /api/v1/ssk/budget-codes/{budgetCodeId} | `ssk.budget_codes.manage` | REQ-079 |
+| `sskLogoList` | GET /api/v1/ssk/logos | `ssk.units.read` | REQ-080 |
+| `sskLogoUpload` | POST /api/v1/ssk/logos | `ssk.units.manage` | REQ-077, REQ-080 |
+| `sskLogoImage` | GET /api/v1/ssk/logos/{logoId}/image | `ssk.units.read` | REQ-080 |
+| `sskLogoRetire` | POST /api/v1/ssk/logos/{logoId}/retire | `ssk.units.manage` | REQ-077, REQ-080 |
 | `sskOfficeHolderList` | GET /api/v1/ssk/office-holders | `ssk.office_holders.read` | REQ-031, REQ-050 |
 | `sskOfficeHolderAssign` | POST /api/v1/ssk/office-holders | `ssk.office_holders.assign` | REQ-031 |
 | `sskOfficeHolderRevoke` | POST /api/v1/ssk/office-holders/{officeHolderId}/revoke | `ssk.office_holders.revoke` | REQ-031 |

@@ -94,6 +94,20 @@ export async function clearSskActorContext(tx: Bun.SQL): Promise<void> {
   }
 }
 
+/**
+ * Does the scope of the present request hold a unit of the dinas? What every institution
+ * shares (the list of budget codes, the regional logo) is written from there only, and
+ * the policies of the database use this same expression. No role holds such a permission
+ * for every unit, so `ssk.scope_all` opens nothing here.
+ */
+export async function scopeHoldsDinas(tx: Bun.SQL): Promise<boolean> {
+  const [row] = (await tx`
+    SELECT 'dinas' = ANY (awcms_ssk_scope_org_levels()) AS holds
+  `) as { holds: boolean }[];
+
+  return row!.holds;
+}
+
 export async function enterSskActorContext(
   tx: Bun.SQL,
   input: { tenantId: string; tenantUserId: string; permissionKey: string }

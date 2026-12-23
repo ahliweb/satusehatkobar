@@ -58,6 +58,7 @@ import {
   seedPublishedPolicy,
   seedPublishedTemplate
 } from "../integration/ssk-version-fixtures";
+import { pngImage } from "../support/ssk-logo-image";
 import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
 import type { SskFileScanner } from "../../src/modules/ssk/application/file-scanner";
 import { resolveSskFileStore } from "../../src/modules/ssk/infrastructure/file-store-resolver";
@@ -1035,6 +1036,82 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     for (const [, rank] of ranks) {
       await expect(page.locator("body")).toContainText(rank);
     }
+  });
+
+  test("REQ-080 TST-080-1, TST-080-2, TST-080-6, TST-080-8: the logos uploaded on the units screen are drawn on the next letter, and stay on it after they are taken off", async ({
+    page
+  }) => {
+    const logos = [
+      {
+        admin: world.admin,
+        place: "region",
+        name: "Logo daerah",
+        width: 40,
+        picture: pngImage(40, 48, [20, 90, 160])
+      },
+      {
+        admin: world.adminLab,
+        place: world.units.lab,
+        name: `Logo ${world.names.lab}`,
+        width: 56,
+        picture: pngImage(56, 48, [160, 60, 20])
+      }
+    ];
+    const flash = page.locator("#ssk-logo-flash");
+
+    for (const logo of logos) {
+      await signIn(page, logo.admin);
+      await page.goto("/admin/ssk-units");
+      await page.locator(`[data-ssk-logo-upload="${logo.place}"]`).click();
+      await page.locator("#ssk-logo-image").setInputFiles({
+        name: "logo.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(logo.picture)
+      });
+      await page.locator("#ssk-logo-upload-submit").click();
+      await expect(flash).toContainText(`${logo.name} disimpan.`);
+    }
+
+    const order = await approvedAndApproved("Surat Berlogo");
+    const issued = await api(
+      operator,
+      "POST",
+      `/api/v1/ssk/duty-orders/${order.id}/documents`,
+      { datedOn: DATED_ON, rowVersion: order.rowVersion }
+    );
+
+    expect(issued.status).toBe(201);
+
+    const [document] = await documentsOf(order.id);
+    // Drawn, not only named: the pictures come with the page, under the platform policy.
+    const expectBothLogos = async () => {
+      await signIn(page, operator);
+      await page.goto(`/api/v1/ssk/documents/${document!.id}/print`);
+
+      const images = page.locator("header.letterhead img");
+
+      await expect(images).toHaveCount(logos.length);
+
+      for (const [index, logo] of logos.entries()) {
+        await expect(images.nth(index)).toHaveAttribute("alt", logo.name);
+        await expect(images.nth(index)).toHaveJSProperty(
+          "naturalWidth",
+          logo.width
+        );
+      }
+    };
+
+    await expectBothLogos();
+
+    for (const logo of logos) {
+      await signIn(page, logo.admin);
+      await page.goto("/admin/ssk-units");
+      await page.locator(`[data-ssk-logo-remove="${logo.place}"]`).click();
+      await page.locator("#ssk-logo-remove-submit").click();
+      await expect(flash).toHaveText(`${logo.name} dilepas dari kop.`);
+    }
+
+    await expectBothLogos();
   });
 
   test("the controls follow the permissions: the creator of an order sees its letters and no control, and nobody outside the letter office can issue", async ({

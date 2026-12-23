@@ -409,6 +409,11 @@ export const BOUNDED_BY_DESIGN: readonly {
       "One row per funding source or account code that a duty order may charge, AUTHORED by the administrator of the dinas; the API stops at five hundred per kind, and the rows never grow with traffic. awcms-one derived product SSK, issue #260 (sql/9032). RETAINED and never purged: a cost line and a letter carry a copy of the code, and the entry is what explains it, also after it is deactivated. No retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). An age-based purge (`executionMode: 'generic'`) would delete a code that is still in use, because one that never changed is an old one. The application role holds no DELETE, and a trigger refuses it for every role (sql/9032)."
   },
   {
+    table: "awcms_ssk_logos",
+    reason:
+      "One row per logo that was ever put on the letterhead, UPLOADED by an administrator: that of the region, and one per institution other than the dinas; the ceiling is the institutions of a district times the number of times one of them changes its logo, never a function of traffic. The API and a check hold a picture to 1 MiB. awcms-one derived product SSK, issue #251 (sql/9033, ADR-SSK-0017). RETAINED and never purged: an issued letter names its logos by id and fingerprint and is printed with them for as long as it exists, also after a logo was replaced. No retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). An age-based purge (`executionMode: 'generic'`) would take the logo off every letter that carries it. The application role holds no DELETE, and a trigger refuses it for every role (sql/9033)."
+  },
+  {
     table: "awcms_ssk_agendas",
     reason:
       "One row per planned activity, AUTHORED by staff; the ceiling is the activities a district plans, a handful per unit per year. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."

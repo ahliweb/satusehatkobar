@@ -15,6 +15,8 @@ import { resolve } from "node:path";
 import { loadSpec, operations, validate, type Operation } from "./lib.ts";
 
 type Json = Record<string, any>;
+/** A valid 1x1 PNG: what the mock serves where the contract declares an image. */
+const PNG_1X1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaGj4DwAFhAKAg3fCzwAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 const failure = (status: number, code: string, message: string, details?: unknown) =>
@@ -57,6 +59,7 @@ export function createHandler(openapi: Json, { idempotency = true } = {}): (requ
     const media = response.content;
     if (media["application/json"]) return json(Number(status), media["application/json"].example);
     if (media["text/html"]) return new Response(media["text/html"].example, { status: Number(status), headers: { "Content-Type": "text/html; charset=utf-8" } });
+    if (media["image/png"]) return new Response(PNG_1X1, { status: Number(status), headers: { "Content-Type": "image/png", "Cache-Control": "no-store" } });
     return new Response("%PDF-1.4\n% mock\n", { status: Number(status), headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store" } });
   };
 }

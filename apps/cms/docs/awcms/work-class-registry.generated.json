@@ -3282,6 +3282,21 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/logos/[logoId]/image.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/logos/[logoId]/retire.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/logos/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/office-holders/[officeHolderId]/revoke.ts",
       "workClass": "interactive",
       "source": "factory"

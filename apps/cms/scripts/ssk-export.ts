@@ -3,10 +3,11 @@
  * (Satu Sehat Kobar, issue S1/24, EXIT-001; ADR-SSK-0016).
  *
  * The exit export of one tenant: a CSV per table, a JSON file per frozen snapshot, the
- * signed originals with their SHA-256, a manifest and a `SHA256SUMS` list, written into
- * a NEW folder (`docs/ssk/blueprint.md` section 8; format and limits in
- * `src/modules/ssk/application/exit-export.ts`). Run by the appointed operator, never on a
- * timer. The folder carries the costs and the full employee numbers: it is confidential.
+ * logos of the letterhead, the signed originals with their SHA-256, a manifest and a
+ * `SHA256SUMS` list, written into a NEW folder (`docs/ssk/blueprint.md` section 8; format
+ * and limits in `src/modules/ssk/application/exit-export.ts`). Run by the appointed
+ * operator, never on a timer. The folder carries the costs and the full employee numbers:
+ * it is confidential.
  *
  * Runs as its own database role, `awcms_ssk_export` (`sql/9027`), connected through
  * `SSK_EXPORT_DATABASE_URL`. The role has no login until the operator gives it one for the

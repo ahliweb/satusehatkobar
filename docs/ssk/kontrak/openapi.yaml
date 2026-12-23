@@ -3696,6 +3696,7 @@ paths:
         - REQ-023
         - REQ-025
         - REQ-050
+        - REQ-080
       parameters:
         - name: dutyOrderId
           in: path
@@ -3995,12 +3996,13 @@ paths:
         - Dokumen
       operationId: sskDocumentPrint
       summary: Tampilan cetak dari cuplikan
-      description: Memuat NIP penuh; setiap pembukaan diaudit.
+      description: "Memuat NIP penuh; setiap pembukaan diaudit. Logo kop surat dimuat di dalam halaman itu sendiri, bukan sebagai berkas kedua."
       x-permission: ssk.documents.read
       x-requirements:
         - REQ-026
         - REQ-035
         - REQ-049
+        - REQ-080
       parameters:
         - name: documentId
           in: path
@@ -6269,6 +6271,524 @@ paths:
                     error:
                       code: DUPLICATE_CODE
                       message: Kode yang sama sedang aktif dengan huruf besar kecil yang berbeda.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/logos:
+    get:
+      tags:
+        - Data induk
+      operationId: sskLogoList
+      summary: Logo kop surat per tempat
+      description: "Tempat logo pada kop surat: logo daerah lebih dulu (unit bernilai null), lalu setiap lembaga aktif selain dinas dalam cakupan ssk.units.read pemanggil, urut nama. Tempat yang belum punya logo ikut dikirim dengan logo bernilai null. canManage bernilai true bila pemanggil boleh mengganti logo di tempat itu: logo daerah hanya oleh admin lembaga dinas, logo lembaga hanya oleh admin lembaga itu."
+      x-permission: ssk.units.read
+      x-requirements:
+        - REQ-080
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Tempat logo dan logonya yang berlaku
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/LogoPlace"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - unit: null
+                      canManage: false
+                      logo:
+                        id: 00000000-0000-4000-8000-000000000801
+                        mediaType: image/png
+                        width: 600
+                        height: 720
+                        byteSize: 84213
+                        uploadedAt: 2027-01-04T02:10:00Z
+                    - unit:
+                        id: 00000000-0000-4000-8000-000000000102
+                        name: Puskesmas Contoh 1
+                        orgLevel: puskesmas
+                        letterCode: PKM-1
+                      canManage: true
+                      logo: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Data induk
+      operationId: sskLogoUpload
+      summary: Mengunggah atau mengganti logo di satu tempat
+      description: "Gambar yang diterima langsung berlaku pada surat yang terbit sesudahnya. Logo sebelumnya berhenti berlaku dan tetap tersimpan, karena surat yang sudah terbit menunjuk kepadanya. Jenis berkas ditetapkan dari isinya, bukan dari nama atau Content-Type: yang bukan PNG atau JPEG dijawab 415 UNSUPPORTED_FILE. Gambar di atas 1 MB (1.048.576 byte) dijawab 413 PAYLOAD_TOO_LARGE, dan yang sisinya di atas 4000 piksel dijawab 400 VALIDATION_ERROR pada image. Logo daerah hanya diganti admin lembaga dinas; admin lembaga lain dijawab 403 ACCESS_DENIED, dan kebijakan baris basis data menolaknya juga. Unit di luar cakupan tulis dijawab 404 seperti unit yang tidak ada."
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-077
+        - REQ-080
+      parameters:
+        - name: place
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "region untuk logo daerah, atau id lembaga selain dinas untuk logo lembaga itu."
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        description: "PNG atau JPEG, paling besar 1 MB. Jenisnya diperiksa dari isi berkas."
+        content:
+          image/png:
+            schema:
+              type: string
+              contentMediaType: image/png
+          image/jpeg:
+            schema:
+              type: string
+              contentMediaType: image/jpeg
+      responses:
+        "201":
+          description: Logo berlaku
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/LogoPlace"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  unit:
+                    id: 00000000-0000-4000-8000-000000000102
+                    name: Puskesmas Contoh 1
+                    orgLevel: puskesmas
+                    letterCode: PKM-1
+                  canManage: true
+                  logo:
+                    id: 00000000-0000-4000-8000-000000000802
+                    mediaType: image/png
+                    width: 512
+                    height: 512
+                    byteSize: 61440
+                    uploadedAt: 2027-01-05T03:20:00Z
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: image
+                            message: Sisi gambar paling panjang 4000 piksel.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                PAYLOAD_TOO_LARGE:
+                  value:
+                    success: false
+                    error:
+                      code: PAYLOAD_TOO_LARGE
+                      message: Gambar melebihi 1 MB.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "415":
+          description: UNSUPPORTED_FILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                UNSUPPORTED_FILE:
+                  value:
+                    success: false
+                    error:
+                      code: UNSUPPORTED_FILE
+                      message: Isi berkas bukan PNG atau JPEG.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/logos/{logoId}/image:
+    get:
+      tags:
+        - Data induk
+      operationId: sskLogoImage
+      summary: Gambar sebuah logo
+      description: "Isi berkas sebagaimana diunggah, juga untuk logo yang sudah tidak berlaku. Gambarnya tidak pernah berubah."
+      x-permission: ssk.units.read
+      x-requirements:
+        - REQ-080
+      parameters:
+        - name: logoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: "Isi berkas, Cache-Control: no-store"
+          content:
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/logos/{logoId}/retire:
+    post:
+      tags:
+        - Data induk
+      operationId: sskLogoRetire
+      summary: Melepas logo dari kop surat
+      description: "Surat yang terbit sesudahnya tidak memuat logo itu; surat yang sudah terbit tetap memuatnya. Logo yang sudah diganti atau dilepas dijawab 409 STATE_CONFLICT. Logo di luar cakupan tulis pemanggil dijawab 404 seperti logo yang tidak ada."
+      x-permission: ssk.units.manage
+      x-requirements:
+        - REQ-077
+        - REQ-080
+      parameters:
+        - name: logoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Tempat itu tidak punya logo lagi
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/LogoPlace"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  unit:
+                    id: 00000000-0000-4000-8000-000000000102
+                    name: Puskesmas Contoh 1
+                    orgLevel: puskesmas
+                    letterCode: PKM-1
+                  canManage: true
+                  logo: null
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Logo ini sudah tidak berlaku. Muat ulang halaman.
                     meta:
                       correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:
@@ -14804,6 +15324,56 @@ components:
             - inactive
         rowVersion:
           type: integer
+    Logo:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - mediaType
+        - width
+        - height
+        - byteSize
+        - uploadedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        mediaType:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+        width:
+          description: Piksel.
+          type: integer
+        height:
+          description: Piksel.
+          type: integer
+        byteSize:
+          type: integer
+        uploadedAt:
+          type: string
+          format: date-time
+    LogoPlace:
+      type: object
+      additionalProperties: false
+      required:
+        - unit
+        - canManage
+        - logo
+      properties:
+        unit:
+          description: "Lembaga pemilik logo, atau null untuk logo daerah."
+          oneOf:
+            - $ref: "#/components/schemas/UnitRef"
+            - type: "null"
+        canManage:
+          type: boolean
+        logo:
+          description: "Logo yang berlaku, atau null."
+          oneOf:
+            - $ref: "#/components/schemas/Logo"
+            - type: "null"
     Agenda:
       type: object
       additionalProperties: false

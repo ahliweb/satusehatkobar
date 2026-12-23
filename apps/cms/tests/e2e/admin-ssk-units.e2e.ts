@@ -2,7 +2,8 @@
  * Stage 11.3 evidence of issue S1/04: the units, office holders and work areas
  * screen (`/admin/ssk-units`, UI-10) against the REAL server and database, for
  * REQ-030, REQ-031, REQ-038 and REQ-039 (TST-030-1 ... TST-039-2), and of its
- * section for the rank and position of the employees (issue #249, REQ-078).
+ * sections for the rank and position of the employees (issue #249, REQ-078) and
+ * for the logos of the letterhead (issue #251, REQ-080).
  *
  * Every scenario drives the page the way an administrator does (the pickers, the
  * forms, the dialogs) and then reads the database to prove what the screen
@@ -30,12 +31,16 @@
  *   written. The accepted-code retry is proved against the harness stand-in in
  *   `tests/ssk-mock/ssk-master-data.e2e.ts`. In the other scenarios the session's
  *   proof is stamped fresh in the database, which is what a verified code does.
+ * - The region logo is one per tenant, and the specs of the write wave share a
+ *   tenant. Only `admin-ssk-documents.e2e.ts` changes it, so the scenarios here use
+ *   the logo of one institution of their own world.
  *
  * The scenarios share one world and depend on each other (a unit registered in
  * one is the parent of the next), so the file runs serially.
  */
 import { test, expect, type Page } from "@playwright/test";
 
+import { pngImage } from "../support/ssk-logo-image";
 import {
   seedSskWorld,
   staleStepUp,
@@ -116,6 +121,32 @@ async function unitRow(letterCode: string) {
   }[];
 
   return rows;
+}
+
+/** Chooses a picture for one place of the letterhead and saves it. */
+async function saveLogo(page: Page, place: string, picture: Uint8Array) {
+  await page.locator(`[data-ssk-logo-upload="${place}"]`).click();
+  await page.locator("#ssk-logo-image").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(picture)
+  });
+  await page.locator("#ssk-logo-upload-submit").click();
+}
+
+const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+
+/** Every logo a unit has had, oldest first. */
+async function logosOf(unitId: string) {
+  const rows = (await world.sql`
+    SELECT media_type, width_px, height_px, encode(content, 'hex') AS content,
+           created_by, retired_by
+    FROM awcms_ssk_logos
+    WHERE tenant_id = ${world.tenantId} AND unit_id = ${unitId}
+    ORDER BY created_at
+  `) as Record<string, unknown>[];
+
+  return rows.map((row) => ({ ...row }));
 }
 
 test.describe("admin ssk units against the real server (issue S1/04)", () => {
@@ -578,12 +609,108 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     );
   });
 
+  test("REQ-080: a health center puts its own logo on the letterhead, replaces it and takes it off, and both pictures are kept", async ({
+    page
+  }) => {
+    const place = world.units.pkm1;
+    const name = `Logo ${world.names.pkm1}`;
+    const flash = page.locator("#ssk-logo-flash");
+    const row = page.locator("#ssk-logo-table tbody tr").filter({
+      has: page.locator(`[data-ssk-logo-upload="${place}"]`)
+    });
+    const first = pngImage(40, 48, [20, 90, 160]);
+    const second = pngImage(56, 48, [160, 60, 20]);
+
+    await openScreen(page, world.adminPkm1);
+    await expect(row).toContainText("Belum ada");
+
+    await saveLogo(page, place, first);
+    await expect(flash).toHaveText(
+      `${name} disimpan. Surat yang terbit mulai sekarang memuatnya.`
+    );
+    // Drawn from the route of the server, under the content policy of the page.
+    await expect(row.getByRole("img", { name })).toHaveJSProperty(
+      "naturalWidth",
+      40
+    );
+
+    await saveLogo(page, place, second);
+    await expect(row.getByRole("img", { name })).toHaveJSProperty(
+      "naturalWidth",
+      56
+    );
+
+    await page.locator(`[data-ssk-logo-remove="${place}"]`).click();
+    await page.locator("#ssk-logo-remove-submit").click();
+    await expect(flash).toHaveText(`${name} dilepas dari kop.`);
+    await expect(row).toContainText("Belum ada");
+
+    const by = {
+      media_type: "image/png",
+      created_by: world.adminPkm1.tenantUserId,
+      retired_by: world.adminPkm1.tenantUserId
+    };
+
+    expect(await logosOf(place)).toEqual([
+      { ...by, width_px: 40, height_px: 48, content: hex(first) },
+      { ...by, width_px: 56, height_px: 48, content: hex(second) }
+    ]);
+  });
+
+  test("REQ-080 TST-080-3, TST-080-4: a health center cannot change the region logo or that of another institution, and a script named as a picture is not stored", async ({
+    page
+  }) => {
+    const own = world.units.pkm2;
+    const picture = pngImage(32, 32);
+    // A hidden button protects nothing: the same session calls the API itself.
+    const send = async (place: string, content: Uint8Array | string) => {
+      const response = await page.request.post(
+        `/api/v1/ssk/logos?place=${place}`,
+        {
+          headers: {
+            "content-type": "image/png",
+            "idempotency-key": `e2e-logo-${crypto.randomUUID()}`
+          },
+          data: Buffer.from(content)
+        }
+      );
+      const body = (await response.json()) as { error?: { code: string } };
+
+      return [response.status(), body.error?.code ?? "stored"];
+    };
+
+    await openScreen(page, world.adminPkm2);
+    await expect(
+      page.locator("#ssk-logo-table tbody tr").first()
+    ).toContainText("Diatur admin dinas");
+    await expect(page.locator("[data-ssk-logo-upload]")).toHaveCount(1);
+
+    expect(await send("region", picture)).toEqual([403, "ACCESS_DENIED"]);
+    expect(await send(world.units.lab, picture)).toEqual([404, "NOT_FOUND"]);
+    expect(
+      await send(own, '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
+    ).toEqual([415, "UNSUPPORTED_FILE"]);
+    // The same request with a picture, for the place this session may change.
+    expect(await send(own, picture)).toEqual([201, "stored"]);
+
+    const stored = (await world.sql`
+      SELECT unit_id, encode(content, 'hex') AS content FROM awcms_ssk_logos
+      WHERE tenant_id = ${world.tenantId}
+        AND created_by = ${world.adminPkm2.tenantUserId}
+    `) as Record<string, unknown>[];
+
+    expect(stored.map((row) => ({ ...row }))).toEqual([
+      { unit_id: own, content: hex(picture) }
+    ]);
+  });
+
   test("a reader gets the list and no write control, and no register without ssk.office_holders.read", async ({
     page
   }) => {
     await openScreen(page, world.reader);
 
     await expect(page.locator("#ssk-staff-position-root")).toHaveCount(0);
+    await expect(page.locator("#ssk-logo-root")).toHaveCount(0);
     await expect(page.locator("#ssk-unit-form")).toHaveCount(0);
     await expect(page.locator("#ssk-areas-form")).toHaveCount(0);
     await expect(page.locator("#ssk-holder-form")).toHaveCount(0);

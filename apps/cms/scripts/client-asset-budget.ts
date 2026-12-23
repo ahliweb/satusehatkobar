@@ -2417,8 +2417,17 @@ export const READER_BUDGET_BYTES = 39_000;
  * S1/32). The delta is the wizard's rules on what is unsaved or refused (+1.7 kB) and the
  * page messages in the shared kit (+1.1 kB), against the copies of both that the screens
  * no longer carry. Same rounding rule as the raises above.
+ *
+ * **The letterhead logos of Satu Sehat Kobar S1/29 (derived product) then raise it to
+ * 759,500 B**, MEASURED 759,351 B on a local build of the S1/29 head (+8,271 B over the
+ * 751,080 B of S1/35). The delta is the section "Letterhead logos" of `/admin/ssk-units`,
+ * a chunk of its own (6,769 B) that only an administrator of units downloads, the shared
+ * API client (+498 B, three requests), the page script (+341 B) and the print style sheet
+ * (+555 B, the place of the two logos). The check of the picture reuses
+ * `media-image-header.ts` of the media library, which became a chunk of its own instead of
+ * a second copy. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 751_200;
+export const APP_BUDGET_BYTES = 759_500;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

@@ -90,7 +90,7 @@ export const sskModule = defineModule({
   version: "0.1.0",
   status: "experimental",
   description:
-    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002): agendas, duty orders with their executors, destinations and costs, approval steps that the database forms and guards, issued letters with their numbers, signed scans, and an exit export. Twenty-two awcms_ssk_* tables under FORCE row level security refuse a read or a write outside the actor's scope, and a connection with no actor context reads and writes nothing. The row of an executor is an employment reference; names and employee numbers are copied only into the frozen rounds and letters, and audit rows carry identifiers only.",
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002): agendas, duty orders with their executors, destinations and costs, approval steps that the database forms and guards, issued letters with their numbers, signed scans, and an exit export. Twenty-three awcms_ssk_* tables under FORCE row level security refuse a read or a write outside the actor's scope, and a connection with no actor context reads and writes nothing. The row of an executor is an employment reference; names and employee numbers are copied only into the frozen rounds and letters, and audit rows carry identifiers only.",
   dependencies: [
     "tenant_admin",
     "profile_identity",
@@ -458,6 +458,19 @@ export const sskModule = defineModule({
       rationale:
         "The funding sources and account codes every institution picks from; the only link to a person is the created_by stamp, which anonymising the identity already severs."
     }),
+    {
+      key: "ssk.logos",
+      tableName: "awcms_ssk_logos",
+      ownerModuleKey: SSK_MODULE_KEY,
+      subjectColumns: [
+        { column: "created_by", references: "tenant_user" },
+        { column: "retired_by", references: "tenant_user" }
+      ],
+      exportable: false,
+      erasure: "severed_with_subject_row",
+      rationale:
+        "The logos printed on the letterhead: pictures of offices, never of a person; the only links to a person are the stamps of who uploaded and who replaced one, which anonymising the identity already severs."
+    },
     stampOnly({
       key: "agendas",
       tableName: "awcms_ssk_agendas",
