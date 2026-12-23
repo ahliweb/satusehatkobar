@@ -298,7 +298,7 @@ test.describe("REQ-078 Pangkat, jabatan, dan tingkat biaya", () => {
 });
 
 test.describe("An answer that comes after the form was closed", () => {
-  test("a save is told with the name, and the form of the next person stays as it is", async ({
+  test("a save is told with the name once the form of the next person is closed, which stays as it is until then", async ({
     page
   }) => {
     await open(page);
@@ -314,15 +314,18 @@ test.describe("An answer that comes after the form was closed", () => {
     await page.locator("#ssk-position-positionTitle").fill("Isian Berikutnya");
     release();
 
-    await expect(page.locator("#ssk-position-flash")).toHaveText(
-      "Jabatan Pegawai Contoh 02 tersimpan."
-    );
+    await expect(page.locator("#ssk-position-save")).toBeEnabled();
     await expect(rowOf(page, NOT_RECORDED)).toContainText("1 Maret 2027");
     await expect(dialog(page)).toBeVisible();
     await expect(page.locator("#ssk-position-positionTitle")).toHaveValue(
       "Isian Berikutnya"
     );
-    await expect(page.locator("#ssk-position-save")).toBeEnabled();
+    await expect(page.locator("#ssk-position-flash")).toBeHidden();
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#ssk-position-flash")).toHaveText(
+      "Jabatan Pegawai Contoh 02 tersimpan."
+    );
   });
 
   test("a refusal waits until the form of the next person is closed", async ({
