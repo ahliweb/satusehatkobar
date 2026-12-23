@@ -483,6 +483,7 @@ Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pega
 - **TST-078-9:** Given mutasi pegawai dicatat untuk pekan depan, When jabatannya dicatat hari ini, Then lembaga lamanya yang dapat mencatat, hanya untuk tanggal mulai sebelum hari mutasi, dan lembaga barunya belum.
 - **TST-078-10:** Given dua pelaksana dan salah satunya tanpa jabatan tercatat yang berlaku, When pembuat ST membuka langkah terakhir, Then hanya nama pelaksana itu yang diperingatkan dan ST tetap dapat diajukan.
 - **TST-078-11:** Given semua pelaksana punya jabatan tercatat yang berlaku, termasuk pegawai non-ASN tanpa pangkat, When pembuat ST membuka langkah terakhir, Then tidak ada peringatan.
+- **TST-078-12:** Given pelaksana yang sudah berhenti sejak konsep ST ditulis dan tanpa jabatan tercatat, When pembuat ST membuka langkah terakhir, Then ia tidak disebut di peringatan itu, sebab pengajuannya ditolak (REQ-007).
 
 ### REQ-079 Daftar bersama sumber dana dan kode rekening
 
