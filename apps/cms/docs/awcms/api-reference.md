@@ -22110,7 +22110,7 @@ Gated by `ssk.budget_codes.read`. One list for every institution (REQ-079): the 
 - **operationId**: `sskBudgetCodeCreate`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas only: another institution's administrator is refused with `403 ACCESS_DENIED`, by the API and by the database policy. The entry is active at once and every institution can pick it. A code that is on the list under the same kind, in any letter case and also when that entry is inactive, is `409 DUPLICATE_CODE`; a kind that already holds 500 entries is `409 STATE_CONFLICT`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas only: another institution's administrator is refused with `403 ACCESS_DENIED`, by the API and by the database policy. The entry is active at once and every institution can pick it. A code that is on the list under the same kind, also when that entry is inactive, is `409 DUPLICATE_CODE`, and so is one that differs from an active entry in letter case only; a kind that already holds 500 entries is `409 STATE_CONFLICT`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
 
 **Parameters**
 
@@ -22137,7 +22137,7 @@ Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas o
 - **operationId**: `sskBudgetCodeUpdate`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas only (`403 ACCESS_DENIED` for another institution, also about an entry that does not exist). The kind and the code never change, because cost lines and letters carry a copy of the code; a wrong code is made inactive and the right one is added. An inactive entry can no longer be picked and can be made active again; submitted orders and issued letters do not change. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas only (`403 ACCESS_DENIED` for another institution, also about an entry that does not exist). The kind and the code never change, because cost lines and letters carry a copy of the code; a wrong code is made inactive and the right one is added. An inactive entry can no longer be picked and can be made active again, unless another active entry has the same code in another letter case (`409 DUPLICATE_CODE`); submitted orders and issued letters do not change. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
 
 **Parameters**
 
@@ -22158,7 +22158,7 @@ Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas o
 | 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
 | 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
-| 409    | STALE_VERSION or IDEMPOTENCY_CONFLICT.                                                                         | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION, DUPLICATE_CODE or IDEMPOTENCY_CONFLICT.                                                         | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
 ### `GET /api/v1/ssk/document-numbers` — The number book

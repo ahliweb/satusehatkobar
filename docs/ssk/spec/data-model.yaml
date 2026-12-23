@@ -165,7 +165,7 @@ tables:
     purpose: Daftar bersama sumber dana dan kode rekening yang boleh dipakai pada baris biaya ST.
     class: S1
     retention: RET-MASTER
-    rules: "UNIQUE (tenant_id, kind, lower(code)), juga terhadap butir nonaktif. Jenis dan kode tidak pernah berubah dan butir tidak pernah dihapus (trigger); yang berubah hanya keterangan dan status. Yang menulis hanya aktor yang cakupannya memuat unit tingkat dinas; yang membaca setiap aktor SSK tenant itu. Paling banyak 500 butir per jenis (batas teknis, diperiksa API)."
+    rules: "UNIQUE (tenant_id, kind, code), juga terhadap butir nonaktif; UNIQUE (tenant_id, kind, lower(code)) di antara butir aktif, sehingga kode yang salah huruf besar kecilnya dapat dinonaktifkan lalu diganti. Jenis dan kode tidak pernah berubah dan butir tidak pernah dihapus (trigger); yang berubah hanya keterangan dan status. Yang menulis hanya aktor yang cakupannya memuat unit tingkat dinas; yang membaca setiap aktor SSK tenant itu. Paling banyak 500 butir per jenis (batas teknis, diperiksa API)."
     columns:
       - "kind | text | wajib | S1 | funding_source atau account_code"
       - "code | text | wajib | S1 | teks yang disalin ke baris biaya dan dicetak pada SPD; paling panjang 80 karakter untuk sumber dana, 40 untuk kode rekening"

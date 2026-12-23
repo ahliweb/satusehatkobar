@@ -169,23 +169,17 @@ export function mountSskBudgetCodes(
 
   function render(): void {
     const fills = canFill();
+    const why = (id: string, words: string): void =>
+      fill(intro, el("p", { id, class: "state-notice" }, words));
 
-    if (state.list!.canManage) {
-      if (options.secondFactorNotice) {
-        options.secondFactorNotice.hidden = false;
-      }
-      if (!fills) fill(intro);
-      else if (!intro.contains(addButton)) fill(intro, addButton);
-    } else {
-      fill(
-        intro,
-        el(
-          "p",
-          { id: "ssk-budget-filled-by", class: "state-notice" },
-          say("filledBy")
-        )
-      );
-    }
+    if (fills) {
+      if (!intro.contains(addButton)) fill(intro, addButton);
+    } else if (!state.list!.canManage) {
+      why("ssk-budget-filled-by", say("filledBy"));
+    } else if (options.secondFactorNotice) {
+      fill(intro);
+      options.secondFactorNotice.hidden = false;
+    } else why("ssk-budget-no-grant", say("noGrant"));
     fill(
       lists,
       kindList(
@@ -259,6 +253,7 @@ export function mountSskBudgetCodes(
     id: "ssk-budgetedit-status",
     label: say("colStatus")
   };
+  const editSpecs = [editNameSpec, statusSpec];
 
   function kindChoice(
     id: string,
@@ -377,14 +372,18 @@ export function mountSskBudgetCodes(
     control(add.form, "ssk-budget-kind-funding").focus();
   }
 
-  function openEdit(entry: SskBudgetCode): void {
-    clearNotices();
+  function fillEdit(entry: SskBudgetCode): void {
     // A copy, so each opening is told from the one before, also for the same entry.
     state.editing = { ...entry };
     editCode.textContent = entry.code;
     control(edit.form, editNameSpec.id).value = entry.name;
     control(edit.form, statusSpec.id).value = entry.status;
-    edit.show([editNameSpec], {});
+  }
+
+  function openEdit(entry: SskBudgetCode): void {
+    clearNotices();
+    fillEdit(entry);
+    edit.show(editSpecs, {});
     edit.dialog.showModal();
     control(edit.form, editNameSpec.id).focus();
   }
@@ -458,7 +457,7 @@ export function mountSskBudgetCodes(
     const name = String(data.get("name") ?? "").trim();
 
     if (!name) {
-      edit.show([editNameSpec], { [editNameSpec.id]: say("errName") });
+      edit.show(editSpecs, { [editNameSpec.id]: say("errName") });
 
       return;
     }
@@ -468,18 +467,27 @@ export function mountSskBudgetCodes(
       status: data.get("status") === "inactive" ? "inactive" : "active",
       rowVersion: entry.rowVersion
     });
+
+    // Somebody else changed it: the page and the form go on with the entry as it is now.
+    if (!result.ok && result.code === "STALE_VERSION") await load(true);
     const stillOpen = edit.dialog.open && state.editing === entry;
 
     if (!result.ok) {
-      refused(
-        edit,
-        stillOpen,
-        [editNameSpec],
-        serverFieldErrors(result, { name: editNameSpec.id }),
-        entry.code,
-        result,
-        { ...failureWords, stateConflict: say("errGeneric") }
+      const errors = serverFieldErrors(result, { name: editNameSpec.id });
+      const current = state.list?.items.find(
+        (other) =>
+          other.id === entry.id && other.rowVersion !== entry.rowVersion
       );
+
+      if (result.code === "DUPLICATE_CODE") {
+        errors[statusSpec.id] = say("errActiveTwin");
+      }
+      if (stillOpen && current) fillEdit(current);
+      refused(edit, stillOpen, editSpecs, errors, entry.code, result, {
+        ...failureWords,
+        stateConflict: say("errGeneric"),
+        stale: say(current ? "errReloaded" : "errStale")
+      });
 
       return;
     }

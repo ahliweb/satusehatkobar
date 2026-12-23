@@ -156,11 +156,11 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` turun menjadi 740.500 B (terukur 740.341 B) beserta satu paragraf docblock; selisih 7.476 B: markah formulir, baris tombol, dan dialog yang tadinya ditulis setiap layar kini dibuat kit bersama | S1/34 (#265) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Dua label pencarian menggantikan dua petunjuk, dan satu msgid baru, `Organizational unit`, karena terjemahan hulu untuk `Unit` adalah "Satuan" | S1/34 (#265) |
 | `apps/cms/docs/awcms/ui-single-flight-audit.md` dan `.id.md`, `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: ID satu formulir dialog, dan satu berkas uji | S1/34 (#265) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 749.900 B (terukur 749.757 B) beserta satu paragraf docblock; selisih 9.416 B: layar Sumber dana dan rekening, dan dua daftar pilihan di langkah biaya wizard ST | S1/32 (#260) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 750.300 B (terukur 750.163 B) beserta satu paragraf docblock; selisih 9.822 B: layar Sumber dana dan rekening, dan dua daftar pilihan di langkah biaya wizard ST | S1/32 (#260) |
 | `apps/cms/scripts/security-readiness.ts` | Matriks privilese: `awcms_ssk_budget_codes` SELECT/INSERT/UPDATE; pagar `sql/9032` membekukan semua kolom kecuali keterangan dan status; tanpa DELETE | S1/32 (#260) |
 | `apps/cms/scripts/data-lifecycle-table-coverage-check.ts`, `apps/cms/tests/data-lifecycle-table-coverage.test.ts` | Satu tabel (`awcms_ssk_budget_codes`) di `BOUNDED_BY_DESIGN`; plafon 79 menjadi 80; retensi menunggu OD-09 | S1/32 (#260) |
 | `apps/cms/src/modules/module-management/domain/sidebar-menu.ts` | Satu baris `SIDEBAR_LABELS` dan `DEFAULT_SIDEBAR_ICONS`: `nav_ssk_budget_codes` (ikon `tag`, yang sudah ada di tabel ikon hulu) | S1/32 (#260) |
-| `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | 33 msgid: layar Sumber dana dan rekening serta daftar pilihan di langkah biaya; `The code of the funding source.` dihapus karena kodenya tidak lagi diketik | S1/32 (#260) |
+| `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | 37 msgid: layar Sumber dana dan rekening serta daftar pilihan di langkah biaya; `The code of the funding source.` dihapus karena kodenya tidak lagi diketik | S1/32 (#260) |
 | `apps/cms/tests/e2e/support/e2e-waves.ts` | `admin-ssk-budget-codes.e2e.ts` di `WRITE_WAVE` | S1/32 (#260) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `module-composition-inventory.json`, `work-class-registry.generated.json`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: tiga operasi dan rute, empat skema, dua migrasi, dua izin, satu layar, dan dua formulir isian | S1/32 (#260) |
 
@@ -170,7 +170,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-23 - v0.37.0
 
-- Baris S1/32 (#260): `APP_BUDGET_BYTES` 749.900 B, `awcms_ssk_budget_codes` di `security-readiness.ts` dan `BOUNDED_BY_DESIGN` (plafon 79 menjadi 80), entri menu, 33 kalimat di `locales`, satu berkas uji e2e, dan hasil bangkitan.
+- Baris S1/32 (#260): `APP_BUDGET_BYTES` 750.300 B, `awcms_ssk_budget_codes` di `security-readiness.ts` dan `BOUNDED_BY_DESIGN` (plafon 79 menjadi 80), entri menu, 37 kalimat di `locales`, satu berkas uji e2e, dan hasil bangkitan.
 
 ### 2026-12-23 - v0.36.0
 

@@ -1331,7 +1331,8 @@ requirements:
       - Given butir yang sudah dipakai, When butir itu dinonaktifkan, Then ia tidak dapat dipilih lagi dan surat yang sudah terbit tidak berubah.
       - Given draf dengan butir yang sudah dinonaktifkan, When pembuatnya mengajukan ST itu, Then pengajuan ditolak dan layar menunjuk baris biayanya.
       - Given daftar tanpa sumber dana aktif, When pembuat ST membuka langkah biaya, Then layar mengatakan siapa yang mengisi daftar itu.
-      - Given kode yang sudah ada pada jenis yang sama, When kode itu ditambahkan lagi dengan huruf besar kecil yang berbeda, Then sistem menolaknya dengan DUPLICATE_CODE.
+      - Given kode yang aktif pada jenis yang sama, When kode itu ditambahkan lagi dengan huruf besar kecil yang berbeda, Then sistem menolaknya dengan DUPLICATE_CODE.
+      - Given kode yang salah huruf besar kecilnya, When admin lembaga dinas menonaktifkannya lalu menambahkan yang benar, Then yang benar dapat dipilih dan yang salah ditolak dengan DUPLICATE_CODE bila diaktifkan kembali.
     ui: [UI-05, UI-25]
     tbl: [awcms_ssk_budget_codes, awcms_ssk_duty_order_cost_lines]
     perm: [ssk.budget_codes.read, ssk.budget_codes.manage, ssk.duty_costs.update, ssk.duty_submissions.create]

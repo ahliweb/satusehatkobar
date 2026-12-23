@@ -144,7 +144,7 @@ Pelakunya admin lembaga dinas. Lakukan sebelum ST berbiaya yang pertama, saat ta
 
 1. Minta daftar resminya kepada bagian keuangan: kode dan keterangan setiap sumber dana dan kode rekening perjalanan dinas.
 2. Buka Sumber dana dan rekening, lalu pilih Tambah butir. Tulis kodenya persis seperti pada dokumen anggaran, karena kode itulah yang tercetak pada SPD. Keterangannya dibaca pembuat ST saat memilih.
-3. Nonaktifkan butir yang tidak dipakai lagi. Butir tidak dihapus dan kodenya tidak dapat diubah; bila kodenya salah, nonaktifkan lalu tambahkan yang benar.
+3. Nonaktifkan butir yang tidak dipakai lagi. Butir tidak dihapus dan kodenya tidak dapat diubah; bila kodenya salah, termasuk huruf besar kecilnya, nonaktifkan lalu tambahkan yang benar.
 
 Butir nonaktif tidak dapat dipilih lagi. Draf yang memakainya baru dapat diajukan setelah pembuatnya memilih butir lain. ST yang sudah diajukan dan surat yang sudah terbit tidak berubah.
 

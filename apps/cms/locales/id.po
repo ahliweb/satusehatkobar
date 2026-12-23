@@ -19203,3 +19203,15 @@ msgstr "Sumber dana baris biaya {n} tidak ada di daftar atau sudah tidak aktif."
 
 msgid "The account code of cost line {n} is not on the list or is no longer active."
 msgstr "Kode rekening baris biaya {n} tidak ada di daftar atau sudah tidak aktif."
+
+msgid "Your role fills this list, but your account has not been given that permission yet. Ask the tenant administrator for it."
+msgstr "Peran Anda mengisi daftar ini, tetapi akun Anda belum diberi izinnya. Minta admin tenant memberikannya."
+
+msgid "The same code is active in another letter case. Deactivate that entry first."
+msgstr "Kode yang sama sedang aktif dengan huruf besar kecil yang berbeda. Nonaktifkan butir itu lebih dulu."
+
+msgid "This entry changed since you opened it. It was reloaded; check it and try again."
+msgstr "Butir ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."
+
+msgid "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
+msgstr "Akun Anda belum diberi izin membaca daftar sumber dana dan kode rekening, jadi biaya belum dapat diisi. Minta admin tenant memberikannya."

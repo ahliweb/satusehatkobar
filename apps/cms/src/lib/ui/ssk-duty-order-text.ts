@@ -255,6 +255,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     noFundingSource: t(
       "There is no funding source to choose yet. The administrator of the health office fills the list."
     ),
+    budgetCodesDenied: t(
+      "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
+    ),
     budgetCodesFailed: t(
       "The list of funding sources and account codes could not be loaded. The lines already saved can still be read."
     ),
