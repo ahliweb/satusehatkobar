@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.12`
+- Version: `v0.1.13`
 - Last updated: `2026-12-23`
-- Changeset: `Bagian 1, 2, dan 3: daftar sumber dana dan kode rekening ada di kode, diisi sebelum ST berbiaya pertama (OD-05, #260). Sebelumnya: Bagian 3: cara membaca security:readiness. Bagian 5: admin untuk setiap lembaga. Bagian 4: latihan naik versi ke v0.2.0 pada basis data sementara. Bagian 1: awalan nomor darurat dan jadwal tinjauan register pejabat (OD-29) masuk tabel keputusan yang ditunggu. Sebelumnya: Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Changeset: `Bagian 2, 3, dan 16: logo kop surat ada di kode, diunggah sebelum surat pertama terbit (OD-30, #251). Sebelumnya: Bagian 1, 2, dan 3: daftar sumber dana dan kode rekening ada di kode, diisi sebelum ST berbiaya pertama (OD-05, #260). Sebelumnya: Bagian 3: cara membaca security:readiness. Bagian 5: admin untuk setiap lembaga. Bagian 4: latihan naik versi ke v0.2.0 pada basis data sementara. Bagian 1: awalan nomor darurat dan jadwal tinjauan register pejabat (OD-29) masuk tabel keputusan yang ditunggu. Sebelumnya: Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -46,6 +46,7 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
 9. **Dua admin lembaga:** alur persetujuan per jenjang dan templat ST serta SPD. Tanpa alur yang terbit ST tidak dapat diajukan, dan tanpa templat yang terbit surat tidak dapat diterbitkan. Versi diterbitkan admin selain penyusunnya, jadi satu admin saja tidak cukup. Di layar Templat naskah, tombol "Pakai susunan baku" mengisi templat kosong dengan susunan Lampiran I ([naskah-cetak.md](naskah-cetak.md) bagian 3).
 10. **Admin lembaga:** pangkat, jabatan, dan tingkat biaya pegawai ([proses-dan-sop.md](proses-dan-sop.md) SOP-008). Dahulukan pejabat yang menandatangani surat dan pegawai yang akan berangkat. Tanpa isian itu surat tetap terbit, dengan titik-titik untuk pangkat dan tingkat biaya.
 11. **Admin lembaga dinas:** daftar sumber dana dan kode rekening di layar Sumber dana dan rekening ([proses-dan-sop.md](proses-dan-sop.md) SOP-009), dengan isi dari bagian keuangan dinas. Kerjakan sebelum ST berbiaya pertama: tanpa sumber dana yang aktif, langkah biaya tidak dapat disimpan. Admin puskesmas dan UPTD hanya membaca daftar ini.
+12. **Admin lembaga:** logo kop surat di layar Unit dan pejabat ([proses-dan-sop.md](proses-dan-sop.md) SOP-010). Admin lembaga dinas mengunggah logo daerah, admin puskesmas atau UPTD logo lembaganya sendiri, dari berkas resmi yang disediakan dinas. Kerjakan sebelum surat pertama terbit: surat yang terbit tanpa logo tetap tanpa logo.
 
 ## 3. Rilis biasa
 
@@ -60,6 +61,7 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
   3. Admin lembaga dinas mengisi daftarnya (bagian 2 langkah 11).
 
   Nyalakan ulang `cms` segera sesudah `migrate`: di antara keduanya aplikasi lama masih mengirim kode bebas, dan basis data menolak menyimpannya. Migrasinya tidak menulis satu butir pun dan tidak mengubah baris biaya yang sudah tersimpan. Draf lama yang kodenya tidak ada di daftar ditandai di langkah biaya dan harus dipilih ulang sebelum diajukan. ST yang sudah diajukan dan surat yang sudah terbit tidak berubah.
+- **Sesudah rilis yang membawa logo kop (migrasi 9033):** admin lembaga mengunggah logonya (bagian 2 langkah 12). Tidak ada izin baru, jadi bootstrap tidak perlu diulang. Migrasinya tidak menulis satu baris pun, dan surat yang sudah terbit tidak berubah: cetakan ulangnya tetap tanpa logo.
 - **Sesudah rilis** yang menambah izin SSK (rilis slice berikutnya): jalankan ulang rencana bootstrap yang sama (bagian 5); izin baru diberikan pada peran admin lembaga dan tidak ada yang lain berubah. Untuk peran lain lihat bagian 6.
 - **Cek:** `cms` berstatus `healthy`, `GET /api/v1/health` menjawab 200, `ops/synthetic-check.sh` tidak melaporkan `databaseReachable: false`, dan `bun run ssk:metrics:check` berakhir `success` di staging.
 - **`bun run security:readiness` belum dapat dipakai sebagai tanda lolos.** Perintah platform itu mencetak `GO-LIVE DIBLOKIR` dan keluar dengan kode 1 juga pada basis data yang benar (diukur 23 Desember 2026 pada basis data baru, bukan di server). Baca barisnya satu per satu:
@@ -293,6 +295,7 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 | Migrasi sudah berjalan lalu rilis bermasalah | **Berhenti.** Jangan mundur otomatis. Pemilik memutuskan: perbaiki maju dengan migrasi baru, atau pulihkan dari cadangan sebelum migrasi (bagian 7) | Pemilik       |
 | Templat dengan blok Isi Surat Tugas atau Formulir SPD sudah terbit (sejak migrasi 9028) | Jangan memasang versi sebelum rilis itu. Versi lama melewati blok yang tidak dikenalnya: ia memberi nomor dan membekukan surat tanpa isi, dan cetakan ulang kehilangan isi formulirnya. Surat yang sudah terbit tetap utuh di basis data. Perbaiki maju | Pemilik |
 | Jabatan pegawai sudah pernah dicatat lewat layar (sejak migrasi 9029) | Jangan memasang versi sebelum rilis itu. Versi lama tidak mengenal isian yang dibatalkan: pegawai itu terbaca dua kali di pemilih pegawai dan sebagai pelaksana ST, dan pangkat yang sudah dibatalkan dapat dibekukan pada surat baru. Ia juga mencetak isian unit lama setelah pegawai pindah, dan `security:readiness`-nya melaporkan hak INSERT dan UPDATE yang baru sebagai temuan. Datanya sendiri tetap utuh. Perbaiki maju | Pemilik |
+| Surat berlogo sudah terbit (sejak migrasi 9033) | Jangan memasang versi sebelum rilis itu. Versi lama mencetak ulang surat itu tanpa logonya dan menerbitkan surat baru tanpa logo. Surat dan logonya tetap utuh di basis data. Perbaiki maju | Pemilik |
 | Konfigurasi salah (variabel, batas memori)   | Kembalikan salinan sebelumnya, `up -d <layanan>` (bukan `restart`)                                                                                  | Operator      |
 | Bootstrap salah isi                          | Perbaiki lewat layar unit; bukan dengan basis data                                                                                                  | Admin lembaga |
 | Peringatan salah atau terlalu berisik        | Hapus entri jadwal `ssk:metrics:check`; pekerjaan tidak mengubah apa pun                                                                            | Operator      |
@@ -306,11 +309,19 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Pola nomor resmi (OD-03), awalan dan buku nomor darurat, dan cara menautkan nomor manual ke SSK. Kode klasifikasi 094 belum dipakai di pola mana pun.
 - Faktor kedua atau verifikasi ulang apa pun untuk akun operator surat (diterima pemilik sebagai risiko, OD-11). Kewajiban faktor kedua bagi pejabat dan admin lembaga ada di kode, tetapi belum pernah dijalankan di server.
 - Isi daftar sumber dana dan kode rekening (OD-05): menunggu bagian keuangan dinas. Daftarnya sendiri ada di kode, belum dipasang di server.
+- Berkas logo daerah dan logo UPTD yang resmi (OD-30): menunggu dinas. Tempat mengunggahnya ada di kode, belum dipasang di server.
 - Uji ekspor keluar ke lingkungan kosong yang sebenarnya, dan pemeriksaan jadwal retensi arsip instansi untuk salinannya.
 - Cadangan luar-host pertama dan satu latihan pemulihan yang berhasil di produksi: syarat membuka produksi, dikerjakan pemilik.
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-23 - v0.1.13
+
+- Bagian 2: langkah 12 baru, admin lembaga mengunggah logo kop surat sebelum surat pertama terbit (OD-30, #251).
+- Bagian 3: yang dikerjakan sesudah rilis yang membawa migrasi 9033.
+- Bagian 16: versi sebelum migrasi 9033 mencetak surat berlogo tanpa logonya.
+- Bagian 17: berkas logo resminya belum ada.
 
 ### 2026-12-23 - v0.1.12
 

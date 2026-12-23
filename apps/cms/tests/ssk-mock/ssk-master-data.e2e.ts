@@ -111,7 +111,9 @@ test.describe("REQ-030 Unit organisasi", () => {
     await fillUnit(page, "puskesmas", "puskesmas", "PKM-X");
     await page.locator("#ssk-unit-submit").click();
 
-    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
     await expectInView(page.locator("#ssk-units-flash"));
     const log = await requests(page);
     const post = log.find(
@@ -175,7 +177,9 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await page.locator("#ssk-holder-effectiveTo").fill("2027-01-07");
     await page.locator("#ssk-holder-submit").click();
 
-    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText(
+      "Pejabat ditetapkan."
+    );
     await expectInView(page.locator("#ssk-holders-flash"));
     const post = (await requests(page)).find(
       (entry) =>
@@ -290,7 +294,9 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await dialog.getByLabel("Kode autentikator").fill("123456");
     await page.locator("#ssk-stepup-dialog-confirm").click();
 
-    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText(
+      "Pejabat ditetapkan."
+    );
     const log = await requests(page);
     const posts = log.filter(
       (entry) =>
@@ -386,7 +392,9 @@ test.describe("REQ-038 Hierarki unit yang sah", () => {
     await fillUnit(page, "pustu", "puskesmas", "PUSTU-1");
     await page.locator("#ssk-unit-submit").click();
 
-    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
     const post = (await requests(page)).find(
       (entry) => entry.method === "POST" && entry.path === "/api/v1/ssk/units"
     )!;
@@ -566,7 +574,9 @@ test.describe("pickers (S1/04)", () => {
 
     await expect(page.locator("#ssk-unit-officeId")).toBeDisabled();
     await page.locator("#ssk-unit-submit").click();
-    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
     const patch = (await requests(page)).find(
       (entry) => entry.method === "PATCH"
     )!;
