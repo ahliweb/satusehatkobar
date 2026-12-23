@@ -69,6 +69,14 @@ const MEMBER_1 = {
   unitName: "Bidang Contoh A",
   isLead: true
 };
+const MEMBER_2 = {
+  ...MEMBER_1,
+  id: ID(402),
+  employmentId: ID(302),
+  name: "Pegawai Contoh 02",
+  nipMasked: "••••••••••••••0002",
+  isLead: false
+};
 
 function order(over: Record<string, unknown> = {}) {
   return {
@@ -933,14 +941,16 @@ test.describe("UI-06: the timeline and the cancel control", () => {
 /* ------------------------------------------------------------------ UI-05: the approval preview */
 
 test.describe("UI-05: the approval steps that will apply", () => {
-  async function openPreview(page: Page, preview: unknown, status = 200) {
-    await forceBody(
-      page,
-      "GET",
-      ORDER_PATH,
-      200,
-      ok(order({ status: "draft", currentRound: 0, rowVersion: 2 }))
-    );
+  const draft = (over: Record<string, unknown> = {}) =>
+    ok(order({ status: "draft", currentRound: 0, rowVersion: 2, ...over }));
+
+  async function openPreview(
+    page: Page,
+    preview: unknown,
+    status = 200,
+    over: Record<string, unknown> = {}
+  ) {
+    await forceBody(page, "GET", ORDER_PATH, 200, draft(over));
     await forceBody(page, "GET", `${ORDER_PATH}/costs`, 200, ok(costs()));
     await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
     await forceBody(page, "GET", PREVIEW, status, preview);
@@ -950,7 +960,8 @@ test.describe("UI-05: the approval steps that will apply", () => {
     await expect(page.locator("#ssk-duty-review")).toBeVisible();
   }
 
-  const steps = (list: unknown[]) => ok({ steps: list });
+  const steps = (list: unknown[], membersWithoutPosition: unknown[] = []) =>
+    ok({ steps: list, membersWithoutPosition });
 
   test("TST-014-1: shows the steps the server fixed for this order and sends no choice of version", async ({
     page
@@ -1125,6 +1136,72 @@ test.describe("UI-05: the approval steps that will apply", () => {
       "memutuskan di langkah berikutnya, satu kali"
     );
     await expect(rows.nth(1)).toContainText("Menunggu giliran");
+  });
+
+  test("TST-078-10: the executors without a recorded position are named, and the order can still be submitted", async ({
+    page
+  }) => {
+    await openPreview(
+      page,
+      steps(
+        [step(1)],
+        [
+          {
+            employmentId: "00000000-0000-4000-8000-000000000302",
+            name: "Pegawai Contoh 02"
+          }
+        ]
+      )
+    );
+    const warning = page.locator("#ssk-duty-missing-positions");
+
+    await expect(warning.getByRole("listitem")).toHaveText([
+      "Pegawai Contoh 02"
+    ]);
+    await expect(warning).toContainText("tercetak sebagai titik-titik");
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
+  test("TST-078-11: with every position recorded there is no warning", async ({
+    page
+  }) => {
+    await openPreview(page, steps([step(1)]));
+    await expect(page.locator("#ssk-duty-preview-table")).toBeVisible();
+    await expect(page.locator("#ssk-duty-missing-positions")).toHaveCount(0);
+  });
+
+  test("TST-078-10: the last step asks again after the named executor was taken off and the steps were saved", async ({
+    page
+  }) => {
+    const warning = page.locator("#ssk-duty-missing-positions");
+    const save = page.locator("#ssk-duty-save");
+
+    await openPreview(
+      page,
+      steps(
+        [step(1)],
+        [{ employmentId: MEMBER_2.employmentId, name: MEMBER_2.name }]
+      ),
+      200,
+      { members: [MEMBER_1, MEMBER_2] }
+    );
+    await expect(warning).toContainText(MEMBER_2.name);
+
+    await page.locator("#ssk-duty-step-members").click();
+    await page.locator('[data-ssk-remove-member="1"]').click();
+    await forceBody(page, "GET", ORDER_PATH, 200, draft({ rowVersion: 3 }));
+    await forceBody(page, "PATCH", ORDER_PATH, 200, draft({ rowVersion: 3 }));
+    await forceBody(page, "GET", PREVIEW, 200, steps([step(1)]));
+    await save.click();
+    await expect(page.locator("#ssk-duty-destinations")).toBeVisible();
+    await save.click();
+    await expect(page.locator("#ssk-duty-costs")).toBeVisible();
+    await save.click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+
+    await expect(page.locator("#ssk-duty-preview-table")).toBeVisible();
+    await expect(warning).toHaveCount(0);
+    expect(only(await requests(page), "GET", PREVIEW)).toHaveLength(2);
   });
 
   test("TST-018-1: a step no official can decide names the step and asks for a replacement", async ({
@@ -1340,6 +1417,7 @@ test.describe("accessibility and narrow screens", () => {
     await page.goto(`${harness.origin}/duty-order?id=${ORDER}`);
     await page.locator("#ssk-duty-step-review").click();
     await expect(page.locator("#ssk-duty-preview-table")).toBeVisible();
+    await expect(page.locator("#ssk-duty-missing-positions")).toBeVisible();
     await checkBoth(page);
   });
 

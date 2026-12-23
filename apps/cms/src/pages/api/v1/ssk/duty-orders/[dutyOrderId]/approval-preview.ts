@@ -2,6 +2,7 @@ import { fail, ok } from "../../../../../../modules/_shared/api-response";
 import { defineTenantRoute } from "../../../../../../modules/_shared/tenant-route";
 import { previewApprovalSteps } from "../../../../../../modules/ssk/application/duty-order-approval";
 import { getDutyOrder } from "../../../../../../modules/ssk/application/duty-order-directory";
+import { readMembersWithoutPosition } from "../../../../../../modules/ssk/application/duty-order-parts";
 import { recordDutyOrderReadDenied } from "../../../../../../modules/ssk/application/ssk-audit-log";
 import {
   asUuid,
@@ -22,6 +23,10 @@ type Prepared = { dutyOrderId: string };
  * flow in force for the level is `409 POLICY_NOT_PUBLISHED`; a step that has to run
  * and has nobody who may decide it is `409 NO_ELIGIBLE_APPROVER` naming the step.
  * The scope is checked on the duty order first; outside it the answer is 404.
+ *
+ * The answer also names the executors whose rank and travel class nobody has recorded
+ * for today, because their letters would print dots (REQ-078). It is a warning: the
+ * submission does not refuse them (OD-28).
  */
 export const GET = defineTenantRoute<Prepared>({
   workClass: "interactive",
@@ -63,7 +68,14 @@ export const GET = defineTenantRoute<Prepared>({
 
     switch (preview.outcome) {
       case "ok":
-        return ok({ steps: preview.steps });
+        return ok({
+          steps: preview.steps,
+          membersWithoutPosition: await readMembersWithoutPosition(
+            tx,
+            tenantId,
+            prepared.dutyOrderId
+          )
+        });
       case "policy_not_published":
         return fail(
           409,

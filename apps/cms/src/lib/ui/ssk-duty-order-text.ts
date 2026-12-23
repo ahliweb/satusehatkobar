@@ -376,6 +376,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "No official can decide step {n} ({role}). Ask the administrator to appoint a replacement."
     ),
     previewLoading: t("Loading the approval steps…"),
+    previewMissingPositions: t(
+      "No rank and travel class in force today are recorded for the members below. If you submit now, their letters print dots there. The administrator of their institution records them under Units and office holders."
+    ),
     cancelOrder: t("Cancel the duty order"),
     cancelTitle: t("Cancel this duty order"),
     cancelMessage: t(

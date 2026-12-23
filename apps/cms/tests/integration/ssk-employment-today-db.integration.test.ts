@@ -6,6 +6,7 @@
  *
  *   TST-033-3  a transfer recorded ahead of its day moves the access on that day.
  *   TST-007-3  a person whose ending is recorded ahead is an executor until that day.
+ *   TST-078-12 one who has left is not named among the executors without a position.
  *   TST-078-9  until the day of the transfer the former institution records positions,
  *              for the days before it.
  *
@@ -55,6 +56,7 @@ import {
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { readMembersWithoutPosition } from "../../src/modules/ssk/application/duty-order-parts";
 import { searchStaff } from "../../src/modules/ssk/application/staff-directory";
 import { DUTY_MESSAGES } from "../../src/modules/ssk/domain/duty-order-validation";
 
@@ -371,6 +373,34 @@ suite("ssk: the employment of today (issue #254)", () => {
         );
         await memberRowRefused(tx, by, world.units.bidang, person);
       });
+    });
+
+    test("TST-078-12: an executor who has left is not named as one without a position, for the submission refuses them", async () => {
+      const person = world.employments.execBidang;
+      const by = world.users.creatorBidang;
+
+      for (const [day, named] of [
+        [1, [person]],
+        [0, []]
+      ] as const) {
+        await rolledBack(async (tx) => {
+          const written = await makeDraft(tx, by, world.units.bidang);
+
+          await fill(tx, by, written.id, written.rowVersion, [person]);
+          await endEmployment(tx, person, await dayAt(tx, day));
+          await enter(tx, by, "ssk.duty_orders.read");
+
+          const missing = await readMembersWithoutPosition(
+            tx,
+            TENANT,
+            written.id
+          );
+
+          expect(missing.map((member) => member.employmentId)).toEqual([
+            ...named
+          ]);
+        });
+      }
     });
 
     test("an account keeps its access until that day and reaches no unit from it", async () => {

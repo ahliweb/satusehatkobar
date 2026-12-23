@@ -1,8 +1,8 @@
 /**
  * What UI-05 and UI-06 add for the approval of a duty order: the steps that will
- * apply before submitting (REQ-014, REQ-015, REQ-040), and, once the order exists,
- * its timeline with every round and the way to cancel it (REQ-012, REQ-013,
- * REQ-020).
+ * apply before submitting (REQ-014, REQ-015, REQ-040) with the executors whose
+ * position is not recorded (REQ-078), and, once the order exists, its timeline with
+ * every round and the way to cancel it (REQ-012, REQ-013, REQ-020).
  *
  * It is a chunk of its own, loaded by the controller after the order is read: the
  * controller (`ssk-duty-order-screen.ts`) is close to the per-file budget of the
@@ -212,6 +212,38 @@ export async function mountApprovalPanel(
 }
 
 /**
+ * Names the executors whose letters would print dots (TST-078-10). A warning and not
+ * a refusal: the owner decided that the order can still be submitted (OD-28).
+ */
+function missingPositions(
+  say: SayDutyOrder,
+  members: readonly { name: string }[]
+): HTMLElement | null {
+  if (members.length === 0) return null;
+
+  const notice = el(
+    "div",
+    {
+      id: "ssk-duty-missing-positions",
+      class: "state-notice state-notice--denied",
+      role: "alert"
+    },
+    el(
+      "p",
+      {},
+      el("span", { "aria-hidden": "true" }, "\u26A0"),
+      " ",
+      say("previewMissingPositions")
+    ),
+    el("ul", {}, ...members.map((member) => el("li", {}, member.name)))
+  );
+
+  notice.style.setProperty("margin-block-start", "var(--sp-3)");
+
+  return notice;
+}
+
+/**
  * Draws the steps that would apply if the order were submitted now (UI-05, the
  * review step). A refusal the server gives is worded: no flow published for the
  * level (TST-014-2) and no official who can decide a step (TST-018-1).
@@ -269,6 +301,7 @@ export async function mountApprovalPreview(
         say("previewTitle"),
         result.data.steps
       )
-    )
+    ),
+    missingPositions(say, result.data.membersWithoutPosition)
   );
 }

@@ -4,7 +4,7 @@ openapi: 3.1.0
 info:
   title: "Satu Sehat Kobar API (slice S1, E1, E2, dan T1)"
   version: 0.1.0-draft.1
-  description: "DRAF langkah 8, sebelum Gerbang 9. Belum ada handler yang mengimplementasikannya.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
+  description: "Kontrak produk langkah 8; Gerbang 9 belum lolos. Operasi S1 sudah ada di kode; E1, E2, dan T1 belum.\nAmplop, kode galat, kursor, Idempotency-Key, dan uang sebagai string mengikuti kontrak awcms.\nSetiap operasi menyebut x-permission (docs/ssk/spec/access.yaml) dan x-requirements\n(docs/ssk/spec/requirements.yaml); tests/ssk-spec.test.mjs gagal bila salah satunya tidak ada.\nSemua contoh sintetis."
 servers:
   - url: http://localhost:4323
     description: "Mock lokal: bun run ssk:mock"
@@ -2496,6 +2496,7 @@ paths:
         - REQ-015
         - REQ-018
         - REQ-040
+        - REQ-078
       parameters:
         - name: dutyOrderId
           in: path
@@ -2506,7 +2507,7 @@ paths:
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
-          description: Langkah yang akan berlaku
+          description: Langkah yang akan berlaku, dan pelaksana yang jabatannya belum dicatat
           content:
             application/json:
               schema:
@@ -2524,11 +2525,27 @@ paths:
                     additionalProperties: false
                     required:
                       - steps
+                      - membersWithoutPosition
                     properties:
                       steps:
                         type: array
                         items:
                           $ref: "#/components/schemas/ApprovalStep"
+                      membersWithoutPosition:
+                        type: array
+                        description: Pelaksana yang masih bekerja dan tanpa jabatan tercatat yang berlaku hari ini (REQ-078). Bila ST diajukan sekarang, pangkat dan tingkat biayanya tercetak sebagai titik-titik.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required:
+                            - employmentId
+                            - name
+                          properties:
+                            employmentId:
+                              type: string
+                              format: uuid
+                            name:
+                              type: string
                   meta:
                     $ref: "#/components/schemas/Meta"
               example:
@@ -2571,6 +2588,9 @@ paths:
                       state: waiting
                       skipReason: null
                       isFinal: true
+                  membersWithoutPosition:
+                    - employmentId: 00000000-0000-4000-8000-000000000302
+                      name: Pegawai Contoh 02
                 meta:
                   correlationId: corr-contoh-0001
         "401":

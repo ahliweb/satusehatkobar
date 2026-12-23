@@ -2754,6 +2754,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "No push messages recorded.": ["Tidak ada pesan push tercatat."],
   "No quotations yet": ["Belum ada penawaran"],
   "No rank": ["Tanpa pangkat"],
+  "No rank and travel class in force today are recorded for the members below. If you submit now, their letters print dots there. The administrator of their institution records them under Units and office holders.": ["Pangkat dan tingkat biaya yang berlaku hari ini belum dicatat untuk pelaksana berikut. Bila ST diajukan sekarang, keduanya tercetak sebagai titik-titik di suratnya. Administrator lembaganya mencatatnya di layar Unit dan pejabat."],
   "No reason": ["Tanpa alasan"],
   "No rebuilds yet": ["Belum ada pembangunan ulang"],
   "No reconciliation evidence": ["Tidak ada bukti rekonsiliasi"],

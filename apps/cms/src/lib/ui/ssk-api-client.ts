@@ -952,11 +952,12 @@ export function createSskApi(options: SskApiOptions = {}) {
         `/duty-orders/${encodeURIComponent(dutyOrderId)}/submit`,
         { rowVersion }
       ),
-    /** `sskApprovalPreview`: the steps that would apply if the order were submitted now. */
+    /** `sskApprovalPreview`: what would apply if the order were submitted now. */
     getApprovalPreview: (dutyOrderId: string) =>
-      read<{ steps: SskApprovalStep[] }>(
-        `/duty-orders/${encodeURIComponent(dutyOrderId)}/approval-preview`
-      ),
+      read<{
+        steps: SskApprovalStep[];
+        membersWithoutPosition: { employmentId: string; name: string }[];
+      }>(`/duty-orders/${encodeURIComponent(dutyOrderId)}/approval-preview`),
     /** `sskDutyOrderCancel`: an order that is not issued yet, with the reason. */
     cancelDutyOrder: (
       dutyOrderId: string,
