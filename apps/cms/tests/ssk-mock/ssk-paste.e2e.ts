@@ -17,6 +17,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { startHarness, type HarnessRequest } from "./harness";
 
 const BUDGET_CODES = "/api/v1/ssk/budget-codes";
+const ORDER = "00000000-0000-4000-8000-000000000501";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -30,6 +31,41 @@ test.beforeEach(async ({ context, request }) => {
   });
   await request.get(`${harness.origin}/__harness/reset`);
 });
+
+/** What the server says about the field. */
+const REFUSED =
+  "Ada karakter yang tidak terlihat pada posisi ke-5. Ketik ulang bagian itu.";
+
+/** The next request is refused because of a character nobody can see in `field`. */
+async function refuse(page: Page, method: string, path: string, field: string) {
+  await page.request.post(`${harness.origin}/__harness/force`, {
+    data: {
+      method,
+      path,
+      response: {
+        status: 400,
+        body: {
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Request is invalid.",
+            details: {
+              fields: [
+                {
+                  field,
+                  code: "HIDDEN_CHARACTER",
+                  position: 4,
+                  message: REFUSED
+                }
+              ]
+            }
+          },
+          meta: { correlationId: "corr-mock" }
+        }
+      }
+    }
+  });
+}
 
 const said = (count: number) =>
   `${count} karakter tak terlihat di teks tempelan sudah dibersihkan.`;
@@ -193,47 +229,93 @@ test("the notice goes with the next paste and when the form is sent", async ({
   await expect(notice(name)).toHaveCount(0);
 });
 
+test("the notice about a cleaned search goes with the search", async ({
+  page
+}) => {
+  await page.goto(`${harness.origin}/duty-orders`);
+  const search = page.locator("#ssk-duty-search");
+
+  await search.focus();
+  await paste(page, "Rapat\u200b");
+  await expect(notice(search)).toHaveText(said(1));
+  await page.keyboard.press("Enter");
+  await expect(notice(search)).toHaveCount(0);
+});
+
 test("TST-081-1: when the server refuses a text, the field says at which place", async ({
   page
 }) => {
   const { code, name, send } = await openAdd(page);
-  const message =
-    "Ada karakter yang tidak terlihat pada posisi ke-5. Ketik ulang bagian itu.";
 
   await code.fill("CONTOH-C");
   // Not a paste: another program put it in.
   await name.fill("Dana\u200b contoh");
-  await page.request.post(`${harness.origin}/__harness/force`, {
-    data: {
-      method: "POST",
-      path: BUDGET_CODES,
-      response: {
-        status: 400,
-        body: {
-          success: false,
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Request is invalid.",
-            details: {
-              fields: [
-                {
-                  field: "name",
-                  code: "HIDDEN_CHARACTER",
-                  position: 4,
-                  message
-                }
-              ]
-            }
-          },
-          meta: { correlationId: "corr-mock" }
-        }
-      }
-    }
-  });
+  await refuse(page, "POST", BUDGET_CODES, "name");
   await send.click();
-  await expect(page.locator("#ssk-budget-name-error")).toHaveText(message);
+  await expect(page.locator("#ssk-budget-name-error")).toHaveText(REFUSED);
   await expect(name).toHaveAttribute("aria-invalid", "true");
 });
+
+for (const [name, path, box, list, words] of [
+  [
+    "agendas",
+    "/agendas",
+    "#ssk-agendafilter-search",
+    "/api/v1/ssk/agendas",
+    `Cari judul atau tempat: ${REFUSED}`
+  ],
+  [
+    "duty orders",
+    "/duty-orders",
+    "#ssk-duty-search",
+    "/api/v1/ssk/duty-orders",
+    `Cari judul atau kode pelacakan: ${REFUSED}`
+  ],
+  [
+    "the number book",
+    "/documents",
+    "#ssk-doc-search",
+    "/api/v1/ssk/document-numbers",
+    `Cari nomor: ${REFUSED}`
+  ],
+  [
+    "ranks and positions",
+    "/staff-positions",
+    "#ssk-position-search",
+    "/api/v1/ssk/staff-positions",
+    `Nama pegawai: ${REFUSED}`
+  ],
+  [
+    "the employees of a duty order",
+    `/duty-order?id=${ORDER}`,
+    "#ssk-duty-staff-search",
+    "/api/v1/ssk/staff",
+    `Nama pegawai: ${REFUSED}`
+  ],
+  // These two search while the reader types, and answer just below the box.
+  ["offices", "/", "#ssk-unit-officeSearch", "/api/v1/ssk/offices", REFUSED],
+  ["accounts", "/", "#ssk-holder-userSearch", "/api/v1/ssk/accounts", REFUSED]
+] as const) {
+  test(`TST-081-8: a search in ${name} that is refused says at which place`, async ({
+    page
+  }) => {
+    await page.goto(harness.origin + path);
+    if (path.includes(ORDER)) {
+      await page.locator("#ssk-duty-step-members").click();
+    }
+
+    // The list was read before the search is refused.
+    await page.waitForLoadState("networkidle");
+    await refuse(page, "GET", list, "search");
+    await page.locator(box).fill("Conto\u200bh");
+    await page.locator(box).press("Enter");
+    await expect(page.getByText(words, { exact: true })).toBeVisible();
+    // Trying the same words again would not help.
+    await expect(page.getByRole("button", { name: "Coba lagi" })).toHaveCount(
+      0
+    );
+  });
+}
 
 for (const path of [
   "/",

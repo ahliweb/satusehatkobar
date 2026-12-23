@@ -489,6 +489,19 @@ describe("a search (TST-081-8)", () => {
     }
   });
 
+  test("its length is counted in that form, and a longer one is refused on the field too", async () => {
+    expect(readSearch(listUrl("e\u0301".repeat(60)))).toBe("\u00e9".repeat(60));
+
+    const { status, fields } = await refusalOf(
+      readSearch(listUrl("e".repeat(101)))
+    );
+
+    expect(status).toBe(400);
+    expect(fields).toEqual([
+      { field: "search", message: "Isian ini terlalu panjang." }
+    ]);
+  });
+
   test("no search, or an empty one, stays no search", () => {
     expect(readSearch(new URL("https://contoh.test/"))).toBeNull();
     expect(readSearch(listUrl("   "))).toBeNull();

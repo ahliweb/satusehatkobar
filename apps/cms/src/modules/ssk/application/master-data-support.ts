@@ -21,7 +21,11 @@ import {
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
 import { requireStepUp } from "../../identity-access/application/mfa-session-assurance";
-import type { FieldError, Validated } from "../domain/master-data-validation";
+import {
+  MASTER_DATA_MESSAGES,
+  type FieldError,
+  type Validated
+} from "../domain/master-data-validation";
 import { checkBodyTexts, checkText } from "../domain/text-input";
 
 /** The largest body a master data write takes. The biggest one, 100 village codes, is about 2 KiB. */
@@ -52,15 +56,19 @@ export type ListParams = {
 
 /** The words of a list's `search`, `null` for none, or the 400 to answer with. */
 export function readSearch(url: URL): string | null | Response {
-  const given = url.searchParams.get("search") ?? "";
-  const { text, errors } = checkText("search", given);
+  const { text, errors } = checkText(
+    "search",
+    url.searchParams.get("search") ?? ""
+  );
 
   if (errors.length > 0) {
     return validationFailed(errors);
   }
 
-  if (given.length > SEARCH_MAX_LENGTH) {
-    return fail(400, "VALIDATION_ERROR", "search is too long.");
+  if (text.length > SEARCH_MAX_LENGTH) {
+    return validationFailed([
+      { field: "search", message: MASTER_DATA_MESSAGES.textTooLong }
+    ]);
   }
 
   return text.trim() || null;
