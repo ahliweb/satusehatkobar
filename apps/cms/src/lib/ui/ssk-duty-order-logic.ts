@@ -11,6 +11,8 @@
  * module only checks that what a person typed is a well-formed decimal.
  */
 import type {
+  SskBudgetCode,
+  SskBudgetCodeKind,
   SskCostComponent,
   SskCostLineWrite,
   SskDestination,
@@ -216,11 +218,41 @@ export type CostRow = {
   unitLabel: string;
   unitPrice: string;
 };
-export type CostError = "required" | "decimal" | "quantityPositive";
+/** The two fields of a cost line that take a code of the shared list (REQ-079). */
+export type BudgetCodeField = "fundingSource" | "accountCode";
+export const BUDGET_CODE_KIND: Record<BudgetCodeField, SskBudgetCodeKind> = {
+  fundingSource: "funding_source",
+  accountCode: "account_code"
+};
+
+/** What a cost line may choose from: the active entries of one kind (TST-079-4). */
+export function activeBudgetCodes(
+  codes: readonly SskBudgetCode[],
+  kind: SskBudgetCodeKind
+): SskBudgetCode[] {
+  return codes.filter(
+    (entry) => entry.kind === kind && entry.status === "active"
+  );
+}
+
+/** Where a stored code stands. The server takes a code exactly as it is written. */
+export function budgetCodeState(
+  codes: readonly SskBudgetCode[],
+  kind: SskBudgetCodeKind,
+  code: string
+): "active" | "inactive" | "unknown" {
+  return (
+    codes.find((entry) => entry.kind === kind && entry.code === code)?.status ??
+    "unknown"
+  );
+}
+
+export type CostError =
+  "required" | "decimal" | "quantityPositive" | "notListed";
 export type CostErrors = Record<
   number,
   Partial<
-    Record<"fundingSource" | "unitLabel" | "quantity" | "unitPrice", CostError>
+    Record<BudgetCodeField | "unitLabel" | "quantity" | "unitPrice", CostError>
   >
 >;
 
@@ -228,6 +260,8 @@ export type CostsFormValues = {
   rows: readonly CostRow[];
   departFrom: string;
   transportMode: string;
+  /** The shared list; left out while it could not be read, so the server decides. */
+  codes?: readonly SskBudgetCode[];
 };
 export type CostsFormErrors = {
   rows: CostErrors;
@@ -259,7 +293,18 @@ export function checkCosts(values: CostsFormValues):
     const quantity = normalizeDecimal(row.quantity);
     const price = normalizeDecimal(row.unitPrice);
 
+    const account = row.accountCode.trim();
+    const listed = (field: BudgetCodeField, code: string): boolean =>
+      values.codes === undefined ||
+      budgetCodeState(values.codes, BUDGET_CODE_KIND[field], code) === "active";
+
     if (funding === "") rowErrors.fundingSource = "required";
+    else if (!listed("fundingSource", funding)) {
+      rowErrors.fundingSource = "notListed";
+    }
+    if (account !== "" && !listed("accountCode", account)) {
+      rowErrors.accountCode = "notListed";
+    }
     if (unit === "") rowErrors.unitLabel = "required";
     if (row.quantity.trim() === "") rowErrors.quantity = "required";
     else if (quantity === null || !QUANTITY.test(quantity)) {
@@ -278,8 +323,7 @@ export function checkCosts(values: CostsFormValues):
       memberId: row.memberId === "" ? null : row.memberId,
       component: row.component,
       fundingSource: funding,
-      accountCode:
-        row.accountCode.trim() === "" ? null : row.accountCode.trim(),
+      accountCode: account === "" ? null : account,
       quantity: quantity!,
       unitLabel: unit,
       unitPrice: price!
@@ -317,7 +361,44 @@ export type MissingItem =
   | "members"
   | "destinations"
   | "departFrom"
-  | "transportMode";
+  | "transportMode"
+  /** A cost line the server refused for its code; the index counts from zero. */
+  | `line.${number}.${BudgetCodeField}`;
+
+/** The line and field of a missing item that is about a cost line. */
+export function costLineOfMissing(
+  item: MissingItem
+): { index: number; field: BudgetCodeField } | null {
+  const match = /^line\.(\d+)\.(fundingSource|accountCode)$/.exec(item);
+
+  return match
+    ? { index: Number(match[1]), field: match[2] as BudgetCodeField }
+    : null;
+}
+
+/** What the server calls a field, as a missing item. */
+const SERVER_FIELD_ITEM: Record<string, MissingItem> = {
+  title: "title",
+  taskText: "task",
+  basisText: "basis",
+  startsOn: "period",
+  endsOn: "period",
+  members: "members",
+  destinations: "destinations",
+  departFrom: "departFrom",
+  transportMode: "transportMode"
+};
+
+/** One field of a refused submission as a missing item, when the review can name it. */
+export function serverMissingItem(field: string): MissingItem | null {
+  const line = /^lines\.(\d+)\.(fundingSource|accountCode)$/.exec(field);
+
+  if (line) {
+    return `line.${Number(line[1])}.${line[2] as BudgetCodeField}`;
+  }
+
+  return SERVER_FIELD_ITEM[field.split(".")[0] ?? ""] ?? null;
+}
 
 /**
  * What is still missing before the order can be submitted. The basis is asked

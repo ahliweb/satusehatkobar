@@ -18313,9 +18313,6 @@ msgstr "Semua pelaksana (bersama)"
 msgid "Funding source"
 msgstr "Sumber dana"
 
-msgid "The code of the funding source."
-msgstr "Kode sumber dana."
-
 msgid "Account code (optional)"
 msgstr "Kode rekening (boleh kosong)"
 
@@ -19107,3 +19104,102 @@ msgstr "Pilih tingkat biaya."
 
 msgid "This employee no longer works in one of your units. Close this form and show the employees again."
 msgstr "Pegawai ini tidak lagi bekerja di unit Anda. Tutup formulir ini, lalu tampilkan ulang daftarnya."
+
+msgid "The administrator of the health office fills this list. If your institution needs another funding source, ask that administrator to add it."
+msgstr "Daftar ini diisi admin lembaga dinas. Bila lembaga Anda membutuhkan sumber dana lain, mintalah admin itu menambahkannya."
+
+msgid "Add entry"
+msgstr "Tambah butir"
+
+msgid "Explanation of the code"
+msgstr "Keterangan"
+
+msgid "Not active"
+msgstr "Tidak aktif"
+
+msgid "Change entry"
+msgstr "Ubah"
+
+msgid "No funding source yet."
+msgstr "Belum ada sumber dana."
+
+msgid "No funding source yet. Add the first one."
+msgstr "Belum ada sumber dana. Tambahkan yang pertama."
+
+msgid "No account code yet."
+msgstr "Belum ada kode rekening."
+
+msgid "No account code yet. Add the first one."
+msgstr "Belum ada kode rekening. Tambahkan yang pertama."
+
+msgid "Change the entry"
+msgstr "Ubah butir"
+
+msgid "Account code"
+msgstr "Kode rekening"
+
+msgid "At most 80 characters, an account code 40. It cannot be changed later."
+msgstr "Paling panjang 80 karakter, kode rekening 40. Tidak dapat diubah nanti."
+
+msgid "Entry {code} was saved."
+msgstr "Butir {code} tersimpan."
+
+msgid "Entry {code} was not saved. {reason}"
+msgstr "Butir {code} tidak tersimpan. {reason}"
+
+msgid "Enter the code."
+msgstr "Isi kodenya."
+
+msgid "An account code has at most 40 characters."
+msgstr "Kode rekening paling panjang 40 karakter."
+
+msgid "Enter the explanation."
+msgstr "Isi keterangannya."
+
+msgid "This code is already on the list."
+msgstr "Kode ini sudah ada di daftar."
+
+msgid "The list of this kind already holds 500 entries."
+msgstr "Daftar jenis ini sudah memuat 500 butir."
+
+msgid "Only the administrator of the health office fills this list."
+msgstr "Hanya admin lembaga dinas yang mengisi daftar ini."
+
+msgid "Funding sources and accounts"
+msgstr "Sumber dana dan rekening"
+
+msgid "The one list of funding sources and account codes that the cost lines of every duty order choose from."
+msgstr "Satu daftar sumber dana dan kode rekening yang dipilih pada baris biaya setiap Surat Tugas."
+
+msgid "You do not have permission to view the funding sources and account codes."
+msgstr "Anda tidak memiliki izin untuk melihat sumber dana dan kode rekening."
+
+msgid "The funding sources and account codes could not be loaded right now. Please try again later."
+msgstr "Sumber dana dan kode rekening belum dapat dimuat. Silakan coba lagi nanti."
+
+msgid "Choose a funding source"
+msgstr "Pilih sumber dana"
+
+msgid "Not filled in"
+msgstr "Tidak diisi"
+
+msgid "{option} (not active)"
+msgstr "{option} (tidak aktif)"
+
+msgid "{option} (not on the list)"
+msgstr "{option} (tidak ada di daftar)"
+
+msgid "This code is not on the list or is no longer active. Choose one from the list."
+msgstr "Kode ini tidak ada di daftar atau sudah tidak aktif. Pilih dari daftar."
+
+msgid "There is no funding source to choose yet. The administrator of the health office fills the list."
+msgstr "Belum ada sumber dana yang dapat dipilih. Daftarnya diisi admin lembaga dinas."
+
+msgid "The list of funding sources and account codes could not be loaded. The lines already saved can still be read."
+msgstr "Daftar sumber dana dan kode rekening tidak dapat dimuat. Baris yang sudah tersimpan tetap dapat dibaca."
+
+msgid "The funding source of cost line {n} is not on the list or is no longer active."
+msgstr "Sumber dana baris biaya {n} tidak ada di daftar atau sudah tidak aktif."
+
+msgid "The account code of cost line {n} is not on the list or is no longer active."
+msgstr "Kode rekening baris biaya {n} tidak ada di daftar atau sudah tidak aktif."

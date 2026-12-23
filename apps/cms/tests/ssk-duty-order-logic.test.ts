@@ -7,7 +7,11 @@ import { describe, expect, test } from "bun:test";
 
 import {
   checkBasics,
+  activeBudgetCodes,
+  budgetCodeState,
   checkCosts,
+  costLineOfMissing,
+  serverMissingItem,
   checkDestinations,
   dayOfInstant,
   formatMoney,
@@ -357,5 +361,93 @@ describe("formatMoney", () => {
 
   test("returns what is not an amount untouched", () => {
     expect(formatMoney("abc")).toBe("abc");
+  });
+});
+
+describe("the shared list on a cost line (REQ-079)", () => {
+  const entry = (
+    kind: "funding_source" | "account_code",
+    code: string,
+    status: "active" | "inactive" = "active"
+  ) => ({
+    id: `${kind}-${code}`,
+    kind,
+    code,
+    name: `Butir ${code}`,
+    status,
+    rowVersion: 1
+  });
+  const codes = [
+    entry("funding_source", "CONTOH-A"),
+    entry("funding_source", "CONTOH-LAMA", "inactive"),
+    entry("account_code", "9.9.99.01")
+  ];
+  const row = {
+    component: "daily_allowance" as const,
+    memberId: "",
+    fundingSource: "CONTOH-A",
+    accountCode: "",
+    quantity: "1",
+    unitLabel: "hari",
+    unitPrice: "1"
+  };
+  const check = (over: Partial<typeof row>) =>
+    checkCosts({
+      rows: [{ ...row, ...over }],
+      departFrom: "A",
+      transportMode: "B",
+      codes
+    });
+
+  test("TST-079-4: only active entries of the kind are offered", () => {
+    expect(
+      activeBudgetCodes(codes, "funding_source").map((item) => item.code)
+    ).toEqual(["CONTOH-A"]);
+  });
+
+  test("TST-079-3: a code is active, inactive or unknown, per kind and as written", () => {
+    expect(budgetCodeState(codes, "funding_source", "CONTOH-A")).toBe("active");
+    expect(budgetCodeState(codes, "funding_source", "CONTOH-LAMA")).toBe(
+      "inactive"
+    );
+    expect(budgetCodeState(codes, "funding_source", "contoh-a")).toBe(
+      "unknown"
+    );
+    expect(budgetCodeState(codes, "account_code", "CONTOH-A")).toBe("unknown");
+  });
+
+  test("TST-079-3: a line with a code outside the list is not sent", () => {
+    const checked = check({
+      fundingSource: "CONTOH-LAMA",
+      accountCode: "9.9"
+    });
+
+    expect(checked.ok).toBe(false);
+    if (!checked.ok) {
+      expect(checked.errors.rows[0]).toEqual({
+        fundingSource: "notListed",
+        accountCode: "notListed"
+      });
+    }
+  });
+
+  test("TST-079-3: the account code stays optional", () => {
+    expect(check({}).ok).toBe(true);
+    expect(check({ accountCode: "9.9.99.01" }).ok).toBe(true);
+  });
+
+  test("TST-079-5: a refused cost line is named by its number", () => {
+    expect(serverMissingItem("lines.1.fundingSource")).toBe(
+      "line.1.fundingSource"
+    );
+    expect(serverMissingItem("lines.0.accountCode")).toBe("line.0.accountCode");
+    expect(serverMissingItem("taskText")).toBe("task");
+    expect(serverMissingItem("endsOn")).toBe("period");
+    expect(serverMissingItem("lines.0.quantity")).toBeNull();
+    expect(costLineOfMissing("line.1.fundingSource")).toEqual({
+      index: 1,
+      field: "fundingSource"
+    });
+    expect(costLineOfMissing("departFrom")).toBeNull();
   });
 });
