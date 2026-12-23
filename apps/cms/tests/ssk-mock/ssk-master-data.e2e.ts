@@ -280,6 +280,59 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     expect(post.body).toEqual({ reason: "Pejabat dipindahkan ke unit lain." });
   });
 
+  test("TST-031-3 a term that was ended early shows the day it ended and the reason", async ({
+    page
+  }) => {
+    const term = (over: Record<string, unknown>) => ({
+      id: "00000000-0000-4000-8000-000000000811",
+      unitId: "00000000-0000-4000-8000-000000000101",
+      unitName: "Bidang Contoh A",
+      roleKey: "unit_head",
+      roleLabel: "Atasan unit",
+      tenantUserId: USER_ID,
+      holderName: "Pejabat Contoh 01",
+      capacity: "definitive",
+      decreeRef: "CONTOH-SK-01",
+      effectiveFrom: "2025-12-31T17:00:00Z",
+      effectiveTo: null,
+      revokedAt: null,
+      revokeReason: null,
+      ...over
+    });
+
+    await answer(page, "/api/v1/ssk/office-holders", {
+      items: [
+        term({
+          // 1.30 on 5 March in WIB, still 4 March in UTC.
+          revokedAt: "2026-03-04T18:30:00Z",
+          revokeReason: "Dipindahkan:\nke unit lain."
+        }),
+        term({ id: "00000000-0000-4000-8000-000000000812" })
+      ],
+      nextCursor: null
+    });
+    await open(page);
+
+    const terms = page.locator("#ssk-holders-table tbody tr");
+    const ended = terms.nth(0).locator("[data-ssk-ended]");
+
+    await expect(terms.nth(0)).toContainText("Diakhiri lebih awal");
+    expect(await ended.innerText()).toBe(
+      "Diakhiri pada 5 Maret 2026. Alasan: Dipindahkan:\nke unit lain."
+    );
+    await expect(terms.nth(1)).toBeVisible();
+    await expect(terms.nth(1).locator("[data-ssk-ended]")).toHaveCount(0);
+
+    // Who ends a term is told that the reason will be read.
+    await terms
+      .nth(1)
+      .getByRole("button", { name: /Akhiri masa/ })
+      .click();
+    await expect(
+      page.locator("#ssk-revoke-reason")
+    ).toHaveAccessibleDescription(/Alasan ini tampil di tabel pejabat\./);
+  });
+
   async function fillAssign(page: Page) {
     await open(page);
     await page

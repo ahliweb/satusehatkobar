@@ -14,6 +14,10 @@
  *
  * Also here: axe with no `serious` or `critical` violation and no horizontal
  * scroll at 360 px, on both screens.
+ *
+ * Issue #279 added what the reader sees of a return or a cancellation afterwards: the
+ * mark in the list and the reason, the time and the party in the detail (TST-002-3,
+ * TST-002-4, TST-004-3).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -53,12 +57,26 @@ function agenda(over: Record<string, unknown>) {
     locationText: "Puskesmas Contoh 1",
     regionCode: null,
     status: "confirmed",
+    lastReason: null,
     activeDutyOrders: 0,
     createdByMe: false,
     rowVersion: 3,
     ...over
   };
 }
+
+const RETURN_REASON = "Mohon lengkapi:\n1. tempat kegiatan\n2. pelaksana";
+
+/** What the contract says of the last return or cancellation, in WIB 20 January, 10.15. */
+const lastReason = (
+  givenBy: "creator" | "officer",
+  reason = RETURN_REASON
+) => ({
+  reason,
+  givenBy,
+  at: "2027-01-20T03:15:00Z"
+});
+const GIVEN_AT = "20 Januari 2027, 10.15 WIB";
 
 async function forceBody(
   page: Page,
@@ -378,6 +396,162 @@ test.describe("REQ-002 Konfirmasi agenda", () => {
     );
     await expect(page.locator("#ssk-reason-dialog")).toBeVisible();
   });
+
+  test("TST-002-3 the list tells a returned draft from one that was never proposed", async ({
+    page
+  }) => {
+    await forceList(page, [
+      agenda({
+        id: ID(211),
+        status: "draft",
+        createdByMe: true,
+        lastReason: lastReason("officer")
+      }),
+      agenda({ id: ID(212), status: "draft", createdByMe: true }),
+      agenda({
+        id: ID(213),
+        status: "proposed",
+        createdByMe: true,
+        lastReason: lastReason("officer")
+      })
+    ]);
+    await openList(page);
+
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page).nth(0)).toContainText("Draf");
+    await expect(rows(page).nth(0)).toContainText("Dikembalikan");
+    await expect(rows(page).nth(1)).not.toContainText("Dikembalikan");
+    // It waits for the officer again: the mark was for its author.
+    await expect(rows(page).nth(2)).not.toContainText("Dikembalikan");
+  });
+
+  test("TST-002-3 the officer who returns a proposal sees at once what its author will read", async ({
+    page
+  }) => {
+    await forceOne(page, agenda({ status: "proposed", createdByMe: false }));
+    await openDetail(page);
+    await expect(page.locator("#ssk-agenda-reason")).toHaveCount(0);
+
+    await page.locator("#ssk-agenda-return").click();
+    await page
+      .locator("#ssk-reason-reason")
+      .fill("Tanggal bentrok dengan rapat koordinasi.");
+    await page.locator("#ssk-reason-submit").click();
+
+    // The answer is the contract's own example of a return.
+    await expect(page.locator("#ssk-agenda-reason")).toContainText(
+      "Alasan: Tanggal bentrok dengan rapat koordinasi."
+    );
+  });
+
+  test("TST-002-4 the officer reads the reason of the return until the agenda is confirmed", async ({
+    page
+  }) => {
+    const again = {
+      createdByMe: false,
+      lastReason: lastReason("officer"),
+      rowVersion: 5
+    };
+
+    await forceOne(page, agenda({ ...again, status: "proposed" }));
+    await openDetail(page);
+    await expect(page.locator("#ssk-agenda-reason")).toContainText(
+      `Dikembalikan pejabat unit pada ${GIVEN_AT}.`
+    );
+
+    await forceBody(page, "POST", `${AGENDAS}/${ID(201)}/confirm`, 200, {
+      success: true,
+      data: agenda({ ...again, status: "confirmed", rowVersion: 6 }),
+      meta: { correlationId: "corr-mock" }
+    });
+    await page.locator("#ssk-agenda-confirm").click();
+    await expect(page.locator("#ssk-agenda-summary")).toContainText(
+      "Dikonfirmasi"
+    );
+    await expect(page.locator("#ssk-agenda-reason")).toHaveCount(0);
+  });
+});
+
+for (const [id, status, givenBy, words] of [
+  ["TST-002-3", "draft", "officer", "Dikembalikan pejabat unit"],
+  ["TST-002-3", "draft", "creator", "Dikembalikan pembuatnya"],
+  ["TST-004-3", "cancelled", "officer", "Dibatalkan pejabat unit"],
+  ["TST-004-3", "cancelled", "creator", "Dibatalkan pembuatnya"]
+] as const) {
+  test(`${id} the detail of an agenda says who gave the reason, when and why: ${status} by the ${givenBy}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceOne(
+      page,
+      agenda({ status, createdByMe: true, lastReason: lastReason(givenBy) })
+    );
+    await openDetail(page);
+    const notice = page.locator("#ssk-agenda-reason");
+
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(`${words} pada ${GIVEN_AT}.`);
+    // Rule 18 of docs/ssk/ux.md: with the lines its writer gave it.
+    expect(await notice.innerText()).toContain(`Alasan: ${RETURN_REASON}`);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+
+    expect(
+      results.violations.filter(
+        (violation) =>
+          violation.impact === "serious" || violation.impact === "critical"
+      )
+    ).toEqual([]);
+  });
+}
+
+for (const [name, over] of [
+  ["a draft that was never returned", { status: "draft" }],
+  [
+    "a confirmed agenda that was returned before",
+    { status: "confirmed", lastReason: lastReason("officer") }
+  ],
+  [
+    "a completed agenda that was returned before",
+    { status: "completed", lastReason: lastReason("officer") }
+  ]
+] as const) {
+  test(`the detail shows no reason for ${name}`, async ({ page }) => {
+    await forceOne(page, agenda({ createdByMe: true, ...over }));
+    await openDetail(page);
+
+    await expect(page.locator("#ssk-agenda-facts")).toBeVisible();
+    await expect(page.locator("#ssk-agenda-reason")).toHaveCount(0);
+  });
+}
+
+test("a reason with a word that is wider than the screen does not push the page sideways", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await forceOne(
+    page,
+    agenda({
+      status: "draft",
+      createdByMe: true,
+      lastReason: lastReason(
+        "officer",
+        `Lihat https://contoh.test/${"undangan-".repeat(12)}`
+      )
+    })
+  );
+  await openDetail(page);
+
+  await expect(page.locator("#ssk-agenda-reason")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    )
+  ).toBeLessThanOrEqual(0);
 });
 
 test.describe("REQ-003 Daftar dan kalender", () => {

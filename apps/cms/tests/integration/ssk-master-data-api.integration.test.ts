@@ -15,6 +15,8 @@
  *   TST-031-1  a Plh from the 3rd to the 7th is in effect on those days and not on
  *              the 8th (`effectiveTo` is exclusive).
  *   TST-031-2  a second definitive holder for the same period is refused.
+ *   TST-031-3  the register carries the reason with which a term was ended early
+ *              (issue #279).
  *   TST-038-1  a pustu under a puskesmas is stored with the puskesmas level.
  *   TST-038-2  a pustu under a laboratory UPTD is refused and the allowed parent
  *              kinds are named.
@@ -158,6 +160,7 @@ type Holder = {
   effectiveFrom: string;
   effectiveTo: string | null;
   revokedAt: string | null;
+  revokeReason: string | null;
 };
 type Areas = {
   unitId: string;
@@ -1265,6 +1268,7 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
           "effectiveTo",
           "holderName",
           "id",
+          "revokeReason",
           "revokedAt",
           "roleKey",
           "roleLabel",
@@ -1282,7 +1286,8 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
         capacity: "definitive",
         decreeRef: decree,
         effectiveTo: null,
-        revokedAt: null
+        revokedAt: null,
+        revokeReason: null
       });
       expect(response.body.data!.effectiveFrom).toBe(
         "2026-12-31T17:00:00.000Z"
@@ -1556,6 +1561,29 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
         }[];
 
       expect(stored[0]!.revoke_reason).toBe(reason);
+
+      // TST-031-3: the answer and the register carry it; the terms still in force have none.
+      expect(done.body.data!.revokeReason).toBe(reason);
+
+      const register = await call<{ items: Holder[] }>(
+        listHolders,
+        "GET",
+        "/api/v1/ssk/office-holders",
+        fx.dinasAdmin.token,
+        { query: `unitId=${fx.units.bid}&limit=100` }
+      );
+      const ended = register.body.data!.items.filter(
+        (item) => item.revokedAt !== null
+      );
+
+      expect(ended.map((item) => [item.id, item.revokeReason])).toEqual([
+        [definitive.id, reason]
+      ]);
+      expect(
+        register.body
+          .data!.items.filter((item) => item.revokedAt === null)
+          .every((item) => item.revokeReason === null)
+      ).toBe(true);
 
       const again = await call<Holder>(
         revokeHolder,
