@@ -126,7 +126,7 @@ export async function startHarness(port = 0) {
 <title>${title}</title><link rel="stylesheet" href="/styles.css"></head>
 <body><main id="main" class="admin-main"><h1>${title}</h1>
 <div id="${rootId}" data-ui-text='${attr(dictionary)}'></div></main>
-<script type="module" src="${script}"></script></body></html>`;
+<script src="/__harness/probe.js"></script><script type="module" src="${script}"></script></body></html>`;
   const pages: Record<string, string> = {
     "/": shell(
       t("Units and office holders"),
@@ -239,6 +239,8 @@ export async function startHarness(port = 0) {
         });
       if (url.pathname === "/styles.css")
         return new Response(css, { headers: { "Content-Type": "text/css" } });
+      if (url.pathname === "/__harness/probe.js") return new Response(readFileSync("/home/datarme/dataexclude/tmp/claude-tmp/claude-1001/-home-datarme-dataexclude-github-uunx-satusehatkobar/0a86f2dc-0387-4bd3-9eab-2ad2b946a967/scratchpad/probe-seen.js", "utf8"), { headers: { "Content-Type": "text/javascript" } });
+      if (url.pathname === "/__harness/seen") { (await import("node:fs")).appendFileSync("/home/datarme/dataexclude/tmp/claude-tmp/claude-1001/-home-datarme-dataexclude-github-uunx-satusehatkobar/0a86f2dc-0387-4bd3-9eab-2ad2b946a967/scratchpad/seen.jsonl", (await request.text()) + "\n"); return new Response(null, { status: 204 }); }
       if (url.pathname === "/__harness/log") return Response.json(log);
       if (url.pathname === "/__harness/reset") {
         forced.length = 0;

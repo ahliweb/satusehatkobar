@@ -45,6 +45,7 @@ const ORDER_PATH = `${ORDERS}/${ORDER}`;
 const COSTS_PATH = `${ORDER_PATH}/costs`;
 const CONFLICTS = "/api/v1/ssk/duty-conflicts";
 const NIP_MASKED = "••••••••••••••0001";
+const CANNOT_BE_CHOSEN = "Tidak dapat dipilih lagi. Keluarkan dari daftar.";
 
 const MEMBER_1 = {
   id: ID(401),
@@ -592,6 +593,74 @@ test.describe("step 2: members", () => {
       "paling sedikit satu pelaksana"
     );
     expect(only(await requests(page), "PATCH", ORDER_PATH)).toHaveLength(0);
+  });
+
+  test("TST-007-4: a save refused for one executor names them, marks the row and can be sent again", async ({
+    page
+  }) => {
+    await openOrder(page);
+    await step(page, "members");
+    await forceError(page, "PATCH", ORDER_PATH, 400, "VALIDATION_ERROR", {
+      fields: [
+        { field: "members.1.employmentId", message: "Tidak dapat dipilih." }
+      ]
+    });
+    await page.locator("#ssk-duty-save").click();
+
+    const summary = page.locator("#ssk-duty-members-summary");
+    const rows = page.locator("#ssk-duty-members-table tbody tr");
+    const remove = page.getByRole("button", {
+      name: "Hapus Pegawai Contoh 02"
+    });
+
+    await expect(summary.getByRole("listitem")).toHaveText([
+      `Pegawai Contoh 02: ${CANNOT_BE_CHOSEN}`
+    ]);
+    await expect(rows.nth(0)).not.toContainText(CANNOT_BE_CHOSEN);
+    await expect(rows.nth(1)).toContainText(CANNOT_BE_CHOSEN);
+    await expect(remove).toHaveAccessibleDescription(CANNOT_BE_CHOSEN);
+
+    await summary.getByRole("link").click();
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
+  });
+
+  test("an executor who still has cost lines: the reason is shown, and they stay off the list while the lines are deleted", async ({
+    page
+  }) => {
+    const [, transport] = costs().lines;
+
+    await openOrder(page, { hasCost: true });
+    await step(page, "members");
+    await page.getByRole("button", { name: "Hapus Pegawai Contoh 01" }).click();
+    await forceError(page, "PATCH", ORDER_PATH, 400, "VALIDATION_ERROR", {
+      fields: [{ field: "members", message: "Hapus baris biayanya dahulu." }]
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-members-summary")).toContainText(
+      "Hapus baris biayanya dahulu."
+    );
+
+    await step(page, "costs");
+    await page.locator("[data-ssk-remove-line]").first().click();
+    await forceBody(
+      page,
+      "PUT",
+      COSTS_PATH,
+      200,
+      ok(costs({ lines: [transport], total: "250000.00", rowVersion: 6 }))
+    );
+    await forceOrder(page, { hasCost: true, rowVersion: 6 });
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+
+    await step(page, "members");
+    const table = page.locator("#ssk-duty-members-table");
+
+    await expect(table).toContainText("Pegawai Contoh 02");
+    await expect(table).not.toContainText("Pegawai Contoh 01");
   });
 
   test("a failed search is worded and the list stays", async ({ page }) => {
@@ -1265,6 +1334,59 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-duty-problem")).toContainText(
       "Periksa isian yang ditandai"
     );
+  });
+
+  test("TST-007-4: a submission refused for one executor names them, leads to the row and can be sent again", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      400,
+      "VALIDATION_ERROR",
+      {
+        fields: [
+          { field: "members.1.employmentId", message: "Tidak dapat dipilih." }
+        ]
+      }
+    );
+    await page.locator("#ssk-duty-submit").click();
+
+    const missing = page.locator("#ssk-duty-missing [data-missing]");
+
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toContainText(
+      "Pegawai Contoh 02 tidak dapat menjadi pelaksana lagi. Keluarkan dari daftar atau pilih pegawai lain."
+    );
+    await missing.getByRole("button").click();
+
+    const remove = page.getByRole("button", {
+      name: "Hapus Pegawai Contoh 02"
+    });
+
+    await expect(page.locator("#ssk-duty-members-summary")).toContainText(
+      `Pegawai Contoh 02: ${CANNOT_BE_CHOSEN}`
+    );
+    await expect(remove).toHaveAccessibleDescription(CANNOT_BE_CHOSEN);
+    await remove.click();
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ members: [MEMBER_1], rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-missing")).toContainText(
+      "Semua isian wajib sudah terisi"
+    );
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
   });
 
   test("a complete order says nothing is missing and can be submitted, sending the version it was shown", async ({
