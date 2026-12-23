@@ -118,12 +118,13 @@ export async function createBudgetCode(
 
 export type UpdateBudgetCodeOutcome =
   | { outcome: "ok"; entry: BudgetCodeView }
+  | { outcome: "duplicate_code" }
   | { outcome: "not_found" }
   | { outcome: "stale" }
   | { outcome: "scope_denied" };
 
 export async function updateBudgetCode(
-  tx: Bun.SQL,
+  tx: Bun.TransactionSQL,
   ctx: SskActorContext,
   id: string,
   input: BudgetCodeUpdateInput
@@ -132,16 +133,28 @@ export async function updateBudgetCode(
     return { outcome: "scope_denied" };
   }
 
-  const [row] = (await tx`
-    UPDATE awcms_ssk_budget_codes
-    SET name = ${input.name}, status = ${input.status}, row_version = row_version + 1
-    WHERE tenant_id = ${ctx.tenantId} AND id = ${id}::uuid
-      AND row_version = ${input.rowVersion}
-    RETURNING id, kind, code, name, status, row_version
-  `) as Row[];
+  try {
+    const [row] = (await tx.savepoint(
+      (sp) => sp`
+        UPDATE awcms_ssk_budget_codes
+        SET name = ${input.name}, status = ${input.status}, row_version = row_version + 1
+        WHERE tenant_id = ${ctx.tenantId} AND id = ${id}::uuid
+          AND row_version = ${input.rowVersion}
+        RETURNING id, kind, code, name, status, row_version
+      `
+    )) as Row[];
 
-  if (row) {
-    return { outcome: "ok", entry: toView(row) };
+    if (row) {
+      return { outcome: "ok", entry: toView(row) };
+    }
+  } catch (error) {
+    // tx-swallow-ok: the failed UPDATE ran in a savepoint; an entry whose code is active
+    // in another letter case stays off, which is an answer.
+    if (classifyMasterDataError(error)?.kind === "DUPLICATE_CODE") {
+      return { outcome: "duplicate_code" };
+    }
+
+    throw error;
   }
 
   const known = (await tx`

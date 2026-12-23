@@ -146,8 +146,13 @@ test.describe("UI-25: the two lists (REQ-079)", () => {
     ]);
   });
 
-  test("a reader without the permission gets no control", async ({ page }) => {
+  test("an administrator of the dinas whose account has not been given the permission is told so", async ({
+    page
+  }) => {
     await open(page, "?manage=0");
+    await expect(page.locator("#ssk-budget-no-grant")).toHaveText(
+      "Peran Anda mengisi daftar ini, tetapi akun Anda belum diberi izinnya. Minta admin tenant memberikannya."
+    );
     await expect(page.locator("#ssk-budget-add")).toHaveCount(0);
     await expect(page.locator("[data-ssk-budget-edit]")).toHaveCount(0);
   });
@@ -157,6 +162,7 @@ test.describe("UI-25: the two lists (REQ-079)", () => {
   }) => {
     await open(page, "?factor=missing");
     await expect(page.locator("#ssk-budget-second-factor")).toBeVisible();
+    await expect(page.locator("#ssk-budget-no-grant")).toHaveCount(0);
     await expect(page.locator("#ssk-budget-add")).toHaveCount(0);
   });
 
@@ -357,15 +363,63 @@ test.describe("UI-25: adding and changing an entry", () => {
     });
   });
 
-  test("a change of a record that moved on is refused in the dialog", async ({
+  test("a change of an entry that another administrator changed meanwhile shows the entry as it is now, and can be sent again", async ({
     page
   }) => {
     await open(page);
     await editButton(page, FIRST).click();
+    await page.locator("#ssk-budgetedit-name").fill("Keterangan saya");
     await force(page, "PATCH", "STALE_VERSION", `${PATH}/${FIRST}`);
+    await answerList(
+      page,
+      [
+        {
+          id: FIRST,
+          kind: "funding_source",
+          code: "CONTOH-A",
+          name: "Keterangan admin lain",
+          status: "inactive",
+          rowVersion: 4
+        }
+      ],
+      true
+    );
     await page.locator("#ssk-budget-edit-submit").click();
     await expect(page.locator("#ssk-budget-edit-summary")).toContainText(
-      "Data sudah berubah. Muat ulang lalu coba lagi."
+      "Butir ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."
+    );
+    await expect(page.locator("#ssk-budget-edit-summary")).toBeFocused();
+    await expect(page.locator("#ssk-budgetedit-name")).toHaveValue(
+      "Keterangan admin lain"
+    );
+    await expect(page.locator("#ssk-budgetedit-status")).toHaveValue(
+      "inactive"
+    );
+
+    await page.locator("#ssk-budgetedit-name").fill("Keterangan saya");
+    await page.locator("#ssk-budget-edit-submit").click();
+    await expect(editDialog(page)).toBeHidden();
+    expect((await requests(page, "PATCH")).at(-1)!.body).toEqual({
+      name: "Keterangan saya",
+      status: "inactive",
+      rowVersion: 4
+    });
+  });
+
+  test("TST-079-8: switching on an entry whose code is active in another letter case is refused at the status field", async ({
+    page
+  }) => {
+    await open(page);
+    await editButton(page, ID(703)).click();
+    await page.locator("#ssk-budgetedit-status").selectOption("active");
+    await force(page, "PATCH", "DUPLICATE_CODE", `${PATH}/${ID(703)}`);
+    await page.locator("#ssk-budget-edit-submit").click();
+    await expect(page.locator("#ssk-budgetedit-status-error")).toHaveText(
+      "Kode yang sama sedang aktif dengan huruf besar kecil yang berbeda. Nonaktifkan butir itu lebih dulu."
+    );
+    await expect(page.locator("#ssk-budgetedit-status")).toHaveAttribute(
+      "aria-invalid",
+      "true"
     );
     await expect(editDialog(page)).toBeVisible();
   });

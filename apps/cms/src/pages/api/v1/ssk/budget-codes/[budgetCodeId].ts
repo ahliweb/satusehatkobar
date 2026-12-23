@@ -99,6 +99,12 @@ export const PATCH = defineTenantRoute<Prepared>({
             );
 
             return { status: 200, data: result.entry, stored: result.entry };
+          case "duplicate_code":
+            return fail(
+              409,
+              "DUPLICATE_CODE",
+              "The same code is active in another letter case."
+            );
           case "not_found":
             return notFound();
           case "stale":
