@@ -88,10 +88,7 @@ function dropPasteNotices(host: HTMLElement): void {
  * again. An ordinary paste stays the browser's own work. Where a page may not put text
  * in, or has no words for it, the text goes in as it is and the server names the place.
  */
-function cleanPastes(
-  input: HTMLInputElement | HTMLTextAreaElement,
-  error: HTMLElement
-): void {
+function cleanPastes(input: HTMLElement, error: HTMLElement): void {
   const group = error.parentElement!;
 
   input.addEventListener("input", () => dropPasteNotices(group));
@@ -162,7 +159,7 @@ export function field(
   );
 
   if (input.matches("textarea, [type='text'], [type='search']"))
-    cleanPastes(input as HTMLInputElement | HTMLTextAreaElement, error);
+    cleanPastes(input, error);
 
   return group;
 }

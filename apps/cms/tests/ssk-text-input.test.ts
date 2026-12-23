@@ -234,22 +234,16 @@ describe("the texts of a body (ALG-013 points 1, 3, 4 and 6)", () => {
 
 describe("no path goes around the rule", () => {
   test("the texts of several lines are the ones that the contract marks", () => {
-    const nameOf = (field: string) => field.split(".").at(-1)!;
+    const marked = contractTexts.filter((text) => text.lines);
 
     expect(contractTexts.length).toBeGreaterThan(40);
-    expect(
-      [
-        ...new Set(
-          contractTexts
-            .filter((text) => text.lines)
-            .map((text) => nameOf(text.field))
-        )
-      ].sort()
-    ).toEqual([...TEXTS_OF_SEVERAL_LINES].sort());
-    // A name means one thing in the whole API: never several lines here and one there.
+    expect([...new Set(marked.map((text) => text.field))].sort()).toEqual(
+      [...TEXTS_OF_SEVERAL_LINES].sort()
+    );
+    // A field means one thing in the whole API: never several lines here and one there.
     expect(
       contractTexts.filter(
-        (text) => !text.lines && TEXTS_OF_SEVERAL_LINES.has(nameOf(text.field))
+        (text) => !text.lines && TEXTS_OF_SEVERAL_LINES.has(text.field)
       )
     ).toEqual([]);
   });

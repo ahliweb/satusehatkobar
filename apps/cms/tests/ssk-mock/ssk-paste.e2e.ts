@@ -122,6 +122,17 @@ test("a text of several lines keeps its line breaks and tabs", async ({
   await expect(notice(description)).toHaveText(said(2));
 });
 
+test("a row of a spreadsheet goes into a field of one line with spaces between its cells", async ({
+  page
+}) => {
+  const { name } = await openAdd(page);
+
+  await name.focus();
+  await paste(page, "Dana\tcontoh\u2028umum\n");
+  await expect(name).toHaveValue("Dana contoh umum");
+  await expect(notice(name)).toHaveText(said(2));
+});
+
 test("TST-081-10: an ordinary paste goes in as the browser does it, without a notice", async ({
   page
 }) => {
@@ -145,6 +156,8 @@ test("a paste of nothing but hidden characters leaves the text and its selection
   );
   await paste(page, "\u200b\u200b");
   await expect(notice(name)).toHaveText(said(2));
+  await paste(page, "\u200b");
+  await expect(notice(name)).toHaveText(said(1));
   await expect(name).toHaveValue("Dana contoh");
   await page.keyboard.type("umum");
   await expect(name).toHaveValue("Dana umum");

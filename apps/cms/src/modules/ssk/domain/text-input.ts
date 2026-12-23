@@ -97,8 +97,7 @@ export function checkText(
   field: string,
   given: string
 ): { text: string; errors: FieldError[] } {
-  const name = field.slice(field.lastIndexOf(".") + 1);
-  const position = hiddenCharacterAt(given, TEXTS_OF_SEVERAL_LINES.has(name));
+  const position = hiddenCharacterAt(given, TEXTS_OF_SEVERAL_LINES.has(field));
 
   return {
     text: given.normalize("NFC"),
