@@ -64,11 +64,19 @@ export const HOSTILE_TEXTS: readonly HostileText[] = [
     5,
     "Rapat\nkoordinasi"
   ),
+  // A form of HTML writes a line break as these two characters.
+  {
+    name: "a header injection",
+    text: "Rapat\r\nSet-Cookie: contoh=1",
+    line: 5,
+    lines: "taken",
+    left: "Rapat\nSet-Cookie: contoh=1"
+  },
   refused(
-    "a header injection",
-    "Rapat\r\nSet-Cookie: contoh=1",
+    "a carriage return on its own",
+    "Rapat\rkoordinasi",
     5,
-    "Rapat\nSet-Cookie: contoh=1"
+    "Rapat\nkoordinasi"
   ),
   refused(
     "the line break of a word processor",

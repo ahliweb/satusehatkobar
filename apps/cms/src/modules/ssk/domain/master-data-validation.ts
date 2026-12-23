@@ -30,7 +30,7 @@ export type FieldError = {
   message: string;
   /** What is wrong, for a reader that is a program; only where `position` says where. */
   code?: string;
-  /** The place in the text as it was sent, in code points from 0. */
+  /** The place in the text, in code points from 0; a line break counts as one. */
   position?: number;
 };
 

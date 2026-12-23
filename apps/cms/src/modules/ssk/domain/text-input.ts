@@ -97,10 +97,12 @@ export function checkText(
   field: string,
   given: string
 ): { text: string; errors: FieldError[] } {
-  const position = hiddenCharacterAt(given, TEXTS_OF_SEVERAL_LINES.has(field));
+  // A form of HTML writes a line break as two characters; it is stored as one.
+  const text = given.replace(/\r\n/g, "\n");
+  const position = hiddenCharacterAt(text, TEXTS_OF_SEVERAL_LINES.has(field));
 
   return {
-    text: given.normalize("NFC"),
+    text: text.normalize("NFC"),
     errors:
       position < 0
         ? []

@@ -21699,7 +21699,7 @@ Called by Meta, never by a person or a browser. Authenticated by TWO facts, both
 
 ## Satu Sehat Kobar
 
-Satu Sehat Kobar (ssk module, ADR-SSK-0002, issue S1/01), a derived product for a district health office: duty order (ST) reads inside the caller's scope. Scope is applied by the query and again by row level security with a fail-closed actor context; an order outside the scope answers 404 exactly like a missing one and the refused attempt is audited with identifiers only. No name, employee number or cost figure is returned. Writes and the approval flow are later slices.
+Satu Sehat Kobar (ssk module, ADR-SSK-0002), a derived product for a district health office: units and officials, approval flows and letter templates, agendas, and duty orders (ST) from the draft to the issued letter. Scope is applied by the query and again by row level security with a fail-closed actor context; an order outside the scope answers 404 exactly like a missing one and the refused attempt is audited with identifiers only. Employee numbers come masked except in the printed letter, and cost figures need `ssk.duty_costs.read`. A text with a character nobody can see is refused (REQ-081): `400 VALIDATION_ERROR` whose `details.fields` names the field, the code `HIDDEN_CHARACTER` and the `position` in code points from 0, never the text; every other text is stored in Unicode NFC.
 
 ### `GET /api/v1/ssk/accounts` — Search accounts to appoint as an office holder
 

@@ -28,6 +28,7 @@ import type { FieldError } from "../src/modules/ssk/domain/master-data-validatio
 import { validateStaffPositionQuery } from "../src/modules/ssk/domain/staff-position-validation";
 import {
   checkBodyTexts,
+  checkText,
   cleanPastedText,
   HIDDEN_CHARACTER,
   hiddenCharacterAt,
@@ -40,13 +41,18 @@ import {
 } from "./support/ssk-contract-texts";
 import { HOSTILE_TEXTS, type Verdict } from "./support/ssk-hostile-texts";
 
-const verdict = (at: number): Verdict => (at < 0 ? "taken" : at);
+/** The answer of a field: `title` has one line, `taskText` several. */
+function answerOf(field: "title" | "taskText", text: string): Verdict {
+  const [error] = checkText(field, text).errors;
+
+  return error ? error.position! : "taken";
+}
 
 describe("which characters are refused, and where (ALG-013 point 2)", () => {
   for (const { name, text, line, lines } of HOSTILE_TEXTS) {
     test(name, () => {
-      expect(verdict(hiddenCharacterAt(text, false))).toBe(line);
-      expect(verdict(hiddenCharacterAt(text, true))).toBe(lines);
+      expect(answerOf("title", text)).toBe(line);
+      expect(answerOf("taskText", text)).toBe(lines);
     });
   }
 
@@ -201,6 +207,16 @@ describe("the texts of a body (ALG-013 points 1, 3, 4 and 6)", () => {
       lines: [{ unitLabel: "\u00f6" }],
       note: "10 m\u00b2"
     });
+  });
+
+  test("a line break of two characters becomes the one that is stored, and counts as one", () => {
+    expect(checkText("taskText", "Satu\r\nDua")).toEqual({
+      text: "Satu\nDua",
+      errors: []
+    });
+    expect(checkText("taskText", "Satu\r\nDua\u200b").errors).toMatchObject([
+      { position: 8 }
+    ]);
   });
 
   test("whatever is not a text passes through unchanged", () => {
