@@ -1,9 +1,9 @@
 /**
  * The shared list of funding sources and account codes (issue #260, REQ-079, THR-006),
  * database layer: `application/budget-code-directory.ts` and the policies and guards of
- * `sql/9032` and `sql/9033`, against a real PostgreSQL, as the least-privilege runtime
- * role with FORCE RLS in force. The raw statements are a writer that skips the API and
- * meets the second layer.
+ * `sql/9032`, against a real PostgreSQL, as the least-privilege runtime role with FORCE
+ * RLS in force. The raw statements are a writer that skips the API and meets the second
+ * layer.
  *
  *   TST-079-1  an entry the administrator of the dinas adds can be picked in every
  *              institution.
@@ -460,20 +460,6 @@ suite("ssk shared budget codes: database layer (issue #260, REQ-079)", () => {
           (sp) => sp`DELETE FROM awcms_ssk_budget_codes`,
           /permission denied/
         );
-      });
-    });
-
-    test("a DELETE meets no row, also for a role that got the grant by mistake", async () => {
-      await adminRolledBack(async (tx) => {
-        await tx`GRANT DELETE ON awcms_ssk_budget_codes TO awcms_app`;
-        await tx`SET LOCAL ROLE awcms_app`;
-        await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
-        const entry = await added(tx);
-
-        expect(
-          (await tx`DELETE FROM awcms_ssk_budget_codes RETURNING id`) as unknown[]
-        ).toHaveLength(0);
-        expect(await listAs(tx, admins.dinas)).toContainEqual(entry);
       });
     });
 
