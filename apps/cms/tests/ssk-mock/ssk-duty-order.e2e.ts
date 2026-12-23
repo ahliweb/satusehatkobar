@@ -1357,7 +1357,7 @@ test.describe("step 5: check and submit", () => {
     );
     await expect(page.locator("#ssk-duty-submit")).toBeDisabled();
     await expect(page.locator("#ssk-duty-submit-why")).toContainText(
-      "Lengkapi yang masih kurang"
+      "Lengkapi dulu yang masih kurang."
     );
     await page.locator("[data-ssk-fix=basis]").click();
     await expect(page.locator("#ssk-duty-basisText")).toHaveAttribute(
@@ -1393,7 +1393,7 @@ test.describe("step 5: check and submit", () => {
     );
     // Nothing is marked on this step; what is missing stands in its list.
     await expect(page.locator("#ssk-duty-problem")).toHaveText(
-      "Lengkapi yang masih kurang sebelum mengajukan."
+      "Lengkapi dulu yang masih kurang."
     );
     await expectInView(page.locator("#ssk-duty-problem"));
 

@@ -18429,7 +18429,7 @@ msgid "Submit the duty order"
 msgstr "Ajukan ST"
 
 msgid "Fill in what is missing before submitting."
-msgstr "Lengkapi yang masih kurang sebelum mengajukan."
+msgstr "Lengkapi dulu yang masih kurang."
 
 msgid "Resolve the clash that blocks submission."
 msgstr "Selesaikan bentrok yang menghalangi pengajuan."
