@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.3`
-- Last updated: `2026-12-22`
-- Changeset: `SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Version: `v0.1.4`
+- Last updated: `2026-12-23`
+- Changeset: `SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -77,7 +77,7 @@ Warna tinta dan letak paraf mengikuti Perbup 7/2025 Pasal 26, 35, dan 36 ([naska
 4. Masukkan kode dari aplikasi autentikator.
 5. Beri tahu pejabat yang ditunjuk.
 
-Register ditinjau auditor setiap (ditetapkan pemilik; belum ditetapkan) untuk mengurangi THR-003.
+Register ditinjau auditor setiap (ditetapkan pemilik; belum ditetapkan, OD-29) untuk mengurangi THR-003.
 
 ## SOP-003 Mencabut surat terbit
 
@@ -139,6 +139,10 @@ ST memakai isian pada hari pengajuannya. Bila perubahan harus ikut tercetak pada
 Pegawai yang pindah unit dicatat ulang oleh lembaga barunya mulai hari kepindahannya, dengan tanggal mulai paling awal hari itu. Mutasinya sendiri boleh dicatat di data kepegawaian lebih awal: sampai harinya SSK memakai unit lamanya, dan lembaga lama tidak dapat mencatat jabatan yang mulai pada atau sesudah hari itu.
 
 ## Changelog
+
+### 2026-12-23 - v0.1.4
+
+- SOP-002: jadwal tinjauan register pejabat dicatat sebagai keputusan terbuka OD-29.
 
 ### 2026-12-22 - v0.1.3
 

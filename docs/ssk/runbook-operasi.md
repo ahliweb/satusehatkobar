@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.10`
-- Last updated: `2026-12-22`
-- Changeset: `Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
+- Version: `v0.1.11`
+- Last updated: `2026-12-23`
+- Changeset: `Bagian 3: cara membaca security:readiness. Bagian 5: admin untuk setiap lembaga. Bagian 4: latihan naik versi ke v0.2.0 pada basis data sementara. Bagian 1: awalan nomor darurat dan jadwal tinjauan register pejabat (OD-29) masuk tabel keputusan yang ditunggu. Sebelumnya: Bagian 5, 6, dan 12: tanggal kepegawaian baru berlaku pada harinya, dan memutus akses pegawai yang pindah atau berhenti butuh langkah sendiri (#254). Sebelumnya: Bagian 2 dan 3: admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawai sebelum surat pertama (REQ-078, #249). Sebelumnya: Bagian 2, 3, dan 16: menerbitkan alur dan templat sebelum dipakai, templat lama sesudah rilis susunan Lampiran I, dan larangan mundur setelah ada surat berformat itu (#250). Sebelumnya: Bagian 1, 2, 3, 12, dan 17: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077). Sebelumnya: Bagian 1 dan 17: batas umur tanda tangan pemindai 7 hari (OD-26); yang belum tinggal pemasangan dan jadwalnya. Sebelumnya: Bagian 1, 2, 7, 12, dan 17: keputusan OD-03, OD-05, dan OD-11 yang belum dilaksanakan kode, dan syarat MFA di server. Sebelumnya: Bagian 8: pindaian di bucket privat atau direktori, dan arti penyimpanan yang tidak dapat dipakai pemindai (ADR-SSK-0015). Sebelumnya: Bagian 8: arti kode alasan berkas yang ditahan pemindai clamd (ADR-SSK-0008). Sebelumnya: Ekspor keluar: peran basis data sendiri, biaya dan NIP lengkap ikut, OD-27 bukan lagi keputusan terbuka (ADR-SSK-0016). Sebelumnya: Kode konflik role_is_system: bootstrap menolak peran sistem dengan kode ssk_admin_lembaga (perbaikan CI S1/26).`
 
 Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dikerjakan, dalam urutan apa, dan apa yang harus diperiksa, dengan rujukan ke [penerapan.md](penerapan.md) untuk perintah rinci. Ia tidak menggantikan [proses-dan-sop.md](proses-dan-sop.md) (langkah pengguna) dan tidak memutuskan apa pun yang menjadi hak pemilik.
 
@@ -24,9 +24,11 @@ Dokumen ini untuk **operator server** dan **pemilik**. Ia merangkum apa yang dik
 | Umur terbesar tanda tangan pemindai (OD-26) | 7 hari (diputuskan 22 Desember 2026); **`clamd` belum dipasang** | Langkah pemasangannya di bagian 8. Unggahan yang lolos pemeriksaan struktur **ditahan** (`pending`) dan tidak dapat diunduh; peringatan `scan_pending` menyala 15 menit setelah setiap unggahan (bagian 10) |
 | OD-03: pola nomor resmi | (ditetapkan pemilik; belum ditetapkan) | Nomor yang diterbitkan berawalan `CONTOH/` dan **bukan nomor resmi**. Belum ada layar untuk menetapkan pola resmi. Kode klasifikasi jalur kertas sudah ditetapkan, 094 (22 Desember 2026), tetapi belum dipakai di pola mana pun |
 | Faktor kedua bagi pejabat dan admin lembaga (OD-11) | Diputuskan 17 Desember 2026; ditegakkan kode sejak REQ-077, **belum pernah dijalankan di server** | Pejabat atau admin lembaga tanpa faktor kedua dapat masuk, tetapi antrean persetujuan, keputusan, dan pengaturan lembaga dijawab `403 MFA_ENROLMENT_REQUIRED`. Minta mereka mendaftarkan autentikator sebelum versi ini dirilis (bagian 2 langkah 8 dan bagian 3) |
-| Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 Desember 2026; **belum ada di kode** | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak |
+| Daftar pilihan sumber dana dan kode rekening (OD-05) | Diputuskan 15 dan 23 Desember 2026: satu daftar bersama, diisi admin lembaga dinas; **belum ada di kode** (#260) | Keduanya masih isian teks bebas; ejaan yang berbeda untuk sumber dana yang sama tidak ditolak. Isi daftarnya diminta dari bagian keuangan dinas |
 | Saluran dan penerima peringatan                    | (ditetapkan pemilik; belum ditetapkan) | Peringatan hanya berupa baris log dan kode keluar sampai pemilik memilih saluran (bagian 10)                                                                                                                                              |
 | Batas memori kontainer selain `clamav` (4 GiB)     | (ditetapkan pemilik; belum ditetapkan) | Satu kontainer dapat menghabiskan server bersama (bagian 9)                                                                                                                                                                               |
+| Awalan nomor darurat dan pemegang bukunya          | (ditetapkan pemilik; belum ditetapkan) | Bila aplikasi lama tidak dapat dipakai, surat manual belum punya nomor yang sah. Ditetapkan sebelum produksi dibuka (bagian 13)                                                                                                           |
+| Jadwal tinjauan register pejabat (OD-29)           | (ditetapkan pemilik; belum ditetapkan) | Penetapan pejabat yang keliru hanya terlihat bila seseorang membaca register atau catatan auditnya (SOP-002)                                                                                                                              |
 | Jam cadangan                                       | Usulan: 18.00 UTC                      | Bawaan template (02.00 UTC) jatuh pada 09.00 WIB, jam kantor (bagian 7)                                                                                                                                                                   |
 
 ## 2. Urutan pertama kali, sebelum produksi dibuka
@@ -53,6 +55,10 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
 - **Sesudah rilis yang membawa isian jabatan (migrasi 9029):** admin lembaga mencatat pangkat, jabatan, dan tingkat biaya pegawainya di layar Unit dan pejabat; saringan "Belum diisi" menunjukkan sisanya. Pangkat dan tingkat biaya pelaksana disalin saat ST diajukan, jadi ST yang diajukan sebelum isiannya ada tetap mencetak titik-titik. Pangkat penanda tangan dibaca saat surat terbit. Migrasinya tidak menulis baris apa pun. Baris yang pernah dimasukkan pemilik basis data untuk unit yang bukan tempat pegawai itu bekerja sekarang berhenti tercetak.
 - **Sesudah rilis** yang menambah izin SSK (rilis slice berikutnya): jalankan ulang rencana bootstrap yang sama (bagian 5); izin baru diberikan pada peran admin lembaga dan tidak ada yang lain berubah. Untuk peran lain lihat bagian 6.
 - **Cek:** `cms` berstatus `healthy`, `GET /api/v1/health` menjawab 200, `ops/synthetic-check.sh` tidak melaporkan `databaseReachable: false`, dan `bun run ssk:metrics:check` berakhir `success` di staging.
+- **`bun run security:readiness` belum dapat dipakai sebagai tanda lolos.** Perintah platform itu mencetak `GO-LIVE DIBLOKIR` dan keluar dengan kode 1 juga pada basis data yang benar (diukur 23 Desember 2026 pada basis data baru, bukan di server). Baca barisnya satu per satu:
+  - **Boleh gagal untuk sementara, karena modul `commerce` bawaan template yang tidak dipakai SSK:** hak tabel `awcms_app`, kolom kredensial yang terbaca peran pekerja, kebijakan baris `awcms_commerce_webhook_endpoints`, dan enam view laporan. Perbaikannya sedang dibuat di template (ahliweb/awcms-one#681 dan #685) dan masuk ke sini lewat penggabungan template.
+  - **Selalu gagal:** "No hardcoded secret" dan ".env not tracked by git". Keduanya memanggil `git`, yang tidak ada di image. Dari checkout, yang pertama menandai nama variabel seperti `secretary` dan `passwordReset`, bukan rahasia.
+  - **Harus diselesaikan sebelum rilis:** kegagalan kritis lain, terutama yang menyebut `awcms_ssk_`, peran basis data, MFA, atau konfigurasi lingkungan.
 
 ## 4. Migrasi
 
@@ -60,6 +66,7 @@ Produksi dibuka setelah slice S1 selesai, tetapi **hanya setelah** cadangan luar
 - **Operator:** `docker compose -p "$P" $F --profile migrate run --rm migrate` ([penerapan.md](penerapan.md) langkah 5). `migrate` memakai DSN pemilik dari `SETUP_DATABASE_URL`.
 - **Bila gagal:** baca `docker compose -p "$P" $F logs --no-color --tail 50 migrate`, jangan menjalankannya berulang-ulang, dan jangan menyunting basis data dengan tangan. Bila sebagian migrasi sudah berlaku, berhenti dan **pemilik memutuskan**: pulihkan dari cadangan sebelum migrasi (bagian 11) atau perbaiki maju dengan migrasi baru.
 - **Cek:** `migrate` keluar dengan status 0 dan lognya tanpa galat.
+- **Pernah dicoba di basis data sementara, belum di server (23 Desember 2026).** Skema dan tenantnya dibuat dengan commit yang terpasang di staging sejak 17 Desember 2026, lalu dimigrasikan ke kode rilis v0.2.0: ke-31 migrasi SSK berlaku dalam sekitar satu detik, dan `migrate` kedua tidak mengubah apa pun. Sesudah itu peran `owner` belum memegang satu pun izin `ssk.*` sampai backfill di bagian 6 dijalankan (29 izin). Bootstrap bagian 5 lalu membuat unit pertama, dan mengulanginya melaporkan `unchanged`. Yang tidak dicoba: data staging yang sebenarnya, dan menjalankan image lama di atas skema baru.
 
 ## 5. Bootstrap unit pertama dan admin lembaga pertama
 
@@ -128,6 +135,7 @@ docker compose -p "$P" $F --profile migrate run --rm -T -e DATABASE_URL migrate 
 4. **Ulangi untuk memeriksa idempoten:** semua baris `unchanged`, `0 row(s) written`.
 5. **Tempatkan admin lembaga di unitnya** lewat layar SDM, dengan masa kerja di kantor dinas yang sudah mulai. Bila belum, bootstrap mencetak peringatan: peran itu belum menjangkau apa pun karena cakupan "lembaga" dibaca dari unit tempat pengguna bekerja.
 6. **Cek di layar:** admin lembaga masuk (MFA aktif), membuka daftar unit, melihat unit yang dibuat, dan dapat membuat satu unit anak (misalnya bidang) di bawah dinas.
+7. **Beri setiap lembaga lain adminnya sendiri.** Puskesmas, rumah sakit, instalasi farmasi, dan laboratorium adalah lembaga tersendiri. Admin dinas dapat membuatnya di layar, tetapi sesudah itu tidak melihatnya maupun unit di bawahnya. Tempatkan seorang pegawai di lembaga itu lewat layar SDM, lalu beri ia peran `ssk_admin_lembaga` lewat layar peran. Ia yang mengisi unit, pejabat, dan jabatan pegawai di lembaganya.
 
 - **Mundur:** tidak ada perintah pembatal; data yang salah diperbaiki lewat layar unit (nama, kode surat, status) karena kantor dan unit yang dibuat bootstrap adalah data biasa. Rencana yang konflik tidak menulis apa pun.
 - **`role_is_system`:** sudah ada peran sistem dengan kode `ssk_admin_lembaga`. Bootstrap tidak pernah memberi peran sistem (seperti `owner`, yang memegang seluruh katalog izin) dan menolak seluruh rencana. Periksa peran itu di layar peran; jangan mengubah tanda sistemnya dengan tangan.
@@ -296,6 +304,13 @@ Perintah, isi folder, dan langkah operator ada di [penerapan.md](penerapan.md) b
 - Produksi belum dipasang; semua langkah di dokumen ini belum dijalankan di sana.
 
 ## Changelog
+
+### 2026-12-23 - v0.1.11
+
+- Bagian 5: langkah 7 baru, setiap lembaga butuh adminnya sendiri karena admin dinas tidak melihat puskesmas dan UPTD.
+- Bagian 3: cara membaca `security:readiness`, yang gagal karena bawaan template.
+- Bagian 4: hasil latihan naik versi dari commit staging ke v0.2.0 pada basis data sementara.
+- Bagian 1: bentuk daftar OD-05 sudah diputuskan. Dua nilai yang ditunggu dari pemilik ditambahkan, yaitu awalan nomor darurat (sebelumnya hanya di bagian 13) dan jadwal tinjauan register pejabat (OD-29).
 
 ### 2026-12-22 - v0.1.10
 
