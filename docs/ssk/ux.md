@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.10`
+- Version: `v0.3.11`
 - Last updated: `2026-12-24`
-- Changeset: `Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -158,7 +158,7 @@ Catatan untuk tugas S1:
 
 - UXT-005 hanya diberikan kepada operator dinas. Peserta puskesmas tidak diberi tugas ini sampai jalur tanda tangan elektronik diuji lewat UXT-009 (slice E2), karena puskesmas tidak memakai jalur kertas.
 - UXT-006 dan UXT-013 masing-masing hanya punya satu peserta yang perannya sesuai (admin organisasi dan keuangan). Aturan "4 dari 5" di bawah tidak dapat dihitung untuk keduanya. Keputusan pemilik (dialog pilihan baku, 17 Desember 2026): keduanya lolos bila satu-satunya peserta berhasil tanpa bantuan; bila gagal atau perlu bantuan, dicatat sebagai temuan berat, diperbaiki, lalu diuji ulang dengan peserta lain dari peran yang sama sebelum Gerbang 9.
-- UXT-003 menguji peringatan otomatis "Lebih lama dari agendanya". Peringatan itu fitur produk dan dipertahankan; yang diuji ialah apakah pejabat memperhatikannya dan menyebut tanggal yang salah dalam alasannya.
+- UXT-003 menguji peringatan otomatis "Lebih lama dari agendanya" (TST-005-4). Peringatan itu fitur produk dan dipertahankan; yang diuji ialah apakah pejabat memperhatikannya dan menyebut tanggal yang salah dalam alasannya.
 
 ### Pertanyaan sebelum tugas
 
@@ -182,6 +182,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-24 - v0.3.11
+
+- Peringatan "Lebih lama dari agendanya" punya skenario di REQ-005 (TST-005-4, #281). Dokumen ini menyebutnya fitur produk, tetapi spesifikasi tidak menuntutnya, sehingga aplikasinya tidak memilikinya.
 
 ### 2026-12-24 - v0.3.10
 

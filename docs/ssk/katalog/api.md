@@ -14,7 +14,7 @@
 | `sskAgendaCancel` | POST /api/v1/ssk/agendas/{agendaId}/cancel | `ssk.agendas.cancel` | REQ-004, REQ-048, REQ-081 |
 | `sskDutyOrderList` | GET /api/v1/ssk/duty-orders | `ssk.duty_orders.read` | REQ-013, REQ-033 |
 | `sskDutyOrderCreate` | POST /api/v1/ssk/duty-orders | `ssk.duty_orders.create` | REQ-005, REQ-006, REQ-081 |
-| `sskDutyOrderGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.read` | REQ-013, REQ-033 |
+| `sskDutyOrderGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.read` | REQ-005, REQ-013, REQ-033 |
 | `sskDutyOrderUpdate` | PATCH /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.update` | REQ-006, REQ-007, REQ-008, REQ-081 |
 | `sskDutyCostsGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.read` | REQ-009, REQ-034 |
 | `sskDutyCostsReplace` | PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.update` | REQ-009, REQ-051, REQ-079, REQ-081 |

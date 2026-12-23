@@ -101,10 +101,12 @@ requirements:
     scenarios:
       - Given agenda dikonfirmasi berjudul Supervisi Imunisasi, When pegawai menekan Buat ST, Then draf ST berisi judul, waktu, dan lokasi yang sama.
       - Given ST sudah dibuat dari agenda, When judul agenda diubah, Then judul ST tidak berubah.
-    ui: [UI-03, UI-05]
+      - Given ST yang dibuat dari agenda, When rinciannya atau tinjauan persetujuannya dibuka, Then tanggal agenda asalnya tampil, juga bagi pejabat yang tidak boleh membuka agenda itu.
+      - Given ST yang berlangsung lebih lama daripada agenda asalnya, When pembuatnya membuka langkah Periksa atau pejabat membuka tinjauannya, Then peringatan menyebut tanggal dan jumlah hari keduanya, dan ST tetap dapat diajukan serta diputuskan.
+    ui: [UI-03, UI-05, UI-06, UI-07]
     tbl: [awcms_ssk_duty_orders, awcms_ssk_agendas]
-    perm: [ssk.duty_orders.create]
-    api: [sskDutyOrderCreate]
+    perm: [ssk.duty_orders.read, ssk.duty_orders.create]
+    api: [sskDutyOrderCreate, sskDutyOrderGet]
     thr: []
     alg: [ALG-002]
   - id: REQ-006
