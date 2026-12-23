@@ -85,6 +85,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-077 | UI-01, UI-03, UI-07, UI-08, UI-10, UI-11, UI-12 | THR-008 | tidak ada | TST-077-1, TST-077-2, TST-077-3 | `sskApprovalTaskList`, `sskApprovalDecide`, `sskUnitCreate` |
 | REQ-078 | UI-05, UI-10 | THR-002, THR-006 | ALG-007, ALG-009 | TST-078-1, TST-078-2, TST-078-3, TST-078-4, TST-078-5, TST-078-6, TST-078-7, TST-078-8, TST-078-9, TST-078-10, TST-078-11, TST-078-12 | `sskStaffPositionList`, `sskStaffPositionRecord`, `sskApprovalPreview` |
 | REQ-079 | UI-05, UI-25 | THR-006 | ALG-009 | TST-079-1, TST-079-2, TST-079-3, TST-079-4, TST-079-5, TST-079-6, TST-079-7, TST-079-8 | `sskBudgetCodeList`, `sskBudgetCodeCreate`, `sskBudgetCodeUpdate`, `sskDutyCostsReplace`, `sskDutyOrderSubmit` |
+| REQ-080 | UI-09, UI-10 | THR-011 | ALG-009 | TST-080-1, TST-080-2, TST-080-3, TST-080-4, TST-080-5, TST-080-6, TST-080-7, TST-080-8 | `sskLogoList`, `sskLogoImage`, `sskLogoUpload`, `sskLogoRetire`, `sskDocumentIssue`, `sskDocumentPrint` |
 
 ## Layar ke kebutuhan
 
@@ -98,8 +99,8 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036 |
 | UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037, REQ-077 |
 | UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050, REQ-057, REQ-059, REQ-077 |
-| UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-049, REQ-035 |
-| UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-050, REQ-030, REQ-031, REQ-038, REQ-039, REQ-077, REQ-078 |
+| UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-049, REQ-035, REQ-080 |
+| UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-050, REQ-030, REQ-031, REQ-038, REQ-039, REQ-077, REQ-078, REQ-080 |
 | UI-11 | Alur persetujuan | T5 | Data induk | REQ-014, REQ-016, REQ-032, REQ-040, REQ-077 |
 | UI-12 | Templat naskah | T5 | Data induk | REQ-029, REQ-049, REQ-077 |
 | UI-13 | Jadwal wilayah | T1 | Mitra | REQ-042, REQ-043, REQ-045, REQ-047, REQ-048 |

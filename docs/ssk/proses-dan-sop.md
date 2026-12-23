@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.5`
+- Version: `v0.1.6`
 - Last updated: `2026-12-23`
-- Changeset: `SOP-009 baru: mengisi daftar sumber dana dan kode rekening (REQ-079, #260). Sebelumnya: SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Changeset: `SOP-010 baru: memasang logo kop surat (REQ-080, #251). Sebelumnya: SOP-009 baru: mengisi daftar sumber dana dan kode rekening (REQ-079, #260). Sebelumnya: SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -148,7 +148,21 @@ Pelakunya admin lembaga dinas. Lakukan sebelum ST berbiaya yang pertama, saat ta
 
 Butir nonaktif tidak dapat dipilih lagi. Draf yang memakainya baru dapat diajukan setelah pembuatnya memilih butir lain. ST yang sudah diajukan dan surat yang sudah terbit tidak berubah.
 
+## SOP-010 Memasang logo kop surat
+
+Admin lembaga dinas memasang logo daerah; admin puskesmas atau UPTD memasang logo lembaganya sendiri. Lakukan sebelum surat pertama terbit, karena surat yang terbit tanpa logo tetap tanpa logo.
+
+1. Siapkan berkas logo resminya; dinas yang menyediakannya. Pakai PNG atau JPEG paling besar 1 MiB dan 4000 piksel per sisi. PNG berlatar bening paling rapi di kertas.
+2. Buka Unit dan pejabat, bagian Logo kop surat. Pilih berkasnya, periksa pratinjaunya, lalu simpan.
+3. Cetak satu surat yang terbit sesudahnya. Bandingkan kopnya dengan contoh di Lampiran I Perbup 7/2025 sebelum surat itu ditandatangani.
+
+Mengganti atau melepas logo hanya berlaku bagi surat yang terbit sesudahnya. Bila sebuah surat terlanjur terbit dengan logo yang salah dan harus diganti, ikuti SOP-003.
+
 ## Changelog
+
+### 2026-12-23 - v0.1.6
+
+- SOP-010 baru: memasang logo daerah dan logo UPTD pada kop surat (REQ-080, OD-30, #251).
 
 ### 2026-12-23 - v0.1.5
 

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.6`
+- Version: `v0.3.7`
 - Last updated: `2026-12-23`
-- Changeset: `ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -178,7 +178,7 @@ Aturan tambahan:
 
 ### ALG-009 Bentuk cetak dan penanda tangan
 
-1. **Kop** berasal dari lembaga puncak unit pembuat, bukan dari bidang atau pustu. Dinas: nama pemerintah kabupaten, lalu nama dinas yang ditebalkan. UPTD: nama pemerintah kabupaten, nama dinas, lalu nama UPTD yang ditebalkan. Perbandingan ukuran hurufnya 3 banding 4.
+1. **Kop** berasal dari lembaga puncak unit pembuat, bukan dari bidang atau pustu. Dinas: nama pemerintah kabupaten, lalu nama dinas yang ditebalkan. UPTD: nama pemerintah kabupaten, nama dinas, lalu nama UPTD yang ditebalkan. Perbandingan ukuran hurufnya 3 banding 4. Logonya menurut butir 13.
 2. **ST** ditandatangani pemegang langkah akhir. Sebutannya jabatan dan lembaganya, misalnya "Kepala Dinas Kesehatan Contoh". Pejabat sementara didahului "Plt." atau "Plh." di depan jabatan yang digantikan, **bukan** di depan jabatan aslinya.
 3. **SPD** ditandatangani pemegang jabatan `commitment_officer` di lembaga itu. Bila kosong, seluruh penerbitan ditolak dengan `NO_SPD_ISSUER` sebelum nomor diambil. Sebutannya berasal dari templat.
 4. **Blok tanda tangan** memuat nama, pangkat dan golongan, serta NIP. Pada SPD pangkat tidak dicetak, mengikuti contoh lampirannya.
@@ -190,6 +190,7 @@ Aturan tambahan:
 10. **Akun** pada baris 9 adalah kode rekening pada baris biaya pelaksana itu dan baris biaya bersama. Baris tanpa kode rekening memakai sumber dananya. Yang dicetak kodenya, bukan keterangannya. Kode itu disalin tanpa jumlah uang ke bagian `identities` saat ST diajukan, karena operator surat tidak dapat membaca bagian biaya (REQ-034).
 11. **Isian tanpa sumber data** dicetak sebagai titik-titik untuk diisi tangan dan tidak ditebak: "Lembar ke", "Kode No.", tempat penetapan, akun yang tidak tercatat, serta pangkat dan tingkat biaya pelaksana yang jabatannya belum tercatat. Hal yang sama berlaku untuk pangkat penanda tangan ST. Pangkat pegawai yang jabatannya tercatat tanpa pangkat (non-ASN) dicetak "-"; pada tanda tangan barisnya tidak ada.
 12. **Jabatan yang dicetak** adalah isian yang tidak dibatalkan, mencakup hari ini menurut WIB, dan dicatat untuk unit tempat pegawai itu bekerja sekarang (REQ-078). Bagi pelaksana dibaca saat ST diajukan, bagi penanda tangan saat surat terbit. Isian dari unit lama tidak dipakai; sampai unit barunya mencatat, pegawai itu diperlakukan seperti belum tercatat dan nama jabatannya diambil dari data kepegawaian. Bila ia kembali ke unit lamanya, isian unit itu yang masih terbuka berlaku lagi. Unit "sekarang" ditetapkan ALG-007 butir 6.
+13. **Logo pada kop** (REQ-080): logo daerah di kiri dan, bila lembaga pada butir 1 bukan dinas, logo lembaga itu di kanan. Yang tercetak adalah logo yang berlaku saat surat terbit. Cuplikan surat menyimpan id, sidik jari, dan teks pengganti tiap logo, jadi mengganti atau melepas logo tidak mengubah surat yang sudah terbit. Logo yang belum ada tidak diberi tanda atau tempat kosong bertulisan. Nama lembaga tetap di tengah halaman, walaupun logonya hanya satu. Tiap logo dicetak paling lebar dan paling tinggi 22 mm tanpa mengubah perbandingan sisinya. Ukuran itu usulan prototipe, karena Perbup 7/2025 tidak menyebutnya.
 
 | Baris | Isi | Sumber |
 | ----- | --- | ------ |
@@ -301,6 +302,10 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-23 - v0.3.7
+
+- ALG-009 butir 13 baru: logo mana yang tercetak pada kop, kapan ditetapkan, dan ukurannya (REQ-080, OD-30, #251). Butir 1 merujuknya.
 
 ### 2026-12-23 - v0.3.6
 

@@ -1359,7 +1359,7 @@ requirements:
       - Given surat dengan logo, When cetakannya dibaca alat bantu, Then setiap logo punya teks pengganti yang menyebut pemiliknya.
     ui: [UI-09, UI-10]
     tbl: [awcms_ssk_logos, awcms_ssk_documents]
-    perm: [ssk.units.read, ssk.units.manage, ssk.documents.read]
+    perm: [ssk.units.read, ssk.units.manage, ssk.documents.publish, ssk.documents.read]
     api: [sskLogoList, sskLogoImage, sskLogoUpload, sskLogoRetire, sskDocumentIssue, sskDocumentPrint]
     thr: [THR-011]
     alg: [ALG-009]
