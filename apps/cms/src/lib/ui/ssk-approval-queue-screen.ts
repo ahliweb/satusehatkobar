@@ -67,6 +67,7 @@ import {
   pageNotices,
   pill,
   showErrors,
+  standStill,
   summaryBox,
   table,
   toolLink,
@@ -191,7 +192,6 @@ export function mountSskApprovals(
             {
               type: "button",
               class: "module-toggle",
-              id: "ssk-approval-more-button",
               "data-ssk-more": ""
             },
             say("loadMore")
@@ -213,12 +213,17 @@ export function mountSskApprovals(
     });
 
     if (!result.ok) {
-      listProblem(body, result, "data-ssk-retry-queue", {
-        denied: text.queueDenied,
-        secondFactor: text.queueSecondFactor,
-        loadError: text.queueLoadFailed,
-        retry: say("retry")
-      });
+      listProblem(
+        append ? more : body,
+        result,
+        append ? "data-ssk-more" : "data-ssk-retry-queue",
+        {
+          denied: text.queueDenied,
+          secondFactor: text.queueSecondFactor,
+          loadError: text.queueLoadFailed,
+          retry: say("retry")
+        }
+      );
 
       return;
     }
@@ -227,7 +232,7 @@ export function mountSskApprovals(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderQueue();
-    if (append) goOnAt(result.data.items[0]?.id);
+    if (append) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the review ------------------------------------------------------------------
@@ -371,11 +376,14 @@ export function mountSskApprovals(
 
       return;
     }
-    const result = await api.decideApproval(task.id, {
-      decision,
-      ...(decision === "approve" ? {} : { reason }),
-      contentSha256: task.contentSha256
-    });
+    const result = await standStill(
+      form,
+      api.decideApproval(task.id, {
+        decision,
+        ...(decision === "approve" ? {} : { reason }),
+        contentSha256: task.contentSha256
+      })
+    );
 
     if (!result.ok) {
       if (result.code === "STALE_ROUND" || result.code === "NOT_FOUND") {

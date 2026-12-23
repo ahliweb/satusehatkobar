@@ -14,7 +14,7 @@
  *
  * Creating the draft moves to the wizard of the new duty order.
  */
-import { holdForNavigation, onSubmit } from "./admin-form-client";
+import { holdForNavigation } from "./admin-form-client";
 import type { SskAgenda, SskApi, SskUnit } from "./ssk-api-client";
 import { formatWibPeriod } from "./ssk-agenda-logic";
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
@@ -26,9 +26,11 @@ import {
   formActions,
   formHeading,
   formNote,
+  onSubmit,
   select,
   serverFieldErrors,
   showErrors,
+  standStill,
   summaryBox,
   type FieldErrors,
   type FieldSpec
@@ -143,11 +145,14 @@ export function mountSskDutyOrderNew(
         return;
       }
       show({});
-      const result = await api.createDutyOrder({
-        unitId,
-        ...(agenda ? { agendaId: agenda.id } : {}),
-        ...(typed !== "" ? { title: typed } : {})
-      });
+      const result = await standStill(
+        form,
+        api.createDutyOrder({
+          unitId,
+          ...(agenda ? { agendaId: agenda.id } : {}),
+          ...(typed !== "" ? { title: typed } : {})
+        })
+      );
 
       if (!result.ok) {
         const byField = serverFieldErrors(result, {

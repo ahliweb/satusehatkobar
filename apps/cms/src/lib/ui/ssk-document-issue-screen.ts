@@ -74,6 +74,7 @@ import {
   pill,
   resume,
   showErrors,
+  standStill,
   stepUpDialog,
   summaryBox,
   table,
@@ -574,10 +575,10 @@ export function mountSskDocumentIssue(
       return;
     }
     showErrors(summary, form, [datedSpec], {}, say("errSummary"));
-    const result = await api.issueDocuments(orderId, {
-      datedOn,
-      rowVersion: order.rowVersion
-    });
+    const result = await standStill(
+      form,
+      api.issueDocuments(orderId, { datedOn, rowVersion: order.rowVersion })
+    );
 
     if (!result.ok) {
       if (result.code === "VALIDATION_ERROR") {
@@ -892,7 +893,7 @@ export function mountSskDocumentIssue(
     state.uploadFor = null;
     state.revokeFor = null;
     renderPanel();
-    goOnAt(uploadFor ?? revokeFor, uploadFor ? "sskUpload" : "sskRevoke");
+    goOnAt([uploadFor ?? revokeFor], uploadFor ? "sskUpload" : "sskRevoke");
   }
 
   async function submitUpload({ form, data }: SubmitContext): Promise<void> {
@@ -934,7 +935,10 @@ export function mountSskDocumentIssue(
       return;
     }
     showErrors(summary, form, [fileSpec], {}, say("errSummary"));
-    const result = await api.uploadSignedFile(documentId, file);
+    const result = await standStill(
+      form,
+      api.uploadSignedFile(documentId, file)
+    );
 
     if (!result.ok) {
       const message =
@@ -982,7 +986,10 @@ export function mountSskDocumentIssue(
       return;
     }
     showErrors(summary, form, [reasonSpec], {}, say("errSummary"));
-    const result = await api.revokeDocument(documentId, reason);
+    const result = await standStill(
+      form,
+      api.revokeDocument(documentId, reason)
+    );
 
     if (!result.ok) {
       const wrongReason = result.code === "VALIDATION_ERROR";
@@ -1039,7 +1046,7 @@ export function mountSskDocumentIssue(
       const reading = documentsHost.contains(document.activeElement);
 
       renderDocuments();
-      if (reading) resume();
+      if (reading) resume(true);
       schedulePoll();
     }, options.pollMs ?? 5000);
   }

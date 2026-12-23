@@ -181,7 +181,6 @@ export function mountSskDutyOrderList(
             {
               type: "button",
               class: "module-toggle",
-              id: "ssk-duty-more",
               "data-ssk-more": ""
             },
             say("loadMore")
@@ -209,11 +208,16 @@ export function mountSskDutyOrderList(
 
     if (generation !== state.generation) return;
     if (!result.ok) {
-      listProblem(body, result, "data-ssk-retry-list", {
-        denied: text.listDenied,
-        loadError: say("listError"),
-        retry: say("retry")
-      });
+      listProblem(
+        append ? more : body,
+        result,
+        append ? "data-ssk-more" : "data-ssk-retry-list",
+        {
+          denied: text.listDenied,
+          loadError: say("listError"),
+          retry: say("retry")
+        }
+      );
 
       return;
     }
@@ -222,7 +226,7 @@ export function mountSskDutyOrderList(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     render();
-    if (append) goOnAt(result.data.items[0]?.id);
+    if (append) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   fill(

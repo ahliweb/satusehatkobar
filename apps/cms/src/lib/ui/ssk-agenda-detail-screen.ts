@@ -53,6 +53,7 @@ import {
   askDialog,
   el,
   fill,
+  goOnTo,
   onAction,
   onSubmit,
   onSubmitAll,
@@ -180,7 +181,7 @@ export function mountSskAgendaDetail(
 
   function leaveEdit(): void {
     setEditing(false);
-    body.querySelector<HTMLElement>("#ssk-agenda-edit")?.focus();
+    goOnTo(body.querySelector<HTMLElement>("#ssk-agenda-edit"));
   }
 
   // ---- the reason dialog ---------------------------------------------------

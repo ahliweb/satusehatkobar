@@ -11,7 +11,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness } from "./harness";
-import { expectInView, hold } from "./helpers";
+import { expectInView, hold, pressAt } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -214,6 +214,12 @@ const answerList = (
 
 const visit = (page: Page, path: string) =>
   page.goto(`${harness.origin}${path}`);
+
+/** The next reading of this path fails. */
+const failOnce = (page: Page, path: string) =>
+  page.request.post(`${harness.origin}/__harness/force`, {
+    data: { method: "GET", path, code: "INTERNAL_ERROR" }
+  });
 
 /**
  * Presses a control with the keyboard. `path` is what it asks the server for: the answer
@@ -564,9 +570,7 @@ const HEADING: Case[] = [
   {
     name: "a list that could be read the second time",
     run: async (page) => {
-      await page.request.post(`${harness.origin}/__harness/force`, {
-        data: { method: "GET", path: UNITS, code: "INTERNAL_ERROR" }
-      });
+      await failOnce(page, UNITS);
       await visit(page, "/");
       await press(page, "[data-ssk-retry-units]", `${UNITS}?**`, "reads");
       await expect(page.locator("#ssk-units-table")).toBeVisible();
@@ -617,13 +621,25 @@ const MESSAGE: Case[] = [
   }
 ];
 
-/** A list of which the reader asks for the rest, with a control in each row. */
-const LISTS = [
+/**
+ * A list of which the reader asks for the rest, with a control in each row. `rest` is what
+ * differs in the two rows that come then; a screen that sorts them shows the second first.
+ */
+const LISTS: {
+  name: string;
+  page: string;
+  path: string;
+  first: object;
+  rest?: [object, object];
+  more: string;
+  row: string;
+}[] = [
   {
     name: "units",
     page: "/",
     path: UNITS,
     first: { ...UNIT, unitKind: "bidang", status: "active", rowVersion: 1 },
+    rest: [{ name: "Bidang Contoh C" }, { name: "Bidang Contoh B" }],
     more: "[data-ssk-more-units]",
     row: "[data-ssk-edit-unit]"
   },
@@ -655,7 +671,13 @@ const LISTS = [
     name: "approval flows",
     page: `/policies${FEBRUARY}`,
     path: POLICIES,
-    first: { ...POLICY, status: "published", effectiveFrom: "2027-01-01" },
+    first: {
+      ...POLICY,
+      version: 3,
+      status: "published",
+      effectiveFrom: "2027-01-01"
+    },
+    rest: [{ version: 1 }, { version: 2 }],
     more: "[data-ssk-more-policies]",
     row: "[data-ssk-draft-from-policy]"
   },
@@ -663,7 +685,13 @@ const LISTS = [
     name: "templates",
     page: `/templates${FEBRUARY}`,
     path: TEMPLATES,
-    first: { ...TEMPLATE, status: "published", effectiveFrom: "2027-01-01" },
+    first: {
+      ...TEMPLATE,
+      version: 3,
+      status: "published",
+      effectiveFrom: "2027-01-01"
+    },
+    rest: [{ version: 1 }, { version: 2 }],
     more: "[data-ssk-more-templates]",
     row: "[data-ssk-draft-from-template]"
   },
@@ -728,8 +756,9 @@ for (const [kind, cases] of Object.entries({
 test.describe("the keyboard goes on at the first new row of", () => {
   for (const list of LISTS) {
     test(list.name, async ({ page }) => {
-      const others = [ID(991), ID(992)].map((id) => ({
+      const others = [ID(991), ID(992)].map((id, n) => ({
         ...list.first,
+        ...list.rest?.[n],
         id,
         documentId: id
       }));
@@ -741,6 +770,39 @@ test.describe("the keyboard goes on at the first new row of", () => {
       await press(page, list.more, `${list.path}?**`, "reads");
       await expect(page.locator(list.row)).toHaveCount(3);
       await expect(page.locator(list.row).nth(1)).toBeFocused();
+    });
+  }
+});
+
+test.describe("the rows stay when the next ones cannot be read:", () => {
+  for (const list of LISTS) {
+    test(list.name, async ({ page }) => {
+      const more = page.locator(list.more);
+
+      await answerList(page, list.path, [list.first], "next");
+      await visit(page, list.page);
+      await expect(more).toHaveText("Muat lebih banyak");
+      await failOnce(page, list.path);
+      await press(page, list.more, `${list.path}?**`, "reads");
+      await expect(more).toHaveText("Coba lagi");
+      await expect(more).toBeFocused();
+      await expect(
+        page.getByRole("alert").filter({ visible: true })
+      ).toHaveCount(1);
+      await expect(page.locator(list.row)).toHaveCount(1);
+
+      await answerList(page, list.path, [
+        { ...list.first, id: ID(991), documentId: ID(991) }
+      ]);
+      await more.press("Enter");
+      await expect(page.locator(list.row)).toHaveCount(2);
+      await expect(more).toHaveCount(0);
+      const asked = await (
+        await page.request.get(`${harness.origin}/__harness/log`)
+      ).json();
+
+      // The same rows as before, not the first ones once more.
+      expect(JSON.stringify(asked)).toContain("cursor=next");
     });
   }
 });
@@ -843,6 +905,20 @@ test.describe("a list that is drawn again under the reader", () => {
     await expect(letter).toBeFocused();
   });
 
+  test("does not scroll back to a letter while its file is being checked", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    const { letter, endCheck } = await openPendingLetter(page);
+
+    // As with the scroll bar, of which the page is told nothing.
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(letter).not.toBeInViewport();
+    await endCheck();
+    await expect(letter).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
   test("does not take up the keyboard that the reader has put down", async ({
     page
   }) => {
@@ -854,64 +930,426 @@ test.describe("a list that is drawn again under the reader", () => {
   });
 });
 
-test.describe("an answer that comes late", () => {
-  test("leaves the keyboard where the reader has taken it", async ({
-    page
-  }) => {
-    await visit(page, `/agendas${FEBRUARY}`);
-    await expect(page.locator("#ssk-agenda-unitId option")).not.toHaveCount(1);
-    await fillAgenda(page);
-    const release = await hold(page, AGENDAS);
-    const elsewhere = page.locator("#ssk-agenda-search");
+/* ------------------------------------------------- the reader goes on before the answer */
 
-    await page.locator("#ssk-agenda-submit").press("Enter");
-    await elsewhere.focus();
-    release();
-    await expect(page.locator("#ssk-flash")).toBeVisible();
-    await expect(elsewhere).toBeFocused();
+type Late = {
+  name: string;
+  /** Goes as far as the press; the returned function lets the answer come. */
+  send: (page: Page) => Promise<() => void>;
+  /** What the reader goes on to, and what shows that the answer is there. */
+  elsewhere: string;
+  answered: string;
+};
+
+const pressAndHold = async (
+  page: Page,
+  control: string,
+  path: string,
+  kind: "writes" | "reads" = "writes"
+) => {
+  const release = await hold(page, path, kind);
+
+  await page.locator(control).first().press("Enter");
+
+  return release;
+};
+
+const refuseNext = (
+  page: Page,
+  method: string,
+  path: string,
+  status: number,
+  code: string,
+  details?: object
+) =>
+  page.request.post(`${harness.origin}/__harness/force`, {
+    data: {
+      method,
+      path,
+      response: {
+        status,
+        body: {
+          success: false,
+          error: { code, message: "Pesan server.", details },
+          meta: { correlationId: "corr-mock" }
+        }
+      }
+    }
   });
 
-  test("leaves it there when it brings the next rows of a list", async ({
-    page
-  }) => {
-    await answerList(page, ORDERS, [ORDER_ITEM], "next");
-    await visit(page, "/duty-orders");
-    await answerList(page, ORDERS, [{ ...ORDER_ITEM, id: ID(991) }]);
-    const release = await hold(page, `${ORDERS}?**`, "reads");
-    const elsewhere = page.locator("#ssk-duty-search");
+async function openWizard(page: Page, step = "basics") {
+  await answer(page, "GET", `${ORDERS}/${ORDER.id}`, ORDER);
+  await answer(page, "GET", `${ORDERS}/${ORDER.id}/costs`, NO_COSTS);
+  await visit(page, `/duty-order?id=${ORDER.id}`);
+  await page.locator(`#ssk-duty-step-${step}`).click();
+  await expect(page.locator(`#ssk-duty-${step}-heading`)).toBeFocused();
+}
 
-    await page.locator("[data-ssk-more]").press("Enter");
-    await elsewhere.focus();
-    release();
-    await expect(page.locator("#ssk-duty-table a")).toHaveCount(2);
-    await expect(elsewhere).toBeFocused();
+/** Presses "Simpan" on the changed form of a unit. */
+async function saveUnit(page: Page) {
+  await visit(page, "/");
+  await press(page, "[data-ssk-edit-unit]");
+  const release = await pressAndHold(page, "#ssk-unit-submit", `${UNITS}/*`);
+
+  await expect(page.locator("body")).toBeFocused();
+
+  return release;
+}
+
+const DONE: Late[] = [
+  {
+    name: "a new agenda",
+    send: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await expect(page.locator("#ssk-agenda-unitId option")).not.toHaveCount(
+        1
+      );
+      await fillAgenda(page);
+
+      return pressAndHold(page, "#ssk-agenda-submit", AGENDAS);
+    },
+    elsewhere: "#ssk-agenda-search",
+    answered: "#ssk-flash"
+  },
+  {
+    name: "a changed draft agenda",
+    send: async (page) => {
+      await openAgenda(page, { ...AGENDA, status: "draft", createdByMe: true });
+      await press(page, "#ssk-agenda-edit");
+
+      return pressAndHold(
+        page,
+        "#ssk-agendaedit-submit",
+        `${AGENDAS}/${AGENDA.id}`
+      );
+    },
+    elsewhere: "#ssk-agenda-back",
+    answered: "#ssk-flash"
+  },
+  {
+    name: "a search that is cleared",
+    send: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await page.locator("#ssk-agendafilter-search").fill("Contoh");
+      await answerList(page, AGENDAS, []);
+      await page.locator("#ssk-agenda-search").click();
+      await answerList(page, AGENDAS, [AGENDA]);
+
+      return pressAndHold(
+        page,
+        "#ssk-agenda-clear-search-empty",
+        `${AGENDAS}?**`,
+        "reads"
+      );
+    },
+    elsewhere: "#ssk-agenda-title",
+    answered: "#ssk-agenda-table"
+  },
+  {
+    name: "the next rows of a list",
+    send: async (page) => {
+      await answerList(page, ORDERS, [ORDER_ITEM], "next");
+      await visit(page, "/duty-orders");
+      await answerList(page, ORDERS, [{ ...ORDER_ITEM, id: ID(991) }]);
+
+      return pressAndHold(page, "[data-ssk-more]", `${ORDERS}?**`, "reads");
+    },
+    elsewhere: "#ssk-duty-search",
+    answered: `#ssk-duty-table a[href*="${ID(991)}"]`
+  },
+  {
+    name: "the work area of a unit",
+    send: async (page) => {
+      await visit(page, "/");
+      const release = await pressAndHold(
+        page,
+        "[data-ssk-areas]",
+        `${UNITS}/*/service-areas`,
+        "reads"
+      );
+
+      // It is taken there at once, not when the answer comes.
+      await expect(page.locator("#ssk-areas-unit")).toBeFocused();
+      await expectInView(page.locator("#ssk-areas-unit"));
+
+      return release;
+    },
+    elsewhere: "#ssk-unit-letterCode",
+    answered: "#ssk-areas-form"
+  },
+  {
+    name: "a step of a duty order",
+    send: async (page) => {
+      await openWizard(page);
+
+      return pressAndHold(page, "#ssk-duty-save", `${ORDERS}/${ORDER.id}`);
+    },
+    elsewhere: "#ssk-duty-back",
+    answered: "#ssk-duty-members-heading"
+  }
+];
+
+const REFUSED: Late[] = [
+  {
+    name: "a unit",
+    send: async (page) => {
+      await refuseNext(
+        page,
+        "PATCH",
+        `${UNITS}/${UNIT.id}`,
+        429,
+        "RATE_LIMITED"
+      );
+
+      return saveUnit(page);
+    },
+    elsewhere: "#ssk-holder-decreeRef",
+    answered: "#ssk-unit-summary"
+  },
+  {
+    name: "a unit that somebody else changed",
+    send: async (page) => {
+      const unit = { ...UNIT, officeId: ID(71), unitKind: "bidang" };
+
+      for (const rowVersion of [1, 9])
+        await answerList(page, UNITS, [
+          { ...unit, status: "active", rowVersion }
+        ]);
+      await refuseNext(
+        page,
+        "PATCH",
+        `${UNITS}/${UNIT.id}`,
+        409,
+        "STALE_VERSION"
+      );
+
+      return saveUnit(page);
+    },
+    elsewhere: "#ssk-holder-decreeRef",
+    answered: "#ssk-unit-summary"
+  },
+  {
+    name: "a duty order that somebody else changed",
+    send: async (page) => {
+      await openWizard(page);
+      await refuseNext(
+        page,
+        "PATCH",
+        `${ORDERS}/${ORDER.id}`,
+        409,
+        "STALE_VERSION"
+      );
+      await answer(page, "GET", `${ORDERS}/${ORDER.id}`, ORDER);
+
+      return pressAndHold(page, "#ssk-duty-save", `${ORDERS}/${ORDER.id}`);
+    },
+    elsewhere: "#ssk-duty-back",
+    answered: "#ssk-duty-problem"
+  },
+  {
+    name: "a duty order that is submitted",
+    send: async (page) => {
+      await answer(page, "POST", `${API}/duty-conflicts`, { conflicts: [] });
+      await openWizard(page, "review");
+      await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+      await refuseNext(
+        page,
+        "POST",
+        `${ORDERS}/${ORDER.id}/submit`,
+        400,
+        "VALIDATION_ERROR",
+        { fields: [{ field: "basisText", message: "Dasar wajib diisi." }] }
+      );
+
+      return pressAndHold(page, "#ssk-duty-submit", `/${ORDER.id}/submit`);
+    },
+    elsewhere: "#ssk-duty-back",
+    answered: "#ssk-duty-problem"
+  }
+];
+
+for (const [kind, cases] of Object.entries({
+  "what was done": DONE,
+  "a refusal": REFUSED
+})) {
+  test.describe(`${kind} leaves the keyboard where the reader has gone on to, after`, () => {
+    for (const { name, send, elsewhere, answered } of cases) {
+      test(name, async ({ page }) => {
+        const release = await send(page);
+
+        await page.locator(elsewhere).focus();
+        release();
+        await expect(page.locator(answered)).toBeVisible();
+        // A refusal is seen all the same (rule 13).
+        if (cases === REFUSED) await expectInView(page.locator(answered));
+        await expect(page.locator(elsewhere)).toBeFocused();
+      });
+    }
   });
+}
 
-  for (const [how, scrollUp] of Object.entries({
-    "the wheel": (page: Page) => page.mouse.wheel(0, -9999),
-    "the keys": (page: Page) => page.keyboard.press("Home"),
-    // A headless browser does not scroll for a gesture, so the page does it itself.
-    "a finger": (page: Page) =>
-      page.evaluate(() => {
-        document.body.dispatchEvent(new Event("touchmove", { bubbles: true }));
-        scrollTo(0, 0);
-      })
+test.describe("in a low window, what was done", () => {
+  const flash = "#ssk-units-flash";
+  const key = (name: string) => (page: Page) => page.keyboard.press(name);
+  /** A browser scrolls smoothly: this ends when the page has arrived. */
+  const scrolling =
+    (act: (page: Page) => Promise<void>) => async (page: Page) => {
+      const from = await page.evaluate(() => scrollY);
+      let at = from;
+
+      await act(page);
+      await expect
+        .poll(async () => {
+          const before = at;
+
+          at = await page.evaluate(() => scrollY);
+
+          return at !== from && at === before;
+        })
+        .toBe(true);
+    };
+
+  test.use({ viewport: { width: 1280, height: 400 } });
+
+  for (const [how, goOn] of Object.entries({
+    "with the wheel": scrolling((page) => page.mouse.wheel(0, 100)),
+    "with a finger": (page: Page) =>
+      page.evaluate(() =>
+        document.body.dispatchEvent(new Event("touchmove", { bubbles: true }))
+      ),
+    "with an arrow": scrolling(key("ArrowDown")),
+    "with Page Down": scrolling(key("PageDown")),
+    "with End": scrolling(key("End")),
+    "with the space bar": scrolling(key("Space")),
+    "with Tab": key("Tab"),
+    "to another field": (page: Page) =>
+      page.locator("#ssk-holder-decreeRef").click(),
+    "to another button": (page: Page) =>
+      pressAt(page, page.locator("#ssk-holder-submit"))
   })) {
-    test(`does not pull a reader back who has scrolled on with ${how}`, async ({
-      page
-    }) => {
-      await page.setViewportSize({ width: 1280, height: 400 });
-      await visit(page, "/documents");
-      const release = await hold(page, `${LEDGER}?**`, "reads");
+    test(`does not pull back a reader who goes on ${how}`, async ({ page }) => {
+      const release = await saveUnit(page);
 
-      await page.locator("#ssk-doc-ledger-apply").press("Enter");
-      await expect(page.locator("body")).toBeFocused();
-      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-      await scrollUp(page);
-      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await goOn(page);
       release();
-      await expect(page.locator("#ssk-doc-ledger-apply")).toBeFocused();
-      expect(await page.evaluate(() => scrollY)).toBe(0);
+      await expect(page.locator(flash)).toBeVisible();
+      await expect(page.locator(flash)).not.toBeInViewport();
     });
   }
+
+  for (const [what, act] of Object.entries({
+    waits: async () => {},
+    "presses Enter once more": key("Enter"),
+    "presses the button once more": (page: Page) =>
+      pressAt(page, page.locator("#ssk-unit-submit")),
+    "presses beside it": (page: Page) =>
+      page.locator("#ssk-holders-heading").click()
+  })) {
+    test(`is shown to a reader who ${what}`, async ({ page }) => {
+      const release = await saveUnit(page);
+
+      await act(page);
+      release();
+      await expectInView(page.locator(flash));
+    });
+  }
+
+  test("is shown to a reader who types the code of the second factor", async ({
+    page
+  }) => {
+    const code = page.locator("#ssk-stepup-dialog-code");
+    const revoke = page.locator("[data-ssk-revoke]").first();
+
+    await visit(page, "/");
+    const term = await revoke.getAttribute("data-ssk-revoke");
+
+    await refuseNext(
+      page,
+      "POST",
+      `${HOLDERS}/${term}/revoke`,
+      403,
+      "STEP_UP_REQUIRED"
+    );
+    await revoke.click();
+    await page.locator("#ssk-revoke-reason").fill(REASON);
+    await page.locator("#ssk-revoke-submit").click();
+    await code.pressSequentially("123456");
+    await page.keyboard.press("Tab");
+    await page.locator("#ssk-stepup-dialog-confirm").click();
+    await expectInView(page.locator("#ssk-holders-flash"));
+  });
+
+  test("is shown to a reader who closes the dialog before the answer", async ({
+    page
+  }) => {
+    await visit(page, "/");
+    await page.locator("[data-ssk-revoke]").first().click();
+    await page.locator("#ssk-revoke-reason").fill(REASON);
+    const release = await hold(page, `${HOLDERS}/*/revoke`);
+
+    await page.locator("#ssk-revoke-submit").click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#ssk-revoke-dialog")).toBeHidden();
+    release();
+    await expectInView(page.locator("#ssk-holders-flash"));
+  });
+
+  test("for one row leaves the reader at the row of the next dialog", async ({
+    page
+  }) => {
+    const drafts = Array.from({ length: 20 }, (_, n) => ({
+      ...POLICY,
+      id: ID(880 + n),
+      version: 20 - n
+    }));
+    const last = page.locator(`[data-ssk-publish-policy="${ID(899)}"]`);
+
+    for (const _ of [1, 2]) await answerList(page, POLICIES, drafts);
+    await visit(page, `/policies${FEBRUARY}`);
+    const release = await hold(page, `${POLICIES}/*/publish`);
+
+    await press(page, "[data-ssk-publish-policy]");
+    await page.locator("#ssk-publish-effectiveFrom").fill("2027-04-01");
+    await page.locator("#ssk-publish-submit").click();
+    await page.keyboard.press("Escape");
+    await last.press("Enter");
+    release();
+    await expect(page.locator("#ssk-publish-submit")).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#ssk-flash")).toBeVisible();
+    await expect(last).toBeFocused();
+    await expectInView(last);
+  });
 });
+
+for (const [how, scrollUp] of Object.entries({
+  "the wheel": (page: Page) => page.mouse.wheel(0, -9999),
+  "the keys": (page: Page) => page.keyboard.press("Home"),
+  // A headless browser does not scroll for a gesture, so the page does it itself.
+  "a finger": (page: Page) =>
+    page.evaluate(() => {
+      document.body.dispatchEvent(new Event("touchmove", { bubbles: true }));
+      scrollTo(0, 0);
+    })
+})) {
+  test(`the keyboard comes back without a scroll to a reader who scrolled on with ${how}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await visit(page, "/documents");
+    const release = await pressAndHold(
+      page,
+      "#ssk-doc-ledger-apply",
+      `${LEDGER}?**`,
+      "reads"
+    );
+
+    await expect(page.locator("body")).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await scrollUp(page);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    release();
+    await expect(page.locator("#ssk-doc-ledger-apply")).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+}

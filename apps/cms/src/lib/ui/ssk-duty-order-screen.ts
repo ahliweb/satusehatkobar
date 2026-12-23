@@ -97,6 +97,7 @@ import {
   formatCalendarDay,
   formNote,
   inView,
+  keyboardIsFree,
   onAction,
   onSubmitAll,
   pageNotices,
@@ -332,7 +333,7 @@ export async function mountSskDutyOrder(
       return false;
     }
     await reload();
-    heading()?.focus({ preventScroll: true });
+    land();
     notices.complain(dutyOrderFailureText(failure, say));
 
     return true;
@@ -486,11 +487,14 @@ export async function mountSskDutyOrder(
   const byId = (ids: string[]): HTMLElement | null | undefined =>
     ids.map((id) => document.getElementById(id)).find((node) => node);
 
-  /** Moves the keyboard to the first of these controls that is there, or to the heading. */
+  /**
+   * Goes on at the first of these controls that is there, or at the heading. A reader who
+   * has the keyboard elsewhere keeps it.
+   */
   function land(...ids: string[]): void {
     const target = byId(ids) ?? heading();
 
-    target?.focus({ preventScroll: true });
+    if (keyboardIsFree()) target?.focus({ preventScroll: true });
     // A row of fields is shown as a whole, as far as it fits.
     target?.closest("fieldset")?.scrollIntoView({ block: "nearest" });
     target?.scrollIntoView({ block: "nearest" });
@@ -580,8 +584,11 @@ export async function mountSskDutyOrder(
     if (step === "review") previewHost.dataset.loaded = "";
     draw(errors);
     if (panel.contains(document.activeElement)) return;
-    if (saved !== "") notices.notify(saved);
-    else nav.scrollIntoView({ block: "nearest" });
+    if (saved !== "") {
+      // The whole step is new, so it opens in view for a reader who scrolled on too.
+      notices.note(saved);
+      notices.lines[0]!.scrollIntoView({ block: "nearest" });
+    } else nav.scrollIntoView({ block: "nearest" });
     land();
   }
 

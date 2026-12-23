@@ -2027,6 +2027,19 @@ for (const { width, height } of [
       await expectInView(page.locator("#ssk-flash"));
     });
 
+    test("starts at its heading below the message for a reader who scrolled while it was saved", async ({
+      page
+    }) => {
+      await openOrder(page);
+      const release = await hold(page, ORDER_PATH);
+
+      await page.locator("#ssk-duty-save").click();
+      await page.mouse.wheel(0, 9999);
+      release();
+      await expectStart(page, "members");
+      await expectInView(page.locator("#ssk-flash"));
+    });
+
     test("starts at its heading from a link and from Kembali, also below a long title", async ({
       page
     }) => {

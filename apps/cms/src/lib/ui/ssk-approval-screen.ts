@@ -449,11 +449,13 @@ export function mountSskApprovalPolicies(
   }
 
   async function loadPolicies(more = false): Promise<void> {
-    if (!more)
+    if (!more) {
       fill(
         versionsBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(versionsMore);
+    }
     const result = await api.listApprovalPolicies({
       limit: "50",
       cursor: more ? (state.cursor ?? undefined) : undefined
@@ -461,9 +463,9 @@ export function mountSskApprovalPolicies(
 
     if (!result.ok) {
       listProblem(
-        versionsBody,
+        more ? versionsMore : versionsBody,
         result,
-        "data-ssk-retry-policies",
+        more ? "data-ssk-more-policies" : "data-ssk-retry-policies",
         problemWords
       );
 
@@ -475,7 +477,7 @@ export function mountSskApprovalPolicies(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderPolicies();
-    if (more) goOnAt(result.data.items[0]?.id);
+    if (more) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the draft form ------------------------------------------------------

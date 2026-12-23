@@ -58,6 +58,7 @@ import {
   fill,
   formatCalendarDay,
   goOnAt,
+  goOnTo,
   listProblem,
   onAction,
   onSubmit,
@@ -494,6 +495,7 @@ export function mountSskAgendaList(
         listBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(listMore);
     }
     const bounds = state.allDates ? null : monthBounds(state.month);
     const result = await api.listAgendas({
@@ -508,12 +510,16 @@ export function mountSskAgendaList(
     if (generation !== state.generation) return;
 
     if (!result.ok) {
-      listProblem(listBody, result, "data-ssk-retry-agendas", {
-        denied: text.listDenied,
-        loadError: text.listError,
-        retry: say("retry")
-      });
-      fill(listMore);
+      listProblem(
+        more ? listMore : listBody,
+        result,
+        more ? "data-ssk-more-agendas" : "data-ssk-retry-agendas",
+        {
+          denied: text.listDenied,
+          loadError: text.listError,
+          retry: say("retry")
+        }
+      );
 
       return;
     }
@@ -524,7 +530,7 @@ export function mountSskAgendaList(
     state.cursor = result.data.nextCursor;
     if (!more) state.day = null;
     renderAll();
-    if (more) goOnAt(result.data.items[0]?.id);
+    if (more) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the form ------------------------------------------------------------
@@ -629,7 +635,7 @@ export function mountSskAgendaList(
     searchInput.value = "";
     statusSelect.value = "";
     await loadAgendas();
-    searchInput.focus();
+    goOnTo(searchInput);
   });
   onAction("[data-ssk-shift]", async (button) => {
     const next = shiftMonth(state.month, Number(button.dataset.sskShift));
@@ -661,7 +667,7 @@ export function mountSskAgendaList(
     renderCalendar();
     renderDayNote();
     renderList();
-    goOnAt(day);
+    goOnAt([day]);
   });
   onAction("[data-ssk-more-agendas]", () => loadAgendas(true));
   onAction("[data-ssk-retry-agendas]", () => loadAgendas());

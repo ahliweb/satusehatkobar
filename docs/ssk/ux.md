@@ -82,9 +82,9 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 11. Label tepat di atas isiannya; petunjuk dan galatnya tepat di bawah isian itu. Kotak centang dan tombol radio berada di kiri namanya.
 12. Di setiap formulir dan dialog hanya tombol kirimnya yang tampil sebagai tombol utama; di dialog tombol itu paling akhir. Lebar dialog paling besar 36 rem.
 13. Penolakan server selalu sampai ke pengguna dan menyebut apa yang ditolak: di formulir atau dialog yang mengirimnya, atau di halaman bila dialog itu sudah ditutup. Baris yang ditolak disebut namanya dan ditautkan.
-14. Hasil sebuah tindakan terlihat tanpa menggulir, lewat pesannya atau lewat baris yang berubah, dan tidak tertutup bilah atas. Langkah wizard yang baru mulai dari judulnya. Fokus papan ketik tidak hilang saat sebuah langkah digambar ulang, dan jawaban yang datang belakangan tidak menarik pembaca dari bagian yang sedang dibacanya.
-15. Sesudah sebuah tindakan, papan ketik melanjutkan di tempatnya: di tombol yang sama; bila tombol itu sudah tidak ada, di baris yang ditindak, lalu di judul bagiannya, lalu di pesannya. "Muat lebih banyak" melanjutkan di baris baru yang pertama. Halaman bergulir ke tempat itu bila belum terlihat, kecuali ada pesan yang harus terlihat (aturan 14). Pembaca yang sudah pindah atau menggulir ke tempat lain tidak ditarik kembali.
-16. Formulir tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Isian yang belum disimpan tetap ada saat bagiannya digambar ulang. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
+14. Hasil sebuah tindakan terlihat tanpa menggulir, lewat pesannya atau lewat baris yang berubah, dan tidak tertutup bilah atas, kecuali bila pembacanya sudah pindah ke tempat lain (aturan 15). Langkah wizard yang baru selalu mulai dari judulnya. Fokus papan ketik tidak hilang saat sebuah langkah digambar ulang.
+15. Sesudah sebuah tindakan, papan ketik melanjutkan di tempatnya: di tombol yang sama; bila tombol itu sudah tidak ada, di baris yang ditindak, lalu di judul bagiannya, lalu di pesannya. "Muat lebih banyak" melanjutkan di baris baru yang pertama. Halaman bergulir ke tempat itu bila belum terlihat, kecuali ada pesan yang harus terlihat (aturan 14). Pembaca yang sudah menggulir, pindah ke isian lain, atau menekan tombol lain tidak ditarik kembali. Hanya penolakan yang tetap diperlihatkan kepadanya, tanpa memindahkan papan ketiknya.
+16. Formulir di halaman tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Dialog boleh ditutup selama dikirim; jawabannya tetap sampai (aturan 13). Isian yang belum disimpan tetap ada saat bagiannya digambar ulang, dan baris daftar tetap ada bila lanjutannya gagal dimuat. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -183,7 +183,7 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 
 ### 2026-12-23 - v0.3.7
 
-- Aturan layar 15 dan 16 (#272): papan ketik melanjutkan di tempat tindakannya, dan formulir tidak berubah selama dikirim. Dasarnya pengukuran: 13 dari 18 tindakan yang dicoba dengan papan ketik membuang fokus ke badan halaman.
+- Aturan layar 15 dan 16 (#272): papan ketik melanjutkan di tempat tindakannya, dan formulir di halaman tidak berubah selama dikirim. Aturan 14 menyebut pengecualiannya: pembaca yang sudah pindah. Dasarnya pengukuran: 13 dari 18 tindakan yang dicoba dengan papan ketik membuang fokus ke badan halaman.
 
 ### 2026-12-23 - v0.3.6
 

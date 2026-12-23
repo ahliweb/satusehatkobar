@@ -65,6 +65,7 @@ import {
   formActions,
   formHeading,
   goOnAt,
+  goOnTo,
   listProblem,
   onAction,
   onSubmit,
@@ -639,11 +640,13 @@ export function mountSskMasterData(
     const units = more ? [...state.units] : [];
     let cursor = more ? state.unitsCursor : null;
 
-    if (!more)
+    if (!more) {
       fill(
         unitsBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(unitsMore);
+    }
     do {
       const result = await api.listUnits({
         limit: "50",
@@ -651,7 +654,12 @@ export function mountSskMasterData(
       });
 
       if (!result.ok) {
-        listProblem(unitsBody, result, "data-ssk-retry-units", listWords);
+        listProblem(
+          more ? unitsMore : unitsBody,
+          result,
+          more ? "data-ssk-more-units" : "data-ssk-retry-units",
+          listWords
+        );
 
         return;
       }
@@ -663,7 +671,7 @@ export function mountSskMasterData(
     state.unitsCursor = cursor;
     state.unitsLoaded = true;
     renderUnits();
-    if (more) goOnAt(units[known]?.id);
+    if (more) goOnAt(units.slice(known).map(({ id }) => id));
   }
 
   function setEditing(unit: SskUnit | null): void {
@@ -699,8 +707,8 @@ export function mountSskMasterData(
       unit?.letterheadContact ?? "";
     input(unitForm, "ssk-unit-status").value = unit?.status ?? "active";
     flag(unitSummary, unitForm, unitSpecs, {});
-    if (unit) input(unitForm, "ssk-unit-unitKind").focus();
-    else goOnAt(left?.id, "sskEditUnit");
+    if (unit) goOnTo(input(unitForm, "ssk-unit-unitKind"));
+    else goOnAt([left?.id], "sskEditUnit");
   }
 
   const unitFieldByName: Record<string, string> = Object.fromEntries(
@@ -1231,9 +1239,12 @@ export function mountSskMasterData(
             ? say("errOutsideParentUsed", { village })
             : say("errOutsideParent", { village });
       } else if (result.code === "STALE_VERSION") {
+        const typed = typedCodes.get(unitId);
+
         typedCodes.delete(unitId);
         await standStill(root, loadAreas(unitId));
         if (!state.areas) {
+          if (typed) typedCodes.set(unitId, typed);
           areaNotices.complain(say("errStale"));
 
           return;
@@ -1345,10 +1356,11 @@ export function mountSskMasterData(
   onAction("[data-ssk-retry-holders]", () => loadHolders());
   onAction("[data-ssk-retry-areas]", () => loadAreas(state.areasUnitId));
   onAction("[data-ssk-areas]", async (button) => {
-    const id = button.dataset.sskAreas ?? "";
-    await loadAreas(id);
+    const read = loadAreas(button.dataset.sskAreas ?? "");
+
     areasSelect.scrollIntoView({ block: "center" });
     areasSelect.focus();
+    await read;
   });
   onAction("[data-ssk-revoke]", (button) => {
     const holder = state.holders.find(

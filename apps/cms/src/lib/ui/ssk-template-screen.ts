@@ -472,11 +472,13 @@ export function mountSskTemplates(
   }
 
   async function loadTemplates(more = false): Promise<void> {
-    if (!more)
+    if (!more) {
       fill(
         versionsBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(versionsMore);
+    }
     const result = await api.listTemplates({
       limit: "50",
       cursor: more ? (state.cursor ?? undefined) : undefined
@@ -484,9 +486,9 @@ export function mountSskTemplates(
 
     if (!result.ok) {
       listProblem(
-        versionsBody,
+        more ? versionsMore : versionsBody,
         result,
-        "data-ssk-retry-templates",
+        more ? "data-ssk-more-templates" : "data-ssk-retry-templates",
         problemWords
       );
 
@@ -498,7 +500,7 @@ export function mountSskTemplates(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderTemplates();
-    if (more) goOnAt(result.data.items[0]?.id);
+    if (more) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the draft form ------------------------------------------------------

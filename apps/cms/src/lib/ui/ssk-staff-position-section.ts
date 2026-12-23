@@ -269,7 +269,7 @@ export function mountSskStaffPositions(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderList();
-    if (more) goOnAt(result.data.items[0]?.employmentId);
+    if (more) goOnAt(result.data.items.map((entry) => entry.employmentId));
   }
 
   // ---- the form ------------------------------------------------------------------

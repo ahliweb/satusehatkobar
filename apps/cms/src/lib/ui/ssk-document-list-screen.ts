@@ -90,6 +90,11 @@ export function mountSskDocumentList(
   const ordersMore = el("div", { id: "ssk-doc-orders-more" });
   const ledgerBody = el("div", { id: "ssk-doc-ledger-body" });
   const ledgerMore = el("div", { id: "ssk-doc-ledger-more" });
+  const problemWords = {
+    denied: text.listDenied,
+    loadError: text.listLoadFailed,
+    retry: say("retry")
+  };
 
   // ---- the orders ----------------------------------------------------------------
 
@@ -175,11 +180,12 @@ export function mountSskDocumentList(
 
     if (generation !== state.ordersGeneration) return;
     if (!result.ok) {
-      listProblem(ordersBody, result, "data-ssk-retry-orders", {
-        denied: text.listDenied,
-        loadError: text.listLoadFailed,
-        retry: say("retry")
-      });
+      listProblem(
+        append ? ordersMore : ordersBody,
+        result,
+        append ? "data-ssk-more-orders" : "data-ssk-retry-orders",
+        problemWords
+      );
 
       return;
     }
@@ -188,7 +194,7 @@ export function mountSskDocumentList(
       : result.data.items;
     state.ordersCursor = result.data.nextCursor;
     renderOrders();
-    if (append) goOnAt(result.data.items[0]?.id);
+    if (append) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the number book -------------------------------------------------------------
@@ -312,11 +318,12 @@ export function mountSskDocumentList(
 
     if (generation !== state.entriesGeneration) return;
     if (!result.ok) {
-      listProblem(ledgerBody, result, "data-ssk-retry-ledger", {
-        denied: text.listDenied,
-        loadError: text.listLoadFailed,
-        retry: say("retry")
-      });
+      listProblem(
+        append ? ledgerMore : ledgerBody,
+        result,
+        append ? "data-ssk-more-entries" : "data-ssk-retry-ledger",
+        problemWords
+      );
 
       return;
     }
@@ -325,7 +332,7 @@ export function mountSskDocumentList(
       : result.data.items;
     state.entriesCursor = result.data.nextCursor;
     renderLedger();
-    if (append) goOnAt(result.data.items[0]?.documentId);
+    if (append) goOnAt(result.data.items.map((entry) => entry.documentId));
   }
 
   // ---- the page --------------------------------------------------------------------

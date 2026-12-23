@@ -518,7 +518,7 @@ export function mountSskLogos(
     }
     if (same) removal.dialog.close();
     await load(true);
-    goOnAt(opening.place, "sskLogoUpload");
+    goOnAt([opening.place], "sskLogoUpload");
     if (result.ok) notices.notify(say("removed", { logo: opening.name }));
     else {
       // Somebody else was first: the list now shows what is in force.

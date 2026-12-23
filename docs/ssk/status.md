@@ -59,7 +59,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-23 - v0.2.53
 
-- Papan ketik dan isian di layar SSK (NFR-05, REQ-001, REQ-007, REQ-038, REQ-039, #272): sesudah sebuah tindakan fokus kembali ke tombolnya, ke baris yang ditindak, atau ke judul bagiannya. Formulir tidak dapat diubah selama dikirim. Unit atau wilayah kerja yang lebih dulu diubah orang lain dimuat ulang, jadi simpanan berikutnya diterima. Diuji dengan peramban terhadap tiruan kontrak; pembaca layar dan pengguna nyata belum. Belum dipasang di server.
+- Papan ketik dan isian di layar SSK (NFR-05, REQ-001, REQ-007, REQ-038, REQ-039, #272): sesudah sebuah tindakan fokus kembali ke tombolnya, ke baris yang ditindak, atau ke judul bagiannya. Pembaca yang sudah pindah atau menggulir tidak ditarik kembali. Formulir di halaman tidak dapat diubah selama dikirim. Baris daftar tetap ada bila lanjutannya gagal dimuat. Unit atau wilayah kerja yang lebih dulu diubah orang lain dimuat ulang, jadi simpanan berikutnya diterima. Diuji dengan peramban terhadap tiruan kontrak; pembaca layar dan pengguna nyata belum. Belum dipasang di server.
 
 ### 2026-12-23 - v0.2.52
 

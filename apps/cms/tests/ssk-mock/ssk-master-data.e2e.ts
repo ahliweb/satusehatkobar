@@ -854,17 +854,22 @@ test.describe("error codes the server answers (S1/04)", () => {
     });
   });
 
-  test("a work area that cannot be read again says that it changed", async ({
+  test("a work area that cannot be read again says that it changed, and keeps what was typed", async ({
     page
   }) => {
+    const codes = page.locator("#ssk-areas-villageCodes");
+
     await saveAreas(page);
+    await codes.fill("99.01.01.2001");
     await force(page, "PUT", AREAS, "STALE_VERSION");
-    await force(page, "GET", AREAS, "ACCESS_DENIED");
+    await force(page, "GET", AREAS, "INTERNAL_ERROR");
     await page.locator("#ssk-areas-submit").click();
 
     await expect(page.locator("#ssk-areas-problem")).toHaveText(
       "Data sudah berubah. Muat ulang lalu coba lagi."
     );
+    await page.locator("[data-ssk-retry-areas]").click();
+    await expect(codes).toHaveValue("99.01.01.2001");
   });
 
   test("codes typed for one unit are still there after a look at another, until they are saved", async ({
