@@ -582,13 +582,18 @@ export async function mountSskDutyOrder(
     }
   }
 
-  function goto(step: WizardStepId): void {
-    harvest();
-    clearNotices();
+  /** Opens a step. The last one depends on the order as saved, so it asks again. */
+  function enter(step: WizardStepId): void {
     state.step = step;
     if (step === "review") previewHost.dataset.loaded = "";
     renderNav();
     renderStep();
+  }
+
+  function goto(step: WizardStepId): void {
+    harvest();
+    clearNotices();
+    enter(step);
     if (step === "review") void runConflicts();
     panel.querySelector<HTMLElement>("h2")?.focus();
   }
@@ -803,14 +808,23 @@ export async function mountSskDutyOrder(
 
     if (!saved) return;
     notify(say("savedBasics"));
-    state.step = "members";
-    renderNav();
-    renderStep();
+    enter("members");
   }
 
   // ---- step 2 ------------------------------------------------------------------------
 
   function membersPanel(): HTMLElement {
+    const search = field(
+      { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
+      el("input", { type: "search", maxlength: "100" }),
+      say("hintStaff")
+    );
+    // On a line of its own below the row, so that the button stays level with the field.
+    const hint = styled(search.querySelector<HTMLElement>("[id$='-hint']")!, {
+      "flex-basis": "100%",
+      "font-size": "var(--fs-sm)",
+      color: "var(--color-text-muted)"
+    });
     const searchForm = el(
       "form",
       {
@@ -820,17 +834,13 @@ export async function mountSskDutyOrder(
         role: "search",
         "aria-label": say("staffLegend")
       },
-      ...sharing(
-        field(
-          { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
-          el("input", { type: "search", maxlength: "100" })
-        )
-      ),
+      ...sharing(search),
       el(
         "button",
         { type: "submit", id: "ssk-duty-staff-submit", class: "btn-secondary" },
         say("searchStaffButton")
-      )
+      ),
+      hint
     );
     const results = el("div", { id: "ssk-duty-staff-results" });
 
@@ -869,7 +879,6 @@ export async function mountSskDutyOrder(
     return section(
       "ssk-duty-members",
       say("membersLegend"),
-      el("p", { class: "cell-muted" }, say("hintStaff")),
       searchForm,
       results,
       form
@@ -996,9 +1005,7 @@ export async function mountSskDutyOrder(
 
     if (!saved) return;
     notify(say("savedMembers"));
-    state.step = "destinations";
-    renderNav();
-    renderStep();
+    enter("destinations");
   }
 
   // ---- step 3 ------------------------------------------------------------------------
@@ -1148,9 +1155,7 @@ export async function mountSskDutyOrder(
     state.basics = keep.basics;
     state.members = keep.members;
     notify(say("savedDestinations"));
-    state.step = "costs";
-    renderNav();
-    renderStep();
+    enter("costs");
   }
 
   // ---- step 4 ------------------------------------------------------------------------
@@ -1586,9 +1591,7 @@ export async function mountSskDutyOrder(
     await refreshOrder();
     if (state.order) state.order.rowVersion = result.data.rowVersion;
     notify(say("savedCosts"));
-    state.step = "review";
-    renderNav();
-    renderStep();
+    enter("review");
     void runConflicts();
   }
 

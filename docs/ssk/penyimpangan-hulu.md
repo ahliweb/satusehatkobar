@@ -150,18 +150,18 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: satu berkas uji | S1/30 (#253) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `PROJECT_STATE*` | Hasil bangkitan: keterangan operasi pencatatan jabatan, satu migrasi, dan dua berkas uji | S1/31 (#254) |
 | `apps/cms/package.json`, `apps/cms/bun.lock` | Satu entri `overrides`, `"domutils": ">=4.1.0"`, dengan lima paket yang ikut berubah di lockfile. Isinya sama dengan commit hulu `dbe53752a` (`ahliweb/awcms#2243`); diambil sebelum sinkronisasi karena image produksi memasang dari lockfile ini. Pada sinkronisasi yang membawa commit itu, ambil versi hulu lalu hapus baris ini | #263 |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 748.000 B (terukur 747.844 B) beserta satu paragraf docblock; selisih 372 B: peringatan pelaksana yang jabatannya belum dicatat, di langkah terakhir wizard ST | S1/33 (#261) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 748.000 B (terukur 747.817 B) beserta satu paragraf docblock; selisih 345 B: peringatan pelaksana yang jabatannya belum dicatat, di langkah terakhir wizard ST | S1/33 (#261) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Satu kalimat peringatan di langkah terakhir wizard ST | S1/33 (#261) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json` | Hasil bangkitan: satu field di jawaban pratinjau persetujuan | S1/33 (#261) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` turun menjadi 740.400 B (terukur 740.264 B) beserta satu paragraf docblock; selisih 7.580 B: markah formulir, baris tombol, dan dialog yang tadinya ditulis setiap layar kini dibuat kit bersama | S1/34 (#265) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` turun menjadi 740.500 B (terukur 740.341 B) beserta satu paragraf docblock; selisih 7.476 B: markah formulir, baris tombol, dan dialog yang tadinya ditulis setiap layar kini dibuat kit bersama | S1/34 (#265) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Dua label pencarian menggantikan dua petunjuk, dan satu msgid baru, `Organizational unit`, karena terjemahan hulu untuk `Unit` adalah "Satuan" | S1/34 (#265) |
 | `apps/cms/docs/awcms/ui-single-flight-audit.md` dan `.id.md`, `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: ID satu formulir dialog, dan satu berkas uji | S1/34 (#265) |
-| `apps/cms/scripts/client-asset-budget.ts`                                                             | `APP_BUDGET_BYTES` naik menjadi 749.800 B (terukur 749.686 B) beserta satu paragraf docblock; selisih 9.422 B: layar Sumber dana dan rekening, dan dua daftar pilihan di langkah biaya wizard ST | S1/32 (#260) |
-| `apps/cms/scripts/security-readiness.ts`                                                              | Matriks privilese: `awcms_ssk_budget_codes` SELECT/INSERT/UPDATE; pagar `sql/9032` membekukan semua kolom kecuali keterangan dan status; tanpa DELETE | S1/32 (#260) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 749.800 B (terukur 749.686 B) beserta satu paragraf docblock; selisih 9.422 B: layar Sumber dana dan rekening, dan dua daftar pilihan di langkah biaya wizard ST | S1/32 (#260) |
+| `apps/cms/scripts/security-readiness.ts` | Matriks privilese: `awcms_ssk_budget_codes` SELECT/INSERT/UPDATE; pagar `sql/9032` membekukan semua kolom kecuali keterangan dan status; tanpa DELETE | S1/32 (#260) |
 | `apps/cms/scripts/data-lifecycle-table-coverage-check.ts`, `apps/cms/tests/data-lifecycle-table-coverage.test.ts` | Satu tabel (`awcms_ssk_budget_codes`) di `BOUNDED_BY_DESIGN`; plafon 79 menjadi 80; retensi menunggu OD-09 | S1/32 (#260) |
-| `apps/cms/src/modules/module-management/domain/sidebar-menu.ts`                                       | Satu baris `SIDEBAR_LABELS` dan `DEFAULT_SIDEBAR_ICONS`: `nav_ssk_budget_codes` (ikon `tag`, yang sudah ada di tabel ikon hulu) | S1/32 (#260) |
-| `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts`                   | 33 msgid: layar Sumber dana dan rekening serta daftar pilihan di langkah biaya; `The code of the funding source.` dihapus karena kodenya tidak lagi diketik | S1/32 (#260) |
-| `apps/cms/tests/e2e/support/e2e-waves.ts`                                                             | `admin-ssk-budget-codes.e2e.ts` di `WRITE_WAVE`               | S1/32 (#260) |
+| `apps/cms/src/modules/module-management/domain/sidebar-menu.ts` | Satu baris `SIDEBAR_LABELS` dan `DEFAULT_SIDEBAR_ICONS`: `nav_ssk_budget_codes` (ikon `tag`, yang sudah ada di tabel ikon hulu) | S1/32 (#260) |
+| `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | 33 msgid: layar Sumber dana dan rekening serta daftar pilihan di langkah biaya; `The code of the funding source.` dihapus karena kodenya tidak lagi diketik | S1/32 (#260) |
+| `apps/cms/tests/e2e/support/e2e-waves.ts` | `admin-ssk-budget-codes.e2e.ts` di `WRITE_WAVE` | S1/32 (#260) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `module-composition-inventory.json`, `work-class-registry.generated.json`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: tiga operasi dan rute, empat skema, dua migrasi, dua izin, satu layar, dan dua formulir isian | S1/32 (#260) |
 
 Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`, `module-composition-inventory.json`, `PROJECT_STATE*` untuk jumlah layar), `PROJECT_STATE*`, `fixtures/api-contract/contract-fixtures.json`, bundel OpenAPI) dibangkitkan ulang, tidak digabung dengan tangan.
@@ -174,7 +174,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-23 - v0.36.0
 
-- Baris S1/34 (#265): anggaran aset turun 7.580 B, tiga msgid, dan hasil bangkitan.
+- Baris S1/34 (#265): anggaran aset turun 7.476 B, tiga msgid, dan hasil bangkitan.
 
 ### 2026-12-23 - v0.35.0
 

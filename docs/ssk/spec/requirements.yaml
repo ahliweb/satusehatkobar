@@ -1310,6 +1310,7 @@ requirements:
       - Given mutasi pegawai dicatat untuk pekan depan, When jabatannya dicatat hari ini, Then lembaga lamanya yang dapat mencatat, hanya untuk tanggal mulai sebelum hari mutasi, dan lembaga barunya belum.
       - Given dua pelaksana dan salah satunya tanpa jabatan tercatat yang berlaku, When pembuat ST membuka langkah terakhir, Then hanya nama pelaksana itu yang diperingatkan dan ST tetap dapat diajukan.
       - Given semua pelaksana punya jabatan tercatat yang berlaku, termasuk pegawai non-ASN tanpa pangkat, When pembuat ST membuka langkah terakhir, Then tidak ada peringatan.
+      - Given pelaksana yang sudah berhenti sejak konsep ST ditulis dan tanpa jabatan tercatat, When pembuat ST membuka langkah terakhir, Then ia tidak disebut di peringatan itu, sebab pengajuannya ditolak (REQ-007).
     ui: [UI-05, UI-10]
     tbl: [awcms_ssk_staff_positions]
     perm: [ssk.units.manage, ssk.duty_orders.read]
