@@ -2403,8 +2403,16 @@ export const READER_BUDGET_BYTES = 39_000;
  * 747,844 B of S1/33). The delta is the markup of fields, button rows and dialogs that each
  * screen wrote for itself and the shared kit now builds, and the copy of that kit inside
  * the units screen. Same rounding rule as the raises above.
+ *
+ * **The shared budget codes of Satu Sehat Kobar S1/32 (derived product) then raise it to
+ * 749,800 B**, MEASURED 749,686 B on a local build of the S1/32 head (+9,422 B over
+ * the 740,264 B of S1/34). The delta is the script of `/admin/ssk-budget-codes`, about two
+ * thirds of it, and the cost step of the duty order wizard, which now chooses the funding
+ * source and the account code from that list and marks a stored code that is no longer on it.
+ * The list is read only by who may change the costs of a draft. Same rounding rule as the
+ * raises above.
  */
-export const APP_BUDGET_BYTES = 740_400;
+export const APP_BUDGET_BYTES = 749_800;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

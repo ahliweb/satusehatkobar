@@ -3187,6 +3187,16 @@
       "source": "factory"
     },
     {
+      "path": "src/pages/api/v1/ssk/budget-codes/[budgetCodeId].ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
+      "path": "src/pages/api/v1/ssk/budget-codes/index.ts",
+      "workClass": "interactive",
+      "source": "factory"
+    },
+    {
       "path": "src/pages/api/v1/ssk/document-numbers.ts",
       "workClass": "interactive",
       "source": "factory"

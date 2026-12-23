@@ -26,7 +26,8 @@
  * permissions but no `ssk_*` role, and the SSK scope comes from the role code
  * and the employment (`modules/ssk/domain/scope.ts`). An administrator is the
  * `ssk_admin_lembaga` role with the five `ssk.units.*` and `ssk.office_holders.*`
- * permissions and the six approval flow and letter template ones (S1/07),
+ * permissions, the six approval flow and letter template ones (S1/07) and the two
+ * of the shared budget codes (issue #260),
  * employed at the top office of one institution (the dinas, a health
  * center, the laboratory). The session row is
  * written directly (a login would pay an argon2id verification for nothing), and
@@ -58,7 +59,9 @@ export const ADMIN_PERMISSIONS = [
   "ssk.approval_policies.publish",
   "ssk.document_templates.read",
   "ssk.document_templates.configure",
-  "ssk.document_templates.publish"
+  "ssk.document_templates.publish",
+  "ssk.budget_codes.read",
+  "ssk.budget_codes.manage"
 ] as const;
 
 /** A role code (`ssk_pegawai`) with the permission keys the role holds in the e2e tenant. */

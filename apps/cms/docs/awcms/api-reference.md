@@ -22084,6 +22084,83 @@ Gated by `ssk.duty_decisions.approve`; a rejection also needs `ssk.duty_decision
 | 409    | STALE_ROUND, ALREADY_DECIDED or IDEMPOTENCY_CONFLICT.                                                          | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
+### `GET /api/v1/ssk/budget-codes` — The shared list of funding sources and account codes
+
+- **operationId**: `sskBudgetCodeList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.budget_codes.read`. One list for every institution (REQ-079): the funding sources first, then the account codes, each by code. Inactive entries are included with their status, so that a code on an older draft can still be explained. Not paginated: one kind holds at most 500 entries. `canManage` is true when the caller may fill the list, that is when the scope of `ssk.budget_codes.manage` holds a unit of the dinas.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description |
+| ------------------ | ------ | -------- | ------ | ----------- |
+| `X-Correlation-ID` | header | no       | string |             |
+
+**Responses**
+
+| Status | Description                                            | Schema                                 |
+| ------ | ------------------------------------------------------ | -------------------------------------- |
+| 200    | The entries, and whether the caller may fill the list. | object                                 |
+| 401    | Missing or invalid session.                            | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                            | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/budget-codes` — Add a funding source or an account code
+
+- **operationId**: `sskBudgetCodeCreate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas only: another institution's administrator is refused with `403 ACCESS_DENIED`, by the API and by the database policy. The entry is active at once and every institution can pick it. A code that is on the list under the same kind, in any letter case and also when that entry is inactive, is `409 DUPLICATE_CODE`; a kind that already holds 500 entries is `409 STATE_CONFLICT`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskBudgetCodeWrite`](#schema-sskbudgetcodewrite)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The entry.                                                                                                     | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 409    | DUPLICATE_CODE, STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `PATCH /api/v1/ssk/budget-codes/{budgetCodeId}` — Change the name or the status of an entry
+
+- **operationId**: `sskBudgetCodeUpdate`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.budget_codes.manage`, and open to the administrator of the dinas only (`403 ACCESS_DENIED` for another institution, also about an entry that does not exist). The kind and the code never change, because cost lines and letters carry a copy of the code; a wrong code is made inactive and the right one is added. An inactive entry can no longer be picked and can be made active again; submitted orders and issued letters do not change. `rowVersion` is the optimistic lock (`409 STALE_VERSION`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `budgetCodeId`     | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Request body** (required): [`SskBudgetCodeUpdate`](#schema-sskbudgetcodeupdate)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The entry.                                                                                                     | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STALE_VERSION or IDEMPOTENCY_CONFLICT.                                                                         | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
 ### `GET /api/v1/ssk/document-numbers` — The number book
 
 - **operationId**: `sskNumberLedger`
@@ -22545,7 +22622,7 @@ Gated by `ssk.duty_costs.read`, which the letter office does NOT hold (REQ-034).
 - **operationId**: `sskDutyCostsReplace`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_costs.update`. Replaces the whole set of cost lines of a draft or returned order and the departure place and means of transport (REQ-009, REQ-051). The client sends the volume and the unit price as text; `amount` and `total` are computed by the server and a value the client sends for them is ignored (TST-009-2). Money is text with two decimals and no amount may exceed twelve digits (`400 VALIDATION_ERROR` on `lines.<row>.<field>`); a cost needs the departure place and the means of transport (`400` on `departFrom` and `transportMode`); a line may name an executor of this order only. Only the creator writes (`403 ACCESS_DENIED`); `rowVersion` is the optimistic lock (`409 STALE_VERSION`) and the order moves to the next version. Funding sources and rates are not checked yet: the rate rules wait for an owner decision (OD-05). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. The body may be up to 128 KB.
+Gated by `ssk.duty_costs.update`. Replaces the whole set of cost lines of a draft or returned order and the departure place and means of transport (REQ-009, REQ-051). The client sends the volume and the unit price as text; `amount` and `total` are computed by the server and a value the client sends for them is ignored (TST-009-2). Money is text with two decimals and no amount may exceed twelve digits (`400 VALIDATION_ERROR` on `lines.<row>.<field>`); a cost needs the departure place and the means of transport (`400` on `departFrom` and `transportMode`); a line may name an executor of this order only. Only the creator writes (`403 ACCESS_DENIED`); `rowVersion` is the optimistic lock (`409 STALE_VERSION`) and the order moves to the next version. The funding source and the account code of every line must be active on the shared list (REQ-079), written as they are there (`400` on `lines.<row>.fundingSource` or `lines.<row>.accountCode`). Rates are not checked: a rate table is not a feature of the first release (OD-05). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. The body may be up to 128 KB.
 
 **Parameters**
 
@@ -22627,7 +22704,7 @@ Gated by `ssk.documents.publish`. In ONE transaction (ALG-004): issues the ST, a
 - **operationId**: `sskDutyOrderSubmit`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the database in the same transaction from the flow in force on that day (ALG-003, TST-014, TST-015, TST-040) and returned in `steps`; a step that has to run and has nobody who may decide it (the creator and the executors are left out) is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`. The round keeps a masked snapshot; the full employee numbers and the cost lines are stored apart and read only with `ssk.documents.read` and a cost permission (REQ-034, REQ-035). Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+Gated by `ssk.duty_submissions.create`. Submits a draft, or resubmits a returned order (ALG-002). Everything is checked before anything is written: what a submission lacks is `400 VALIDATION_ERROR` on each field (REQ-006, REQ-051), and so is a cost line whose funding source or account code is no longer active on the shared list, on `lines.<row>.fundingSource` or `lines.<row>.accountCode` (REQ-079); an executor on another submitted order with a cost on the same days is `409 MEMBER_CONFLICT` with `details.trackingCodes` (REQ-010, ALG-005); no approval flow in force for the level is `409 POLICY_NOT_PUBLISHED`. A submission writes ONE round holding the frozen content (the people, ranks, positions and cost lines as they are today) and its SHA-256, and moves the order to `in_review`. A conflict that is only a warning travels in `warnings`. The approval steps of the round are formed by the database in the same transaction from the flow in force on that day (ALG-003, TST-014, TST-015, TST-040) and returned in `steps`; a step that has to run and has nobody who may decide it (the creator and the executors are left out) is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`. The round keeps a masked snapshot; the full employee numbers and the cost lines are stored apart and read only with `ssk.documents.read` and a cost permission (REQ-034, REQ-035). Only the creator submits (`403 ACCESS_DENIED`). `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
 
 **Parameters**
 
@@ -32652,6 +32729,52 @@ Enum values: `draft`, `proposed`, `confirmed`, `cancelled`, `completed`.
       "maxWaitWorkDays": 1
     }
   ]
+}
+```
+
+### Schema: SskBudgetCodeKind
+
+Enum values: `funding_source`, `account_code`.
+
+**Example**
+
+```json
+"funding_source"
+```
+
+### Schema: SskBudgetCodeUpdate
+
+| Field        | Type                       | Required | Nullable | Description |
+| ------------ | -------------------------- | -------- | -------- | ----------- |
+| `name`       | string                     | yes      | no       |             |
+| `status`     | enum(`active`, `inactive`) | yes      | no       |             |
+| `rowVersion` | integer                    | yes      | no       |             |
+
+**Example**
+
+```json
+{
+  "name": "string",
+  "status": "active",
+  "rowVersion": 0
+}
+```
+
+### Schema: SskBudgetCodeWrite
+
+| Field  | Type                                             | Required | Nullable | Description                                                                                       |
+| ------ | ------------------------------------------------ | -------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `kind` | [`SskBudgetCodeKind`](#schema-sskbudgetcodekind) | yes      | no       |                                                                                                   |
+| `code` | string                                           | yes      | no       | At most 80 characters for a funding source and 40 for an account code. Never changes once stored. |
+| `name` | string                                           | yes      | no       |                                                                                                   |
+
+**Example**
+
+```json
+{
+  "kind": "funding_source",
+  "code": "string",
+  "name": "string"
 }
 ```
 
