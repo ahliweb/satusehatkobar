@@ -34,7 +34,7 @@ import { randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describeFailure, run, runOrThrow, stepBudgetMs } from "../lib/exec.ts";
+import { describeFailure, run, runOrThrow, stepBudgetMs, type RunResult } from "../lib/exec.ts";
 import { freePort } from "../lib/net.ts";
 import { redact } from "../lib/redact.ts";
 import type { LegContext, LegOutcome } from "../lib/types.ts";
@@ -65,16 +65,32 @@ const OWNER = {
   officeCode: "HQ-E2E"
 } as const;
 
-/** `N passed` from Playwright's summary line, or 0 when absent. */
-export function passedCount(output: string): number {
-  const match = /(\d+)\s+passed\b/.exec(output);
+/** `N <word>` from Playwright's summary lines, or 0 when absent. */
+function summaryCount(output: string, word: "passed" | "flaky" | "skipped"): number {
+  const match = new RegExp(`(\\d+)\\s+${word}\\b`).exec(output);
   return match ? Number.parseInt(match[1], 10) : 0;
 }
 
-/** `N skipped` from Playwright's summary line, or 0 when absent. */
+export function passedCount(output: string): number {
+  return summaryCount(output, "passed");
+}
+
 export function skippedCount(output: string): number {
-  const match = /(\d+)\s+skipped\b/.exec(output);
-  return match ? Number.parseInt(match[1], 10) : 0;
+  return summaryCount(output, "skipped");
+}
+
+/**
+ * The verdict on one Playwright run. A test that failed and then passed on the repeat (`flaky`)
+ * does not fail the leg, but the summary counts it, so that a repeat is never silent.
+ */
+export function suiteVerdict(result: RunResult): { ok: boolean; counts: string } {
+  const output = result.stdout + result.stderr;
+  const passed = passedCount(output);
+  const skipped = skippedCount(output);
+  return {
+    ok: result.exitCode === 0 && passed > 0 && skipped === 0,
+    counts: `${passed} passed, ${summaryCount(output, "flaky")} flaky, ${skipped} skipped`
+  };
 }
 
 /** Repo-relative paths of the SSK admin e2e specs, sorted. */
@@ -155,7 +171,16 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
 
     // 1. The mock suite: no database, no app.
     const mock = await run(
-      ["bun", "--bun", "playwright", "test", "-c", "tests/ssk-mock/playwright.config.ts", "--reporter=list"],
+      [
+        "bun",
+        "--bun",
+        "playwright",
+        "test",
+        "-c",
+        "tests/ssk-mock/playwright.config.ts",
+        "--reporter=list",
+        "--output=test-results/ssk-mock"
+      ],
       {
         cwd: cmsDir,
         env: { ...process.env, PLAYWRIGHT_HTML_OPEN: "never" },
@@ -163,9 +188,7 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
         timeoutMs: stepBudgetMs(BUDGET_MINUTES.mock)
       }
     );
-    const mockPassed = passedCount(mock.stdout + mock.stderr);
-    const mockSkipped = skippedCount(mock.stdout + mock.stderr);
-    const mockOk = mock.exitCode === 0 && mockPassed > 0 && mockSkipped === 0;
+    const mockVerdict = suiteVerdict(mock);
 
     // 2. The admin e2e specs against a real database and a built app.
     const port = await freePort();
@@ -289,18 +312,17 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
         timeoutMs: stepBudgetMs(BUDGET_MINUTES.e2e)
       }
     );
-    const e2ePassed = passedCount(e2e.stdout + e2e.stderr);
-    const e2eSkipped = skippedCount(e2e.stdout + e2e.stderr);
-    const e2eOk = e2e.exitCode === 0 && e2ePassed > 0 && e2eSkipped === 0;
+    const e2eVerdict = suiteVerdict(e2e);
 
-    const traces = join(cmsDir, "test-results", "e2e-ssk");
+    // The traces of both suites: `ssk-mock/` and `e2e-ssk/`.
+    const traces = join(cmsDir, "test-results");
     if (existsSync(traces)) cpSync(traces, join(evidenceDir, "test-results"), { recursive: true });
 
     const parts = [
-      `mock ${mockOk ? "green" : "FAILED"} (${mockPassed} passed, ${mockSkipped} skipped)`,
-      `admin e2e ${e2eOk ? "green" : "FAILED"} (${e2ePassed} passed, ${e2eSkipped} skipped, ${specs.length} files)`
+      `mock ${mockVerdict.ok ? "green" : "FAILED"} (${mockVerdict.counts})`,
+      `admin e2e ${e2eVerdict.ok ? "green" : "FAILED"} (${e2eVerdict.counts}, ${specs.length} files)`
     ];
-    const ok = mockOk && e2eOk;
+    const ok = mockVerdict.ok && e2eVerdict.ok;
     const durationMs = performance.now() - start;
     return {
       context,
