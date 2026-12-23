@@ -1,7 +1,7 @@
 {
   "name": "satusehatkobar",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Satu Sehat Kobar: agenda, Surat Tugas, persetujuan bertingkat, dan dokumen resmi untuk dinas kesehatan.",
   "homepage": "https://satusehatkobar.test",

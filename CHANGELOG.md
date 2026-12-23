@@ -2,6 +2,103 @@
 
 Every entry below is folded from `.changesets/` by `bun run release`, which also tags the release. The version is `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z`; the next version is the largest `bump` declared among the changesets a release folds (see [`.changesets/README.md`](.changesets/README.md)) — never a level chosen at release time from a list of file names.
 
+## [0.3.0] — 2026-12-24
+
+### Local CI no longer loses a stop signal that arrives as a step starts
+
+A step of local CI with a time limit runs in a process group of its own, and the tool passes a stop signal (Ctrl-C, SIGTERM) on to that group. The part that passes it on was installed after the step had started. On a busy host the tool can lose the CPU in between, and a signal that arrived then ended the tool and left the step running.
+
+- The part that passes signals on is now installed before the step starts.
+- Found when `local-ci/check-toko` failed at the merge commit of v0.2.0 on one of 2,452 tests, the one for this behaviour. In a repeat of its scenario on the same host, 5 of 8 steps were left running before the change and none after it.
+- The test read the process id as soon as its file existed, which could be before the id was written. It now waits for the whole line.
+- The tests of the deploy scripts have 60 seconds each instead of five. Each one runs a script that starts dozens of short processes, and with a load of about 30 on four processors two of them took just over five seconds.
+- Both files come from the template, which carries the same order and the same limit.
+
+### Choose the funding source and the account code of a cost line from one shared list
+
+Funding sources and account codes were typed by hand on every cost line, so one source could be written in several ways and its costs could not be added up. The owner decided on 23 December 2026 that every institution uses one list and that the administrator of the health office (dinas) fills it (OD-05, issue #260, REQ-079).
+
+- The new page "Sumber dana dan rekening" (`/admin/ssk-budget-codes`) shows the list to employees, officials, finance staff, auditors and administrators. The administrator of the dinas adds an entry, changes its explanation, and switches it off or on again. The kind and the code of an entry never change and no entry is deleted, because cost lines and letters carry a copy of the code; a code that was added wrongly, also in its letter case, is switched off and added again.
+- The cost step of the duty order wizard offers the active entries only. A code that was stored earlier and is no longer on the list stays readable, is marked, and has to be replaced before the order is submitted.
+- A submitted duty order and an issued letter keep the code they were written with, whatever happens to the list afterwards.
+- The exit export carries the list.
+- Before a deployment is used again: migrations 9031 and 9032, two new permissions, and a list that is empty until the dinas fills it. Without an entry nobody can add a cost line. The steps are in `docs/ssk/runbook-operasi.md`, sections 2 and 3.
+
+### The keyboard goes on where an action was, and typed text stays
+
+After most actions on the SSK screens the focus fell to the page body, so the next Tab began at the admin menu again (issue #272). The double-submit guard of the platform switches the pressed button off while its request runs, a browser takes the focus from a button that is switched off, drawn again or gone, and nothing gave it back. Thirteen of eighteen actions that were measured with the keyboard lost it.
+
+- After an action the focus is on the same button. If that button is gone it is on another one of the same row, else on the heading of the section, else on the message. "Muat lebih banyak" goes on at the first new row of all nine lists. Clearing a search goes on at the search field.
+- The page scrolls to that place when it is out of view, unless it shows the message of the action. A reader who has scrolled on, or has gone on to another field or button, is not pulled back. Only a refusal is still brought into view, and it leaves the keyboard where it is.
+- Every form on a page stands still while it is sent. This is new for a new agenda, a changed agenda, an approval flow, a letter template, a new duty order, a decision, and the letters that are issued, uploaded or revoked. Before, a refusal could describe text that had been changed meanwhile, and "Susun versi baru dari ini" replaced the draft that was being sent.
+- The rows of a list stay when the next ones cannot be read, with the message and "Coba lagi" below them. Before, the message replaced the rows on eight of the nine lists.
+- A draft agenda cannot be proposed or cancelled while its form is open. Before, "Ajukan ke pejabat unit" sent the draft as it was saved and threw the typed text away.
+- A unit or a work area that somebody else changed first is read again, and the screen says so. Before, every further save was refused until the page was loaded again.
+- Village codes that were typed for one unit are still there after a look at another unit. They are sent with the version they were typed on, so the change of somebody else in between is not overwritten.
+- The list of units is read again as far as it was read before. Before, a unit of the second page left the list as soon as it was saved.
+- The search for executors in the duty order wizard stays as it was typed while executors are added and removed.
+- There is no change to the API, the permissions or the database.
+
+### The forms, buttons and dialogs of the SSK screens follow the design on wide screens
+
+On a wide screen a label could stand on another line than its field, the five steps of the duty order wizard were stacked and numbered twice, and most buttons looked like the main button (issue #265). Each screen placed its own labels and fields loose in a form that flows sideways, and the styles of the wizard were written as attributes, which the page policy of the platform refuses.
+
+- A label stands directly above its field, and the hint and the error stand directly below it. A checkbox or a radio button stands left of its name.
+- One button of a form or dialog looks like the main button. "Ajukan ST" and "Buat ST" now do; removing, adding and going back no longer do.
+- A dialog is at most 36 rem wide, and its main button is its last one on every screen.
+- A link drawn as a button is one box with its name in the middle. On the letters pages it broke over two lines or stood in a corner of its frame.
+- The month buttons, the calendar and the list of the agendas no longer touch, and neither do the buttons of the wizard and of an agenda that is being edited.
+- A list inside a table cell starts at the left on a narrow screen.
+- The links in the error summary of the units screen can be read again; their contrast was 1.07.
+- The members table of the wizard shows the team leader and the actions each under its own heading.
+- The search fields of the agendas and the duty orders say what they search in their label, in place of a hint.
+- The letters pages name every status of a duty order in words, with the same colour and icon as the duty order pages. An order in review was shown as `in_review`, and a revoked one with a check mark.
+- The office and the unit of an official are labelled "Jabatan" and "Unit". They were labelled "Kantor" and "Satuan", which mean an office building and a unit of measure.
+- All SSK screens build their forms with one shared kit. The contract-mock browser tests now run under the page policy of the platform and measure the layout at 1280 and 360 px.
+
+### Print the regional logo and the logo of an institution on the letterhead
+
+The letterhead of duty orders and travel orders had no logo, and paper with a preprinted letterhead does not work either, because the application prints its own letterhead over it. The owner decided on 23 December 2026 that the administrators upload the logos (OD-30, issue #251, REQ-080).
+
+- The page "Unit dan pejabat" has a new section, "Logo kop surat". The administrator of the health office (dinas) uploads the regional logo, printed at the left of every letter. The administrator of a health centre, hospital, pharmacy or laboratory uploads the logo of that institution, printed at the right of its own letters. A logo is a PNG or JPEG file of at most 1 MB and 4000 pixels per side.
+- A letter carries the logos that are in force when it is issued. Replacing a logo or taking it off does not change a letter that was already issued, and a letter that was issued without a logo stays without one.
+- The exit export carries every logo as a picture and writes format version 4. `ssk:export:verify` still checks folders of versions 1 to 3.
+- Before a deployment is used again: migration 9033. There is no new permission. No logo comes with the application: the health office provides the official files and the administrators upload them (`docs/ssk/proses-dan-sop.md`, SOP-010).
+
+### Name the executors whose rank is not recorded before a duty order is submitted
+
+A letter prints dots for the rank and the travel class of an employee whose position nobody has recorded, and those dots stay: the details are copied when the duty order is submitted. The creator could not see this coming. The owner decided on 23 December 2026 that such a duty order is not refused and that its creator is warned (OD-28, issue #261).
+
+- The last step of the wizard names these employees above the submit button, says that the letter will print dots, and says who can record the missing details. The button stays enabled.
+- An employee who is not a civil servant and has a recorded position without a rank is not named. Neither is one who has left: the submission refuses that duty order.
+- The API answers the names in `membersWithoutPosition` of the approval preview. There is no migration and no new permission.
+
+### A network change on the CI host no longer fails the screen tests
+
+`local-ci/e2e-ssk` failed twice on 23 December 2026, on two different tests of the contract-mock suite and with the same picture: the page was there, but its script had not run. Chromium ends running requests when a network interface of the host comes or goes, and other jobs on the CI host create and remove Docker networks.
+
+- In CI, a failed test of that suite is now run once more, as in the two other browser suites.
+- The leg's summary counts the tests that passed only on the repeat, and the log names them, so a repeat is never silent.
+- The traces of that suite are now kept with the leg's evidence. They hold the network errors of a failed attempt; the two failures above left none.
+- A `test.only` left in by mistake now fails the suite. Before, it hid all other tests and the leg stayed green.
+
+### The SSK screens tell the reader what became of every action
+
+Some refusals never reached the reader, and many messages were written on a part of the page that was not on the screen (issue #266). In the duty order wizard the answer to "Ajukan ST" stood 858 px above the window at 1280 px, and 2,241 px at 360 px.
+
+- The wizard names an executor whom the server refuses, marks their row and links to it, when the step is saved and when the order is submitted. Before, the save button seemed to do nothing, or the last step asked for "at least one executor" while the list was full, and the order could not be submitted until the page was loaded again.
+- An executor who was taken off the list stays off it while their cost lines are deleted and saved.
+- The last step names each step that holds a change nobody saved, and the order can be submitted only after it is saved. Before, the order was submitted without that change.
+- A refused cost is explained in words that fit it. A price that made a line too large was called a decimal error, and a refused total was a request to check marked fields while none was marked.
+- A refusal that marks no field stands on its own above the form. Before, every one of them began with the request to check the marked fields.
+- The clash check of the last step runs again after a submission of an order that had changed, where it stayed at "Memuat…", and a late answer about the old dates no longer replaces the new one.
+- A refusal that comes after its dialog was closed, or while the dialog asks about another row, is told on the page with the name of what was not done. An answer about one row no longer closes the dialog of another, and what it says waits until that dialog is closed, because a screen reader is not told what is written below an open one.
+- What was done or refused is scrolled into view below the top bar of the admin. The same holds for a field that a link in an error summary leads to; the bar covered some of them.
+- A step of the wizard starts at its heading, and the keyboard stays in the step when it is drawn again. An answer that comes late does not pull back a reader who scrolled on.
+- A draft can be cancelled right after one of its steps was saved. Before, the page still sent the version from before the save, so the cancellation was refused and the typed reason was lost.
+- On the units page a form stands still while it is being saved, so a refusal about one unit no longer shows in the form of another, and the work area on the screen belongs to the unit that is chosen.
+- The contract-mock browser tests now run with the top bar and the sidebar of the admin. There is no change to the API, the permissions or the database.
+
 ## [0.2.0] — 2026-12-23
 
 ### Document and verify disabling the template modules SSK does not use
