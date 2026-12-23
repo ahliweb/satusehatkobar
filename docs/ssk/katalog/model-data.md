@@ -53,7 +53,7 @@ Logo daerah dan logo UPTD pada kop surat, beserta gambarnya (ADR-SSK-0017).
 
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
-- **Aturan:** Paling banyak satu logo berlaku untuk daerah dan satu untuk setiap UPTD (indeks unik parsial). Sebuah baris tidak pernah dihapus dan gambarnya tidak pernah berubah; yang berubah hanya bahwa ia berhenti berlaku (trigger). Mengganti logo menambah baris baru. Logo daerah hanya ditulis aktor yang cakupannya memuat unit tingkat dinas, logo UPTD hanya oleh aktor yang cakupannya memuat UPTD itu; yang membaca setiap aktor SSK tenant itu, karena logonya tercetak pada surat yang dibacanya. Surat menunjuk logonya dengan id dan sidik jari di content_snapshot.
+- **Aturan:** Paling banyak satu logo berlaku untuk daerah dan satu untuk setiap UPTD (indeks unik parsial). Sebuah baris tidak pernah dihapus dan gambarnya tidak pernah berubah; yang berubah hanya bahwa ia berhenti berlaku (trigger). Mengganti logo menambah baris baru, yang selalu ditulis sedang berlaku. Logo daerah hanya ditulis aktor yang cakupannya memuat unit tingkat dinas, logo UPTD hanya oleh aktor yang cakupannya memuat UPTD itu; yang membaca setiap aktor SSK tenant itu, karena logonya tercetak pada surat yang dibacanya. Surat menunjuk logonya dengan id dan sidik jari di content_snapshot.
 - **Kebutuhan:** REQ-080
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |

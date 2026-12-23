@@ -82,12 +82,14 @@ CREATE POLICY awcms_ssk_logos_scope_read ON awcms_ssk_logos
   AS RESTRICTIVE FOR SELECT TO awcms_app, awcms_worker
   USING ((SELECT awcms_ssk_ctx_actor()) IS NOT NULL);
 
--- Written in the caller's own name. No role holds the permission for every unit, so
--- `ssk.scope_all` opens nothing here.
+-- Written in the caller's own name, and in force: that a logo ended is written later, by
+-- who ends it. No role holds the permission for every unit, so `ssk.scope_all` opens
+-- nothing here.
 CREATE POLICY awcms_ssk_logos_scope_insert ON awcms_ssk_logos
   AS RESTRICTIVE FOR INSERT TO awcms_app, awcms_worker
   WITH CHECK (
     created_by = (SELECT awcms_ssk_ctx_actor())
+    AND retired_at IS NULL
     AND CASE
       WHEN unit_id IS NULL
         THEN 'dinas' = ANY ((SELECT awcms_ssk_scope_org_levels())::text[])

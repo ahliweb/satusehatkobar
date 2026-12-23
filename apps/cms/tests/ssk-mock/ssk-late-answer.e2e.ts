@@ -350,7 +350,7 @@ for (const asked of DIALOGS) {
       await page.locator(other).click();
       await page.locator(field).fill(asked.value);
       release();
-      await expect(page.locator(asked.flash!)).toHaveText(asked.done!);
+      await expect(page.locator(submit)).toBeEnabled();
       await expect(page.locator(dialog)).toBeVisible();
       await expect(page.locator(field)).toHaveValue(asked.value);
 
@@ -365,6 +365,22 @@ for (const asked of DIALOGS) {
           ).length;
         })
         .toBe(2);
+    });
+
+    test("a change that was made is told once the dialog of another row is closed", async ({
+      page
+    }) => {
+      const release = await sendAndClose(page, asked);
+
+      await page.locator(other).click();
+      release();
+      await expect(page.locator(submit)).toBeEnabled();
+      // Below an open dialog nobody sees it, and a screen reader is not told.
+      await expect(page.locator(asked.flash!)).toBeHidden();
+
+      await page.keyboard.press("Escape");
+      await expect(page.locator(asked.flash!)).toHaveText(asked.done!);
+      await expect(page.locator(asked.flash!)).toBeVisible();
     });
 
     test("a refusal stands beside what the dialog of another row did", async ({

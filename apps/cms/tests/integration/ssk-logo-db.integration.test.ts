@@ -434,6 +434,18 @@ suite("ssk letterhead logos: database layer (issue #251, REQ-080)", () => {
           (sp) => insertLogo(sp, admins.bidang, null),
           /row-level security/
         );
+        // Nor written as one that has already ended, by whoever it names.
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`
+            INSERT INTO awcms_ssk_logos
+              (tenant_id, media_type, width_px, height_px, content, created_by,
+               retired_at, retired_by)
+            VALUES (${TENANT}, 'image/png', 60, 72, ${pngImage(60, 72)},
+                    ${admins.dinas}::uuid, now(), ${admins.bidang}::uuid)
+          `,
+          /row-level security/
+        );
         await refusedInSavepoint(
           tx,
           (sp) => sp`DELETE FROM awcms_ssk_logos`,

@@ -299,6 +299,41 @@ async function upload(
   });
 }
 
+/** The same connection; every answer of a transaction is also handed to `see`. */
+function watchAnswers(
+  sql: Bun.SQL,
+  see: (rows: Record<string, unknown>[]) => void
+): Bun.SQL {
+  const through = <T extends object>(
+    target: T,
+    own: Record<string, unknown>
+  ): T =>
+    new Proxy(target, {
+      get: (_, name) => {
+        const value = own[name as string] ?? Reflect.get(target, name);
+
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+    });
+
+  return through(sql, {
+    begin: (run: (tx: Bun.TransactionSQL) => Promise<unknown>) =>
+      sql.begin((tx) =>
+        run(
+          through(tx, {
+            unsafe: async (text: string, values?: unknown[]) => {
+              const rows = await tx.unsafe(text, values);
+
+              see([...rows]);
+
+              return rows;
+            }
+          })
+        )
+      )
+  });
+}
+
 /** A logo in force from now on, as an upload leaves it; the one it replaces has ended. */
 async function putLogo(
   unitId: string | null,
@@ -698,6 +733,23 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
           )
         ).toBe(true);
       }
+    });
+
+    test("no answer of the database holds more than one picture, so the number of logos does not decide how much memory an export takes", async () => {
+      const pictures: number[] = [];
+      const watched = watchAnswers(exportSql, (rows) => {
+        const held = rows.filter((row) => "content" in row).length;
+
+        if (held > 0) pictures.push(held);
+      });
+
+      await exportTenant(watched, TENANT, {
+        store: store.store,
+        operatorId: world.users.operatorDinas,
+        outDir: path.join(await scratchDir(), "export")
+      });
+
+      expect(pictures).toEqual([1, 1, 1]);
     });
 
     test("a live file still waiting for the scanner is withheld and the run is partial", async () => {

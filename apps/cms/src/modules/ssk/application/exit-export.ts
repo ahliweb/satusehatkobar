@@ -21,12 +21,13 @@
  * is the connection string of the role.
  *
  * Reads happen in one `REPEATABLE READ`, read-only transaction, so the tables agree with
- * each other. The folder is written under a `.partial` name, checked by the same
- * verification the operator can run offline (`application/exit-export-verify.ts`), and
- * renamed to its final name only when the copy is sound; a failure removes it. Nothing is
- * ever written over an existing folder. Every export is audited: one row when it starts
- * and one when it ends (`ssk.export.*`), with the operator's id, codes and counts only
- * (REQ-036).
+ * each other. Only the pictures of the logos are read later, one at a time, so that their
+ * number does not decide how much memory an export takes. The folder is written under a
+ * `.partial` name, checked by the same verification the operator can run offline
+ * (`application/exit-export-verify.ts`), and renamed to its final name only when the copy
+ * is sound; a failure removes it. Nothing is ever written over an existing folder. Every
+ * export is audited: one row when it starts and one when it ends (`ssk.export.*`), with
+ * the operator's id, codes and counts only (REQ-036).
  */
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
@@ -139,7 +140,10 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
   }
 }
 
-/** Reads every exported table of one tenant in one consistent, read-only transaction. */
+/**
+ * Reads every exported table of one tenant in one consistent, read-only transaction. The
+ * pictures are left to {@link readPicture}.
+ */
 async function readTenantTables(
   sql: Bun.SQL,
   tenantId: string,
@@ -159,13 +163,9 @@ async function readTenantTables(
       for (const table of EXIT_TABLES) {
         stopIfAborted(signal);
 
-        // Everything is read as text; a picture as base64, whatever `bytea_output` says.
         const select = exitReadableColumns(table)
-          .map((column) =>
-            column === table.picture?.column
-              ? `encode("${column}", 'base64') AS "${column}"`
-              : `"${column}"::text AS "${column}"`
-          )
+          .filter((column) => column !== table.picture?.column)
+          .map((column) => `"${column}"::text AS "${column}"`)
           .join(", ");
         // The table, the columns and the order are constants of `domain/exit-tables.ts`
         // checked against a plain identifier pattern above; only the tenant is a value.
@@ -178,6 +178,35 @@ async function readTenantTables(
       }
 
       return result;
+    },
+    { workClass: "maintenance" }
+  );
+}
+
+/**
+ * Reads one picture. It still belongs to the row that was read before, because a logo
+ * never changes and is never deleted (`sql/9033`).
+ */
+async function readPicture(
+  sql: Bun.SQL,
+  tenantId: string,
+  table: string,
+  column: string,
+  rowId: string
+): Promise<Uint8Array> {
+  return withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) => {
+      await tx.unsafe("SET TRANSACTION READ ONLY");
+
+      // As base64, whatever `bytea_output` says. The names are the constants checked above.
+      const [row] = (await tx.unsafe(
+        `SELECT encode("${column}", 'base64') AS "${column}" FROM ${table} WHERE tenant_id = $1::uuid AND id = $2::uuid`,
+        [tenantId, rowId]
+      )) as RowText[];
+
+      return Buffer.from(row![column]!, "base64");
     },
     { workClass: "maintenance" }
   );
@@ -409,7 +438,7 @@ export async function exportTenant(
         for (const row of rows) {
           await track(
             picturePath(directory, row.id!, row.media_type!),
-            Buffer.from(row[column]!, "base64")
+            await readPicture(sql, tenantId, table.table, column, row.id!)
           );
         }
       }

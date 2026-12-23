@@ -492,11 +492,11 @@ export function mountSskLogos(
       upload.dialog.open && state.uploading === opening;
     const picture = await inspect(file);
 
+    // Closed during the check: nothing was sent yet, and nothing will be.
+    if (!stillOpen()) return;
     if (!picture.ok) {
-      if (stillOpen()) {
-        fill(preview);
-        upload.show([imageSpec], { [imageSpec.id]: picture.reason });
-      }
+      fill(preview);
+      upload.show([imageSpec], { [imageSpec.id]: picture.reason });
 
       return;
     }
