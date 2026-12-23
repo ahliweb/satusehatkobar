@@ -795,6 +795,17 @@ export async function mountSskDutyOrder(
   // ---- step 2 ------------------------------------------------------------------------
 
   function membersPanel(): HTMLElement {
+    const search = field(
+      { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
+      el("input", { type: "search", maxlength: "100" }),
+      say("hintStaff")
+    );
+    // On a line of its own below the row, so that the button stays level with the field.
+    const hint = styled(search.querySelector<HTMLElement>("[id$='-hint']")!, {
+      "flex-basis": "100%",
+      "font-size": "var(--fs-sm)",
+      color: "var(--color-text-muted)"
+    });
     const searchForm = el(
       "form",
       {
@@ -804,17 +815,13 @@ export async function mountSskDutyOrder(
         role: "search",
         "aria-label": say("staffLegend")
       },
-      ...sharing(
-        field(
-          { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
-          el("input", { type: "search", maxlength: "100" })
-        )
-      ),
+      ...sharing(search),
       el(
         "button",
         { type: "submit", id: "ssk-duty-staff-submit", class: "btn-secondary" },
         say("searchStaffButton")
-      )
+      ),
+      hint
     );
     const results = el("div", { id: "ssk-duty-staff-results" });
 
@@ -853,7 +860,6 @@ export async function mountSskDutyOrder(
     return section(
       "ssk-duty-members",
       say("membersLegend"),
-      el("p", { class: "cell-muted" }, say("hintStaff")),
       searchForm,
       results,
       form

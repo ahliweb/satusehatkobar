@@ -503,6 +503,17 @@ test("NFR-05: each column of the executors holds what its header says", async ({
   await expect(cell(1, "Tindakan")).toHaveText("Hapus");
 });
 
+test("NFR-05: the employee search is read out with its hint", async ({
+  page
+}) => {
+  await open(page, stateNamed("wizard, members"), 1280);
+  await expect(
+    page.locator("#ssk-duty-staff-search")
+  ).toHaveAccessibleDescription(
+    /NIP hanya tampil dengan empat karakter terakhir/
+  );
+});
+
 test("NFR-05: an office held and a unit carry the words of the design", async ({
   page
 }) => {

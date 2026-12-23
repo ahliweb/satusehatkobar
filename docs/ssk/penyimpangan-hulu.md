@@ -153,7 +153,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 748.000 B (terukur 747.817 B) beserta satu paragraf docblock; selisih 345 B: peringatan pelaksana yang jabatannya belum dicatat, di langkah terakhir wizard ST | S1/33 (#261) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Satu kalimat peringatan di langkah terakhir wizard ST | S1/33 (#261) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json` | Hasil bangkitan: satu field di jawaban pratinjau persetujuan | S1/33 (#261) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` turun menjadi 740.400 B (terukur 740.264 B) beserta satu paragraf docblock; selisih 7.580 B: markah formulir, baris tombol, dan dialog yang tadinya ditulis setiap layar kini dibuat kit bersama | S1/34 (#265) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` turun menjadi 740.500 B (terukur 740.341 B) beserta satu paragraf docblock; selisih 7.476 B: markah formulir, baris tombol, dan dialog yang tadinya ditulis setiap layar kini dibuat kit bersama | S1/34 (#265) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Dua label pencarian menggantikan dua petunjuk, dan satu msgid baru, `Organizational unit`, karena terjemahan hulu untuk `Unit` adalah "Satuan" | S1/34 (#265) |
 | `apps/cms/docs/awcms/ui-single-flight-audit.md` dan `.id.md`, `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: ID satu formulir dialog, dan satu berkas uji | S1/34 (#265) |
 
@@ -163,7 +163,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-23 - v0.36.0
 
-- Baris S1/34 (#265): anggaran aset turun 7.580 B, tiga msgid, dan hasil bangkitan.
+- Baris S1/34 (#265): anggaran aset turun 7.476 B, tiga msgid, dan hasil bangkitan.
 
 ### 2026-12-23 - v0.35.0
 
