@@ -19455,3 +19455,12 @@ msgstr ""
 
 msgid "Invisible characters cleaned from the pasted text: {n}."
 msgstr ""
+
+msgid "Agenda dates"
+msgstr ""
+
+msgid "Longer than its agenda"
+msgstr ""
+
+msgid "Agenda: {agenda}, days: {agendaDays}. This duty order: {order}, days: {orderDays}."
+msgstr ""

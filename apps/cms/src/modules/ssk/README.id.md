@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:bd0856d784fead1f6d383334317e226b75df8eb2b6c04982bec54570f0916f73 -->
+<!-- i18n-source-hash: sha256:912d24cb42e338a31dc72795a3d7416999b7ac4e82d443c9e99ea0762e236e03 -->
 
 # `ssk`
 
@@ -30,7 +30,7 @@ Setiap layar dirender di sisi klien dan membaca serta menulis lewat rute modul i
 
 - **Beranda:** daftar tugas mengikuti `ssk.duty_decisions.approve`.
 - **Agenda:** merencanakan draf mengikuti `ssk.agendas.create`, mengubah dan mengajukannya `ssk.agendas.update`, mengonfirmasi dan mengembalikan `ssk.agendas.approve`, membatalkan `ssk.agendas.cancel`, dan "Buat ST" pada agenda terkonfirmasi `ssk.duty_orders.create`. Jawabannya memuat `createdByMe`, sehingga layar dapat membedakan pembuatnya, yang tidak boleh mengonfirmasi draf itu (SOD-07), dari pejabat. Detailnya menampilkan alasan pengembalian sampai agenda dikonfirmasi, dan alasan pembatalan; daftarnya menandai draf yang dikembalikan.
-- **ST:** memulai draf mengikuti `ssk.duty_orders.create` (segmen `new`, dari agenda atau tanpa agenda), wizard mengikuti `ssk.duty_orders.update`, `ssk.duty_costs.read`, `ssk.duty_costs.update`, `ssk.budget_codes.read` (kedua daftar pada langkah biayanya), dan `ssk.duty_submissions.create`, dan membatalkan `ssk.duty_orders.cancel`. Setiap jumlah dan total di layar berasal dari server. Pembaca tanpa izin biaya melihat bahwa ST berbiaya, tanpa angkanya.
+- **ST:** memulai draf mengikuti `ssk.duty_orders.create` (segmen `new`, dari agenda atau tanpa agenda), wizard mengikuti `ssk.duty_orders.update`, `ssk.duty_costs.read`, `ssk.duty_costs.update`, `ssk.budget_codes.read` (kedua daftar pada langkah biayanya), dan `ssk.duty_submissions.create`, dan membatalkan `ssk.duty_orders.cancel`. Setiap jumlah dan total di layar berasal dari server. Pembaca tanpa izin biaya melihat bahwa ST berbiaya, tanpa angkanya. Detail dan tinjauannya menampilkan tanggal agenda asal ST itu (`agendaPeriod`, dibaca dari salinan yang disimpan ST), juga kepada pembaca yang tidak boleh membuka agendanya. ST yang harinya lebih banyak daripada agendanya diperingatkan di langkah terakhir wizard dan di tinjauan; ST itu tetap dapat diajukan dan diputuskan.
 - **Persetujuan:** menolak juga membutuhkan `ssk.duty_decisions.reject`, dan jumlah biaya mengikuti `ssk.duty_costs.read`.
 - **Dokumen:** menerbitkan mengikuti `ssk.documents.publish`, mengunggah berkas bertanda tangan `ssk.documents.update`, dan mencabut `ssk.documents.revoke`. Nomor batal ditampilkan bersama alasannya. Formulir cetak datang dari server dan dibuka di tab sendiri, tidak pernah di bingkai.
 - **Unit:** unit, wilayah kerja, dan jabatan pegawai mengikuti `ssk.units.manage`, dan pejabat mengikuti `ssk.office_holders.read`, `assign`, dan `revoke`. Logo kop surat juga mengikuti `ssk.units.manage`, dan masing-masing ditawarkan untuk diganti hanya bila jawaban daftarnya memuat `canManage`: logo daerah bagi dinas, logo lembaga lain bagi admin lembaga itu sendiri.

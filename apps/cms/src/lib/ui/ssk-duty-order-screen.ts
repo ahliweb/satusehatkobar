@@ -349,7 +349,7 @@ export async function mountSskDutyOrder(
   // ---- UI-06: the read-only detail (drawn by ssk-duty-order-detail.ts) ----------------
 
   const detail = createDutyOrderDetail(say, caps.costsRead);
-  const { header, membersTable } = detail;
+  const { header, longerNotice, membersTable } = detail;
 
   function renderReadOnly(order: SskDutyOrder): void {
     fill(nav);
@@ -1636,6 +1636,7 @@ export async function mountSskDutyOrder(
             )
           : null
       ),
+      longerNotice(order),
       el(
         "div",
         { id: "ssk-duty-conflicts" },

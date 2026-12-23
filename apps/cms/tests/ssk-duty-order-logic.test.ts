@@ -364,6 +364,7 @@ const saved: { order: SskDutyOrder; costs: SskCosts } = {
       letterCode: "BID-A"
     },
     agendaId: null,
+    agendaPeriod: null,
     title: "Supervisi contoh",
     taskText: "Baris pertama.\r\nBaris kedua.",
     basisText: "Undangan CONTOH/01/2027.",

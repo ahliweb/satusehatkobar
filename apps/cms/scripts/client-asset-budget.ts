@@ -2449,8 +2449,16 @@ export const READER_BUDGET_BYTES = 39_000;
  * alone). The delta is the detail of an agenda (+488 B), the units screen (+192 B), the
  * list of agendas (+142 B) and the shared kit (+27 B, a word wider than the screen is
  * broken). Same rounding rule as the raises above.
+ *
+ * **The dates of an agenda on a duty order of Satu Sehat Kobar S1/40 (derived product)
+ * then raise it to 764,900 B**, MEASURED 764,764 B on a local build of the S1/40 head
+ * (+730 B over the 764,034 B of S1/39). The delta is the detail that the duty order and
+ * the review share (+439 B: the dates of the agenda, and the warning about an order that
+ * lasts longer), the rules of the duty order screens (+250 B: the days of both are
+ * counted as the letter counts them), and the two screens that show the warning (+41 B).
+ * Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 764_200;
+export const APP_BUDGET_BYTES = 764_900;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
