@@ -227,7 +227,11 @@ function onceUncovered(tell: () => void): void {
   } else tell();
 }
 
-/** What a page says about the reader's last action, until the next one clears it. */
+/**
+ * What a page says about the reader's last action, until the next one clears it. Below an
+ * open dialog nobody sees it and a screen reader is not told, so it waits for the dialog
+ * to close.
+ */
 export type PageNotices = {
   /** The line of what was done and the line of what was refused. */
   lines: HTMLElement[];
@@ -235,7 +239,7 @@ export type PageNotices = {
   note(...message: Child[]): void;
   /** What was done, brought into view. */
   notify(...message: Child[]): void;
-  /** What was refused, brought into view once no dialog covers the page. */
+  /** What was refused, brought into view. */
   complain(message: string): void;
   clear(): void;
 };
@@ -252,11 +256,12 @@ export function pageNotices(flashId: string, problemId: string): PageNotices {
     role: "alert",
     class: "state-notice state-notice--error"
   });
-  const tell = (line: HTMLElement, message: Child[], seen = true): void => {
-    fill(line, ...message);
-    line.hidden = false;
-    if (seen) line.scrollIntoView({ block: "nearest" });
-  };
+  const tell = (line: HTMLElement, message: Child[], seen = true): void =>
+    onceUncovered(() => {
+      fill(line, ...message);
+      line.hidden = false;
+      if (seen) line.scrollIntoView({ block: "nearest" });
+    });
   const clear = (): void => {
     flash.hidden = true;
     problem.hidden = true;
@@ -269,7 +274,7 @@ export function pageNotices(flashId: string, problemId: string): PageNotices {
     lines: [flash, problem],
     note: (...message) => tell(flash, message, false),
     notify: (...message) => tell(flash, message),
-    complain: (message) => onceUncovered(() => tell(problem, [message])),
+    complain: (message) => tell(problem, [message]),
     clear
   };
 }
