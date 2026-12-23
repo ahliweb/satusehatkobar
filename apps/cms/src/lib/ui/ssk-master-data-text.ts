@@ -61,6 +61,8 @@ export type SskUiTextKey =
   | "errDuplicateCode"
   | "errParentNotAllowed"
   | "errStale"
+  | "errUnitReloaded"
+  | "errAreasReloaded"
   | "errAccessDenied"
   | "errSecondFactor"
   | "errRate"
@@ -222,6 +224,12 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
       "This kind of unit cannot sit under that parent. Allowed parent kinds: {kinds}."
     ),
     errStale: t("The data has changed. Reload and try again."),
+    errUnitReloaded: t(
+      "This unit changed since you opened it. It was reloaded; check it and try again."
+    ),
+    errAreasReloaded: t(
+      "This work area changed since you opened it. It was reloaded; check it and try again."
+    ),
     errAccessDenied: t("You are not allowed to do this."),
     errSecondFactor: t(
       "This action needs two-factor authentication. Set it up under My account, then try again."

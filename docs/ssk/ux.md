@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.6`
+- Version: `v0.3.7`
 - Last updated: `2026-12-23`
-- Changeset: `UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -82,7 +82,9 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 11. Label tepat di atas isiannya; petunjuk dan galatnya tepat di bawah isian itu. Kotak centang dan tombol radio berada di kiri namanya.
 12. Di setiap formulir dan dialog hanya tombol kirimnya yang tampil sebagai tombol utama; di dialog tombol itu paling akhir. Lebar dialog paling besar 36 rem.
 13. Penolakan server selalu sampai ke pengguna dan menyebut apa yang ditolak: di formulir atau dialog yang mengirimnya, atau di halaman bila dialog itu sudah ditutup. Baris yang ditolak disebut namanya dan ditautkan.
-14. Hasil sebuah tindakan terlihat tanpa menggulir, lewat pesannya atau lewat baris yang berubah, dan tidak tertutup bilah atas. Langkah wizard yang baru mulai dari judulnya. Fokus papan ketik tidak hilang saat sebuah langkah digambar ulang, dan jawaban yang datang belakangan tidak menarik pembaca dari bagian yang sedang dibacanya.
+14. Hasil sebuah tindakan terlihat tanpa menggulir, lewat pesannya atau lewat baris yang berubah, dan tidak tertutup bilah atas, kecuali bila pembacanya sudah pindah ke tempat lain (aturan 15). Langkah wizard yang baru selalu mulai dari judulnya. Fokus papan ketik tidak hilang saat sebuah langkah digambar ulang.
+15. Sesudah sebuah tindakan, papan ketik melanjutkan di tempatnya: di tombol yang sama; bila tombol itu sudah tidak ada, di baris yang ditindak, lalu di judul bagiannya, lalu di pesannya. "Muat lebih banyak" melanjutkan di baris baru yang pertama, dan menghapus pencarian melanjutkan di kotak pencariannya. Halaman bergulir ke tempat itu bila belum terlihat, kecuali ada pesan yang harus terlihat (aturan 14). Pembaca yang sudah menggulir, pindah ke isian lain, atau menekan tombol lain tidak ditarik kembali. Hanya penolakan yang tetap diperlihatkan kepadanya, tanpa memindahkan papan ketiknya.
+16. Formulir di halaman tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Dialog boleh ditutup selama dikirim; jawabannya tetap sampai (aturan 13). Isian yang belum disimpan tetap ada saat bagiannya digambar ulang, dan baris daftar tetap ada bila lanjutannya gagal dimuat. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -101,6 +103,8 @@ Sasaran WCAG 2.2 AA. Jalankan ulang dengan `bun run ssk:prototype:check`.
 | Pegawai dan perangkat wilayah nyata | **Belum diperiksa** |
 
 Pemeriksaan otomatis menemukan dan memperbaiki satu cacat penting: pada ponsel, pemberitahuan menutupi tombol keputusan. Ia tidak menunjukkan apakah pegawai memahami alurnya.
+
+Tabel di atas tentang prototipe. Di produk, aturan 15 diperiksa dengan papan ketik oleh uji peramban `apps/cms/tests/ssk-mock/ssk-focus.e2e.ts` (#272); pembaca layar belum diperiksa.
 
 ## 5. Rencana uji usabilitas (UXT)
 
@@ -176,6 +180,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-23 - v0.3.7
+
+- Aturan layar 15 dan 16 (#272): papan ketik melanjutkan di tempat tindakannya, dan formulir di halaman tidak berubah selama dikirim. Aturan 14 menyebut pengecualiannya: pembaca yang sudah pindah. Dasarnya pengukuran: 13 dari 18 tindakan yang dicoba dengan papan ketik membuang fokus ke badan halaman.
 
 ### 2026-12-23 - v0.3.6
 

@@ -4,15 +4,16 @@
  * comes after that is told on the page and says what did not happen; and on a list,
  * where the dialog may have been opened for another row since, the answer about the
  * first row leaves that dialog alone. The panels below the letters of a duty order,
- * which are part of the page, follow the same rule. The three forms of the units page
- * stand still instead: the answer finds the form with what was sent.
+ * which are part of the page, follow the same rule. The forms that a success empties or
+ * takes away stand still instead: the answer finds the form with what was sent, and
+ * nothing can be typed that the success would throw away.
  *
  * The answer is held back with a route, so the order of the events is certain.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView, hold } from "./helpers";
+import { expectInView, hold, pressAt } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -112,7 +113,30 @@ const HOLDER = {
   revokedAt: null
 };
 
+const TASK = {
+  id: ID(601),
+  dutyOrder: {
+    id: ORDER.id,
+    trackingCode: ORDER.trackingCode,
+    title: ORDER.title,
+    unitName: UNIT.name,
+    startsOn: ORDER.startsOn,
+    endsOn: ORDER.endsOn,
+    memberCount: 0,
+    hasCost: false,
+    status: "in_review",
+    activeRoleLabel: null
+  },
+  stepNo: 1,
+  roleLabel: "Kepala Bidang Contoh A",
+  openedAt: "2027-02-01T03:12:00Z",
+  isLate: false,
+  contentSha256: "a".repeat(64),
+  hasOverlapWarning: false
+};
+
 const AGENDAS = "/api/v1/ssk/agendas";
+const TASKS = "/api/v1/ssk/approval-tasks";
 const ORDERS = "/api/v1/ssk/duty-orders";
 const POLICIES = "/api/v1/ssk/approval-policies";
 const TEMPLATES = "/api/v1/ssk/document-templates";
@@ -456,17 +480,24 @@ const PANELS = [
   {
     name: "revoking a letter",
     open: (id: string) => `[data-ssk-revoke="${id}"]`,
+    form: "ssk-doc-revoke",
     send: "#ssk-doc-revoke-send",
     path: `${LETTERS}/${LETTER.id}/revoke`,
     fill: (page: Page) => page.locator("#ssk-doc-reason").fill(REASON),
+    refusal: "#ssk-doc-revoke-summary",
+    kept: { field: "#ssk-doc-reason", value: REASON },
     refused: `Surat ${LETTER.number} tidak dicabut. ${RATE}`,
     done: "Surat dicabut"
   },
   {
     name: "uploading a signed file",
     open: (id: string) => `[data-ssk-upload="${id}"]`,
+    form: "ssk-doc-upload",
     send: "#ssk-doc-upload-send",
     path: `${LETTERS}/${LETTER.id}/signed-files`,
+    // Whatever is wrong with the file is told at its field.
+    refusal: "#ssk-doc-file-error",
+    kept: { field: "#ssk-doc-file", value: "C:\\fakepath\\contoh.pdf" },
     fill: (page: Page) =>
       page.locator("#ssk-doc-file").setInputFiles({
         name: "contoh.pdf",
@@ -528,16 +559,12 @@ for (const panel of PANELS) {
 const UNITS = "/api/v1/ssk/units";
 const HEALTH_CENTER = ID(102);
 
-/** A real press at the place of a button, whether or not it answers. */
-async function pressAt(page: Page, node: Locator) {
-  await node.scrollIntoViewIfNeeded();
-  const box = (await node.boundingBox())!;
-
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
+const at = (path: string) => (page: Page) =>
+  page.goto(`${harness.origin}${path}`);
 
 const WORK_AREA = {
   name: "a work area",
+  open: at("/"),
   method: "PUT",
   path: `${UNITS}/${HEALTH_CENTER}/service-areas`,
   form: "ssk-areas",
@@ -549,9 +576,26 @@ const WORK_AREA = {
   kept: { field: "#ssk-areas-unit", value: HEALTH_CENTER }
 };
 
-const FORMS = [
+type Sent = {
+  name: string;
+  open: (page: Page) => Promise<unknown>;
+  method: string;
+  path: string;
+  /** The ids of the form start with this. */
+  form: string;
+  /** The button and the place of the refusal, where the form names them differently. */
+  send?: string;
+  refusal?: string;
+  fill: (page: Page) => Promise<void>;
+  /** What the reader does while the request runs. */
+  goOn: (page: Page) => Promise<void>;
+  kept: { field: string; value: string };
+};
+
+const FORMS: Sent[] = [
   {
     name: "a unit",
+    open: at("/"),
     method: "PATCH",
     path: `${UNITS}/${UNIT.id}`,
     form: "ssk-unit",
@@ -559,13 +603,13 @@ const FORMS = [
       await page.locator(`[data-ssk-edit-unit="${UNIT.id}"]`).click();
       await page.locator("#ssk-unit-letterCode").fill("CONTOH-1");
     },
-    /** What the reader does while the request runs. */
     goOn: (page: Page) =>
       pressAt(page, page.locator(`[data-ssk-edit-unit="${HEALTH_CENTER}"]`)),
     kept: { field: "#ssk-unit-letterCode", value: "CONTOH-1" }
   },
   {
     name: "an official",
+    open: at("/"),
     method: "POST",
     path: HOLDERS,
     form: "ssk-holder",
@@ -585,18 +629,190 @@ const FORMS = [
     name: "a work area, left from the list of units,",
     goOn: (page: Page) =>
       pressAt(page, page.locator(`[data-ssk-areas="${UNIT.id}"]`))
-  }
+  },
+  {
+    name: "a new agenda",
+    open: at("/agendas?today=2027-02-01"),
+    method: "POST",
+    path: AGENDAS,
+    form: "ssk-agenda",
+    fill: async (page) => {
+      await page.locator("#ssk-agenda-unitId").selectOption({ index: 1 });
+      await page.locator("#ssk-agenda-title").fill("Kegiatan contoh");
+      await page.locator("#ssk-agenda-startsAt").fill("2027-02-08T08:00");
+      await page.locator("#ssk-agenda-endsAt").fill("2027-02-08T12:00");
+      await page.locator("#ssk-agenda-locationText").fill("Ruang contoh");
+    },
+    goOn: (page) => page.locator("#ssk-agenda-title").press("9"),
+    kept: { field: "#ssk-agenda-title", value: "Kegiatan contoh" }
+  },
+  {
+    name: "a draft of an agenda",
+    open: async (page) => {
+      await answerWith(page, `${AGENDAS}/${AGENDA.id}`, {
+        ...AGENDA,
+        status: "draft",
+        createdByMe: true
+      });
+      await at(`/agenda?id=${AGENDA.id}`)(page);
+    },
+    method: "PATCH",
+    path: `${AGENDAS}/${AGENDA.id}`,
+    form: "ssk-agendaedit",
+    fill: async (page) => {
+      await page.locator("#ssk-agenda-edit").click();
+      await page.locator("#ssk-agendaedit-title").fill("Kegiatan contoh");
+    },
+    goOn: (page) => page.locator("#ssk-agendaedit-title").press("9"),
+    kept: { field: "#ssk-agendaedit-title", value: "Kegiatan contoh" }
+  },
+  {
+    name: "an approval flow",
+    open: at("/policies?today=2027-02-01"),
+    method: "POST",
+    path: POLICIES,
+    form: "ssk-policy",
+    fill: (page) => page.locator("#ssk-policy-last-wait").fill("3"),
+    goOn: (page) => page.locator("#ssk-policy-last-wait").press("9"),
+    kept: { field: "#ssk-policy-last-wait", value: "3" }
+  },
+  {
+    name: "an approval flow, left for a copy of another version,",
+    open: async (page) => {
+      await answerWith(page, POLICIES, { items: [POLICY], nextCursor: null });
+      await at("/policies?today=2027-02-01")(page);
+    },
+    method: "POST",
+    path: POLICIES,
+    form: "ssk-policy",
+    fill: (page) => page.locator("#ssk-policy-last-wait").fill("3"),
+    goOn: (page) => pressAt(page, page.locator(`[data-ssk-draft-from-policy]`)),
+    kept: { field: "#ssk-policy-last-wait", value: "3" }
+  },
+  {
+    name: "a letter template",
+    open: at("/templates?today=2027-02-01"),
+    method: "POST",
+    path: TEMPLATES,
+    form: "ssk-template",
+    fill: async (page) => {
+      await page.locator("#ssk-template-legalBasis").fill("Dasar contoh");
+      await page.locator("#ssk-template-add-block").click();
+      await page.locator("#ssk-template-block-0-text").fill("Teks contoh");
+    },
+    goOn: (page) => page.locator("#ssk-template-block-0-text").press("9"),
+    kept: { field: "#ssk-template-block-0-text", value: "Teks contoh" }
+  },
+  {
+    name: "a letter template, left for a copy of another version,",
+    open: async (page) => {
+      await answerWith(page, TEMPLATES, {
+        items: [TEMPLATE],
+        nextCursor: null
+      });
+      await at("/templates?today=2027-02-01")(page);
+    },
+    method: "POST",
+    path: TEMPLATES,
+    form: "ssk-template",
+    fill: async (page) => {
+      await page.locator("#ssk-template-legalBasis").fill("Dasar contoh");
+      await page.locator("#ssk-template-add-block").click();
+      await page.locator("#ssk-template-block-0-text").fill("Teks contoh");
+    },
+    goOn: (page) =>
+      pressAt(page, page.locator(`[data-ssk-draft-from-template]`)),
+    kept: { field: "#ssk-template-legalBasis", value: "Dasar contoh" }
+  },
+  {
+    name: "a new duty order",
+    open: at("/duty-order-new"),
+    method: "POST",
+    path: ORDERS,
+    form: "ssk-dutynew",
+    fill: async (page) => {
+      await page.locator("#ssk-dutynew-unitId").selectOption({ index: 1 });
+      await page.locator("#ssk-dutynew-title").fill("Kegiatan contoh");
+    },
+    goOn: (page) => page.locator("#ssk-dutynew-title").press("9"),
+    kept: { field: "#ssk-dutynew-title", value: "Kegiatan contoh" }
+  },
+  {
+    name: "a decision",
+    open: async (page) => {
+      await answerWith(page, TASKS, { items: [TASK], nextCursor: null });
+      await answerWith(page, `${ORDERS}/${ORDER.id}`, {
+        ...ORDER,
+        status: "in_review"
+      });
+      await at(`/approvals?task=${TASK.id}`)(page);
+    },
+    method: "POST",
+    path: `${TASKS}/${TASK.id}/decisions`,
+    form: "ssk-decide",
+    send: "#ssk-decide-send",
+    refusal: "#ssk-approval-problem",
+    fill: async (page) => {
+      await page.locator("#ssk-decide-return").check();
+      await page.locator("#ssk-decide-reason").fill(REASON);
+    },
+    goOn: (page) => page.locator("#ssk-decide-reason").press("9"),
+    kept: { field: "#ssk-decide-reason", value: REASON }
+  },
+  {
+    name: "letters that are issued",
+    open: async (page) => {
+      await answerWith(page, `${ORDERS}/${ORDER.id}`, {
+        ...ORDER,
+        status: "approved"
+      });
+      await answerWith(page, `${ORDERS}/${ORDER.id}/documents`, {
+        documents: []
+      });
+      await at(`/document-order?id=${ORDER.id}`)(page);
+    },
+    method: "POST",
+    path: `${ORDERS}/${ORDER.id}/documents`,
+    form: "ssk-doc-issue",
+    send: "#ssk-doc-issue-send",
+    refusal: "#ssk-doc-problem",
+    fill: (page) => page.locator("#ssk-doc-dated").fill(DAY),
+    goOn: (page) => page.locator("#ssk-doc-dated").press("ArrowUp"),
+    kept: { field: "#ssk-doc-dated", value: DAY }
+  },
+  ...PANELS.map((panel) => ({
+    name: panel.name,
+    open: async (page: Page) => {
+      await openLetters(page);
+      await page.locator(panel.open(LETTER.id)).click();
+    },
+    method: "POST",
+    path: panel.path,
+    form: panel.form,
+    send: panel.send,
+    refusal: panel.refusal,
+    fill: panel.fill,
+    // Leaving the panel would look as if nothing had been sent.
+    goOn: (page: Page) => pressAt(page, page.locator("[data-ssk-close-panel]")),
+    kept: panel.kept
+  }))
 ];
 
-for (const { name, method, path, form, fill, goOn, kept } of FORMS) {
+const valueOf = (page: Page, field: string) =>
+  page
+    .locator(field)
+    .evaluateAll(([node]) => (node as HTMLInputElement | undefined)?.value);
+
+for (const sent of FORMS) {
+  const { name, open, method, path, form, fill, goOn, kept } = sent;
   test(`the form of ${name} stands still while it is sent, so its refusal finds what was sent`, async ({
     page
   }) => {
     const release = await hold(page, path);
 
-    await page.goto(`${harness.origin}/`);
+    await open(page);
     await fill(page);
-    await page.locator(`#${form}-submit`).click();
+    await page.locator(sent.send ?? `#${form}-submit`).click();
     await goOn(page);
     await answerNext(page, method, path, 429, {
       success: false,
@@ -605,11 +821,13 @@ for (const { name, method, path, form, fill, goOn, kept } of FORMS) {
     release();
 
     // Nothing is marked, so nothing asks the reader to check what is.
-    await expect(page.locator(`#${form}-summary`)).toHaveText(RATE);
-    await expect(page.locator(kept.field)).toHaveValue(kept.value);
+    await expect(page.locator(sent.refusal ?? `#${form}-summary`)).toHaveText(
+      RATE
+    );
+    expect(await valueOf(page, kept.field)).toBe(kept.value);
     // Afterwards the form answers again.
     await goOn(page);
-    await expect(page.locator(kept.field)).not.toHaveValue(kept.value);
+    await expect.poll(() => valueOf(page, kept.field)).not.toBe(kept.value);
   });
 }
 

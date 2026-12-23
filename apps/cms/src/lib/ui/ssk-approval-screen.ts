@@ -33,7 +33,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import {
   SSK_ORG_LEVELS,
   SSK_POLICY_CONDITIONS,
@@ -62,25 +61,30 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   groupHost,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
   select,
   serverFieldErrors,
   showErrors,
+  standStill,
   stepUpDialog,
   styled,
   summaryBox,
   table,
   toolButton,
   toolRow,
+  versionState,
   wibToday,
   type FailureWords,
   type FieldErrors,
-  versionState,
   type FieldSpec,
+  type SubmitContext,
   type VersionState
 } from "./ssk-ui-kit";
 import type {
@@ -445,11 +449,13 @@ export function mountSskApprovalPolicies(
   }
 
   async function loadPolicies(more = false): Promise<void> {
-    if (!more)
+    if (!more) {
       fill(
         versionsBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(versionsMore);
+    }
     const result = await api.listApprovalPolicies({
       limit: "50",
       cursor: more ? (state.cursor ?? undefined) : undefined
@@ -457,9 +463,9 @@ export function mountSskApprovalPolicies(
 
     if (!result.ok) {
       listProblem(
-        versionsBody,
+        more ? versionsMore : versionsBody,
         result,
-        "data-ssk-retry-policies",
+        more ? "data-ssk-more-policies" : "data-ssk-retry-policies",
         problemWords
       );
 
@@ -471,6 +477,7 @@ export function mountSskApprovalPolicies(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderPolicies();
+    if (more) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the draft form ------------------------------------------------------
@@ -755,22 +762,26 @@ export function mountSskApprovalPolicies(
     }
 
     const orgLevel = String(data.get("orgLevel") ?? "") as SskOrgLevel;
-    const result = await api.createApprovalPolicy({
-      orgLevel,
-      steps: buildPolicySteps(
-        state.regular.map((step, index) => ({
-          roleKey: step.roleKey,
-          unitSource: step.unitSource,
-          condition: step.condition,
-          maxWaitWorkDays: waits[index] ?? null
-        })),
-        {
-          roleKey: state.last.roleKey,
-          unitSource: state.last.unitSource,
-          maxWaitWorkDays: lastDays === "invalid" ? null : lastDays
-        }
-      )
-    });
+    // The versions above can start another draft in the same form.
+    const result = await standStill(
+      policySection,
+      api.createApprovalPolicy({
+        orgLevel,
+        steps: buildPolicySteps(
+          state.regular.map((step, index) => ({
+            roleKey: step.roleKey,
+            unitSource: step.unitSource,
+            condition: step.condition,
+            maxWaitWorkDays: waits[index] ?? null
+          })),
+          {
+            roleKey: state.last.roleKey,
+            unitSource: state.last.unitSource,
+            maxWaitWorkDays: lastDays === "invalid" ? null : lastDays
+          }
+        )
+      })
+    );
 
     if (!result.ok) {
       const fieldErrors = serverFieldErrors(result, {
@@ -857,17 +868,19 @@ export function mountSskApprovalPolicies(
 
   // ---- assemble ----------------------------------------------------------------
 
+  const policySection = section(
+    "ssk-policies",
+    say("polHeading"),
+    versionsBody,
+    versionsMore,
+    caps.configure ? policyForm : null
+  );
+
   fill(
     root,
     ...notices.lines,
     el("p", { class: "cell-muted", id: "ssk-policies-intro" }, say("polIntro")),
-    section(
-      "ssk-policies",
-      say("polHeading"),
-      versionsBody,
-      versionsMore,
-      caps.configure ? policyForm : null
-    ),
+    policySection,
     caps.publish ? publishDialog.dialog : null,
     stepUpDialog(SSK_POLICY_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),

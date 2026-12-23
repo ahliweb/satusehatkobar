@@ -17,7 +17,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction } from "./admin-form-client";
 import type { SskApi, SskDocument } from "./ssk-api-client";
 import {
   sayDocument,
@@ -30,6 +29,7 @@ import {
   formActions,
   formatCalendarDay,
   listProblem,
+  onAction,
   pill,
   section
 } from "./ssk-ui-kit";

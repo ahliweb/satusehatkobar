@@ -25,6 +25,14 @@ export async function hold(
   return release;
 }
 
+/** A real press at the place of a control, whether or not it answers. */
+export async function pressAt(page: Page, node: Locator): Promise<void> {
+  await node.scrollIntoViewIfNeeded();
+  const box = (await node.boundingBox())!;
+
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 /**
  * Rule 14 of docs/ssk/ux.md: the node lies between the sticky top bar of the admin and
  * the lower edge of the window.

@@ -22,7 +22,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmitAll } from "./admin-form-client";
 import type { SskApi, SskDutyOrder } from "./ssk-api-client";
 import { isCancellable, isIssued, reasonIsValid } from "./ssk-approval-logic";
 import { stepsTable, timelineSection } from "./ssk-approval-parts";
@@ -32,6 +31,8 @@ import {
   askDialog,
   el,
   fill,
+  onAction,
+  onSubmitAll,
   section,
   toolLink,
   type AskDialog,

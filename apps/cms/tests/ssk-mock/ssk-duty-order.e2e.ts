@@ -590,6 +590,24 @@ test.describe("step 2: members", () => {
     });
   });
 
+  test("the search stays as it was typed while executors are added and removed", async ({
+    page
+  }) => {
+    const search = page.locator("#ssk-duty-staff-search");
+    const rows = page.locator("#ssk-duty-members-table tbody tr");
+
+    await openOrder(page, { members: [] });
+    await step(page, "members");
+    await search.fill("Contoh");
+    await page.locator("#ssk-duty-staff-submit").click();
+    await page.locator("[data-ssk-add-member]").first().click();
+    await expect(rows).toHaveCount(1);
+    await expect(search).toHaveValue("Contoh");
+    await page.locator("[data-ssk-remove-member]").click();
+    await expect(rows).toHaveCount(0);
+    await expect(search).toHaveValue("Contoh");
+  });
+
   test("a list with no member is not saved", async ({ page }) => {
     await openOrder(page, { members: [] });
     await step(page, "members");
@@ -2006,6 +2024,19 @@ for (const { width, height } of [
       await page.locator("#ssk-duty-save").click();
       await expectStart(page, "review");
       await expect(page.locator("#ssk-flash")).toHaveText("Biaya tersimpan.");
+      await expectInView(page.locator("#ssk-flash"));
+    });
+
+    test("starts at its heading below the message for a reader who scrolled while it was saved", async ({
+      page
+    }) => {
+      await openOrder(page);
+      const release = await hold(page, ORDER_PATH);
+
+      await page.locator("#ssk-duty-save").click();
+      await page.mouse.wheel(0, 9999);
+      release();
+      await expectStart(page, "members");
       await expectInView(page.locator("#ssk-flash"));
     });
 

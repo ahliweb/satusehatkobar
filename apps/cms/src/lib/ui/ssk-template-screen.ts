@@ -27,7 +27,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import {
   SSK_DOCUMENT_TYPES,
   SSK_TEMPLATE_BLOCK_KINDS,
@@ -52,14 +51,18 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   groupHost,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
   select,
   serverFieldErrors,
   showErrors,
+  standStill,
   stepUpDialog,
   styled,
   summaryBox,
@@ -71,6 +74,7 @@ import {
   type FailureWords,
   type FieldErrors,
   type FieldSpec,
+  type SubmitContext,
   type VersionState
 } from "./ssk-ui-kit";
 import type {
@@ -468,11 +472,13 @@ export function mountSskTemplates(
   }
 
   async function loadTemplates(more = false): Promise<void> {
-    if (!more)
+    if (!more) {
       fill(
         versionsBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(versionsMore);
+    }
     const result = await api.listTemplates({
       limit: "50",
       cursor: more ? (state.cursor ?? undefined) : undefined
@@ -480,9 +486,9 @@ export function mountSskTemplates(
 
     if (!result.ok) {
       listProblem(
-        versionsBody,
+        more ? versionsMore : versionsBody,
         result,
-        "data-ssk-retry-templates",
+        more ? "data-ssk-more-templates" : "data-ssk-retry-templates",
         problemWords
       );
 
@@ -494,6 +500,7 @@ export function mountSskTemplates(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderTemplates();
+    if (more) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the draft form ------------------------------------------------------
@@ -788,12 +795,16 @@ export function mountSskTemplates(
       return;
     }
 
-    const result = await api.createTemplate({
-      documentType,
-      legalBasis,
-      signerTitle: signerTitle === "" ? null : signerTitle,
-      blocks: buildTemplateBlocks(state.blocks)
-    });
+    // The versions above can start another draft in the same form.
+    const result = await standStill(
+      templateSection,
+      api.createTemplate({
+        documentType,
+        legalBasis,
+        signerTitle: signerTitle === "" ? null : signerTitle,
+        blocks: buildTemplateBlocks(state.blocks)
+      })
+    );
 
     if (!result.ok) {
       const fieldErrors = {
@@ -882,6 +893,14 @@ export function mountSskTemplates(
 
   // ---- assemble ----------------------------------------------------------------
 
+  const templateSection = section(
+    "ssk-templates",
+    say("tplHeading"),
+    versionsBody,
+    versionsMore,
+    caps.configure ? templateForm : null
+  );
+
   fill(
     root,
     ...notices.lines,
@@ -890,13 +909,7 @@ export function mountSskTemplates(
       { class: "cell-muted", id: "ssk-templates-intro" },
       say("tplIntro")
     ),
-    section(
-      "ssk-templates",
-      say("tplHeading"),
-      versionsBody,
-      versionsMore,
-      caps.configure ? templateForm : null
-    ),
+    templateSection,
     caps.publish ? publishDialog.dialog : null,
     stepUpDialog(SSK_TEMPLATE_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),
