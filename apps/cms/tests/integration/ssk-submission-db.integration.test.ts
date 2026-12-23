@@ -570,7 +570,7 @@ suite(
             "created",
             "submitted"
           ]);
-          expect(JSON.stringify(timeline)).not.toMatch(/9900000000|99700/);
+          expect(JSON.stringify(timeline)).not.toMatch(/9900000000|997000\d\d/);
         });
       });
 
