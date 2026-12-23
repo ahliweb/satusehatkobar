@@ -688,7 +688,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     expect((await orderByTitle(title)).status).toBe("in_review");
   });
 
-  test("REQ-005 TST-005-3, TST-005-4: an order that lasts longer than its agenda is warned about before it is submitted and in the review of an official who may not open the agenda, and is approved", async ({
+  test("REQ-005 TST-005-3, TST-005-4: an order that lasts longer than its agenda is warned about before it is submitted and in the review, which asks for no agenda, and is approved", async ({
     page
   }) => {
     const title = titleOf("Pengambilan Contoh Uji Lebih Lama");
@@ -725,13 +725,17 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     await expect(warning).toContainText(bothPeriods);
     const longer = await submitPrepared(page, title);
 
-    // The official has the order in the queue and no permission to read any agenda.
+    // The order brings the period: an official who may not open the agenda is warned too.
+    const agendaReads: string[] = [];
+
+    page.on("request", (request) => {
+      if (request.url().includes("/api/v1/ssk/agendas"))
+        agendaReads.push(request.url());
+    });
     await openReviewFrom(page, head, longer);
-    expect(
-      (await page.request.get(`/api/v1/ssk/agendas/${agendaId}`)).status()
-    ).toBe(403);
     await expect(warning).toContainText("Lebih lama dari agendanya");
     await expect(warning).toContainText(bothPeriods);
+    expect(agendaReads).toEqual([]);
     await expect(page.locator("#ssk-duty-agenda-period")).toHaveText(
       "30 Agustus 2027 - 31 Agustus 2027"
     );
