@@ -360,20 +360,28 @@ export function showErrors(
   box.focus();
 }
 
+/** The fields that a refusal names, each with the server's words about it. */
+export function refusedFields(
+  failure: SskApiFailure
+): { field: string; message: string }[] {
+  const fields = failure.details?.fields;
+
+  return Array.isArray(fields)
+    ? fields.filter((entry) => entry.field && entry.message)
+    : [];
+}
+
 /** Server field names to the ids of one form (`steps.2.roleKey` is looked up as `steps`). */
 export function serverFieldErrors(
   failure: SskApiFailure,
   byName: Record<string, string>
 ): FieldErrors {
   const out: FieldErrors = {};
-  const fields = failure.details?.fields;
 
-  if (Array.isArray(fields)) {
-    for (const entry of fields as { field?: string; message?: string }[]) {
-      const base = (entry.field ?? "").split(".")[0] ?? "";
-      const id = byName[base];
-      if (id && entry.message) out[id] = out[id] ?? entry.message;
-    }
+  for (const entry of refusedFields(failure)) {
+    const id = byName[entry.field.split(".")[0]!];
+
+    if (id) out[id] ??= entry.message;
   }
 
   return out;

@@ -198,6 +198,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     alreadyMember: t("{name} is already a member."),
     membersLimit: t("A duty order has at most 100 members."),
     errMembersRequired: t("Choose at least one member."),
+    errMemberGone: t("Can no longer be chosen. Take this person off the list."),
     savedMembers: t("The members were saved."),
 
     // step 3
@@ -295,6 +296,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     ),
     missPeriod: t("The period."),
     missMembers: t("At least one member."),
+    missMember: t(
+      "{name} can no longer be a member. Take them off the list or choose someone else."
+    ),
     missDestinations: t("At least one destination."),
     missDepartFrom: t("The departure place (the duty order has cost)."),
     missTransportMode: t("The means of transport (the duty order has cost)."),
@@ -304,6 +308,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     missAccountCode: t(
       "The account code of cost line {n} is not on the list or is no longer active."
     ),
+    missUnsaved: t("Changes in the step {step} are not saved."),
     conflictsLegend: t("Clashes with other duty orders"),
     conflictsHint: t(
       "A member who is on another duty order on the same dates is shown here. Two duty orders that both have cost cannot overlap."

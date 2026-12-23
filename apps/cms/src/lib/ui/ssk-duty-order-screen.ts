@@ -30,6 +30,8 @@
  *   (TST-051-1).
  * - **The NIP is masked by the server (REQ-035).** The screen prints what the API
  *   returned and holds no other form of it.
+ * - **Only what is saved is submitted (TST-011-3).** The last step names each step
+ *   that holds a change nobody saved, and submits only once there is none.
  * - **A submitted order is read-only (ALG-002).** Content changes only in a draft
  *   or a returned order; the controls disappear instead of failing, and the note
  *   says why.
@@ -37,41 +39,48 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmitAll, type SubmitContext } from "./admin-form-client";
+import { onAction, onSubmitAll } from "./admin-form-client";
 import {
   SSK_COST_COMPONENTS,
   type SskApi,
+  type SskApiFailure,
   type SskBudgetCode,
   type SskConflict,
   type SskCostComponent,
   type SskCosts,
   type SskDutyOrder,
-  type SskMember,
+  type SskDutyOrderUpdate,
   type SskStaff
 } from "./ssk-api-client";
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
 import { COMPONENT_KEY, formatPeriod } from "./ssk-duty-order-display";
 import {
   BUDGET_CODE_KIND,
+  DRAFT_STEPS,
   WIZARD_STEPS,
   activeBudgetCodes,
   budgetCodeState,
   checkBasics,
   checkCosts,
   checkDestinations,
+  controlOf,
   costLineOfMissing,
+  draftOf,
   formatMoney,
   isEditable,
-  missingForSubmission,
+  missingItems,
   serverMissingItem,
   splitConflicts,
+  stepOfMissing,
   type BasicsError,
   type BasicsField,
   type BudgetCodeField,
   type CostRow,
-  type DestinationRow,
+  type DraftStep,
   type DutyOrderCapabilities,
   type MissingItem,
+  type MissingPart,
+  type WizardDraft,
   type WizardStepId
 } from "./ssk-duty-order-logic";
 import {
@@ -89,18 +98,19 @@ import {
   formActions,
   formatCalendarDay,
   formNote,
+  pageNotices,
+  refusedFields,
   section,
-  serverFieldErrors,
   sharing,
   showErrors,
+  standStill,
   styled,
   summaryBox,
   table,
   toolButton,
   toolRow,
   type Child,
-  type FieldErrors,
-  type FieldSpec
+  type FieldErrors
 } from "./ssk-ui-kit";
 
 export type SskDutyOrderOptions = {
@@ -120,9 +130,13 @@ const STEP_KEY: Record<WizardStepId, SskDutyOrderTextKey> = {
   costs: "stepCosts",
   review: "stepReview"
 };
-/** The missing items that are a part of the order itself, not of one cost line. */
-type OrderItem = Exclude<MissingItem, `line.${string}`>;
-const MISSING_KEY: Record<OrderItem, SskDutyOrderTextKey> = {
+const SAVED_KEY: Record<DraftStep, SskDutyOrderTextKey> = {
+  basics: "savedBasics",
+  members: "savedMembers",
+  destinations: "savedDestinations",
+  costs: "savedCosts"
+};
+const MISSING_KEY: Record<MissingPart, SskDutyOrderTextKey> = {
   title: "missTitle",
   task: "missTask",
   basis: "missBasis",
@@ -132,16 +146,13 @@ const MISSING_KEY: Record<OrderItem, SskDutyOrderTextKey> = {
   departFrom: "missDepartFrom",
   transportMode: "missTransportMode"
 };
-/** The step where each missing item is fixed. */
-const MISSING_STEP: Record<OrderItem, WizardStepId> = {
-  title: "basics",
-  task: "basics",
-  basis: "basics",
-  period: "basics",
-  members: "members",
-  destinations: "destinations",
-  departFrom: "costs",
-  transportMode: "costs"
+/** The missing parts that are one field of their step. */
+const MISSING_FIELD: Partial<Record<MissingItem, string>> = {
+  title: "title",
+  task: "taskText",
+  basis: "basisText",
+  departFrom: "departFrom",
+  transportMode: "transportMode"
 };
 const BASICS_ERROR_KEY: Record<BasicsError, SskDutyOrderTextKey> = {
   required: "errRequired",
@@ -154,6 +165,9 @@ const BASICS_ERROR_KEY: Record<BasicsError, SskDutyOrderTextKey> = {
 const MEMBERS_MAX = 100;
 const DESTINATIONS_MAX = 30;
 const COST_LINES_MAX = 300;
+
+const isCode = (name: string): boolean =>
+  /\.(fundingSource|accountCode)$/.test(name);
 
 type CostsState = "none" | "ok" | "denied" | "error";
 /** The shared list of funding sources and account codes, as far as it was read. */
@@ -192,39 +206,17 @@ export async function mountSskDutyOrder(
     budgetCodes: [] as SskBudgetCode[],
     budgetState: "none" as BudgetState,
     step: "basics" as WizardStepId,
-    basics: {
-      title: "",
-      taskText: "",
-      basisText: "",
-      startsOn: "",
-      endsOn: ""
-    },
-    members: [] as Omit<SskMember, "id">[],
-    destRows: [] as DestinationRow[],
-    costRows: [] as CostRow[],
-    departFrom: "",
-    transportMode: "",
     staff: null as SskStaff[] | null,
     staffFailed: false,
     conflicts: null as SskConflict[] | null,
     conflictsFailed: false,
-    serverMissing: [] as MissingItem[],
-    /** Errors to show on the next render of a step (a missing item flagged from the review). */
-    pendingErrors: {} as FieldErrors
+    /** What the server refused, until the step it belongs to is saved. */
+    refused: [] as MissingItem[]
   };
+  /** What the forms hold: as read or saved, with what was typed since. */
+  const draft = {} as WizardDraft;
 
-  const flash = el("p", {
-    id: "ssk-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-  const problem = el("p", {
-    id: "ssk-duty-problem",
-    class: "state-notice state-notice--error",
-    role: "alert"
-  });
-  problem.hidden = true;
+  const notices = pageNotices("ssk-flash", "ssk-duty-problem");
   const body = el("div", { id: "ssk-duty-detail" });
   const nav = el("nav", {
     id: "ssk-duty-steps",
@@ -238,68 +230,35 @@ export async function mountSskDutyOrder(
   });
   const previewHost = el("div", { id: "ssk-duty-preview" });
 
-  const notify = (message: string, extra: Node[] = []): void => {
-    problem.hidden = true;
-    fill(flash, message, ...extra);
-    flash.hidden = false;
-  };
-  const complain = (message: string): void => {
-    flash.hidden = true;
-    problem.textContent = message;
-    problem.hidden = false;
-  };
-  const clearNotices = (): void => {
-    flash.hidden = true;
-    problem.hidden = true;
-  };
-
   // ---- loading ---------------------------------------------------------------------
 
-  function adopt(order: SskDutyOrder): void {
-    state.order = order;
-    state.basics = {
-      title: order.title,
-      taskText: order.taskText,
-      basisText: order.basisText ?? "",
-      startsOn: order.startsOn,
-      endsOn: order.endsOn
-    };
-    state.members = order.members.map(({ id: _id, ...member }) => member);
-    state.destRows = order.destinations.map((destination) => ({
-      placeText: destination.placeText,
-      arriveOn: destination.arriveOn,
-      leaveOn: destination.leaveOn
-    }));
-  }
+  /** Takes over what was read or saved. The steps not named keep what was typed. */
+  function adopt(
+    order: SskDutyOrder,
+    steps: readonly DraftStep[],
+    costs = state.costs
+  ): void {
+    const saved = draftOf(order, costs);
 
-  function adoptCosts(costs: SskCosts): void {
+    state.order = order;
     state.costs = costs;
-    state.costsState = "ok";
-    state.costRows = costs.lines.map((line) => ({
-      component: line.component,
-      memberId: line.memberId ?? "",
-      fundingSource: line.fundingSource,
-      accountCode: line.accountCode ?? "",
-      quantity: line.quantity,
-      unitLabel: line.unitLabel,
-      unitPrice: line.unitPrice
-    }));
-    state.departFrom = costs.departFrom ?? "";
-    state.transportMode = costs.transportMode ?? "";
+    state.refused = state.refused.filter(
+      (item) => !steps.includes(stepOfMissing(item))
+    );
+    for (const step of steps) Object.assign(draft, { [step]: saved[step] });
   }
 
   async function loadCosts(order: SskDutyOrder): Promise<void> {
-    state.costs = null;
     state.costsState = "none";
-    state.costRows = [];
-    state.departFrom = "";
-    state.transportMode = "";
     if (!caps.costsRead) return;
     const result = await api.getDutyCosts(order.id);
 
-    if (result.ok) adoptCosts(result.data);
-    else
-      state.costsState = result.code === "ACCESS_DENIED" ? "denied" : "error";
+    if (result.ok) adopt(order, ["costs"], result.data);
+    state.costsState = result.ok
+      ? "ok"
+      : result.code === "ACCESS_DENIED"
+        ? "denied"
+        : "error";
   }
 
   /** Read only for who may change the costs of an editable order (REQ-079). */
@@ -314,7 +273,7 @@ export async function mountSskDutyOrder(
     if (result.ok) state.budgetCodes = result.data.items;
   }
 
-  async function reload(): Promise<boolean> {
+  async function reload(): Promise<void> {
     fill(
       body,
       el("p", { class: "cell-muted", role: "status" }, say("loading"))
@@ -351,29 +310,26 @@ export async function mountSskDutyOrder(
       );
       state.order = null;
 
-      return false;
+      return;
     }
-    adopt(result.data);
+    adopt(result.data, DRAFT_STEPS, null);
     await Promise.all([loadCosts(result.data), loadBudgetCodes()]);
     state.conflicts = null;
     state.conflictsFailed = false;
     previewHost.dataset.loaded = "";
     renderAll();
-
-    return true;
   }
 
-  /** Re-reads the order after a write that moved server-derived fields (`hasCost`). */
-  async function refreshOrder(): Promise<void> {
-    const result = await api.getDutyOrder(orderId);
-
-    if (result.ok && state.order) {
-      const keep = { ...state };
-
-      adopt(result.data);
-      state.destRows = keep.destRows;
-      state.basics = keep.basics;
+  /** An order that changed or went meanwhile is read again, and the reader is told. */
+  async function outdated(failure: SskApiFailure): Promise<boolean> {
+    if (failure.code !== "STALE_VERSION" && failure.code !== "NOT_FOUND") {
+      return false;
     }
+    await reload();
+    heading()?.focus({ preventScroll: true });
+    notices.complain(dutyOrderFailureText(failure, say));
+
+    return true;
   }
 
   // ---- shared pieces ----------------------------------------------------------------
@@ -405,13 +361,8 @@ export async function mountSskDutyOrder(
     if (!order) return;
     fill(body, nav, panel, approvalHost);
     void mountApproval(order);
-    if (!editable()) {
-      renderReadOnly(order);
-
-      return;
-    }
-    renderNav();
-    renderStep();
+    if (editable()) draw();
+    else renderReadOnly(order);
   }
 
   async function mountApproval(order: SskDutyOrder): Promise<void> {
@@ -424,8 +375,7 @@ export async function mountSskDutyOrder(
       canCancel: caps.cancel,
       documentsHref: options.documentsHref,
       reload,
-      notify,
-      complain
+      notices
     });
   }
 
@@ -489,9 +439,11 @@ export async function mountSskDutyOrder(
     );
   }
 
-  function renderStep(): void {
+  const heading = (): HTMLElement | null =>
+    panel.querySelector<HTMLElement>(`#ssk-duty-${state.step}-heading`);
+
+  function renderStep(errors: FieldErrors = {}): void {
     const order = state.order!;
-    const heading = header(order);
     const intro = el(
       "p",
       { id: "ssk-duty-note", class: "cell-muted" },
@@ -510,92 +462,108 @@ export async function mountSskDutyOrder(
               ? costsPanel()
               : reviewPanel();
 
-    fill(panel, heading, intro, content);
+    fill(panel, header(order), intro, content);
+    heading()!.tabIndex = -1;
     if (state.step === "review" && previewHost.dataset.loaded !== "1")
       void showPreview();
-    const pending = state.pendingErrors;
-
-    state.pendingErrors = {};
-    if (Object.keys(pending).length > 0) {
-      const form = panel.querySelector<HTMLFormElement>("form[data-ssk-step]");
-      const summary = form?.querySelector<HTMLElement>("[id$='-summary']");
-      const specs = Array.from(
-        form?.querySelectorAll<HTMLElement>("input,select,textarea") ?? []
-      ).map((node) => ({
-        id: node.id,
-        label:
-          form?.querySelector(`label[for='${node.id}']`)?.textContent ?? node.id
-      }));
-
-      if (form && summary)
-        showErrors(summary, form, specs, pending, say("errSummary"));
-    }
+    if (Object.keys(errors).length > 0) show(errors);
     markUnlistedCodes();
   }
 
-  function harvest(): void {
-    if (state.step === "basics") {
-      const value = (name: BasicsField): string =>
-        panel.querySelector<HTMLInputElement>(`#ssk-duty-${name}`)?.value ??
-        state.basics[name];
+  /** The whole wizard. The last step asks again who is on another duty order. */
+  function draw(errors?: FieldErrors): void {
+    renderNav();
+    renderStep(errors);
+    if (state.step === "review") void runConflicts();
+  }
 
-      state.basics = {
-        title: value("title"),
-        taskText: value("taskText"),
-        basisText: value("basisText"),
-        startsOn: value("startsOn"),
-        endsOn: value("endsOn")
+  /** Moves the keyboard to the first of these controls that is there, or to the heading. */
+  function land(...ids: string[]): void {
+    const target =
+      ids.map((id) => document.getElementById(id)).find((node) => node) ??
+      heading();
+
+    target?.focus({ preventScroll: true });
+    // A row of fields is shown as a whole, as far as it fits.
+    target?.closest("fieldset")?.scrollIntoView({ block: "nearest" });
+    target?.scrollIntoView({ block: "nearest" });
+  }
+
+  /**
+   * Draws the step again. The keyboard stays on its control; where a request took that
+   * control away, it goes on at the first of `next` that is there.
+   */
+  function redraw(...next: string[]): void {
+    const active = document.activeElement!;
+    const ids = panel.contains(active)
+      ? [active.id]
+      : active === document.body
+        ? next
+        : [];
+
+    renderStep();
+    if (ids.length > 0) land(...ids);
+  }
+
+  /** Reads what was typed in the step before it is left, saved or drawn again. */
+  function harvest(): void {
+    const read = (id: string): string =>
+      panel.querySelector<HTMLInputElement>(`#ssk-duty-${id}`)?.value ?? "";
+
+    if (state.step === "basics") {
+      draft.basics = {
+        title: read("title"),
+        taskText: read("taskText"),
+        basisText: read("basisText"),
+        startsOn: read("startsOn"),
+        endsOn: read("endsOn")
       };
     } else if (state.step === "destinations") {
-      state.destRows = state.destRows.map((_, index) => ({
-        placeText:
-          panel.querySelector<HTMLInputElement>(
-            `#ssk-duty-dest-${index}-placeText`
-          )?.value ?? "",
-        arriveOn:
-          panel.querySelector<HTMLInputElement>(
-            `#ssk-duty-dest-${index}-arriveOn`
-          )?.value ?? "",
-        leaveOn:
-          panel.querySelector<HTMLInputElement>(
-            `#ssk-duty-dest-${index}-leaveOn`
-          )?.value ?? ""
+      draft.destinations = draft.destinations.map((_, index) => ({
+        placeText: read(`dest-${index}-placeText`),
+        arriveOn: read(`dest-${index}-arriveOn`),
+        leaveOn: read(`dest-${index}-leaveOn`)
       }));
-    } else if (state.step === "costs" && caps.costsUpdate) {
-      const read = (selector: string): string =>
-        panel.querySelector<HTMLInputElement>(selector)?.value ?? "";
-
-      state.costRows = state.costRows.map((_, index) => ({
-        component: (read(`#ssk-duty-line-${index}-component`) ||
-          "other") as SskCostComponent,
-        memberId: read(`#ssk-duty-line-${index}-memberId`),
-        fundingSource: read(`#ssk-duty-line-${index}-fundingSource`),
-        accountCode: read(`#ssk-duty-line-${index}-accountCode`),
-        quantity: read(`#ssk-duty-line-${index}-quantity`),
-        unitLabel: read(`#ssk-duty-line-${index}-unitLabel`),
-        unitPrice: read(`#ssk-duty-line-${index}-unitPrice`)
-      }));
-      if (panel.querySelector("#ssk-duty-departFrom")) {
-        state.departFrom = read("#ssk-duty-departFrom");
-        state.transportMode = read("#ssk-duty-transportMode");
-      }
+    } else if (state.step === "costs" && draft.costs.rows.length > 0) {
+      draft.costs = {
+        rows: draft.costs.rows.map((_, index) => ({
+          component: read(`line-${index}-component`) as SskCostComponent,
+          memberId: read(`line-${index}-memberId`),
+          fundingSource: read(`line-${index}-fundingSource`),
+          accountCode: read(`line-${index}-accountCode`),
+          quantity: read(`line-${index}-quantity`),
+          unitLabel: read(`line-${index}-unitLabel`),
+          unitPrice: read(`line-${index}-unitPrice`)
+        })),
+        departFrom: read("departFrom"),
+        transportMode: read("transportMode")
+      };
     }
   }
 
-  /** Opens a step. The last one depends on the order as saved, so it asks again. */
-  function enter(step: WizardStepId): void {
+  /**
+   * Opens a step at its heading (rule 14 of docs/ssk/ux.md), below the message of what
+   * was saved, or at the errors that led to it.
+   */
+  function enter(step: WizardStepId, saved = "", errors?: FieldErrors): void {
     state.step = step;
     if (step === "review") previewHost.dataset.loaded = "";
-    renderNav();
-    renderStep();
+    draw(errors);
+    if (panel.contains(document.activeElement)) return;
+    if (saved !== "") notices.notify(saved);
+    else nav.scrollIntoView({ block: "nearest" });
+    land();
   }
 
   function goto(step: WizardStepId): void {
     harvest();
-    clearNotices();
+    notices.clear();
     enter(step);
-    if (step === "review") void runConflicts();
-    panel.querySelector<HTMLElement>("h2")?.focus();
+  }
+
+  /** Opens the step after one that was saved. */
+  function goOn(step: DraftStep): void {
+    enter(WIZARD_STEPS[WIZARD_STEPS.indexOf(step) + 1]!, say(SAVED_KEY[step]));
   }
 
   const stepBefore = (step: WizardStepId): WizardStepId =>
@@ -658,87 +626,88 @@ export async function mountSskDutyOrder(
     );
   }
 
-  function specsOf(form: HTMLElement): FieldSpec[] {
-    return Array.from(
-      form.querySelectorAll<HTMLElement>("input,select,textarea")
-    )
-      .filter((node) => node.id !== "")
-      .map((node) => ({
+  /** Shows what is wrong in the form of the open step. */
+  function show(errors: FieldErrors, general?: string): void {
+    const form = panel.querySelector<HTMLElement>("form[data-ssk-step]");
+
+    if (!form) return;
+    showErrors(
+      form.querySelector<HTMLElement>("[id$='-summary']")!,
+      form,
+      Array.from(
+        form.querySelectorAll<HTMLElement>(
+          "input,select,textarea,[data-ssk-name]"
+        )
+      ).map((node) => ({
         id: node.id,
         label:
-          form.querySelector(`label[for='${node.id}']`)?.textContent ?? node.id
-      }));
+          node.dataset.sskName ??
+          form.querySelector(`label[for='${node.id}']`)?.textContent ??
+          node.id
+      })),
+      errors,
+      say("errSummary"),
+      general
+    );
   }
 
-  function show(
-    form: HTMLElement,
-    errors: FieldErrors,
-    general?: string
-  ): void {
-    const summary = form.querySelector<HTMLElement>("[id$='-summary']");
+  /**
+   * Rule 13 of docs/ssk/ux.md: a refused save is told at each field that it names, and
+   * above the form in the server's words where the form has no such field.
+   */
+  async function refuse(failure: SskApiFailure): Promise<void> {
+    if (await outdated(failure)) return;
+    const errors: FieldErrors = {};
+    const rest: string[] = [];
 
-    if (summary)
-      showErrors(
-        summary,
-        form,
-        specsOf(form),
-        errors,
-        say("errSummary"),
-        general
-      );
+    for (const { field: name, message } of refusedFields(failure)) {
+      const id = controlOf(name);
+
+      if (!panel.querySelector(`form #${id}`)) rest.push(message);
+      else if (/\.employmentId$/.test(name)) errors[id] = say("errMemberGone");
+      else errors[id] ??= isCode(name) ? say("errBudgetCode") : message;
+    }
+    if (rest.length === 0 && Object.keys(errors).length === 0) {
+      rest.push(dutyOrderFailureText(failure, say));
+    }
+    show(errors, rest.join(" "));
   }
 
-  /** Writes the changed part of the draft; returns whether it was saved. */
+  /** Saves one step of the draft and opens the next. */
   async function save(
-    form: HTMLElement,
-    body_: Parameters<SskApi["updateDutyOrder"]>[1],
-    byField: Record<string, string> = {}
-  ): Promise<boolean> {
-    const order = state.order;
-
-    if (!order) return false;
-    const result = await api.updateDutyOrder(order.id, body_);
-
-    if (result.ok) {
-      const keep = {
-        basics: state.basics,
-        destRows: state.destRows,
-        members: state.members
-      };
-
-      adopt(result.data);
-      // The fields this write did not carry stay as the person left them.
-      if (body_.title === undefined) state.basics = keep.basics;
-      if (body_.destinations === undefined) state.destRows = keep.destRows;
-      if (body_.members === undefined) state.members = keep.members;
-      show(form, {});
-
-      return true;
-    }
-    if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
-      await reload();
-      complain(dutyOrderFailureText(result, say));
-
-      return false;
-    }
-    const mapped = serverFieldErrors(result, byField);
-
-    show(
-      form,
-      mapped,
-      Object.keys(mapped).length === 0
-        ? dutyOrderFailureText(result, say)
-        : undefined
+    step: DraftStep,
+    change: Omit<SskDutyOrderUpdate, "rowVersion">
+  ): Promise<void> {
+    const { id, rowVersion } = state.order!;
+    const result = await standStill(
+      body,
+      api.updateDutyOrder(id, { ...change, rowVersion })
     );
 
-    return false;
+    if (!result.ok) {
+      if (step === "members") {
+        state.refused = [
+          ...state.refused.filter((item) => stepOfMissing(item) !== step),
+          ...refusedFields(result).flatMap((entry) => {
+            const item = serverMissingItem(entry.field, draft.members);
+
+            return item?.startsWith("member.") ? [item] : [];
+          })
+        ];
+      }
+      await refuse(result);
+
+      return;
+    }
+    adopt(result.data, [step]);
+    goOn(step);
   }
 
   // ---- step 1 ------------------------------------------------------------------------
 
   function basicsPanel(): HTMLElement {
     const order = state.order!;
-    const values = state.basics;
+    const values = draft.basics;
     const basisHint = order.agendaId
       ? say("hintBasisAgenda")
       : say("hintBasisNoAgenda");
@@ -777,38 +746,20 @@ export async function mountSskDutyOrder(
     );
   }
 
-  async function submitBasics(form: HTMLFormElement): Promise<void> {
-    harvest();
-    const checked = checkBasics(state.basics);
+  async function submitBasics(): Promise<void> {
+    const checked = checkBasics(draft.basics);
 
-    if (!checked.ok) {
-      const errors: FieldErrors = {};
-
-      for (const [name, error] of Object.entries(checked.errors)) {
-        errors[`ssk-duty-${name}`] = say(
-          BASICS_ERROR_KEY[error as BasicsError]
-        );
-      }
-      show(form, errors);
-
-      return;
+    if (checked.ok) await save("basics", checked.body);
+    else {
+      show(
+        Object.fromEntries(
+          Object.entries(checked.errors).map(([name, error]) => [
+            controlOf(name),
+            say(BASICS_ERROR_KEY[error])
+          ])
+        )
+      );
     }
-    const order = state.order!;
-    const saved = await save(
-      form,
-      { ...checked.body, rowVersion: order.rowVersion },
-      {
-        title: "ssk-duty-title",
-        taskText: "ssk-duty-taskText",
-        basisText: "ssk-duty-basisText",
-        startsOn: "ssk-duty-startsOn",
-        endsOn: "ssk-duty-endsOn"
-      }
-    );
-
-    if (!saved) return;
-    notify(say("savedBasics"));
-    enter("members");
   }
 
   // ---- step 2 ------------------------------------------------------------------------
@@ -846,29 +797,49 @@ export async function mountSskDutyOrder(
 
     renderStaff(results);
 
+    const marks = goneMembers();
     const form = stepForm(
       "members",
       saveButton(),
-      state.members.length === 0
+      draft.members.length === 0
         ? emptyState(say("noMembers"))
         : membersTable(
             "ssk-duty-members-table",
             say("membersCaption"),
-            state.members,
-            (member, index) => [
-              toolRow(
-                toolButton(member.isLead ? say("isLead") : say("makeLead"), {
-                  "data-ssk-lead": String(index),
-                  "aria-pressed": member.isLead ? "true" : "false"
-                })
-              ),
-              toolRow(
-                toolButton(say("removeMember"), {
-                  "data-ssk-remove-member": String(index),
-                  "aria-label": say("removeMemberLabel", { name: member.name })
-                })
-              )
-            ]
+            draft.members,
+            (member, index) => {
+              const id = `ssk-duty-member-${index}`;
+              const mark = marks[`${id}-remove`];
+              const slot = el(
+                "span",
+                { id: `${id}-remove-error`, class: "admin-create-error" },
+                mark
+              );
+
+              slot.hidden = !mark;
+
+              return [
+                toolRow(
+                  toolButton(member.isLead ? say("isLead") : say("makeLead"), {
+                    id: `${id}-lead`,
+                    "data-ssk-lead": String(index),
+                    "aria-pressed": member.isLead ? "true" : "false"
+                  })
+                ),
+                toolRow(
+                  toolButton(say("removeMember"), {
+                    id: `${id}-remove`,
+                    "data-ssk-remove-member": String(index),
+                    "data-ssk-name": member.name,
+                    "aria-label": say("removeMemberLabel", {
+                      name: member.name
+                    }),
+                    "aria-describedby": `${id}-remove-error`
+                  }),
+                  slot
+                )
+              ];
+            }
           )
     );
 
@@ -882,6 +853,17 @@ export async function mountSskDutyOrder(
       searchForm,
       results,
       form
+    );
+  }
+
+  /** The executors on the list whom the server refused, marked at their buttons. */
+  function goneMembers(): FieldErrors {
+    return Object.fromEntries(
+      draft.members.flatMap(({ employmentId }, index) =>
+        state.refused.includes(`member.${employmentId}`)
+          ? [[`ssk-duty-member-${index}-remove`, say("errMemberGone")]]
+          : []
+      )
     );
   }
 
@@ -938,6 +920,7 @@ export async function mountSskDutyOrder(
               "button",
               {
                 type: "button",
+                id: `ssk-duty-add-${person.employmentId}`,
                 class: "module-toggle",
                 "data-ssk-add-member": person.employmentId,
                 "aria-label": say("addMemberLabel", { name: person.name })
@@ -969,50 +952,38 @@ export async function mountSskDutyOrder(
     );
 
     if (!person) return;
-    if (state.members.some((member) => member.employmentId === employmentId)) {
-      complain(say("alreadyMember", { name: person.name }));
+    if (draft.members.some((member) => member.employmentId === employmentId)) {
+      notices.complain(say("alreadyMember", { name: person.name }));
 
       return;
     }
-    if (state.members.length >= MEMBERS_MAX) {
-      complain(say("membersLimit"));
+    if (draft.members.length >= MEMBERS_MAX) {
+      notices.complain(say("membersLimit"));
 
       return;
     }
-    clearNotices();
-    state.members = [...state.members, { ...person, isLead: false }];
-    renderStep();
+    notices.clear();
+    draft.members = [...draft.members, { ...person, isLead: false }];
+    redraw();
   }
 
-  async function submitMembers(form: HTMLFormElement): Promise<void> {
-    if (state.members.length === 0) {
-      show(form, {}, say("errMembersRequired"));
-
-      return;
-    }
-    const order = state.order!;
-    const saved = await save(
-      form,
-      {
-        rowVersion: order.rowVersion,
-        members: state.members.map((member) => ({
-          employmentId: member.employmentId,
-          isLead: member.isLead
+  async function submitMembers(): Promise<void> {
+    if (draft.members.length === 0) show({}, say("errMembersRequired"));
+    else {
+      await save("members", {
+        members: draft.members.map(({ employmentId, isLead }) => ({
+          employmentId,
+          isLead
         }))
-      },
-      { members: "ssk-duty-staff-search" }
-    );
-
-    if (!saved) return;
-    notify(say("savedMembers"));
-    enter("destinations");
+      });
+    }
   }
 
   // ---- step 3 ------------------------------------------------------------------------
 
   function destinationsPanel(): HTMLElement {
     const order = state.order!;
-    const rows = state.destRows;
+    const rows = draft.destinations;
 
     return section(
       "ssk-duty-destinations",
@@ -1051,6 +1022,7 @@ export async function mountSskDutyOrder(
             ),
             toolRow(
               toolButton(say("removeMember"), {
+                id: `ssk-duty-dest-${index}-remove`,
                 "data-ssk-remove-dest": String(index),
                 "aria-label": say("removeDestination", { n: String(index + 1) })
               })
@@ -1092,70 +1064,17 @@ export async function mountSskDutyOrder(
     return errors;
   }
 
-  async function submitDestinations(form: HTMLFormElement): Promise<void> {
-    harvest();
-    const order = state.order!;
-    const checked = checkDestinations(state.destRows, {
-      startsOn: order.startsOn,
-      endsOn: order.endsOn
-    });
+  async function submitDestinations(): Promise<void> {
+    const checked = checkDestinations(draft.destinations, state.order!);
 
-    if (!checked.ok) {
+    if (checked.ok) {
+      await save("destinations", { destinations: checked.destinations });
+    } else {
       show(
-        form,
         destinationErrors(checked),
         checked.empty ? say("errDestinationsRequired") : undefined
       );
-
-      return;
     }
-    const result = await api.updateDutyOrder(order.id, {
-      rowVersion: order.rowVersion,
-      destinations: checked.destinations
-    });
-
-    if (!result.ok) {
-      if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
-        await reload();
-        complain(dutyOrderFailureText(result, say));
-
-        return;
-      }
-      // `destinations.1.leaveOn` names the row and the field the server marked.
-      const errors: FieldErrors = {};
-      const fields = result.details?.fields;
-
-      if (Array.isArray(fields)) {
-        for (const entry of fields as { field?: string; message?: string }[]) {
-          const match = /^destinations\.(\d+)\.(\w+)$/.exec(entry.field ?? "");
-
-          if (match)
-            errors[`ssk-duty-dest-${match[1]}-${match[2]}`] = say(
-              "errOutsideRange",
-              {
-                from: formatCalendarDay(order.startsOn),
-                to: formatCalendarDay(order.endsOn)
-              }
-            );
-        }
-      }
-      show(
-        form,
-        errors,
-        Object.keys(errors).length === 0
-          ? dutyOrderFailureText(result, say)
-          : undefined
-      );
-
-      return;
-    }
-    const keep = { basics: state.basics, members: state.members };
-
-    adopt(result.data);
-    state.basics = keep.basics;
-    state.members = keep.members;
-    notify(say("savedDestinations"));
-    enter("costs");
   }
 
   // ---- step 4 ------------------------------------------------------------------------
@@ -1193,7 +1112,7 @@ export async function mountSskDutyOrder(
         navButtons()
       );
     }
-    const rows = state.costRows;
+    const { rows } = draft.costs;
     const saved = state.costs;
     const editableCosts = caps.costsUpdate;
     const listRead = state.budgetState === "ok";
@@ -1244,7 +1163,7 @@ export async function mountSskDutyOrder(
                   el("input", {
                     type: "text",
                     maxlength: "160",
-                    value: state.departFrom,
+                    value: draft.costs.departFrom,
                     disabled: !editableCosts
                   })
                 ),
@@ -1256,7 +1175,7 @@ export async function mountSskDutyOrder(
                   el("input", {
                     type: "text",
                     maxlength: "80",
-                    value: state.transportMode,
+                    value: draft.costs.transportMode,
                     disabled: !editableCosts
                   })
                 )
@@ -1282,7 +1201,10 @@ export async function mountSskDutyOrder(
         { class: "state-notice state-notice--error", role: "alert" },
         say("budgetCodesFailed")
       ),
-      toolButton(say("retry"), { "data-ssk-retry-budget": "" })
+      toolButton(say("retry"), {
+        id: "ssk-duty-budget-retry",
+        "data-ssk-retry-budget": ""
+      })
     );
   }
 
@@ -1487,6 +1409,7 @@ export async function mountSskDutyOrder(
       editableCosts
         ? toolRow(
             toolButton(say("removeMember"), {
+              id: id("remove"),
               "data-ssk-remove-line": String(index),
               "aria-label": say("removeLine", { n: String(index + 1) })
             })
@@ -1495,12 +1418,9 @@ export async function mountSskDutyOrder(
     );
   }
 
-  async function submitCosts(form: HTMLFormElement): Promise<void> {
-    harvest();
+  async function submitCosts(): Promise<void> {
     const checked = checkCosts({
-      rows: state.costRows,
-      departFrom: state.departFrom,
-      transportMode: state.transportMode,
+      ...draft.costs,
       codes: state.budgetState === "ok" ? state.budgetCodes : undefined
     });
 
@@ -1515,101 +1435,54 @@ export async function mountSskDutyOrder(
 
       for (const [index, row] of Object.entries(checked.errors.rows)) {
         for (const [name, error] of Object.entries(row)) {
-          errors[`ssk-duty-line-${index}-${name}`] =
-            words[error as keyof typeof words];
+          errors[`ssk-duty-line-${index}-${name}`] = words[error];
         }
       }
       if (checked.errors.departFrom)
         errors["ssk-duty-departFrom"] = words.required;
       if (checked.errors.transportMode)
         errors["ssk-duty-transportMode"] = words.required;
-      show(form, errors);
+      show(errors);
 
       return;
     }
     const order = state.order!;
-    const result = await api.replaceDutyCosts(order.id, {
-      lines: checked.lines,
-      departFrom: checked.departFrom,
-      transportMode: checked.transportMode,
-      rowVersion: order.rowVersion
-    });
+    const { lines, departFrom, transportMode } = checked;
+    const result = await standStill(
+      body,
+      api.replaceDutyCosts(order.id, {
+        lines,
+        departFrom,
+        transportMode,
+        rowVersion: order.rowVersion
+      })
+    );
 
     if (!result.ok) {
-      if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
-        await reload();
-        complain(dutyOrderFailureText(result, say));
-
-        return;
-      }
-      const errors: FieldErrors = {};
-      const fields = result.details?.fields;
-      let codeRefused = false;
-
-      if (Array.isArray(fields)) {
-        for (const entry of fields as { field?: string }[]) {
-          const match = /^lines\.(\d+)\.(\w+)$/.exec(entry.field ?? "");
-          const code =
-            match !== null && Object.hasOwn(BUDGET_CODE_KIND, match[2]!);
-
-          codeRefused ||= code;
-          if (match)
-            errors[`ssk-duty-line-${match[1]}-${match[2]}`] = say(
-              code ? "errBudgetCode" : "errDecimal"
-            );
-          else if (entry.field === "departFrom")
-            errors["ssk-duty-departFrom"] = say("errRequired");
-          else if (entry.field === "transportMode")
-            errors["ssk-duty-transportMode"] = say("errRequired");
-        }
-      }
-      let shown = form;
-
-      if (codeRefused) {
+      if (refusedFields(result).some((entry) => isCode(entry.field))) {
         // The list changed since it was read; read it again so the options say so.
-        await loadBudgetCodes();
-        harvest();
+        await standStill(body, loadBudgetCodes());
         renderStep();
-        shown = panel.querySelector<HTMLFormElement>("form[data-ssk-step]")!;
       }
-      show(
-        shown,
-        errors,
-        Object.keys(errors).length === 0
-          ? dutyOrderFailureText(result, say)
-          : undefined
-      );
+      await refuse(result);
 
       return;
     }
-    // The lines are saved with listed codes: what the server missed is answered.
-    state.serverMissing = state.serverMissing.filter(
-      (item) => costLineOfMissing(item) === null
+    // Whether the order has cost is for the server to say, so it is read again.
+    const fresh = await standStill(body, api.getDutyOrder(order.id));
+
+    adopt(
+      {
+        ...(fresh.ok ? fresh.data : order),
+        rowVersion: result.data.rowVersion
+      },
+      ["costs"],
+      result.data
     );
-    adoptCosts(result.data);
-    order.rowVersion = result.data.rowVersion;
-    await refreshOrder();
-    if (state.order) state.order.rowVersion = result.data.rowVersion;
-    notify(say("savedCosts"));
-    enter("review");
-    void runConflicts();
+    goOn("costs");
   }
 
   // ---- step 5 ------------------------------------------------------------------------
-
-  function missingItems(): MissingItem[] {
-    const order = state.order!;
-    const spd =
-      state.costsState === "ok"
-        ? {
-            departFrom: state.costs?.departFrom ?? null,
-            transportMode: state.costs?.transportMode ?? null
-          }
-        : null;
-    const own = missingForSubmission(order, spd);
-
-    return [...new Set([...own, ...state.serverMissing])];
-  }
 
   function conflictLine(conflict: SskConflict): string {
     return say(
@@ -1625,15 +1498,41 @@ export async function mountSskDutyOrder(
 
   function missingWords(item: MissingItem): string {
     const line = costLineOfMissing(item);
+    const [kind, name] = item.split(".");
 
-    return line
-      ? say(MISSING_LINE_KEY[line.field], { n: String(line.index + 1) })
-      : say(MISSING_KEY[item as OrderItem]);
+    if (line) {
+      return say(MISSING_LINE_KEY[line.field], { n: String(line.index + 1) });
+    }
+    if (kind === "unsaved") {
+      return say("missUnsaved", { step: say(STEP_KEY[name as DraftStep]) });
+    }
+    const member = state.order!.members.find(
+      (entry) => entry.employmentId === name
+    );
+
+    return member
+      ? say("missMember", { name: member.name })
+      : say(MISSING_KEY[item as MissingPart]);
+  }
+
+  /** What is marked in the step that a missing item leads to. */
+  function marksOf(item: MissingItem): FieldErrors {
+    const line = costLineOfMissing(item);
+    const name = MISSING_FIELD[item];
+
+    if (line) {
+      return {
+        [`ssk-duty-line-${line.index}-${line.field}`]: say("errBudgetCode")
+      };
+    }
+    if (item.startsWith("member.")) return goneMembers();
+
+    return name ? { [controlOf(name)]: say("errRequired") } : {};
   }
 
   function reviewPanel(): HTMLElement {
     const order = state.order!;
-    const missing = missingItems();
+    const missing = missingItems(order, state.costs, state.refused, draft);
     const split = splitConflicts(state.conflicts ?? []);
     const blocked = split.blocking.length > 0;
     const reason =
@@ -1670,6 +1569,7 @@ export async function mountSskDutyOrder(
                     "button",
                     {
                       type: "button",
+                      id: `ssk-duty-fix-${item}`,
                       class: "module-toggle",
                       "data-ssk-fix": item
                     },
@@ -1768,83 +1668,72 @@ export async function mountSskDutyOrder(
     );
   }
 
-  async function runConflicts(): Promise<void> {
-    const order = state.order;
+  /** Asks who is on another duty order; `next` is where the keyboard goes on. */
+  async function runConflicts(...next: string[]): Promise<void> {
+    const order = state.order!;
 
-    if (!order || order.members.length === 0) {
+    if (order.members.length === 0) {
       state.conflicts = [];
       state.conflictsFailed = false;
-      if (state.step === "review") renderStep();
+    } else {
+      const result = await api.checkDutyConflicts({
+        employmentIds: order.members.map((member) => member.employmentId),
+        startsOn: order.startsOn,
+        endsOn: order.endsOn,
+        hasCost: order.hasCost,
+        ignoreDutyOrderId: order.id
+      });
 
-      return;
+      state.conflictsFailed = !result.ok;
+      state.conflicts = result.ok ? result.data.conflicts : null;
     }
-    const result = await api.checkDutyConflicts({
-      employmentIds: order.members.map((member) => member.employmentId),
-      startsOn: order.startsOn,
-      endsOn: order.endsOn,
-      hasCost: order.hasCost,
-      ignoreDutyOrderId: order.id
-    });
-
-    state.conflictsFailed = !result.ok;
-    state.conflicts = result.ok ? result.data.conflicts : null;
-    if (state.step === "review" && editable()) {
-      renderStep();
-    }
+    if (state.step === "review" && editable()) redraw(...next);
   }
 
   async function submitOrder(): Promise<void> {
-    const order = state.order;
-
-    if (!order) return;
-    state.serverMissing = [];
-    const result = await api.submitDutyOrder(order.id, order.rowVersion);
+    const order = state.order!;
+    const result = await standStill(
+      body,
+      api.submitDutyOrder(order.id, order.rowVersion)
+    );
 
     if (!result.ok) {
-      if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
-        await reload();
-        complain(dutyOrderFailureText(result, say));
+      if (await outdated(result)) return;
+      // What no step can name is told in the server's words.
+      const rest: string[] = [];
 
-        return;
+      state.refused = refusedFields(result).flatMap((entry) => {
+        const item = serverMissingItem(entry.field, order.members);
+
+        if (!item) rest.push(entry.message);
+
+        return item ?? [];
+      });
+      if (state.refused.some((item) => costLineOfMissing(item))) {
+        await standStill(body, loadBudgetCodes());
       }
-      if (result.code === "VALIDATION_ERROR") {
-        const fields = result.details?.fields;
-
-        if (Array.isArray(fields)) {
-          for (const entry of fields as { field?: string }[]) {
-            const item = serverMissingItem(entry.field ?? "");
-
-            if (item) state.serverMissing.push(item);
-          }
-        }
-        if (state.serverMissing.some((item) => costLineOfMissing(item))) {
-          await loadBudgetCodes();
-        }
-        renderStep();
-      }
-      complain(dutyOrderFailureText(result, say));
+      renderStep();
+      notices.complain(rest.join(" ") || dutyOrderFailureText(result, say));
+      land();
 
       return;
     }
-    const warnings = result.data.warnings;
+    const { warnings } = result.data;
 
     await reload();
-    notify(
-      warnings.length > 0
-        ? `${say("submitted")} ${say("submittedWarnings")}`
-        : say("submitted"),
-      warnings.length > 0
-        ? [
-            el(
-              "ul",
-              { id: "ssk-duty-submit-warnings" },
-              ...warnings.map((entry) =>
-                el("li", {}, conflictLine({ ...entry, severity: "warn" }))
-              )
-            )
-          ]
-        : []
-    );
+    if (warnings.length === 0) notices.notify(say("submitted"));
+    else {
+      notices.notify(
+        `${say("submitted")} ${say("submittedWarnings")}`,
+        el(
+          "ul",
+          { id: "ssk-duty-submit-warnings" },
+          ...warnings.map((entry) =>
+            el("li", {}, conflictLine({ ...entry, severity: "warn" }))
+          )
+        )
+      );
+    }
   }
 
   // ---- assemble ----------------------------------------------------------------------
@@ -1860,21 +1749,21 @@ export async function mountSskDutyOrder(
         say("backToList")
       )
     ),
-    flash,
-    problem,
+    ...notices.lines,
     body
   );
 
-  const handlers: Record<string, (form: HTMLFormElement) => Promise<void>> = {
+  const submitStep: Record<DraftStep, () => Promise<void>> = {
     basics: submitBasics,
     members: submitMembers,
     destinations: submitDestinations,
     costs: submitCosts
   };
 
-  onSubmitAll("form[data-ssk-step]", async ({ form }: SubmitContext) => {
-    clearNotices();
-    await handlers[form.dataset.sskStep ?? ""]?.(form);
+  onSubmitAll("form[data-ssk-step]", async ({ form }) => {
+    harvest();
+    notices.clear();
+    await submitStep[form.dataset.sskStep as DraftStep]();
   });
   onSubmitAll("#ssk-duty-staff-form", async () => {
     await searchStaff();
@@ -1887,112 +1776,85 @@ export async function mountSskDutyOrder(
     addMember(button.dataset.sskAddMember ?? "")
   );
   onAction("[data-ssk-remove-member]", (button) => {
-    const index = Number(button.dataset.sskRemoveMember);
-
-    state.members = state.members.filter((_, position) => position !== index);
-    renderStep();
+    draft.members.splice(Number(button.dataset.sskRemoveMember), 1);
+    redraw();
   });
   onAction("[data-ssk-lead]", (button) => {
     const index = Number(button.dataset.sskLead);
 
-    state.members = state.members.map((member, position) => ({
+    draft.members = draft.members.map((member, position) => ({
       ...member,
-      isLead: position === index ? !member.isLead : false
+      isLead: position === index && !member.isLead
     }));
-    renderStep();
+    redraw();
   });
   onAction("[data-ssk-add-dest]", () => {
     harvest();
-    if (state.destRows.length >= DESTINATIONS_MAX) {
-      complain(say("destinationsLimit"));
+    const index = draft.destinations.length;
+
+    if (index >= DESTINATIONS_MAX) {
+      notices.complain(say("destinationsLimit"));
 
       return;
     }
-    const order = state.order!;
+    const { startsOn } = state.order!;
 
-    state.destRows = [
-      ...state.destRows,
-      { placeText: "", arriveOn: order.startsOn, leaveOn: order.startsOn }
-    ];
+    draft.destinations.push({
+      placeText: "",
+      arriveOn: startsOn,
+      leaveOn: startsOn
+    });
     renderStep();
+    land(`ssk-duty-dest-${index}-placeText`);
   });
   onAction("[data-ssk-remove-dest]", (button) => {
     harvest();
-    const index = Number(button.dataset.sskRemoveDest);
-
-    state.destRows = state.destRows.filter((_, position) => position !== index);
-    renderStep();
+    draft.destinations.splice(Number(button.dataset.sskRemoveDest), 1);
+    redraw();
   });
   onAction("[data-ssk-add-line]", () => {
     harvest();
-    if (state.costRows.length >= COST_LINES_MAX) {
-      complain(say("costsLinesLimit"));
+    const { rows } = draft.costs;
+    const index = rows.length;
+
+    if (index >= COST_LINES_MAX) {
+      notices.complain(say("costsLinesLimit"));
 
       return;
     }
-    state.costRows = [
-      ...state.costRows,
-      {
-        component: "daily_allowance",
-        memberId: "",
-        fundingSource: "",
-        accountCode: "",
-        quantity: "",
-        unitLabel: "",
-        unitPrice: ""
-      }
-    ];
+    rows.push({
+      component: "daily_allowance",
+      memberId: "",
+      fundingSource: "",
+      accountCode: "",
+      quantity: "",
+      unitLabel: "",
+      unitPrice: ""
+    });
     renderStep();
+    land(`ssk-duty-line-${index}-component`);
   });
   onAction("[data-ssk-remove-line]", (button) => {
     harvest();
-    const index = Number(button.dataset.sskRemoveLine);
-
-    state.costRows = state.costRows.filter((_, position) => position !== index);
-    renderStep();
+    draft.costs.rows.splice(Number(button.dataset.sskRemoveLine), 1);
+    redraw();
   });
-  onAction("[data-ssk-check-conflicts]", () => runConflicts());
+  onAction("[data-ssk-check-conflicts]", (button) => runConflicts(button.id));
   onAction("[data-ssk-retry-budget]", async () => {
     await loadBudgetCodes();
     // What was typed stays: it is read from the form before the form is redrawn.
     harvest();
-    renderStep();
-    panel
-      .querySelector<HTMLElement>(
-        "[data-ssk-retry-budget], select[id$='-fundingSource'], #ssk-duty-add-line"
-      )
-      ?.focus();
+    redraw(
+      "ssk-duty-budget-retry",
+      "ssk-duty-line-0-fundingSource",
+      "ssk-duty-add-line"
+    );
   });
   onAction("[data-ssk-fix]", (button) => {
     const item = button.dataset.sskFix as MissingItem;
-    const line = costLineOfMissing(item);
 
-    if (line) {
-      goto("costs");
-      state.pendingErrors = {
-        [`ssk-duty-line-${line.index}-${line.field}`]: say("errBudgetCode")
-      };
-      renderStep();
-
-      return;
-    }
-    const orderItem = item as OrderItem;
-    const target = MISSING_STEP[orderItem];
-    const flagged: Partial<Record<OrderItem, string>> = {
-      title: "ssk-duty-title",
-      task: "ssk-duty-taskText",
-      basis: "ssk-duty-basisText",
-      departFrom: "ssk-duty-departFrom",
-      transportMode: "ssk-duty-transportMode"
-    };
-
-    goto(target);
-    const id = flagged[orderItem];
-
-    if (id && panel.querySelector(`#${id}`)) {
-      state.pendingErrors = { [id]: say("errRequired") };
-      renderStep();
-    }
+    notices.clear();
+    enter(stepOfMissing(item), "", marksOf(item));
   });
   onAction("[data-ssk-submit]", () => submitOrder());
   onAction("[data-ssk-retry-order]", () => void reload());

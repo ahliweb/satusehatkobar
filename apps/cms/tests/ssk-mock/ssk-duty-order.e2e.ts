@@ -530,6 +530,7 @@ test.describe("step 1: basis and period", () => {
     await expect(page.locator("#ssk-duty-title")).toHaveValue(
       "Judul terbaru dari server"
     );
+    await expect(page.locator("#ssk-duty-basics-heading")).toBeFocused();
   });
 });
 
@@ -629,6 +630,27 @@ test.describe("step 2: members", () => {
     await remove.click();
     await page.locator("#ssk-duty-save").click();
     await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
+  });
+
+  test("TST-007-4: of two refused executors, the one still on the list stays marked", async ({
+    page
+  }) => {
+    await openOrder(page);
+    await step(page, "members");
+    await forceError(page, "PATCH", ORDER_PATH, 400, "VALIDATION_ERROR", {
+      fields: [0, 1].map((index) => ({
+        field: `members.${index}.employmentId`,
+        message: "Tidak dapat dipilih."
+      }))
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(
+      page.locator("#ssk-duty-members-summary").getByRole("listitem")
+    ).toHaveCount(2);
+    await page.getByRole("button", { name: "Hapus Pegawai Contoh 01" }).click();
+    await expect(
+      page.getByRole("button", { name: "Hapus Pegawai Contoh 02" })
+    ).toHaveAccessibleDescription(CANNOT_BE_CHOSEN);
   });
 
   test("an executor who still has cost lines: the reason is shown, and they stay off the list while the lines are deleted", async ({
@@ -1189,6 +1211,26 @@ test.describe("step 4: funding sources and account codes (REQ-079)", () => {
     );
     await expect(page.locator("#ssk-duty-line-0-quantity")).toHaveValue("7");
     await expect(page.locator("#ssk-duty-add-line")).toBeVisible();
+    await expect(funding(page, 0)).toBeFocused();
+  });
+
+  test("a refused amount is explained at its field, a refused total above the form", async ({
+    page
+  }) => {
+    await openCosts(page);
+    await forceError(page, "PUT", COSTS_PATH, 400, "VALIDATION_ERROR", {
+      fields: [
+        { field: "lines.1.unitPrice", message: "Jumlah baris terlalu besar." },
+        { field: "lines", message: "Total biaya terlalu besar." }
+      ]
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-line-1-unitPrice-error")).toHaveText(
+      "Jumlah baris terlalu besar."
+    );
+    await expect(page.locator("#ssk-duty-costs-summary")).toContainText(
+      "Total biaya terlalu besar."
+    );
   });
 
   test("TST-079-3: a save the server refuses for a code marks that field and reads the list again", async ({
@@ -1355,6 +1397,49 @@ test.describe("step 5: check and submit", () => {
     await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
     await step(page, "review");
     await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
+  test("a submission refused for a reason that no step names is told in the server's words", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      400,
+      "VALIDATION_ERROR",
+      { fields: [{ field: "body", message: "ST belum lengkap." }] }
+    );
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-duty-problem")).toHaveText(
+      "ST belum lengkap."
+    );
+  });
+
+  test("a submission of an order that changed meanwhile reads it again, says so and repeats the clash check", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      409,
+      "STALE_VERSION"
+    );
+    await forceOrder(page, { rowVersion: 4 });
+    await forceCosts(page);
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-duty-problem")).toContainText(
+      "berubah sejak Anda membukanya"
+    );
+    await expectInView(page.locator("#ssk-duty-problem"));
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+    await expect(page.locator("#ssk-duty-review-heading")).toBeFocused();
   });
 
   test("TST-007-4: a submission refused for one executor names them, leads to the row and can be sent again", async ({

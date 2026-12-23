@@ -10,17 +10,25 @@ import {
   activeBudgetCodes,
   budgetCodeState,
   checkCosts,
+  controlOf,
   costLineOfMissing,
   serverMissingItem,
   checkDestinations,
   dayOfInstant,
+  draftOf,
   formatMoney,
   isDay,
   isEditable,
   missingForSubmission,
+  missingItems,
   normalizeDecimal,
-  splitConflicts
+  splitConflicts,
+  stepOfMissing,
+  unsavedSteps,
+  type DraftStep,
+  type WizardDraft
 } from "../src/lib/ui/ssk-duty-order-logic";
+import type { SskCosts, SskDutyOrder } from "../src/lib/ui/ssk-api-client";
 
 const basics = {
   title: "Supervisi imunisasi",
@@ -334,6 +342,236 @@ describe("missingForSubmission (TST-006-2, TST-051-1)", () => {
   });
 });
 
+const person = (n: number, isLead = false) => ({
+  id: `member-${n}`,
+  employmentId: `employment-${n}`,
+  name: `Pegawai Contoh 0${n}`,
+  nipMasked: null,
+  rankGrade: null,
+  positionTitle: "Pelaksana Contoh",
+  unitName: "Bidang Contoh A",
+  isLead
+});
+const saved: { order: SskDutyOrder; costs: SskCosts } = {
+  order: {
+    id: "order-1",
+    trackingCode: "ST-7K3QF",
+    unit: {
+      id: "unit-1",
+      name: "Bidang Contoh A",
+      orgLevel: "dinas",
+      letterCode: "BID-A"
+    },
+    agendaId: null,
+    title: "Supervisi contoh",
+    taskText: "Baris pertama.\r\nBaris kedua.",
+    basisText: "Undangan CONTOH/01/2027.",
+    startsOn: "2027-02-12",
+    endsOn: "2027-02-14",
+    members: [person(1, true), person(2)],
+    destinations: [
+      {
+        placeText: "Puskesmas Contoh 1",
+        regionCode: null,
+        arriveOn: "2027-02-12",
+        leaveOn: "2027-02-13"
+      }
+    ],
+    hasCost: true,
+    status: "draft",
+    currentRound: 0,
+    activeStep: null,
+    rowVersion: 2
+  },
+  costs: {
+    lines: [
+      {
+        id: "line-1",
+        memberId: null,
+        component: "transport",
+        fundingSource: "CONTOH-A",
+        accountCode: null,
+        quantity: "3.00",
+        unitLabel: "kali",
+        unitPrice: "250000.50",
+        amount: "750001.50"
+      }
+    ],
+    total: "750001.50",
+    departFrom: "Kantor Dinas Contoh",
+    transportMode: "Kendaraan dinas",
+    rowVersion: 2
+  }
+};
+/** What the forms hold after `edit` was typed over what is saved. */
+function typed(edit: (draft: WizardDraft) => void = () => {}): WizardDraft {
+  const draft = draftOf(saved.order, saved.costs);
+
+  edit(draft);
+
+  return draft;
+}
+
+describe("a step with a change that was not saved (TST-011-3)", () => {
+  const unsaved = (draft: WizardDraft): DraftStep[] =>
+    unsavedSteps(draftOf(saved.order, saved.costs), draft);
+
+  test("what was only looked at is no change", () => {
+    expect(unsaved(typed())).toEqual([]);
+    expect(
+      unsaved(
+        typed((draft) => {
+          draft.basics.title = " Supervisi contoh ";
+          draft.basics.taskText = "Baris pertama.\nBaris kedua.";
+          draft.costs.rows[0]!.quantity = "3";
+          draft.costs.rows[0]!.unitPrice = "250000,5";
+        })
+      )
+    ).toEqual([]);
+  });
+
+  test("every other change is one, in the order of the steps", () => {
+    const edits: [DraftStep, (draft: WizardDraft) => void][] = [
+      ["basics", (draft) => (draft.basics.basisText = "")],
+      [
+        "basics",
+        (draft) => (draft.basics.taskText = "Baris pertama. Baris kedua.")
+      ],
+      ["members", (draft) => draft.members.pop()],
+      ["members", (draft) => draft.members.reverse()],
+      ["members", (draft) => (draft.members[1]!.isLead = true)],
+      [
+        "destinations",
+        (draft) => (draft.destinations[0]!.leaveOn = "2027-02-14")
+      ],
+      ["costs", (draft) => (draft.costs.rows[0]!.quantity = "4")],
+      ["costs", (draft) => (draft.costs.rows = [])],
+      ["costs", (draft) => (draft.costs.departFrom = "Puskesmas Contoh 1")]
+    ];
+
+    for (const [step, edit] of edits) {
+      expect(unsaved(typed(edit))).toEqual([step]);
+    }
+    expect(
+      unsaved(
+        typed((draft) => {
+          draft.costs.rows = [];
+          draft.members.pop();
+        })
+      )
+    ).toEqual(["members", "costs"]);
+  });
+
+  test("the two SPD fields count only while there is a cost line", () => {
+    const none = draftOf(saved.order, null);
+
+    expect(
+      unsavedSteps(none, {
+        ...none,
+        costs: { ...none.costs, departFrom: "Kantor Dinas Contoh" }
+      })
+    ).toEqual([]);
+  });
+});
+
+describe("what keeps an order from being submitted", () => {
+  const gone = { ...saved.order, basisText: null, destinations: [] };
+
+  test("what is missing and what the server refused, once each, in the order of the steps", () => {
+    expect(
+      missingItems(
+        gone,
+        saved.costs,
+        ["line.0.fundingSource", "member.employment-2", "basis"],
+        draftOf(gone, saved.costs)
+      )
+    ).toEqual([
+      "basis",
+      "member.employment-2",
+      "destinations",
+      "line.0.fundingSource"
+    ]);
+  });
+
+  test("a step with an unsaved change is named instead of what it misses", () => {
+    const draft = draftOf(gone, saved.costs);
+
+    draft.basics.basisText = "Undangan CONTOH/02/2027.";
+    expect(missingItems(gone, saved.costs, ["basis"], draft)).toEqual([
+      "unsaved.basics",
+      "destinations"
+    ]);
+  });
+
+  test("an executor who was refused and is not in the order is no obstacle", () => {
+    expect(
+      missingItems(saved.order, saved.costs, ["member.employment-9"], typed())
+    ).toEqual([]);
+  });
+
+  test("costs that could not be read are not judged", () => {
+    expect(
+      missingItems(saved.order, null, [], draftOf(saved.order, null))
+    ).toEqual([]);
+  });
+
+  test("each obstacle leads to its step", () => {
+    expect(
+      (
+        [
+          "title",
+          "period",
+          "members",
+          "member.employment-2",
+          "destinations",
+          "transportMode",
+          "line.3.accountCode",
+          "unsaved.destinations"
+        ] as const
+      ).map(stepOfMissing)
+    ).toEqual([
+      "basics",
+      "basics",
+      "members",
+      "members",
+      "destinations",
+      "costs",
+      "costs",
+      "destinations"
+    ]);
+  });
+
+  test("a refused field is the control of its step", () => {
+    expect(
+      [
+        "title",
+        "members.1.employmentId",
+        "destinations.0.leaveOn",
+        "lines.2.unitPrice",
+        "departFrom"
+      ].map(controlOf)
+    ).toEqual([
+      "ssk-duty-title",
+      "ssk-duty-member-1-remove",
+      "ssk-duty-dest-0-leaveOn",
+      "ssk-duty-line-2-unitPrice",
+      "ssk-duty-departFrom"
+    ]);
+  });
+
+  test("TST-007-4: a refused executor is named by the order the server judged", () => {
+    const { members } = saved.order;
+
+    expect(serverMissingItem("members.1.employmentId", members)).toBe(
+      "member.employment-2"
+    );
+    expect(serverMissingItem("members.7.employmentId", members)).toBe(
+      "members"
+    );
+    expect(serverMissingItem("members", members)).toBe("members");
+  });
+});
+
 describe("conflicts and days", () => {
   test("splits the refusing conflicts from the warnings", () => {
     const split = splitConflicts([
@@ -437,13 +675,15 @@ describe("the shared list on a cost line (REQ-079)", () => {
   });
 
   test("TST-079-5: a refused cost line is named by its number", () => {
-    expect(serverMissingItem("lines.1.fundingSource")).toBe(
+    expect(serverMissingItem("lines.1.fundingSource", [])).toBe(
       "line.1.fundingSource"
     );
-    expect(serverMissingItem("lines.0.accountCode")).toBe("line.0.accountCode");
-    expect(serverMissingItem("taskText")).toBe("task");
-    expect(serverMissingItem("endsOn")).toBe("period");
-    expect(serverMissingItem("lines.0.quantity")).toBeNull();
+    expect(serverMissingItem("lines.0.accountCode", [])).toBe(
+      "line.0.accountCode"
+    );
+    expect(serverMissingItem("taskText", [])).toBe("task");
+    expect(serverMissingItem("endsOn", [])).toBe("period");
+    expect(serverMissingItem("lines.0.quantity", [])).toBeNull();
     expect(costLineOfMissing("line.1.fundingSource")).toEqual({
       index: 1,
       field: "fundingSource"
