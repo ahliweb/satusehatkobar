@@ -736,7 +736,7 @@ test.describe("step 4: costs", () => {
       .selectOption(row.component);
     await page
       .locator(`#ssk-duty-line-${index}-fundingSource`)
-      .fill("CONTOH-A");
+      .selectOption("CONTOH-A");
     await page.locator(`#ssk-duty-line-${index}-quantity`).fill(row.quantity);
     await page.locator(`#ssk-duty-line-${index}-unitLabel`).fill(row.unit);
     await page.locator(`#ssk-duty-line-${index}-unitPrice`).fill(row.price);
@@ -960,6 +960,247 @@ test.describe("step 4: costs", () => {
     expect(await page.locator("#ssk-duty-panel").innerText()).not.toMatch(
       /Rp\s?\d/
     );
+  });
+});
+
+/* ------------------------------------------ step 4: the shared list (REQ-079) */
+
+test.describe("step 4: funding sources and account codes (REQ-079)", () => {
+  const BUDGET_CODES = "/api/v1/ssk/budget-codes";
+  const LOAD_FAILED =
+    "Daftar sumber dana dan kode rekening tidak dapat dimuat. Baris yang sudah tersimpan tetap dapat dibaca.";
+  const NOT_LISTED =
+    "Kode ini tidak ada di daftar atau sudah tidak aktif. Pilih dari daftar.";
+  const funding = (page: Page, index: number) =>
+    page.locator(`#ssk-duty-line-${index}-fundingSource`);
+  const account = (page: Page, index: number) =>
+    page.locator(`#ssk-duty-line-${index}-accountCode`);
+  const line = (over: Record<string, unknown>, index = 0) => ({
+    ...costs().lines[index]!,
+    ...over
+  });
+  const budgetCode = (over: Record<string, unknown>) => ({
+    id: ID(701),
+    kind: "funding_source",
+    code: "CONTOH-A",
+    name: "Sumber dana contoh A",
+    status: "active",
+    rowVersion: 1,
+    ...over
+  });
+
+  async function openCosts(
+    page: Page,
+    lines: unknown[] = costs().lines,
+    query = ""
+  ) {
+    await openOrder(page, { hasCost: true }, query, { lines });
+    await step(page, "costs");
+  }
+
+  test("TST-079-1: a line chooses from the active entries, written as code and name", async ({
+    page
+  }) => {
+    await openCosts(page);
+    await expect(funding(page, 0).locator("option")).toHaveText([
+      "Pilih sumber dana",
+      "CONTOH-A, Sumber dana contoh A",
+      "CONTOH-B, Sumber dana contoh B"
+    ]);
+    await expect(account(page, 0).locator("option")).toHaveText([
+      "Tidak diisi",
+      "9.9.99.01, Perjalanan dinas dalam daerah (contoh)",
+      "9.9.99.02, Perjalanan dinas luar daerah (contoh)"
+    ]);
+    await expect(funding(page, 0)).toHaveValue("CONTOH-A");
+    await account(page, 0).selectOption("9.9.99.02");
+    await funding(page, 1).selectOption("CONTOH-B");
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+
+    const [put] = only(await requests(page), "PUT", COSTS_PATH);
+
+    expect(put?.body).toMatchObject({
+      lines: [
+        { fundingSource: "CONTOH-A", accountCode: "9.9.99.02" },
+        { fundingSource: "CONTOH-B", accountCode: null }
+      ]
+    });
+  });
+
+  test("TST-079-4: a deactivated or unlisted stored code stays, is marked and stops the save", async ({
+    page
+  }) => {
+    await openCosts(page, [
+      line({ fundingSource: "CONTOH-LAMA" }),
+      line({ accountCode: "8.8.88" }, 1)
+    ]);
+    await expect(funding(page, 0)).toHaveValue("CONTOH-LAMA");
+    await expect(funding(page, 0).locator("option:checked")).toHaveText(
+      "CONTOH-LAMA, Sumber dana contoh yang tidak dipakai lagi (tidak aktif)"
+    );
+    await expect(account(page, 1).locator("option:checked")).toHaveText(
+      "8.8.88 (tidak ada di daftar)"
+    );
+    // Said at once, before anything is pressed.
+    await expect(
+      page.locator("#ssk-duty-line-0-fundingSource-error")
+    ).toHaveText(NOT_LISTED);
+    await expect(page.locator("#ssk-duty-line-1-accountCode-error")).toHaveText(
+      NOT_LISTED
+    );
+    await expect(funding(page, 0)).toHaveAttribute("aria-invalid", "true");
+    await expect(
+      page.locator("#ssk-duty-line-1-fundingSource-error")
+    ).toBeHidden();
+
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-costs-summary")).toBeFocused();
+    await expect(page.locator("#ssk-duty-costs-summary a")).toHaveCount(2);
+    expect(only(await requests(page), "PUT", COSTS_PATH)).toHaveLength(0);
+
+    await funding(page, 0).selectOption("CONTOH-A");
+    await expect(
+      page.locator("#ssk-duty-line-0-fundingSource-error")
+    ).toBeHidden();
+    await expect(funding(page, 0)).not.toHaveAttribute("aria-invalid", "true");
+    await account(page, 1).selectOption("");
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+    expect(only(await requests(page), "PUT", COSTS_PATH)).toHaveLength(1);
+  });
+
+  test("TST-079-6: without an active funding source the step says who fills the list", async ({
+    page
+  }) => {
+    await forceBody(
+      page,
+      "GET",
+      BUDGET_CODES,
+      200,
+      ok({
+        items: [budgetCode({ status: "inactive" })],
+        canManage: false
+      })
+    );
+    await openOrder(page, { hasCost: false }, "", NO_COSTS);
+    await step(page, "costs");
+    await expect(page.locator("#ssk-duty-no-funding")).toHaveText(
+      "Belum ada sumber dana yang dapat dipilih. Daftarnya diisi admin lembaga dinas."
+    );
+    await expect(page.locator("#ssk-duty-add-line")).toHaveCount(0);
+  });
+
+  test("a list the author's account may not read yet names who can change that, and offers no retry", async ({
+    page
+  }) => {
+    await forceError(page, "GET", BUDGET_CODES, 403, "ACCESS_DENIED");
+    await openCosts(page);
+    await expect(page.locator("#ssk-duty-budget-problem")).toHaveText(
+      "Akun Anda belum diberi izin membaca daftar sumber dana dan kode rekening, jadi biaya belum dapat diisi. Minta admin tenant memberikannya."
+    );
+    await expect(page.locator("[data-ssk-retry-budget]")).toHaveCount(0);
+    await expect(page.locator("#ssk-duty-add-line")).toHaveCount(0);
+    await expect(funding(page, 0)).toHaveValue("CONTOH-A");
+  });
+
+  test("a list that cannot be read keeps the lines and what was typed, and can be read again", async ({
+    page
+  }) => {
+    await forceError(page, "GET", BUDGET_CODES, 429, "RATE_LIMITED");
+    await openCosts(page);
+    await expect(page.locator("#ssk-duty-budget-problem")).toContainText(
+      LOAD_FAILED
+    );
+    await expect(funding(page, 0)).toHaveValue("CONTOH-A");
+    await expect(funding(page, 0).locator("option:checked")).toHaveText(
+      "CONTOH-A"
+    );
+    await expect(
+      page.locator("#ssk-duty-line-0-fundingSource-error")
+    ).toBeHidden();
+    await expect(page.locator("#ssk-duty-add-line")).toHaveCount(0);
+    await page.locator("#ssk-duty-line-0-quantity").fill("7");
+    await page.locator("[data-ssk-retry-budget]").click();
+
+    await expect(page.locator("#ssk-duty-budget-problem")).toHaveCount(0);
+    await expect(funding(page, 0).locator("option:checked")).toHaveText(
+      "CONTOH-A, Sumber dana contoh A"
+    );
+    await expect(page.locator("#ssk-duty-line-0-quantity")).toHaveValue("7");
+    await expect(page.locator("#ssk-duty-add-line")).toBeVisible();
+  });
+
+  test("TST-079-3: a save the server refuses for a code marks that field and reads the list again", async ({
+    page
+  }) => {
+    await openCosts(page);
+    await forceError(page, "PUT", COSTS_PATH, 400, "VALIDATION_ERROR", {
+      fields: [{ field: "lines.1.fundingSource", message: "Tidak aktif." }]
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(
+      page.locator("#ssk-duty-line-1-fundingSource-error")
+    ).toHaveText(NOT_LISTED);
+    await expect(funding(page, 1)).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#ssk-duty-costs-summary")).toContainText(
+      NOT_LISTED
+    );
+    expect(only(await requests(page), "GET", BUDGET_CODES)).toHaveLength(2);
+  });
+
+  test("TST-079-5: a refused submission names the cost line, leads to it, and can be sent again", async ({
+    page
+  }) => {
+    const noConflicts = () =>
+      forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+
+    await openOrder(page, { hasCost: true });
+    await noConflicts();
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      400,
+      "VALIDATION_ERROR",
+      { fields: [{ field: "lines.1.fundingSource", message: "Tidak aktif." }] }
+    );
+    await page.locator("#ssk-duty-submit").click();
+    const missing = page.locator(
+      '#ssk-duty-missing [data-missing="line.1.fundingSource"]'
+    );
+
+    await expect(missing).toContainText(
+      "Sumber dana baris biaya 2 tidak ada di daftar atau sudah tidak aktif."
+    );
+    await missing.locator("button").click();
+    await expect(
+      page.locator("#ssk-duty-line-1-fundingSource-error")
+    ).toHaveText(NOT_LISTED);
+    await expect(page.locator("#ssk-duty-costs-summary")).toContainText(
+      "Sumber dana"
+    );
+    await funding(page, 1).selectOption("CONTOH-B");
+    await forceOrder(page, { hasCost: true });
+    await noConflicts();
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
+  test("the list is asked for only by who may change the costs of a draft", async ({
+    page
+  }) => {
+    await openCosts(page, costs().lines, "&without=costsUpdate");
+    await expect(funding(page, 0)).toBeDisabled();
+    await expect(funding(page, 0)).toHaveValue("CONTOH-A");
+    await expect(
+      page.locator("#ssk-duty-line-0-fundingSource-error")
+    ).toBeHidden();
+    await openOrder(page, { status: "in_review", hasCost: true });
+    expect(only(await requests(page), "GET", BUDGET_CODES)).toHaveLength(0);
   });
 });
 

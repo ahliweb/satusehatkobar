@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.4`
+- Version: `v0.1.5`
 - Last updated: `2026-12-23`
-- Changeset: `SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Changeset: `SOP-009 baru: mengisi daftar sumber dana dan kode rekening (REQ-079, #260). Sebelumnya: SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -138,7 +138,21 @@ ST memakai isian pada hari pengajuannya. Bila perubahan harus ikut tercetak pada
 
 Pegawai yang pindah unit dicatat ulang oleh lembaga barunya mulai hari kepindahannya, dengan tanggal mulai paling awal hari itu. Mutasinya sendiri boleh dicatat di data kepegawaian lebih awal: sampai harinya SSK memakai unit lamanya, dan lembaga lama tidak dapat mencatat jabatan yang mulai pada atau sesudah hari itu.
 
+## SOP-009 Mengisi daftar sumber dana dan kode rekening
+
+Pelakunya admin lembaga dinas. Lakukan sebelum ST berbiaya yang pertama, saat tahun anggaran berganti, dan saat puskesmas atau UPTD meminta sumber dana yang belum ada, misalnya BLUD.
+
+1. Minta daftar resminya kepada bagian keuangan: kode dan keterangan setiap sumber dana dan kode rekening perjalanan dinas.
+2. Buka Sumber dana dan rekening, lalu pilih Tambah butir. Tulis kodenya persis seperti pada dokumen anggaran, karena kode itulah yang tercetak pada SPD. Keterangannya dibaca pembuat ST saat memilih.
+3. Nonaktifkan butir yang tidak dipakai lagi. Butir tidak dihapus dan kodenya tidak dapat diubah; bila kodenya salah, termasuk huruf besar kecilnya, nonaktifkan lalu tambahkan yang benar.
+
+Butir nonaktif tidak dapat dipilih lagi. Draf yang memakainya baru dapat diajukan setelah pembuatnya memilih butir lain. ST yang sudah diajukan dan surat yang sudah terbit tidak berubah.
+
 ## Changelog
+
+### 2026-12-23 - v0.1.5
+
+- SOP-009 baru: mengisi daftar sumber dana dan kode rekening (REQ-079, OD-05, #260).
 
 ### 2026-12-23 - v0.1.4
 

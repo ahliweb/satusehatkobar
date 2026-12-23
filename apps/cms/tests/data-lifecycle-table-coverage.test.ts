@@ -681,7 +681,10 @@ describe("the real repository", () => {
       // position and travel class of an employee, writable since `sql/9029`:
       // authored by an administrator, a replaced entry is voided and kept, retained
       // until OD-09 is decided.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(79);
+      // **+1 (cap 80) since Satu Sehat Kobar (issue #260).** The shared list of
+      // funding sources and account codes: at most five hundred per kind, authored by
+      // one administrator, deactivated and never deleted.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(80);
     });
 
     test("every entry names a table that really exists in sql/", () => {

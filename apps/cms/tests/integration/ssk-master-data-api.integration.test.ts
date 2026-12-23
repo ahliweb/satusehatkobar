@@ -27,6 +27,11 @@
  *   TST-078-4  an employee of another institution is answered like an unknown one.
  *   TST-078-8  after a transfer the new institution enters no day before it.
  *   TST-078-9  before a recorded transfer the present institution enters no day from it on.
+ *   TST-079-1  an entry the administrator of the dinas adds to the shared list of funding
+ *              sources and account codes is read in every institution (issue #260).
+ *   TST-079-2  the administrator of another institution cannot fill that list.
+ *   TST-079-7  an active code is not listed again in another letter case.
+ *   TST-079-8  a code added in the wrong letter case can be replaced.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -57,6 +62,7 @@ import {
 import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
+import { BUDGET_CODES_PER_KIND_MAX } from "../../src/modules/ssk/domain/budget-code-validation";
 import { STAFF_POSITION_MESSAGES } from "../../src/modules/ssk/domain/staff-position-validation";
 import { POST as setupInitialize } from "../../src/pages/api/v1/setup/initialize";
 import {
@@ -65,6 +71,11 @@ import {
 } from "../../src/pages/api/v1/ssk/office-holders/index";
 import { POST as revokeHolder } from "../../src/pages/api/v1/ssk/office-holders/[officeHolderId]/revoke";
 import { GET as searchAccounts } from "../../src/pages/api/v1/ssk/accounts";
+import { PATCH as updateBudgetCode } from "../../src/pages/api/v1/ssk/budget-codes/[budgetCodeId]";
+import {
+  POST as createBudgetCode,
+  GET as listBudgetCodes
+} from "../../src/pages/api/v1/ssk/budget-codes/index";
 import { GET as searchOffices } from "../../src/pages/api/v1/ssk/offices";
 import {
   GET as listPositions,
@@ -140,7 +151,9 @@ const UNIT_PERMISSIONS = [
   "ssk.units.manage",
   "ssk.office_holders.read",
   "ssk.office_holders.assign",
-  "ssk.office_holders.revoke"
+  "ssk.office_holders.revoke",
+  "ssk.budget_codes.read",
+  "ssk.budget_codes.manage"
 ] as const;
 
 async function seedActor(
@@ -417,14 +430,14 @@ async function seedFixture(): Promise<Fixture> {
   const pegawai = await seedActor(
     "pegawai",
     "ssk_pegawai",
-    ["ssk.units.read"],
+    ["ssk.units.read", "ssk.budget_codes.read"],
     "Pegawai Contoh 01",
     oBid
   );
   const auditor = await seedActor(
     "auditor",
     "ssk_auditor",
-    ["ssk.units.read", "ssk.office_holders.read"],
+    ["ssk.units.read", "ssk.office_holders.read", "ssk.budget_codes.read"],
     "Auditor Contoh 01"
   );
   const noRole = await seedActor("norole", null, [], "Pegawai Contoh 02");
@@ -2058,6 +2071,363 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
           )
         ).status
       ).toBe(201);
+    });
+  });
+
+  // --- the shared list: sskBudgetCodeList, sskBudgetCodeCreate, sskBudgetCodeUpdate ----------
+
+  describe("shared budget codes (issue #260, REQ-079)", () => {
+    const PATH = "/api/v1/ssk/budget-codes";
+    type Entry = {
+      id: string;
+      kind: string;
+      code: string;
+      name: string;
+      status: string;
+      rowVersion: number;
+    };
+
+    const bodyOf = (over: Record<string, unknown> = {}) => ({
+      kind: "funding_source",
+      code: "CONTOH-A",
+      name: "Sumber dana contoh A",
+      ...over
+    });
+    const changeOf = (entry: Entry, over: Record<string, unknown> = {}) => ({
+      name: entry.name,
+      status: entry.status,
+      rowVersion: entry.rowVersion,
+      ...over
+    });
+    const list = (token: string | null) =>
+      call<{ items: Entry[]; canManage: boolean }>(
+        listBudgetCodes,
+        "GET",
+        PATH,
+        token
+      );
+    const add = (token: string | null, body: unknown, key?: string | null) =>
+      call<Entry>(createBudgetCode, "POST", PATH, token, { body, key });
+    const change = (
+      token: string | null,
+      id: string,
+      body: unknown,
+      key?: string | null
+    ) =>
+      call<Entry>(updateBudgetCode, "PATCH", `${PATH}/${id}`, token, {
+        params: { budgetCodeId: id },
+        body,
+        key
+      });
+    const added = async (over: Record<string, unknown> = {}) => {
+      const reply = await add(fx.dinasAdmin.token, bodyOf(over));
+
+      expect(reply.status).toBe(201);
+
+      return reply.body.data!;
+    };
+    const fieldsOf = (reply: { body: Envelope }) =>
+      ((reply.body.error?.details?.fields ?? []) as { field: string }[]).map(
+        (entry) => entry.field
+      );
+    const stored = async () =>
+      (await admin()`
+        SELECT code, status, row_version FROM awcms_ssk_budget_codes
+        WHERE tenant_id = ${tenantId} ORDER BY code COLLATE "C"
+      `) as { code: string; status: string; row_version: number }[];
+    const UNKNOWN = "00000000-0000-4000-8000-000000000999";
+
+    beforeEach(async () => {
+      if (!handlerReady) return;
+      // An entry is never deleted, whoever asks; a test starts from an empty table.
+      await admin()`TRUNCATE awcms_ssk_budget_codes`;
+    });
+
+    test("default-deny: no token is 401 and no SSK role is 403; an employee and an auditor read and do not write", async () => {
+      if (!handlerReady) return;
+      const entry = await added();
+
+      for (const [token, read, write] of [
+        [null, 401, 401],
+        [fx.noRole.token, 403, 403],
+        [fx.pegawai.token, 200, 403],
+        [fx.auditor.token, 200, 403]
+      ] as const) {
+        expect((await list(token)).status).toBe(read);
+        expect((await add(token, bodyOf({ code: "CONTOH-B" }))).status).toBe(
+          write
+        );
+        expect(
+          (await change(token, entry.id, changeOf(entry, { name: "Lain" })))
+            .status
+        ).toBe(write);
+      }
+
+      expect(await stored()).toEqual([
+        { code: "CONTOH-A", status: "active", row_version: 1 }
+      ]);
+    });
+
+    test("TST-079-1: what the administrator of the dinas adds is read in every institution, and only the dinas is told it may fill the list", async () => {
+      if (!handlerReady) return;
+      const account = await added({ kind: "account_code", code: "9.9.99.01" });
+      const funding = await added({ code: " CONTOH-A " });
+
+      expect(funding).toEqual({
+        id: expect.any(String),
+        kind: "funding_source",
+        code: "CONTOH-A",
+        name: "Sumber dana contoh A",
+        status: "active",
+        rowVersion: 1
+      });
+
+      for (const [actor, canManage] of [
+        [fx.dinasAdmin, true],
+        [fx.pkm1Admin, false],
+        [fx.labAdmin, false],
+        [fx.pegawai, false],
+        [fx.auditor, false]
+      ] as const) {
+        const reply = await list(actor.token);
+
+        expect(reply.status).toBe(200);
+        expect(reply.body.data).toEqual({
+          items: [funding, account],
+          canManage
+        });
+      }
+    });
+
+    test("TST-079-2: the administrator of another institution is 403, also about an entry that does not exist, and nothing changes", async () => {
+      if (!handlerReady) return;
+      const entry = await added();
+
+      for (const actor of [fx.pkm1Admin, fx.labAdmin]) {
+        for (const reply of [
+          await add(actor.token, bodyOf({ code: "CONTOH-B" })),
+          await change(
+            actor.token,
+            entry.id,
+            changeOf(entry, { status: "inactive" })
+          ),
+          await change(actor.token, UNKNOWN, changeOf(entry))
+        ]) {
+          expect(reply.status).toBe(403);
+          expect(reply.body.error!.code).toBe("ACCESS_DENIED");
+        }
+      }
+
+      expect(await stored()).toEqual([
+        { code: "CONTOH-A", status: "active", row_version: 1 }
+      ]);
+    });
+
+    test("validation: each field that is wrong is named; the kind and the code of an entry are not fields of a change", async () => {
+      if (!handlerReady) return;
+      const entry = await added();
+      const refused = await add(fx.dinasAdmin.token, {
+        kind: "other",
+        code: " ",
+        name: "x".repeat(161),
+        note: "tidak dikenal"
+      });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body.error!.code).toBe("VALIDATION_ERROR");
+      expect(fieldsOf(refused).sort()).toEqual([
+        "code",
+        "kind",
+        "name",
+        "note"
+      ]);
+      expect(
+        fieldsOf(
+          await add(
+            fx.dinasAdmin.token,
+            bodyOf({ kind: "account_code", code: "9".repeat(41) })
+          )
+        )
+      ).toEqual(["code"]);
+
+      const moved = await change(
+        fx.dinasAdmin.token,
+        entry.id,
+        changeOf(entry, { kind: "account_code", code: "CONTOH-B" })
+      );
+
+      expect(moved.status).toBe(400);
+      expect(fieldsOf(moved).sort()).toEqual(["code", "kind"]);
+      expect(
+        (await change(fx.dinasAdmin.token, "bukan-uuid", changeOf(entry)))
+          .status
+      ).toBe(400);
+      expect(await stored()).toHaveLength(1);
+    });
+
+    test("TST-079-8: a code in the wrong letter case is switched off and added again; switched on next to the right one it is 409 DUPLICATE_CODE", async () => {
+      if (!handlerReady) return;
+      const wrong = await added({ code: "Contoh-a" });
+      const off = await change(
+        fx.dinasAdmin.token,
+        wrong.id,
+        changeOf(wrong, { status: "inactive" })
+      );
+
+      await added();
+
+      const twin = await change(
+        fx.dinasAdmin.token,
+        wrong.id,
+        changeOf(off.body.data!, { status: "active" })
+      );
+
+      expect(twin.status).toBe(409);
+      expect(twin.body.error!.code).toBe("DUPLICATE_CODE");
+      expect(await stored()).toEqual([
+        { code: "CONTOH-A", status: "active", row_version: 1 },
+        { code: "Contoh-a", status: "inactive", row_version: 2 }
+      ]);
+
+      // The two always stand in one order, whichever was written last.
+      const codes = (await list(fx.pegawai.token)).body.data!.items.map(
+        (item) => item.code
+      );
+
+      expect(codes).toEqual(["CONTOH-A", "Contoh-a"]);
+    });
+
+    test("TST-079-7: an active code in another letter case is 409 DUPLICATE_CODE; a kind that is full is 409 STATE_CONFLICT", async () => {
+      if (!handlerReady) return;
+      await added();
+
+      const duplicate = await add(
+        fx.dinasAdmin.token,
+        bodyOf({ code: "contoh-a" })
+      );
+
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error!.code).toBe("DUPLICATE_CODE");
+
+      await admin()`
+        INSERT INTO awcms_ssk_budget_codes (tenant_id, kind, code, name, created_by)
+        SELECT ${tenantId}, 'account_code', 'CONTOH.' || n, 'Keterangan', ${fx.dinasAdmin.userId}::uuid
+        FROM generate_series(1, ${BUDGET_CODES_PER_KIND_MAX}::int) AS n
+      `;
+
+      const full = await add(
+        fx.dinasAdmin.token,
+        bodyOf({ kind: "account_code", code: "9.9.99.01" })
+      );
+
+      expect(full.status).toBe(409);
+      expect(full.body.error!.code).toBe("STATE_CONFLICT");
+    });
+
+    test("a change needs the version that was read: a stale one is 409, an unknown entry is 404", async () => {
+      if (!handlerReady) return;
+      const entry = await added();
+      const off = await change(
+        fx.dinasAdmin.token,
+        entry.id,
+        changeOf(entry, { name: "Keterangan baru", status: "inactive" })
+      );
+
+      expect(off.status).toBe(200);
+      expect(off.body.data).toEqual({
+        ...entry,
+        name: "Keterangan baru",
+        status: "inactive",
+        rowVersion: 2
+      });
+
+      const stale = await change(
+        fx.dinasAdmin.token,
+        entry.id,
+        changeOf(entry)
+      );
+
+      expect(stale.status).toBe(409);
+      expect(stale.body.error!.code).toBe("STALE_VERSION");
+      expect(
+        (await change(fx.dinasAdmin.token, UNKNOWN, changeOf(entry))).status
+      ).toBe(404);
+      expect((await list(fx.pegawai.token)).body.data!.items).toEqual([
+        off.body.data!
+      ]);
+    });
+
+    test("idempotency: the same key replays the answer; another request with that key is 409; no key is 400", async () => {
+      if (!handlerReady) return;
+      const key = "md-budget-code-1";
+      const first = await add(fx.dinasAdmin.token, bodyOf(), key);
+      const replay = await add(fx.dinasAdmin.token, bodyOf(), key);
+      const other = await add(
+        fx.dinasAdmin.token,
+        bodyOf({ code: "CONTOH-B" }),
+        key
+      );
+
+      expect(first.status).toBe(201);
+      expect(replay.status).toBe(201);
+      expect(replay.body.data).toEqual(first.body.data!);
+      expect(other.status).toBe(409);
+      expect(other.body.error!.code).toBe("IDEMPOTENCY_CONFLICT");
+      expect((await add(fx.dinasAdmin.token, bodyOf(), null)).status).toBe(400);
+      expect(await stored()).toHaveLength(1);
+
+      const entry = first.body.data!;
+      const changeKey = "md-budget-code-2";
+      const once = await change(
+        fx.dinasAdmin.token,
+        entry.id,
+        changeOf(entry, { status: "inactive" }),
+        changeKey
+      );
+      const twice = await change(
+        fx.dinasAdmin.token,
+        entry.id,
+        changeOf(entry, { status: "inactive" }),
+        changeKey
+      );
+
+      expect([once.status, twice.status]).toEqual([200, 200]);
+      expect(twice.body.data).toEqual(once.body.data!);
+      expect((await stored())[0]!.row_version).toBe(2);
+    });
+
+    test("the audit rows of the writes name the entry by id and carry codes only", async () => {
+      if (!handlerReady) return;
+      const entry = await added();
+
+      await change(
+        fx.dinasAdmin.token,
+        entry.id,
+        changeOf(entry, { status: "inactive" })
+      );
+
+      expect(await auditRows("ssk.budget_code.created", entry.id)).toEqual([
+        {
+          severity: "info",
+          message: "SSK shared budget code created",
+          attributes: {
+            operationId: "sskBudgetCodeCreate",
+            permissionKey: "ssk.budget_codes.manage",
+            status: "active"
+          }
+        }
+      ]);
+      expect(await auditRows("ssk.budget_code.updated", entry.id)).toEqual([
+        {
+          severity: "info",
+          message: "SSK shared budget code updated",
+          attributes: {
+            operationId: "sskBudgetCodeUpdate",
+            permissionKey: "ssk.budget_codes.manage",
+            status: "inactive"
+          }
+        }
+      ]);
     });
   });
 

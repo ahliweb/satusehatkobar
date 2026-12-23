@@ -1,11 +1,11 @@
 {
   "packVersion": 1,
-  "contractSha256": "ff2facf49cb8f702fbed27a241aea25af9abd1b5358ad33c4dac8612b48193a0",
+  "contractSha256": "3851b84585574119072c86a235981c57f5369158117ce20fce23f2f28609ae87",
   "summary": {
-    "operations": 1122,
-    "fixtures": 2723,
+    "operations": 1125,
+    "fixtures": 2730,
     "declared": 13,
-    "generated": 2710,
+    "generated": 2717,
     "skipped": 22
   },
   "sharedResponses": {
@@ -58698,6 +58698,155 @@
           "decision": "approve",
           "reason": "examplexxx",
           "contentSha256": "examplexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    },
+    "GET /api/v1/ssk/budget-codes": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000000",
+                  "kind": "funding_source",
+                  "code": "example",
+                  "name": "example",
+                  "status": "active",
+                  "rowVersion": 1
+                }
+              ],
+              "canManage": true
+            },
+            "meta": {}
+          }
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskBudgetCodeList"
+    },
+    "POST /api/v1/ssk/budget-codes": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "kind": "funding_source",
+              "code": "example",
+              "name": "example",
+              "status": "active",
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskBudgetCodeCreate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "kind": "funding_source",
+          "code": "example",
+          "name": "example"
+        }
+      }
+    },
+    "PATCH /api/v1/ssk/budget-codes/{budgetCodeId}": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "id": "00000000-0000-4000-8000-000000000000",
+              "kind": "funding_source",
+              "code": "example",
+              "name": "example",
+              "status": "active",
+              "rowVersion": 1
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskBudgetCodeUpdate",
+      "request": {
+        "contentType": "application/json",
+        "source": "generated",
+        "value": {
+          "name": "example",
+          "status": "active",
+          "rowVersion": 1
         }
       }
     },

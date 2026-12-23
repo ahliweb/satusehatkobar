@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.1`
-- Last updated: `2026-12-22`
-- Changeset: `ERD S1 memuat tabel bagian putaran; jumlahnya 21 tabel. Sebelumnya: Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
+- Version: `v0.3.2`
+- Last updated: `2026-12-23`
+- Changeset: `ERD S1 memuat daftar sumber dana dan kode rekening; jumlahnya 22 tabel (REQ-079, #260). Sebelumnya: ERD S1 memuat tabel bagian putaran; jumlahnya 21 tabel. Sebelumnya: Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
 
 Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Sebagian tabel ini sudah ada di database (lihat [status.md](status.md)).
 
@@ -23,6 +23,7 @@ erDiagram
     DUTY_ORDERS ||--|{ DUTY_ORDER_MEMBERS : menugaskan
     DUTY_ORDERS ||--|{ DUTY_ORDER_DESTINATIONS : menuju
     DUTY_ORDERS ||--o{ DUTY_ORDER_COST_LINES : merencanakan
+    BUDGET_CODES |o..o{ DUTY_ORDER_COST_LINES : disalin
     DUTY_ORDERS ||--o{ DUTY_ORDER_ROUNDS : diajukan
     DUTY_ORDER_ROUNDS ||--o{ DUTY_ORDER_ROUND_PARTS : memuat
     APPROVAL_POLICIES ||--|{ APPROVAL_POLICY_STEPS : menyusun
@@ -37,7 +38,7 @@ erDiagram
     DOCUMENTS ||--o{ DOCUMENT_FILES : dipindai
 ```
 
-Diagram menunjukkan 21 tabel slice S1 dengan ST sebagai pusat; putaran memisahkan isi yang diajukan dari draf yang masih dapat berubah.
+Diagram menunjukkan 22 tabel slice S1 dengan ST sebagai pusat; putaran memisahkan isi yang diajukan dari draf yang masih dapat berubah. Garis putus-putus berarti baris biaya menyalin kode butirnya, tanpa kunci asing: baris lama dan surat yang terbit tidak bergantung pada daftar itu (REQ-079).
 
 ### Slice E1: akses mitra
 
@@ -118,6 +119,10 @@ Provinsi sampai desa atau kelurahan memakai data wilayah nasional di platform (`
 Tidak ada data nyata di repo. Unit, pejabat, dan templat daerah dimasukkan admin lewat layar, atau lewat impor yang dirancang bila jumlahnya membutuhkan. Uji memakai nama seperti "Pegawai Contoh 01".
 
 ## Changelog
+
+### 2026-12-23 - v0.3.2
+
+- ERD slice S1: `awcms_ssk_budget_codes` ditambahkan; jumlahnya 22 tabel (REQ-079, #260).
 
 ### 2026-12-22 - v0.3.1
 

@@ -45,6 +45,7 @@ import {
   setupIntegrationDatabase,
   teardownIntegrationDatabase
 } from "./harness";
+import { seedBudgetCodes } from "./ssk-budget-code-fixtures";
 import {
   seedPublishedPolicy,
   seedPublishedTemplate
@@ -375,6 +376,12 @@ async function seedWorld(): Promise<World> {
       effectiveFrom: "2026-01-01"
     });
   }
+
+  await seedBudgetCodes(sql, {
+    tenantId: TENANT,
+    createdBy: users.auditor,
+    fundingSources: ["Sumber Contoh"]
+  });
 
   return { users, employments, units, offices: { a: offA, b: offB } };
 }

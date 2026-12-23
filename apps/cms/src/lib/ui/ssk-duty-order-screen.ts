@@ -41,6 +41,7 @@ import { onAction, onSubmitAll, type SubmitContext } from "./admin-form-client";
 import {
   SSK_COST_COMPONENTS,
   type SskApi,
+  type SskBudgetCode,
   type SskConflict,
   type SskCostComponent,
   type SskCosts,
@@ -51,16 +52,22 @@ import {
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
 import { COMPONENT_KEY, formatPeriod } from "./ssk-duty-order-display";
 import {
+  BUDGET_CODE_KIND,
   WIZARD_STEPS,
+  activeBudgetCodes,
+  budgetCodeState,
   checkBasics,
   checkCosts,
   checkDestinations,
+  costLineOfMissing,
   formatMoney,
   isEditable,
   missingForSubmission,
+  serverMissingItem,
   splitConflicts,
   type BasicsError,
   type BasicsField,
+  type BudgetCodeField,
   type CostRow,
   type DestinationRow,
   type DutyOrderCapabilities,
@@ -113,7 +120,9 @@ const STEP_KEY: Record<WizardStepId, SskDutyOrderTextKey> = {
   costs: "stepCosts",
   review: "stepReview"
 };
-const MISSING_KEY: Record<MissingItem, SskDutyOrderTextKey> = {
+/** The missing items that are a part of the order itself, not of one cost line. */
+type OrderItem = Exclude<MissingItem, `line.${string}`>;
+const MISSING_KEY: Record<OrderItem, SskDutyOrderTextKey> = {
   title: "missTitle",
   task: "missTask",
   basis: "missBasis",
@@ -124,7 +133,7 @@ const MISSING_KEY: Record<MissingItem, SskDutyOrderTextKey> = {
   transportMode: "missTransportMode"
 };
 /** The step where each missing item is fixed. */
-const MISSING_STEP: Record<MissingItem, WizardStepId> = {
+const MISSING_STEP: Record<OrderItem, WizardStepId> = {
   title: "basics",
   task: "basics",
   basis: "basics",
@@ -133,18 +142,6 @@ const MISSING_STEP: Record<MissingItem, WizardStepId> = {
   destinations: "destinations",
   departFrom: "costs",
   transportMode: "costs"
-};
-/** What the server calls a field, as a missing item. */
-const SERVER_FIELD_ITEM: Record<string, MissingItem> = {
-  title: "title",
-  taskText: "task",
-  basisText: "basis",
-  startsOn: "period",
-  endsOn: "period",
-  members: "members",
-  destinations: "destinations",
-  departFrom: "departFrom",
-  transportMode: "transportMode"
 };
 const BASICS_ERROR_KEY: Record<BasicsError, SskDutyOrderTextKey> = {
   required: "errRequired",
@@ -159,6 +156,13 @@ const DESTINATIONS_MAX = 30;
 const COST_LINES_MAX = 300;
 
 type CostsState = "none" | "ok" | "denied" | "error";
+/** The shared list of funding sources and account codes, as far as it was read. */
+type BudgetState = "none" | "loading" | "ok" | "denied" | "error";
+
+const MISSING_LINE_KEY: Record<BudgetCodeField, SskDutyOrderTextKey> = {
+  fundingSource: "missFundingSource",
+  accountCode: "missAccountCode"
+};
 
 export async function mountSskDutyOrder(
   root: HTMLElement,
@@ -185,6 +189,8 @@ export async function mountSskDutyOrder(
     order: null as SskDutyOrder | null,
     costs: null as SskCosts | null,
     costsState: "none" as CostsState,
+    budgetCodes: [] as SskBudgetCode[],
+    budgetState: "none" as BudgetState,
     step: "basics" as WizardStepId,
     basics: {
       title: "",
@@ -296,6 +302,22 @@ export async function mountSskDutyOrder(
       state.costsState = result.code === "ACCESS_DENIED" ? "denied" : "error";
   }
 
+  /** Read only for who may change the costs of an editable order (REQ-079). */
+  async function loadBudgetCodes(): Promise<void> {
+    state.budgetCodes = [];
+    state.budgetState = "none";
+    if (!editable() || !caps.costsRead || !caps.costsUpdate) return;
+    state.budgetState = "loading";
+    const result = await api.listBudgetCodes();
+
+    if (result.ok) state.budgetCodes = result.data.items;
+    state.budgetState = result.ok
+      ? "ok"
+      : result.code === "ACCESS_DENIED"
+        ? "denied"
+        : "error";
+  }
+
   async function reload(): Promise<boolean> {
     fill(
       body,
@@ -336,7 +358,7 @@ export async function mountSskDutyOrder(
       return false;
     }
     adopt(result.data);
-    await loadCosts(result.data);
+    await Promise.all([loadCosts(result.data), loadBudgetCodes()]);
     state.conflicts = null;
     state.conflictsFailed = false;
     previewHost.dataset.loaded = "";
@@ -512,6 +534,7 @@ export async function mountSskDutyOrder(
       if (form && summary)
         showErrors(summary, form, specs, pending, say("errSummary"));
     }
+    markUnlistedCodes();
   }
 
   function harvest(): void {
@@ -1177,6 +1200,10 @@ export async function mountSskDutyOrder(
     const rows = state.costRows;
     const saved = state.costs;
     const editableCosts = caps.costsUpdate;
+    const listRead = state.budgetState === "ok";
+    const noFunding =
+      listRead &&
+      activeBudgetCodes(state.budgetCodes, "funding_source").length === 0;
 
     return section(
       "ssk-duty-costs",
@@ -1185,6 +1212,13 @@ export async function mountSskDutyOrder(
         "costs",
         editableCosts ? saveButton() : continueButton(),
         formNote({ class: "cell-muted" }, say("costsIntro")),
+        budgetProblem(),
+        noFunding
+          ? formNote(
+              { id: "ssk-duty-no-funding", class: "state-notice" },
+              say("noFundingSource")
+            )
+          : null,
         rows.length === 0
           ? formNote(
               { id: "ssk-duty-cost-empty", class: "cell-muted" },
@@ -1194,7 +1228,7 @@ export async function mountSskDutyOrder(
         ...rows.map((row, index) =>
           costLineGroup(row, index, saved, editableCosts)
         ),
-        editableCosts
+        editableCosts && listRead && !noFunding
           ? toolRow(
               toolButton(say("addLine"), {
                 id: "ssk-duty-add-line",
@@ -1242,6 +1276,113 @@ export async function mountSskDutyOrder(
           : null
       )
     );
+  }
+
+  function budgetProblem(): HTMLElement | null {
+    const denied = state.budgetState === "denied";
+
+    if (!denied && state.budgetState !== "error") return null;
+
+    return el(
+      "div",
+      { id: "ssk-duty-budget-problem" },
+      formNote(
+        { class: "state-notice state-notice--error", role: "alert" },
+        say(denied ? "budgetCodesDenied" : "budgetCodesFailed")
+      ),
+      denied ? null : toolButton(say("retry"), { "data-ssk-retry-budget": "" })
+    );
+  }
+
+  /**
+   * The list of one code field of a cost line: the active entries, and the stored
+   * code whatever became of it, so a draft never loses what it holds unseen.
+   */
+  function codeList(
+    codeField: BudgetCodeField,
+    stored: string,
+    disabled: boolean
+  ): HTMLElement {
+    const kind = BUDGET_CODE_KIND[codeField];
+    const listRead = state.budgetState === "ok";
+    const options = activeBudgetCodes(state.budgetCodes, kind).map((entry) => ({
+      value: entry.code,
+      label: `${entry.code}, ${entry.name}`
+    }));
+
+    if (stored !== "" && !options.some((option) => option.value === stored)) {
+      const entry = state.budgetCodes.find(
+        (other) => other.kind === kind && other.code === stored
+      );
+      const label = entry ? `${entry.code}, ${entry.name}` : stored;
+
+      options.push({
+        value: stored,
+        label: !listRead
+          ? label
+          : say(entry ? "codeInactive" : "codeUnlisted", { option: label })
+      });
+    }
+
+    return el(
+      "select",
+      { disabled },
+      ...[
+        {
+          value: "",
+          label: say(
+            codeField === "fundingSource" ? "fundingChoose" : "accountNone"
+          )
+        },
+        ...options
+      ].map((option) =>
+        el(
+          "option",
+          { value: option.value, selected: option.value === stored },
+          option.label
+        )
+      )
+    );
+  }
+
+  /** A stored code that may no longer be chosen says so at once, under its field. */
+  function markCode(list: HTMLSelectElement, codeField: BudgetCodeField): void {
+    const bad =
+      state.budgetState === "ok" &&
+      list.value !== "" &&
+      budgetCodeState(
+        state.budgetCodes,
+        BUDGET_CODE_KIND[codeField],
+        list.value
+      ) !== "active";
+    const error = panel.querySelector<HTMLElement>(`#${list.id}-error`);
+
+    if (!error) return;
+    if (bad) {
+      error.textContent = say("errBudgetCode");
+      list.setAttribute("aria-invalid", "true");
+    } else {
+      list.removeAttribute("aria-invalid");
+    }
+    error.hidden = !bad;
+  }
+
+  function markUnlistedCodes(): void {
+    if (state.step !== "costs" || state.budgetState !== "ok") return;
+
+    for (const codeField of Object.keys(
+      BUDGET_CODE_KIND
+    ) as BudgetCodeField[]) {
+      panel
+        .querySelectorAll<HTMLSelectElement>(`select[id$='-${codeField}']`)
+        .forEach((list) => {
+          // A field the server refused keeps its mark, whatever the list says.
+          if (list.getAttribute("aria-invalid") !== "true") {
+            markCode(list, codeField);
+          }
+          list.addEventListener("change", () => markCode(list, codeField));
+        });
+    }
   }
 
   function costLineGroup(
@@ -1300,20 +1441,11 @@ export async function mountSskDutyOrder(
       fieldRow(
         field(
           { id: id("fundingSource"), label: say("fieldFunding") },
-          el("input", {
-            type: "text",
-            value: row.fundingSource,
-            disabled: !editableCosts
-          }),
-          say("hintFunding")
+          codeList("fundingSource", row.fundingSource, !editableCosts)
         ),
         field(
           { id: id("accountCode"), label: say("fieldAccount") },
-          el("input", {
-            type: "text",
-            value: row.accountCode,
-            disabled: !editableCosts
-          })
+          codeList("accountCode", row.accountCode, !editableCosts)
         )
       ),
       fieldRow(
@@ -1376,7 +1508,8 @@ export async function mountSskDutyOrder(
     const checked = checkCosts({
       rows: state.costRows,
       departFrom: state.departFrom,
-      transportMode: state.transportMode
+      transportMode: state.transportMode,
+      codes: state.budgetState === "ok" ? state.budgetCodes : undefined
     });
 
     if (!checked.ok) {
@@ -1384,7 +1517,8 @@ export async function mountSskDutyOrder(
       const words = {
         required: say("errRequired"),
         decimal: say("errDecimal"),
-        quantityPositive: say("errQuantityPositive")
+        quantityPositive: say("errQuantityPositive"),
+        notListed: say("errBudgetCode")
       };
 
       for (const [index, row] of Object.entries(checked.errors.rows)) {
@@ -1418,21 +1552,36 @@ export async function mountSskDutyOrder(
       }
       const errors: FieldErrors = {};
       const fields = result.details?.fields;
+      let codeRefused = false;
 
       if (Array.isArray(fields)) {
         for (const entry of fields as { field?: string }[]) {
           const match = /^lines\.(\d+)\.(\w+)$/.exec(entry.field ?? "");
+          const code =
+            match !== null && Object.hasOwn(BUDGET_CODE_KIND, match[2]!);
 
+          codeRefused ||= code;
           if (match)
-            errors[`ssk-duty-line-${match[1]}-${match[2]}`] = say("errDecimal");
+            errors[`ssk-duty-line-${match[1]}-${match[2]}`] = say(
+              code ? "errBudgetCode" : "errDecimal"
+            );
           else if (entry.field === "departFrom")
             errors["ssk-duty-departFrom"] = say("errRequired");
           else if (entry.field === "transportMode")
             errors["ssk-duty-transportMode"] = say("errRequired");
         }
       }
+      let shown = form;
+
+      if (codeRefused) {
+        // The list changed since it was read; read it again so the options say so.
+        await loadBudgetCodes();
+        harvest();
+        renderStep();
+        shown = panel.querySelector<HTMLFormElement>("form[data-ssk-step]")!;
+      }
       show(
-        form,
+        shown,
         errors,
         Object.keys(errors).length === 0
           ? dutyOrderFailureText(result, say)
@@ -1441,6 +1590,10 @@ export async function mountSskDutyOrder(
 
       return;
     }
+    // The lines are saved with listed codes: what the server missed is answered.
+    state.serverMissing = state.serverMissing.filter(
+      (item) => costLineOfMissing(item) === null
+    );
     adoptCosts(result.data);
     order.rowVersion = result.data.rowVersion;
     await refreshOrder();
@@ -1478,6 +1631,14 @@ export async function mountSskDutyOrder(
     );
   }
 
+  function missingWords(item: MissingItem): string {
+    const line = costLineOfMissing(item);
+
+    return line
+      ? say(MISSING_LINE_KEY[line.field], { n: String(line.index + 1) })
+      : say(MISSING_KEY[item as OrderItem]);
+  }
+
   function reviewPanel(): HTMLElement {
     const order = state.order!;
     const missing = missingItems();
@@ -1511,7 +1672,7 @@ export async function mountSskDutyOrder(
                 el(
                   "li",
                   { "data-missing": item },
-                  say(MISSING_KEY[item]),
+                  missingWords(item),
                   " ",
                   el(
                     "button",
@@ -1659,11 +1820,13 @@ export async function mountSskDutyOrder(
 
         if (Array.isArray(fields)) {
           for (const entry of fields as { field?: string }[]) {
-            const item =
-              SERVER_FIELD_ITEM[(entry.field ?? "").split(".")[0] ?? ""];
+            const item = serverMissingItem(entry.field ?? "");
 
             if (item) state.serverMissing.push(item);
           }
+        }
+        if (state.serverMissing.some((item) => costLineOfMissing(item))) {
+          await loadBudgetCodes();
         }
         renderStep();
       }
@@ -1797,10 +1960,33 @@ export async function mountSskDutyOrder(
     renderStep();
   });
   onAction("[data-ssk-check-conflicts]", () => runConflicts());
+  onAction("[data-ssk-retry-budget]", async () => {
+    await loadBudgetCodes();
+    // What was typed stays: it is read from the form before the form is redrawn.
+    harvest();
+    renderStep();
+    panel
+      .querySelector<HTMLElement>(
+        "[data-ssk-retry-budget], select[id$='-fundingSource'], #ssk-duty-add-line"
+      )
+      ?.focus();
+  });
   onAction("[data-ssk-fix]", (button) => {
     const item = button.dataset.sskFix as MissingItem;
-    const target = MISSING_STEP[item];
-    const flagged: Partial<Record<MissingItem, string>> = {
+    const line = costLineOfMissing(item);
+
+    if (line) {
+      goto("costs");
+      state.pendingErrors = {
+        [`ssk-duty-line-${line.index}-${line.field}`]: say("errBudgetCode")
+      };
+      renderStep();
+
+      return;
+    }
+    const orderItem = item as OrderItem;
+    const target = MISSING_STEP[orderItem];
+    const flagged: Partial<Record<OrderItem, string>> = {
       title: "ssk-duty-title",
       task: "ssk-duty-taskText",
       basis: "ssk-duty-basisText",
@@ -1809,7 +1995,7 @@ export async function mountSskDutyOrder(
     };
 
     goto(target);
-    const id = flagged[item];
+    const id = flagged[orderItem];
 
     if (id && panel.querySelector(`#${id}`)) {
       state.pendingErrors = { [id]: say("errRequired") };

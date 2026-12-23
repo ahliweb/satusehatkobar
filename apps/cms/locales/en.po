@@ -18397,9 +18397,6 @@ msgstr ""
 msgid "Funding source"
 msgstr ""
 
-msgid "The code of the funding source."
-msgstr ""
-
 msgid "Account code (optional)"
 msgstr ""
 
@@ -19190,4 +19187,115 @@ msgid "Choose a travel class."
 msgstr ""
 
 msgid "This employee no longer works in one of your units. Close this form and show the employees again."
+msgstr ""
+
+msgid "The administrator of the health office fills this list. If your institution needs another funding source, ask that administrator to add it."
+msgstr ""
+
+msgid "Add entry"
+msgstr ""
+
+msgid "Explanation of the code"
+msgstr ""
+
+msgid "Not active"
+msgstr ""
+
+msgid "Change entry"
+msgstr ""
+
+msgid "No funding source yet."
+msgstr ""
+
+msgid "No funding source yet. Add the first one."
+msgstr ""
+
+msgid "No account code yet."
+msgstr ""
+
+msgid "No account code yet. Add the first one."
+msgstr ""
+
+msgid "Change the entry"
+msgstr ""
+
+msgid "Account code"
+msgstr ""
+
+msgid "At most 80 characters, an account code 40. It cannot be changed later."
+msgstr ""
+
+msgid "Entry {code} was saved."
+msgstr ""
+
+msgid "Entry {code} was not saved. {reason}"
+msgstr ""
+
+msgid "Enter the code."
+msgstr ""
+
+msgid "An account code has at most 40 characters."
+msgstr ""
+
+msgid "Enter the explanation."
+msgstr ""
+
+msgid "This code is already on the list."
+msgstr ""
+
+msgid "The list of this kind already holds 500 entries."
+msgstr ""
+
+msgid "Only the administrator of the health office fills this list."
+msgstr ""
+
+msgid "Funding sources and accounts"
+msgstr ""
+
+msgid "The one list of funding sources and account codes that the cost lines of every duty order choose from."
+msgstr ""
+
+msgid "You do not have permission to view the funding sources and account codes."
+msgstr ""
+
+msgid "The funding sources and account codes could not be loaded right now. Please try again later."
+msgstr ""
+
+msgid "Choose a funding source"
+msgstr ""
+
+msgid "Not filled in"
+msgstr ""
+
+msgid "{option} (not active)"
+msgstr ""
+
+msgid "{option} (not on the list)"
+msgstr ""
+
+msgid "This code is not on the list or is no longer active. Choose one from the list."
+msgstr ""
+
+msgid "There is no funding source to choose yet. The administrator of the health office fills the list."
+msgstr ""
+
+msgid "The list of funding sources and account codes could not be loaded. The lines already saved can still be read."
+msgstr ""
+
+msgid "The funding source of cost line {n} is not on the list or is no longer active."
+msgstr ""
+
+msgid "The account code of cost line {n} is not on the list or is no longer active."
+msgstr ""
+
+msgid "Your role fills this list, but your account has not been given that permission yet. Ask the tenant administrator for it."
+msgstr ""
+
+msgid "The same code is active in another letter case. Deactivate that entry first."
+msgstr ""
+
+msgid "This entry changed since you opened it. It was reloaded; check it and try again."
+msgstr ""
+
+msgid "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
 msgstr ""

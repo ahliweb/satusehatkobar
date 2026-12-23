@@ -19,6 +19,9 @@
  *   TST-035-1  the staff search and the order's executors carry the number masked.
  *   TST-035-2  the print form carries the full number and its opening is audited.
  *   TST-078-10 the preview names the executors whose position is not recorded.
+ *   TST-079-3  a cost code that is not on the shared list is 400 on its line.
+ *   TST-079-4  an order already submitted keeps a code that is deactivated later.
+ *   TST-079-5  a draft that names a deactivated code is 400 on its line at submission.
  *   THR-033    an order outside the scope is 404, like one that does not exist.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
@@ -43,6 +46,7 @@ import {
   enrolSecondFactor,
   needsSecondFactor
 } from "../support/ssk-second-factor";
+import { seedBudgetCodes } from "./ssk-budget-code-fixtures";
 import {
   seedPublishedPolicy,
   seedPublishedTemplate
@@ -398,6 +402,13 @@ async function seedFixture(): Promise<Fixture> {
     execA1: await seedExecutor("Pelaksana Contoh 01", oA, "990000000000000021"),
     execA2: await seedExecutor("Pelaksana Contoh 02", oA, "990000000000000022")
   };
+
+  await seedBudgetCodes(admin(), {
+    tenantId,
+    createdBy: operator.userId,
+    fundingSources: ["Sumber Contoh", "Sumber Contoh Lama"],
+    accountCodes: ["9.9.99.01"]
+  });
 
   // A document of an order of unit A, issued as the letter office would.
   const templateId = await seedPublishedTemplate(admin(), {
@@ -1027,6 +1038,39 @@ const suiteBody = () => {
       expect(fieldsOf(response.body)).toEqual(["lines.0.memberId"]);
     });
 
+    test("TST-079-3: a code that is not on the shared list is 400 on its line, and nothing is saved", async () => {
+      if (!handlerReady) return;
+      const order = await made({}, {}, fx.empA3);
+      const [line] = costBody(1).lines;
+      const refused = await putCostsOf(fx.empA3, order.id, {
+        ...costBody(order.rowVersion),
+        lines: [
+          { ...line, accountCode: "9.9.99.01" },
+          { ...line, fundingSource: "Sumber Lain", accountCode: "9.9.99.02" }
+        ]
+      });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body.error!.details).toEqual({
+        fields: [
+          {
+            field: "lines.1.fundingSource",
+            message:
+              "Sumber dana ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar."
+          },
+          {
+            field: "lines.1.accountCode",
+            message:
+              "Kode rekening ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar."
+          }
+        ]
+      });
+      expect((await costsOf(fx.empA3, order.id)).body.data).toMatchObject({
+        lines: [],
+        rowVersion: order.rowVersion
+      });
+    });
+
     test("TST-034-2: the cost of an order of another unit is 404", async () => {
       if (!handlerReady) return;
       const order = await made();
@@ -1177,6 +1221,79 @@ const suiteBody = () => {
       expect(response.status).toBe(400);
       expect(fieldsOf(response.body).sort()).toEqual(
         ["basisText", "destinations", "members", "taskText"].sort()
+      );
+    });
+
+    test("TST-079-4, TST-079-5: a draft whose code was deactivated is 400 on its line, and an order already submitted stays as it is", async () => {
+      if (!handlerReady) return;
+      const withOldCode = (rowVersion: number) => ({
+        ...costBody(rowVersion),
+        lines: costBody(1).lines.map((line) => ({
+          ...line,
+          fundingSource: "Sumber Contoh Lama"
+        }))
+      });
+      // Days of its own: these orders have a cost, and the executor is on others.
+      const days = {
+        startsOn: "2027-10-04",
+        endsOn: "2027-10-04",
+        destinations: [
+          {
+            placeText: "Desa Contoh",
+            arriveOn: "2027-10-04",
+            leaveOn: "2027-10-04"
+          }
+        ]
+      };
+      const sent = await made({}, days, fx.empA3);
+      const sentCosts = await putCostsOf(
+        fx.empA3,
+        sent.id,
+        withOldCode(sent.rowVersion)
+      );
+
+      expect(
+        (await submit(fx.empA3, sent.id, sentCosts.body.data!.rowVersion))
+          .status
+      ).toBe(200);
+
+      const draft = await made(
+        {},
+        {
+          ...days,
+          members: [{ employmentId: fx.employments.execA2, isLead: true }]
+        },
+        fx.empA3
+      );
+      const draftCosts = await putCostsOf(
+        fx.empA3,
+        draft.id,
+        withOldCode(draft.rowVersion)
+      );
+
+      await admin()`
+        UPDATE awcms_ssk_budget_codes
+        SET status = 'inactive', row_version = row_version + 1
+        WHERE tenant_id = ${tenantId} AND code = 'Sumber Contoh Lama'
+      `;
+
+      const refused = await submit(
+        fx.empA3,
+        draft.id,
+        draftCosts.body.data!.rowVersion
+      );
+
+      expect(refused.status).toBe(400);
+      expect(fieldsOf(refused.body)).toEqual([
+        "lines.0.fundingSource",
+        "lines.1.fundingSource"
+      ]);
+      expect((await read(fx.empA3, draft.id)).body.data!.status).toBe("draft");
+      expect((await read(fx.empA3, sent.id)).body.data!.status).toBe(
+        "in_review"
+      );
+      expect((await costsOf(fx.empA3, sent.id)).body.data!.lines).toHaveLength(
+        2
       );
     });
 

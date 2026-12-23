@@ -6,7 +6,8 @@
  * REQ-029; screens UI-11 and UI-12), and the agendas of an activity plan
  * (REQ-001 to REQ-004; screens UI-02 and UI-03) and the duty order draft with its
  * members, destinations and costs (REQ-005 to REQ-010, REQ-034, REQ-035, REQ-051;
- * screens UI-04 to UI-06).
+ * screens UI-04 to UI-06), and the shared list of funding sources and account
+ * codes (REQ-079; screen UI-25).
  *
  * ## One small module, one base URL
  *
@@ -472,6 +473,24 @@ export type SskStaffPositionWrite = {
   travelClass: SskTravelClass;
   effectiveFrom: string;
 };
+
+export type SskBudgetCodeKind = "funding_source" | "account_code";
+
+/** `BudgetCode`: one entry of the shared list that cost lines choose from (REQ-079). */
+export type SskBudgetCode = {
+  id: string;
+  kind: SskBudgetCodeKind;
+  code: string;
+  name: string;
+  status: "active" | "inactive";
+  rowVersion: number;
+};
+export type SskBudgetCodeList = { items: SskBudgetCode[]; canManage: boolean };
+export type SskBudgetCodeWrite = Pick<SskBudgetCode, "kind" | "code" | "name">;
+export type SskBudgetCodeUpdate = Pick<
+  SskBudgetCode,
+  "name" | "status" | "rowVersion"
+>;
 
 export type SskDestination = {
   placeText: string;
@@ -1069,6 +1088,16 @@ export function createSskApi(options: SskApiOptions = {}) {
     /** The address of the print form of a document (UI-09). It opens in its own tab. */
     documentPrintUrl: (documentId: string) =>
       `${base}/api/v1/ssk/documents/${encodeURIComponent(documentId)}/print`,
+    /** `sskBudgetCodeList`: funding sources, then account codes, inactive ones included. */
+    listBudgetCodes: () => read<SskBudgetCodeList>("/budget-codes"),
+    createBudgetCode: (body: SskBudgetCodeWrite) =>
+      write<SskBudgetCode>("POST", "/budget-codes", body),
+    updateBudgetCode: (budgetCodeId: string, body: SskBudgetCodeUpdate) =>
+      write<SskBudgetCode>(
+        "PATCH",
+        `/budget-codes/${encodeURIComponent(budgetCodeId)}`,
+        body
+      ),
     getServiceAreas: (unitId: string) =>
       read<SskServiceAreas>(
         `/units/${encodeURIComponent(unitId)}/service-areas`

@@ -1,6 +1,6 @@
 /**
  * Which columns of this module two database roles hold, and nothing else (ADR-SSK-0016,
- * `sql/9027`):
+ * `sql/9027`, and `sql/9032` for the shared budget codes):
  *
  *   - `awcms_ssk_export`, the role of `bun run ssk:export` only. It reads everything the
  *     exit export carries, costs and full employee numbers included, for one tenant at a
@@ -11,7 +11,7 @@
  *
  * The two lists are apart on purpose: when the export read as `awcms_worker`, a column
  * added to the export was a column added to every job. `tests/ssk-exit-export.test.ts`
- * holds them equal to the text of the migration, and `scripts/security-readiness.ts` to a
+ * holds them equal to the text of the migrations, and `scripts/security-readiness.ts` to a
  * database: the migrated one in `tests/integration/ssk-export-role.integration.test.ts`,
  * the deployed one before a release.
  *

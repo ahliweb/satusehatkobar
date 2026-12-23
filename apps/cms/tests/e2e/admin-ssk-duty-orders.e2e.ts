@@ -5,7 +5,8 @@
  * database, for REQ-005 to REQ-011, REQ-034, REQ-035 and REQ-051 (TST-005-1,
  * TST-005-2, TST-006-1, TST-006-2, TST-007-1, TST-008-1, TST-008-2, TST-009-1,
  * TST-010-1, TST-010-2, TST-011-1, TST-034-1, TST-034-2, TST-035-1, TST-051-1,
- * TST-051-2).
+ * TST-051-2), and of issue #260: the cost step chooses from the shared list of
+ * funding sources (REQ-079, TST-079-1 and TST-079-5).
  *
  * Every scenario drives the page the way an employee does (the form, the staff
  * search, the step buttons, the review) and then reads the database to prove what
@@ -45,6 +46,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 
+import { seedBudgetCodes } from "../integration/ssk-budget-code-fixtures";
 import { seedPublishedPolicy } from "../integration/ssk-version-fixtures";
 import {
   seedSskWorld,
@@ -70,6 +72,7 @@ const EMPLOYEE_KEYS = [
   "ssk.duty_orders.update",
   "ssk.duty_costs.read",
   "ssk.duty_costs.update",
+  "ssk.budget_codes.read",
   "ssk.duty_submissions.create"
 ] as const;
 /** The letter office: reads the order, never an amount. */
@@ -82,10 +85,13 @@ const OPERATOR_KEYS = [
 const FINANCE_KEYS = [
   "ssk.units.read",
   "ssk.duty_orders.read",
-  "ssk.duty_costs.read"
+  "ssk.duty_costs.read",
+  "ssk.budget_codes.read"
 ] as const;
 
 let world: SskWorld;
+/** The active entry of the shared list that the cost lines of this file use. */
+let fundingSource: string;
 /** An employee of unit A (the first health center). */
 let employeeA: SskActor;
 /** The letter office of unit A. */
@@ -98,6 +104,14 @@ const executors: { id: string; name: string; employeeNo: string }[] = [];
 test.beforeAll(async () => {
   if (!seeded) return;
   world = await seedSskWorld(databaseUrl!, tenantId!);
+
+  // Entries are added on `/admin/ssk-budget-codes`; `admin-ssk-budget-codes.e2e.ts` proves it.
+  fundingSource = `Sumber Contoh ${world.run}`;
+  await seedBudgetCodes(world.sql, {
+    tenantId: world.tenantId,
+    createdBy: world.admin.tenantUserId,
+    fundingSources: [fundingSource]
+  });
 
   const pkm1 = world.offices.pkm1;
   const pkm2 = world.offices.pkm2;
@@ -331,7 +345,13 @@ async function fillDestinations(
 async function fillLine(
   page: Page,
   index: number,
-  row: { component: string; quantity: string; unit: string; price: string }
+  row: {
+    component: string;
+    quantity: string;
+    unit: string;
+    price: string;
+    funding?: string;
+  }
 ) {
   await page.locator("#ssk-duty-add-line").click();
   await page
@@ -339,7 +359,7 @@ async function fillLine(
     .selectOption(row.component);
   await page
     .locator(`#ssk-duty-line-${index}-fundingSource`)
-    .fill("Sumber Contoh");
+    .selectOption(row.funding ?? fundingSource);
   await page.locator(`#ssk-duty-line-${index}-quantity`).fill(row.quantity);
   await page.locator(`#ssk-duty-line-${index}-unitLabel`).fill(row.unit);
   await page.locator(`#ssk-duty-line-${index}-unitPrice`).fill(row.price);
@@ -357,6 +377,8 @@ async function fillWizard(
     endsOn: string;
     executor: number;
     costs: boolean;
+    /** The funding source of the cost lines; the one of this file when left out. */
+    funding?: string;
   }
 ) {
   await fillBasis(page, input);
@@ -374,13 +396,15 @@ async function fillWizard(
       component: "daily_allowance",
       quantity: "3",
       unit: "hari",
-      price: "100000"
+      price: "100000",
+      funding: input.funding
     });
     await fillLine(page, 1, {
       component: "transport",
       quantity: "1",
       unit: "kali",
-      price: "250000"
+      price: "250000",
+      funding: input.funding
     });
     await page.locator("#ssk-duty-departFrom").fill("Kantor Dinas Contoh");
     await page.locator("#ssk-duty-transportMode").fill("Kendaraan dinas");
@@ -750,6 +774,69 @@ test.describe("admin ssk duty orders against the real server (issue S1/13)", () 
 
     // TST-034-2: finance of another health center does not find the order, or its costs.
     await openOrderRefused(page, financeB, order!.id);
+  });
+
+  test("REQ-079 TST-079-1, TST-079-5: a funding source that the dinas adds is chosen at a health center, and switched off before the submission it stops the order at its cost line", async ({
+    page
+  }) => {
+    const added = `Dana Baru ${world.run}`;
+
+    await signIn(page, world.admin);
+    await page.goto("/admin/ssk-budget-codes");
+    await page.locator("#ssk-budget-add").click();
+    await page.locator("#ssk-budget-code").fill(added);
+    await page.locator("#ssk-budget-name").fill("Sumber dana contoh");
+    await page.locator("#ssk-budget-add-submit").click();
+    await expect(page.locator("#ssk-budget-flash")).toContainText(added);
+
+    const title = titleOf("Supervisi Sumber Dana Dinonaktifkan");
+    const orderId = await startDraft(page, title);
+
+    await fillWizard(page, {
+      basis: "Surat permintaan CONTOH/007",
+      startsOn: "2027-08-09",
+      endsOn: "2027-08-10",
+      executor: 0,
+      costs: true,
+      funding: added
+    });
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+
+    // Meanwhile the dinas switches the code off; the open page does not know it yet.
+    await world.sql`
+      UPDATE awcms_ssk_budget_codes
+      SET status = 'inactive', row_version = row_version + 1
+      WHERE tenant_id = ${world.tenantId} AND code = ${added}
+    `;
+    await page.locator("#ssk-duty-submit").click();
+
+    const missing = page.locator(
+      '#ssk-duty-missing [data-missing="line.0.fundingSource"]'
+    );
+
+    await expect(missing).toContainText(
+      "Sumber dana baris biaya 1 tidak ada di daftar atau sudah tidak aktif."
+    );
+    expect(await orderByTitle(title)).toMatchObject({ status: "draft" });
+    expect(await countOf("awcms_ssk_duty_order_rounds", orderId)).toBe(0);
+
+    // The way back leads to the line; with a code of the list the order goes through.
+    await missing.locator("button").click();
+    for (const index of [0, 1]) {
+      await page
+        .locator(`#ssk-duty-line-${index}-fundingSource`)
+        .selectOption(fundingSource);
+    }
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-flash")).toContainText(
+      "ST diajukan untuk ditinjau"
+    );
+    expect(await orderByTitle(title)).toMatchObject({
+      status: "in_review",
+      current_round: 1
+    });
   });
 
   test("the controls follow the permissions: the letter office has no create link, and a user with no read key is shown the denial", async ({

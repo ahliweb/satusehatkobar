@@ -90,7 +90,7 @@ export const sskModule = defineModule({
   version: "0.1.0",
   status: "experimental",
   description:
-    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002): agendas, duty orders with their executors, destinations and costs, approval steps that the database forms and guards, issued letters with their numbers, signed scans, and an exit export. Twenty-one awcms_ssk_* tables under FORCE row level security refuse a read or a write outside the actor's scope, and a connection with no actor context reads and writes nothing. The row of an executor is an employment reference; names and employee numbers are copied only into the frozen rounds and letters, and audit rows carry identifiers only.",
+    "Activity planning and approved duty letters for a district health office (ADR-SSK-0002): agendas, duty orders with their executors, destinations and costs, approval steps that the database forms and guards, issued letters with their numbers, signed scans, and an exit export. Twenty-two awcms_ssk_* tables under FORCE row level security refuse a read or a write outside the actor's scope, and a connection with no actor context reads and writes nothing. The row of an executor is an employment reference; names and employee numbers are copied only into the frozen rounds and letters, and audit rows carry identifiers only.",
   dependencies: [
     "tenant_admin",
     "profile_identity",
@@ -149,6 +149,15 @@ export const sskModule = defineModule({
       path: "/admin/ssk-units",
       order: 20,
       requiredPermission: "ssk.units.read"
+    },
+    // The shared list of funding sources and account codes (UI-25, issue #260). Whoever
+    // holds `ssk.budget_codes.read` reads it; its controls also need
+    // `ssk.budget_codes.manage` from the dinas, which the API answers and enforces.
+    {
+      labelKey: "admin.layout.nav_ssk_budget_codes",
+      path: "/admin/ssk-budget-codes",
+      order: 25,
+      requiredPermission: "ssk.budget_codes.read"
     },
     // The approval flow and letter template screens (S1/05, joined to the server in
     // S1/07) are visible to whoever holds their own `read` key; which controls they
@@ -250,6 +259,18 @@ export const sskModule = defineModule({
       action: "publish",
       requiresMfaEnrolment: true,
       description: "Menerbitkan versi templat"
+    },
+    {
+      activityCode: "budget_codes",
+      action: "read",
+      description: "Membaca daftar bersama sumber dana dan kode rekening"
+    },
+    {
+      activityCode: "budget_codes",
+      action: "manage",
+      requiresMfaEnrolment: true,
+      description:
+        "Mengisi daftar sumber dana dan kode rekening (hanya lembaga dinas)"
     },
     {
       activityCode: "agendas",
@@ -430,6 +451,12 @@ export const sskModule = defineModule({
       tableName: "awcms_ssk_document_templates",
       rationale:
         "A version of a letter template (structured blocks, never a name); the only links to a person are the drafter and the publisher stamps, which anonymising the identity already severs."
+    }),
+    stampOnly({
+      key: "budget_codes",
+      tableName: "awcms_ssk_budget_codes",
+      rationale:
+        "The funding sources and account codes every institution picks from; the only link to a person is the created_by stamp, which anonymising the identity already severs."
     }),
     stampOnly({
       key: "agendas",

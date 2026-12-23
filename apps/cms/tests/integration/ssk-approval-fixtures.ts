@@ -18,6 +18,7 @@
 import { expect } from "bun:test";
 
 import { getAdminSql, getRuntimeSql } from "./harness";
+import { seedBudgetCodes } from "./ssk-budget-code-fixtures";
 import { seedPublishedPolicy } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
@@ -447,6 +448,13 @@ export async function seedApprovalWorld(): Promise<ApprovalWorld> {
   await seedOfficeHolder(units.pkm, users.kepalaTu, by, "admin_head");
   await seedOfficeHolder(units.pkm, users.bendaharaPkm, by, "finance_verifier");
   await seedOfficeHolder(units.pkm, users.kapus, by, "final_approver");
+
+  // What `costsBody` below charges the costs to.
+  await seedBudgetCodes(sql, {
+    tenantId: TENANT,
+    createdBy: by,
+    fundingSources: ["Sumber Contoh"]
+  });
 
   const dinas = await seedPublishedPolicy(sql, {
     tenantId: TENANT,

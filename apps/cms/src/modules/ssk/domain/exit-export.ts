@@ -27,16 +27,22 @@ import type { CanonicalValue } from "./duty-order-snapshot";
 import { EXIT_TABLES } from "./exit-tables";
 
 export const EXIT_FORMAT = "ssk-exit-export";
-export const EXIT_FORMAT_VERSION = 2;
+export const EXIT_FORMAT_VERSION = 3;
 
 /** What the folder carries, stated in the manifest so a reader never has to guess. */
 export const EXIT_SCOPE_CODE = "full_costs_and_employee_numbers";
 
+const tablesWithout = (...later: string[]) =>
+  EXIT_TABLES.map((entry) => entry.table).filter(
+    (table) => !later.includes(table)
+  );
+
 /**
  * The scope and the tables that belong to each format version. Version 1 is from before
- * ADR-SSK-0016: it left the costs out and masked the employee numbers. A folder of that
- * version can still be checked, no longer written. A table added to `EXIT_TABLES` needs a
- * new version here, or the folders written before it stop verifying.
+ * ADR-SSK-0016: it left the costs out and masked the employee numbers. Version 2 is from
+ * before the shared list of funding sources and account codes (REQ-079). A folder of an
+ * earlier version can still be checked, no longer written. A table added to `EXIT_TABLES`
+ * needs a new version here, or the folders written before it stop verifying.
  */
 export const EXIT_VERSIONS: ReadonlyMap<
   number,
@@ -46,11 +52,18 @@ export const EXIT_VERSIONS: ReadonlyMap<
     1,
     {
       scope: "no_costs_masked_employee_numbers",
-      tables: EXIT_TABLES.map((entry) => entry.table).filter(
-        (table) =>
-          table !== "awcms_ssk_duty_order_cost_lines" &&
-          table !== "awcms_ssk_duty_order_round_parts"
+      tables: tablesWithout(
+        "awcms_ssk_duty_order_cost_lines",
+        "awcms_ssk_duty_order_round_parts",
+        "awcms_ssk_budget_codes"
       )
+    }
+  ],
+  [
+    2,
+    {
+      scope: EXIT_SCOPE_CODE,
+      tables: tablesWithout("awcms_ssk_budget_codes")
     }
   ],
   [

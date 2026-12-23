@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.3`
+- Version: `v0.3.4`
 - Last updated: `2026-12-23`
-- Changeset: `Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -65,6 +65,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-22 | Titik buku tamu, QR, dan kata sandi | Bagaimana tamu mengisi di titik ini? | Simpan, Ganti QR, Cetak poster QR |
 | UI-23 | Formulir tamu dari QR | Apa yang harus saya isi? | Kirim, Saya sudah pulang |
 | UI-24 | Rekap dan cetak buku tamu | Berapa tamu, ke mana, untuk apa? | Cetak buku tamu |
+| UI-25 | Sumber dana dan rekening | Kode apa yang boleh dipilih pembuat ST? | Tambah butir |
 
 ## 3. Aturan layar
 
@@ -173,6 +174,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-23 - v0.3.4
+
+- UI-25 baru: daftar bersama sumber dana dan kode rekening, diisi admin lembaga dinas (REQ-079, #260). Layar ini tidak ada di prototipe dan belum diuji pengguna.
 
 ### 2026-12-23 - v0.3.3
 

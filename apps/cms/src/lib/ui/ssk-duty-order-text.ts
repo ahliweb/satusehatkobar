@@ -244,8 +244,23 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     fieldCostMember: t("For"),
     memberShared: t("All members (shared)"),
     fieldFunding: t("Funding source"),
-    hintFunding: t("The code of the funding source."),
+    fundingChoose: t("Choose a funding source"),
     fieldAccount: t("Account code (optional)"),
+    accountNone: t("Not filled in"),
+    codeInactive: t("{option} (not active)"),
+    codeUnlisted: t("{option} (not on the list)"),
+    errBudgetCode: t(
+      "This code is not on the list or is no longer active. Choose one from the list."
+    ),
+    noFundingSource: t(
+      "There is no funding source to choose yet. The administrator of the health office fills the list."
+    ),
+    budgetCodesDenied: t(
+      "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
+    ),
+    budgetCodesFailed: t(
+      "The list of funding sources and account codes could not be loaded. The lines already saved can still be read."
+    ),
     fieldQuantity: t("Volume"),
     fieldUnitLabel: t("Unit"),
     hintUnitLabel: t("For example: day, night, time, person."),
@@ -286,6 +301,12 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     missDestinations: t("At least one destination."),
     missDepartFrom: t("The departure place (the duty order has cost)."),
     missTransportMode: t("The means of transport (the duty order has cost)."),
+    missFundingSource: t(
+      "The funding source of cost line {n} is not on the list or is no longer active."
+    ),
+    missAccountCode: t(
+      "The account code of cost line {n} is not on the list or is no longer active."
+    ),
     conflictsLegend: t("Clashes with other duty orders"),
     conflictsHint: t(
       "A member who is on another duty order on the same dates is shown here. Two duty orders that both have cost cannot overlap."

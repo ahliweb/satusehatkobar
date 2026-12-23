@@ -73,6 +73,28 @@ const STATES: State[] = [
     act: (page) => page.locator("[data-ssk-position-edit]").first().click(),
     main: "#ssk-position-save"
   },
+  { name: "budget codes", path: "/budget-codes", main: "#ssk-budget-add" },
+  {
+    name: "budget codes, a new entry",
+    path: "/budget-codes",
+    act: (page) => page.locator("#ssk-budget-add").click(),
+    main: "#ssk-budget-add-submit"
+  },
+  {
+    name: "budget codes, a new entry refused",
+    path: "/budget-codes",
+    act: async (page) => {
+      await page.locator("#ssk-budget-add").click();
+      await page.locator("#ssk-budget-add-submit").click();
+    },
+    main: "#ssk-budget-add-submit"
+  },
+  {
+    name: "budget codes, a change",
+    path: "/budget-codes",
+    act: (page) => page.locator("[data-ssk-budget-edit]").first().click(),
+    main: "#ssk-budget-edit-submit"
+  },
   {
     name: "approval flow",
     path: `/policies${TODAY}`,

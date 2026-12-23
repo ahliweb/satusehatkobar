@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.5`
-- Last updated: `2026-12-22`
-- Changeset: `ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Version: `v0.3.6`
+- Last updated: `2026-12-23`
+- Changeset: `ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -123,6 +123,7 @@ Tanggal yang bersentuhan dihitung bentrok: ST tanggal 12 sampai 14 bentrok denga
 - Total adalah penjumlahan jumlah baris. Tidak ada pembulatan kedua.
 - Nilai yang tidak sesuai pola `^\d{1,12}\.\d{2}$` ditolak. Angka pecahan biner tidak pernah dipakai.
 - `has_cost` benar bila ada baris dengan jumlah lebih dari nol.
+- Sumber dana dan kode rekening sebuah baris harus sama persis dengan kode butir yang aktif di daftar bersama (REQ-079). Itu diperiksa saat baris disimpan dan sekali lagi saat ST diajukan, karena butir dapat dinonaktifkan di antaranya. Baris menyimpan salinan kodenya, jadi menonaktifkan butir tidak mengubah ST yang sudah diajukan.
 
 | Volume | Harga satuan | Jumlah    |
 | ------ | ------------ | --------- |
@@ -186,7 +187,7 @@ Aturan tambahan:
 7. Rincian biaya **tidak** dicetak pada SPD, karena formulirnya tidak memuatnya. Yang tercetak hanya akun yang dibebani (butir 10).
 8. **Isi ST** (blok `duty_form`) berurutan: judul dan nomor, Dasar, MEMERINTAHKAN, Kepada, Untuk. Dasar memakai dasar yang ditulis pembuat; bila kosong, judul dan tanggal agendanya. Untuk memuat tiga butir: judul dan uraian tugas, tempat, lalu waktu beserta jumlah harinya.
 9. **Formulir SPD** (blok `travel_form`) memuat "Lembar ke", "Kode No.", dan nomor, lalu sepuluh baris menurut tabel di bawah. Isinya dari putaran yang disetujui, bukan dari ST yang sedang berjalan.
-10. **Akun** pada baris 9 adalah kode rekening pada baris biaya pelaksana itu dan baris biaya bersama. Baris tanpa kode rekening memakai sumber dananya. Kode itu disalin tanpa jumlah uang ke bagian `identities` saat ST diajukan, karena operator surat tidak dapat membaca bagian biaya (REQ-034).
+10. **Akun** pada baris 9 adalah kode rekening pada baris biaya pelaksana itu dan baris biaya bersama. Baris tanpa kode rekening memakai sumber dananya. Yang dicetak kodenya, bukan keterangannya. Kode itu disalin tanpa jumlah uang ke bagian `identities` saat ST diajukan, karena operator surat tidak dapat membaca bagian biaya (REQ-034).
 11. **Isian tanpa sumber data** dicetak sebagai titik-titik untuk diisi tangan dan tidak ditebak: "Lembar ke", "Kode No.", tempat penetapan, akun yang tidak tercatat, serta pangkat dan tingkat biaya pelaksana yang jabatannya belum tercatat. Hal yang sama berlaku untuk pangkat penanda tangan ST. Pangkat pegawai yang jabatannya tercatat tanpa pangkat (non-ASN) dicetak "-"; pada tanda tangan barisnya tidak ada.
 12. **Jabatan yang dicetak** adalah isian yang tidak dibatalkan, mencakup hari ini menurut WIB, dan dicatat untuk unit tempat pegawai itu bekerja sekarang (REQ-078). Bagi pelaksana dibaca saat ST diajukan, bagi penanda tangan saat surat terbit. Isian dari unit lama tidak dipakai; sampai unit barunya mencatat, pegawai itu diperlakukan seperti belum tercatat dan nama jabatannya diambil dari data kepegawaian. Bila ia kembali ke unit lamanya, isian unit itu yang masih terbuka berlaku lagi. Unit "sekarang" ditetapkan ALG-007 butir 6.
 
@@ -300,6 +301,11 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
 ## Changelog
+
+### 2026-12-23 - v0.3.6
+
+- ALG-006: kapan kode sumber dana dan rekening diperiksa terhadap daftar bersama, dan apa yang disimpan baris biaya (REQ-079, #260).
+- ALG-009 butir 10: yang dicetak kodenya, bukan keterangannya.
 
 ### 2026-12-22 - v0.3.5
 

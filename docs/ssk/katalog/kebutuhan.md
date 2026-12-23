@@ -485,6 +485,23 @@ Sistem HARUS menyimpan pangkat, jabatan, dan tingkat biaya perjalanan dinas pega
 - **TST-078-11:** Given semua pelaksana punya jabatan tercatat yang berlaku, termasuk pegawai non-ASN tanpa pangkat, When pembuat ST membuka langkah terakhir, Then tidak ada peringatan.
 - **TST-078-12:** Given pelaksana yang sudah berhenti sejak konsep ST ditulis dan tanpa jabatan tercatat, When pembuat ST membuka langkah terakhir, Then ia tidak disebut di peringatan itu, sebab pengajuannya ditolak (REQ-007).
 
+### REQ-079 Daftar bersama sumber dana dan kode rekening
+
+Sistem HARUS menerima pada baris biaya ST hanya sumber dana dan kode rekening yang aktif di satu daftar bersama, yang diisi admin lembaga dinas untuk semua lembaga.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah ST yang diajukan dengan kode di luar daftar aktif (nol)
+
+- **TST-079-1:** Given admin lembaga dinas, When ia menambah sumber dana, Then pembuat ST di semua lembaga dapat memilihnya.
+- **TST-079-2:** Given admin lembaga puskesmas, When ia mencoba menambah atau mengubah butir, Then API dan database menolaknya dan layarnya menyebut siapa yang mengisi daftar itu.
+- **TST-079-3:** Given baris biaya dengan kode di luar daftar, When rincian biaya disimpan, Then API dan database menolaknya dan pesannya menunjuk isian itu.
+- **TST-079-4:** Given butir yang sudah dipakai, When butir itu dinonaktifkan, Then ia tidak dapat dipilih lagi dan surat yang sudah terbit tidak berubah.
+- **TST-079-5:** Given draf dengan butir yang sudah dinonaktifkan, When pembuatnya mengajukan ST itu, Then pengajuan ditolak dan layar menunjuk baris biayanya.
+- **TST-079-6:** Given daftar tanpa sumber dana aktif, When pembuat ST membuka langkah biaya, Then layar mengatakan siapa yang mengisi daftar itu.
+- **TST-079-7:** Given kode yang aktif pada jenis yang sama, When kode itu ditambahkan lagi dengan huruf besar kecil yang berbeda, Then sistem menolaknya dengan DUPLICATE_CODE.
+- **TST-079-8:** Given kode yang salah huruf besar kecilnya, When admin lembaga dinas menonaktifkannya lalu menambahkan yang benar, Then yang benar dapat dipilih dan yang salah ditolak dengan DUPLICATE_CODE bila diaktifkan kembali.
+
 ## CAP-06 Akses, audit, dan privasi
 
 Slice S1.

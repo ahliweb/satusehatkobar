@@ -1317,6 +1317,28 @@ requirements:
     api: [sskStaffPositionList, sskStaffPositionRecord, sskApprovalPreview]
     thr: [THR-002, THR-006]
     alg: [ALG-007, ALG-009]
+  - id: REQ-079
+    cap: CAP-05
+    title: Daftar bersama sumber dana dan kode rekening
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS menerima pada baris biaya ST hanya sumber dana dan kode rekening yang aktif di satu daftar bersama, yang diisi admin lembaga dinas untuk semua lembaga.
+    measure: jumlah ST yang diajukan dengan kode di luar daftar aktif (nol)
+    scenarios:
+      - Given admin lembaga dinas, When ia menambah sumber dana, Then pembuat ST di semua lembaga dapat memilihnya.
+      - Given admin lembaga puskesmas, When ia mencoba menambah atau mengubah butir, Then API dan database menolaknya dan layarnya menyebut siapa yang mengisi daftar itu.
+      - Given baris biaya dengan kode di luar daftar, When rincian biaya disimpan, Then API dan database menolaknya dan pesannya menunjuk isian itu.
+      - Given butir yang sudah dipakai, When butir itu dinonaktifkan, Then ia tidak dapat dipilih lagi dan surat yang sudah terbit tidak berubah.
+      - Given draf dengan butir yang sudah dinonaktifkan, When pembuatnya mengajukan ST itu, Then pengajuan ditolak dan layar menunjuk baris biayanya.
+      - Given daftar tanpa sumber dana aktif, When pembuat ST membuka langkah biaya, Then layar mengatakan siapa yang mengisi daftar itu.
+      - Given kode yang aktif pada jenis yang sama, When kode itu ditambahkan lagi dengan huruf besar kecil yang berbeda, Then sistem menolaknya dengan DUPLICATE_CODE.
+      - Given kode yang salah huruf besar kecilnya, When admin lembaga dinas menonaktifkannya lalu menambahkan yang benar, Then yang benar dapat dipilih dan yang salah ditolak dengan DUPLICATE_CODE bila diaktifkan kembali.
+    ui: [UI-05, UI-25]
+    tbl: [awcms_ssk_budget_codes, awcms_ssk_duty_order_cost_lines]
+    perm: [ssk.budget_codes.read, ssk.budget_codes.manage, ssk.duty_costs.update, ssk.duty_submissions.create]
+    api: [sskBudgetCodeList, sskBudgetCodeCreate, sskBudgetCodeUpdate, sskDutyCostsReplace, sskDutyOrderSubmit]
+    thr: [THR-006]
+    alg: [ALG-009]
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

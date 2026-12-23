@@ -228,14 +228,31 @@ Tujuan berurutan.
 | `arrive_on` | date | wajib | S2 | tanggal tiba |
 | `leave_on` | date | wajib | S2 | >= arrive_on |
 
+## awcms_ssk_budget_codes
+
+Daftar bersama sumber dana dan kode rekening yang boleh dipakai pada baris biaya ST.
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** UNIQUE (tenant_id, kind, code), juga terhadap butir nonaktif; UNIQUE (tenant_id, kind, lower(code)) di antara butir aktif, sehingga kode yang salah huruf besar kecilnya dapat dinonaktifkan lalu diganti. Jenis dan kode tidak pernah berubah dan butir tidak pernah dihapus (trigger); yang berubah hanya keterangan dan status. Yang menulis hanya aktor yang cakupannya memuat unit tingkat dinas; yang membaca setiap aktor SSK tenant itu. Paling banyak 500 butir per jenis (batas teknis, diperiksa API).
+- **Kebutuhan:** REQ-079
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `kind` | text | wajib | S1 | funding_source atau account_code |
+| `code` | text | wajib | S1 | teks yang disalin ke baris biaya dan dicetak pada SPD; paling panjang 80 karakter untuk sumber dana, 40 untuk kode rekening |
+| `name` | text | wajib | S1 | keterangan yang dibaca pembuat ST saat memilih |
+| `status` | text | wajib | S1 | active, inactive |
+| `row_version` | integer | wajib | S1 | kunci optimistis |
+
 ## awcms_ssk_duty_order_cost_lines
 
 Rincian rencana biaya SPD.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** quantity > 0; unit_price >= 0; amount = round(quantity * unit_price, 2) sebagai kolom GENERATED. Tidak dapat dibaca peran worker. Ekspor keluar membawanya lewat peran basis data tersendiri awcms_ssk_export (REQ-034, ADR-SSK-0016, sql/9027).
-- **Kebutuhan:** REQ-009, REQ-034
+- **Aturan:** quantity > 0; unit_price >= 0; amount = round(quantity * unit_price, 2) sebagai kolom GENERATED. Sumber dana dan kode rekening sebuah baris baru harus aktif di awcms_ssk_budget_codes (trigger, REQ-079); baris yang sudah tersimpan tidak diperiksa ulang oleh database. Tidak dapat dibaca peran worker. Ekspor keluar membawanya lewat peran basis data tersendiri awcms_ssk_export (REQ-034, ADR-SSK-0016, sql/9027).
+- **Kebutuhan:** REQ-009, REQ-034, REQ-079
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -243,8 +260,8 @@ Rincian rencana biaya SPD.
 | `line_no` | smallint | wajib | S1 | urutan baris dalam rincian; UNIQUE (duty_order_id, line_no) |
 | `member_id` | uuid | opsional | S2 | FK awcms_ssk_duty_order_members; kosong = biaya bersama |
 | `component` | text | wajib | S1 | daily_allowance, transport, lodging, representation, other |
-| `funding_source` | text | wajib | S1 | kode sumber dana dari daftar yang ditetapkan (OD-05) |
-| `account_code` | text | opsional | S1 | kode rekening |
+| `funding_source` | text | wajib | S1 | salinan code dari daftar bersama, jenis funding_source (REQ-079) |
+| `account_code` | text | opsional | S1 | salinan code dari daftar bersama, jenis account_code (REQ-079) |
 | `quantity` | numeric(8,2) | wajib | S1 | volume |
 | `unit_label` | text | wajib | S1 | hari, malam, kali, orang |
 | `unit_price` | numeric(14,2) | wajib | S2 | melintasi API sebagai string |

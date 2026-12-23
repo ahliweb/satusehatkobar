@@ -157,6 +157,10 @@ export const WRITE_WAVE: readonly string[] = [
   // on a 360 px phone as a seeded head: submits orders, reads the review by touch layout
   // and by keyboard, decides one, and measures the load time. It writes, so it is here.
   "admin-ssk-mobile.e2e.ts",
+  // Issue #260 (Satu Sehat Kobar) - drives `/admin/ssk-budget-codes` as the seeded
+  // administrators of the dinas and of a health center: adds, renames and switches off
+  // entries of the shared list. The codes carry the run id and no other spec counts them.
+  "admin-ssk-budget-codes.e2e.ts",
   "admin-channel-accounts.e2e.ts",
   // Issue #942 — drives the six booking screens by keyboard and mutates
   // tenant-wide booking configuration (a policy, an offering, a resource with
