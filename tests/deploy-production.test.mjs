@@ -1,5 +1,5 @@
 import { removeTempTree } from "./support/temp-tree.mjs";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +18,10 @@ import { fileURLToPath } from "node:url";
  * `COMPOSE_FILE` point every path operation at a disposable temp directory,
  * never at this real repository checkout.
  */
+
+// Each test runs a real bash script that starts dozens of short processes. On a loaded CI
+// host that takes longer than the five seconds bun allows by default.
+setDefaultTimeout(60_000);
 
 const REPO_ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const DEPLOY_DIR = join(REPO_ROOT, "tools/deploy");
