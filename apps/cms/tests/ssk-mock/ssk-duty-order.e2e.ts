@@ -25,7 +25,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView, hold } from "./helpers";
+import { expectCleanPastes, expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -718,6 +718,34 @@ test.describe("step 2: members", () => {
       "Pegawai tidak dapat dimuat"
     );
     await expect(page.locator("#ssk-duty-members-table")).toBeVisible();
+  });
+
+  test("TST-081-8: a search of employees that is refused says at which place", async ({
+    page
+  }) => {
+    const message =
+      "Ada karakter yang tidak terlihat pada posisi ke-5. Ketik ulang bagian itu.";
+
+    await openOrder(page);
+    await step(page, "members");
+    await forceError(
+      page,
+      "GET",
+      "/api/v1/ssk/staff",
+      400,
+      "VALIDATION_ERROR",
+      {
+        fields: [
+          { field: "search", code: "HIDDEN_CHARACTER", position: 4, message }
+        ]
+      }
+    );
+    await page.locator("#ssk-duty-staff-search").fill("Conto\u200bh");
+    await page.locator("#ssk-duty-staff-submit").click();
+
+    await expect(page.locator("#ssk-duty-staff-error")).toHaveText(
+      `Nama pegawai: ${message}`
+    );
   });
 });
 
@@ -2255,6 +2283,16 @@ async function noHorizontalScroll(page: Page) {
   );
 
   expect(overflow).toBe(false);
+}
+
+for (const name of STEPS.filter((entry) => entry !== "review")) {
+  test(`TST-081-9: every text field of the step ${name} cleans a paste and says so`, async ({
+    page
+  }) => {
+    await openOrder(page, { hasCost: true });
+    await step(page, name);
+    await expectCleanPastes(page);
+  });
 }
 
 test.describe("accessibility and narrow screens", () => {

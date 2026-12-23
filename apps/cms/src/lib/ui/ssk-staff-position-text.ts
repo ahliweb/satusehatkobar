@@ -16,6 +16,7 @@ export function buildSskStaffPositionText(t: Translator["t"]) {
       "Duty orders and travel orders print what is recorded here. Until then the rank and the travel class are printed as dots."
     ),
     loading: t("Loading…"),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     loadError: t("The data could not be loaded."),
     retry: t("Try again"),
     denied: t("You are not allowed to view this data."),

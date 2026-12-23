@@ -21,6 +21,7 @@
  *              the reason is stored on the history.
  *   TST-004-2  an agenda with an active duty order is 409 AGENDA_HAS_ACTIVE_ORDER and
  *              the answer carries the tracking code.
+ *   TST-081-5  a composed emoji in the description is stored as it was written.
  *   THR-001    an agenda outside the caller's scope is 404, like one that does not exist.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
@@ -600,6 +601,18 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
       expect(Object.keys(audited[0]!.attributes).sort()).toEqual(
         ["operationId", "permissionKey", "status"].sort()
       );
+    });
+
+    test("TST-081-5: a composed emoji in the description is stored as it was written", async () => {
+      if (!handlerReady) return;
+      const description =
+        "Kelas ibu hamil \u{1f469}\u200d\u{1f469}\u200d\u{1f467}";
+      const created = await create(fx.empA1, body({ description }));
+
+      expect(created.status).toBe(201);
+      expect(
+        (await read(fx.empA1, created.body.data!.id)).body.data!.description
+      ).toBe(description);
     });
 
     test("TST-001-2: an end before the start is 400 and marks the end field; nothing is written", async () => {

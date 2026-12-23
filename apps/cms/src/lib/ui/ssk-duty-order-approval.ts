@@ -35,6 +35,7 @@ import {
   onSubmitAll,
   section,
   toolLink,
+  wordsAbout,
   type AskDialog,
   type PageNotices
 } from "./ssk-ui-kit";
@@ -116,13 +117,13 @@ function bindOnce(): void {
 
       return;
     }
-    const wrongReason = result.code === "VALIDATION_ERROR";
+    const wrongReason = wordsAbout(result, "reason");
 
     dialog.refuse(
       true,
       (reason) => say("cancelRefused", { reason }),
       wrongReason ? undefined : dutyOrderFailureText(result, say),
-      wrongReason ? say("errReason") : undefined
+      wrongReason
     );
   });
 }

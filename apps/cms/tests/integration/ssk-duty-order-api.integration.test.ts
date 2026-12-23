@@ -22,6 +22,9 @@
  *   TST-079-3  a cost code that is not on the shared list is 400 on its line.
  *   TST-079-4  an order already submitted keeps a code that is deactivated later.
  *   TST-079-5  a draft that names a deactivated code is 400 on its line at submission.
+ *   TST-081-3  line breaks and tabs in the task and the basis are stored as they were written,
+ *              and a line break is one character, however it was sent.
+ *   TST-081-4  a title of two lines is 400 on the title.
  *   THR-033    an order outside the scope is 404, like one that does not exist.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
@@ -786,6 +789,32 @@ const suiteBody = () => {
       expect(Object.keys(audited[0]!.attributes).sort()).toEqual(
         ["operationId", "permissionKey", "status"].sort()
       );
+    });
+
+    test("TST-081-3, TST-081-4: the task and the basis keep their line breaks and tabs; a title of two lines is 400 on the title", async () => {
+      if (!handlerReady) return;
+      const taskText = "1.\tSupervisi program.\n2.\tPendampingan pencatatan.";
+      const basisText =
+        "Surat Contoh nomor CONTOH/001;\nSurat Contoh nomor CONTOH/002.";
+      const order = await made(
+        {},
+        { taskText, basisText: basisText.replace("\n", "\r\n") }
+      );
+
+      expect((await read(fx.empA1, order.id)).body.data).toMatchObject({
+        taskText,
+        basisText
+      });
+
+      const refused = await create(
+        fx.empA1,
+        draftBody({ title: "Supervisi program\nContoh" })
+      );
+
+      expect(refused.status).toBe(400);
+      expect(refused.body.error!.details!.fields).toMatchObject([
+        { field: "title", code: "HIDDEN_CHARACTER", position: 17 }
+      ]);
     });
 
     test("a bad body is 400 with every wrong field named", async () => {

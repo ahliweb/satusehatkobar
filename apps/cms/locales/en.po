@@ -19434,3 +19434,6 @@ msgstr ""
 
 msgid "This logo was already replaced or taken off."
 msgstr ""
+
+msgid "Invisible characters cleaned from the pasted text: {n}."
+msgstr ""

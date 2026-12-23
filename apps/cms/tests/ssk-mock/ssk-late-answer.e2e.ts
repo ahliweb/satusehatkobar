@@ -13,7 +13,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView, hold, pressAt } from "./helpers";
+import { expectCleanPastes, expectInView, hold, pressAt } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -828,6 +828,66 @@ for (const sent of FORMS) {
     // Afterwards the form answers again.
     await goOn(page);
     await expect.poll(() => valueOf(page, kept.field)).not.toBe(kept.value);
+  });
+}
+
+/* ---------------------------------------------------- what is wrong with a reason */
+
+/** Every form that asks for a reason. */
+const REASONS = [
+  ...DIALOGS.filter(({ field }) => field === "reason").map((asked) => ({
+    name: asked.name,
+    path: asked.path,
+    field: `#${asked.dialog}-reason`,
+    send: `#${asked.dialog}-submit`,
+    fill: async (page: Page) => {
+      await asked.open(page);
+      await page.locator(asked.button).click();
+      await page.locator(`#${asked.dialog}-reason`).fill(REASON);
+    }
+  })),
+  ...FORMS.filter(({ kept }) => kept.value === REASON).map((sent) => ({
+    name: sent.name,
+    path: sent.path,
+    field: sent.kept.field,
+    send: sent.send!,
+    fill: async (page: Page) => {
+      await sent.open(page);
+      await sent.fill(page);
+    }
+  }))
+];
+
+for (const { name, path, field, send, fill } of REASONS) {
+  test(`TST-081-9: ${name}: a paste into the reason is cleaned`, async ({
+    page
+  }) => {
+    await fill(page);
+    await expectCleanPastes(page);
+  });
+
+  test(`TST-081-1: ${name}: the reason that is refused says at which place`, async ({
+    page
+  }) => {
+    const message =
+      "Ada karakter yang tidak terlihat pada posisi ke-5. Ketik ulang bagian itu.";
+
+    await fill(page);
+    await answerNext(page, "POST", path, 400, {
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Pesan server.",
+        details: {
+          fields: [
+            { field: "reason", code: "HIDDEN_CHARACTER", position: 4, message }
+          ]
+        }
+      }
+    });
+    await page.locator(send).click();
+    await expect(page.locator(`${field}-error`)).toHaveText(message);
+    await expect(page.locator(field)).toHaveAttribute("aria-invalid", "true");
   });
 }
 

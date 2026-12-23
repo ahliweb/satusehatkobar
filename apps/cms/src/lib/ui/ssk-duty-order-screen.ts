@@ -111,6 +111,7 @@ import {
   table,
   toolButton,
   toolRow,
+  wordsAbout,
   type Child,
   type FieldErrors
 } from "./ssk-ui-kit";
@@ -210,7 +211,8 @@ export async function mountSskDutyOrder(
     step: "basics" as WizardStepId,
     staffSearch: "",
     staff: null as SskStaff[] | null,
-    staffFailed: false,
+    /** What is wrong with the search of employees; empty when nothing is. */
+    staffProblem: "",
     conflicts: null as SskConflict[] | null,
     conflictsFailed: false,
     /** What the server refused, until the step it belongs to is saved. */
@@ -909,7 +911,7 @@ export async function mountSskDutyOrder(
   }
 
   function renderStaff(host: HTMLElement): void {
-    if (state.staffFailed) {
+    if (state.staffProblem) {
       fill(
         host,
         el(
@@ -919,7 +921,7 @@ export async function mountSskDutyOrder(
             role: "alert",
             id: "ssk-duty-staff-error"
           },
-          say("staffError")
+          state.staffProblem
         )
       );
 
@@ -980,7 +982,13 @@ export async function mountSskDutyOrder(
     );
     const result = await api.searchStaff({ search: input?.value.trim() ?? "" });
 
-    state.staffFailed = !result.ok;
+    const wrongSearch = result.ok ? undefined : wordsAbout(result, "search");
+
+    state.staffProblem = result.ok
+      ? ""
+      : wrongSearch
+        ? `${say("fieldStaffSearch")}: ${wrongSearch}`
+        : say("staffError");
     state.staff = result.ok ? result.data.items : null;
     const host = panel.querySelector<HTMLElement>("#ssk-duty-staff-results");
 

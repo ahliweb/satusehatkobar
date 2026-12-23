@@ -15,6 +15,7 @@ export function buildSskAgendaText(t: Translator["t"]) {
     // ---- both screens
     loading: t("Loading…"),
     retry: t("Try again"),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     close: t("Close"),
     colStatus: t("Status"),
     colActions: t("Actions"),

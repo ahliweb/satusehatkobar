@@ -15,6 +15,7 @@ import {
   SSK_ENFORCED_PERMISSION_KEYS,
   SSK_PERMISSIONS
 } from "./ssk-permissions";
+import { checkText } from "./text-input";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,11 +88,17 @@ function text(
     return "";
   }
 
-  if (pattern && !pattern.test(value)) {
+  const { text: stored, errors: hidden } = checkText(field, value);
+
+  if (hidden.length > 0) {
+    errors.push(
+      `${where}: "${field}" holds a character nobody can see at position ${hidden[0]!.position! + 1}`
+    );
+  } else if (pattern && !pattern.test(stored)) {
     errors.push(`${where}: "${field}" has the wrong shape`);
   }
 
-  return value;
+  return stored;
 }
 
 /**

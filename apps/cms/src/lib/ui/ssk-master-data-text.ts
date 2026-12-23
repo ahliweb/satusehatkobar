@@ -31,6 +31,7 @@ export type SskUiTextKey =
   | "statusActive"
   | "statusInactive"
   | "loading"
+  | "pasteCleaned"
   | "loadError"
   | "retry"
   | "denied"
@@ -188,6 +189,7 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     statusActive: t("Active"),
     statusInactive: t("Inactive"),
     loading: t("Loading…"),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     loadError: t("The data could not be loaded."),
     retry: t("Try again"),
     denied: t("You are not allowed to view this data."),

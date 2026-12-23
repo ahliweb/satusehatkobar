@@ -257,7 +257,8 @@ export function mountSskStaffPositions(
           denied: say("denied"),
           loadError: say("loadError"),
           retry: say("retry"),
-          secondFactor: say("errSecondFactor")
+          secondFactor: say("errSecondFactor"),
+          search: say("fieldSearch")
         }
       );
 

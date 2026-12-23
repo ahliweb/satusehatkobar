@@ -2107,6 +2107,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "Interval (minutes)": ["Interval (menit)"],
   "Inventory": ["Inventori"],
   "Inventory sections": ["Bagian inventaris"],
+  "Invisible characters cleaned from the pasted text: {n}.": ["{n} karakter tak terlihat di teks tempelan sudah dibersihkan."],
   "Invitation revoked.": ["Undangan dicabut."],
   "Invitation sent again.": ["Undangan dikirim ulang."],
   "Invitation sent.": ["Undangan terkirim."],
