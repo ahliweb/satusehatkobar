@@ -22467,7 +22467,7 @@ Gated by `ssk.duty_orders.update`. Changes a draft or a returned duty order: the
 - **operationId**: `sskApprovalPreview`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Applies ALG-003 to the flow in force today for the level of the order's unit and returns the steps that would be formed, each with the holder planned, the capacity, and whether it is skipped and why (REQ-014, REQ-015, REQ-018, REQ-040). It writes nothing; the submission runs the same database function. `membersWithoutPosition` names the executors with no recorded position in force today: submitted now, their letters print dots for the rank and the travel class (REQ-078, OD-28). No flow in force is `409 POLICY_NOT_PUBLISHED`; a step that has to run and has nobody who may decide it is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`.
+Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the detail operation. Applies ALG-003 to the flow in force today for the level of the order's unit and returns the steps that would be formed, each with the holder planned, the capacity, and whether it is skipped and why (REQ-014, REQ-015, REQ-018, REQ-040). It writes nothing; the submission runs the same database function. `membersWithoutPosition` names the executors who still work today and have no recorded position in force today: submitted now, their letters print dots for the rank and the travel class (REQ-078, OD-28). No flow in force is `409 POLICY_NOT_PUBLISHED`; a step that has to run and has nobody who may decide it is `409 NO_ELIGIBLE_APPROVER` with `details.stepNo` and `details.roleLabel`.
 
 **Parameters**
 
