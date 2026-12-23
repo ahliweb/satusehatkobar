@@ -736,9 +736,16 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     });
 
     test("no answer of the database holds more than one picture, so the number of logos does not decide how much memory an export takes", async () => {
+      const stored = (await getAdminSql()`
+        SELECT encode(content, 'base64') AS text FROM awcms_ssk_logos
+        WHERE tenant_id = ${TENANT}
+      `) as { text: string }[];
+      const texts = new Set<unknown>(stored.map((logo) => logo.text));
       const pictures: number[] = [];
       const watched = watchAnswers(exportSql, (rows) => {
-        const held = rows.filter((row) => "content" in row).length;
+        const held = rows
+          .flatMap((row) => Object.values(row))
+          .filter((value) => texts.has(value)).length;
 
         if (held > 0) pictures.push(held);
       });
