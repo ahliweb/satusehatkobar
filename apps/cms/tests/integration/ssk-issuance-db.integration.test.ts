@@ -84,6 +84,7 @@ import {
   transfer,
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
+import { seedBudgetCodes } from "./ssk-budget-code-fixtures";
 import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
@@ -397,6 +398,11 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
     await setupIntegrationDatabase();
     await resetDatabase();
     world = await seedApprovalWorld();
+    await seedBudgetCodes(getAdminSql(), {
+      tenantId: TENANT,
+      createdBy: world.users.auditor,
+      accountCodes: [SHARED_ACCOUNT, OWN_ACCOUNT]
+    });
     await seedPlainOffice("luar");
     stTemplateId = await seedPublishedTemplate(getAdminSql(), {
       tenantId: TENANT,

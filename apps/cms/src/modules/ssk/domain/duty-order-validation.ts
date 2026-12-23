@@ -83,6 +83,10 @@ export const DUTY_MESSAGES = {
   component: "Komponen biaya tidak dikenal.",
   funding: "Sumber dana harus 1 sampai 80 karakter.",
   account: "Kode rekening paling banyak 40 karakter.",
+  fundingNotListed:
+    "Sumber dana ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar.",
+  accountNotListed:
+    "Kode rekening ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar.",
   quantity: "Volume harus berupa angka positif dengan dua desimal.",
   unitLabel: "Satuan harus 1 sampai 40 karakter.",
   unitPrice: "Harga satuan harus berupa angka dengan dua desimal.",
