@@ -46,6 +46,13 @@ describe("specification", () => {
     expect(broken((s) => (operations(s.openapi).find((o) => o.method === "post").op.parameters = []))).toContain("Idempotency-Key");
   });
 
+  test("only a text can be marked as holding several lines", () => {
+    const write = (s) => s.openapi.components.schemas.AgendaWrite.properties;
+    expect(write(spec).description["x-multiline"]).toBe(true);
+    expect(broken((s) => (write(s).startsAt["x-multiline"] = "yes"))).toContain("x-multiline is true, and only on a text");
+    expect(broken((s) => (s.openapi.components.schemas.ReasonRequired.properties.rowVersion["x-multiline"] = true))).toContain("x-multiline is true, and only on a text");
+  });
+
   test("an auditor never receives a write permission", () => {
     expect(broken((s) => (s.permissions.find((p) => p.key === "ssk.documents.revoke").grants.auditor = "semua"))).toContain("read-only");
   });

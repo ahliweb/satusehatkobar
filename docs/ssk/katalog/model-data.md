@@ -31,7 +31,7 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
-- **Kebutuhan:** REQ-049, REQ-030, REQ-038, REQ-064, REQ-077
+- **Kebutuhan:** REQ-049, REQ-030, REQ-038, REQ-064, REQ-077, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ Pangkat dan jabatan bertanggal seorang pegawai; orangnya tetap milik hr_workforc
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Masa berlaku tidak tumpang tindih per employment_id di antara baris yang tidak dibatalkan (EXCLUDE). Isinya hanya tambah (trigger): jabatan baru menutup baris yang mencakup tanggal mulainya dan berlaku sampai jabatan berikutnya yang sudah tercatat; baris dengan tanggal mulai yang sama, dan baris yang mulai sesudahnya untuk unit lain, dibatalkan (voided_at), tidak dihapus. Tanggal mulai tidak lebih awal daripada hari pegawai masuk ke unitnya sekarang, dan bila hari ia meninggalkan unit itu sudah tercatat, lebih awal daripada hari itu (aplikasi). Sebuah baris hanya dihitung selama pegawai bekerja di unit yang dicatatnya. Yang menulis hanya admin lembaga tempat pegawai itu bekerja sekarang: lembaganya diperiksa API dan database, izinnya oleh API. Tidak dapat dibaca peran worker maupun peran ekspor, jadi ekspor keluar tidak membawanya (sql/9026, sql/9027).
-- **Kebutuhan:** REQ-007, REQ-051, REQ-035, REQ-078
+- **Kebutuhan:** REQ-007, REQ-051, REQ-035, REQ-078, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Satu pemegang definitif per (unit_id, role_key) pada satu waktu (EXCLUDE). Plt dan Plh mendahului definitif selama masa berlakunya.
-- **Kebutuhan:** REQ-002, REQ-017, REQ-050, REQ-031, REQ-054
+- **Kebutuhan:** REQ-002, REQ-017, REQ-050, REQ-031, REQ-054, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ Kegiatan yang direncanakan unit.
 - **Kelas:** S1
 - **Retensi:** RET-AGENDA
 - **Aturan:** CHECK (ends_at > starts_at). Tidak ada DELETE untuk awcms_app; pembatalan adalah status.
-- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033, REQ-048
+- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033, REQ-048, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -175,7 +175,7 @@ Riwayat status agenda; hanya tambah.
 - **Kelas:** S1
 - **Retensi:** RET-AGENDA
 - **Aturan:** UPDATE dan DELETE ditolak (REVOKE dan trigger).
-- **Kebutuhan:** REQ-001, REQ-002, REQ-004, REQ-036
+- **Kebutuhan:** REQ-001, REQ-002, REQ-004, REQ-036, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002.
-- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033
+- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -237,7 +237,7 @@ Tujuan berurutan.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (duty_order_id, sort_no). Tanggal berada dalam rentang ST (trigger).
-- **Kebutuhan:** REQ-008
+- **Kebutuhan:** REQ-008, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -255,7 +255,7 @@ Daftar bersama sumber dana dan kode rekening yang boleh dipakai pada baris biaya
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, kind, code), juga terhadap butir nonaktif; UNIQUE (tenant_id, kind, lower(code)) di antara butir aktif, sehingga kode yang salah huruf besar kecilnya dapat dinonaktifkan lalu diganti. Jenis dan kode tidak pernah berubah dan butir tidak pernah dihapus (trigger); yang berubah hanya keterangan dan status. Yang menulis hanya aktor yang cakupannya memuat unit tingkat dinas; yang membaca setiap aktor SSK tenant itu. Paling banyak 500 butir per jenis (batas teknis, diperiksa API).
-- **Kebutuhan:** REQ-079
+- **Kebutuhan:** REQ-079, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -272,7 +272,7 @@ Rincian rencana biaya SPD.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** quantity > 0; unit_price >= 0; amount = round(quantity * unit_price, 2) sebagai kolom GENERATED. Sumber dana dan kode rekening sebuah baris baru harus aktif di awcms_ssk_budget_codes (trigger, REQ-079); baris yang sudah tersimpan tidak diperiksa ulang oleh database. Tidak dapat dibaca peran worker. Ekspor keluar membawanya lewat peran basis data tersendiri awcms_ssk_export (REQ-034, ADR-SSK-0016, sql/9027).
-- **Kebutuhan:** REQ-009, REQ-034, REQ-079
+- **Kebutuhan:** REQ-009, REQ-034, REQ-079, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -349,7 +349,7 @@ Buku keputusan; hanya tambah.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (step_id). UNIQUE (round_id, decided_by) menegakkan SOD-03. Trigger menolak pembuat dan pelaksana (SOD-01, SOD-02) serta content_sha256 yang berbeda dari putaran.
-- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036, REQ-077
+- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036, REQ-077, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -406,7 +406,7 @@ Versi templat naskah ST dan SPD.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, document_type, version). Baris terbit tidak dapat diubah. published_by berbeda dari created_by (CHECK).
-- **Kebutuhan:** REQ-025, REQ-029, REQ-049
+- **Kebutuhan:** REQ-025, REQ-029, REQ-049, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -427,7 +427,7 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (duty_order_id, document_type, member_id) untuk dokumen yang tidak dicabut. Kolom isi tidak dapat diubah (trigger).
-- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059, REQ-080
+- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059, REQ-080, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

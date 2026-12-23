@@ -598,6 +598,25 @@ Sistem HARUS menolak pemakaian izin yang hanya dipegang pejabat atau admin lemba
 - **TST-077-2:** Given admin lembaga sudah mendaftarkan faktor kedua, When ia mendaftarkan unit, Then permintaan itu tidak ditolak karena faktor kedua.
 - **TST-077-3:** Given operator surat atau pegawai belum mendaftarkan faktor kedua, When ia memakai izinnya sendiri, Then sistem tidak meminta faktor kedua.
 
+### REQ-081 Teks isian tanpa karakter tak terlihat
+
+Sistem HARUS menolak teks isian yang memuat karakter kendali, pengatur arah tulisan, atau karakter lebar nol, dan menyimpan setiap teks dalam satu bentuk baku.
+
+- **Persona:** PSN-01
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah teks tersimpan yang memuat karakter dari daftar ALG-013 (nol)
+
+- **TST-081-1:** Given judul agenda dengan pengatur arah tulisan, When agenda disimpan lewat API, Then sistem menolaknya dengan VALIDATION_ERROR yang menyebut isian, kode HIDDEN_CHARACTER, dan posisinya, tanpa mengulang isinya.
+- **TST-081-2:** Given teks dengan karakter NUL di isian mana pun, When teks itu dikirim, Then jawabannya 400 dan tidak ada yang tersimpan.
+- **TST-081-3:** Given uraian tugas dengan baris baru dan tab, When draf ST disimpan, Then teksnya tersimpan apa adanya.
+- **TST-081-4:** Given judul agenda dengan baris baru, When agenda disimpan lewat API, Then sistem menolaknya, sebab judul hanya satu baris.
+- **TST-081-5:** Given keterangan agenda dengan emoji gabungan, When agenda disimpan, Then teksnya diterima.
+- **TST-081-6:** Given keterangan sumber dana yang hurufnya disusun dari dua karakter, When butir itu disimpan, Then yang tersimpan adalah bentuk satu karakternya.
+- **TST-081-7:** Given kode sumber dana yang aktif, When kode yang sama ditambahkan dengan huruf yang disusun dari dua karakter, Then sistem menolaknya dengan DUPLICATE_CODE.
+- **TST-081-8:** Given kata kunci pencarian dengan karakter tak terlihat, When daftar dicari, Then sistem menolaknya dengan VALIDATION_ERROR pada isian search.
+- **TST-081-9:** Given teks dari dokumen lain yang memuat karakter tak terlihat, When pengguna menempelkannya di sebuah isian, Then karakter itu dibersihkan di depannya dan jumlahnya disebut di bawah isian itu.
+- **TST-081-10:** Given teks biasa, When pengguna menempelkannya di sebuah isian, Then teksnya masuk apa adanya tanpa pemberitahuan.
+
 ## CAP-12 Akses pemangku kepentingan wilayah
 
 Slice E1.
