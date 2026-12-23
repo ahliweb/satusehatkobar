@@ -2397,8 +2397,14 @@ export const READER_BUDGET_BYTES = 39_000;
  * the duty order wizard that names the executors whose letter would print dots. The
  * names come with the approval preview, so there is no request of its own. Same rounding
  * rule as the raises above.
+ *
+ * **The form layout of Satu Sehat Kobar S1/34 (derived product) then lowers it to
+ * 740,500 B**, MEASURED 740,341 B on a local build of the S1/34 head (7,476 B under the
+ * 747,817 B of S1/33). The delta is the markup of fields, button rows and dialogs that each
+ * screen wrote for itself and the shared kit now builds, and the copy of that kit inside
+ * the units screen. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 748_000;
+export const APP_BUDGET_BYTES = 740_500;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

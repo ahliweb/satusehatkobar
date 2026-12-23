@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](ui-single-flight-audit.md)
 
-<!-- i18n-source-hash: sha256:b35e945898b39f2137c6ee14690b7a825a751c80887dd0f6ce49f9d5f1746e1e -->
+<!-- i18n-source-hash: sha256:010c7d331ec5b92a2343ce393dd58cf1c42c7d18447bc4aabd319f4faac91d96 -->
 
 # Single flight secara bawaan: audit setiap form dan titik masuk mutasi
 
@@ -166,7 +166,7 @@ diklasifikasikan dilaporkan sebagai `none`, tidak pernah dibuang, dan fakta
 | `src/lib/ui/ssk-document-print-screen.ts`          | `[data-ssk-retry-print]`                       | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-duty-order-approval.ts`            | `[data-ssk-cancel-order]`                      | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-duty-order-approval.ts`            | `[data-ssk-close-reason]`                      | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
-| `src/lib/ui/ssk-duty-order-approval.ts`            | `form[data-ssk-cancel-form]`                   | onSubmitAll             | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
+| `src/lib/ui/ssk-duty-order-approval.ts`            | `#ssk-cancel-form`                             | onSubmitAll             | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-duty-order-list-screen.ts`         | `ssk-duty-filter-form`                         | onSubmit                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-duty-order-list-screen.ts`         | `[data-ssk-clear]`                             | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |
 | `src/lib/ui/ssk-duty-order-list-screen.ts`         | `[data-ssk-more]`                              | onAction                | tanpa request                                                                                                                              | single-flight (helper)    | —                       |

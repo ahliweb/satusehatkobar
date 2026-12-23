@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.2`
-- Last updated: `2026-12-22`
-- Changeset: `UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Version: `v0.3.3`
+- Last updated: `2026-12-23`
+- Changeset: `Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -78,6 +78,8 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 8. Waktu ditampilkan dalam WIB dengan bulan ditulis kata.
 9. Layar mitra tidak memuat istilah dinas. "Kegiatan", bukan "agenda"; "unit yang dapat dihubungi", bukan "penyelenggara ST".
 10. Layar yang membagikan ke luar selalu menyebut siapa yang akan melihatnya, sebelum tombolnya ditekan.
+11. Label tepat di atas isiannya; petunjuk dan galatnya tepat di bawah isian itu. Kotak centang dan tombol radio berada di kiri namanya.
+12. Di setiap formulir dan dialog hanya tombol kirimnya yang tampil sebagai tombol utama; di dialog tombol itu paling akhir. Lebar dialog paling besar 36 rem.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -171,6 +173,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-23 - v0.3.3
+
+- Aturan layar 11 dan 12: letak label, petunjuk, galat, dan pilihan; satu tombol utama per formulir dan dialog, dan letaknya di dialog; lebar dialog (#265). Prototipe sudah memakai susunan ini; layar aplikasinya disamakan.
 
 ### 2026-12-22 - v0.3.2
 

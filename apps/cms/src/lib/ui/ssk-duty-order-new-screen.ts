@@ -23,6 +23,9 @@ import {
   el,
   field,
   fill,
+  formActions,
+  formHeading,
+  formNote,
   select,
   serverFieldErrors,
   showErrors,
@@ -84,43 +87,33 @@ export function mountSskDutyOrderNew(
       "form",
       {
         id: "ssk-dutynew-form",
-        class: "admin-create-form",
+        class: "admin-card admin-form",
         novalidate: true,
         "aria-labelledby": "ssk-dutynew-legend"
       },
-      el(
-        "p",
-        { class: "form-legend", id: "ssk-dutynew-legend" },
-        say("newLegend")
-      ),
-      el(
-        "p",
+      formHeading("ssk-dutynew-legend", say("newLegend")),
+      formNote(
         { class: "cell-muted", id: "ssk-dutynew-hint" },
         agenda ? say("newFromAgendaHint") : say("newNoAgendaHint")
       ),
       summary,
-      ...(agenda
-        ? [
-            el(
-              "p",
-              { id: "ssk-dutynew-unit-fixed" },
-              `${say("fieldUnit")}: `,
-              el("strong", {}, agenda.unit.name)
-            )
-          ]
+      agenda
+        ? formNote(
+            { id: "ssk-dutynew-unit-fixed" },
+            `${say("fieldUnit")}: `,
+            el("strong", {}, agenda.unit.name)
+          )
         : select(specs[0]!, [
             { value: "", label: say("unitPlaceholder") },
             ...state.units.map((unit) => ({ value: unit.id, label: unit.name }))
-          ])),
-      ...field(
-        specs[1]!,
-        title,
-        agenda ? say("hintTitleFromAgenda") : undefined
-      ),
-      el(
-        "button",
-        { type: "submit", id: "ssk-dutynew-submit" },
-        say("createDraft")
+          ]),
+      field(specs[1]!, title, agenda ? say("hintTitleFromAgenda") : undefined),
+      formActions(
+        el(
+          "button",
+          { type: "submit", id: "ssk-dutynew-submit", class: "btn-primary" },
+          say("createDraft")
+        )
       )
     );
     const unitSelect = form.querySelector<HTMLSelectElement>(
