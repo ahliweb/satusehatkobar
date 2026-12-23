@@ -3,12 +3,13 @@
  * browser, against the mock generated from the contract (`harness.ts`).
  *
  * The mock keeps no state and checks no session, so a test proves the screen's side
- * of a scenario: what it sends, and what it says about the answer. The images are
- * built here from their header bytes; no image file is kept in the repository.
+ * of a scenario: what it sends, and what it says about the answer. The pictures are
+ * generated; no image file is kept in the repository.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { jpegHeader, pngImage } from "../support/ssk-logo-image";
 import { startHarness, type HarnessRequest } from "./harness";
 import { expectInView, hold } from "./helpers";
 
@@ -20,33 +21,35 @@ const UNIT = ID(102);
 const REGION_LOGO = ID(801);
 const UNIT_LOGO = ID(802);
 
-const PNG_1X1 = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaGj4DwAFhAKAg3fCzwAAAABJRU5ErkJggg==",
-  "base64"
-);
+/** A PNG that the browser can draw; `length` pads the file behind the picture. */
+function png(width: number, height: number, length = 0): Buffer {
+  const picture = Buffer.from(pngImage(width, height));
 
-/** A PNG whose header states the given size; `length` pads it after the header. */
-function png(width: number, height: number, length = PNG_1X1.length): Buffer {
-  const bytes = Buffer.alloc(length);
-
-  PNG_1X1.copy(bytes);
-  bytes.writeUInt32BE(width, 16);
-  bytes.writeUInt32BE(height, 20);
-
-  return bytes;
+  return Buffer.concat([
+    picture,
+    Buffer.alloc(Math.max(0, length - picture.length))
+  ]);
 }
 
-/** A JPEG as far as the screen reads one: the start marker and a frame header. */
-function jpeg(width: number, height: number): Buffer {
-  const bytes = Buffer.from([
-    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0, 0, 0, 0, 0x01, 0x01, 0x11,
-    0x00, 0xff, 0xd9
-  ]);
+/** A JPEG as the browser writes one. */
+async function jpeg(
+  page: Page,
+  width: number,
+  height: number
+): Promise<Buffer> {
+  const url = await page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
 
-  bytes.writeUInt16BE(height, 7);
-  bytes.writeUInt16BE(width, 9);
+      canvas.width = w!;
+      canvas.height = h!;
 
-  return bytes;
+      return canvas.toDataURL("image/jpeg");
+    },
+    [width, height]
+  );
+
+  return Buffer.from(url.split(",")[1]!, "base64");
 }
 
 const picked = (buffer: Buffer, name = "logo.png", mimeType = "image/png") => ({
@@ -280,7 +283,7 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     await expect(file(page)).toHaveAttribute("accept", "image/png,image/jpeg");
     await expect(file(page)).toBeFocused();
     await expect(uploadDialog(page)).toContainText(
-      "PNG atau JPEG, paling besar 1 MiB dan 4000 piksel per sisi. PNG berlatar bening paling rapi di kertas."
+      "PNG atau JPEG, paling besar 1 MB dan 4000 piksel per sisi. PNG berlatar bening paling rapi di kertas."
     );
     // By element: Chromium also gives the file field the role of a button.
     await expect(uploadDialog(page).locator("button")).toHaveText([
@@ -289,7 +292,7 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     ]);
 
     // A JPEG with the name and the declared type of a PNG.
-    await file(page).setInputFiles(picked(jpeg(320, 200)));
+    await file(page).setInputFiles(picked(await jpeg(page, 320, 200)));
     await expect(preview(page)).toHaveAttribute(
       "src",
       /^data:image\/jpeg;base64,/
@@ -355,7 +358,7 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
   );
 
   for (const [what, buffer, words] of [
-    ["above 1 MiB", png(10, 10, 1_048_577), "Gambar melebihi 1 MiB."],
+    ["above 1 MiB", png(10, 10, 1_048_577), "Gambar melebihi 1 MB."],
     ["an empty file", Buffer.alloc(0), "Pilih berkas gambar."],
     [
       "an SVG named logo.png",
@@ -370,8 +373,18 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     ],
     [
       "a header that cannot be read",
-      PNG_1X1.subarray(0, 12),
+      png(10, 10).subarray(0, 12),
       "Ukuran gambar tidak terbaca dari berkasnya."
+    ],
+    [
+      "a picture with nothing after its header",
+      Buffer.from(jpegHeader(320, 200)),
+      "Berkas gambar rusak atau tidak lengkap. Pilih berkas lain."
+    ],
+    [
+      "a picture that was cut short",
+      png(600, 720).subarray(0, -40),
+      "Berkas gambar rusak atau tidak lengkap. Pilih berkas lain."
     ]
   ] as const) {
     test(`${what} is refused when chosen and again when sent`, async ({
@@ -411,7 +424,7 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
 
   for (const [code, words, atField] of [
     ["VALIDATION_ERROR", "Sisi gambar paling panjang 4000 piksel.", true],
-    ["PAYLOAD_TOO_LARGE", "Gambar melebihi 1 MiB.", true],
+    ["PAYLOAD_TOO_LARGE", "Gambar melebihi 1 MB.", true],
     ["UNSUPPORTED_FILE", "Isi berkas bukan PNG atau JPEG.", true],
     ["ACCESS_DENIED", "Anda tidak berwenang melakukan tindakan ini.", false],
     ["MFA_ENROLMENT_REQUIRED", "autentikasi dua faktor", false],
@@ -433,6 +446,60 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
       await expect(save(page)).toBeEnabled();
     });
   }
+
+  test("a refusal of the place gives the reason of the server", async ({
+    page
+  }) => {
+    await open(page);
+    await choose(page, UNIT);
+    await page.request.post(`${harness.origin}/__harness/force`, {
+      data: {
+        method: "POST",
+        path: PATH,
+        response: {
+          status: 400,
+          body: {
+            success: false,
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Invalid fields.",
+              details: {
+                fields: [{ field: "place", message: "Unit tidak aktif." }]
+              }
+            },
+            meta: { correlationId: "corr-mock" }
+          }
+        }
+      }
+    });
+    await save(page).click();
+    await expect(page.locator("#ssk-logo-upload-summary")).toHaveText(
+      "Unit tidak aktif."
+    );
+    await expect(uploadDialog(page)).toBeVisible();
+  });
+
+  test("the answer leaves the keyboard where the reader went meanwhile", async ({
+    page
+  }) => {
+    await open(page);
+    // Another section of the same page, which this one does not draw again.
+    await page.evaluate(() => {
+      const other = document.createElement("button");
+
+      other.id = "elsewhere";
+      document.getElementById("main")!.append(other);
+    });
+    await choose(page, UNIT);
+    const release = await hold(page, PATH, "reads");
+
+    await save(page).click();
+    await expect(uploadDialog(page)).toBeHidden();
+    await page.locator("#elsewhere").focus();
+    release();
+    await expect(flash(page)).toBeVisible();
+    await expect(page.locator("#elsewhere")).toBeFocused();
+  });
 
   test("a late success does not close the dialog opened meanwhile for another place", async ({
     page
@@ -625,7 +692,7 @@ test.describe("UI-10: taking a logo off (REQ-080)", () => {
       .click();
     await expect(removeDialog(page)).toBeHidden();
     await expect(problem(page)).toHaveText(
-      "Logo ini sudah diganti atau dilepas. Daftarnya sudah dimuat ulang."
+      "Logo ini sudah diganti atau dilepas."
     );
     await expectInView(problem(page));
     expect(await listReads(page)).toBe(2);
@@ -734,5 +801,31 @@ for (const width of [1280, 360]) {
       "Logo Puskesmas Contoh 3 dilepas dari kop."
     );
     await expectInView(flash(page));
+  });
+}
+
+// The platform draws every picture as a block of its own. In a card, where the words
+// of a cell stand on the right, the logo stayed behind on the left.
+for (const [width, side] of [
+  [1280, "left"],
+  [360, "right"]
+] as const) {
+  test(`at ${width} px a logo stands on the ${side}, with its words`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await answerList(page, dinas(logo(REGION_LOGO)));
+    await open(page);
+
+    const distance = await page
+      .getByRole("img", { name: "Logo daerah" })
+      .evaluate(
+        (picture, edge) =>
+          picture.getBoundingClientRect()[edge] -
+          picture.parentElement!.getBoundingClientRect()[edge],
+        side
+      );
+
+    expect(Math.abs(distance)).toBeLessThan(1);
   });
 }

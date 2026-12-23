@@ -38,17 +38,20 @@ export function buildSskLogoText(t: Translator["t"]) {
     regionNote: t("This logo is printed on the letters of every institution."),
     fieldFile: t("Image file"),
     hintFile: t(
-      "PNG or JPEG, at most 1 MiB and 4000 pixels per side. A PNG with a transparent background looks best on paper."
+      "PNG or JPEG, at most 1 MB and 4000 pixels per side. A PNG with a transparent background looks best on paper."
     ),
     previewAlt: t("Selected image"),
     previewSize: t("{width} x {height} pixels"),
     save: t("Save"),
     cancel: t("Cancel"),
     errFileMissing: t("Choose an image file."),
-    errTooLarge: t("The image is larger than 1 MiB."),
+    errTooLarge: t("The image is larger than 1 MB."),
     errType: t("The file content is not PNG or JPEG."),
     errSide: t("An image side is at most 4000 pixels."),
     errUnreadable: t("The image size cannot be read from the file."),
+    errBroken: t(
+      "The image file is damaged or incomplete. Choose another file."
+    ),
     saved: t("{logo} was saved. Letters issued from now on carry it."),
     notSaved: t("{logo} was not saved. {reason}"),
 
@@ -61,9 +64,7 @@ export function buildSskLogoText(t: Translator["t"]) {
     removeConfirm: t("Take off the logo"),
     removed: t("{logo} was taken off the letterhead."),
     notRemoved: t("{logo} was not taken off. {reason}"),
-    changed: t(
-      "This logo was already replaced or taken off. The list was reloaded."
-    ),
+    changed: t("This logo was already replaced or taken off."),
 
     errSummary: t("Check the marked fields."),
     errAccessDenied: t("You are not allowed to do this."),

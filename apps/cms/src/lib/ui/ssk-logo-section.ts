@@ -34,6 +34,7 @@ import {
   listProblem,
   pageNotices,
   pill,
+  refusedFields,
   section,
   serverFieldErrors,
   showErrors,
@@ -103,9 +104,14 @@ export function mountSskLogos(
   const muted = (words: string): HTMLElement =>
     styled(el("span", { class: "cell-muted" }, words), { display: "block" });
 
-  /** On white in both themes, so a transparent logo stays readable. */
+  /**
+   * On white in both themes, so a transparent logo stays readable. In line, so it stands
+   * on the side of its words: left in a table, right in the card of a narrow screen.
+   */
   function thumbnail(logo: SskLogo, alt: string): HTMLElement {
     return styled(el("img", { src: api.logoImageUrl(logo.id), alt }), {
+      display: "inline-block",
+      "vertical-align": "top",
       width: "64px",
       height: "64px",
       "object-fit": "contain",
@@ -217,8 +223,20 @@ export function mountSskLogos(
     );
   }
 
-  /** The list draws its buttons anew, so focus goes to the one of the same place. */
+  /**
+   * The list draws its buttons anew, so the focus they had goes to the one of the same
+   * place. A reader who went on to another section keeps it there.
+   */
   function focusPlace(place: string): void {
+    const active = document.activeElement;
+    // Right after closing, the focus may still be reported inside the dialog.
+    const lost =
+      active === document.body ||
+      upload.dialog.contains(active) ||
+      removal.dialog.contains(active);
+
+    if (!lost) return;
+
     root
       .querySelector<HTMLElement>(
         `[data-ssk-logo-upload="${CSS.escape(place)}"]`
@@ -331,12 +349,7 @@ export function mountSskLogos(
     view.dialog.addEventListener("close", () => {
       const place = opening()?.place;
 
-      // Right after closing, the focus may still be reported inside the dialog.
-      const lost =
-        document.activeElement === document.body ||
-        view.dialog.contains(document.activeElement);
-
-      if (place && lost) focusPlace(place);
+      if (place) focusPlace(place);
     });
   }
 
@@ -364,6 +377,15 @@ export function mountSskLogos(
     if (size.width > MAX_SIDE || size.height > MAX_SIDE) {
       return refuse("errSide");
     }
+
+    // The header can be right and the rest broken or missing. An `img` would still
+    // show the half that is there.
+    const drawn = await createImageBitmap(new Blob([bytes], { type })).catch(
+      () => null
+    );
+
+    if (!drawn) return refuse("errBroken");
+    drawn.close();
 
     return { ok: true, bytes, type, ...size };
   }
@@ -490,7 +512,10 @@ export function mountSskLogos(
     if (!result.ok) {
       const errors = uploadErrors(result);
       const [first] = Object.values(errors);
-      const reason = first ?? failureText(result, failureWords);
+      const reason =
+        first ??
+        refusedFields(result)[0]?.message ??
+        failureText(result, failureWords);
 
       if (same) {
         upload.show([imageSpec], errors, first ? undefined : reason);
