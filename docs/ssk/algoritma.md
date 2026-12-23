@@ -316,8 +316,8 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 | Karakter lebar nol | U+200B, U+200C, U+200D, U+FEFF | U+200D yang menyambung dua emoji |
 | Separuh pasangan | U+D800 sampai U+DFFF yang berdiri sendiri | tidak pernah |
 
-3. **Isian berbaris banyak** ditandai `x-multiline` di kontrak. Pada S1 hanya keterangan agenda, uraian tugas, dasar penugasan, dan alasan. Isian lain satu baris.
-4. **Penolakan.** Jawabannya `400 VALIDATION_ERROR`. Setiap isian yang memuatnya disebut di `details.fields` dengan `code` HIDDEN_CHARACTER dan `position`. `position` adalah letak karakter pertama yang ditolak pada teks seperti yang dikirim, dihitung per titik kode dari 0; pesan untuk pembaca menghitung dari 1. Isi teksnya tidak ikut di jawaban, jejak audit, atau log. Galat isian lain ikut di jawaban yang sama.
+3. **Isian berbaris banyak** ditandai `x-multiline` di kontrak. Pada S1 hanya keterangan agenda, uraian tugas, dasar penugasan, dan alasan. Isian lain satu baris. Formulir HTML menulis baris baru sebagai U+000D U+000A; pasangan itu disimpan sebagai satu U+000A. U+000D yang berdiri sendiri ditolak.
+4. **Penolakan.** Jawabannya `400 VALIDATION_ERROR`. Setiap isian yang memuatnya disebut di `details.fields` dengan `code` HIDDEN_CHARACTER dan `position`. `position` adalah letak karakter pertama yang ditolak, dihitung per titik kode dari 0, dan satu baris baru dihitung satu; pesan untuk pembaca menghitung dari 1. Isi teksnya tidak ikut di jawaban, jejak audit, atau log. Galat isian lain ikut di jawaban yang sama.
 5. **Tidak ada yang dihapus diam-diam.** Satu-satunya tempat karakter ini dibersihkan adalah teks yang ditempel di layar, karena terjadi di depan penulisnya, sebelum disimpan. Tab dan pemisah baris menjadi spasi di isian satu baris; di isian berbaris banyak pemisah baris lain menjadi baris baru. Selebihnya dihapus. Jumlahnya disebut di bawah isian itu. Baris baru biasa di teks yang ditempel diatur peramban dan tidak dihitung.
 6. **Badan permintaan** wajib UTF-8 yang utuh dan paling dalam delapan tingkat. Urutan bita yang rusak ditolak seperti JSON yang rusak.
 
