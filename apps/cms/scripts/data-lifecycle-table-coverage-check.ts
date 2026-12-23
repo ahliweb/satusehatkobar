@@ -404,6 +404,11 @@ export const BOUNDED_BY_DESIGN: readonly {
       "One row per recorded rank, position and travel class of an employee, AUTHORED by an administrator; the ceiling is the employees of a district times the number of times one of them is promoted, moved or corrected. awcms-one derived product SSK, issue S1/27 (written since sql/9029). RETAINED and never purged: a replaced entry is voided and kept on purpose (REQ-078), and no retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). An age-based purge (`executionMode: 'generic'`) would delete a position somebody still holds, because one that never changed is an old one. The application role holds no DELETE (sql/9012, sql/9029)."
   },
   {
+    table: "awcms_ssk_budget_codes",
+    reason:
+      "One row per funding source or account code that a duty order may charge, AUTHORED by the administrator of the dinas; the API stops at five hundred per kind, and the rows never grow with traffic. awcms-one derived product SSK, issue #260 (sql/9032). RETAINED and never purged: a cost line and a letter carry a copy of the code, and the entry is what explains it, also after it is deactivated. No retention period is asserted here because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md). An age-based purge (`executionMode: 'generic'`) would delete a code that is still in use, because one that never changed is an old one. The application role holds no DELETE, and a trigger refuses it for every role (sql/9032)."
+  },
+  {
     table: "awcms_ssk_agendas",
     reason:
       "One row per planned activity, AUTHORED by staff; the ceiling is the activities a district plans, a handful per unit per year. awcms-one derived product SSK, ADR-SSK-0002 / issue S1/01. RETAINED and never purged: no retention period is asserted here, because the schedule is the owner's decision (OD-09, docs/ssk/keputusan-terbuka.md) and automatic deletion stays off until it is made. An age-based purge (`executionMode: 'generic'`) would be actively wrong for an administrative record. The application role holds no DELETE (sql/9001)."

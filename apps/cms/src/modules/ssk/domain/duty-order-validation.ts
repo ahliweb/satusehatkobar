@@ -15,9 +15,10 @@
  * the amount of a line is computed with whole numbers in cents (ALG-006), and the
  * database computes it again as a generated column.
  *
- * Nothing here decides what waits for the owner: the funding source is free text
- * until the owner fixes the list (OD-05), and no rate is checked (the rate check
- * against the regent's regulation waits for the same decision).
+ * The funding source and the account code of a line are checked here for their length
+ * only. Whether they are on the shared list (REQ-079) needs the database, so
+ * `application/budget-code-directory.ts` answers that. No rate is checked: the rate
+ * table is not part of the first release (OD-05).
  */
 import {
   MASTER_DATA_MESSAGES,
@@ -83,6 +84,10 @@ export const DUTY_MESSAGES = {
   component: "Komponen biaya tidak dikenal.",
   funding: "Sumber dana harus 1 sampai 80 karakter.",
   account: "Kode rekening paling banyak 40 karakter.",
+  fundingNotListed:
+    "Sumber dana ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar.",
+  accountNotListed:
+    "Kode rekening ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar.",
   quantity: "Volume harus berupa angka positif dengan dua desimal.",
   unitLabel: "Satuan harus 1 sampai 40 karakter.",
   unitPrice: "Harga satuan harus berupa angka dengan dua desimal.",

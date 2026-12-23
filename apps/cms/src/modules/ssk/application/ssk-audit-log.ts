@@ -75,6 +75,8 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   documentTemplateCreated: "ssk_document_template",
   documentTemplatePublished: "ssk_document_template",
   documentTemplateStepUpRefused: "ssk_document_template",
+  budgetCodeCreated: "ssk_budget_code",
+  budgetCodeUpdated: "ssk_budget_code",
   agendaCreated: "ssk_agenda",
   agendaUpdated: "ssk_agenda",
   agendaProposed: "ssk_agenda",
@@ -106,7 +108,7 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
 
 /**
  * One audit row for a master data write (units, office holders, staff positions, work
- * areas).
+ * areas, shared budget codes).
  *
  * The row names the resource by id and carries codes and counts only. The decree
  * number, the revocation reason and the names of people are free text or personal

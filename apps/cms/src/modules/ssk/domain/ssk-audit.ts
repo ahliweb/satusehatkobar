@@ -61,6 +61,8 @@ export const SSK_AUDIT_MESSAGES = {
   documentTemplatePublished: "SSK letter template version published",
   documentTemplateStepUpRefused:
     "SSK letter template publication refused: step-up required",
+  budgetCodeCreated: "SSK shared budget code created",
+  budgetCodeUpdated: "SSK shared budget code updated",
   agendaCreated: "SSK agenda draft created",
   agendaUpdated: "SSK agenda draft updated",
   agendaProposed: "SSK agenda proposed",
@@ -111,6 +113,8 @@ export const SSK_AUDIT_ACTIONS = {
   documentTemplateCreated: "ssk.document_template.created",
   documentTemplatePublished: "ssk.document_template.published",
   documentTemplateStepUpRefused: "ssk.document_template.step_up_refused",
+  budgetCodeCreated: "ssk.budget_code.created",
+  budgetCodeUpdated: "ssk.budget_code.updated",
   agendaCreated: "ssk.agenda.created",
   agendaUpdated: "ssk.agenda.updated",
   agendaProposed: "ssk.agenda.proposed",

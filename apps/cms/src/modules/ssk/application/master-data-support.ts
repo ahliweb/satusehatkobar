@@ -321,7 +321,10 @@ export function classifyMasterDataError(
       return { kind: "HOLDER_OVERLAP" };
     }
 
-    if (constraint === "awcms_ssk_units_letter_code_key") {
+    if (
+      constraint === "awcms_ssk_units_letter_code_key" ||
+      constraint === "awcms_ssk_budget_codes_code_key"
+    ) {
       return { kind: "DUPLICATE_CODE" };
     }
 

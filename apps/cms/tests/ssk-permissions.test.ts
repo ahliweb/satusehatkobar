@@ -71,7 +71,7 @@ function seededRows(): { key: string; description: string }[] {
 
 describe("the SSK permission catalog has one source", () => {
   test("access.yaml is read, and not vacuously", () => {
-    expect(spec.permissions.length).toBe(62);
+    expect(spec.permissions.length).toBe(64);
     expect(spec.roles.length).toBeGreaterThan(5);
   });
 
