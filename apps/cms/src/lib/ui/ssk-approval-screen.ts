@@ -64,6 +64,7 @@ import {
   formNote,
   groupHost,
   listProblem,
+  pageNotices,
   pill,
   section,
   select,
@@ -290,17 +291,7 @@ export function mountSskApprovalPolicies(
     publishing: null as SskPolicy | null
   };
 
-  const flash = el("p", {
-    id: "ssk-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-
-  function notify(message: string): void {
-    flash.textContent = message;
-    flash.hidden = false;
-  }
+  const notices = pageNotices("ssk-flash", "ssk-problem");
 
   const today = (): string => wibToday(now());
   const roleLabel = (role: string): string =>
@@ -736,6 +727,7 @@ export function mountSskApprovalPolicies(
   }
 
   async function submitPolicy({ data }: SubmitContext): Promise<void> {
+    notices.clear();
     syncSteps();
     const errors: FieldErrors = {};
     const waits: (number | null)[] = [];
@@ -796,8 +788,8 @@ export function mountSskApprovalPolicies(
     }
 
     setDraftFrom(null);
-    notify(say("savedPolicy"));
     await loadPolicies();
+    notices.notify(say("savedPolicy"));
   }
 
   // ---- publishing ----------------------------------------------------------
@@ -812,8 +804,11 @@ export function mountSskApprovalPolicies(
       cancel: say("cancel"),
       errSummary: say("errSummary")
     },
-    "data-ssk-cancel-publish"
+    "data-ssk-cancel-publish",
+    notices
   );
+  const versionName = (policy: SskPolicy): string =>
+    `${policy.version} (${say(LEVEL_KEY[policy.orgLevel])})`;
 
   async function submitPublish(): Promise<void> {
     const policy = state.publishing;
@@ -827,13 +822,18 @@ export function mountSskApprovalPolicies(
     }
 
     const result = await api.publishApprovalPolicy(policy.id, day);
+    // The dialog may be closed, or open for another version, by the time of the answer.
+    const same = state.publishing?.id === policy.id;
 
     if (!result.ok) {
       const { day: wrongDay } = serverFieldErrors(result, {
         effectiveFrom: "day"
       });
 
-      publishDialog.show(
+      publishDialog.refuse(
+        same,
+        (reason) =>
+          say("notPublished", { version: versionName(policy), reason }),
         wrongDay
           ? undefined
           : result.code === "FINAL_STEP_INVALID"
@@ -847,17 +847,19 @@ export function mountSskApprovalPolicies(
       return;
     }
 
-    publishDialog.close();
-    state.publishing = null;
-    notify(say("publishedDone"));
+    if (same) {
+      publishDialog.close();
+      state.publishing = null;
+    }
     await loadPolicies();
+    notices.notify(say("publishedDone"));
   }
 
   // ---- assemble ----------------------------------------------------------------
 
   fill(
     root,
-    flash,
+    ...notices.lines,
     el("p", { class: "cell-muted", id: "ssk-policies-intro" }, say("polIntro")),
     section(
       "ssk-policies",
@@ -914,9 +916,7 @@ export function mountSskApprovalPolicies(
     state.publishing = policy;
     effectiveFrom.min = today();
     publishDialog.open(
-      say("publishVersion", {
-        version: `${policy.version} (${say(LEVEL_KEY[policy.orgLevel])})`
-      }),
+      say("publishVersion", { version: versionName(policy) }),
       say("publish"),
       say("publishMessage")
     );

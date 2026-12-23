@@ -50,7 +50,15 @@ import {
 } from "./ssk-agenda-screen";
 import type { SskAgendaText, SskAgendaTextKey } from "./ssk-agenda-text";
 import type { SskAgenda, SskApi, SskUnit } from "./ssk-api-client";
-import { askDialog, el, fill, pill, section, styled } from "./ssk-ui-kit";
+import {
+  askDialog,
+  el,
+  fill,
+  pageNotices,
+  pill,
+  section,
+  styled
+} from "./ssk-ui-kit";
 
 export type SskAgendaDetailOptions = {
   text: SskAgendaText;
@@ -96,31 +104,7 @@ export function mountSskAgendaDetail(
     reasonMode: null as ReasonMode | null
   };
 
-  const flash = el("p", {
-    id: "ssk-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-  const problem = el("p", {
-    id: "ssk-agenda-problem",
-    class: "state-notice state-notice--error",
-    role: "alert"
-  });
-  problem.hidden = true;
-
-  function notify(message: string): void {
-    problem.hidden = true;
-    flash.textContent = message;
-    flash.hidden = false;
-  }
-
-  function complain(message: string): void {
-    flash.hidden = true;
-    problem.textContent = message;
-    problem.hidden = false;
-  }
-
+  const notices = pageNotices("ssk-flash", "ssk-agenda-problem");
   const body = el("div", { id: "ssk-agenda-detail" });
 
   // ---- the edit form -------------------------------------------------------
@@ -199,7 +183,8 @@ export function mountSskAgendaDetail(
       cancel: say("close"),
       errSummary: say("errSummary")
     },
-    "data-ssk-close-reason"
+    "data-ssk-close-reason",
+    notices
   );
 
   function openReason(mode: ReasonMode): void {
@@ -246,26 +231,29 @@ export function mountSskAgendaDetail(
       if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
         closeReason();
         await reload();
-        complain(agendaFailureText(result, say));
+        notices.complain(agendaFailureText(result, say));
 
         return;
       }
-      const fields = result.details?.fields;
+      const wrongReason =
+        result.code === "VALIDATION_ERROR" &&
+        Array.isArray(result.details?.fields);
 
-      if (result.code === "VALIDATION_ERROR" && Array.isArray(fields)) {
-        reasonDialog.show(undefined, say("errReason"));
-
-        return;
-      }
-      reasonDialog.show(agendaFailureText(result, say));
+      reasonDialog.refuse(
+        state.reasonMode === mode,
+        (reason) =>
+          say(mode === "return" ? "notReturned" : "notCancelled", { reason }),
+        wrongReason ? undefined : agendaFailureText(result, say),
+        wrongReason ? say("errReason") : undefined
+      );
 
       return;
     }
 
     closeReason();
     state.agenda = result.data;
-    notify(say(mode === "return" ? "doneReturned" : "doneCancelled"));
     render();
+    notices.notify(say(mode === "return" ? "doneReturned" : "doneCancelled"));
   }
 
   // ---- the detail ----------------------------------------------------------
@@ -470,26 +458,28 @@ export function mountSskAgendaDetail(
     const agenda = state.agenda;
 
     if (!agenda) return;
+    notices.clear();
     const result = await run(agenda);
 
     if (!result.ok) {
       const stale = result.code === "STALE_VERSION";
 
       if (stale || result.code === "NOT_FOUND") await reload();
-      complain(agendaFailureText(result, say));
+      notices.complain(agendaFailureText(result, say));
 
       return;
     }
 
     state.agenda = result.data;
-    notify(say(done));
     render();
+    notices.notify(say(done));
   }
 
   async function submitEdit(): Promise<void> {
     const agenda = state.agenda;
 
     if (!agenda) return;
+    notices.clear();
     const form = editForm.validate();
 
     if (!form) return;
@@ -501,7 +491,7 @@ export function mountSskAgendaDetail(
     if (!result.ok) {
       if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
         await reload();
-        complain(agendaFailureText(result, say));
+        notices.complain(agendaFailureText(result, say));
 
         return;
       }
@@ -512,8 +502,8 @@ export function mountSskAgendaDetail(
 
     state.agenda = result.data;
     closeEdit();
-    notify(say("savedDraft"));
     render();
+    notices.notify(say("savedDraft"));
   }
 
   // ---- assemble ----------------------------------------------------------------
@@ -529,8 +519,7 @@ export function mountSskAgendaDetail(
         say("backToList")
       )
     ),
-    flash,
-    problem,
+    ...notices.lines,
     body,
     reasonDialog.dialog
   );

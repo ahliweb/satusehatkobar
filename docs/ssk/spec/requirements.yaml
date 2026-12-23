@@ -131,6 +131,7 @@ requirements:
       - Given pegawai dipilih sebagai pelaksana, When ST diajukan, Then jabatan yang berlaku hari itu tersimpan dalam cuplikan ST.
       - Given pelaksana naik jabatan setelah ST diajukan, When ST dicetak, Then jabatan pada cuplikan yang tampil.
       - Given akhir masa kerja pegawai dicatat untuk pekan depan, When ST diajukan hari ini, Then ia tetap diterima sebagai pelaksana; mulai harinya ia ditolak.
+      - Given pelaksana di konsep ST yang tidak dapat dipilih lagi, When langkah Pelaksana disimpan atau ST diajukan, Then layar menyebut namanya dan menuntun ke barisnya, dan ST dapat diajukan sesudah ia dikeluarkan.
     ui: [UI-05]
     tbl: [awcms_ssk_duty_order_members, awcms_ssk_staff_positions, awcms_ssk_duty_order_rounds]
     perm: [ssk.duty_orders.update, ssk.units.read]
@@ -195,6 +196,7 @@ requirements:
     scenarios:
       - Given draf ST lengkap, When diajukan, Then status menjadi ditinjau dan isi tidak dapat diubah.
       - Given penyetuju membuka tinjauan putaran 1, When ST sudah diajukan ulang sebagai putaran 2, Then keputusan atas putaran 1 ditolak sebagai usang.
+      - Given perubahan di sebuah langkah yang belum disimpan, When pembuat ST membuka langkah terakhir, Then layar menyebut langkah itu, dan ST baru dapat diajukan sesudah perubahannya disimpan.
     ui: [UI-05, UI-06]
     tbl: [awcms_ssk_duty_order_rounds, awcms_ssk_duty_orders]
     perm: [ssk.duty_submissions.create]

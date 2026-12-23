@@ -28,6 +28,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -293,6 +294,7 @@ test.describe("UI-08: issuing the letters", () => {
     await expect(page.locator("#ssk-doc-flash")).toContainText(
       "1 ST dan 3 SPD"
     );
+    await expectInView(page.locator("#ssk-doc-flash"));
     const numbers = page.locator("[data-ssk-number]");
 
     await expect(numbers).toHaveCount(4);
@@ -348,6 +350,7 @@ test.describe("UI-08: issuing the letters", () => {
     await expect(page.locator("#ssk-doc-problem")).toContainText(
       "tidak ada nomor yang diambil"
     );
+    await expectInView(page.locator("#ssk-doc-problem"));
     await expect(page.locator("#ssk-doc-not-approved")).toBeVisible();
     await expect(page.locator("[data-ssk-number]")).toHaveCount(0);
   });
@@ -589,6 +592,7 @@ test.describe("UI-08: the letters of an order", () => {
     await page.locator("#ssk-document-stepup-dialog-confirm").click();
 
     await expect(page.locator("#ssk-doc-flash")).toContainText("Surat dicabut");
+    await expectInView(page.locator("#ssk-doc-flash"));
     await expect(
       page.locator(`[data-ssk-revoke-reason="${ST}"]`)
     ).toContainText(reason);
@@ -736,10 +740,16 @@ test.describe("UI-08: the signed file", () => {
   test("TST-027-1: a PDF is sent as itself with its size, then the screen waits for the check and shows the fingerprint and the download once it is clean", async ({
     page
   }) => {
-    await openOrder(page, { ...withLetter(), query: "&poll=150" });
+    await openOrder(page, { ...withLetter(), query: "&poll=500" });
     await page.locator(`[data-ssk-upload="${ST}"]`).click();
     const pdf = pdfBytes();
+    // The screen asks for the list again on its own clock, so every read is
+    // answered with what is true at that moment, not with one forced answer.
+    let letter = doc({ signedFile: signedFile({ byteSize: pdf.length }) });
 
+    await page.route(`**${ORDER_DOCS}`, (route) =>
+      route.fulfill({ json: ok({ documents: [letter] }) })
+    );
     await page.locator("#ssk-doc-file").setInputFiles({
       name: "st-bertanda-tangan.pdf",
       mimeType: "application/pdf",
@@ -751,16 +761,6 @@ test.describe("UI-08: the signed file", () => {
       `/api/v1/ssk/documents/${ST}/signed-files`,
       201,
       ok(signedFile({ byteSize: pdf.length }))
-    );
-    // The list the screen reloads after the upload, then the one after the check.
-    await forceBody(
-      page,
-      "GET",
-      ORDER_DOCS,
-      200,
-      ok({
-        documents: [doc({ signedFile: signedFile({ byteSize: pdf.length }) })]
-      })
     );
     // A fetch with a Blob body reports no body to the request event; a route
     // handler sees the bytes that leave the browser.
@@ -794,28 +794,16 @@ test.describe("UI-08: the signed file", () => {
     await expect(page.locator("#ssk-doc-flash")).toContainText(
       "sedang diperiksa"
     );
+    await expectInView(page.locator("#ssk-doc-flash"));
     await expect(page.locator("[data-ssk-scan='pending']")).toContainText(
       "Sedang diperiksa"
     );
     await expect(page.locator("[data-ssk-download]")).toHaveCount(0);
 
-    await forceBody(
-      page,
-      "GET",
-      ORDER_DOCS,
-      200,
-      ok({
-        documents: [
-          doc({
-            status: "signed",
-            signedFile: signedFile({
-              scanStatus: "clean",
-              byteSize: pdf.length
-            })
-          })
-        ]
-      })
-    );
+    letter = doc({
+      status: "signed",
+      signedFile: signedFile({ scanStatus: "clean", byteSize: pdf.length })
+    });
     await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
     await expect(page.locator(".ssk-doc-sha")).toHaveText(HASH);
     const download = page.locator(`[data-ssk-download="${ST}"]`);

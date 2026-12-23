@@ -14578,7 +14578,6 @@ msgstr "Akun kanal dimatikan pada deployment ini, sehingga tidak ada yang dapat 
 msgid "Accounts"
 msgstr "Akun"
 
-
 msgid "Search channel accounts"
 msgstr "Cari akun kanal"
 
@@ -14811,7 +14810,6 @@ msgstr[0] "{count} cakupan"
 msgid "{count} capability"
 msgid_plural "{count} capabilities"
 msgstr[0] "{count} kapabilitas"
-
 
 msgid "Identity"
 msgstr "Identitas"
@@ -18431,7 +18429,7 @@ msgid "Submit the duty order"
 msgstr "Ajukan ST"
 
 msgid "Fill in what is missing before submitting."
-msgstr "Lengkapi yang masih kurang sebelum mengajukan."
+msgstr "Lengkapi dulu yang masih kurang."
 
 msgid "Resolve the clash that blocks submission."
 msgstr "Selesaikan bentrok yang menghalangi pengajuan."
@@ -19215,3 +19213,33 @@ msgstr "Butir ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; peri
 
 msgid "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
 msgstr "Akun Anda belum diberi izin membaca daftar sumber dana dan kode rekening, jadi biaya belum dapat diisi. Minta admin tenant memberikannya."
+
+msgid "Version {version} was not published. {reason}"
+msgstr "Versi {version} tidak diterbitkan. {reason}"
+
+msgid "The agenda was not returned. {reason}"
+msgstr "Agenda tidak dikembalikan. {reason}"
+
+msgid "The agenda was not cancelled. {reason}"
+msgstr "Agenda tidak dibatalkan. {reason}"
+
+msgid "The duty order was not cancelled. {reason}"
+msgstr "ST tidak dibatalkan. {reason}"
+
+msgid "The term of {holder} was not ended. {reason}"
+msgstr "Masa jabatan {holder} tidak diakhiri. {reason}"
+
+msgid "The file for {number} was not saved. {reason}"
+msgstr "Berkas untuk {number} tidak tersimpan. {reason}"
+
+msgid "The letter {number} was not revoked. {reason}"
+msgstr "Surat {number} tidak dicabut. {reason}"
+
+msgid "Can no longer be chosen. Take this person off the list."
+msgstr "Tidak dapat dipilih lagi. Keluarkan dari daftar."
+
+msgid "{name} can no longer be a member. Take them off the list or choose someone else."
+msgstr "{name} tidak dapat menjadi pelaksana lagi. Keluarkan dari daftar atau pilih pegawai lain."
+
+msgid "Changes in the step {step} are not saved."
+msgstr "Perubahan di langkah {step} belum disimpan."

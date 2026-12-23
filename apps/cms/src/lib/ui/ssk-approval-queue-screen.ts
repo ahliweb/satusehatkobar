@@ -62,6 +62,7 @@ import {
   fill,
   formActions,
   listProblem,
+  pageNotices,
   pill,
   showErrors,
   summaryBox,
@@ -127,32 +128,9 @@ export function mountSskApprovals(
     task: null as SskApprovalTask | null,
     decided: false
   };
-  const flash = el("p", {
-    id: "ssk-approval-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  const problem = el("p", {
-    id: "ssk-approval-problem",
-    class: "state-notice state-notice--error",
-    role: "alert"
-  });
-
-  flash.hidden = true;
-  problem.hidden = true;
+  const notices = pageNotices("ssk-approval-flash", "ssk-approval-problem");
   const body = el("div", { id: "ssk-approval-body" });
   const more = el("div", { id: "ssk-approval-more" });
-
-  const notify = (message: string): void => {
-    problem.hidden = true;
-    flash.textContent = message;
-    flash.hidden = false;
-  };
-  const complain = (message: string): void => {
-    flash.hidden = true;
-    problem.textContent = message;
-    problem.hidden = false;
-  };
 
   // ---- the queue -------------------------------------------------------------------
 
@@ -361,6 +339,7 @@ export function mountSskApprovals(
     )!;
 
     if (!task || state.decided) return;
+    notices.clear();
     // Clears every earlier error first; the choice error below is shown after it.
     showErrors(summary, form, [reasonSpec], {}, say("errSummary"));
     if (decision === "") {
@@ -397,7 +376,7 @@ export function mountSskApprovals(
     if (!result.ok) {
       if (result.code === "STALE_ROUND" || result.code === "NOT_FOUND") {
         await openReview(task.id);
-        complain(decisionFailureText(result, say));
+        notices.complain(decisionFailureText(result, say));
 
         return;
       }
@@ -412,7 +391,7 @@ export function mountSskApprovals(
 
         return;
       }
-      complain(decisionFailureText(result, say));
+      notices.complain(decisionFailureText(result, say));
 
       return;
     }
@@ -431,7 +410,7 @@ export function mountSskApprovals(
         )
       )
     );
-    notify(
+    notices.notify(
       decision === "return"
         ? say("decidedReturned")
         : decision === "reject"
@@ -596,8 +575,7 @@ export function mountSskApprovals(
 
   fill(
     root,
-    flash,
-    problem,
+    ...notices.lines,
     options.taskId === null
       ? el("p", { class: "cell-muted" }, say("queueIntro"))
       : null,
@@ -611,7 +589,7 @@ export function mountSskApprovals(
     const target = event.target;
 
     if (target instanceof HTMLInputElement && target.name === "decision") {
-      problem.hidden = true;
+      notices.clear();
     }
   });
   onAction("[data-ssk-more]", () => loadQueue(true));

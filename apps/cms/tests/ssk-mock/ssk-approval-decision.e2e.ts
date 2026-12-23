@@ -33,6 +33,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -471,6 +472,7 @@ test.describe("UI-07: the review and the decision", () => {
     await expect(page.locator("#ssk-approval-flash")).toContainText(
       "Disetujui. Berikutnya: Verifikator Keuangan."
     );
+    await expectInView(page.locator("#ssk-approval-flash"));
     const [post] = only(await requests(page), "POST", TASK_DECIDE);
 
     expect(post?.body).toEqual({ decision: "approve", contentSha256: HASH });
@@ -603,6 +605,7 @@ test.describe("UI-07: the review and the decision", () => {
     await expect(page.locator("#ssk-approval-problem")).toContainText(
       "diajukan ulang sejak Anda membukanya"
     );
+    await expectInView(page.locator("#ssk-approval-problem"));
     // The review was loaded again with the new fingerprint; nothing was decided.
     await expect(page.locator("#ssk-decide-form")).toBeVisible();
     expect(only(await requests(page), "GET", TASKS).length).toBeGreaterThan(1);
@@ -872,6 +875,7 @@ test.describe("UI-06: the timeline and the cancel control", () => {
     await page.locator("#ssk-cancel-submit").click();
 
     await expect(page.locator("#ssk-flash")).toContainText("ST dibatalkan");
+    await expectInView(page.locator("#ssk-flash"));
     const [post] = only(await requests(page), "POST", `${ORDER_PATH}/cancel`);
 
     expect(post?.body).toEqual({ rowVersion: 2, reason: REASON });
@@ -879,6 +883,37 @@ test.describe("UI-06: the timeline and the cancel control", () => {
     // The cancelled order is still read, and cannot be cancelled again.
     await expect(page.locator("#ssk-duty-summary")).toBeVisible();
     await expect(page.locator("#ssk-duty-cancel-open")).toHaveCount(0);
+  });
+
+  test("TST-012-1: a draft is cancelled at the version that a saved step gave it", async ({
+    page
+  }) => {
+    const draft = { status: "draft", currentRound: 0 };
+
+    await openOrder(page, { ...draft, rowVersion: 2 });
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ ...draft, rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-members-form")).toBeVisible();
+    await forceBody(
+      page,
+      "GET",
+      ORDER_PATH,
+      200,
+      ok(order({ status: "cancelled", rowVersion: 4 }))
+    );
+    await page.locator("#ssk-duty-cancel-open").click();
+    await page.locator("#ssk-cancel-reason").fill(REASON);
+    await page.locator("#ssk-cancel-submit").click();
+    await expect(page.locator("#ssk-flash")).toContainText("ST dibatalkan");
+    const [post] = only(await requests(page), "POST", `${ORDER_PATH}/cancel`);
+
+    expect(post?.body).toEqual({ rowVersion: 3, reason: REASON });
   });
 
   test("TST-012-2: an issued duty order offers no cancel and points to revocation by an official", async ({
@@ -932,6 +967,7 @@ test.describe("UI-06: the timeline and the cancel control", () => {
     await page.locator("#ssk-cancel-reason").fill(REASON);
     await page.locator("#ssk-cancel-submit").click();
     await expect(page.locator("#ssk-duty-problem")).toContainText("berubah");
+    await expectInView(page.locator("#ssk-duty-problem"));
     expect(
       only(await requests(page), "GET", ORDER_PATH).length
     ).toBeGreaterThan(1);

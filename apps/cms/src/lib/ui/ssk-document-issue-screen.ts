@@ -68,6 +68,7 @@ import {
   formHeading,
   formNote,
   listProblem,
+  pageNotices,
   pill,
   showErrors,
   stepUpDialog,
@@ -176,35 +177,12 @@ export function mountSskDocumentIssue(
     timer: null as ReturnType<typeof setTimeout> | null
   };
 
-  const flash = el("p", {
-    id: "ssk-doc-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  const problem = el("p", {
-    id: "ssk-doc-problem",
-    class: "state-notice state-notice--error",
-    role: "alert"
-  });
-
-  flash.hidden = true;
-  problem.hidden = true;
+  const notices = pageNotices("ssk-doc-flash", "ssk-doc-problem");
   const head = el("div", { id: "ssk-doc-head" });
   const checks = el("div", { id: "ssk-doc-checks-host" });
   const issueHost = el("div", { id: "ssk-doc-issue-host" });
   const documentsHost = el("div", { id: "ssk-doc-documents-host" });
   const panelHost = el("div", { id: "ssk-doc-panel-host" });
-
-  const notify = (message: string): void => {
-    problem.hidden = true;
-    flash.textContent = message;
-    flash.hidden = false;
-  };
-  const complain = (message: string): void => {
-    flash.hidden = true;
-    problem.textContent = message;
-    problem.hidden = false;
-  };
 
   const words = {
     accessDenied: say("errAccessDenied"),
@@ -579,6 +557,7 @@ export function mountSskDocumentIssue(
     const datedOn = String(data.get("dated") ?? "").trim();
 
     if (!order) return;
+    notices.clear();
     if (!isCalendarDay(datedOn)) {
       showErrors(
         summary,
@@ -611,7 +590,7 @@ export function mountSskDocumentIssue(
       if (result.code === "STALE_VERSION" || result.code === "NOT_APPROVED") {
         await reloadAll();
       }
-      complain(refusalText(result));
+      notices.complain(refusalText(result));
 
       return;
     }
@@ -620,7 +599,9 @@ export function mountSskDocumentIssue(
 
     await loadOrder();
     renderAll();
-    notify(say("issued", { st: String(counts.st), spd: String(counts.spd) }));
+    notices.notify(
+      say("issued", { st: String(counts.st), spd: String(counts.spd) })
+    );
     schedulePoll();
   }
 
@@ -793,6 +774,11 @@ export function mountSskDocumentIssue(
     label: say("fieldRevokeReason")
   };
 
+  const numberOf = (documentId: string): string =>
+    state.documents.find((document) => document.id === documentId)?.number ??
+    "";
+
+  /** Drawn when it opens or closes, so an answer leaves the panel of another letter alone. */
   function renderPanel(): void {
     const upload = state.documents.find(
       (document) => document.id === state.uploadFor
@@ -896,12 +882,19 @@ export function mountSskDocumentIssue(
     fill(panelHost);
   }
 
+  function closePanel(): void {
+    state.uploadFor = null;
+    state.revokeFor = null;
+    renderPanel();
+  }
+
   async function submitUpload({ form, data }: SubmitContext): Promise<void> {
     const documentId = form.getAttribute("data-ssk-document") ?? "";
     const summary = form.querySelector<HTMLElement>("#ssk-doc-upload-summary")!;
     const chosen = data.get("file");
     const file = chosen instanceof File && chosen.name !== "" ? chosen : null;
 
+    notices.clear();
     if (!file) {
       showErrors(
         summary,
@@ -942,19 +935,25 @@ export function mountSskDocumentIssue(
           ? say("errUploadState")
           : refusalText(result);
 
-      showErrors(
-        summary,
-        form,
-        [fileSpec],
-        { [fileSpec.id]: message },
-        say("errSummary")
-      );
+      if (form.isConnected) {
+        showErrors(
+          summary,
+          form,
+          [fileSpec],
+          { [fileSpec.id]: message },
+          say("errSummary")
+        );
+      } else {
+        notices.complain(
+          say("notUploaded", { number: numberOf(documentId), reason: message })
+        );
+      }
 
       return;
     }
-    state.uploadFor = null;
+    if (state.uploadFor === documentId) closePanel();
     await reloadAll();
-    notify(say("uploaded"));
+    notices.notify(say("uploaded"));
     schedulePoll();
   }
 
@@ -963,6 +962,7 @@ export function mountSskDocumentIssue(
     const summary = form.querySelector<HTMLElement>("#ssk-doc-revoke-summary")!;
     const reason = String(data.get("reason") ?? "").trim();
 
+    notices.clear();
     if (!reasonIsValid(reason)) {
       showErrors(
         summary,
@@ -978,24 +978,31 @@ export function mountSskDocumentIssue(
     const result = await api.revokeDocument(documentId, reason);
 
     if (!result.ok) {
-      if (result.code === "VALIDATION_ERROR") {
+      const wrongReason = result.code === "VALIDATION_ERROR";
+      const message = wrongReason
+        ? say("errRevokeReason")
+        : refusalText(result);
+
+      if (form.isConnected) {
         showErrors(
           summary,
           form,
           [reasonSpec],
-          { [reasonSpec.id]: say("errRevokeReason") },
-          say("errSummary")
+          wrongReason ? { [reasonSpec.id]: message } : {},
+          say("errSummary"),
+          wrongReason ? undefined : message
         );
-
-        return;
+      } else {
+        notices.complain(
+          say("notRevoked", { number: numberOf(documentId), reason: message })
+        );
       }
-      showErrors(summary, form, [], {}, say("errSummary"), refusalText(result));
 
       return;
     }
-    state.revokeFor = null;
+    if ([state.revokeFor, state.uploadFor].includes(documentId)) closePanel();
     await reloadAll();
-    notify(say("revoked"));
+    notices.notify(say("revoked"));
   }
 
   // ---- loading and drawing everything ------------------------------------------------
@@ -1008,7 +1015,6 @@ export function mountSskDocumentIssue(
     renderChecks(order);
     renderIssue(order);
     renderDocuments();
-    renderPanel();
   }
 
   async function reloadAll(): Promise<void> {
@@ -1070,11 +1076,10 @@ export function mountSskDocumentIssue(
           say("backToList")
         )
       ),
-      flash,
-      problem,
       head,
       checks,
       issueHost,
+      ...notices.lines,
       documentsHost,
       panelHost,
       stepUpDialog(SSK_DOCUMENT_STEP_UP_DIALOG_ID, {
@@ -1101,22 +1106,20 @@ export function mountSskDocumentIssue(
   onSubmitAll("#ssk-doc-upload-form", submitUpload);
   onSubmitAll("#ssk-doc-revoke-form", submitRevoke);
   onAction("[data-ssk-upload]", (button) => {
+    notices.clear();
     state.uploadFor = button.getAttribute("data-ssk-upload");
     state.revokeFor = null;
     renderPanel();
     panelHost.querySelector<HTMLElement>("input")?.focus();
   });
   onAction("[data-ssk-revoke]", (button) => {
+    notices.clear();
     state.revokeFor = button.getAttribute("data-ssk-revoke");
     state.uploadFor = null;
     renderPanel();
     panelHost.querySelector<HTMLElement>("textarea")?.focus();
   });
-  onAction("[data-ssk-close-panel]", () => {
-    state.uploadFor = null;
-    state.revokeFor = null;
-    renderPanel();
-  });
+  onAction("[data-ssk-close-panel]", () => closePanel());
   onAction("[data-ssk-retry-doc]", () => start());
 
   void start();

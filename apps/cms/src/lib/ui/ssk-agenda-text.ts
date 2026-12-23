@@ -163,6 +163,8 @@ export function buildSskAgendaText(t: Translator["t"]) {
     doneConfirmed: t("The agenda is confirmed."),
     doneReturned: t("The agenda was returned as a draft."),
     doneCancelled: t("The agenda was cancelled."),
+    notReturned: t("The agenda was not returned. {reason}"),
+    notCancelled: t("The agenda was not cancelled. {reason}"),
     errSelfDecision: t(
       "You cannot confirm an agenda you created. Ask another authorized officer of this unit to confirm it."
     ),

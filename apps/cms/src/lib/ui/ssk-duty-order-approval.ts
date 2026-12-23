@@ -34,19 +34,20 @@ import {
   fill,
   section,
   toolLink,
-  type AskDialog
+  type AskDialog,
+  type PageNotices
 } from "./ssk-ui-kit";
 
 export type ApprovalPanelOptions = {
   say: SayDutyOrder;
   api: SskApi;
-  order: SskDutyOrder;
+  /** The order as it is now: every saved step gives it a new version. */
+  order: () => SskDutyOrder;
   /** The reader holds `ssk.duty_orders.cancel`. */
   canCancel: boolean;
   /** Reads the order again and redraws the screen. */
   reload: () => Promise<unknown>;
-  notify: (message: string) => void;
-  complain: (message: string) => void;
+  notices: PageNotices;
   /**
    * Where the letters of an approved, issued or revoked order open (UI-08). Left
    * out, the link is not drawn.
@@ -77,7 +78,8 @@ function bindOnce(): void {
   onSubmitAll("#ssk-cancel-form", async () => {
     if (!current) return;
     const { dialog, options } = current;
-    const { say, api, order } = options;
+    const { say, api, notices } = options;
+    const order = options.order();
     const reason = dialog.value();
 
     if (!reasonIsValid(reason)) {
@@ -94,12 +96,7 @@ function bindOnce(): void {
     if (result.ok) {
       dialog.close();
       await options.reload();
-      options.notify(say("cancelDone"));
-
-      return;
-    }
-    if (result.code === "VALIDATION_ERROR") {
-      dialog.show(undefined, say("errReason"));
+      notices.notify(say("cancelDone"));
 
       return;
     }
@@ -110,7 +107,7 @@ function bindOnce(): void {
     ) {
       dialog.close();
       await options.reload();
-      options.complain(
+      notices.complain(
         result.code === "STATE_CONFLICT"
           ? say("cancelIssued")
           : dutyOrderFailureText(result, say)
@@ -118,7 +115,14 @@ function bindOnce(): void {
 
       return;
     }
-    dialog.show(dutyOrderFailureText(result, say));
+    const wrongReason = result.code === "VALIDATION_ERROR";
+
+    dialog.refuse(
+      true,
+      (reason) => say("cancelRefused", { reason }),
+      wrongReason ? undefined : dutyOrderFailureText(result, say),
+      wrongReason ? say("errReason") : undefined
+    );
   });
 }
 
@@ -130,7 +134,8 @@ export async function mountApprovalPanel(
   host: HTMLElement,
   options: ApprovalPanelOptions
 ): Promise<void> {
-  const { say, api, order } = options;
+  const { say, api } = options;
+  const order = options.order();
   const dialog = askDialog(
     "ssk-cancel",
     { id: "ssk-cancel-reason", label: say("fieldReason") },
@@ -140,7 +145,8 @@ export async function mountApprovalPanel(
       cancel: say("closeDialog"),
       errSummary: say("errSummary")
     },
-    "data-ssk-close-reason"
+    "data-ssk-close-reason",
+    options.notices
   );
 
   current = { options, dialog };

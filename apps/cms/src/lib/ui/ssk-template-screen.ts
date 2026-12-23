@@ -54,6 +54,7 @@ import {
   formNote,
   groupHost,
   listProblem,
+  pageNotices,
   pill,
   section,
   select,
@@ -315,17 +316,7 @@ export function mountSskTemplates(
     publishing: null as SskTemplate | null
   };
 
-  const flash = el("p", {
-    id: "ssk-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-
-  function notify(message: string): void {
-    flash.textContent = message;
-    flash.hidden = false;
-  }
+  const notices = pageNotices("ssk-flash", "ssk-problem");
 
   const today = (): string => wibToday(now());
 
@@ -768,6 +759,7 @@ export function mountSskTemplates(
   }
 
   async function submitTemplate({ data }: SubmitContext): Promise<void> {
+    notices.clear();
     syncBlocks();
     const errors: FieldErrors = {};
     const documentType = String(
@@ -823,8 +815,8 @@ export function mountSskTemplates(
     }
 
     setDraftFrom(null);
-    notify(say("savedTemplate"));
     await loadTemplates();
+    notices.notify(say("savedTemplate"));
   }
 
   // ---- publishing ----------------------------------------------------------
@@ -839,8 +831,11 @@ export function mountSskTemplates(
       cancel: say("cancel"),
       errSummary: say("errSummary")
     },
-    "data-ssk-cancel-publish"
+    "data-ssk-cancel-publish",
+    notices
   );
+  const versionName = (template: SskTemplate): string =>
+    `${template.version} (${say(TYPE_KEY[template.documentType])})`;
 
   async function submitPublish(): Promise<void> {
     const template = state.publishing;
@@ -854,13 +849,18 @@ export function mountSskTemplates(
     }
 
     const result = await api.publishTemplate(template.id, day);
+    // The dialog may be closed, or open for another version, by the time of the answer.
+    const same = state.publishing?.id === template.id;
 
     if (!result.ok) {
       const { day: wrongDay } = serverFieldErrors(result, {
         effectiveFrom: "day"
       });
 
-      publishDialog.show(
+      publishDialog.refuse(
+        same,
+        (reason) =>
+          say("notPublished", { version: versionName(template), reason }),
         wrongDay
           ? undefined
           : result.code === "STATE_CONFLICT"
@@ -872,17 +872,19 @@ export function mountSskTemplates(
       return;
     }
 
-    publishDialog.close();
-    state.publishing = null;
-    notify(say("publishedDone"));
+    if (same) {
+      publishDialog.close();
+      state.publishing = null;
+    }
     await loadTemplates();
+    notices.notify(say("publishedDone"));
   }
 
   // ---- assemble ----------------------------------------------------------------
 
   fill(
     root,
-    flash,
+    ...notices.lines,
     el(
       "p",
       { class: "cell-muted", id: "ssk-templates-intro" },
@@ -977,9 +979,7 @@ export function mountSskTemplates(
     state.publishing = template;
     effectiveFrom.min = today();
     publishDialog.open(
-      say("publishVersion", {
-        version: `${template.version} (${say(TYPE_KEY[template.documentType])})`
-      }),
+      say("publishVersion", { version: versionName(template) }),
       say("publish"),
       say("publishMessage")
     );

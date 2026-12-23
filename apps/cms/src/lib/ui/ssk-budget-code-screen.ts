@@ -34,6 +34,7 @@ import {
   formHeading,
   formNote,
   listProblem,
+  pageNotices,
   pill,
   select,
   serverFieldErrors,
@@ -77,18 +78,7 @@ export function mountSskBudgetCodes(
 
   // ---- the lists -----------------------------------------------------------------
 
-  const flash = el("p", {
-    id: "ssk-budget-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-  const problem = el("p", {
-    id: "ssk-budget-problem",
-    role: "alert",
-    class: "state-notice state-notice--error"
-  });
-  problem.hidden = true;
+  const notices = pageNotices("ssk-budget-flash", "ssk-budget-problem");
   const intro = el("div", { id: "ssk-budget-intro" });
   const lists = el("div", { id: "ssk-budget-lists" });
   const addButton = el(
@@ -102,16 +92,6 @@ export function mountSskBudgetCodes(
     say("add")
   );
   addButton.style.setProperty("margin-block-end", "var(--sp-4)");
-
-  function tell(node: HTMLElement, words: string): void {
-    node.textContent = words;
-    node.hidden = false;
-  }
-
-  function clearNotices(): void {
-    flash.hidden = true;
-    problem.hidden = true;
-  }
 
   function entryRow(entry: SskBudgetCode): Node[] {
     const active = entry.status === "active";
@@ -364,7 +344,7 @@ export function mountSskBudgetCodes(
     form.querySelector<HTMLInputElement>(`#${id}`)!;
 
   function openAdd(): void {
-    clearNotices();
+    notices.clear();
     state.adding = {};
     (add.form as HTMLFormElement).reset();
     add.show([codeSpec, nameSpec], {});
@@ -381,7 +361,7 @@ export function mountSskBudgetCodes(
   }
 
   function openEdit(entry: SskBudgetCode): void {
-    clearNotices();
+    notices.clear();
     fillEdit(entry);
     edit.show(editSpecs, {});
     edit.dialog.showModal();
@@ -400,13 +380,9 @@ export function mountSskBudgetCodes(
   ): void {
     const [first] = Object.values(errors);
     const reason = first ?? failureText(failure, words);
-    const tellRefusal = (): void =>
-      tell(problem, say("notSaved", { code, reason }));
 
     if (stillOpen) view.show(specs, errors, first ? undefined : reason);
-    else if (view.dialog.open) {
-      view.dialog.addEventListener("close", tellRefusal, { once: true });
-    } else tellRefusal();
+    else notices.complain(say("notSaved", { code, reason }));
   }
 
   async function create(data: FormData): Promise<void> {
@@ -445,8 +421,8 @@ export function mountSskBudgetCodes(
       return;
     }
     if (stillOpen) add.dialog.close();
-    tell(flash, say("saved", { code: result.data.code }));
     await load(true);
+    notices.notify(say("saved", { code: result.data.code }));
   }
 
   async function update(data: FormData): Promise<void> {
@@ -492,8 +468,8 @@ export function mountSskBudgetCodes(
       return;
     }
     if (stillOpen) edit.dialog.close();
-    tell(flash, say("saved", { code: result.data.code }));
     await load(true);
+    notices.note(say("saved", { code: result.data.code }));
     if (stillOpen) {
       root
         .querySelector<HTMLElement>(
@@ -505,7 +481,7 @@ export function mountSskBudgetCodes(
 
   // ---- the page ------------------------------------------------------------------
 
-  fill(root, flash, problem, intro, lists, add.dialog, edit.dialog);
+  fill(root, ...notices.lines, intro, lists, add.dialog, edit.dialog);
 
   onSubmit("ssk-budget-add-form", ({ data }) => create(data));
   onSubmit("ssk-budget-edit-form", ({ data }) => update(data));
