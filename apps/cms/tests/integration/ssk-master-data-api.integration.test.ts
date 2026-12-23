@@ -2133,7 +2133,7 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
     const stored = async () =>
       (await admin()`
         SELECT code, status, row_version FROM awcms_ssk_budget_codes
-        WHERE tenant_id = ${tenantId} ORDER BY code
+        WHERE tenant_id = ${tenantId} ORDER BY code COLLATE "C"
       `) as { code: string; status: string; row_version: number }[];
     const UNKNOWN = "00000000-0000-4000-8000-000000000999";
 
@@ -2288,6 +2288,13 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
         { code: "CONTOH-A", status: "active", row_version: 1 },
         { code: "Contoh-a", status: "inactive", row_version: 2 }
       ]);
+
+      // The two always stand in one order, whichever was written last.
+      const codes = (await list(fx.pegawai.token)).body.data!.items.map(
+        (item) => item.code
+      );
+
+      expect(codes).toEqual(["CONTOH-A", "Contoh-a"]);
     });
 
     test("TST-079-7: an active code in another letter case is 409 DUPLICATE_CODE; a kind that is full is 409 STATE_CONFLICT", async () => {

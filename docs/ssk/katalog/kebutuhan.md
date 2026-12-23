@@ -499,7 +499,8 @@ Sistem HARUS menerima pada baris biaya ST hanya sumber dana dan kode rekening ya
 - **TST-079-4:** Given butir yang sudah dipakai, When butir itu dinonaktifkan, Then ia tidak dapat dipilih lagi dan surat yang sudah terbit tidak berubah.
 - **TST-079-5:** Given draf dengan butir yang sudah dinonaktifkan, When pembuatnya mengajukan ST itu, Then pengajuan ditolak dan layar menunjuk baris biayanya.
 - **TST-079-6:** Given daftar tanpa sumber dana aktif, When pembuat ST membuka langkah biaya, Then layar mengatakan siapa yang mengisi daftar itu.
-- **TST-079-7:** Given kode yang sudah ada pada jenis yang sama, When kode itu ditambahkan lagi dengan huruf besar kecil yang berbeda, Then sistem menolaknya dengan DUPLICATE_CODE.
+- **TST-079-7:** Given kode yang aktif pada jenis yang sama, When kode itu ditambahkan lagi dengan huruf besar kecil yang berbeda, Then sistem menolaknya dengan DUPLICATE_CODE.
+- **TST-079-8:** Given kode yang salah huruf besar kecilnya, When admin lembaga dinas menonaktifkannya lalu menambahkan yang benar, Then yang benar dapat dipilih dan yang salah ditolak dengan DUPLICATE_CODE bila diaktifkan kembali.
 
 ## CAP-06 Akses, audit, dan privasi
 
