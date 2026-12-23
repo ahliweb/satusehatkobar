@@ -1378,8 +1378,9 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-duty-missing")).toContainText(
       "Dasar penugasan"
     );
-    await expect(page.locator("#ssk-duty-problem")).toContainText(
-      "Periksa isian yang ditandai"
+    // Nothing is marked on this step; what is missing stands in its list.
+    await expect(page.locator("#ssk-duty-problem")).toHaveText(
+      "Lengkapi yang masih kurang sebelum mengajukan."
     );
     await expectInView(page.locator("#ssk-duty-problem"));
 

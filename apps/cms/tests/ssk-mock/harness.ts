@@ -28,7 +28,8 @@
  * It is a test and development aid, not product code: the real page is
  * `src/pages/admin/ssk-units.astro`, which has the admin layout and the real
  * session. The harness shares everything below the layout (the controller, the
- * client, the text, the admin stylesheets) and nothing else.
+ * client, the text, the admin stylesheets). Of the layout it has the frame only, an
+ * empty top bar and side bar, because the top bar covers what scrolls under it.
  *
  * `POST /__harness/force` with `{ "method": "POST", "path": "/api/v1/ssk/units",
  * "code": "DUPLICATE_CODE" }` makes the next matching request carry

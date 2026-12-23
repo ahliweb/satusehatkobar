@@ -1564,27 +1564,30 @@ export async function mountSskDutyOrder(
           missing.length > 0 ? say("missingTitle") : say("missingNone")
         ),
         missing.length > 0
-          ? el(
-              "ul",
-              {},
-              ...missing.map((item) =>
-                el(
-                  "li",
-                  { "data-missing": item },
-                  missingWords(item),
-                  " ",
+          ? styled(
+              el(
+                "ul",
+                {},
+                ...missing.map((item) =>
                   el(
-                    "button",
-                    {
-                      type: "button",
-                      id: `ssk-duty-fix-${item}`,
-                      class: "module-toggle",
-                      "data-ssk-fix": item
-                    },
-                    say("goToStep")
+                    "li",
+                    { "data-missing": item },
+                    missingWords(item),
+                    " ",
+                    el(
+                      "button",
+                      {
+                        type: "button",
+                        id: `ssk-duty-fix-${item}`,
+                        class: "module-toggle",
+                        "data-ssk-fix": item
+                      },
+                      say("goToStep")
+                    )
                   )
                 )
-              )
+              ),
+              { display: "grid", gap: "var(--sp-2)" }
             )
           : null
       ),
@@ -1723,7 +1726,12 @@ export async function mountSskDutyOrder(
         await standStill(body, loadBudgetCodes());
       }
       renderStep();
-      notices.complain(rest.join(" ") || dutyOrderFailureText(result, say));
+      notices.complain(
+        rest.join(" ") ||
+          (state.refused.length > 0
+            ? say("submitDisabledMissing")
+            : dutyOrderFailureText(result, say))
+      );
       land();
 
       return;

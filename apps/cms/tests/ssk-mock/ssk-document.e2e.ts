@@ -740,10 +740,16 @@ test.describe("UI-08: the signed file", () => {
   test("TST-027-1: a PDF is sent as itself with its size, then the screen waits for the check and shows the fingerprint and the download once it is clean", async ({
     page
   }) => {
-    await openOrder(page, { ...withLetter(), query: "&poll=150" });
+    await openOrder(page, { ...withLetter(), query: "&poll=500" });
     await page.locator(`[data-ssk-upload="${ST}"]`).click();
     const pdf = pdfBytes();
+    // The screen asks for the list again on its own clock, so every read is
+    // answered with what is true at that moment, not with one forced answer.
+    let letter = doc({ signedFile: signedFile({ byteSize: pdf.length }) });
 
+    await page.route(`**${ORDER_DOCS}`, (route) =>
+      route.fulfill({ json: ok({ documents: [letter] }) })
+    );
     await page.locator("#ssk-doc-file").setInputFiles({
       name: "st-bertanda-tangan.pdf",
       mimeType: "application/pdf",
@@ -755,16 +761,6 @@ test.describe("UI-08: the signed file", () => {
       `/api/v1/ssk/documents/${ST}/signed-files`,
       201,
       ok(signedFile({ byteSize: pdf.length }))
-    );
-    // The list the screen reloads after the upload, then the one after the check.
-    await forceBody(
-      page,
-      "GET",
-      ORDER_DOCS,
-      200,
-      ok({
-        documents: [doc({ signedFile: signedFile({ byteSize: pdf.length }) })]
-      })
     );
     // A fetch with a Blob body reports no body to the request event; a route
     // handler sees the bytes that leave the browser.
@@ -804,23 +800,10 @@ test.describe("UI-08: the signed file", () => {
     );
     await expect(page.locator("[data-ssk-download]")).toHaveCount(0);
 
-    await forceBody(
-      page,
-      "GET",
-      ORDER_DOCS,
-      200,
-      ok({
-        documents: [
-          doc({
-            status: "signed",
-            signedFile: signedFile({
-              scanStatus: "clean",
-              byteSize: pdf.length
-            })
-          })
-        ]
-      })
-    );
+    letter = doc({
+      status: "signed",
+      signedFile: signedFile({ scanStatus: "clean", byteSize: pdf.length })
+    });
     await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
     await expect(page.locator(".ssk-doc-sha")).toHaveText(HASH);
     const download = page.locator(`[data-ssk-download="${ST}"]`);
