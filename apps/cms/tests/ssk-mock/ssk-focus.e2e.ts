@@ -226,8 +226,11 @@ async function press(
   kind: "writes" | "reads" = "writes"
 ) {
   const release = path ? await hold(page, path, kind) : null;
+  const pressed = page.locator(control).first();
 
-  await page.locator(control).first().press("Enter");
+  // A control that is still hidden takes no focus, so another one would be pressed.
+  await expect(pressed).toBeVisible();
+  await pressed.press("Enter");
   if (!release) return;
   await expect(page.locator("body")).toBeFocused();
   release();
@@ -749,8 +752,8 @@ test("the page scrolls to where the keyboard goes on, whatever an older message 
 
   await page.setViewportSize({ width: 1280, height: 400 });
   await visit(page, "/");
-  await page.locator("[data-ssk-areas]").first().press("Enter");
-  await page.locator("#ssk-areas-submit").press("Enter");
+  await press(page, "[data-ssk-areas]");
+  await press(page, "#ssk-areas-submit");
   await expect(page.locator("#ssk-areas-flash")).toBeVisible();
   await row.press("Enter");
   await page.locator("[data-ssk-cancel-edit]").focus();
