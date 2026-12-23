@@ -12,13 +12,18 @@ import {
   dutyOrderStatusPill,
   formatPeriod
 } from "./ssk-duty-order-display";
-import { formatMoney, isEditable } from "./ssk-duty-order-logic";
+import {
+  formatMoney,
+  isEditable,
+  longerThanAgenda
+} from "./ssk-duty-order-logic";
 import type { SayDutyOrder } from "./ssk-duty-order-text";
 import {
   el,
   emptyState,
   fact,
   formatCalendarDay,
+  pill,
   section,
   table
 } from "./ssk-ui-kit";
@@ -60,6 +65,30 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
             say("withRole", { role: order.activeStep.roleLabel })
           )
         : null
+    );
+  }
+
+  /**
+   * The warning about an order that lasts longer than its agenda (TST-005-4), for the
+   * last step of the wizard and for the review; `null` for any other order.
+   */
+  function longerNotice(order: SskDutyOrder): HTMLElement | null {
+    const days = longerThanAgenda(order);
+
+    if (!days || !order.agendaPeriod) return null;
+    const { startsOn, endsOn } = order.agendaPeriod;
+
+    return el(
+      "p",
+      { id: "ssk-duty-longer" },
+      pill(say("longerBadge"), "warning", "\u26A0"),
+      " ",
+      say("longerDetail", {
+        agenda: formatPeriod(startsOn, endsOn),
+        agendaDays: String(days.agenda),
+        order: formatPeriod(order.startsOn, order.endsOn),
+        orderDays: String(days.order)
+      })
     );
   }
 
@@ -203,6 +232,16 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
             formatPeriod(order.startsOn, order.endsOn),
             "ssk-duty-period"
           ),
+          ...(order.agendaPeriod
+            ? fact(
+                say("agendaPeriod"),
+                formatPeriod(
+                  order.agendaPeriod.startsOn,
+                  order.agendaPeriod.endsOn
+                ),
+                "ssk-duty-agenda-period"
+              )
+            : []),
           ...fact(
             say("fieldTask"),
             order.taskText === "" ? say("noTask") : order.taskText,
@@ -251,5 +290,5 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
     ];
   }
 
-  return { fact, header, membersTable, readOnlyChildren };
+  return { fact, header, longerNotice, membersTable, readOnlyChildren };
 }

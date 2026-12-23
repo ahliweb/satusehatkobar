@@ -72,6 +72,8 @@ export type DutyOrder = {
   trackingCode: string;
   unit: { id: string; name: string; orgLevel: string; letterCode: string };
   agendaId: string | null;
+  /** The days of that agenda (Asia/Jakarta), from the copy the order keeps (REQ-005). */
+  agendaPeriod: { startsOn: string; endsOn: string } | null;
   title: string;
   taskText: string;
   basisText: string | null;
@@ -239,6 +241,8 @@ type DetailRow = {
   org_level: string;
   letter_code: string;
   agenda_id: string | null;
+  agenda_starts_on: string | null;
+  agenda_ends_on: string | null;
   title: string;
   task_text: string;
   basis_text: string | null;
@@ -261,8 +265,12 @@ export async function getDutyOrder(
 ): Promise<DutyOrder | null> {
   const rows = (await tx`
     SELECT d.id, d.tracking_code, d.unit_id, o.office_name AS unit_name,
-           u.org_level, u.letter_code, d.agenda_id, d.title, d.task_text,
-           d.basis_text,
+           u.org_level, u.letter_code, d.agenda_id,
+           to_char((d.agenda_snapshot->>'startsAt')::timestamptz
+                     AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS agenda_starts_on,
+           to_char((d.agenda_snapshot->>'endsAt')::timestamptz
+                     AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS agenda_ends_on,
+           d.title, d.task_text, d.basis_text,
            to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on,
            to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on,
            d.has_cost, d.status, d.current_round::int AS current_round,
@@ -300,6 +308,10 @@ export async function getDutyOrder(
       letterCode: row.letter_code
     },
     agendaId: row.agenda_id,
+    agendaPeriod:
+      row.agenda_starts_on && row.agenda_ends_on
+        ? { startsOn: row.agenda_starts_on, endsOn: row.agenda_ends_on }
+        : null,
     title: row.title,
     taskText: row.task_text,
     basisText: row.basis_text,

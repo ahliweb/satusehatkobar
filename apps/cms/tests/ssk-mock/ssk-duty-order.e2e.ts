@@ -1,6 +1,6 @@
 /**
- * Stage 11.1 evidence of issue S1/11: every scenario of REQ-005 (TST-005-1,
- * TST-005-2), REQ-006 (TST-006-1, TST-006-2), REQ-007 (TST-007-1, TST-007-2,
+ * Stage 11.1 evidence of issue S1/11: every scenario of REQ-005 (TST-005-1 to
+ * TST-005-4), REQ-006 (TST-006-1, TST-006-2), REQ-007 (TST-007-1, TST-007-2,
  * TST-007-4), REQ-008 (TST-008-1, TST-008-2), REQ-009 (TST-009-1, TST-009-2),
  * REQ-010 (TST-010-1, TST-010-2), REQ-011 (TST-011-1, TST-011-3), REQ-034
  * (TST-034-1, TST-034-2), REQ-035 (TST-035-1) and REQ-051 (TST-051-1, TST-051-2)
@@ -81,6 +81,10 @@ function order(over: Record<string, unknown> = {}) {
       letterCode: "BID-A"
     },
     agendaId: AGENDA_ID,
+    agendaPeriod:
+      over.agendaId === null
+        ? null
+        : { startsOn: "2027-02-12", endsOn: "2027-02-14" },
     title: "Supervisi imunisasi di Puskesmas Contoh 1",
     taskText: "Melaksanakan supervisi pencatatan imunisasi.",
     basisText: null,
@@ -1596,6 +1600,52 @@ test.describe("step 5: check and submit", () => {
     expect(post?.body).toEqual({ rowVersion: 2 });
   });
 
+  test("TST-005-4: an order that lasts longer than its agenda is warned about, with the dates and the days of both, and can still be submitted", async ({
+    page
+  }) => {
+    await openReview(page, { endsOn: "2027-02-16" });
+
+    const warning = page.locator("#ssk-duty-longer");
+
+    await expect(warning).toContainText("Lebih lama dari agendanya");
+    await expect(warning).toContainText(
+      "Agenda 12 Februari 2027 - 14 Februari 2027 (3 hari), ST ini 12 Februari 2027 - 16 Februari 2027 (5 hari)."
+    );
+    await expect(page.locator("#ssk-duty-missing")).toContainText(
+      "Semua isian wajib sudah terisi"
+    );
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-flash")).toContainText(
+      "ST diajukan untuk ditinjau"
+    );
+    expect(
+      only(await requests(page), "POST", `${ORDER_PATH}/submit`)
+    ).toHaveLength(1);
+  });
+
+  for (const [name, over] of [
+    ["lasts as long as its agenda", {}],
+    [
+      "is on other days, as many as its agenda has",
+      { startsOn: "2027-02-11", endsOn: "2027-02-13" }
+    ],
+    [
+      "was made without an agenda",
+      { agendaId: null, basisText: "Dasar contoh", endsOn: "2027-02-16" }
+    ]
+  ] as const) {
+    test(`TST-005-4: an order that ${name} gets no such warning`, async ({
+      page
+    }) => {
+      await openReview(page, over);
+      await expect(page.locator("#ssk-duty-missing")).toContainText(
+        "Semua isian wajib sudah terisi"
+      );
+      await expect(page.locator("#ssk-duty-longer")).toHaveCount(0);
+    });
+  }
+
   test("TST-010-1: a clash with a costed order is named and blocks the submit", async ({
     page
   }) => {
@@ -2220,6 +2270,32 @@ test.describe("UI-06: the detail", () => {
     await expect(page.locator("form[data-ssk-step]")).toHaveCount(0);
   });
 
+  test("TST-005-3: it shows the dates of the agenda the order was made from, and never asks for the agenda", async ({
+    page
+  }) => {
+    await openOrder(page, { status: "in_review", endsOn: "2027-02-16" });
+
+    await expect(page.locator("#ssk-duty-agenda-period")).toHaveText(
+      "12 Februari 2027 - 14 Februari 2027"
+    );
+    await expect(page.locator("#ssk-duty-facts")).toContainText(
+      "Tanggal agenda"
+    );
+    expect(
+      (await requests(page)).filter((entry) => entry.path.includes("/agendas"))
+    ).toEqual([]);
+
+    await openOrder(page, {
+      status: "in_review",
+      agendaId: null,
+      basisText: "Dasar contoh"
+    });
+    await expect(page.locator("#ssk-duty-basis")).toHaveText("Dasar contoh");
+    await expect(page.locator("#ssk-duty-facts")).not.toContainText(
+      "Tanggal agenda"
+    );
+  });
+
   test("a draft the reader may not change is read-only too, and says why", async ({
     page
   }) => {
@@ -2334,7 +2410,7 @@ test.describe("accessibility and narrow screens", () => {
           ]
         })
       );
-      await openOrder(page, { hasCost: true });
+      await openOrder(page, { hasCost: true, endsOn: "2027-02-16" });
       await step(page, name);
       await expect(
         page.locator(
@@ -2347,6 +2423,7 @@ test.describe("accessibility and narrow screens", () => {
         await expect(page.locator("#ssk-duty-staff-table")).toBeVisible();
       }
       if (name === "review") {
+        await expect(page.locator("#ssk-duty-longer")).toBeVisible();
         await expect(page.locator("#ssk-duty-conflict-list")).toBeVisible();
       }
       await expectNoSeriousViolation(page);

@@ -85,6 +85,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     colCode: t("Tracking code"),
     colTitle: t("Title"),
     colPeriod: t("Period"),
+    agendaPeriod: t("Agenda dates"),
     colMembers: t("Number of members"),
     colCost: t("Cost"),
     colHolder: t("Now with"),
@@ -313,6 +314,10 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "The account code of cost line {n} is not on the list or is no longer active."
     ),
     missUnsaved: t("Changes in the step {step} are not saved."),
+    longerBadge: t("Longer than its agenda"),
+    longerDetail: t(
+      "Agenda: {agenda}, days: {agendaDays}. This duty order: {order}, days: {orderDays}."
+    ),
     conflictsLegend: t("Clashes with other duty orders"),
     conflictsHint: t(
       "A member who is on another duty order on the same dates is shown here. Two duty orders that both have cost cannot overlap."

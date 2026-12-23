@@ -471,6 +471,11 @@ test.describe("admin ssk duty orders against the real server (issue S1/13)", () 
     await page.reload();
     await expect(page.locator("#ssk-duty-title")).toHaveValue(agendaTitle);
     expect((await orderByTitle(agendaTitle))?.title).toBe(agendaTitle);
+
+    // TST-005-4: an order that keeps the dates of its agenda is not warned about.
+    await page.locator("#ssk-duty-step-review").click();
+    await expect(page.locator("#ssk-duty-missing")).toBeVisible();
+    await expect(page.locator("#ssk-duty-longer")).toHaveCount(0);
   });
 
   test("REQ-006 to REQ-011: the wizard saves a draft step by step, the server computes the total, and a complete order is submitted and frozen", async ({

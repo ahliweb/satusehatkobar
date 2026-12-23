@@ -7,6 +7,7 @@
  *
  *   TST-005-1  a draft from a confirmed agenda copies the title, the time and the place.
  *   TST-005-2  a later change of the agenda does not change the letter.
+ *   TST-005-3  the detail gives the days of the agenda in WIB, whatever the order's own days become.
  *   TST-006-1  a draft without an agenda and with a basis is saved.
  *   TST-006-2  submitting without a basis and without an agenda is refused on the basis.
  *   TST-007-1  the position valid on the day of the submission is frozen in the round.
@@ -436,6 +437,46 @@ async function makeDraft(
   return result.dutyOrder;
 }
 
+/** An agenda of unit A that its creator proposed and the head of the unit confirmed. */
+async function confirmedAgenda(
+  tx: Bun.TransactionSQL,
+  startsAt: string,
+  endsAt: string
+): Promise<string> {
+  const created = await createAgenda(
+    tx,
+    await enter(tx, A(), "ssk.agendas.create"),
+    {
+      unitId: world.units.a,
+      title: "Supervisi Imunisasi",
+      description: null,
+      startsAt,
+      endsAt,
+      locationText: "Puskesmas Contoh 1",
+      regionCode: null
+    }
+  );
+
+  if (created.outcome !== "ok") throw new Error("agenda refused");
+
+  const { id } = created.agenda;
+  let rowVersion = created.agenda.rowVersion;
+
+  for (const [userId, permissionKey, move] of [
+    [A(), "ssk.agendas.update", "propose"],
+    [world.users.headA, "ssk.agendas.approve", "confirm"]
+  ] as const) {
+    const ctx = await enter(tx, userId, permissionKey);
+    const moved = await moveAgenda(tx, ctx, id, move, rowVersion, null);
+
+    if (moved.outcome !== "ok") throw new Error(`${move} refused`);
+
+    rowVersion = moved.agenda.rowVersion;
+  }
+
+  return id;
+}
+
 async function edit(
   tx: Bun.TransactionSQL,
   userId: string,
@@ -571,6 +612,7 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
         expect(draft.status).toBe("draft");
         expect(draft.rowVersion).toBe(1);
         expect(draft.agendaId).toBeNull();
+        expect(draft.agendaPeriod).toBeNull();
         expect(draft.trackingCode).toMatch(/^ST-[0-9A-HJKMNP-TV-Z]{8}$/);
 
         const next = await fill(tx, A(), draft.id, 1);
@@ -676,6 +718,48 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
         );
 
         expect(reread?.title).toBe("Supervisi Imunisasi");
+      });
+    });
+
+    test("TST-005-3: the detail gives the days of the agenda in WIB, and still does when the order gets other days", async () => {
+      await rolledBack(async (tx) => {
+        // 12 February 00:30 to 14 February 00:30 in WIB; in UTC both are a day earlier.
+        const agendaId = await confirmedAgenda(
+          tx,
+          "2027-02-11T17:30:00.000Z",
+          "2027-02-13T17:30:00.000Z"
+        );
+        const ctx = await enter(tx, A(), "ssk.duty_orders.create");
+        const created = await createDutyOrder(tx, ctx, {
+          unitId: world.units.a,
+          agendaId,
+          title: null
+        });
+
+        if (created.outcome !== "ok") throw new Error("create refused");
+
+        const period = { startsOn: "2027-02-12", endsOn: "2027-02-14" };
+
+        expect(created.dutyOrder).toMatchObject({
+          ...period,
+          agendaPeriod: period
+        });
+
+        const longer = await edit(
+          tx,
+          A(),
+          created.dutyOrder.id,
+          created.dutyOrder.rowVersion,
+          { startsOn: "2027-02-13", endsOn: "2027-02-17" }
+        );
+
+        expect(longer.outcome === "ok" ? longer.dutyOrder : null).toMatchObject(
+          {
+            startsOn: "2027-02-13",
+            endsOn: "2027-02-17",
+            agendaPeriod: period
+          }
+        );
       });
     });
 

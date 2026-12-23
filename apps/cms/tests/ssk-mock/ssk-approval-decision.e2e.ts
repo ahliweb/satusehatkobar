@@ -1,7 +1,7 @@
 /**
- * Stage 11.1 evidence of issue S1/14: the screen side of every scenario of REQ-011
- * (TST-011-2), REQ-012 (TST-012-1, TST-012-2), REQ-013 (TST-013-1, TST-013-2),
- * REQ-014 (TST-014-1, TST-014-2), REQ-015 (TST-015-1, TST-015-2), REQ-040
+ * Stage 11.1 evidence of issue S1/14: the screen side of TST-005-3 and TST-005-4 and
+ * of every scenario of REQ-011 (TST-011-2), REQ-012 (TST-012-1, TST-012-2), REQ-013
+ * (TST-013-1, TST-013-2), REQ-014 (TST-014-1, TST-014-2), REQ-015 (TST-015-1, TST-015-2), REQ-040
  * (TST-040-1, TST-040-2, TST-040-3), REQ-016 (TST-016-2), REQ-017 (TST-017-1,
  * TST-017-2), REQ-018 (TST-018-1, TST-018-2), REQ-019 (TST-019-1, TST-019-2),
  * REQ-020 (TST-020-1, TST-020-2), REQ-021 (TST-021-1, TST-021-2) and REQ-022
@@ -90,6 +90,10 @@ function order(over: Record<string, unknown> = {}) {
       letterCode: "BID-A"
     },
     agendaId: ID(201),
+    agendaPeriod:
+      over.agendaId === null
+        ? null
+        : { startsOn: "2027-02-12", endsOn: "2027-02-14" },
     title: "Supervisi imunisasi di Puskesmas Contoh 1",
     taskText: "Melaksanakan supervisi pencatatan imunisasi.",
     basisText: "Dasar contoh",
@@ -241,12 +245,13 @@ async function openReview(
   page: Page,
   options: {
     task?: Record<string, unknown>;
+    order?: Record<string, unknown>;
     timeline?: { steps?: unknown[]; events?: unknown[]; changed?: string[] };
     query?: string;
   } = {}
 ) {
   await forceTasks(page, [task(options.task)]);
-  await forceBody(page, "GET", ORDER_PATH, 200, ok(order()));
+  await forceBody(page, "GET", ORDER_PATH, 200, ok(order(options.order)));
   await forceBody(page, "GET", `${ORDER_PATH}/costs`, 200, ok(costs()));
   await forceTimeline(
     page,
@@ -403,6 +408,56 @@ test.describe("UI-07: the review and the decision", () => {
       "data-task",
       TASK
     );
+  });
+
+  test("TST-005-3, TST-005-4: an order that lasts longer than its agenda is warned about above its content, with the dates and the days of both, and can still be decided", async ({
+    page
+  }) => {
+    await openReview(page, { order: { endsOn: "2027-02-16" } });
+
+    const warning = page.locator("#ssk-duty-longer");
+
+    await expect(warning).toContainText("Lebih lama dari agendanya");
+    await expect(warning).toContainText(
+      "Agenda 12 Februari 2027 - 14 Februari 2027 (3 hari), ST ini 12 Februari 2027 - 16 Februari 2027 (5 hari)."
+    );
+    expect(
+      await warning.evaluate((node) =>
+        Boolean(
+          node.compareDocumentPosition(
+            document.querySelector("#ssk-approval-content")!
+          ) & Node.DOCUMENT_POSITION_FOLLOWING
+        )
+      )
+    ).toBe(true);
+    await expect(page.locator("#ssk-duty-agenda-period")).toHaveText(
+      "12 Februari 2027 - 14 Februari 2027"
+    );
+    await page.locator("#ssk-decide-approve").check();
+    await page.locator("#ssk-decide-send").click();
+    await expect(page.locator("#ssk-approval-flash")).toContainText(
+      "Disetujui. Berikutnya: Verifikator Keuangan."
+    );
+    expect(only(await requests(page), "POST", TASK_DECIDE)).toHaveLength(1);
+  });
+
+  test("TST-005-3, TST-005-4: an order that keeps to its agenda shows the dates of the agenda and no warning; one without an agenda shows neither", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-agenda-period")).toHaveText(
+      "12 Februari 2027 - 14 Februari 2027"
+    );
+    await expect(page.locator("#ssk-duty-longer")).toHaveCount(0);
+
+    await openReview(page, {
+      order: { agendaId: null, endsOn: "2027-02-16" }
+    });
+    await expect(page.locator("#ssk-duty-period")).toContainText(
+      "16 Februari 2027"
+    );
+    await expect(page.locator("#ssk-duty-agenda-period")).toHaveCount(0);
+    await expect(page.locator("#ssk-duty-longer")).toHaveCount(0);
   });
 
   test("a reader without the cost permission reads no amount and the screen asks for none", async ({
@@ -1393,6 +1448,8 @@ test.describe("accessibility and narrow screens", () => {
     page
   }) => {
     await openReview(page, {
+      task: { hasOverlapWarning: true },
+      order: { endsOn: "2027-02-16" },
       timeline: {
         events: [
           {
@@ -1407,6 +1464,7 @@ test.describe("accessibility and narrow screens", () => {
         changed: ["members"]
       }
     });
+    await expect(page.locator("#ssk-duty-longer")).toBeVisible();
     await page.locator("#ssk-decide-return").check();
     await page.locator("#ssk-decide-send").click();
     await expect(page.locator("#ssk-decide-reason-error")).toBeVisible();

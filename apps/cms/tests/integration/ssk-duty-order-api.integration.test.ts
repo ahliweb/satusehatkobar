@@ -754,6 +754,8 @@ const suiteBody = () => {
       expect(response.status).toBe(201);
       expect(response.body.data).toMatchObject({
         title: "TST-006-1 Judul",
+        agendaId: null,
+        agendaPeriod: null,
         status: "draft",
         rowVersion: 1,
         hasCost: false,
