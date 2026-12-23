@@ -73,7 +73,6 @@ import {
   splitConflicts,
   stepOfMissing,
   type BasicsError,
-  type BasicsField,
   type BudgetCodeField,
   type CostRow,
   type DraftStep,
@@ -541,6 +540,17 @@ export async function mountSskDutyOrder(
     }
   }
 
+  /** Changes the rows of the open step. The keyboard goes on at `next`, if it is given. */
+  function changeRows(change: () => void, next?: string): void {
+    harvest();
+    notices.clear();
+    change();
+    if (next) {
+      renderStep();
+      land(next);
+    } else redraw();
+  }
+
   /**
    * Opens a step at its heading (rule 14 of docs/ssk/ux.md), below the message of what
    * was saved, or at the errors that led to it.
@@ -663,7 +673,7 @@ export async function mountSskDutyOrder(
     for (const { field: name, message } of refusedFields(failure)) {
       const id = controlOf(name);
 
-      if (!panel.querySelector(`form #${id}`)) rest.push(message);
+      if (!document.getElementById(id)?.closest("form")) rest.push(message);
       else if (/\.employmentId$/.test(name)) errors[id] = say("errMemberGone");
       else errors[id] ??= isCode(name) ? say("errBudgetCode") : message;
     }
@@ -962,9 +972,7 @@ export async function mountSskDutyOrder(
 
       return;
     }
-    notices.clear();
-    draft.members = [...draft.members, { ...person, isLead: false }];
-    redraw();
+    changeRows(() => draft.members.push({ ...person, isLead: false }));
   }
 
   async function submitMembers(): Promise<void> {
@@ -1684,6 +1692,8 @@ export async function mountSskDutyOrder(
         ignoreDutyOrderId: order.id
       });
 
+      // The order was changed since: the last step asks again when it is opened.
+      if (state.order !== order) return;
       state.conflictsFailed = !result.ok;
       state.conflicts = result.ok ? result.data.conflicts : null;
     }
@@ -1775,70 +1785,64 @@ export async function mountSskDutyOrder(
   onAction("[data-ssk-add-member]", (button) =>
     addMember(button.dataset.sskAddMember ?? "")
   );
-  onAction("[data-ssk-remove-member]", (button) => {
-    draft.members.splice(Number(button.dataset.sskRemoveMember), 1);
-    redraw();
-  });
-  onAction("[data-ssk-lead]", (button) => {
-    const index = Number(button.dataset.sskLead);
+  onAction("[data-ssk-remove-member]", ({ dataset }) =>
+    changeRows(() => draft.members.splice(Number(dataset.sskRemoveMember), 1))
+  );
+  onAction("[data-ssk-lead]", ({ dataset }) => {
+    const index = Number(dataset.sskLead);
 
-    draft.members = draft.members.map((member, position) => ({
-      ...member,
-      isLead: position === index && !member.isLead
-    }));
-    redraw();
+    changeRows(() => {
+      draft.members = draft.members.map((member, position) => ({
+        ...member,
+        isLead: position === index && !member.isLead
+      }));
+    });
   });
   onAction("[data-ssk-add-dest]", () => {
-    harvest();
     const index = draft.destinations.length;
-
-    if (index >= DESTINATIONS_MAX) {
-      notices.complain(say("destinationsLimit"));
-
-      return;
-    }
     const { startsOn } = state.order!;
 
-    draft.destinations.push({
-      placeText: "",
-      arriveOn: startsOn,
-      leaveOn: startsOn
-    });
-    renderStep();
-    land(`ssk-duty-dest-${index}-placeText`);
-  });
-  onAction("[data-ssk-remove-dest]", (button) => {
-    harvest();
-    draft.destinations.splice(Number(button.dataset.sskRemoveDest), 1);
-    redraw();
-  });
-  onAction("[data-ssk-add-line]", () => {
-    harvest();
-    const { rows } = draft.costs;
-    const index = rows.length;
-
-    if (index >= COST_LINES_MAX) {
-      notices.complain(say("costsLinesLimit"));
-
-      return;
+    if (index >= DESTINATIONS_MAX) notices.complain(say("destinationsLimit"));
+    else {
+      changeRows(
+        () =>
+          draft.destinations.push({
+            placeText: "",
+            arriveOn: startsOn,
+            leaveOn: startsOn
+          }),
+        `ssk-duty-dest-${index}-placeText`
+      );
     }
-    rows.push({
-      component: "daily_allowance",
-      memberId: "",
-      fundingSource: "",
-      accountCode: "",
-      quantity: "",
-      unitLabel: "",
-      unitPrice: ""
-    });
-    renderStep();
-    land(`ssk-duty-line-${index}-component`);
   });
-  onAction("[data-ssk-remove-line]", (button) => {
-    harvest();
-    draft.costs.rows.splice(Number(button.dataset.sskRemoveLine), 1);
-    redraw();
+  onAction("[data-ssk-remove-dest]", ({ dataset }) =>
+    changeRows(() =>
+      draft.destinations.splice(Number(dataset.sskRemoveDest), 1)
+    )
+  );
+  onAction("[data-ssk-add-line]", () => {
+    const index = draft.costs.rows.length;
+
+    if (index >= COST_LINES_MAX) notices.complain(say("costsLinesLimit"));
+    else {
+      changeRows(
+        () =>
+          draft.costs.rows.push({
+            component: "daily_allowance",
+            memberId: "",
+            fundingSource: "",
+            accountCode: "",
+            quantity: "",
+            unitLabel: "",
+            unitPrice: ""
+          }),
+        `ssk-duty-line-${index}-component`
+      );
+    }
   });
+  onAction("[data-ssk-remove-line]", ({ dataset }) =>
+    changeRows(() => draft.costs.rows.splice(Number(dataset.sskRemoveLine), 1))
+  );
   onAction("[data-ssk-check-conflicts]", (button) => runConflicts(button.id));
   onAction("[data-ssk-retry-budget]", async () => {
     await loadBudgetCodes();

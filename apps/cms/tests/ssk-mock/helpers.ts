@@ -38,13 +38,13 @@ export async function expectInView(node: Locator): Promise<void> {
         const bar = document
           .querySelector(".admin-topbar")!
           .getBoundingClientRect().bottom;
+        // Rounded, because a page scrolls by whole pixels only.
+        const above = Math.round(bar - top);
+        const below = Math.round(bottom - innerHeight);
 
-        if (top < bar) return `${Math.round(bar - top)} px too high`;
-        if (bottom > innerHeight) {
-          return `${Math.round(bottom - innerHeight)} px too low`;
-        }
+        if (above > 0) return `${above} px too high`;
 
-        return "in view";
+        return below > 0 ? `${below} px too low` : "in view";
       })
     )
     .toBe("in view");

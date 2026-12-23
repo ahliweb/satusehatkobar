@@ -578,6 +578,7 @@ test.describe("step 2: members", () => {
     );
     await expectInView(page.locator("#ssk-duty-problem"));
     await page.locator("[data-ssk-lead]").first().click();
+    await expect(page.locator("#ssk-duty-problem")).toBeHidden();
     await page.locator("#ssk-duty-save").click();
     await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
 
@@ -1612,6 +1613,61 @@ test.describe("step 5: check and submit", () => {
     );
   });
 
+  test("a clash check answered after the dates were changed does not replace the new one", async ({
+    page
+  }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+
+    await openOrder(page);
+    await page.route(
+      `**${CONFLICTS}`,
+      async (route) => {
+        await held;
+        await route.fulfill({
+          json: ok({
+            conflicts: [
+              {
+                employmentId: MEMBER_1.employmentId,
+                name: MEMBER_1.name,
+                otherTrackingCode: "ST-2M9XA",
+                overlapFrom: "2027-02-14",
+                overlapTo: "2027-02-14",
+                severity: "block"
+              }
+            ]
+          })
+        });
+      },
+      { times: 1 }
+    );
+    await step(page, "review");
+    await step(page, "basics");
+    await page.locator("#ssk-duty-endsOn").fill("2027-02-13");
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ endsOn: "2027-02-13", rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-flash")).toBeVisible();
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+
+    const late = page.waitForResponse(`**${CONFLICTS}`);
+
+    answer();
+    await (await late).finished();
+    await page.waitForTimeout(200);
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
   test("the refusals of a submit are worded: no published flow, no approver, stale version", async ({
     page
   }) => {
@@ -1855,14 +1911,14 @@ test("a button of a step keeps the focus of the keyboard in the step", async ({
   await step(page, "destinations");
   await press("Tambah tujuan");
   await expect(page.locator("#ssk-duty-dest-1-placeText")).toBeFocused();
-  await expectInView(page.locator("#ssk-duty-dest-1-placeText"));
+  await expectInView(page.locator("#ssk-duty-dest-1"));
   await press("Hapus tujuan 2");
   await expect(heading("destinations")).toBeFocused();
 
   await step(page, "costs");
   await press("Tambah baris biaya");
   await expect(page.locator("#ssk-duty-line-2-component")).toBeFocused();
-  await expectInView(page.locator("#ssk-duty-line-2-component"));
+  await expectInView(page.locator("#ssk-duty-line-2"));
   await press("Hapus baris biaya 1");
   await expect(
     page.getByRole("button", { name: "Hapus baris biaya 1" })

@@ -222,7 +222,7 @@ const DIALOGS: Asked[] = [
     path: `${POLICIES}/${POLICY.id}/publish`,
     flash: "#ssk-flash",
     done: "Versi diterbitkan.",
-    refused: `Versi 2 (Dinas) tidak diterbitkan. ${RATE}`
+    refused: `Versi 2 (Dinas kesehatan) tidak diterbitkan. ${RATE}`
   },
   {
     name: "publishing a letter template",
@@ -241,7 +241,7 @@ const DIALOGS: Asked[] = [
     path: `${TEMPLATES}/${TEMPLATE.id}/publish`,
     flash: "#ssk-flash",
     done: "Versi diterbitkan.",
-    refused: `Versi 2 (Surat Tugas) tidak diterbitkan. ${RATE}`
+    refused: `Versi 2 (Surat Tugas (ST)) tidak diterbitkan. ${RATE}`
   },
   {
     name: "ending the term of an official",

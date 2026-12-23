@@ -19203,3 +19203,33 @@ msgstr "Sumber dana baris biaya {n} tidak ada di daftar atau sudah tidak aktif."
 
 msgid "The account code of cost line {n} is not on the list or is no longer active."
 msgstr "Kode rekening baris biaya {n} tidak ada di daftar atau sudah tidak aktif."
+
+msgid "Version {version} was not published. {reason}"
+msgstr "Versi {version} tidak diterbitkan. {reason}"
+
+msgid "The agenda was not returned. {reason}"
+msgstr "Agenda tidak dikembalikan. {reason}"
+
+msgid "The agenda was not cancelled. {reason}"
+msgstr "Agenda tidak dibatalkan. {reason}"
+
+msgid "The duty order was not cancelled. {reason}"
+msgstr "ST tidak dibatalkan. {reason}"
+
+msgid "The term of {holder} was not ended. {reason}"
+msgstr "Masa jabatan {holder} tidak diakhiri. {reason}"
+
+msgid "The file for {number} was not saved. {reason}"
+msgstr "Berkas untuk {number} tidak tersimpan. {reason}"
+
+msgid "The letter {number} was not revoked. {reason}"
+msgstr "Surat {number} tidak dicabut. {reason}"
+
+msgid "Can no longer be chosen. Take this person off the list."
+msgstr "Tidak dapat dipilih lagi. Keluarkan dari daftar."
+
+msgid "{name} can no longer be a member. Take them off the list or choose someone else."
+msgstr "{name} tidak dapat menjadi pelaksana lagi. Keluarkan dari daftar atau pilih pegawai lain."
+
+msgid "Changes in the step {step} are not saved."
+msgstr "Perubahan di langkah {step} belum disimpan."
