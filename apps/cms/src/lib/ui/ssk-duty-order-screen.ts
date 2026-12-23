@@ -546,13 +546,18 @@ export async function mountSskDutyOrder(
     }
   }
 
-  function goto(step: WizardStepId): void {
-    harvest();
-    clearNotices();
+  /** Opens a step. The last one depends on the order as saved, so it asks again. */
+  function enter(step: WizardStepId): void {
     state.step = step;
     if (step === "review") previewHost.dataset.loaded = "";
     renderNav();
     renderStep();
+  }
+
+  function goto(step: WizardStepId): void {
+    harvest();
+    clearNotices();
+    enter(step);
     if (step === "review") void runConflicts();
     panel.querySelector<HTMLElement>("h2")?.focus();
   }
@@ -754,9 +759,7 @@ export async function mountSskDutyOrder(
 
     if (!saved) return;
     notify(say("savedBasics"));
-    state.step = "members";
-    renderNav();
-    renderStep();
+    enter("members");
   }
 
   // ---- step 2 ------------------------------------------------------------------------
@@ -964,9 +967,7 @@ export async function mountSskDutyOrder(
 
     if (!saved) return;
     notify(say("savedMembers"));
-    state.step = "destinations";
-    renderNav();
-    renderStep();
+    enter("destinations");
   }
 
   // ---- step 3 ------------------------------------------------------------------------
@@ -1130,9 +1131,7 @@ export async function mountSskDutyOrder(
     state.basics = keep.basics;
     state.members = keep.members;
     notify(say("savedDestinations"));
-    state.step = "costs";
-    renderNav();
-    renderStep();
+    enter("costs");
   }
 
   // ---- step 4 ------------------------------------------------------------------------
@@ -1477,9 +1476,7 @@ export async function mountSskDutyOrder(
     await refreshOrder();
     if (state.order) state.order.rowVersion = result.data.rowVersion;
     notify(say("savedCosts"));
-    state.step = "review";
-    renderNav();
-    renderStep();
+    enter("review");
     void runConflicts();
   }
 

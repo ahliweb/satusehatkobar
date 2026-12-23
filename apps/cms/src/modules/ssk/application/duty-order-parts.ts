@@ -13,7 +13,7 @@
  * permission; for any other the database returns no row (REQ-034).
  */
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
-import { TERM_TODAY } from "./employment-today";
+import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
 import { POSITION_IN_FORCE } from "./staff-position-rule";
 
 export type MemberView = {
@@ -52,6 +52,7 @@ export type MemberFacts = MemberView & {
   employeeNumber: string | null;
   travelClass: string | null;
   sortNo: number;
+  employedToday: boolean;
 };
 
 type MemberRow = {
@@ -66,6 +67,7 @@ type MemberRow = {
   travel_class: string | null;
   unit_name: string | null;
   institution_name: string | null;
+  employed_today: boolean;
 };
 
 /**
@@ -84,7 +86,8 @@ export async function readMemberFacts(
            sp.rank_grade, sp.travel_class,
            coalesce(sp.position_title, t.job_title) AS position_title,
            tuo.office_name AS unit_name,
-           tui.office_name AS institution_name
+           tui.office_name AS institution_name,
+           ${tx.unsafe(EMPLOYED_TODAY)} AS employed_today
     FROM awcms_ssk_duty_order_members m
     JOIN awcms_hr_employments e
       ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
@@ -118,7 +121,8 @@ export async function readMemberFacts(
     institutionName: row.institution_name,
     employeeNumber: row.employee_no,
     travelClass: row.travel_class,
-    sortNo: row.sort_no
+    sortNo: row.sort_no,
+    employedToday: row.employed_today
   }));
 }
 
@@ -136,6 +140,7 @@ export async function readMembers(
       employeeNumber: _number,
       travelClass: _class,
       sortNo: _sort,
+      employedToday: _employed,
       ...view
     }) => view
   );
@@ -144,7 +149,8 @@ export async function readMembers(
 /**
  * The executors with no position in force today: submitted now, their letters print
  * dots for the rank and the travel class (REQ-078, OD-28). A position without a rank
- * is a recorded one, so it is not in this list.
+ * is a recorded one, so it is not in this list. Nor is someone who has left: they get
+ * no letter, because the submission refuses them (REQ-007).
  */
 export async function readMembersWithoutPosition(
   tx: Bun.SQL,
@@ -154,7 +160,7 @@ export async function readMembersWithoutPosition(
   const facts = await readMemberFacts(tx, tenantId, dutyOrderId);
 
   return facts
-    .filter((member) => member.travelClass === null)
+    .filter((member) => member.employedToday && member.travelClass === null)
     .map(({ employmentId, name }) => ({ employmentId, name }));
 }
 
