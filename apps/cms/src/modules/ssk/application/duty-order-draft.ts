@@ -1158,24 +1158,14 @@ export async function submitDutyOrder(
 
   // REQ-007: the executors are read at the moment of the submission; one who has
   // left the service since the draft was written is refused here.
-  if (members.length > 0) {
-    const active = (await tx`
-      SELECT e.id FROM awcms_hr_employments e
-      WHERE e.tenant_id = ${ctx.tenantId}
-        AND e.id = ANY (${members.map((member) => member.employmentId)}::uuid[])
-        AND ${tx.unsafe(EMPLOYED_TODAY)}
-    `) as { id: string }[];
-    const activeIds = new Set(active.map((row) => row.id));
-
-    members.forEach((member, index) => {
-      if (!activeIds.has(member.employmentId)) {
-        gaps.push({
-          field: `members.${index}.employmentId`,
-          message: DUTY_MESSAGES.memberNotFound
-        });
-      }
-    });
-  }
+  members.forEach((member, index) => {
+    if (!member.employedToday) {
+      gaps.push({
+        field: `members.${index}.employmentId`,
+        message: DUTY_MESSAGES.memberNotFound
+      });
+    }
+  });
 
   // REQ-079: an entry of the shared list may have been deactivated since the costs were
   // saved.

@@ -2536,7 +2536,7 @@ paths:
                           $ref: "#/components/schemas/ApprovalStep"
                       membersWithoutPosition:
                         type: array
-                        description: Pelaksana tanpa jabatan tercatat yang berlaku hari ini (REQ-078). Bila ST diajukan sekarang, pangkat dan tingkat biayanya tercetak sebagai titik-titik.
+                        description: Pelaksana yang masih bekerja dan tanpa jabatan tercatat yang berlaku hari ini (REQ-078). Bila ST diajukan sekarang, pangkat dan tingkat biayanya tercetak sebagai titik-titik.
                         items:
                           type: object
                           additionalProperties: false
