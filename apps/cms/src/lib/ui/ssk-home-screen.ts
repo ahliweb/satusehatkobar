@@ -16,12 +16,7 @@
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
 import { formatWibInstant } from "./ssk-agenda-logic";
-import type {
-  SskApi,
-  SskApiFailure,
-  SskApiResult,
-  SskPage
-} from "./ssk-api-client";
+import type { SskApi, SskApiResult, SskPage } from "./ssk-api-client";
 import {
   sayDutyOrder,
   type SskDutyOrderText,
@@ -71,6 +66,8 @@ export type SskHomeOptions = {
 };
 
 type Answer<T> = false | SskApiResult<SskPage<T>>;
+/** A list that was asked for, and what the screen says when it could not be read. */
+type Part = { answer: SskApiResult<SskPage<unknown>>; words: string };
 
 /** The server returns the longest waiting first; more than these are only counted. */
 const LIMIT = "50";
@@ -194,10 +191,13 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
           n: String(entries.length)
         })
       ),
-      el(
-        "ul",
-        { id: "ssk-home-task-list", class: "admin-dashboard-action-list" },
-        ...entries.map(row)
+      styled(
+        el(
+          "ul",
+          { id: "ssk-home-task-list", class: "admin-dashboard-action-list" },
+          ...entries.map(row)
+        ),
+        { "margin-block-end": "var(--sp-4)" }
       ),
       // The queue holds steps only.
       entries.some(({ kind }) => kind === "step")
@@ -211,18 +211,30 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
     ];
   }
 
-  function problem(
-    failure: SskApiFailure,
-    denied: string,
-    loadError: string,
-    secondFactor?: string
-  ): HTMLElement {
+  /** One message for the lists that could not be read, with one button for all of them. */
+  function missing(asked: readonly Part[]): HTMLElement | null {
+    const failed = asked.flatMap(({ answer, words }) =>
+      answer.ok ? [] : [{ failure: answer, words }]
+    );
+
+    if (failed.length === 0) return null;
+    const none = failed.length === asked.length;
+    const named = failed
+      .map(({ failure, words }) =>
+        failure.code === "MFA_ENROLMENT_REQUIRED"
+          ? text.homeSecondFactor
+          : words
+      )
+      .join(" ");
+    // Trying again does not help where the reader was refused, only with the others.
+    const { failure } =
+      failed.find((part) => part.failure.code !== "ACCESS_DENIED") ??
+      failed[0]!;
     const notice = el("div");
 
     listProblem(notice, failure, "data-ssk-retry-home", {
-      denied,
-      loadError,
-      secondFactor,
+      denied: none ? text.homeDenied : named,
+      loadError: none ? text.homeLoadFailed : named,
       retry: say("retry")
     });
 
@@ -243,15 +255,11 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
       api.listDutyOrders(mine)
     ]);
     const asked = [
-      { answer: tasks, words: say("homeTasksFailed") },
-      { answer: agendas, words: say("homeAgendasFailed") },
+      tasks && { answer: tasks, words: say("homeTasksFailed") },
+      agendas && { answer: agendas, words: say("homeAgendasFailed") },
       { answer: orders, words: say("homeOrdersFailed") }
-    ].filter(({ answer }) => answer !== false);
-    const problems = asked.flatMap(({ answer, words }) =>
-      answer && !answer.ok
-        ? [problem(answer, words, words, text.homeSecondFactor)]
-        : []
-    );
+    ].filter((part) => part !== false);
+    const problem = missing(asked);
     const hidden = !caps.tasks && caps.secondFactorMissing;
     const entries = whatWaits({
       tasks: itemsOf(tasks),
@@ -260,10 +268,7 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
     });
 
     show(
-      // The duty orders need the permission of the page, so their refusal speaks for it.
-      ...(problems.length === asked.length && !orders.ok
-        ? [problem(orders, text.homeDenied, text.homeLoadFailed)]
-        : problems),
+      problem,
       // Not "nothing waits": the steps are withheld, there may well be some.
       hidden
         ? el(
@@ -274,11 +279,9 @@ export function mountSskHome(root: HTMLElement, options: SskHomeOptions): void {
         : null,
       ...list(
         entries,
-        asked.some(
-          ({ answer }) => answer && answer.ok && answer.data.nextCursor !== null
-        )
+        asked.some(({ answer }) => answer.ok && answer.data.nextCursor !== null)
       ),
-      entries.length + problems.length === 0 && !hidden
+      entries.length === 0 && !problem && !hidden
         ? emptyState(say("homeTasksNone"))
         : null
     );

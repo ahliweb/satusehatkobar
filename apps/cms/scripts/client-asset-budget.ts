@@ -2457,8 +2457,14 @@ export const READER_BUDGET_BYTES = 39_000;
  * lasts longer), the rules of the duty order screens (+250 B: the days of both are
  * counted as the letter counts them), and the two screens that show the warning (+41 B).
  * Same rounding rule as the raises above.
+ *
+ * **The home screen of Satu Sehat Kobar S1/41 (derived product) then raises it to
+ * 767,300 B**, MEASURED 767,183 B on a local build of the S1/41 head (+2,419 B over the
+ * 764,764 B of S1/40). The whole delta is the script of that one screen (1,512 B to
+ * 3,931 B): it reads three lists instead of one, puts five kinds of rows in the order in
+ * which they wait, and says which list is missing. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 764_900;
+export const APP_BUDGET_BYTES = 767_300;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

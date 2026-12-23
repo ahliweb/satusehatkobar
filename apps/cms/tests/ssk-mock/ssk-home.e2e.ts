@@ -227,10 +227,16 @@ test.describe("UI-01: what waits for the reader", () => {
 
     await expect(waiting(page).first()).toContainText("Terlambat");
     await expect(waiting(page).last()).not.toContainText("Terlambat");
-    await expect(page.locator("#ssk-home-open-queue")).toHaveAttribute(
-      "href",
-      "/approvals"
-    );
+
+    const queue = page.locator("#ssk-home-open-queue");
+
+    await expect(queue).toHaveAttribute("href", "/approvals");
+    // It is apart from the last row, not part of it.
+    const row = (await waiting(page).last().boundingBox())!;
+
+    expect(
+      (await queue.boundingBox())!.y - (row.y + row.height)
+    ).toBeGreaterThanOrEqual(8);
   });
 
   test("TST-082-5: the two lists are asked for what waits for the reader, not for all that he may read", async ({
@@ -369,6 +375,20 @@ test.describe("UI-01: a list that is missing", () => {
     });
   }
 
+  test("TST-082-7: two missing lists are both named in one message, with one button", async ({
+    page
+  }) => {
+    await refusal(page, "agendas");
+    await refusal(page, "orders", 403, "ACCESS_DENIED");
+    await openHome(page, { tasks: [task()] });
+
+    await expect(page.locator("#ssk-home-body [role=alert]")).toHaveText(
+      `${PARTS[1]!.says} ${PARTS[2]!.says}`
+    );
+    await expect(page.locator("[data-ssk-retry-home]")).toHaveCount(1);
+    await expect(waiting(page)).toHaveCount(1);
+  });
+
   test("when no list can be read, one message and one button say so", async ({
     page
   }) => {
@@ -403,6 +423,19 @@ test.describe("UI-01: a list that is missing", () => {
     await expect(
       page.getByRole("heading", { name: "Menunggu Anda" })
     ).toBeFocused();
+  });
+
+  test("a reader who is refused every list is told so, without a button that cannot help", async ({
+    page
+  }) => {
+    for (const list of Object.keys(PATHS) as List[])
+      await refusal(page, list, 403, "ACCESS_DENIED");
+    await openHome(page);
+
+    await expect(page.locator("#ssk-home-body [role=alert]")).toHaveText(
+      "Anda tidak berwenang melihat halaman ini."
+    );
+    await expect(page.locator("[data-ssk-retry-home]")).toHaveCount(0);
   });
 
   test("TST-077-1: a task list refused for want of a second factor says how to see it", async ({
