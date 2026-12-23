@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:d114668abd10a53154d47ed684728acdd2e15a62a0aecd46395a983e33ebcb4c -->
+<!-- i18n-source-hash: sha256:38236e3f4d919834bf70465b5d7dd7eb5ef5b19bc894c3076fd9098288f9ecfd -->
 
 # Scripts AWCMS
 
@@ -86,6 +86,7 @@ terjadwal, atau oleh workflow CI tertentu.
 | `commerce:customer-push:maintenance`      | `commerce-customer-push-maintenance.ts`        | —    |
 | `commerce:customer-push:rekey`            | `commerce-customer-push-rekey.ts`              | —    |
 | `commerce:deploy:preflight`               | `commerce-deploy-preflight.ts`                 | —    |
+| `commerce:entitlements:backfill`          | `commerce-entitlements-backfill.ts`            | —    |
 | `commerce:flash-sales:tick`               | `commerce-flash-sales-tick.ts`                 | —    |
 | `commerce:inventory:cutover`              | `commerce-inventory-cutover.ts`                | —    |
 | `commerce:loyalty:expire`                 | `commerce-loyalty-expire.ts`                   | —    |
