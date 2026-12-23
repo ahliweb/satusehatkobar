@@ -14,6 +14,10 @@
  *   TST-002-2  the creator, an office holder, cannot confirm their own agenda: 403
  *              SELF_DECISION, the refusal names another authorised officer and is
  *              audited; a pejabat holding no office is 403 NOT_OFFICE_HOLDER.
+ *   TST-002-3  the creator of a returned proposal reads why, when and by whom it came
+ *              back, in the list and in the detail (issue #279).
+ *   TST-002-4  the reason stays readable for the reviewing officer when the draft is
+ *              changed and proposed again; a second return replaces it.
  *   TST-003-1  three agendas of unit A and two of unit B in one month: an employee
  *              of unit A reads three.
  *   TST-003-2  a keyword that matches nothing returns an empty page.
@@ -21,6 +25,7 @@
  *              the reason is stored on the history.
  *   TST-004-2  an agenda with an active duty order is 409 AGENDA_HAS_ACTIVE_ORDER and
  *              the answer carries the tracking code.
+ *   TST-004-3  the creator of an agenda an officer cancelled reads why, when and by whom.
  *   TST-081-5  a composed emoji in the description is stored as it was written.
  *   THR-001    an agenda outside the caller's scope is 404, like one that does not exist.
  *
@@ -72,6 +77,7 @@ type Envelope<T = unknown> = {
   error?: { code: string; message: string; details?: Record<string, unknown> };
 };
 
+type AgendaReason = { reason: string; givenBy: string; at: string };
 type Agenda = {
   id: string;
   unit: { id: string; name: string; orgLevel: string; letterCode: string };
@@ -82,6 +88,7 @@ type Agenda = {
   locationText: string;
   regionCode: string | null;
   status: string;
+  lastReason: AgendaReason | null;
   activeDutyOrders: number;
   createdByMe: boolean;
   rowVersion: number;
@@ -397,6 +404,18 @@ const fieldsOf = (body: Envelope): string[] =>
   ).map((entry) => entry.field);
 
 const REASON = "Kegiatan ditunda ke triwulan berikutnya.";
+
+/** When the history says that a reason was given, as the contract writes an instant. */
+async function reasonGivenAt(agendaId: string, reason: string) {
+  const rows = (await admin()`
+    SELECT created_at FROM awcms_ssk_agenda_events
+    WHERE agenda_id = ${agendaId}::uuid AND reason = ${reason}
+  `) as { created_at: Date }[];
+
+  expect(rows).toHaveLength(1);
+
+  return rows[0]!.created_at.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
 
 suite("ssk agendas HTTP surface (issue S1/09)", () => {
   beforeAll(async () => {
@@ -916,6 +935,82 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
       expect(fixed.status).toBe(200);
       expect((await propose(fx.empA1, fixed.body.data!)).status).toBe(200);
     });
+
+    test("TST-002-3: the creator of a returned proposal reads why, when and by whom it came back, in the list and in the detail", async () => {
+      if (!handlerReady) return;
+      const agenda = await makeProposed(fx.empA1, {
+        title: "Agenda TST-002-3",
+        startsAt: "2027-04-05T01:00:00Z",
+        endsAt: "2027-04-05T05:00:00Z"
+      });
+
+      // Nobody has given a reason yet, so there is none to read.
+      expect(agenda.lastReason).toBeNull();
+
+      const reason = "Mohon lengkapi:\n1. tempat kegiatan\n2. pelaksana";
+      const returned = await sendBack(fx.headA, agenda, reason);
+      const lastReason = {
+        reason,
+        givenBy: "officer",
+        at: await reasonGivenAt(agenda.id, reason)
+      };
+
+      expect(returned.status).toBe(200);
+      expect(returned.body.data!.lastReason).toEqual(lastReason);
+      expect(Object.keys(returned.body.data!.lastReason!).sort()).toEqual(
+        Object.keys(CONTRACT.components.schemas.AgendaReason!.properties).sort()
+      );
+
+      const seen = await read(fx.empA1, agenda.id);
+
+      expect(seen.body.data).toMatchObject({ status: "draft", lastReason });
+
+      const page = await list(fx.empA1, "from=2027-04-05&to=2027-04-05");
+
+      expect(
+        page.body.data!.items.map((item) => [
+          item.id,
+          item.status,
+          item.lastReason
+        ])
+      ).toEqual([[agenda.id, "draft", lastReason]]);
+    });
+
+    test("TST-002-4: the reason stays readable for the officer when the draft is changed and proposed again; a second return replaces it", async () => {
+      if (!handlerReady) return;
+      const first = "Mohon lengkapi tempat kegiatan.";
+      const second = "Tanggal bentrok dengan rapat koordinasi.";
+      const agenda = await makeProposed();
+      const returned = (await sendBack(fx.headA, agenda, first)).body.data!;
+      const changed = await patch(
+        fx.empA1,
+        agenda.id,
+        body({
+          locationText: "Puskesmas Contoh 2",
+          rowVersion: returned.rowVersion
+        })
+      );
+      const again = (await propose(fx.empA1, changed.body.data!)).body.data!;
+      const seen = await read(fx.headA, agenda.id);
+
+      expect(seen.body.data).toMatchObject({
+        status: "proposed",
+        locationText: "Puskesmas Contoh 2",
+        lastReason: {
+          reason: first,
+          givenBy: "officer",
+          at: await reasonGivenAt(agenda.id, first)
+        }
+      });
+
+      const back = await sendBack(fx.headSelfA, again, second);
+
+      expect(back.body.data!.lastReason).toEqual({
+        reason: second,
+        givenBy: "officer",
+        at: await reasonGivenAt(agenda.id, second)
+      });
+    });
   });
 
   // --- REQ-003 ------------------------------------------------------------------------------
@@ -1060,6 +1155,46 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
 
       expect((await cancel(fx.empA2, agenda)).status).toBe(404);
       expect((await cancel(fx.headA, agenda)).status).toBe(200);
+    });
+
+    test("TST-004-3: the creator of an agenda an officer cancelled reads why, when and by whom", async () => {
+      if (!handlerReady) return;
+      const agenda = await makeProposed();
+      const confirmed = (await confirm(fx.headA, agenda)).body.data!;
+      const cancelled = await cancel(fx.headA, confirmed);
+      const lastReason = {
+        reason: REASON,
+        givenBy: "officer",
+        at: await reasonGivenAt(agenda.id, REASON)
+      };
+
+      expect(cancelled.body.data!.lastReason).toEqual(lastReason);
+
+      const seen = await read(fx.empA1, agenda.id);
+
+      expect(seen.body.data).toMatchObject({ status: "cancelled", lastReason });
+    });
+
+    test("a cancellation by the creator says so, and replaces the reason of an earlier return", async () => {
+      if (!handlerReady) return;
+      const agenda = await makeProposed();
+      const returned = await sendBack(
+        fx.headA,
+        agenda,
+        "Mohon lengkapi tempat kegiatan."
+      );
+      const cancelled = await cancel(fx.empA1, returned.body.data!);
+
+      expect(cancelled.status).toBe(200);
+      expect(cancelled.body.data!.lastReason).toEqual({
+        reason: REASON,
+        givenBy: "creator",
+        at: await reasonGivenAt(agenda.id, REASON)
+      });
+      // The officer who returned it reads whose reason it is, too.
+      expect(
+        (await read(fx.headA, agenda.id)).body.data!.lastReason?.givenBy
+      ).toBe("creator");
     });
 
     test("TST-004-2: an agenda with an active duty order is 409 AGENDA_HAS_ACTIVE_ORDER carrying the tracking code", async () => {

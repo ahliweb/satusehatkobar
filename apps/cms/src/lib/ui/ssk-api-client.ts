@@ -147,6 +147,8 @@ export type SskOfficeHolder = {
   effectiveFrom: string;
   effectiveTo: string | null;
   revokedAt: string | null;
+  /** Why the term was ended early; null unless it was. */
+  revokeReason: string | null;
 };
 
 export type SskOfficeHolderWrite = {
@@ -377,6 +379,12 @@ export type SskAgenda = {
   locationText: string;
   regionCode: string | null;
   status: SskAgendaStatus;
+  /** The last return, or the cancellation of a cancelled agenda; it names no person. */
+  lastReason: {
+    reason: string;
+    givenBy: "creator" | "officer";
+    at: string;
+  } | null;
   /** Duty orders of this agenda that are not rejected, cancelled or revoked. */
   activeDutyOrders: number;
   /** true when the reader created the agenda (SOD-07: its creator does not confirm it). */

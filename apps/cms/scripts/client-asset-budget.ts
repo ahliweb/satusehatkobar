@@ -2442,8 +2442,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * characters nobody can see and names their number, with the rule for texts that it
  * shares with the API. The rest shows the server's words about a refused reason or
  * search. Same rounding rule as the raises above.
+ *
+ * **The reasons that can be read again of Satu Sehat Kobar S1/39 (derived product) then
+ * raise it to 764,200 B**, MEASURED 764,034 B on a local build of the S1/39 head (+849 B
+ * over the 763,185 B of S1/38, which made the assets 261 B smaller and left the budget
+ * alone). The delta is the detail of an agenda (+488 B), the units screen (+192 B), the
+ * list of agendas (+142 B) and the shared kit (+27 B, a word wider than the screen is
+ * broken). Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 763_600;
+export const APP_BUDGET_BYTES = 764_200;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

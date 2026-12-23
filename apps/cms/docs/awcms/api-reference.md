@@ -21730,7 +21730,7 @@ Gated by `ssk.units.manage` (`ssk.office_holders.assign` demands a step-up that 
 - **operationId**: `sskAgendaList`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) and how many duty orders are active on it (`activeDutyOrders`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml.
+Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) how many duty orders are active on it (`activeDutyOrders`), and why it was last returned or cancelled (`lastReason`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml.
 
 **Parameters**
 
@@ -21838,7 +21838,7 @@ Gated by `ssk.agendas.update`. Only the creator changes a draft, and only while 
 - **operationId**: `sskAgendaCancel`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.agendas.cancel`. The creator or an office holder of the unit cancels a draft, proposed or confirmed agenda with a reason of 10 to 1000 characters, stored on the agenda's event. An agenda with an active duty order (one not rejected, cancelled or revoked) is not cancelled: `409 AGENDA_HAS_ACTIVE_ORDER` with the tracking codes in `details.trackingCodes`. A completed or already cancelled agenda is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
+Gated by `ssk.agendas.cancel`. The creator or an office holder of the unit cancels a draft, proposed or confirmed agenda with a reason of 10 to 1000 characters, stored on the agenda's event and read as `lastReason`. An agenda with an active duty order (one not rejected, cancelled or revoked) is not cancelled: `409 AGENDA_HAS_ACTIVE_ORDER` with the tracking codes in `details.trackingCodes`. A completed or already cancelled agenda is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`.
 
 **Parameters**
 
@@ -21925,7 +21925,7 @@ Gated by `ssk.agendas.update`. The creator proposes a draft with its required fi
 - **operationId**: `sskAgendaReturn`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.agendas.approve`. A current office holder of the unit sends a proposed agenda back to its creator as a draft, with a reason of 10 to 1000 characters stored on the agenda's event (`403 NOT_OFFICE_HOLDER` otherwise). Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+Gated by `ssk.agendas.approve`. A current office holder of the unit sends a proposed agenda back to its creator as a draft, with a reason of 10 to 1000 characters stored on the agenda's event and read as `lastReason` by everyone who may read the agenda (`403 NOT_OFFICE_HOLDER` otherwise). Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
 
 **Parameters**
 
@@ -22860,7 +22860,7 @@ Gated by `ssk.units.manage`. The letters issued from now on do not carry the log
 - **operationId**: `sskOfficeHolderList`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.office_holders.read`. The register inside the caller's scope. `activeOn` is a calendar day in the tenant time zone (default Asia/Jakarta); a term holds from `effectiveFrom` up to, not including, `effectiveTo`, and ends early at `revokedAt`. The holder's name is read from the account directory, never copied into the register. Keyset paginated.
+Gated by `ssk.office_holders.read`. The register inside the caller's scope. `activeOn` is a calendar day in the tenant time zone (default Asia/Jakarta); a term holds from `effectiveFrom` up to, not including, `effectiveTo`, and ends early at `revokedAt`, for the reason in `revokeReason`. The holder's name is read from the account directory, never copied into the register. Keyset paginated.
 
 **Parameters**
 
@@ -22914,7 +22914,7 @@ Gated by `ssk.office_holders.assign`. `effectiveTo` is EXCLUSIVE: a term is [eff
 - **operationId**: `sskOfficeHolderRevoke`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.office_holders.revoke`. Sets `revokedAt` to now and keeps the reason in the register only. A term that has already ended is `409 STATE_CONFLICT`; an office holder outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+Gated by `ssk.office_holders.revoke`. Sets `revokedAt` to now and keeps the reason in the register, where everyone who may read the register reads it (`revokeReason`); it is never written to the audit log. A term that has already ended is `409 STATE_CONFLICT`; an office holder outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
 
 **Parameters**
 

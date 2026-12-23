@@ -2,8 +2,8 @@
  * Stage 11.3 evidence of issue S1/10: the agenda list and calendar
  * (`/admin/ssk-agendas`, UI-02) and the agenda detail (`/admin/ssk-agendas/[id]`,
  * UI-03) against the REAL server and database, for REQ-001 to REQ-004
- * (TST-001-1, TST-001-2, TST-002-1, TST-002-2, TST-003-1, TST-003-2, TST-004-1,
- * TST-004-2).
+ * (TST-001-1, TST-001-2, TST-002-1 to TST-002-4, TST-003-1, TST-003-2, TST-004-1 to
+ * TST-004-3).
  *
  * Every scenario drives the page the way an employee or an officer does (the form,
  * the search box, the action buttons, the reason dialog) and then reads the
@@ -567,6 +567,58 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     expect((await agendaOf(id)).status).toBe("confirmed");
   });
 
+  test("REQ-002 TST-002-3, TST-002-4: the employee reads why the officer returned the proposal, and the officer still reads it when it comes back", async ({
+    page
+  }) => {
+    const title = `Rapat Dikembalikan Contoh ${world.run} 8`;
+    const reason = "Mohon lengkapi:\n1. tempat kegiatan\n2. pelaksana";
+    const id = await seedDraft({
+      unitId: world.units.pkm1,
+      creator: employeeA,
+      title,
+      day: 16
+    });
+    const notice = page.locator("#ssk-agenda-reason");
+
+    await advance(id, "proposed");
+    await openDetail(page, officerA, id);
+    await expect(notice).toHaveCount(0);
+    await page.locator("#ssk-agenda-return").click();
+    await page.locator("#ssk-reason-reason").fill(reason);
+    await page.locator("#ssk-reason-submit").click();
+    await expect(page.locator("#ssk-flash")).toHaveText(
+      "Agenda dikembalikan menjadi draf."
+    );
+
+    // The employee sees in the list which draft came back, and in the detail why.
+    await openList(page, employeeA);
+    await searchFor(page, title);
+    await expect(
+      page.locator("#ssk-agenda-table tbody tr").filter({ hasText: title })
+    ).toContainText("Dikembalikan");
+    await openDetail(page, employeeA, id);
+    await expect(notice).toContainText("Dikembalikan pejabat unit pada");
+    expect(await notice.innerText()).toContain(`Alasan: ${reason}`);
+
+    // They change the draft and propose it again; the officer reads what was asked for.
+    await page.locator("#ssk-agenda-edit").click();
+    await page
+      .locator("#ssk-agendaedit-locationText")
+      .fill("Aula Contoh, lantai 2");
+    await page.locator("#ssk-agendaedit-submit").click();
+    await expect(page.locator("#ssk-flash")).toHaveText("Draf disimpan.");
+    await page.locator("#ssk-agenda-propose").click();
+    await expect(page.locator("#ssk-flash")).toHaveText(
+      "Agenda diajukan ke pejabat unit."
+    );
+
+    await openDetail(page, officerA, id);
+    expect(await notice.innerText()).toContain(`Alasan: ${reason}`);
+    await page.locator("#ssk-agenda-confirm").click();
+    await expect(page.locator("#ssk-flash")).toHaveText("Agenda dikonfirmasi.");
+    await expect(notice).toHaveCount(0);
+  });
+
   test("REQ-003 TST-003-1: an employee of unit A sees the three agendas of unit A and none of the two of unit B", async ({
     page
   }) => {
@@ -672,7 +724,7 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     ).toHaveCount(1);
   });
 
-  test("REQ-004 TST-004-1: a confirmed agenda with no duty order is cancelled with a reason, which is stored", async ({
+  test("REQ-004 TST-004-1, TST-004-3: a confirmed agenda with no duty order is cancelled with a reason, which is stored and which its author reads", async ({
     page
   }) => {
     const title = `Agenda Batal Contoh ${world.run} 6`;
@@ -717,6 +769,14 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
       reason,
       created_by: officerA.tenantUserId
     });
+
+    await openDetail(page, employeeA, id);
+    await expect(page.locator("#ssk-agenda-reason")).toContainText(
+      "Dibatalkan pejabat unit pada"
+    );
+    await expect(page.locator("#ssk-agenda-reason")).toContainText(
+      `Alasan: ${reason}`
+    );
   });
 
   test("REQ-004 TST-004-2: an agenda with a duty order in review cannot be cancelled, and the refusal names its tracking code", async ({

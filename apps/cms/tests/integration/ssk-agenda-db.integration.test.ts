@@ -11,6 +11,8 @@
  *              someone else; its status is confirmed and the history says who.
  *   TST-002-2  the creator, who is also an office holder, cannot confirm their own
  *              agenda (SOD-07), and neither can a pejabat who holds no office.
+ *   TST-002-3  the reason of a return is read with the agenda under the reader's own
+ *              scope; a reader whose scope does not reach the agenda reads neither.
  *   TST-003-1  three agendas of unit A and two of unit B in one month: an employee
  *              of unit A sees three, of unit B two, the auditor all five.
  *   TST-003-2  a keyword that matches nothing returns an empty page.
@@ -867,6 +869,52 @@ suite("ssk agendas: the database layer", () => {
         );
 
         expect(changed.outcome).toBe("ok");
+      });
+    });
+
+    test("TST-002-3: the reason of a return is read with the agenda under the reader's own scope, and by nobody else", async () => {
+      await rolledBack(TENANT, async (tx) => {
+        const agenda = await proposed(tx);
+        const reason = "Mohon lengkapi tempat kegiatan.";
+
+        await move(
+          tx,
+          world.users.headA,
+          "ssk.agendas.approve",
+          agenda,
+          "return",
+          reason
+        );
+
+        for (const reader of [
+          world.users.empA1,
+          world.users.empA2,
+          world.users.auditor
+        ]) {
+          const ctx = await enter(tx, reader, "ssk.agendas.read");
+          const own = await getAgendaInScope(tx, ctx, agenda.id);
+
+          expect(own?.lastReason).toMatchObject({
+            reason,
+            givenBy: "officer"
+          });
+
+          const page = await listAgendas(
+            tx,
+            ctx,
+            { status: "draft", from: null, to: null, search: null, limit: 50 },
+            null
+          );
+
+          expect(
+            page.items.find((item) => item.id === agenda.id)?.lastReason?.reason
+          ).toBe(reason);
+        }
+
+        const other = await enter(tx, world.users.empB1, "ssk.agendas.read");
+
+        expect(await getAgendaInScope(tx, other, agenda.id)).toBeNull();
+        expect(await events(tx, agenda.id)).toEqual([]);
       });
     });
 

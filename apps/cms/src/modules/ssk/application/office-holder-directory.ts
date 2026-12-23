@@ -30,6 +30,7 @@ export type OfficeHolderView = {
   effectiveFrom: string;
   effectiveTo: string | null;
   revokedAt: string | null;
+  revokeReason: string | null;
 };
 
 type HolderRow = {
@@ -44,6 +45,7 @@ type HolderRow = {
   effective_from: unknown;
   effective_to: unknown;
   revoked_at: unknown;
+  revoke_reason: string | null;
   created_at_cursor?: string;
 };
 
@@ -68,7 +70,8 @@ function toView(row: HolderRow): OfficeHolderView {
     decreeRef: row.decree_ref,
     effectiveFrom: iso(row.effective_from) ?? "",
     effectiveTo: iso(row.effective_to),
-    revokedAt: iso(row.revoked_at)
+    revokedAt: iso(row.revoked_at),
+    revokeReason: row.revoke_reason
   };
 }
 
@@ -91,7 +94,7 @@ function holderColumns(tx: Bun.SQL) {
   return tx`
     h.id, h.unit_id, o.office_name AS unit_name, h.role_key, h.tenant_user_id,
     p.display_name AS holder_name, h.capacity, h.decree_ref, h.effective_from,
-    h.effective_to, h.revoked_at
+    h.effective_to, h.revoked_at, h.revoke_reason
   `;
 }
 
