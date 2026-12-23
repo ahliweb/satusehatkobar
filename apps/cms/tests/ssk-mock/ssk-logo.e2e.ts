@@ -163,6 +163,14 @@ async function choose(page: Page, place: string, buffer = png(600, 720)) {
   await expect(preview(page)).toBeVisible();
 }
 
+/** Presses Save and waits until the picture was checked and is on its way. */
+async function saveAndSend(page: Page) {
+  const sent = page.waitForRequest((request) => request.method() === "POST");
+
+  await save(page).click();
+  await sent;
+}
+
 test.describe("UI-10: the places of the letterhead (REQ-080)", () => {
   test("the administrator of a puskesmas sees both logos and manages only their own", async ({
     page
@@ -479,6 +487,32 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     await expect(uploadDialog(page)).toBeVisible();
   });
 
+  test("a dialog closed while its picture is still being checked sends nothing", async ({
+    page
+  }) => {
+    await open(page);
+    await choose(page, UNIT);
+    // The check of a large picture takes a moment; here it lasts as long as the test asks.
+    await page.evaluate(() => {
+      const check = window.createImageBitmap.bind(window);
+
+      window.createImageBitmap = async (source: ImageBitmapSource) => {
+        await new Promise((goOn) =>
+          window.addEventListener("go-on", goOn, { once: true })
+        );
+
+        return check(source);
+      };
+    });
+    await save(page).click();
+    await page.keyboard.press("Escape");
+    await expect(uploadDialog(page)).toBeHidden();
+    await page.evaluate(() => window.dispatchEvent(new Event("go-on")));
+    await expect(save(page)).toBeEnabled();
+    expect(await requests(page, "POST")).toHaveLength(0);
+    await expect(flash(page)).toBeHidden();
+  });
+
   test("the answer leaves the keyboard where the reader went meanwhile", async ({
     page
   }) => {
@@ -516,13 +550,11 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     const release = await hold(page, `${PATH}?*`);
 
     await choose(page, "region");
-    await save(page).click();
+    await saveAndSend(page);
     await uploadDialog(page).getByRole("button", { name: "Batal" }).click();
     await uploadButton(page, UNIT).click();
     release();
-    await expect(flash(page)).toHaveText(
-      "Logo daerah disimpan. Surat yang terbit mulai sekarang memuatnya."
-    );
+    await expect(save(page)).toBeEnabled();
     await expect(uploadDialog(page)).toBeVisible();
     await expect(uploadDialog(page).getByRole("heading")).toHaveText(
       "Logo Puskesmas Contoh 1"
@@ -531,6 +563,9 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     // The list was drawn again under this dialog; closing it keeps a place.
     await page.keyboard.press("Escape");
     await expect(uploadButton(page, UNIT)).toBeFocused();
+    await expect(flash(page)).toHaveText(
+      "Logo daerah disimpan. Surat yang terbit mulai sekarang memuatnya."
+    );
   });
 
   test("a late refusal names its place on the page", async ({ page }) => {
@@ -539,7 +574,7 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
 
     await choose(page, UNIT);
     await force(page, "POST", "UNSUPPORTED_FILE");
-    await save(page).click();
+    await saveAndSend(page);
     await page.keyboard.press("Escape");
     await expect(uploadDialog(page)).toBeHidden();
     release();
@@ -565,7 +600,7 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
 
     await choose(page, "region");
     await force(page, "POST", "RATE_LIMITED");
-    await save(page).click();
+    await saveAndSend(page);
     await page.keyboard.press("Escape");
     await uploadButton(page, UNIT).click();
 

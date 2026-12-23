@@ -2419,9 +2419,9 @@ export const READER_BUDGET_BYTES = 39_000;
  * no longer carry. Same rounding rule as the raises above.
  *
  * **The letterhead logos of Satu Sehat Kobar S1/29 (derived product) then raise it to
- * 759,500 B**, MEASURED 759,304 B on a local build of the S1/29 head (+8,263 B over the
+ * 759,500 B**, MEASURED 759,312 B on a local build of the S1/29 head (+8,271 B over the
  * 751,041 B of S1/35). The delta is the section "Letterhead logos" of `/admin/ssk-units`,
- * a chunk of its own (6,761 B) that only an administrator of units downloads, the shared
+ * a chunk of its own (6,769 B) that only an administrator of units downloads, the shared
  * API client (+498 B, three requests), the page script (+341 B) and the print style sheet
  * (+555 B, the place of the two logos). The check of the picture reuses
  * `media-image-header.ts` of the media library, which became a chunk of its own instead of
