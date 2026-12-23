@@ -7,7 +7,8 @@
  * (REQ-001 to REQ-004; screens UI-02 and UI-03) and the duty order draft with its
  * members, destinations and costs (REQ-005 to REQ-010, REQ-034, REQ-035, REQ-051;
  * screens UI-04 to UI-06), and the shared list of funding sources and account
- * codes (REQ-079; screen UI-25).
+ * codes (REQ-079; screen UI-25), and the logos of the letterhead (REQ-080;
+ * screen UI-10).
  *
  * ## One small module, one base URL
  *
@@ -472,6 +473,22 @@ export type SskStaffPositionWrite = {
   positionTitle: string;
   travelClass: SskTravelClass;
   effectiveFrom: string;
+};
+
+/** `Logo` of the contract: the image in force at one place of the letterhead. */
+export type SskLogo = {
+  id: string;
+  mediaType: "image/png" | "image/jpeg";
+  width: number;
+  height: number;
+  byteSize: number;
+  uploadedAt: string;
+};
+/** `LogoPlace`: the region logo (`unit` null) or one institution's (REQ-080). */
+export type SskLogoPlace = {
+  unit: SskUnitRef | null;
+  canManage: boolean;
+  logo: SskLogo | null;
 };
 
 export type SskBudgetCodeKind = "funding_source" | "account_code";
@@ -1088,6 +1105,57 @@ export function createSskApi(options: SskApiOptions = {}) {
     /** The address of the print form of a document (UI-09). It opens in its own tab. */
     documentPrintUrl: (documentId: string) =>
       `${base}/api/v1/ssk/documents/${encodeURIComponent(documentId)}/print`,
+    /** `sskLogoList`: the region logo first, then each institution. */
+    listLogos: () => read<{ items: SskLogoPlace[] }>("/logos"),
+    /**
+     * `sskLogoUpload`: the image as raw bytes. `contentType` is what the content of
+     * the file says, not what the browser guessed from its name.
+     */
+    uploadLogo: async (
+      place: string,
+      file: File,
+      contentType: SskLogo["mediaType"],
+      currentLogoId: string | null
+    ): Promise<SskApiResult<SskLogoPlace>> => {
+      const path = `/logos?place=${encodeURIComponent(place)}`;
+      const verb = "POST";
+      const result = await sendBytesRequest(
+        `${base}/api/v1/ssk${path}`,
+        file,
+        contentType,
+        {
+          ...extra,
+          // The server keeps a successful answer under its key. The logo being
+          // replaced is part of the key, or choosing the same file again after
+          // that logo was taken off would replay the old answer and store nothing.
+          "Idempotency-Key": keyFor({
+            method: verb,
+            path,
+            body: {
+              currentLogoId,
+              name: file.name,
+              size: file.size,
+              lastModified: file.lastModified,
+              type: contentType
+            }
+          })
+        }
+      );
+
+      return result.ok
+        ? { ok: true, data: result.payload?.data as SskLogoPlace }
+        : failure(result.payload, result.errorCode ?? "REQUEST_FAILED");
+    },
+    /** `sskLogoRetire`: the place has no logo afterwards. */
+    retireLogo: (logoId: string) =>
+      write<SskLogoPlace>(
+        "POST",
+        `/logos/${encodeURIComponent(logoId)}/retire`,
+        undefined
+      ),
+    /** `sskLogoImage`: the address of the image; its bytes never change. */
+    logoImageUrl: (logoId: string) =>
+      `${base}/api/v1/ssk/logos/${encodeURIComponent(logoId)}/image`,
     /** `sskBudgetCodeList`: funding sources, then account codes, inactive ones included. */
     listBudgetCodes: () => read<SskBudgetCodeList>("/budget-codes"),
     createBudgetCode: (body: SskBudgetCodeWrite) =>
