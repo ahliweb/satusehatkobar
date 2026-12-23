@@ -7,7 +7,10 @@ import {
   asUuid,
   badId
 } from "../../../../../../modules/ssk/application/ssk-route-support";
-import { renderDocumentHtml } from "../../../../../../modules/ssk/domain/document-print";
+import {
+  PRINT_CONTENT_POLICY,
+  renderDocumentHtml
+} from "../../../../../../modules/ssk/domain/document-print";
 import { SSK_GUARDS } from "../../../../../../modules/ssk/domain/ssk-permissions";
 
 type Prepared = { documentId: string };
@@ -18,9 +21,9 @@ type Prepared = { documentId: string };
  * DICABUT across it, TST-028-1). It carries the FULL
  * employee number (REQ-035: the one place that does), so every opening is audited,
  * and a document outside the caller's `ssk.documents.read` scope is `404 NOT_FOUND`,
- * identical to one that does not exist, also audited. The page has no script and one same-origin
- * style sheet (`/css/ssk-print.css`), and the browser is told so (CSP, `nosniff`,
- * `no-store`).
+ * identical to one that does not exist, also audited. The page has no script, one
+ * same-origin style sheet (`/css/ssk-print.css`) and the logos of its letterhead inside
+ * it, and the browser is told so (CSP, `nosniff`, `no-store`).
  */
 export const GET = defineTenantRoute<Prepared>({
   workClass: "interactive",
@@ -71,7 +74,8 @@ export const GET = defineTenantRoute<Prepared>({
 
     return new Response(
       renderDocumentHtml(document.snapshot, {
-        revoked: document.status === "revoked"
+        revoked: document.status === "revoked",
+        pictures: document.pictures
       }),
       {
         status: 200,
@@ -80,8 +84,7 @@ export const GET = defineTenantRoute<Prepared>({
           "cache-control": "private, no-store",
           "x-content-type-options": "nosniff",
           "content-disposition": "inline",
-          "content-security-policy":
-            "default-src 'none'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+          "content-security-policy": PRINT_CONTENT_POLICY
         }
       }
     );

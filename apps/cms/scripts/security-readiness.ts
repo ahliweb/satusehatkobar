@@ -996,6 +996,9 @@ export const RETIRED_TENANT_TABLE_PRIVILEGES: Record<string, string[]> = {
   // `sql/9032` (issue #260): an entry of the shared list changes its name and status
   // only and is never deleted; a trigger refuses both for every role.
   awcms_ssk_budget_codes: ["SELECT", "INSERT", "UPDATE"],
+  // `sql/9033` (issue #251): a logo of the letterhead only ends, because issued letters
+  // name it; a trigger refuses every other change and DELETE for every role.
+  awcms_ssk_logos: ["SELECT", "INSERT", "UPDATE"],
   awcms_ssk_duty_order_rounds: ["SELECT", "INSERT"],
   // `sql/9015` (issue S1/15): the full employee numbers and the cost lines of a
   // round, written with it and never changed.

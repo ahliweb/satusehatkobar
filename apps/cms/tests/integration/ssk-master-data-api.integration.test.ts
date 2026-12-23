@@ -32,6 +32,10 @@
  *   TST-079-2  the administrator of another institution cannot fill that list.
  *   TST-079-7  an active code is not listed again in another letter case.
  *   TST-079-8  a code added in the wrong letter case can be replaced.
+ *   TST-080-3  the administrator of another institution is refused the regional logo and
+ *              the logo of an institution that is not theirs (issue #251).
+ *   TST-080-4  a file whose content is not a PNG or a JPEG is refused and nothing is kept.
+ *   TST-080-5  a picture above 1 MiB or 4000 pixels is refused, and the logo in force stays.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -44,6 +48,7 @@ import {
   test
 } from "bun:test";
 import { randomBytes } from "node:crypto";
+import type { APIContext, APIRoute } from "astro";
 
 import {
   createCookieJar,
@@ -55,6 +60,7 @@ import {
   resetHandlerDatabase,
   teardownHandlerDatabase
 } from "./harness";
+import { jpegHeader, pngImage } from "../support/ssk-logo-image";
 import {
   enrolSecondFactor,
   needsSecondFactor
@@ -63,6 +69,11 @@ import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
 import { BUDGET_CODES_PER_KIND_MAX } from "../../src/modules/ssk/domain/budget-code-validation";
+import {
+  LOGO_LIMIT_BYTES,
+  LOGO_MESSAGES
+} from "../../src/modules/ssk/domain/logo-validation";
+import { MASTER_DATA_MESSAGES } from "../../src/modules/ssk/domain/master-data-validation";
 import { STAFF_POSITION_MESSAGES } from "../../src/modules/ssk/domain/staff-position-validation";
 import { POST as setupInitialize } from "../../src/pages/api/v1/setup/initialize";
 import {
@@ -76,6 +87,12 @@ import {
   POST as createBudgetCode,
   GET as listBudgetCodes
 } from "../../src/pages/api/v1/ssk/budget-codes/index";
+import { GET as readImage } from "../../src/pages/api/v1/ssk/logos/[logoId]/image";
+import { POST as retireLogo } from "../../src/pages/api/v1/ssk/logos/[logoId]/retire";
+import {
+  GET as listLogos,
+  POST as uploadLogo
+} from "../../src/pages/api/v1/ssk/logos/index";
 import { GET as searchOffices } from "../../src/pages/api/v1/ssk/offices";
 import {
   GET as listPositions,
@@ -2428,6 +2445,475 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
           }
         }
       ]);
+    });
+  });
+
+  describe("letterhead logos (issue #251, REQ-080)", () => {
+    const PATH = "/api/v1/ssk/logos";
+    const UNKNOWN = "00000000-0000-4000-8000-000000000999";
+    const PICTURE = pngImage(60, 72);
+    const OTHER_PICTURE = pngImage(60, 72, [160, 30, 30]);
+    type Logo = {
+      id: string;
+      mediaType: string;
+      width: number;
+      height: number;
+      byteSize: number;
+      uploadedAt: string;
+    };
+    type Place = {
+      unit: {
+        id: string;
+        name: string;
+        orgLevel: string;
+        letterCode: string;
+      } | null;
+      canManage: boolean;
+      logo: Logo | null;
+    };
+
+    /** A call whose body or answer is a file, which `invoke` cannot carry. */
+    async function send(
+      handler: APIRoute,
+      path: string,
+      token: string | null,
+      upload?: {
+        body: Uint8Array<ArrayBuffer> | null;
+        key?: string | null;
+        type?: string;
+      },
+      params: Record<string, string> = {}
+    ): Promise<Response> {
+      const url = new URL(`http://integration.test${path}`);
+      const headers = new Headers({ "x-awcms-tenant-id": tenantId });
+
+      if (token) {
+        headers.set("authorization", `Bearer ${token}`);
+      }
+
+      if (upload) {
+        headers.set("content-type", upload.type ?? "image/png");
+
+        if (upload.key !== null) {
+          keyCounter += 1;
+          headers.set("idempotency-key", upload.key ?? `md-key-${keyCounter}`);
+        }
+      }
+
+      return handler({
+        request: new Request(url, {
+          method: upload ? "POST" : "GET",
+          headers,
+          body: upload?.body
+        }),
+        url,
+        params,
+        locals: { correlationId: "corr-ssk-md" },
+        cookies: createCookieJar(),
+        clientAddress: "127.0.0.1"
+      } as unknown as APIContext);
+    }
+
+    const list = (token: string | null) =>
+      call<{ items: Place[] }>(listLogos, "GET", PATH, token);
+    const upload = async (
+      token: string | null,
+      place: string | null,
+      body: Uint8Array<ArrayBuffer> | null = PICTURE,
+      over: { key?: string | null; type?: string } = {}
+    ) => {
+      const response = await send(
+        uploadLogo,
+        place === null ? PATH : `${PATH}?place=${place}`,
+        token,
+        { body, ...over }
+      );
+
+      return {
+        status: response.status,
+        body: (await response.json()) as Envelope<Place>
+      };
+    };
+    const uploaded = async (
+      actor: Actor,
+      place: string,
+      body?: Uint8Array<ArrayBuffer>
+    ) => {
+      const reply = await upload(actor.token, place, body);
+
+      expect(reply.status).toBe(201);
+
+      return reply.body.data!.logo!;
+    };
+    const retire = (token: string | null, id: string, key?: string | null) =>
+      call<Place>(retireLogo, "POST", `${PATH}/${id}/retire`, token, {
+        params: { logoId: id },
+        key
+      });
+    const image = (token: string | null, id: string) =>
+      send(readImage, `${PATH}/${id}/image`, token, undefined, { logoId: id });
+    const errorsOf = (reply: { body: Envelope }) =>
+      reply.body.error?.details?.fields;
+    const rows = async () =>
+      (await admin()`
+        SELECT id, unit_id, media_type, retired_at IS NULL AS in_force
+        FROM awcms_ssk_logos WHERE tenant_id = ${tenantId}
+        ORDER BY created_at, id
+      `) as {
+        id: string;
+        unit_id: string | null;
+        media_type: string;
+        in_force: boolean;
+      }[];
+    const unitRef = (key: "pkm1" | "pkm2" | "lab") => ({
+      id: fx.units[key],
+      name: `Kantor ${key}`,
+      orgLevel: key === "lab" ? "uptd" : "puskesmas",
+      letterCode: { pkm1: "PKM-1", pkm2: "PKM-2", lab: "LAB" }[key]
+    });
+
+    beforeEach(async () => {
+      if (!handlerReady) return;
+      // A logo is never deleted, whoever asks; a test starts from an empty table.
+      await admin()`TRUNCATE awcms_ssk_logos`;
+    });
+
+    test("default-deny: no token is 401 and no SSK role is 403; an employee and an auditor read and do not write", async () => {
+      if (!handlerReady) return;
+      const logo = await uploaded(fx.dinasAdmin, "region");
+
+      for (const [token, read, write] of [
+        [null, 401, 401],
+        [fx.noRole.token, 403, 403],
+        [fx.pegawai.token, 200, 403],
+        [fx.auditor.token, 200, 403]
+      ] as const) {
+        expect((await list(token)).status).toBe(read);
+        expect((await image(token, logo.id)).status).toBe(read);
+        expect((await upload(token, "region", OTHER_PICTURE)).status).toBe(
+          write
+        );
+        expect((await retire(token, logo.id)).status).toBe(write);
+      }
+
+      expect(await rows()).toEqual([
+        {
+          id: logo.id,
+          unit_id: null,
+          media_type: "image/png",
+          in_force: true
+        }
+      ]);
+    });
+
+    test("an upload is on the letterhead at once, and the list tells each reader the places in reach and which of them they may change", async () => {
+      if (!handlerReady) return;
+      const reply = await upload(fx.dinasAdmin.token, "region");
+      const region = reply.body.data!.logo!;
+
+      expect(reply.status).toBe(201);
+      expect(reply.body.data).toEqual({
+        unit: null,
+        canManage: true,
+        logo: {
+          id: expect.any(String),
+          mediaType: "image/png",
+          width: 60,
+          height: 72,
+          byteSize: PICTURE.length,
+          uploadedAt: expect.any(String)
+        }
+      });
+
+      const own = await uploaded(fx.pkm1Admin, fx.units.pkm1, OTHER_PICTURE);
+      const regionFor = (canManage: boolean) => ({
+        unit: null,
+        canManage,
+        logo: region
+      });
+      const place = (
+        key: "pkm1" | "pkm2" | "lab",
+        canManage: boolean,
+        logo: Logo | null = null
+      ) => ({ unit: unitRef(key), canManage, logo });
+
+      for (const [actor, items] of [
+        [fx.dinasAdmin, [regionFor(true)]],
+        [fx.pegawai, [regionFor(false)]],
+        [fx.pkm1Admin, [regionFor(false), place("pkm1", true, own)]],
+        [fx.labAdmin, [regionFor(false), place("lab", true)]]
+      ] as const) {
+        const listed = await list(actor.token);
+
+        expect(listed.status).toBe(200);
+        expect(listed.body.data!.items).toEqual([...items]);
+      }
+
+      // The auditor reads the whole tenant, with the units that earlier tests of this file
+      // made, and changes nothing in it.
+      const audited = (await list(fx.auditor.token)).body.data!.items;
+      const known: (string | undefined)[] = [
+        undefined,
+        fx.units.lab,
+        fx.units.pkm1,
+        fx.units.pkm2
+      ];
+
+      expect(audited.filter((item) => known.includes(item.unit?.id))).toEqual([
+        regionFor(false),
+        place("lab", false),
+        place("pkm1", false, own),
+        place("pkm2", false)
+      ]);
+      expect(audited.some((item) => item.canManage)).toBe(false);
+    });
+
+    test("TST-080-3: the regional logo is 403 for the administrator of another institution, a logo out of reach is 404 like an unknown one, and nothing changes", async () => {
+      if (!handlerReady) return;
+      const region = await uploaded(fx.dinasAdmin, "region");
+      const own = await uploaded(fx.pkm1Admin, fx.units.pkm1);
+      const before = await rows();
+
+      for (const actor of [fx.pkm1Admin, fx.labAdmin]) {
+        const refused = await upload(actor.token, "region", OTHER_PICTURE);
+
+        expect(refused.status).toBe(403);
+        expect(refused.body.error!.code).toBe("ACCESS_DENIED");
+      }
+
+      for (const reply of [
+        await upload(fx.pkm2Admin.token, fx.units.pkm1, OTHER_PICTURE),
+        // A health centre is no part of the dinas's own institution.
+        await upload(fx.dinasAdmin.token, fx.units.pkm1, OTHER_PICTURE),
+        await upload(fx.dinasAdmin.token, UNKNOWN, OTHER_PICTURE),
+        await retire(fx.pkm1Admin.token, region.id),
+        await retire(fx.pkm2Admin.token, own.id),
+        await retire(fx.dinasAdmin.token, own.id),
+        await retire(fx.dinasAdmin.token, UNKNOWN)
+      ]) {
+        expect(reply.status).toBe(404);
+        expect(reply.body.error!.code).toBe("NOT_FOUND");
+      }
+
+      expect(await rows()).toEqual(before);
+    });
+
+    test("TST-080-4: the content decides: an SVG sent as a PNG is 415 and nothing is kept, and a JPEG sent as a PNG is kept as the JPEG it is", async () => {
+      if (!handlerReady) return;
+      const svg = new TextEncoder().encode(
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>0</script></svg>'
+      );
+      const refused = await upload(fx.dinasAdmin.token, "region", svg);
+
+      expect(refused.status).toBe(415);
+      expect(refused.body.error!.code).toBe("UNSUPPORTED_FILE");
+      expect(await rows()).toEqual([]);
+
+      const logo = await uploaded(
+        fx.dinasAdmin,
+        "region",
+        jpegHeader(320, 200)
+      );
+
+      expect(logo).toMatchObject({
+        mediaType: "image/jpeg",
+        width: 320,
+        height: 200
+      });
+      expect(
+        (await image(fx.pegawai.token, logo.id)).headers.get("content-type")
+      ).toBe("image/jpeg");
+    });
+
+    test("TST-080-5: above 1 MiB is 413, above 4000 pixels is 400 on the image, and the logo in force stays", async () => {
+      if (!handlerReady) return;
+      const logo = await uploaded(fx.dinasAdmin, "region");
+      const large = new Uint8Array(LOGO_LIMIT_BYTES + 1);
+
+      large.set(PICTURE);
+
+      const tooLarge = await upload(fx.dinasAdmin.token, "region", large);
+
+      expect(tooLarge.status).toBe(413);
+      expect(tooLarge.body.error!.code).toBe("PAYLOAD_TOO_LARGE");
+
+      const tooWide = await upload(
+        fx.dinasAdmin.token,
+        "region",
+        pngImage(4001, 1)
+      );
+
+      expect(tooWide.status).toBe(400);
+      expect(errorsOf(tooWide)).toEqual([
+        { field: "image", message: LOGO_MESSAGES.side }
+      ]);
+      expect((await list(fx.pegawai.token)).body.data!.items[0]!.logo).toEqual(
+        logo
+      );
+      // The largest picture that is taken, whole.
+      const fits = large.slice(0, LOGO_LIMIT_BYTES);
+      const kept = await uploaded(fx.dinasAdmin, "region", fits);
+
+      expect(
+        new Uint8Array(
+          await (await image(fx.pegawai.token, kept.id)).arrayBuffer()
+        )
+      ).toEqual(fits);
+    });
+
+    test("validation: the place and the file are each named, and a unit inside an institution has no logo of its own", async () => {
+      if (!handlerReady) return;
+
+      for (const [place, body, field, message] of [
+        ["region", null, "image", LOGO_MESSAGES.missing],
+        [null, PICTURE, "place", MASTER_DATA_MESSAGES.required],
+        ["dinas", PICTURE, "place", LOGO_MESSAGES.place],
+        [fx.units.d0, PICTURE, "place", LOGO_MESSAGES.noLogo],
+        [fx.units.bid, PICTURE, "place", LOGO_MESSAGES.noLogo]
+      ] as const) {
+        const reply = await upload(fx.dinasAdmin.token, place, body);
+
+        expect(reply.status).toBe(400);
+        expect(reply.body.error!.code).toBe("VALIDATION_ERROR");
+        expect(errorsOf(reply)).toEqual([{ field, message }]);
+      }
+
+      expect((await retire(fx.dinasAdmin.token, "bukan-uuid")).status).toBe(
+        400
+      );
+      expect((await image(fx.pegawai.token, "bukan-uuid")).status).toBe(400);
+      expect(await rows()).toEqual([]);
+    });
+
+    test("an institution that was switched off takes no logo", async () => {
+      if (!handlerReady) return;
+      const setStatus = (status: string) =>
+        admin()`
+          UPDATE awcms_ssk_units SET status = ${status} WHERE id = ${fx.units.pkm2}::uuid
+        `;
+
+      await setStatus("inactive");
+
+      try {
+        const reply = await upload(fx.pkm2Admin.token, fx.units.pkm2);
+
+        expect(reply.status).toBe(400);
+        expect(errorsOf(reply)).toEqual([
+          { field: "place", message: MASTER_DATA_MESSAGES.unitInactive }
+        ]);
+        expect((await list(fx.pkm2Admin.token)).body.data!.items).toHaveLength(
+          1
+        );
+      } finally {
+        await setStatus("active");
+      }
+    });
+
+    test("a replaced logo and one that was taken off are 409 when taken off again, and their pictures are still served as they were", async () => {
+      if (!handlerReady) return;
+      const first = await uploaded(fx.pkm1Admin, fx.units.pkm1);
+      const second = await uploaded(fx.pkm1Admin, fx.units.pkm1, OTHER_PICTURE);
+      const gone = await retire(fx.pkm1Admin.token, second.id);
+
+      expect(gone.status).toBe(200);
+      expect(gone.body.data).toEqual({
+        unit: unitRef("pkm1"),
+        canManage: true,
+        logo: null
+      });
+
+      for (const [logo, picture] of [
+        [first, PICTURE],
+        [second, OTHER_PICTURE]
+      ] as const) {
+        const again = await retire(fx.pkm1Admin.token, logo.id);
+
+        expect(again.status).toBe(409);
+        expect(again.body.error!.code).toBe("STATE_CONFLICT");
+
+        const served = await image(fx.pegawai.token, logo.id);
+
+        expect(served.status).toBe(200);
+        expect(Object.fromEntries(served.headers)).toMatchObject({
+          "cache-control": "private, no-store",
+          "content-type": "image/png",
+          "x-content-type-options": "nosniff"
+        });
+        expect(new Uint8Array(await served.arrayBuffer())).toEqual(picture);
+      }
+
+      expect((await image(fx.pegawai.token, UNKNOWN)).status).toBe(404);
+      expect((await rows()).map((row) => row.in_force)).toEqual([false, false]);
+    });
+
+    test("idempotency: the same key replays the answer; another file with that key is 409; no key is 400", async () => {
+      if (!handlerReady) return;
+      const token = fx.dinasAdmin.token;
+      const key = "md-logo-1";
+      const first = await upload(token, "region", PICTURE, { key });
+      const replay = await upload(token, "region", PICTURE, { key });
+      const other = await upload(token, "region", OTHER_PICTURE, { key });
+
+      expect([first.status, replay.status]).toEqual([201, 201]);
+      expect(replay.body.data).toEqual(first.body.data!);
+      expect(other.status).toBe(409);
+      expect(other.body.error!.code).toBe("IDEMPOTENCY_CONFLICT");
+      expect(
+        (await upload(token, "region", PICTURE, { key: null })).status
+      ).toBe(400);
+      expect(await rows()).toHaveLength(1);
+
+      const { id } = first.body.data!.logo!;
+      const once = await retire(token, id, "md-logo-2");
+      const twice = await retire(token, id, "md-logo-2");
+
+      expect([once.status, twice.status]).toEqual([200, 200]);
+      expect(twice.body.data).toEqual(once.body.data!);
+      expect((await retire(token, id, null)).status).toBe(400);
+    });
+
+    test("the audit rows of the writes name the logo by id and carry codes only", async () => {
+      if (!handlerReady) return;
+      const region = await uploaded(fx.dinasAdmin, "region");
+      const own = await uploaded(fx.pkm1Admin, fx.units.pkm1);
+
+      await retire(fx.pkm1Admin.token, own.id);
+
+      for (const [action, id, message, operationId, scope] of [
+        [
+          "ssk.logo.uploaded",
+          region.id,
+          "SSK letterhead logo uploaded",
+          "sskLogoUpload",
+          "region"
+        ],
+        [
+          "ssk.logo.uploaded",
+          own.id,
+          "SSK letterhead logo uploaded",
+          "sskLogoUpload",
+          "institution"
+        ],
+        [
+          "ssk.logo.retired",
+          own.id,
+          "SSK letterhead logo taken off",
+          "sskLogoRetire",
+          "institution"
+        ]
+      ] as const) {
+        expect(await auditRows(action, id)).toEqual([
+          {
+            severity: "info",
+            message,
+            attributes: {
+              operationId,
+              permissionKey: "ssk.units.manage",
+              scope
+            }
+          }
+        ]);
+      }
     });
   });
 

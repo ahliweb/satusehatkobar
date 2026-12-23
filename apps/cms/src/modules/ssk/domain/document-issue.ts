@@ -25,7 +25,8 @@ import {
   itineraryTable,
   placesOf,
   travelFormBlocks,
-  type SnapshotBlock
+  type SnapshotBlock,
+  type SnapshotLogo
 } from "./letter-forms";
 import {
   MASTER_DATA_MESSAGES,
@@ -160,6 +161,8 @@ export type SnapshotFacts = {
   unitAddress: string | null;
   /** The contact line of the letterhead (telephone, e-mail), under the address. */
   unitContact: string | null;
+  /** The logos in force when the letter is issued; none until one is uploaded. */
+  logos: readonly SnapshotLogo[];
   /** The institution of the order: the letterhead's, and the one that pays. */
   institutionName: string;
   title: string;
@@ -288,6 +291,10 @@ export function buildDocumentSnapshot(
 
           if (facts.letterheadLines.length > 0) {
             head.strong = facts.letterheadLines.length - 1;
+          }
+
+          if (facts.logos.length > 0) {
+            head.logos = [...facts.logos];
           }
 
           blocks.push(head);

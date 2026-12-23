@@ -1,12 +1,12 @@
 {
   "packVersion": 1,
-  "contractSha256": "3851b84585574119072c86a235981c57f5369158117ce20fce23f2f28609ae87",
+  "contractSha256": "c888edd042dc93d448020277ed6bef23dbe6ba06dd53cd330e81e5375563d804",
   "summary": {
-    "operations": 1125,
-    "fixtures": 2730,
+    "operations": 1129,
+    "fixtures": 2737,
     "declared": 13,
-    "generated": 2717,
-    "skipped": 22
+    "generated": 2724,
+    "skipped": 24
   },
   "sharedResponses": {
     "BadRequest": {
@@ -60212,6 +60212,213 @@
       },
       "operationId": "sskDutyOrderTimeline"
     },
+    "GET /api/v1/ssk/logos": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "unit": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "name": "example",
+                    "orgLevel": "example",
+                    "letterCode": "example"
+                  },
+                  "canManage": true,
+                  "logo": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "mediaType": "image/png",
+                    "width": 1,
+                    "height": 1,
+                    "byteSize": 1,
+                    "uploadedAt": "2026-01-01T00:00:00Z"
+                  }
+                }
+              ]
+            },
+            "meta": {}
+          }
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        }
+      },
+      "operationId": "sskLogoList"
+    },
+    "POST /api/v1/ssk/logos": {
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "canManage": true,
+              "logo": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "mediaType": "image/png",
+                "width": 1,
+                "height": 1,
+                "byteSize": 1,
+                "uploadedAt": "2026-01-01T00:00:00Z"
+              }
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "413": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "415": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskLogoUpload"
+    },
+    "GET /api/v1/ssk/logos/{logoId}/image": {
+      "responses": {
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        }
+      },
+      "operationId": "sskLogoImage"
+    },
+    "POST /api/v1/ssk/logos/{logoId}/retire": {
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": true,
+            "data": {
+              "unit": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "name": "example",
+                "orgLevel": "example",
+                "letterCode": "example"
+              },
+              "canManage": true,
+              "logo": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "mediaType": "image/png",
+                "width": 1,
+                "height": 1,
+                "byteSize": 1,
+                "uploadedAt": "2026-01-01T00:00:00Z"
+              }
+            },
+            "meta": {}
+          }
+        },
+        "400": {
+          "$ref": "#/sharedResponses/BadRequest"
+        },
+        "401": {
+          "$ref": "#/sharedResponses/Unauthorized"
+        },
+        "403": {
+          "$ref": "#/sharedResponses/Forbidden"
+        },
+        "404": {
+          "$ref": "#/sharedResponses/NotFound"
+        },
+        "409": {
+          "contentType": "application/json",
+          "source": "generated",
+          "value": {
+            "success": false,
+            "error": {
+              "code": "example",
+              "message": "example"
+            },
+            "meta": {
+              "correlationId": "example",
+              "requestId": "example"
+            }
+          }
+        },
+        "429": {
+          "$ref": "#/sharedResponses/RateLimited"
+        }
+      },
+      "operationId": "sskLogoRetire"
+    },
     "GET /api/v1/ssk/office-holders": {
       "responses": {
         "200": {
@@ -68184,6 +68391,11 @@
       "reason": "media type application/pdf is not JSON"
     },
     {
+      "operation": "GET /api/v1/ssk/logos/{logoId}/image",
+      "slot": "200",
+      "reason": "media type image/jpeg, image/png is not JSON"
+    },
+    {
       "operation": "GET /api/v1/whatsapp/senders/{id}/progress/stream",
       "slot": "200",
       "reason": "media type text/event-stream is not JSON"
@@ -68202,6 +68414,11 @@
       "operation": "POST /api/v1/ssk/documents/{documentId}/signed-files",
       "slot": "request",
       "reason": "media type application/pdf is not JSON"
+    },
+    {
+      "operation": "POST /api/v1/ssk/logos",
+      "slot": "request",
+      "reason": "media type image/jpeg, image/png is not JSON"
     }
   ]
 }

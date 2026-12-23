@@ -315,10 +315,10 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
     ]);
   });
 
-  test("the export writes version 3 now, with the shared budget codes, and says that the costs and numbers are inside", () => {
-    expect(EXIT_FORMAT_VERSION).toBe(3);
+  test("the export writes version 4 now, with the logos of the letterhead, and says that the costs and numbers are inside", () => {
+    expect(EXIT_FORMAT_VERSION).toBe(4);
     expect(EXIT_SCOPE_CODE).toBe("full_costs_and_employee_numbers");
-    expect([...EXIT_VERSIONS.keys()]).toEqual([1, 2, 3]);
+    expect([...EXIT_VERSIONS.keys()]).toEqual([1, 2, 3, 4]);
 
     const added = (version: number) =>
       EXIT_VERSIONS.get(version)!.tables.filter(
@@ -330,6 +330,7 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
       "awcms_ssk_duty_order_round_parts"
     ]);
     expect(added(3)).toEqual(["awcms_ssk_budget_codes"]);
+    expect(added(4)).toEqual(["awcms_ssk_logos"]);
   });
 });
 
@@ -339,7 +340,8 @@ describe("the grant lists against the migrations", () => {
   // What the role was created with, then what a later table added to it.
   const migration =
     read("9027_awcms_ssk_export_role.sql") +
-    read("9032_awcms_ssk_budget_codes.sql");
+    read("9032_awcms_ssk_budget_codes.sql") +
+    read("9033_awcms_ssk_logos.sql");
 
   function granted(
     privilege: "SELECT" | "INSERT",
@@ -368,16 +370,19 @@ describe("the grant lists against the migrations", () => {
       SSK_EXPORT_ROLE_INSERT_COLUMNS
     );
     expect(granted("SELECT", "awcms_worker")).toEqual(SSK_WORKER_READ_COLUMNS);
-    // Nothing else is granted: one line opens the schema, one lets the application write
-    // the list of budget codes, and every other GRANT is one of the three kinds above.
+    // Nothing else is granted: one line opens the schema, two let the application write
+    // the budget codes and the logos, and every other GRANT is one of the three kinds above.
     expect(migration).toContain(
       "GRANT USAGE ON SCHEMA public TO awcms_ssk_export;"
     );
     expect(migration).toContain(
       "GRANT SELECT, INSERT, UPDATE ON awcms_ssk_budget_codes TO awcms_app;"
     );
+    expect(migration).toContain(
+      "GRANT SELECT, INSERT, UPDATE ON awcms_ssk_logos TO awcms_app;"
+    );
     expect(migration.match(/^\s*GRANT /gm)!.length).toBe(
-      2 +
+      3 +
         Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS).length +
         Object.keys(SSK_EXPORT_ROLE_INSERT_COLUMNS).length +
         Object.keys(SSK_WORKER_READ_COLUMNS).length

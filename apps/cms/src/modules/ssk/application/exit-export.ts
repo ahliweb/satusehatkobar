@@ -5,6 +5,7 @@
  *
  *   tables/<table>.csv                 one CSV per table (UTF-8, header row, CRLF)
  *   snapshots/<kind>/<row id>.json     one JSON file per frozen snapshot
+ *   logos/<row id>.png or .jpg         the logos of the letterhead, as they were uploaded
  *   files/<document id>/<file id>.pdf  the signed originals, byte for byte
  *   manifest.json                      what was written: rows, bytes, SHA-256, what was left out
  *   SHA256SUMS                         `sha256sum -c` compatible, covers every file above
@@ -42,6 +43,7 @@ import {
   EXIT_FORMAT_VERSION,
   EXIT_SCOPE_CODE,
   isUuid,
+  picturePath,
   sha256OfBytes,
   sha256OfText,
   snapshotText,
@@ -157,8 +159,13 @@ async function readTenantTables(
       for (const table of EXIT_TABLES) {
         stopIfAborted(signal);
 
+        // Everything is read as text; a picture as base64, whatever `bytea_output` says.
         const select = exitReadableColumns(table)
-          .map((column) => `"${column}"::text AS "${column}"`)
+          .map((column) =>
+            column === table.picture?.column
+              ? `encode("${column}", 'base64') AS "${column}"`
+              : `"${column}"::text AS "${column}"`
+          )
           .join(", ");
         // The table, the columns and the order are constants of `domain/exit-tables.ts`
         // checked against a plain identifier pattern above; only the tenant is a value.
@@ -392,8 +399,20 @@ export async function exportTenant(
         jsonColumns: (table.json ?? []).map((json) => ({
           column: json.column,
           directory: `snapshots/${json.directory}`
-        }))
+        })),
+        picture: table.picture
       });
+
+      if (table.picture) {
+        const { column, directory } = table.picture;
+
+        for (const row of rows) {
+          await track(
+            picturePath(directory, row.id!, row.media_type!),
+            Buffer.from(row[column]!, "base64")
+          );
+        }
+      }
 
       for (const json of table.json ?? []) {
         for (const row of rows) {

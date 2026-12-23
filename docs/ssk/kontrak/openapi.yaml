@@ -6307,7 +6307,7 @@ paths:
         - Data induk
       operationId: sskLogoList
       summary: Logo kop surat per tempat
-      description: "Tempat logo pada kop surat: logo daerah lebih dulu (unit bernilai null), lalu setiap lembaga selain dinas dalam cakupan ssk.units.read pemanggil, urut nama. Tempat yang belum punya logo ikut dikirim dengan logo bernilai null. canManage bernilai true bila pemanggil boleh mengganti logo di tempat itu: logo daerah hanya oleh admin lembaga dinas, logo lembaga hanya oleh admin lembaga itu."
+      description: "Tempat logo pada kop surat: logo daerah lebih dulu (unit bernilai null), lalu setiap lembaga aktif selain dinas dalam cakupan ssk.units.read pemanggil, urut nama. Tempat yang belum punya logo ikut dikirim dengan logo bernilai null. canManage bernilai true bila pemanggil boleh mengganti logo di tempat itu: logo daerah hanya oleh admin lembaga dinas, logo lembaga hanya oleh admin lembaga itu."
       x-permission: ssk.units.read
       x-requirements:
         - REQ-080
@@ -6397,7 +6397,7 @@ paths:
         - Data induk
       operationId: sskLogoUpload
       summary: Mengunggah atau mengganti logo di satu tempat
-      description: "Gambar yang diterima langsung berlaku pada surat yang terbit sesudahnya. Logo sebelumnya berhenti berlaku dan tetap tersimpan, karena surat yang sudah terbit menunjuk kepadanya. Jenis berkas ditetapkan dari isinya, bukan dari nama atau Content-Type: yang bukan PNG atau JPEG dijawab 415 UNSUPPORTED_FILE. Gambar di atas 1 MiB dijawab 413 PAYLOAD_TOO_LARGE, dan yang sisinya di atas 4000 piksel dijawab 400 VALIDATION_ERROR pada image. Logo daerah hanya diganti admin lembaga dinas; admin lembaga lain dijawab 403 ACCESS_DENIED, dan kebijakan baris basis data menolaknya juga. Unit di luar cakupan tulis dijawab 404 seperti unit yang tidak ada."
+      description: "Gambar yang diterima langsung berlaku pada surat yang terbit sesudahnya. Logo sebelumnya berhenti berlaku dan tetap tersimpan, karena surat yang sudah terbit menunjuk kepadanya. Jenis berkas ditetapkan dari isinya, bukan dari nama atau Content-Type: yang bukan PNG atau JPEG dijawab 415 UNSUPPORTED_FILE. Gambar di atas 1 MB (1.048.576 byte) dijawab 413 PAYLOAD_TOO_LARGE, dan yang sisinya di atas 4000 piksel dijawab 400 VALIDATION_ERROR pada image. Logo daerah hanya diganti admin lembaga dinas; admin lembaga lain dijawab 403 ACCESS_DENIED, dan kebijakan baris basis data menolaknya juga. Unit di luar cakupan tulis dijawab 404 seperti unit yang tidak ada."
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-077
@@ -6413,7 +6413,7 @@ paths:
         - $ref: "#/components/parameters/CorrelationId"
       requestBody:
         required: true
-        description: "PNG atau JPEG, paling besar 1 MiB. Jenisnya diperiksa dari isi berkas."
+        description: "PNG atau JPEG, paling besar 1 MB. Jenisnya diperiksa dari isi berkas."
         content:
           image/png:
             schema:
@@ -6559,7 +6559,7 @@ paths:
                     success: false
                     error:
                       code: PAYLOAD_TOO_LARGE
-                      message: Gambar melebihi 1 MiB.
+                      message: Gambar melebihi 1 MB.
                     meta:
                       correlationId: corr-contoh-0001
         "415":

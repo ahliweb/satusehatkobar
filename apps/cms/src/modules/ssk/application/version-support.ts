@@ -109,12 +109,13 @@ export function hasAnyScope(ctx: SskActorContext): boolean {
 }
 
 /**
- * Takes the lock that serialises two drafts of one group, so each reads the
- * highest version and writes the next one. Released at the end of the transaction.
+ * Takes the lock that serialises two writers of one group: each draft reads the highest
+ * version and writes the next one, and each logo ends the one that is in force. Released
+ * at the end of the transaction.
  */
 export async function lockVersionGroup(
   tx: Bun.SQL,
-  kind: "policy" | "template",
+  kind: "policy" | "template" | "logo",
   tenantId: string,
   group: string
 ): Promise<void> {

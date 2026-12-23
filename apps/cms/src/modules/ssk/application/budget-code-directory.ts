@@ -15,7 +15,7 @@ import {
   type BudgetCodeWriteInput
 } from "../domain/budget-code-validation";
 import { classifyMasterDataError } from "./master-data-support";
-import type { SskActorContext } from "./ssk-actor-context";
+import { scopeHoldsDinas, type SskActorContext } from "./ssk-actor-context";
 
 export type BudgetCodeView = {
   id: string;
@@ -61,15 +61,6 @@ export async function listBudgetCodes(
   return rows.map(toView);
 }
 
-/** May the present request fill the list? True when its scope holds a unit of the dinas. */
-export async function mayManageBudgetCodes(tx: Bun.SQL): Promise<boolean> {
-  const [row] = (await tx`
-    SELECT 'dinas' = ANY (awcms_ssk_scope_org_levels()) AS may
-  `) as { may: boolean }[];
-
-  return row!.may;
-}
-
 export type CreateBudgetCodeOutcome =
   | { outcome: "ok"; entry: BudgetCodeView }
   | { outcome: "duplicate_code" }
@@ -81,7 +72,7 @@ export async function createBudgetCode(
   ctx: SskActorContext,
   input: BudgetCodeWriteInput
 ): Promise<CreateBudgetCodeOutcome> {
-  if (!(await mayManageBudgetCodes(tx))) {
+  if (!(await scopeHoldsDinas(tx))) {
     return { outcome: "scope_denied" };
   }
 
@@ -129,7 +120,7 @@ export async function updateBudgetCode(
   id: string,
   input: BudgetCodeUpdateInput
 ): Promise<UpdateBudgetCodeOutcome> {
-  if (!(await mayManageBudgetCodes(tx))) {
+  if (!(await scopeHoldsDinas(tx))) {
     return { outcome: "scope_denied" };
   }
 

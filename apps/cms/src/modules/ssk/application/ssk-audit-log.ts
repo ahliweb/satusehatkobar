@@ -77,6 +77,8 @@ const MASTER_DATA_RESOURCE_TYPES: Record<SskMasterDataAuditAction, string> = {
   documentTemplateStepUpRefused: "ssk_document_template",
   budgetCodeCreated: "ssk_budget_code",
   budgetCodeUpdated: "ssk_budget_code",
+  logoUploaded: "ssk_logo",
+  logoRetired: "ssk_logo",
   agendaCreated: "ssk_agenda",
   agendaUpdated: "ssk_agenda",
   agendaProposed: "ssk_agenda",

@@ -22298,7 +22298,7 @@ Gated by `ssk.documents.read`. Number, date, template version, status, content f
 - **operationId**: `sskDocumentPrint`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's frozen snapshot and from nothing else. It carries the FULL employee number (REQ-035: the one place that does), so every opening is audited. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, also audited. The page has no script and no external resource (CSP `default-src 'none'`, `nosniff`, `no-store`).
+Gated by `ssk.documents.read`. A print-ready HTML page drawn from the document's frozen snapshot and from nothing else but the pictures of the logos that snapshot names, embedded in the page. It carries the FULL employee number (REQ-035: the one place that does), so every opening is audited. A document outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist, also audited. The page has no script and no external resource (CSP `default-src 'none'` with `img-src data:`, `nosniff`, `no-store`).
 
 **Parameters**
 
@@ -22751,6 +22751,109 @@ Gated by `ssk.duty_orders.read`; the same scope rule and 404 behaviour as the de
 | 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
 | 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/logos` — The logos of the letterhead, place by place
+
+- **operationId**: `sskLogoList`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.read`. The places a logo is printed in (REQ-080): that of the region first (`unit` is null), then every active institution other than the dinas in the caller's scope, by name. A place without a logo is included, with `logo` null. `canManage` says where the caller may change the logo: that of the region for the administrator of the dinas only, that of an institution for its own administrator only.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description |
+| ------------------ | ------ | -------- | ------ | ----------- |
+| `X-Correlation-ID` | header | no       | string |             |
+
+**Responses**
+
+| Status | Description                              | Schema                                 |
+| ------ | ---------------------------------------- | -------------------------------------- |
+| 200    | The places, each with the logo in force. | object                                 |
+| 401    | Missing or invalid session.              | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.              | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/logos` — Put a logo on the letterhead, or replace it
+
+- **operationId**: `sskLogoUpload`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. The body is the picture, at most 1 MiB (`413 PAYLOAD_TOO_LARGE`). The type is decided from the CONTENT, not from the name or the header: a body that is no PNG and no JPEG is `415 UNSUPPORTED_FILE`. A side of more than 4000 pixels is `400 VALIDATION_ERROR` at `image`. A refused picture is not stored and the logo in force stays. The logo is printed on the letters issued from now on; the one it replaces is kept, because issued letters name it. The logo of the region is changed by the administrator of the dinas only: another institution's administrator is refused with `403 ACCESS_DENIED`, by the API and by the database. A unit outside the caller's scope answers `404 NOT_FOUND`, like one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+
+**Parameters**
+
+| Name               | In     | Required | Type   | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `place`            | query  | yes      | string | `region` for the logo of the region, or the id of an institution other than the dinas for its own.                                                                                                              |
+| `Idempotency-Key`  | header | yes      | string | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string |                                                                                                                                                                                                                 |
+
+**Request body** (required): string (binary)
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 201    | The place, with its new logo.                                                                                  | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | IDEMPOTENCY_CONFLICT: the key was used for another request.                                                    | [`ApiError`](#standard-error-envelope) |
+| 413    | PAYLOAD_TOO_LARGE: more than 1 MiB.                                                                            | [`ApiError`](#standard-error-envelope) |
+| 415    | UNSUPPORTED_FILE: the content is no PNG and no JPEG.                                                           | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
+
+### `GET /api/v1/ssk/logos/{logoId}/image` — The picture of a logo
+
+- **operationId**: `sskLogoImage`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.read`. The file as it was uploaded, also of a logo that is no longer in force. A picture never changes. Every reader of the tenant may open every logo, because the letters they read print them. Sent with `Cache-Control: no-store` and `nosniff`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description |
+| ------------------ | ------ | -------- | ------------- | ----------- |
+| `logoId`           | path   | yes      | string (uuid) |             |
+| `X-Correlation-ID` | header | no       | string        |             |
+
+**Responses**
+
+| Status | Description                 | Schema                                 |
+| ------ | --------------------------- | -------------------------------------- |
+| 200    | The picture.                | string (binary)                        |
+| 400    | Validation error.           | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session. | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC. | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.         | [`ApiError`](#standard-error-envelope) |
+
+### `POST /api/v1/ssk/logos/{logoId}/retire` — Take a logo off the letterhead
+
+- **operationId**: `sskLogoRetire`
+- **Security**: bearerAuth + tenantHeader
+
+Gated by `ssk.units.manage`. The letters issued from now on do not carry the logo; issued letters keep it. A logo that was replaced or taken off already is `409 STATE_CONFLICT`. A logo outside the caller's scope answers `404 NOT_FOUND`, like one that does not exist. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`.
+
+**Parameters**
+
+| Name               | In     | Required | Type          | Description                                                                                                                                                                                                     |
+| ------------------ | ------ | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `logoId`           | path   | yes      | string (uuid) |                                                                                                                                                                                                                 |
+| `Idempotency-Key`  | header | yes      | string        | Deduplicates a retried HTTP request. 1 to 255 visible ASCII characters (0x21-0x7E); any other value is refused at the edge with `400 IDEMPOTENCY_KEY_INVALID` before the route runs, on every route (ADR-0129). |
+| `X-Correlation-ID` | header | no       | string        |                                                                                                                                                                                                                 |
+
+**Responses**
+
+| Status | Description                                                                                                    | Schema                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | The place, without a logo.                                                                                     | object                                 |
+| 400    | Validation error.                                                                                              | [`ApiError`](#standard-error-envelope) |
+| 401    | Missing or invalid session.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 409    | STATE_CONFLICT or IDEMPOTENCY_CONFLICT.                                                                        | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
 ### `GET /api/v1/ssk/office-holders` — List office holders
 

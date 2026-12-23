@@ -1,6 +1,6 @@
 /**
  * Which columns of this module two database roles hold, and nothing else (ADR-SSK-0016,
- * `sql/9027`, and `sql/9032` for the shared budget codes):
+ * `sql/9027`, `sql/9032` for the shared budget codes, and `sql/9033` for the logos):
  *
  *   - `awcms_ssk_export`, the role of `bun run ssk:export` only. It reads everything the
  *     exit export carries, costs and full employee numbers included, for one tenant at a
