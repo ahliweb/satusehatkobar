@@ -43,6 +43,7 @@ import {
 } from "../domain/duty-order-snapshot";
 import type { FieldError } from "../domain/master-data-validation";
 import { resolveEffectivePolicy } from "./approval-policy-directory";
+import { findUnlistedCodes } from "./budget-code-directory";
 import {
   getDutyOrder,
   scopePredicate,
@@ -70,6 +71,7 @@ export type DraftDbFailure =
   | { kind: "DESTINATION_OUT_OF_RANGE" }
   | { kind: "MEMBER_NOT_ACTIVE" }
   | { kind: "MEMBER_HAS_COST" }
+  | { kind: "BUDGET_CODE_NOT_LISTED" }
   | { kind: "MEMBER_CONFLICT"; trackingCodes: string[] }
   | { kind: "INCOMPLETE" }
   | { kind: "UNIT_INACTIVE" }
@@ -126,6 +128,8 @@ export function classifyDraftError(error: unknown): DraftDbFailure | null {
         kind: "MEMBER_CONFLICT",
         trackingCodes: (pg.detail ?? "").split(",").filter(Boolean)
       };
+    case "BUDGET_CODE_NOT_LISTED":
+      return { kind: "BUDGET_CODE_NOT_LISTED" };
     case "INCOMPLETE":
       return { kind: "INCOMPLETE" };
     case "UNIT_INACTIVE":
@@ -828,6 +832,7 @@ export async function replaceCosts(
       });
     }
   });
+  fields.push(...(await findUnlistedCodes(tx, ctx.tenantId, input.lines)));
 
   if (fields.length > 0) {
     return { outcome: "invalid", fields };
@@ -884,6 +889,14 @@ export async function replaceCosts(
     if (!failure) {
       throw error;
     }
+  }
+
+  if (failure?.kind === "BUDGET_CODE_NOT_LISTED") {
+    // The entry was deactivated after the check above; look again to name the line.
+    return {
+      outcome: "invalid",
+      fields: await findUnlistedCodes(tx, ctx.tenantId, input.lines)
+    };
   }
 
   if (failure) {
@@ -1163,6 +1176,12 @@ export async function submitDutyOrder(
       }
     });
   }
+
+  // REQ-079: an entry of the shared list may have been deactivated since the costs were
+  // saved.
+  const { lines } = await readCostLines(tx, ctx.tenantId, dutyOrderId);
+
+  gaps.push(...(await findUnlistedCodes(tx, ctx.tenantId, lines)));
 
   if (gaps.length > 0) {
     return { outcome: "invalid", fields: gaps };

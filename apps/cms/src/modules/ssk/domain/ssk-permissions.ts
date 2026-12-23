@@ -323,6 +323,28 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     requiresMfaEnrolment: true
   },
   {
+    key: "ssk.budget_codes.read",
+    activityCode: "budget_codes",
+    action: "read",
+    purpose: "Membaca daftar bersama sumber dana dan kode rekening",
+    grants: {
+      pegawai: "lembaga",
+      pejabat: "lembaga",
+      keuangan: "lembaga",
+      admin_lembaga: "lembaga",
+      auditor: "semua"
+    }
+  },
+  {
+    key: "ssk.budget_codes.manage",
+    activityCode: "budget_codes",
+    action: "manage",
+    purpose:
+      "Mengisi daftar sumber dana dan kode rekening (hanya lembaga dinas)",
+    grants: { admin_lembaga: "lembaga" },
+    requiresMfaEnrolment: true
+  },
+  {
     key: "ssk.agenda_shares.read",
     activityCode: "agenda_shares",
     action: "read",
@@ -672,6 +694,8 @@ export const SSK_ENFORCED_PERMISSION_KEYS: readonly string[] = [
   "ssk.document_templates.read",
   "ssk.document_templates.configure",
   "ssk.document_templates.publish",
+  "ssk.budget_codes.read",
+  "ssk.budget_codes.manage",
   "ssk.agendas.read",
   "ssk.agendas.create",
   "ssk.agendas.update",
@@ -856,6 +880,18 @@ export const SSK_GUARDS = {
       moduleKey: "ssk",
       activityCode: "document_templates",
       action: "publish" as const
+    }
+  },
+  budgetCodes: {
+    read: {
+      moduleKey: "ssk",
+      activityCode: "budget_codes",
+      action: "read" as const
+    },
+    manage: {
+      moduleKey: "ssk",
+      activityCode: "budget_codes",
+      action: "manage" as const
     }
   }
 };

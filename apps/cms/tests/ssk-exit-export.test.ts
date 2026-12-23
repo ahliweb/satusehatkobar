@@ -242,7 +242,10 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
 
   test("a version that does not exist and the scope of another version are refused", async () => {
     for (const [change, problem] of [
-      [{ formatVersion: 3 }, "an unknown format or format version"],
+      [
+        { formatVersion: EXIT_FORMAT_VERSION + 1 },
+        "an unknown format or format version"
+      ],
       [
         { scope: EXIT_SCOPE_CODE },
         "the scope does not belong to this format version"
@@ -259,13 +262,7 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
     }
   });
 
-  test("it cannot pass for a version 2 folder, which has the costs and a fingerprint for every letter and round", async () => {
-    const result = await verifyExportDirectory(
-      withManifest({
-        formatVersion: EXIT_FORMAT_VERSION,
-        scope: EXIT_SCOPE_CODE
-      })
-    );
+  test("it cannot pass for a later folder, which has the costs and a fingerprint for every letter and round", async () => {
     const unproven = (
       JSON.parse(files["manifest.json"]!) as ExitManifest
     ).snapshots.filter(
@@ -273,16 +270,23 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
     );
 
     expect(unproven.length).toBeGreaterThan(0);
-    expect(result.issues).toEqual([
-      {
-        path: "manifest.json",
-        problem: "the tables are not those of this format version"
-      },
-      ...unproven.map((snapshot) => ({
-        path: snapshot.path,
-        problem: "the manifest names no fingerprint to check it by"
-      }))
-    ]);
+
+    for (const formatVersion of [2, EXIT_FORMAT_VERSION]) {
+      const result = await verifyExportDirectory(
+        withManifest({ formatVersion, scope: EXIT_SCOPE_CODE })
+      );
+
+      expect(result.issues).toEqual([
+        {
+          path: "manifest.json",
+          problem: "the tables are not those of this format version"
+        },
+        ...unproven.map((snapshot) => ({
+          path: snapshot.path,
+          problem: "the manifest names no fingerprint to check it by"
+        }))
+      ]);
+    }
   });
 
   test("a table left out of the manifest and of the folder is missed", async () => {
@@ -311,25 +315,41 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
     ]);
   });
 
-  test("the export writes version 2 now, and says that the costs and numbers are inside", () => {
-    expect(EXIT_FORMAT_VERSION).toBe(2);
+  test("the export writes version 3 now, with the shared budget codes, and says that the costs and numbers are inside", () => {
+    expect(EXIT_FORMAT_VERSION).toBe(3);
     expect(EXIT_SCOPE_CODE).toBe("full_costs_and_employee_numbers");
-    expect([...EXIT_VERSIONS.keys()]).toEqual([1, 2]);
+    expect([...EXIT_VERSIONS.keys()]).toEqual([1, 2, 3]);
+
+    const added = (version: number) =>
+      EXIT_VERSIONS.get(version)!.tables.filter(
+        (table) => !EXIT_VERSIONS.get(version - 1)!.tables.includes(table)
+      );
+
+    expect(added(2)).toEqual([
+      "awcms_ssk_duty_order_cost_lines",
+      "awcms_ssk_duty_order_round_parts"
+    ]);
+    expect(added(3)).toEqual(["awcms_ssk_budget_codes"]);
   });
 });
 
-describe("the grant lists against sql/9027", () => {
-  const migration = readFileSync(
-    path.join(import.meta.dir, "../sql/9027_awcms_ssk_export_role.sql"),
-    "utf8"
-  );
+describe("the grant lists against the migrations", () => {
+  const read = (name: string) =>
+    readFileSync(path.join(import.meta.dir, "../sql", name), "utf8");
+  // What the role was created with, then what a later table added to it.
+  const migration =
+    read("9027_awcms_ssk_export_role.sql") +
+    read("9032_awcms_ssk_budget_codes.sql");
 
-  function granted(privilege: "SELECT" | "INSERT", role: string): ColumnGrants {
+  function granted(
+    privilege: "SELECT" | "INSERT",
+    grantee: string
+  ): ColumnGrants {
     return Object.fromEntries(
       [
         ...migration.matchAll(
           new RegExp(
-            `GRANT ${privilege} \\(([^)]+)\\)\\s+ON ([a-z_]+) TO ${role};`,
+            `GRANT ${privilege} \\(([^)]+)\\)\\s+ON ([a-z_]+) TO ${grantee};`,
             "g"
           )
         )
@@ -348,13 +368,16 @@ describe("the grant lists against sql/9027", () => {
       SSK_EXPORT_ROLE_INSERT_COLUMNS
     );
     expect(granted("SELECT", "awcms_worker")).toEqual(SSK_WORKER_READ_COLUMNS);
-    // Nothing else is granted: one line opens the schema, every other GRANT of the file is
-    // one of the three kinds above.
+    // Nothing else is granted: one line opens the schema, one lets the application write
+    // the list of budget codes, and every other GRANT is one of the three kinds above.
     expect(migration).toContain(
       "GRANT USAGE ON SCHEMA public TO awcms_ssk_export;"
     );
+    expect(migration).toContain(
+      "GRANT SELECT, INSERT, UPDATE ON awcms_ssk_budget_codes TO awcms_app;"
+    );
     expect(migration.match(/^\s*GRANT /gm)!.length).toBe(
-      1 +
+      2 +
         Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS).length +
         Object.keys(SSK_EXPORT_ROLE_INSERT_COLUMNS).length +
         Object.keys(SSK_WORKER_READ_COLUMNS).length

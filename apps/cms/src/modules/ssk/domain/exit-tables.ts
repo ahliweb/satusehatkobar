@@ -6,9 +6,9 @@
  *
  *   1. the columns the export reads and writes (CSV, plus one JSON file per row for
  *      each `jsonb` column);
- *   2. the columns `sql/9027` grants to `awcms_ssk_export`, the database role the export
- *      runs as (ADR-SSK-0016; column-level `SELECT`, so a column added later is NOT
- *      readable until someone lists it here and in a migration);
+ *   2. the columns `sql/9027` and `sql/9032` grant to `awcms_ssk_export`, the database
+ *      role the export runs as (ADR-SSK-0016; column-level `SELECT`, so a column added
+ *      later is NOT readable until someone lists it here and in a migration);
  *   3. the tables that are NOT exported, each with its reason.
  *
  * `tests/ssk-exit-export.test.ts` and `tests/integration/ssk-export.integration.test.ts`
@@ -88,6 +88,20 @@ export const EXIT_TABLES: readonly ExitTable[] = [
       "revoked_at",
       "revoke_reason",
       ...stamp
+    ],
+    orderBy: "created_at, id"
+  },
+  {
+    table: "awcms_ssk_budget_codes",
+    columns: [
+      "id",
+      "tenant_id",
+      "kind",
+      "code",
+      "name",
+      "status",
+      ...stamp,
+      "row_version"
     ],
     orderBy: "created_at, id"
   },
