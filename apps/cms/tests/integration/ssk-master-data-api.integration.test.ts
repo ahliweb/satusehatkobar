@@ -30,7 +30,8 @@
  *   TST-079-1  an entry the administrator of the dinas adds to the shared list of funding
  *              sources and account codes is read in every institution (issue #260).
  *   TST-079-2  the administrator of another institution cannot fill that list.
- *   TST-079-7  the same code in another letter case is a duplicate.
+ *   TST-079-7  an active code is not listed again in another letter case.
+ *   TST-079-8  a code added in the wrong letter case can be replaced.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -2132,7 +2133,7 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
     const stored = async () =>
       (await admin()`
         SELECT code, status, row_version FROM awcms_ssk_budget_codes
-        WHERE tenant_id = ${tenantId} ORDER BY code
+        WHERE tenant_id = ${tenantId} ORDER BY code COLLATE "C"
       `) as { code: string; status: string; row_version: number }[];
     const UNKNOWN = "00000000-0000-4000-8000-000000000999";
 
@@ -2264,15 +2265,41 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       expect(await stored()).toHaveLength(1);
     });
 
-    test("TST-079-7: the same code in another letter case is 409 DUPLICATE_CODE; a kind that is full is 409 STATE_CONFLICT", async () => {
+    test("TST-079-8: a code in the wrong letter case is switched off and added again; switched on next to the right one it is 409 DUPLICATE_CODE", async () => {
       if (!handlerReady) return;
-      const entry = await added();
-
-      await change(
+      const wrong = await added({ code: "Contoh-a" });
+      const off = await change(
         fx.dinasAdmin.token,
-        entry.id,
-        changeOf(entry, { status: "inactive" })
+        wrong.id,
+        changeOf(wrong, { status: "inactive" })
       );
+
+      await added();
+
+      const twin = await change(
+        fx.dinasAdmin.token,
+        wrong.id,
+        changeOf(off.body.data!, { status: "active" })
+      );
+
+      expect(twin.status).toBe(409);
+      expect(twin.body.error!.code).toBe("DUPLICATE_CODE");
+      expect(await stored()).toEqual([
+        { code: "CONTOH-A", status: "active", row_version: 1 },
+        { code: "Contoh-a", status: "inactive", row_version: 2 }
+      ]);
+
+      // The two always stand in one order, whichever was written last.
+      const codes = (await list(fx.pegawai.token)).body.data!.items.map(
+        (item) => item.code
+      );
+
+      expect(codes).toEqual(["CONTOH-A", "Contoh-a"]);
+    });
+
+    test("TST-079-7: an active code in another letter case is 409 DUPLICATE_CODE; a kind that is full is 409 STATE_CONFLICT", async () => {
+      if (!handlerReady) return;
+      await added();
 
       const duplicate = await add(
         fx.dinasAdmin.token,

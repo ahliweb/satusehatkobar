@@ -323,7 +323,8 @@ export function classifyMasterDataError(
 
     if (
       constraint === "awcms_ssk_units_letter_code_key" ||
-      constraint === "awcms_ssk_budget_codes_code_key"
+      constraint === "awcms_ssk_budget_codes_code_key" ||
+      constraint === "awcms_ssk_budget_codes_active_code_key"
     ) {
       return { kind: "DUPLICATE_CODE" };
     }

@@ -1049,8 +1049,7 @@ export function mountSskMasterData(
     if (!result.ok) {
       revoke.refuse(
         same,
-        (why) =>
-          say("notRevoked", { holder: holder.holderName, reason: why }),
+        (why) => say("notRevoked", { holder: holder.holderName, reason: why }),
         result.code === "STATE_CONFLICT"
           ? say("errTermEnded")
           : failureText(result, words)
@@ -1254,7 +1253,10 @@ export function mountSskMasterData(
     "ssk-holders",
     say("holdersHeading"),
     ...holderNotices.lines,
-    chooser({ id: "ssk-holder-filter", label: say("filterUnit") }, holderFilter),
+    chooser(
+      { id: "ssk-holder-filter", label: say("filterUnit") },
+      holderFilter
+    ),
     holdersBody,
     // The account picker is gated by `ssk.units.manage`, so assigning needs both
     // keys to be usable.

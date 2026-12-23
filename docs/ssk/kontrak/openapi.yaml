@@ -5961,7 +5961,7 @@ paths:
         - Data induk
       operationId: sskBudgetCodeCreate
       summary: Menambah sumber dana atau kode rekening
-      description: "Butir baru langsung aktif dan dapat dipilih semua lembaga. Hanya admin lembaga dinas yang boleh; admin lembaga lain dijawab 403 ACCESS_DENIED, dan kebijakan baris basis data menolaknya juga. Kode yang sudah ada pada jenis yang sama, tanpa membedakan huruf besar dan kecil dan juga bila butirnya nonaktif, dijawab 409 DUPLICATE_CODE. Jenis yang sudah memuat 500 butir dijawab 409 STATE_CONFLICT."
+      description: "Butir baru langsung aktif dan dapat dipilih semua lembaga. Hanya admin lembaga dinas yang boleh; admin lembaga lain dijawab 403 ACCESS_DENIED, dan kebijakan baris basis data menolaknya juga. Kode yang sudah ada pada jenis yang sama, juga bila butirnya nonaktif, dijawab 409 DUPLICATE_CODE; begitu pula kode yang hanya berbeda huruf besar kecil dari butir yang aktif. Jenis yang sudah memuat 500 butir dijawab 409 STATE_CONFLICT."
       x-permission: ssk.budget_codes.manage
       x-requirements:
         - REQ-077
@@ -6123,7 +6123,7 @@ paths:
         - Data induk
       operationId: sskBudgetCodeUpdate
       summary: Mengubah keterangan atau status sebuah butir
-      description: "Jenis dan kodenya tetap, karena kode itu disalin ke baris biaya dan surat; kode yang salah dinonaktifkan, lalu yang benar ditambahkan. Butir nonaktif tidak dapat dipilih lagi dan dapat diaktifkan kembali. ST yang sudah diajukan dan surat yang sudah terbit tidak berubah. rowVersion yang basi dijawab 409 STALE_VERSION. Admin lembaga selain dinas dijawab 403 ACCESS_DENIED."
+      description: "Jenis dan kodenya tetap, karena kode itu disalin ke baris biaya dan surat; kode yang salah dinonaktifkan, lalu yang benar ditambahkan. Butir nonaktif tidak dapat dipilih lagi dan dapat diaktifkan kembali, kecuali selama butir aktif lain memakai kode itu dengan huruf besar kecil yang berbeda (409 DUPLICATE_CODE). ST yang sudah diajukan dan surat yang sudah terbit tidak berubah. rowVersion yang basi dijawab 409 STALE_VERSION. Admin lembaga selain dinas dijawab 403 ACCESS_DENIED."
       x-permission: ssk.budget_codes.manage
       x-requirements:
         - REQ-079
@@ -6249,7 +6249,7 @@ paths:
                     meta:
                       correlationId: corr-contoh-0001
         "409":
-          description: "STALE_VERSION, IDEMPOTENCY_CONFLICT"
+          description: "STALE_VERSION, DUPLICATE_CODE, IDEMPOTENCY_CONFLICT"
           content:
             application/json:
               schema:
@@ -6261,6 +6261,14 @@ paths:
                     error:
                       code: STALE_VERSION
                       message: Data sudah berubah. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+                DUPLICATE_CODE:
+                  value:
+                    success: false
+                    error:
+                      code: DUPLICATE_CODE
+                      message: Kode yang sama sedang aktif dengan huruf besar kecil yang berbeda.
                     meta:
                       correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:

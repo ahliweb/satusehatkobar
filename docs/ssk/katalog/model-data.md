@@ -234,7 +234,7 @@ Daftar bersama sumber dana dan kode rekening yang boleh dipakai pada baris biaya
 
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
-- **Aturan:** UNIQUE (tenant_id, kind, lower(code)), juga terhadap butir nonaktif. Jenis dan kode tidak pernah berubah dan butir tidak pernah dihapus (trigger); yang berubah hanya keterangan dan status. Yang menulis hanya aktor yang cakupannya memuat unit tingkat dinas; yang membaca setiap aktor SSK tenant itu. Paling banyak 500 butir per jenis (batas teknis, diperiksa API).
+- **Aturan:** UNIQUE (tenant_id, kind, code), juga terhadap butir nonaktif; UNIQUE (tenant_id, kind, lower(code)) di antara butir aktif, sehingga kode yang salah huruf besar kecilnya dapat dinonaktifkan lalu diganti. Jenis dan kode tidak pernah berubah dan butir tidak pernah dihapus (trigger); yang berubah hanya keterangan dan status. Yang menulis hanya aktor yang cakupannya memuat unit tingkat dinas; yang membaca setiap aktor SSK tenant itu. Paling banyak 500 butir per jenis (batas teknis, diperiksa API).
 - **Kebutuhan:** REQ-079
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |

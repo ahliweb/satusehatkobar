@@ -170,7 +170,7 @@ const isCode = (name: string): boolean =>
 
 type CostsState = "none" | "ok" | "denied" | "error";
 /** The shared list of funding sources and account codes, as far as it was read. */
-type BudgetState = "none" | "loading" | "ok" | "error";
+type BudgetState = "none" | "loading" | "ok" | "denied" | "error";
 
 const MISSING_LINE_KEY: Record<BudgetCodeField, SskDutyOrderTextKey> = {
   fundingSource: "missFundingSource",
@@ -268,8 +268,12 @@ export async function mountSskDutyOrder(
     state.budgetState = "loading";
     const result = await api.listBudgetCodes();
 
-    state.budgetState = result.ok ? "ok" : "error";
     if (result.ok) state.budgetCodes = result.data.items;
+    state.budgetState = result.ok
+      ? "ok"
+      : result.code === "ACCESS_DENIED"
+        ? "denied"
+        : "error";
   }
 
   async function reload(): Promise<void> {
@@ -1135,7 +1139,7 @@ export async function mountSskDutyOrder(
         "costs",
         editableCosts ? saveButton() : continueButton(),
         formNote({ class: "cell-muted" }, say("costsIntro")),
-        state.budgetState === "error" ? budgetProblem() : null,
+        budgetProblem(),
         noFunding
           ? formNote(
               { id: "ssk-duty-no-funding", class: "state-notice" },
@@ -1201,18 +1205,24 @@ export async function mountSskDutyOrder(
     );
   }
 
-  function budgetProblem(): HTMLElement {
+  function budgetProblem(): HTMLElement | null {
+    const denied = state.budgetState === "denied";
+
+    if (!denied && state.budgetState !== "error") return null;
+
     return el(
       "div",
       { id: "ssk-duty-budget-problem" },
       formNote(
         { class: "state-notice state-notice--error", role: "alert" },
-        say("budgetCodesFailed")
+        say(denied ? "budgetCodesDenied" : "budgetCodesFailed")
       ),
-      toolButton(say("retry"), {
-        id: "ssk-duty-budget-retry",
-        "data-ssk-retry-budget": ""
-      })
+      denied
+        ? null
+        : toolButton(say("retry"), {
+            id: "ssk-duty-budget-retry",
+            "data-ssk-retry-budget": ""
+          })
     );
   }
 

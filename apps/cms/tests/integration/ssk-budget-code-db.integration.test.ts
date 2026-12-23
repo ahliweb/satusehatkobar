@@ -14,7 +14,8 @@
  *   TST-079-4  a deactivated entry can no longer be picked; an order in review and the
  *              lines already written keep it.
  *   TST-079-5  a draft that names a deactivated entry cannot be submitted.
- *   TST-079-7  the same code in another letter case is a duplicate.
+ *   TST-079-7  an active code is not listed again in another letter case.
+ *   TST-079-8  a code added in the wrong letter case can be replaced.
  *
  * The routes are in `ssk-master-data-api.integration.test.ts` (the list) and in
  * `ssk-duty-order-api.integration.test.ts` (the cost lines).
@@ -295,7 +296,7 @@ suite("ssk shared budget codes: database layer (issue #260, REQ-079)", () => {
       });
     });
 
-    test("TST-079-7: the same code in another letter case is a duplicate, also of an inactive entry; the other kind has its own codes", async () => {
+    test("TST-079-7: an active code is not listed again in another letter case, nor an inactive one as it is; the other kind has its own codes", async () => {
       await rolledBack(async (tx) => {
         const entry = await added(tx);
 
@@ -303,12 +304,36 @@ suite("ssk shared budget codes: database layer (issue #260, REQ-079)", () => {
           outcome: "duplicate_code"
         });
         await change(tx, admins.dinas, entry, { status: "inactive" });
-        expect(await add(tx, admins.dinas, { code: "Contoh-A" })).toEqual({
+        expect(await add(tx, admins.dinas)).toEqual({
           outcome: "duplicate_code"
         });
         expect(
           await add(tx, admins.dinas, { kind: "account_code" })
         ).toMatchObject({ outcome: "ok" });
+      });
+    });
+
+    test("TST-079-8: a code added in the wrong letter case is replaced, and the wrong one stays off while the right one is on", async () => {
+      await rolledBack(async (tx) => {
+        const wrong = await added(tx, { code: "Contoh-a" });
+        const off = await change(tx, admins.dinas, wrong, {
+          status: "inactive"
+        });
+
+        if (off.outcome !== "ok") throw new Error(off.outcome);
+
+        const right = await added(tx);
+
+        // `orderWith` throws when the costs are refused.
+        await orderWith(tx, [lineOf(right.code)]);
+        expect(
+          await change(tx, admins.dinas, off.entry, { status: "active" })
+        ).toEqual({ outcome: "duplicate_code" });
+
+        await change(tx, admins.dinas, right, { status: "inactive" });
+        expect(
+          await change(tx, admins.dinas, off.entry, { status: "active" })
+        ).toMatchObject({ outcome: "ok", entry: { status: "active" } });
       });
     });
 

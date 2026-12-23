@@ -1187,6 +1187,19 @@ test.describe("step 4: funding sources and account codes (REQ-079)", () => {
     await expect(page.locator("#ssk-duty-add-line")).toHaveCount(0);
   });
 
+  test("a list the author's account may not read yet names who can change that, and offers no retry", async ({
+    page
+  }) => {
+    await forceError(page, "GET", BUDGET_CODES, 403, "ACCESS_DENIED");
+    await openCosts(page);
+    await expect(page.locator("#ssk-duty-budget-problem")).toHaveText(
+      "Akun Anda belum diberi izin membaca daftar sumber dana dan kode rekening, jadi biaya belum dapat diisi. Minta admin tenant memberikannya."
+    );
+    await expect(page.locator("[data-ssk-retry-budget]")).toHaveCount(0);
+    await expect(page.locator("#ssk-duty-add-line")).toHaveCount(0);
+    await expect(funding(page, 0)).toHaveValue("CONTOH-A");
+  });
+
   test("a list that cannot be read keeps the lines and what was typed, and can be read again", async ({
     page
   }) => {
