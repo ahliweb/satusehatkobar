@@ -53,10 +53,14 @@ CREATE TABLE IF NOT EXISTS awcms_ssk_budget_codes (
     REFERENCES awcms_tenant_users (tenant_id, id)
 );
 
--- One spelling per code and kind, inactive entries included: the same source written
--- twice would split the totals.
+-- A code is listed once, inactive entries included. Of codes that differ in letter case
+-- only one is active: the same source written twice would split the totals, and a code
+-- added in the wrong case can still be deactivated and added as it should be (TST-079-8).
 CREATE UNIQUE INDEX IF NOT EXISTS awcms_ssk_budget_codes_code_key
-  ON awcms_ssk_budget_codes (tenant_id, kind, lower(code));
+  ON awcms_ssk_budget_codes (tenant_id, kind, code);
+CREATE UNIQUE INDEX IF NOT EXISTS awcms_ssk_budget_codes_active_code_key
+  ON awcms_ssk_budget_codes (tenant_id, kind, lower(code))
+  WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS awcms_ssk_budget_codes_created_by_idx
   ON awcms_ssk_budget_codes (tenant_id, created_by);
 
@@ -68,21 +72,23 @@ CREATE POLICY awcms_ssk_budget_codes_tenant_isolation ON awcms_ssk_budget_codes
   USING (tenant_id = current_setting('app.current_tenant_id')::uuid)
   WITH CHECK (tenant_id = current_setting('app.current_tenant_id')::uuid);
 
+-- The scope policies are for every role but the export, which has no acting user (as
+-- `sql/9027` does for the cost lines); the worker has no grant either.
 CREATE POLICY awcms_ssk_budget_codes_scope_read ON awcms_ssk_budget_codes
-  AS RESTRICTIVE FOR SELECT TO awcms_app
+  AS RESTRICTIVE FOR SELECT TO awcms_app, awcms_worker
   USING ((SELECT awcms_ssk_ctx_actor()) IS NOT NULL);
 
 -- Written in the caller's own name, and only from the dinas. No role holds the permission
 -- for every unit, so `ssk.scope_all` opens nothing here.
 CREATE POLICY awcms_ssk_budget_codes_scope_insert ON awcms_ssk_budget_codes
-  AS RESTRICTIVE FOR INSERT TO awcms_app
+  AS RESTRICTIVE FOR INSERT TO awcms_app, awcms_worker
   WITH CHECK (
     created_by = (SELECT awcms_ssk_ctx_actor())
     AND 'dinas' = ANY ((SELECT awcms_ssk_scope_org_levels())::text[])
   );
 
 CREATE POLICY awcms_ssk_budget_codes_scope_update ON awcms_ssk_budget_codes
-  AS RESTRICTIVE FOR UPDATE TO awcms_app
+  AS RESTRICTIVE FOR UPDATE TO awcms_app, awcms_worker
   USING ('dinas' = ANY ((SELECT awcms_ssk_scope_org_levels())::text[]));
 
 -- 3. An entry keeps what it says ------------------------------------------------------------------

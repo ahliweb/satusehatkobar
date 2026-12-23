@@ -8,7 +8,7 @@
  * - in a long list, a changed row stays where the reader left it, and a refusal that
  *   comes after the form was closed is seen from there.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { startHarness } from "./harness";
 import { expectInView, hold } from "./helpers";
@@ -23,6 +23,8 @@ test.beforeEach(async ({ request }) => {
   await request.get(`${harness.origin}/__harness/reset`);
 });
 
+const topOf = (node: Locator): Promise<number> =>
+  node.evaluate((element) => element.getBoundingClientRect().top);
 const ID = (n: number): string =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const WINDOWS = [
@@ -160,9 +162,7 @@ for (const viewport of WINDOWS) {
           await link.click();
           await expect(page.locator(`#${id}`)).toBeFocused();
           // A list of groups has a heading instead of a label.
-          await expectInView(
-            page.locator(`label[for="${id}"], #${id}-legend`)
-          );
+          await expectInView(page.locator(`label[for="${id}"], #${id}-legend`));
         }
       });
     }
@@ -191,6 +191,12 @@ for (const viewport of WINDOWS) {
           });
         }
         await page.goto(harness.origin + list.path);
+        // Near the upper edge, where a page that jumped away and back would not leave it.
+        await page
+          .locator(list.row)
+          .evaluate((row) =>
+            scrollBy(0, row.getBoundingClientRect().top - 150)
+          );
         await page.locator(list.row).click();
         await list.fill(page);
       };
@@ -199,6 +205,8 @@ for (const viewport of WINDOWS) {
         page
       }) => {
         await open(page);
+        const before = await topOf(page.locator(list.row));
+
         await answerNext(page, list.saves.method, list.saves.path, 200, {
           success: true,
           data: list.saved
@@ -208,6 +216,10 @@ for (const viewport of WINDOWS) {
         await expect(page.locator(list.flash)).toContainText("tersimpan");
         await expect(page.locator(list.row)).toBeFocused();
         await expectInView(page.locator(list.row));
+        // The line that says so may push the list down, but the page does not jump.
+        expect(
+          Math.abs((await topOf(page.locator(list.row))) - before)
+        ).toBeLessThan(100);
       });
 
       test(`a late refusal in a long list of ${list.name} is seen`, async ({
