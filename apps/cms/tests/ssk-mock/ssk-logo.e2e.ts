@@ -803,3 +803,29 @@ for (const width of [1280, 360]) {
     await expectInView(flash(page));
   });
 }
+
+// The platform draws every picture as a block of its own. In a card, where the words
+// of a cell stand on the right, the logo stayed behind on the left.
+for (const [width, side] of [
+  [1280, "left"],
+  [360, "right"]
+] as const) {
+  test(`at ${width} px a logo stands on the ${side}, with its words`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await answerList(page, dinas(logo(REGION_LOGO)));
+    await open(page);
+
+    const distance = await page
+      .getByRole("img", { name: "Logo daerah" })
+      .evaluate(
+        (picture, edge) =>
+          picture.getBoundingClientRect()[edge] -
+          picture.parentElement!.getBoundingClientRect()[edge],
+        side
+      );
+
+    expect(Math.abs(distance)).toBeLessThan(1);
+  });
+}

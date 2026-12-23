@@ -104,9 +104,14 @@ export function mountSskLogos(
   const muted = (words: string): HTMLElement =>
     styled(el("span", { class: "cell-muted" }, words), { display: "block" });
 
-  /** On white in both themes, so a transparent logo stays readable. */
+  /**
+   * On white in both themes, so a transparent logo stays readable. In line, so it stands
+   * on the side of its words: left in a table, right in the card of a narrow screen.
+   */
   function thumbnail(logo: SskLogo, alt: string): HTMLElement {
     return styled(el("img", { src: api.logoImageUrl(logo.id), alt }), {
+      display: "inline-block",
+      "vertical-align": "top",
       width: "64px",
       height: "64px",
       "object-fit": "contain",

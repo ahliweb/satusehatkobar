@@ -166,7 +166,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 751.200 B (terukur 751.041 B) beserta satu paragraf docblock; selisih 878 B: aturan wizard tentang yang belum disimpan atau ditolak, dan pesan halaman di kit bersama | S1/35 (#266) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Sepuluh msgid: penolakan yang disampaikan di halaman setelah dialognya ditutup, pelaksana yang tidak dapat dipilih lagi, dan perubahan yang belum disimpan | S1/35 (#266) |
 | `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: dua berkas uji | S1/35 (#266) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 759.400 B (terukur 759.258 B) beserta satu paragraf docblock; selisih 8.217 B: bagian Logo kop surat, 6.715 B di potongan sendiri yang hanya diunduh admin unit | S1/29 (#251) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 759.500 B (terukur 759.304 B) beserta satu paragraf docblock; selisih 8.263 B: bagian Logo kop surat, 6.761 B di potongan sendiri yang hanya diunduh admin unit | S1/29 (#251) |
 | `apps/cms/scripts/security-readiness.ts` | Matriks privilese: `awcms_ssk_logos` SELECT/INSERT/UPDATE; pagar `sql/9033` hanya membolehkan logo diakhiri, satu kali; tanpa DELETE | S1/29 (#251) |
 | `apps/cms/scripts/data-lifecycle-table-coverage-check.ts`, `apps/cms/tests/data-lifecycle-table-coverage.test.ts` | Satu tabel (`awcms_ssk_logos`) di `BOUNDED_BY_DESIGN`; plafon 80 menjadi 81; barisnya tidak dihapus karena surat yang terbit merujuknya | S1/29 (#251) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | 34 msgid bagian Logo kop surat, dan kalimat pembuka layar Unit dan pejabat yang diperluas | S1/29 (#251) |
@@ -178,7 +178,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-23 - v0.39.0
 
-- Baris S1/29 (#251): `APP_BUDGET_BYTES` 759.400 B, `awcms_ssk_logos` di `security-readiness.ts` dan `BOUNDED_BY_DESIGN` (plafon 80 menjadi 81), 34 kalimat baru di `locales`, dan hasil bangkitan.
+- Baris S1/29 (#251): `APP_BUDGET_BYTES` 759.500 B, `awcms_ssk_logos` di `security-readiness.ts` dan `BOUNDED_BY_DESIGN` (plafon 80 menjadi 81), 34 kalimat baru di `locales`, dan hasil bangkitan.
 
 ### 2026-12-23 - v0.38.0
 
