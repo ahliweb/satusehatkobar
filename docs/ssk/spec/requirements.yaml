@@ -1394,6 +1394,29 @@ requirements:
     api: [sskAgendaCreate, sskAgendaUpdate, sskAgendaReturn, sskAgendaCancel, sskDutyOrderCreate, sskDutyOrderUpdate, sskDutyCostsReplace, sskDutyOrderCancel, sskApprovalDecide, sskDocumentRevoke, sskUnitCreate, sskUnitUpdate, sskOfficeHolderAssign, sskOfficeHolderRevoke, sskStaffPositionRecord, sskBudgetCodeCreate, sskBudgetCodeUpdate, sskTemplateCreate]
     thr: [THR-029]
     alg: [ALG-013]
+  - id: REQ-082
+    cap: CAP-03
+    title: Beranda menyebut semua yang menunggu pembacanya
+    persona: PSN-01
+    moscow: Should
+    statement: Sistem HARUS menampilkan di Beranda setiap pekerjaan S1 yang menunggu tindakan pembacanya, yang paling lama menunggu lebih dulu, dan tidak menyatakan bahwa tidak ada yang menunggu selama ada bagian yang gagal dimuat atau tidak ditampilkan.
+    measure: lama dari sebuah pekerjaan mulai menunggu sampai dibuka
+    scenarios:
+      - Given ST buatan seorang pegawai dikembalikan, When ia membuka Beranda, Then ST itu tampil dengan waktu pengembaliannya dan tautan untuk memperbaikinya.
+      - Given agenda buatan seorang pegawai dikembalikan, When ia membuka Beranda, Then agenda itu tampil dengan waktu pengembaliannya dan tautan untuk memperbaikinya.
+      - Given agenda usulan di unit yang dijabat pembaca, When ia membuka Beranda, Then agenda itu tampil sebagai menunggu konfirmasinya, kecuali bila ia sendiri pembuatnya.
+      - Given ST yang sudah disetujui, When operator surat institusinya membuka Beranda, Then ST itu tampil dengan tautan untuk menerbitkannya, kecuali bila ia pernah memutuskan ST itu.
+      - Given pekerjaan yang menunggu orang lain, When seorang pengguna membuka Beranda, Then pekerjaan itu tidak tampil, juga bila ia boleh membacanya di daftar.
+      - Given beberapa pekerjaan menunggu, When Beranda dibuka, Then yang paling lama menunggu berada paling atas dan hanya tautannya yang tampil sebagai tombol utama.
+      - Given salah satu daftar gagal dimuat, When Beranda dibuka, Then pekerjaan dari daftar lain tetap tampil, bagian yang gagal disebut dengan tombol untuk mencoba lagi, dan layar tidak menyatakan bahwa tidak ada yang menunggu.
+      - Given sebuah daftar memuat lebih dari satu halaman, When Beranda dibuka, Then jumlahnya disebut sebagai lebih dari yang tampil.
+      - Given tidak ada yang menunggu dan semua daftar terbaca, When Beranda dibuka, Then layar mengatakannya.
+    ui: [UI-01]
+    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_duty_orders, awcms_ssk_approval_steps, awcms_ssk_approval_decisions]
+    perm: [ssk.agendas.read, ssk.duty_orders.read, ssk.duty_decisions.approve]
+    api: [sskAgendaList, sskDutyOrderList, sskApprovalTaskList]
+    thr: [THR-001]
+    alg: []
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

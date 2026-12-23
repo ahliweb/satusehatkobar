@@ -305,6 +305,24 @@ Sistem HARUS meminta persetujuan pimpinan subunit hanya bila ST dibuat dari subu
 - **TST-040-2:** Given ST dibuat langsung atas nama puskesmas, When diajukan, Then langkah pimpinan subunit tercatat dilewati dan langkah tata usaha menjadi yang pertama.
 - **TST-040-3:** Given ST dibuat staf tata usaha puskesmas, When diajukan, Then kepala tata usaha hanya diminta memutuskan satu kali.
 
+### REQ-082 Beranda menyebut semua yang menunggu pembacanya
+
+Sistem HARUS menampilkan di Beranda setiap pekerjaan S1 yang menunggu tindakan pembacanya, yang paling lama menunggu lebih dulu, dan tidak menyatakan bahwa tidak ada yang menunggu selama ada bagian yang gagal dimuat atau tidak ditampilkan.
+
+- **Persona:** PSN-01
+- **Prioritas:** Should
+- **Ukuran keberhasilan:** lama dari sebuah pekerjaan mulai menunggu sampai dibuka
+
+- **TST-082-1:** Given ST buatan seorang pegawai dikembalikan, When ia membuka Beranda, Then ST itu tampil dengan waktu pengembaliannya dan tautan untuk memperbaikinya.
+- **TST-082-2:** Given agenda buatan seorang pegawai dikembalikan, When ia membuka Beranda, Then agenda itu tampil dengan waktu pengembaliannya dan tautan untuk memperbaikinya.
+- **TST-082-3:** Given agenda usulan di unit yang dijabat pembaca, When ia membuka Beranda, Then agenda itu tampil sebagai menunggu konfirmasinya, kecuali bila ia sendiri pembuatnya.
+- **TST-082-4:** Given ST yang sudah disetujui, When operator surat institusinya membuka Beranda, Then ST itu tampil dengan tautan untuk menerbitkannya, kecuali bila ia pernah memutuskan ST itu.
+- **TST-082-5:** Given pekerjaan yang menunggu orang lain, When seorang pengguna membuka Beranda, Then pekerjaan itu tidak tampil, juga bila ia boleh membacanya di daftar.
+- **TST-082-6:** Given beberapa pekerjaan menunggu, When Beranda dibuka, Then yang paling lama menunggu berada paling atas dan hanya tautannya yang tampil sebagai tombol utama.
+- **TST-082-7:** Given salah satu daftar gagal dimuat, When Beranda dibuka, Then pekerjaan dari daftar lain tetap tampil, bagian yang gagal disebut dengan tombol untuk mencoba lagi, dan layar tidak menyatakan bahwa tidak ada yang menunggu.
+- **TST-082-8:** Given sebuah daftar memuat lebih dari satu halaman, When Beranda dibuka, Then jumlahnya disebut sebagai lebih dari yang tampil.
+- **TST-082-9:** Given tidak ada yang menunggu dan semua daftar terbaca, When Beranda dibuka, Then layar mengatakannya.
+
 ## CAP-04 Dokumen resmi dan penomoran
 
 Slice S1.

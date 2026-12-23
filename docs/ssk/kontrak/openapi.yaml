@@ -35,6 +35,7 @@ paths:
       x-requirements:
         - REQ-002
         - REQ-003
+        - REQ-082
       parameters:
         - name: search
           in: query
@@ -80,6 +81,12 @@ paths:
             type: string
             format: date
           description: Tanggal akhir kalender.
+        - name: awaitingMe
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: "true: hanya agenda yang menunggu tindakan pemanggil, yang paling lama menunggu lebih dulu (statusSince): agenda proposed di unit yang ia jabat dan bukan buatannya, serta agenda buatannya yang dikembalikan."
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
@@ -130,6 +137,7 @@ paths:
                       locationText: Puskesmas Contoh 1
                       regionCode: null
                       status: confirmed
+                      statusSince: 2027-01-21T06:45:00Z
                       lastReason: null
                       activeDutyOrders: 1
                       createdByMe: false
@@ -245,6 +253,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: draft
+                  statusSince: 2027-01-18T02:30:00Z
                   lastReason: null
                   activeDutyOrders: 0
                   createdByMe: true
@@ -389,6 +398,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: confirmed
+                  statusSince: 2027-01-21T06:45:00Z
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: false
@@ -521,6 +531,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: draft
+                  statusSince: 2027-01-18T02:30:00Z
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: true
@@ -703,6 +714,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: proposed
+                  statusSince: 2027-01-19T01:00:00Z
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: true
@@ -885,6 +897,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: confirmed
+                  statusSince: 2027-01-21T06:45:00Z
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: false
@@ -1085,6 +1098,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: draft
+                  statusSince: 2027-01-20T03:15:00Z
                   lastReason:
                     reason: Tanggal bentrok dengan rapat koordinasi.
                     givenBy: officer
@@ -1273,6 +1287,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: cancelled
+                  statusSince: 2027-01-22T02:00:00Z
                   lastReason:
                     reason: Kegiatan ditunda ke triwulan berikutnya.
                     givenBy: creator
@@ -1410,6 +1425,7 @@ paths:
       x-requirements:
         - REQ-013
         - REQ-033
+        - REQ-082
       parameters:
         - name: search
           in: query
@@ -1447,6 +1463,12 @@ paths:
           schema:
             type: boolean
           description: Hanya yang saya buat atau laksanakan.
+        - name: awaitingMe
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: "true: hanya ST yang menunggu tindakan pemanggil, yang paling lama menunggu lebih dulu (lastDecisionAt): ST buatannya yang dikembalikan, serta ST approved yang boleh ia terbitkan (cakupan ssk.documents.publish, dan bukan ST yang pernah ia putuskan). Langkah persetujuan ada di sskApprovalTaskList."
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
@@ -1494,6 +1516,7 @@ paths:
                       hasCost: true
                       status: in_review
                       activeRoleLabel: Sekretaris Dinas
+                      lastDecisionAt: 2027-02-01T03:12:00Z
                   nextCursor: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -3288,6 +3311,7 @@ paths:
         - REQ-022
         - REQ-037
         - REQ-077
+        - REQ-082
       parameters:
         - name: search
           in: query
@@ -3362,6 +3386,7 @@ paths:
                         hasCost: true
                         status: in_review
                         activeRoleLabel: Sekretaris Dinas
+                        lastDecisionAt: 2027-02-01T03:12:00Z
                       stepNo: 2
                       roleLabel: Sekretaris Dinas
                       openedAt: 2027-02-01T03:12:00Z
@@ -15439,6 +15464,7 @@ components:
         - locationText
         - regionCode
         - status
+        - statusSince
         - lastReason
         - activeDutyOrders
         - createdByMe
@@ -15475,6 +15501,10 @@ components:
             - confirmed
             - cancelled
             - completed
+        statusSince:
+          type: string
+          format: date-time
+          description: Sejak kapan agenda berada pada status ini.
         lastReason:
           description: "Alasan pengembalian terakhir, atau alasan pembatalan bila status cancelled. null bila agenda belum pernah dikembalikan atau dibatalkan."
           oneOf:
@@ -15762,6 +15792,7 @@ components:
         - hasCost
         - status
         - activeRoleLabel
+        - lastDecisionAt
       properties:
         id:
           type: string
@@ -15788,6 +15819,12 @@ components:
           type:
             - string
             - "null"
+        lastDecisionAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "Waktu putusan terakhir pada putaran yang berjalan; null bila putaran itu belum punya putusan. Untuk returned dan approved, ini saat statusnya dimulai."
     DutyOrderCreate:
       type: object
       additionalProperties: false

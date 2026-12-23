@@ -4,7 +4,7 @@
 
 | Operasi | Rute | Izin | Kebutuhan |
 | --- | --- | --- | --- |
-| `sskAgendaList` | GET /api/v1/ssk/agendas | `ssk.agendas.read` | REQ-002, REQ-003 |
+| `sskAgendaList` | GET /api/v1/ssk/agendas | `ssk.agendas.read` | REQ-002, REQ-003, REQ-082 |
 | `sskAgendaCreate` | POST /api/v1/ssk/agendas | `ssk.agendas.create` | REQ-001, REQ-081 |
 | `sskAgendaGet` | GET /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.read` | REQ-002, REQ-003, REQ-004 |
 | `sskAgendaUpdate` | PATCH /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.update` | REQ-001, REQ-081 |
@@ -12,7 +12,7 @@
 | `sskAgendaConfirm` | POST /api/v1/ssk/agendas/{agendaId}/confirm | `ssk.agendas.approve` | REQ-002 |
 | `sskAgendaReturn` | POST /api/v1/ssk/agendas/{agendaId}/return | `ssk.agendas.approve` | REQ-002, REQ-081 |
 | `sskAgendaCancel` | POST /api/v1/ssk/agendas/{agendaId}/cancel | `ssk.agendas.cancel` | REQ-004, REQ-048, REQ-081 |
-| `sskDutyOrderList` | GET /api/v1/ssk/duty-orders | `ssk.duty_orders.read` | REQ-013, REQ-033 |
+| `sskDutyOrderList` | GET /api/v1/ssk/duty-orders | `ssk.duty_orders.read` | REQ-013, REQ-033, REQ-082 |
 | `sskDutyOrderCreate` | POST /api/v1/ssk/duty-orders | `ssk.duty_orders.create` | REQ-005, REQ-006, REQ-081 |
 | `sskDutyOrderGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.read` | REQ-005, REQ-013, REQ-033 |
 | `sskDutyOrderUpdate` | PATCH /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.update` | REQ-006, REQ-007, REQ-008, REQ-081 |
@@ -23,7 +23,7 @@
 | `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020, REQ-040, REQ-079 |
 | `sskDutyOrderCancel` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel | `ssk.duty_orders.cancel` | REQ-012, REQ-081 |
 | `sskDutyOrderTimeline` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline | `ssk.duty_orders.read` | REQ-013, REQ-020, REQ-036 |
-| `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037, REQ-077 |
+| `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037, REQ-077, REQ-082 |
 | `sskApprovalDecide` | POST /api/v1/ssk/approval-tasks/{taskId}/decisions | `ssk.duty_decisions.approve` | REQ-016, REQ-017, REQ-018, REQ-019, REQ-037, REQ-077, REQ-081 |
 | `sskDocumentList` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.read` | REQ-026 |
 | `sskDocumentIssue` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.publish` | REQ-023, REQ-025, REQ-050, REQ-080 |

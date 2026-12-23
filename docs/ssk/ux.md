@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.11`
+- Version: `v0.3.12`
 - Last updated: `2026-12-24`
-- Changeset: `UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -66,6 +66,8 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-23 | Formulir tamu dari QR | Apa yang harus saya isi? | Kirim, Saya sudah pulang |
 | UI-24 | Rekap dan cetak buku tamu | Berapa tamu, ke mana, untuk apa? | Cetak buku tamu |
 | UI-25 | Sumber dana dan rekening | Kode apa yang boleh dipilih pembuat ST? | Tambah butir |
+
+Beranda (UI-01) memuat langkah persetujuan, agenda usulan yang menunggu konfirmasi pembacanya, ST dan agenda buatannya yang dikembalikan, dan ST yang boleh ia terbitkan (REQ-022, REQ-082). Yang paling lama menunggu berada paling atas, dan hanya tautannya yang menjadi tombol utama. Selama ada bagian yang gagal dimuat atau tidak ditampilkan, Beranda menyebut bagian itu dan tidak berkata bahwa tidak ada yang menunggu.
 
 ## 3. Aturan layar
 
@@ -182,6 +184,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-24 - v0.3.12
+
+- Bagian 2: Beranda memuat semua pekerjaan S1 yang menunggu pembacanya, yang paling lama lebih dulu (REQ-082, #283). Sebelumnya layar aplikasinya hanya membaca langkah persetujuan, sehingga pegawai dan operator surat selalu membaca "Tidak ada yang menunggu Anda." Pengguna belum mengujinya.
 
 ### 2026-12-24 - v0.3.11
 

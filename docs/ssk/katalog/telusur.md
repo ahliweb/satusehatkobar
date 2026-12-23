@@ -87,12 +87,13 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-079 | UI-05, UI-25 | THR-006 | ALG-009 | TST-079-1, TST-079-2, TST-079-3, TST-079-4, TST-079-5, TST-079-6, TST-079-7, TST-079-8 | `sskBudgetCodeList`, `sskBudgetCodeCreate`, `sskBudgetCodeUpdate`, `sskDutyCostsReplace`, `sskDutyOrderSubmit` |
 | REQ-080 | UI-09, UI-10 | THR-011 | ALG-009 | TST-080-1, TST-080-2, TST-080-3, TST-080-4, TST-080-5, TST-080-6, TST-080-7, TST-080-8 | `sskLogoList`, `sskLogoImage`, `sskLogoUpload`, `sskLogoRetire`, `sskDocumentIssue`, `sskDocumentPrint` |
 | REQ-081 | UI-03, UI-05, UI-06, UI-07, UI-08, UI-10, UI-12, UI-25 | THR-029 | ALG-013 | TST-081-1, TST-081-2, TST-081-3, TST-081-4, TST-081-5, TST-081-6, TST-081-7, TST-081-8, TST-081-9, TST-081-10, TST-081-11 | `sskAgendaCreate`, `sskAgendaUpdate`, `sskAgendaReturn`, `sskAgendaCancel`, `sskDutyOrderCreate`, `sskDutyOrderUpdate`, `sskDutyCostsReplace`, `sskDutyOrderCancel`, `sskApprovalDecide`, `sskDocumentRevoke`, `sskUnitCreate`, `sskUnitUpdate`, `sskOfficeHolderAssign`, `sskOfficeHolderRevoke`, `sskStaffPositionRecord`, `sskBudgetCodeCreate`, `sskBudgetCodeUpdate`, `sskTemplateCreate` |
+| REQ-082 | UI-01 | THR-001 | tidak ada | TST-082-1, TST-082-2, TST-082-3, TST-082-4, TST-082-5, TST-082-6, TST-082-7, TST-082-8, TST-082-9 | `sskAgendaList`, `sskDutyOrderList`, `sskApprovalTaskList` |
 
 ## Layar ke kebutuhan
 
 | Layar | Nama | Templat | Menu | Kebutuhan |
 | --- | --- | --- | --- | --- |
-| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062, REQ-075, REQ-077 |
+| UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062, REQ-075, REQ-077, REQ-082 |
 | UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-002, REQ-003 |
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048, REQ-077, REQ-081 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |

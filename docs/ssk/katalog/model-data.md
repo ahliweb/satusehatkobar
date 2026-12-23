@@ -153,7 +153,7 @@ Kegiatan yang direncanakan unit.
 - **Kelas:** S1
 - **Retensi:** RET-AGENDA
 - **Aturan:** CHECK (ends_at > starts_at). Tidak ada DELETE untuk awcms_app; pembatalan adalah status.
-- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033, REQ-048, REQ-081
+- **Kebutuhan:** REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-033, REQ-048, REQ-081, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -175,7 +175,7 @@ Riwayat status agenda; hanya tambah.
 - **Kelas:** S1
 - **Retensi:** RET-AGENDA
 - **Aturan:** UPDATE dan DELETE ditolak (REVOKE dan trigger).
-- **Kebutuhan:** REQ-001, REQ-002, REQ-004, REQ-036, REQ-081
+- **Kebutuhan:** REQ-001, REQ-002, REQ-004, REQ-036, REQ-081, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002.
-- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033, REQ-081
+- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033, REQ-081, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -328,7 +328,7 @@ Langkah nyata satu putaran.
 - **Kelas:** S1
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial). Pasangan (round_id, duty_order_id) harus cocok dengan putarannya (kunci asing gabungan).
-- **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-040, REQ-037
+- **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-040, REQ-037, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -349,7 +349,7 @@ Buku keputusan; hanya tambah.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (step_id). UNIQUE (round_id, decided_by) menegakkan SOD-03. Trigger menolak pembuat dan pelaksana (SOD-01, SOD-02) serta content_sha256 yang berbeda dari putaran.
-- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036, REQ-077, REQ-081
+- **Kebutuhan:** REQ-013, REQ-017, REQ-018, REQ-019, REQ-036, REQ-077, REQ-081, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

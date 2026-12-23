@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.9`
-- Last updated: `2026-12-22`
-- Changeset: `Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Version: `v0.1.10`
+- Last updated: `2026-12-24`
+- Changeset: `Bagian 4.5: isi Beranda (REQ-082, #283). Sebelumnya: Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -181,7 +181,7 @@ Bila pemeriksaan ulang menolak, objeknya dihapus lagi. Bila prosesnya mati atau 
 
 ### 4.5 Memberi tahu
 
-Penanda tugas di Beranda **bukan** pesan tersimpan. Ia kueri atas langkah yang sedang aktif, jadi selalu benar dan tidak memerlukan pengiriman. Notifikasi perangkat bersifat tambahan: peristiwa di outbox diproses setiap menit, menulis satu baris ke antrean `push_delivery`, dan dikirim di luar transaksi. Keterlambatannya sampai sekitar dua menit tidak memengaruhi siapa pun yang membuka aplikasi.
+Penanda tugas di Beranda **bukan** pesan tersimpan. Ia kueri atas keadaan sekarang: langkah persetujuan yang sedang aktif, agenda usulan, ST dan agenda yang dikembalikan, dan ST yang siap terbit (REQ-022, REQ-082). Jadi ia selalu benar dan tidak memerlukan pengiriman. Notifikasi perangkat bersifat tambahan: peristiwa di outbox diproses setiap menit, menulis satu baris ke antrean `push_delivery`, dan dikirim di luar transaksi. Keterlambatannya sampai sekitar dua menit tidak memengaruhi siapa pun yang membuka aplikasi.
 
 ### 4.6 Mitra membaca jadwal (slice E1)
 
@@ -363,6 +363,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-24 - v0.1.10
+
+- Bagian 4.5: penanda tugas di Beranda mencakup semua pekerjaan S1 yang menunggu pembacanya, bukan hanya langkah persetujuan (REQ-082, #283).
 
 ### 2026-12-22 - v0.1.9
 
