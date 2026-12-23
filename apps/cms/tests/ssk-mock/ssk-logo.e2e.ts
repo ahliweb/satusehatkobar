@@ -495,11 +495,12 @@ test.describe("UI-10: uploading a logo (REQ-080)", () => {
     // The check of a large picture takes a moment; here it lasts as long as the test asks.
     await page.evaluate(() => {
       const check = window.createImageBitmap.bind(window);
+      const goOn = new Promise((resolve) =>
+        window.addEventListener("go-on", resolve, { once: true })
+      );
 
       window.createImageBitmap = async (source: ImageBitmapSource) => {
-        await new Promise((goOn) =>
-          window.addEventListener("go-on", goOn, { once: true })
-        );
+        await goOn;
 
         return check(source);
       };
