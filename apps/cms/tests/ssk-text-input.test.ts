@@ -1,8 +1,8 @@
 /**
  * The rule for every text that Satu Sehat Kobar takes in (REQ-081, ALG-013, THR-029):
  * which characters are refused and where, what pasted text becomes, and that no path
- * goes around it. The browser half is in `ssk-mock/ssk-paste.e2e.ts`, the database
- * half in `integration/ssk-text-input.integration.test.ts`.
+ * goes around it. The browser half is in `ssk-mock/ssk-paste.e2e.ts`. The database half
+ * stands with the operations: `integration/ssk-{agenda,duty-order,master-data}-api`.
  *
  *   TST-081-1   a character that turns the writing around is refused with the field, the
  *               code and the place, and without the text.
@@ -13,7 +13,7 @@
  *   TST-081-8   a search is held to the same rule.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -286,6 +286,35 @@ describe("no path goes around the rule", () => {
     );
 
     expect(own).toEqual([]);
+  });
+
+  test("every screen with a text field has the words for a cleaned paste", async () => {
+    // `field()` cleans a paste only where it can tell the writer (screen rule 17).
+    const ui = path.resolve(import.meta.dir, "../src/lib/ui");
+    const dictionaries = readdirSync(ui).filter((file) =>
+      /^ssk-.+-text\.ts$/.test(file)
+    );
+    const silent: string[] = [];
+
+    for (const file of dictionaries) {
+      const [build] = Object.entries(
+        (await import(path.join(ui, file))) as Record<string, unknown>
+      )
+        .filter(([name]) => name.startsWith("buildSsk"))
+        .map(([, value]) => value);
+      const words = (
+        build as (t: (text: string) => string) => Record<string, string>
+      )((text) => text);
+
+      if (!words.pasteCleaned?.includes("{n}")) silent.push(file);
+    }
+
+    expect(dictionaries.length).toBeGreaterThan(7);
+    // The logo dialog takes a file and no text.
+    expect(silent).toEqual(["ssk-logo-text.ts"]);
+    expect(
+      readFileSync(path.join(ui, "ssk-logo-section.ts"), "utf8")
+    ).not.toMatch(/type: "(text|search)"|"textarea"/);
   });
 });
 

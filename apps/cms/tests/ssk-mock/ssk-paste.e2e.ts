@@ -243,9 +243,11 @@ for (const path of [
 
     for (const field of await fields.all()) {
       await field.focus();
+      // The year of the ledger is filled in already, to its full length.
+      await page.keyboard.press("ControlOrMeta+a");
       await paste(page, "2027\u200b");
       await expect(notice(field)).toHaveText(said(1));
-      await expect(field).toHaveValue(/2027$/);
+      await expect(field).toHaveValue("2027");
     }
   });
 }

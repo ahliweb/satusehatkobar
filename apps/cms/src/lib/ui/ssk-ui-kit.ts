@@ -100,12 +100,11 @@ function cleanPastes(
       event.clipboardData?.getData("text/plain") ?? "",
       input instanceof HTMLTextAreaElement
     );
-    const dictionary =
-      input.closest<HTMLElement>("[data-ui-text]")?.dataset.uiText ?? "{}";
-    const words = (JSON.parse(dictionary) as { pasteCleaned?: string })
-      .pasteCleaned;
+    const { pasteCleaned } = JSON.parse(
+      input.closest<HTMLElement>("[data-ui-text]")?.dataset.uiText ?? "{}"
+    ) as { pasteCleaned?: string };
 
-    if (changed === 0 || !words) return;
+    if (changed === 0 || !pasteCleaned) return;
     // The one way to put text in that keeps undo, the length of the field and its events.
     if (text !== "" && !document.execCommand("insertText", false, text)) return;
 
@@ -120,7 +119,7 @@ function cleanPastes(
     error.before(notice);
     // A screen reader speaks what changes in a status, not what a new one holds.
     setTimeout(() => {
-      notice.textContent = words.replace("{n}", String(changed));
+      notice.textContent = pasteCleaned.replace("{n}", String(changed));
     }, 100);
   });
 }

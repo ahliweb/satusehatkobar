@@ -73,7 +73,7 @@ export function cleanPastedText(
   const rows = pasted.replace(/\r\n?/g, "\n").split("\n");
 
   if (!lines) {
-    while (rows.length > 1 && rows.at(-1) === "") rows.pop();
+    while (rows.length > 1 && rows[rows.length - 1] === "") rows.pop();
   }
 
   let changed = 0;
