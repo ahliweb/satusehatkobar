@@ -19351,3 +19351,6 @@ msgstr "{logo} tidak dilepas. {reason}"
 
 msgid "This logo was already replaced or taken off."
 msgstr "Logo ini sudah diganti atau dilepas."
+
+msgid "Invisible characters cleaned from the pasted text: {n}."
+msgstr "{n} karakter tak terlihat di teks tempelan sudah dibersihkan."

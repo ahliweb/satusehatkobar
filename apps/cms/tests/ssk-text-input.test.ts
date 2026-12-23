@@ -13,21 +13,18 @@
  *   TST-081-8   a search is held to the same rule.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { YAML } from "bun";
 
 import {
   parseListParams,
   prepareWrite,
   readSearch
 } from "../src/modules/ssk/application/master-data-support";
+import { validateReasonRequired } from "../src/modules/ssk/domain/agenda-validation";
 import { parseBootstrapPlan } from "../src/modules/ssk/domain/bootstrap-plan";
 import { validateStaffQuery } from "../src/modules/ssk/domain/duty-order-validation";
-import {
-  validateReasonRequired,
-  type FieldError
-} from "../src/modules/ssk/domain/master-data-validation";
+import type { FieldError } from "../src/modules/ssk/domain/master-data-validation";
 import { validateStaffPositionQuery } from "../src/modules/ssk/domain/staff-position-validation";
 import {
   checkBodyTexts,
@@ -36,6 +33,11 @@ import {
   hiddenCharacterAt,
   TEXTS_OF_SEVERAL_LINES
 } from "../src/modules/ssk/domain/text-input";
+import {
+  contractTexts,
+  SSK_ROUTES,
+  sskRouteFiles
+} from "./support/ssk-contract-texts";
 import { HOSTILE_TEXTS, type Verdict } from "./support/ssk-hostile-texts";
 
 const verdict = (at: number): Verdict => (at < 0 ? "taken" : at);
@@ -82,23 +84,18 @@ describe("which characters are refused, and where (ALG-013 point 2)", () => {
 });
 
 describe("pasted text (ALG-013 point 5, screen rule 17)", () => {
-  for (const { name, text, line, lines } of HOSTILE_TEXTS) {
-    test(`${name}: nothing refused is left, and only then something is counted`, () => {
-      for (const [several, answer] of [
-        [false, line],
-        [true, lines]
+  for (const { name, text, left } of HOSTILE_TEXTS) {
+    test(`${name}: what is left is what the field would take`, () => {
+      for (const [several, expected] of [
+        [true, left],
+        [false, left.replace(/[\n\t]/g, " ")]
       ] as const) {
-        const clean = cleanPastedText(text, several);
-
-        expect(hiddenCharacterAt(clean.text, several)).toBe(-1);
-        expect(cleanPastedText(clean.text, several)).toEqual({
-          text: clean.text,
+        expect(cleanPastedText(text, several).text).toBe(expected);
+        expect(hiddenCharacterAt(expected, several)).toBe(-1);
+        expect(cleanPastedText(expected, several)).toEqual({
+          text: expected,
           changed: 0
         });
-
-        if (answer === "taken") {
-          expect(clean).toEqual({ text, changed: 0 });
-        }
       }
     });
   }
@@ -172,7 +169,11 @@ describe("the texts of a body (ALG-013 points 1, 3, 4 and 6)", () => {
       errors.map(({ field, code, position }) => ({ field, code, position }))
     ).toEqual([
       { field: "title", code: HIDDEN_CHARACTER, position: 5 },
-      { field: "destinations.1.placeText", code: HIDDEN_CHARACTER, position: 4 },
+      {
+        field: "destinations.1.placeText",
+        code: HIDDEN_CHARACTER,
+        position: 4
+      },
       { field: "villageCodes.1", code: HIDDEN_CHARACTER, position: 5 }
     ]);
   });
@@ -231,82 +232,24 @@ describe("the texts of a body (ALG-013 points 1, 3, 4 and 6)", () => {
   });
 });
 
-type Schema = {
-  $ref?: string;
-  type?: string | string[];
-  properties?: Record<string, Schema>;
-  items?: Schema;
-  "x-multiline"?: true;
-};
-type Operation = {
-  operationId: string;
-  requestBody?: { content: Record<string, { schema: Schema }> };
-};
-
-const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
-const contract = YAML.parse(
-  readFileSync(path.join(REPO_ROOT, "docs/ssk/kontrak/openapi.yaml"), "utf8")
-) as {
-  paths: Record<string, Record<string, Operation>>;
-  components: { schemas: Record<string, Schema> };
-};
-const ROUTES = path.resolve(import.meta.dir, "../src/pages/api/v1/ssk");
-const routeFiles = readdirSync(ROUTES, { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".ts"))
-  .sort();
-
-/** Operation path of the contract to the route file that answers it, if it is built. */
-function routeFileOf(url: string): string | undefined {
-  const file = url
-    .replace("/api/v1/ssk/", "")
-    .replace(/\{([A-Za-z]+)\}/g, "[$1]");
-
-  return routeFiles.find(
-    (candidate) => candidate === `${file}.ts` || candidate === `${file}/index.ts`
-  );
-}
-
-/** Every text of a schema by name, with whether the contract lets it hold several lines. */
-function textsOf(schema: Schema, name = ""): { name: string; lines: boolean }[] {
-  if (schema.$ref) {
-    return textsOf(
-      contract.components.schemas[schema.$ref.split("/").at(-1)!]!,
-      name
-    );
-  }
-
-  return [
-    ...([schema.type].flat().includes("string")
-      ? [{ name, lines: schema["x-multiline"] === true }]
-      : []),
-    ...Object.entries(schema.properties ?? {}).flatMap(([key, entry]) =>
-      textsOf(entry, key)
-    ),
-    ...(schema.items ? textsOf(schema.items, name) : [])
-  ];
-}
-
 describe("no path goes around the rule", () => {
   test("the texts of several lines are the ones that the contract marks", () => {
-    const texts = Object.entries(contract.paths)
-      .filter(([url]) => routeFileOf(url))
-      .flatMap(([, operations]) => Object.values(operations))
-      .flatMap((operation) => {
-        const body = operation.requestBody?.content["application/json"];
+    const nameOf = (field: string) => field.split(".").at(-1)!;
 
-        return body ? textsOf(body.schema) : [];
-      });
-
-    expect(texts.length).toBeGreaterThan(30);
+    expect(contractTexts.length).toBeGreaterThan(40);
     expect(
       [
-        ...new Set(texts.filter((text) => text.lines).map((text) => text.name))
+        ...new Set(
+          contractTexts
+            .filter((text) => text.lines)
+            .map((text) => nameOf(text.field))
+        )
       ].sort()
     ).toEqual([...TEXTS_OF_SEVERAL_LINES].sort());
     // A name means one thing in the whole API: never several lines here and one there.
     expect(
-      texts.filter(
-        (text) => !text.lines && TEXTS_OF_SEVERAL_LINES.has(text.name)
+      contractTexts.filter(
+        (text) => !text.lines && TEXTS_OF_SEVERAL_LINES.has(nameOf(text.field))
       )
     ).toEqual([]);
   });
@@ -318,9 +261,9 @@ describe("no path goes around the rule", () => {
       "logos/[logoId]/retire.ts",
       "logos/index.ts"
     ];
-    const writing = routeFiles.filter((file) =>
+    const writing = sskRouteFiles.filter((file) =>
       /export const (POST|PUT|PATCH|DELETE)\b/.test(
-        readFileSync(path.join(ROUTES, file), "utf8")
+        readFileSync(path.join(SSK_ROUTES, file), "utf8")
       )
     );
 
@@ -328,7 +271,7 @@ describe("no path goes around the rule", () => {
     expect(
       writing.filter(
         (file) =>
-          !readFileSync(path.join(ROUTES, file), "utf8").includes(
+          !readFileSync(path.join(SSK_ROUTES, file), "utf8").includes(
             "prepareWrite("
           )
       )
@@ -336,9 +279,9 @@ describe("no path goes around the rule", () => {
   });
 
   test("every route that searches reads the words through the same rule", () => {
-    const own = routeFiles.filter((file) =>
+    const own = sskRouteFiles.filter((file) =>
       /searchParams\s*\.get\(\s*"search"\s*\)/.test(
-        readFileSync(path.join(ROUTES, file), "utf8")
+        readFileSync(path.join(SSK_ROUTES, file), "utf8")
       )
     );
 
@@ -379,7 +322,10 @@ describe("prepareWrite", () => {
     const refusal = await refusalOf(
       await prepareWrite(
         jsonRequest(
-          JSON.stringify({ reason: "Perlu dirapikan \u202edulu", rowVersion: 1 })
+          JSON.stringify({
+            reason: "Perlu dirapikan \u202edulu",
+            rowVersion: 1
+          })
         ),
         validateReasonRequired
       )
@@ -407,7 +353,23 @@ describe("prepareWrite", () => {
       )
     );
 
-    expect(fields.map((entry) => entry.field)).toEqual(["reason", "rowVersion"]);
+    expect(fields.map((entry) => entry.field)).toEqual([
+      "reason",
+      "rowVersion"
+    ]);
+  });
+
+  test("a field is named once: its hidden character is why the rest of it is wrong too", async () => {
+    const { fields } = await refusalOf(
+      await prepareWrite(
+        jsonRequest(JSON.stringify({ reason: "\u200b", rowVersion: 1 })),
+        validateReasonRequired
+      )
+    );
+
+    expect(fields.map((entry) => [entry.field, entry.code])).toEqual([
+      ["reason", HIDDEN_CHARACTER]
+    ]);
   });
 
   test("the validated input holds the one form of each letter", async () => {
@@ -515,7 +477,9 @@ describe("the bootstrap plan", () => {
 
     expect(result).toEqual({
       ok: false,
-      errors: ["units.0.name: a character nobody can see at position 6"]
+      errors: [
+        'units[0]: "name" holds a character nobody can see at position 6'
+      ]
     });
   });
 

@@ -17,6 +17,7 @@ import {
   STEP_UP_CANCELLED,
   STEP_UP_FAILED
 } from "./commerce-stepup-client";
+import { cleanPastedText } from "../../modules/ssk/domain/text-input";
 import type { SskApiFailure } from "./ssk-api-client";
 
 export type { SubmitContext } from "./admin-form-client";
@@ -75,6 +76,55 @@ export function formHeading(id: string, text = ""): HTMLElement {
   return styled(el("h3", { id }, text), { margin: "0" });
 }
 
+const PASTE_NOTICE = "data-ssk-paste-notice";
+
+function dropPasteNotices(host: HTMLElement): void {
+  host.querySelectorAll(`[${PASTE_NOTICE}]`).forEach((node) => node.remove());
+}
+
+/**
+ * Rule 17 of docs/ssk/ux.md: what nobody can see is cleaned from a pasted text in front of
+ * the writer, and the number is named above the slot of the error until the text changes
+ * again. An ordinary paste stays the browser's own work. Where a page may not put text
+ * in, or has no words for it, the text goes in as it is and the server names the place.
+ */
+function cleanPastes(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  error: HTMLElement
+): void {
+  const group = error.parentElement!;
+
+  input.addEventListener("input", () => dropPasteNotices(group));
+  input.addEventListener("paste", (event) => {
+    const { text, changed } = cleanPastedText(
+      event.clipboardData?.getData("text/plain") ?? "",
+      input instanceof HTMLTextAreaElement
+    );
+    const dictionary =
+      input.closest<HTMLElement>("[data-ui-text]")?.dataset.uiText ?? "{}";
+    const words = (JSON.parse(dictionary) as { pasteCleaned?: string })
+      .pasteCleaned;
+
+    if (changed === 0 || !words) return;
+    // The one way to put text in that keeps undo, the length of the field and its events.
+    if (text !== "" && !document.execCommand("insertText", false, text)) return;
+
+    event.preventDefault();
+    dropPasteNotices(group);
+    const notice = el("span", {
+      class: "cell-muted",
+      role: "status",
+      [PASTE_NOTICE]: ""
+    });
+
+    error.before(notice);
+    // A screen reader speaks what changes in a status, not what a new one holds.
+    setTimeout(() => {
+      notice.textContent = words.replace("{n}", String(changed));
+    }, 100);
+  });
+}
+
 export type FieldSpec = { id: string; label: string };
 export type FieldErrors = Record<string, string>;
 
@@ -100,7 +150,7 @@ export function field(
   });
   error.hidden = true;
 
-  return el(
+  const group = el(
     "div",
     { class: "admin-field" },
     el("label", { for: spec.id }, spec.label),
@@ -111,6 +161,11 @@ export function field(
     error,
     ...below
   );
+
+  if (input.matches("textarea, [type='text'], [type='search']"))
+    cleanPastes(input as HTMLInputElement | HTMLTextAreaElement, error);
+
+  return group;
 }
 
 export function select(
@@ -511,6 +566,7 @@ export function showErrors(
   form
     .querySelectorAll("[aria-invalid]")
     .forEach((node) => node.removeAttribute("aria-invalid"));
+  dropPasteNotices(form);
 
   const items: Node[] = [];
 

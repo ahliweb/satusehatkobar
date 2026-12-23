@@ -36,6 +36,12 @@
  *              the logo of an institution that is not theirs (issue #251).
  *   TST-080-4  a file whose content is not a PNG or a JPEG is refused and nothing is kept.
  *   TST-080-5  a picture above 1 MiB or 4000 pixels is refused, and the logo in force stays.
+ *   TST-081-1  a character nobody can see is 400 on its field, with its place, in every text
+ *              of every write of the contract (issue #276).
+ *   TST-081-2  a NUL is 400 and nothing is stored; in a crafted cursor it is 400 too.
+ *   TST-081-6  a letter written as two characters is stored as the one character.
+ *   TST-081-7  the same active code written the other way is 409 DUPLICATE_CODE.
+ *   TST-081-8  every search is held to the same rule, on the field `search`.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -48,6 +54,7 @@ import {
   test
 } from "bun:test";
 import { randomBytes } from "node:crypto";
+import path from "node:path";
 import type { APIContext, APIRoute } from "astro";
 
 import {
@@ -60,6 +67,12 @@ import {
   resetHandlerDatabase,
   teardownHandlerDatabase
 } from "./harness";
+import {
+  contractSearches,
+  contractTexts,
+  SSK_ROUTES,
+  type BuiltOperation
+} from "../support/ssk-contract-texts";
 import { jpegHeader, pngImage } from "../support/ssk-logo-image";
 import {
   enrolSecondFactor,
@@ -74,7 +87,9 @@ import {
   LOGO_MESSAGES
 } from "../../src/modules/ssk/domain/logo-validation";
 import { MASTER_DATA_MESSAGES } from "../../src/modules/ssk/domain/master-data-validation";
+import { SSK_ENFORCED_PERMISSION_KEYS } from "../../src/modules/ssk/domain/ssk-permissions";
 import { STAFF_POSITION_MESSAGES } from "../../src/modules/ssk/domain/staff-position-validation";
+import { HIDDEN_CHARACTER } from "../../src/modules/ssk/domain/text-input";
 import { POST as setupInitialize } from "../../src/pages/api/v1/setup/initialize";
 import {
   POST as assignHolder,
@@ -2341,6 +2356,45 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       expect(full.body.error!.code).toBe("STATE_CONFLICT");
     });
 
+    test("TST-081-2: a NUL in a name is 400 on its field, and nothing is stored", async () => {
+      if (!handlerReady) return;
+      const reply = await add(
+        fx.dinasAdmin.token,
+        bodyOf({ name: "Sumber\u0000 dana contoh" })
+      );
+
+      expect(reply.status).toBe(400);
+      expect(reply.body.error!.code).toBe("VALIDATION_ERROR");
+      expect(reply.body.error!.details!.fields).toMatchObject([
+        { field: "name", code: HIDDEN_CHARACTER, position: 6 }
+      ]);
+      expect(await stored()).toEqual([]);
+    });
+
+    test("TST-081-6, TST-081-7: a letter written as two characters is stored as one, and the same code written the other way is 409 DUPLICATE_CODE", async () => {
+      if (!handlerReady) return;
+      const entry = await added({
+        code: "CONTOH-E\u0301",
+        name: "Sumber dana Cafe\u0301"
+      });
+
+      expect([entry.code, entry.name]).toEqual([
+        "CONTOH-\u00c9",
+        "Sumber dana Caf\u00e9"
+      ]);
+
+      const twin = await add(
+        fx.dinasAdmin.token,
+        bodyOf({ code: "CONTOH-\u00c9" })
+      );
+
+      expect(twin.status).toBe(409);
+      expect(twin.body.error!.code).toBe("DUPLICATE_CODE");
+      expect((await stored()).map((row) => row.code)).toEqual([
+        "CONTOH-\u00c9"
+      ]);
+    });
+
     test("a change needs the version that was read: a stale one is 409, an unknown entry is 404", async () => {
       if (!handlerReady) return;
       const entry = await added();
@@ -2921,6 +2975,137 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
             }
           }
         ]);
+      }
+    });
+  });
+
+  describe("characters nobody can see (issue #276, REQ-081)", () => {
+    const UNKNOWN = "00000000-0000-4000-8000-000000000999";
+    const hiddenIn = (reply: { body: Envelope }) =>
+      (
+        (reply.body.error?.details?.fields ?? []) as {
+          field: string;
+          code?: string;
+          position?: number;
+        }[]
+      )
+        .filter((entry) => entry.code === HIDDEN_CHARACTER)
+        .map(({ field, position }) => ({ field, position }));
+    /** `destinations.0.placeText` as the body that holds this one text. */
+    const bodyWith = (field: string, text: string) =>
+      field
+        .split(".")
+        .reduceRight<unknown>(
+          (inner, key) => (key === "0" ? [inner] : { [key]: inner }),
+          text
+        );
+    let everyKey: Actor;
+
+    /** Any built operation of the contract; each id in its address is an unknown one. */
+    async function callOperation(
+      { routeFile, method, url }: BuiltOperation,
+      options: { body?: unknown; query?: string }
+    ) {
+      const route = (await import(path.join(SSK_ROUTES, routeFile))) as Record<
+        string,
+        APIRoute
+      >;
+      const names = [...url.matchAll(/\{([A-Za-z]+)\}/g)].map(
+        (match) => match[1]!
+      );
+
+      return call(
+        route[method]!,
+        method as "GET" | "POST" | "PATCH" | "PUT",
+        url.replace(/\{[A-Za-z]+\}/g, UNKNOWN),
+        everyKey.token,
+        {
+          params: Object.fromEntries(names.map((name) => [name, UNKNOWN])),
+          ...options
+        }
+      );
+    }
+
+    beforeAll(async () => {
+      if (!handlerReady) return;
+      // Holds every permission and no scope: enough to be told what is wrong with a text.
+      everyKey = await seedActor(
+        "everykey",
+        "contoh_semua_izin",
+        SSK_ENFORCED_PERMISSION_KEYS,
+        "Admin Contoh 05"
+      );
+    });
+
+    test("TST-081-1: every text of every write is refused with its field and its place", async () => {
+      if (!handlerReady) return;
+      const wrong: unknown[] = [];
+
+      for (const text of contractTexts) {
+        const reply = await callOperation(text, {
+          body: bodyWith(text.field, "a\u202eb")
+        });
+        const hidden = hiddenIn(reply);
+
+        if (
+          reply.status !== 400 ||
+          !Bun.deepEquals(hidden, [{ field: text.field, position: 1 }])
+        ) {
+          wrong.push([text.operationId, text.field, reply.status, hidden]);
+        }
+      }
+
+      expect(wrong).toEqual([]);
+    });
+
+    test("TST-081-8: every search is refused on the field `search`", async () => {
+      if (!handlerReady) return;
+      const wrong: unknown[] = [];
+
+      expect(contractSearches.length).toBeGreaterThan(5);
+
+      for (const operation of contractSearches) {
+        for (const hidden of ["%E2%80%AE", "%00"]) {
+          const reply = await callOperation(operation, {
+            query: `search=Conto${hidden}h`
+          }).catch((error: Error) => ({
+            status: error.message,
+            body: { success: false }
+          }));
+
+          if (
+            reply.status !== 400 ||
+            !Bun.deepEquals(hiddenIn(reply), [{ field: "search", position: 5 }])
+          ) {
+            wrong.push([operation.operationId, hidden, reply.status]);
+          }
+        }
+      }
+
+      expect(wrong).toEqual([]);
+    });
+
+    test("TST-081-2: a cursor that somebody wrote by hand is 400, whatever it holds", async () => {
+      if (!handlerReady) return;
+
+      for (const [name, id] of [
+        ["Contoh\u0000", UNKNOWN],
+        ["Contoh", "-".repeat(36)]
+      ]) {
+        const cursor = Buffer.from(
+          JSON.stringify({ n: name, i: id }),
+          "utf8"
+        ).toString("base64url");
+        const reply = await call(
+          listPositions,
+          "GET",
+          "/api/v1/ssk/staff-positions",
+          everyKey.token,
+          { query: `cursor=${cursor}` }
+        );
+
+        expect(reply.status).toBe(400);
+        expect(reply.body.error!.code).toBe("VALIDATION_ERROR");
       }
     });
   });

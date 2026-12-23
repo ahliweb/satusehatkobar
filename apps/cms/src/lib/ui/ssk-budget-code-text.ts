@@ -12,6 +12,7 @@ export function buildSskBudgetCodeText(t: Translator["t"]) {
     loadError: t("The data could not be loaded."),
     retry: t("Try again"),
     denied: t("You are not allowed to view this data."),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     filledBy: t(
       "The administrator of the health office fills this list. If your institution needs another funding source, ask that administrator to add it."
     ),

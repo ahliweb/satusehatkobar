@@ -26,6 +26,7 @@ import {
   type FieldError,
   type Validated
 } from "./master-data-validation";
+import { checkText } from "./text-input";
 import { isCalendarDay } from "./version-validation";
 
 export const DUTY_TITLE_MIN = 3;
@@ -43,8 +44,8 @@ export const DUTY_COST_LINES_MAX = 300;
 export const DUTY_FUNDING_MAX = 80;
 export const DUTY_ACCOUNT_MAX = 40;
 export const DUTY_UNIT_LABEL_MAX = 40;
-export const DUTY_STAFF_SEARCH_MIN = 2;
-export const DUTY_STAFF_SEARCH_MAX = 100;
+const DUTY_STAFF_SEARCH_MIN = 2;
+const DUTY_STAFF_SEARCH_MAX = 100;
 
 /** A body of 300 cost lines is larger than the 16 KB cap of the master data operations. */
 export const DUTY_COSTS_BODY_LIMIT_BYTES = 128 * 1024;
@@ -995,23 +996,27 @@ export type StaffQuery = {
   limit: number;
 };
 
-export function validateStaffQuery(url: URL): Validated<StaffQuery> {
-  const errors: FieldError[] = [];
-  const searchText = url.searchParams.get("search");
-  let search: string | null = null;
+/** The words of a search for employees, `null` for none, with what is wrong with them. */
+export function readStaffSearch(params: URLSearchParams): {
+  search: string | null;
+  errors: FieldError[];
+} {
+  const { text, errors } = checkText("search", params.get("search") ?? "");
+  const search = text.trim() || null;
 
-  if (searchText !== null && searchText.trim() !== "") {
-    const text = searchText.trim();
-
-    if (text.length > DUTY_STAFF_SEARCH_MAX) {
+  if (search && errors.length === 0) {
+    if (search.length > DUTY_STAFF_SEARCH_MAX) {
       errors.push({ field: "search", message: DUTY_MESSAGES.searchTooLong });
-    } else if (text.length < DUTY_STAFF_SEARCH_MIN) {
+    } else if (search.length < DUTY_STAFF_SEARCH_MIN) {
       errors.push({ field: "search", message: DUTY_MESSAGES.search });
-    } else {
-      search = text;
     }
   }
 
+  return { search, errors };
+}
+
+export function validateStaffQuery(url: URL): Validated<StaffQuery> {
+  const { search, errors } = readStaffSearch(url.searchParams);
   let limit = 25;
   const limitText = url.searchParams.get("limit");
 

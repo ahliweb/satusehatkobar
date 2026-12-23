@@ -18,6 +18,7 @@ export function buildSskDocumentText(t: Translator["t"]) {
     loading: t("Loading…"),
     retry: t("Try again"),
     loadMore: t("Load more"),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     colNumber: t("Letter number"),
     colType: t("Kind"),
     colDate: t("Dated"),
