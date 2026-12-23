@@ -97,6 +97,7 @@ import {
   formActions,
   formatCalendarDay,
   formNote,
+  inView,
   pageNotices,
   refusedFields,
   section,
@@ -363,18 +364,18 @@ export async function mountSskDutyOrder(
 
     if (!order) return;
     fill(body, nav, panel, approvalHost);
-    void mountApproval(order);
+    void mountApproval();
     if (editable()) draw();
     else renderReadOnly(order);
   }
 
-  async function mountApproval(order: SskDutyOrder): Promise<void> {
+  async function mountApproval(): Promise<void> {
     const chunk = await import("./ssk-duty-order-approval");
 
     await chunk.mountApprovalPanel(approvalHost, {
       say,
       api,
-      order,
+      order: () => state.order!,
       canCancel: caps.cancel,
       documentsHref: options.documentsHref,
       reload,
@@ -480,11 +481,12 @@ export async function mountSskDutyOrder(
     if (state.step === "review") void runConflicts();
   }
 
+  const byId = (ids: string[]): HTMLElement | null | undefined =>
+    ids.map((id) => document.getElementById(id)).find((node) => node);
+
   /** Moves the keyboard to the first of these controls that is there, or to the heading. */
   function land(...ids: string[]): void {
-    const target =
-      ids.map((id) => document.getElementById(id)).find((node) => node) ??
-      heading();
+    const target = byId(ids) ?? heading();
 
     target?.focus({ preventScroll: true });
     // A row of fields is shown as a whole, as far as it fits.
@@ -497,15 +499,25 @@ export async function mountSskDutyOrder(
    * control away, it goes on at the first of `next` that is there.
    */
   function redraw(...next: string[]): void {
-    const active = document.activeElement!;
-    const ids = panel.contains(active)
-      ? [active.id]
-      : active === document.body
-        ? next
-        : [];
+    const active = document.activeElement as HTMLElement;
+    const inside = panel.contains(active);
+    const ids = inside ? [active.id] : active === document.body ? next : [];
 
     renderStep();
-    if (ids.length > 0) land(...ids);
+    // The table of the approval steps is the same node as before.
+    if (inside && active.isConnected) active.focus({ preventScroll: true });
+    else if (ids.length > 0) land(...ids);
+  }
+
+  /** As `redraw`, for an answer: a reader who scrolled on meanwhile stays in place. */
+  function answered(...next: string[]): void {
+    const { scrollX, scrollY } = window;
+    const active = document.activeElement!;
+    const from = panel.contains(active) ? active : byId(next);
+    const left = from && !inView(from);
+
+    redraw(...next);
+    if (left) scrollTo(scrollX, scrollY);
   }
 
   /** Reads what was typed in the step before it is left, saved or drawn again. */
@@ -1710,10 +1722,11 @@ export async function mountSskDutyOrder(
       state.conflictsFailed = !result.ok;
       state.conflicts = result.ok ? result.data.conflicts : null;
     }
-    if (state.step === "review" && editable()) redraw(...next);
+    if (state.step === "review" && editable()) answered(...next);
   }
 
   async function submitOrder(): Promise<void> {
+    notices.clear();
     const order = state.order!;
     const result = await standStill(
       body,
@@ -1866,7 +1879,7 @@ export async function mountSskDutyOrder(
     await loadBudgetCodes();
     // What was typed stays: it is read from the form before the form is redrawn.
     harvest();
-    redraw(
+    answered(
       "ssk-duty-budget-retry",
       "ssk-duty-line-0-fundingSource",
       "ssk-duty-add-line"

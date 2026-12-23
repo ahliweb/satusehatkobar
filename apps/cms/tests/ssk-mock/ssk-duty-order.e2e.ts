@@ -22,7 +22,7 @@
  * scroll at 360 px, on every step of the wizard and on the read-only detail.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
 import { expectInView, hold } from "./helpers";
@@ -2067,8 +2067,10 @@ for (const { width, height } of [
       const steps = page.locator("#ssk-duty-preview-section [role=region]");
       const submit = page.locator("#ssk-duty-submit");
 
-      /** Opens the step, goes on in it and only then lets the check answer. */
-      async function answerAfter(goOn: () => Promise<void>) {
+      /** Opens the step, goes on to `node` and only then lets the check answer. */
+      async function answerAt(node: Locator, goOn: () => Promise<void>) {
+        const top = () => node.evaluate((it) => it.getBoundingClientRect().top);
+
         await openOrder(page);
         const release = await hold(page, CONFLICTS);
 
@@ -2076,22 +2078,23 @@ for (const { width, height } of [
         await expectStart(page, "review");
         await expect(steps).toBeVisible();
         await goOn();
+        const before = await top();
+
         await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
         release();
         await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+        // The answer above it may take a line more than "Memuat…" did.
+        expect(Math.abs((await top()) - before)).toBeLessThan(40);
       }
 
-      await answerAfter(async () => {
+      await answerAt(submit, async () => {
         await submit.evaluate((node) => node.scrollIntoView({ block: "end" }));
         await expect(heading).not.toBeInViewport();
       });
       await expect(heading).toBeFocused();
-      await expectInView(submit);
-      await expect(heading).not.toBeInViewport();
 
-      await answerAfter(() => steps.focus());
+      await answerAt(steps, () => steps.focus());
       await expect(steps).toBeFocused();
-      await expectInView(steps);
     });
 
     test("that refuses the submission says so on the screen, from the heading down", async ({

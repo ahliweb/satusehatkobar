@@ -163,7 +163,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | 37 msgid: layar Sumber dana dan rekening serta daftar pilihan di langkah biaya; `The code of the funding source.` dihapus karena kodenya tidak lagi diketik | S1/32 (#260) |
 | `apps/cms/tests/e2e/support/e2e-waves.ts` | `admin-ssk-budget-codes.e2e.ts` di `WRITE_WAVE` | S1/32 (#260) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `module-composition-inventory.json`, `work-class-registry.generated.json`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: tiga operasi dan rute, empat skema, dua migrasi, dua izin, satu layar, dan dua formulir isian | S1/32 (#260) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 750.800 B (terukur 750.648 B) beserta satu paragraf docblock; selisih 485 B: aturan wizard tentang yang belum disimpan atau ditolak, dan pesan halaman di kit bersama | S1/35 (#266) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 751.200 B (terukur 751.027 B) beserta satu paragraf docblock; selisih 864 B: aturan wizard tentang yang belum disimpan atau ditolak, dan pesan halaman di kit bersama | S1/35 (#266) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Sepuluh msgid: penolakan yang disampaikan di halaman setelah dialognya ditutup, pelaksana yang tidak dapat dipilih lagi, dan perubahan yang belum disimpan | S1/35 (#266) |
 | `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: dua berkas uji | S1/35 (#266) |
 
@@ -173,7 +173,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-23 - v0.38.0
 
-- Baris S1/35 (#266): `APP_BUDGET_BYTES` 750.800 B, sepuluh kalimat di `locales`, dan hasil bangkitan.
+- Baris S1/35 (#266): `APP_BUDGET_BYTES` 751.200 B, sepuluh kalimat di `locales`, dan hasil bangkitan.
 
 ### 2026-12-23 - v0.37.0
 
