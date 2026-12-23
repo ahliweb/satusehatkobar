@@ -4,8 +4,9 @@
  * comes after that is told on the page and says what did not happen; and on a list,
  * where the dialog may have been opened for another row since, the answer about the
  * first row leaves that dialog alone. The panels below the letters of a duty order,
- * which are part of the page, follow the same rule. The three forms of the units page
- * stand still instead: the answer finds the form with what was sent.
+ * which are part of the page, follow the same rule. The forms that a success empties or
+ * takes away stand still instead: the answer finds the form with what was sent, and
+ * nothing can be typed that the success would throw away.
  *
  * The answer is held back with a route, so the order of the events is certain.
  */
@@ -536,8 +537,12 @@ async function pressAt(page: Page, node: Locator) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+const at = (path: string) => (page: Page) =>
+  page.goto(`${harness.origin}${path}`);
+
 const WORK_AREA = {
   name: "a work area",
+  open: at("/"),
   method: "PUT",
   path: `${UNITS}/${HEALTH_CENTER}/service-areas`,
   form: "ssk-areas",
@@ -549,9 +554,23 @@ const WORK_AREA = {
   kept: { field: "#ssk-areas-unit", value: HEALTH_CENTER }
 };
 
-const FORMS = [
+type Sent = {
+  name: string;
+  open: (page: Page) => Promise<unknown>;
+  method: string;
+  path: string;
+  /** The ids of the form start with this. */
+  form: string;
+  fill: (page: Page) => Promise<void>;
+  /** What the reader does while the request runs. */
+  goOn: (page: Page) => Promise<void>;
+  kept: { field: string; value: string };
+};
+
+const FORMS: Sent[] = [
   {
     name: "a unit",
+    open: at("/"),
     method: "PATCH",
     path: `${UNITS}/${UNIT.id}`,
     form: "ssk-unit",
@@ -559,13 +578,13 @@ const FORMS = [
       await page.locator(`[data-ssk-edit-unit="${UNIT.id}"]`).click();
       await page.locator("#ssk-unit-letterCode").fill("CONTOH-1");
     },
-    /** What the reader does while the request runs. */
     goOn: (page: Page) =>
       pressAt(page, page.locator(`[data-ssk-edit-unit="${HEALTH_CENTER}"]`)),
     kept: { field: "#ssk-unit-letterCode", value: "CONTOH-1" }
   },
   {
     name: "an official",
+    open: at("/"),
     method: "POST",
     path: HOLDERS,
     form: "ssk-holder",
@@ -585,16 +604,110 @@ const FORMS = [
     name: "a work area, left from the list of units,",
     goOn: (page: Page) =>
       pressAt(page, page.locator(`[data-ssk-areas="${UNIT.id}"]`))
+  },
+  {
+    name: "a new agenda",
+    open: at("/agendas?today=2027-02-01"),
+    method: "POST",
+    path: AGENDAS,
+    form: "ssk-agenda",
+    fill: async (page) => {
+      await page.locator("#ssk-agenda-unitId").selectOption({ index: 1 });
+      await page.locator("#ssk-agenda-title").fill("Kegiatan contoh");
+      await page.locator("#ssk-agenda-startsAt").fill("2027-02-08T08:00");
+      await page.locator("#ssk-agenda-endsAt").fill("2027-02-08T12:00");
+      await page.locator("#ssk-agenda-locationText").fill("Ruang contoh");
+    },
+    goOn: (page) => page.locator("#ssk-agenda-title").press("9"),
+    kept: { field: "#ssk-agenda-title", value: "Kegiatan contoh" }
+  },
+  {
+    name: "a draft of an agenda",
+    open: async (page) => {
+      await answerWith(page, `${AGENDAS}/${AGENDA.id}`, {
+        ...AGENDA,
+        status: "draft",
+        createdByMe: true
+      });
+      await at(`/agenda?id=${AGENDA.id}`)(page);
+    },
+    method: "PATCH",
+    path: `${AGENDAS}/${AGENDA.id}`,
+    form: "ssk-agendaedit",
+    fill: async (page) => {
+      await page.locator("#ssk-agenda-edit").click();
+      await page.locator("#ssk-agendaedit-title").fill("Kegiatan contoh");
+    },
+    goOn: (page) => page.locator("#ssk-agendaedit-title").press("9"),
+    kept: { field: "#ssk-agendaedit-title", value: "Kegiatan contoh" }
+  },
+  {
+    name: "an approval flow",
+    open: at("/policies?today=2027-02-01"),
+    method: "POST",
+    path: POLICIES,
+    form: "ssk-policy",
+    fill: (page) => page.locator("#ssk-policy-last-wait").fill("3"),
+    goOn: (page) => page.locator("#ssk-policy-last-wait").press("9"),
+    kept: { field: "#ssk-policy-last-wait", value: "3" }
+  },
+  {
+    name: "an approval flow, left for a copy of another version,",
+    open: async (page) => {
+      await answerWith(page, POLICIES, { items: [POLICY], nextCursor: null });
+      await at("/policies?today=2027-02-01")(page);
+    },
+    method: "POST",
+    path: POLICIES,
+    form: "ssk-policy",
+    fill: (page) => page.locator("#ssk-policy-last-wait").fill("3"),
+    goOn: (page) => pressAt(page, page.locator(`[data-ssk-draft-from-policy]`)),
+    kept: { field: "#ssk-policy-last-wait", value: "3" }
+  },
+  {
+    name: "a letter template",
+    open: at("/templates?today=2027-02-01"),
+    method: "POST",
+    path: TEMPLATES,
+    form: "ssk-template",
+    fill: async (page) => {
+      await page.locator("#ssk-template-legalBasis").fill("Dasar contoh");
+      await page.locator("#ssk-template-add-block").click();
+      await page.locator("#ssk-template-block-0-text").fill("Teks contoh");
+    },
+    goOn: (page) => page.locator("#ssk-template-block-0-text").press("9"),
+    kept: { field: "#ssk-template-block-0-text", value: "Teks contoh" }
+  },
+  {
+    name: "a letter template, left for a copy of another version,",
+    open: async (page) => {
+      await answerWith(page, TEMPLATES, {
+        items: [TEMPLATE],
+        nextCursor: null
+      });
+      await at("/templates?today=2027-02-01")(page);
+    },
+    method: "POST",
+    path: TEMPLATES,
+    form: "ssk-template",
+    fill: async (page) => {
+      await page.locator("#ssk-template-legalBasis").fill("Dasar contoh");
+      await page.locator("#ssk-template-add-block").click();
+      await page.locator("#ssk-template-block-0-text").fill("Teks contoh");
+    },
+    goOn: (page) =>
+      pressAt(page, page.locator(`[data-ssk-draft-from-template]`)),
+    kept: { field: "#ssk-template-legalBasis", value: "Dasar contoh" }
   }
 ];
 
-for (const { name, method, path, form, fill, goOn, kept } of FORMS) {
+for (const { name, open, method, path, form, fill, goOn, kept } of FORMS) {
   test(`the form of ${name} stands still while it is sent, so its refusal finds what was sent`, async ({
     page
   }) => {
     const release = await hold(page, path);
 
-    await page.goto(`${harness.origin}/`);
+    await open(page);
     await fill(page);
     await page.locator(`#${form}-submit`).click();
     await goOn(page);

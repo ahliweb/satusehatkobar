@@ -94,6 +94,13 @@ const ORDER = {
   activeStep: null,
   rowVersion: 2
 };
+const NO_COSTS = {
+  lines: [],
+  total: "0.00",
+  departFrom: null,
+  transportMode: null,
+  rowVersion: 1
+};
 const ORDER_ITEM = {
   id: ORDER.id,
   trackingCode: ORDER.trackingCode,
@@ -516,6 +523,8 @@ const MESSAGE: Case[] = [
     name: "a submitted duty order",
     run: async (page) => {
       await answer(page, "GET", `${ORDERS}/${ORDER.id}`, ORDER);
+      await answer(page, "GET", `${ORDERS}/${ORDER.id}/costs`, NO_COSTS);
+      await answer(page, "POST", `${API}/duty-conflicts`, { conflicts: [] });
       await visit(page, `/duty-order?id=${ORDER.id}`);
       await page.locator("#ssk-duty-step-review").click();
       await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
@@ -525,7 +534,7 @@ const MESSAGE: Case[] = [
       });
       await press(page, "#ssk-duty-submit", `/${ORDER.id}/submit`);
     },
-    at: "#ssk-duty-flash"
+    at: "#ssk-flash"
   },
   {
     name: "a decision",
@@ -583,7 +592,7 @@ const LISTS = [
     path: TASKS,
     first: TASK,
     more: "[data-ssk-more]",
-    row: "#ssk-approval-table a"
+    row: "[data-ssk-review]"
   },
   {
     name: "approval flows",
@@ -607,7 +616,7 @@ const LISTS = [
     path: ORDERS,
     first: ORDER_ITEM,
     more: "[data-ssk-more-orders]",
-    row: "#ssk-doc-orders-table a"
+    row: "[data-ssk-open-order]"
   },
   {
     name: "numbers",
@@ -724,15 +733,21 @@ test.describe("a list that is drawn again under the reader", () => {
   test("keeps the keyboard on a letter while its file is being checked", async ({
     page
   }) => {
-    await openLetters(page, [{ ...LETTER, signedFile: SIGNED }], "&poll=300");
+    const file = { ...SIGNED };
+
+    await page.route(`**${ORDERS}/${ORDER.id}/documents`, (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: { documents: [{ ...LETTER, signedFile: file }] }
+        }
+      })
+    );
+    await openLetters(page, [], "&poll=300");
     const letter = page.locator(`[data-ssk-print="${LETTER.id}"]`);
 
     await letter.focus();
-    await answerLetters(page, {
-      ...LETTER,
-      status: "signed",
-      signedFile: { ...SIGNED, scanStatus: "clean" }
-    });
+    file.scanStatus = "clean";
     await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
     await expect(letter).toBeFocused();
   });
