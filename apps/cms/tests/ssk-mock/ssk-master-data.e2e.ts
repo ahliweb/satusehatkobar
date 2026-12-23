@@ -860,7 +860,7 @@ test.describe("error codes the server answers (S1/04)", () => {
     const codes = page.locator("#ssk-areas-villageCodes");
 
     await saveAreas(page);
-    await codes.fill("99.01.01.2001");
+    await codes.fill("99.01.01.2005");
     await force(page, "PUT", AREAS, "STALE_VERSION");
     await force(page, "GET", AREAS, "INTERNAL_ERROR");
     await page.locator("#ssk-areas-submit").click();
@@ -869,7 +869,9 @@ test.describe("error codes the server answers (S1/04)", () => {
       "Data sudah berubah. Muat ulang lalu coba lagi."
     );
     await page.locator("[data-ssk-retry-areas]").click();
-    await expect(codes).toHaveValue("99.01.01.2001");
+    // The form is hidden until the answer is there.
+    await expect(codes).toBeVisible();
+    await expect(codes).toHaveValue("99.01.01.2005");
   });
 
   test("codes typed for one unit are still there after a look at another, until they are saved", async ({

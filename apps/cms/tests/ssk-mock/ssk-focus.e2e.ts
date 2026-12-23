@@ -579,6 +579,21 @@ const HEADING: Case[] = [
   }
 ];
 
+/** The button that clears a search goes with it, and the next one starts at the field. */
+const SEARCH_FIELD: Case[] = [
+  {
+    name: "a search that is cleared",
+    run: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await page.locator("#ssk-agendafilter-search").fill("Contoh");
+      await page.locator("#ssk-agenda-search").click();
+      await press(page, "#ssk-agenda-clear-search", `${AGENDAS}?**`, "reads");
+      await expect(page.locator("#ssk-agenda-clear-search")).toBeHidden();
+    },
+    at: "#ssk-agendafilter-search"
+  }
+];
+
 const MESSAGE: Case[] = [
   {
     name: "a submitted duty order",
