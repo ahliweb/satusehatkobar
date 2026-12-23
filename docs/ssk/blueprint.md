@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.3`
-- Last updated: `2026-12-22`
-- Changeset: `Bagian 4 dan 8: ekspor keluar memuat biaya dan NIP lengkap dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 8: perintah ekspor ada (S1/24). Sebelumnya: Bagian 6 dan 7: sasaran kualitas dan kekritisan important ditetapkan pemilik (OD-12), belum diukur. Sebelumnya: langkah 1.`
+- Version: `v0.1.4`
+- Last updated: `2026-12-23`
+- Changeset: `Bagian 8: ekspor keluar memuat gambar logo kop surat (REQ-080, #251). Sebelumnya: Bagian 4 dan 8: ekspor keluar memuat biaya dan NIP lengkap dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 8: perintah ekspor ada (S1/24). Sebelumnya: Bagian 6 dan 7: sasaran kualitas dan kekritisan important ditetapkan pemilik (OD-12), belum diukur. Sebelumnya: langkah 1.`
 
 ## 1. Masalah dan tujuan
 
@@ -117,15 +117,19 @@ Kekritisan: **important** (ditetapkan pemilik 17 Desember 2026, OD-12). Bila SSK
 
 | Pertanyaan                        | Jawaban rancangan                                                                  |
 | --------------------------------- | ---------------------------------------------------------------------------------- |
-| Data apa yang harus bisa dibawa   | Unit, pejabat, agenda, ST, biaya, keputusan, buku nomor, cuplikan surat, pindaian  |
-| Bentuknya                         | CSV UTF-8 per tabel, JSON per cuplikan, PDF asli dengan daftar SHA-256             |
+| Data apa yang harus bisa dibawa   | Unit, pejabat, agenda, ST, biaya, keputusan, buku nomor, cuplikan surat, logo kop, pindaian |
+| Bentuknya                         | CSV UTF-8 per tabel, JSON per cuplikan, PDF dan gambar asli dengan daftar SHA-256  |
 | Ketergantungan yang sulit diganti | PostgreSQL (RLS dan trigger). Penyimpanan objek dapat diganti selama kompatibel S3 |
 | Siapa yang bisa melanjutkan       | Siapa pun dengan repo ini: lisensi MIT, tanpa layanan berlisensi                   |
 | Kapan diuji                       | Sebelum Gerbang 15 rilis pertama, dengan ekspor ke lingkungan kosong               |
 
-Perintah ekspornya ada sejak S1/24: `bun run ssk:export` menulis folder berisi CSV per tabel, JSON per cuplikan, PDF asli, `manifest.json`, dan `SHA256SUMS`, dan `bun run ssk:export:verify` memeriksa salinannya tanpa sambungan ke basis data. Pengujiannya ke lingkungan kosong ada di `ssk-export.integration.test.ts` (tabel dibaca kembali dari CSV ke skema kosong dan disamakan baris demi baris); **uji ke lingkungan kosong yang sebenarnya, sebelum Gerbang 15, tetap langkah operator** ([penerapan.md](penerapan.md) bagian 14). Foldernya memuat biaya dan NIP lengkap, jadi rahasia seluruhnya; perintah itu berjalan dengan peran basis data tersendiri yang dibuka operator untuk satu ekspor (OD-27, [ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)).
+Perintah ekspornya ada sejak S1/24: `bun run ssk:export` menulis folder berisi CSV per tabel, JSON per cuplikan, PDF asli, gambar logo kop, `manifest.json`, dan `SHA256SUMS`, dan `bun run ssk:export:verify` memeriksa salinannya tanpa sambungan ke basis data. Pengujiannya ke lingkungan kosong ada di `ssk-export.integration.test.ts` (tabel dibaca kembali dari CSV ke skema kosong dan disamakan baris demi baris); **uji ke lingkungan kosong yang sebenarnya, sebelum Gerbang 15, tetap langkah operator** ([penerapan.md](penerapan.md) bagian 14). Foldernya memuat biaya dan NIP lengkap, jadi rahasia seluruhnya; perintah itu berjalan dengan peran basis data tersendiri yang dibuka operator untuk satu ekspor (OD-27, [ADR-SSK-0016](adr/0016-ekspor-keluar-memuat-biaya-dan-nip.md)).
 
 ## Changelog
+
+### 2026-12-23 - v0.1.4
+
+- Bagian 8: ekspor keluar juga membawa gambar logo kop surat (REQ-080, #251).
 
 ### 2026-12-22 - v0.1.3
 
