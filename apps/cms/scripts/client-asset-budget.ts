@@ -2392,8 +2392,8 @@ export const READER_BUDGET_BYTES = 39_000;
  * rendered into the page. Same rounding rule as the raises above.
  *
  * **The warning on missing positions of Satu Sehat Kobar S1/33 (derived product) then
- * raises it to 748,000 B**, MEASURED 747,844 B on a local build of the S1/33 head
- * (+372 B over the 747,472 B of v0.2.0). The delta is the notice in the last step of
+ * raises it to 748,000 B**, MEASURED 747,817 B on a local build of the S1/33 head
+ * (+345 B over the 747,472 B of v0.2.0). The delta is the notice in the last step of
  * the duty order wizard that names the executors whose letter would print dots. The
  * names come with the approval preview, so there is no request of its own. Same rounding
  * rule as the raises above.
