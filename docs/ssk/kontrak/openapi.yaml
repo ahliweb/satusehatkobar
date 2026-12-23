@@ -2139,11 +2139,12 @@ paths:
         - Surat Tugas
       operationId: sskDutyCostsReplace
       summary: Mengganti seluruh rincian biaya pada draf
-      description: Klien tidak mengirim amount atau total; keduanya dihitung server.
+      description: "Klien tidak mengirim amount atau total; keduanya dihitung server. fundingSource dan accountCode harus aktif di daftar bersama (sskBudgetCodeList), ditulis persis seperti code di sana; yang lain dijawab 400 VALIDATION_ERROR pada lines.N.fundingSource atau lines.N.accountCode, dan trigger basis data menolaknya juga."
       x-permission: ssk.duty_costs.update
       x-requirements:
         - REQ-009
         - REQ-051
+        - REQ-079
       parameters:
         - name: dutyOrderId
           in: path
@@ -2239,6 +2240,8 @@ paths:
                         fields:
                           - field: lines.0.unitPrice
                             message: Harga satuan harus berupa angka dengan dua desimal.
+                          - field: lines.1.fundingSource
+                            message: Sumber dana ini tidak ada di daftar atau sudah dinonaktifkan. Pilih dari daftar.
                     meta:
                       correlationId: corr-contoh-0001
         "401":
@@ -2670,6 +2673,7 @@ paths:
         - Surat Tugas
       operationId: sskDutyOrderSubmit
       summary: Mengajukan atau mengajukan ulang ST
+      description: "Kelengkapan diperiksa di dalam transaksi pengajuan. Baris biaya yang kodenya tidak aktif lagi di daftar bersama, misalnya karena dinonaktifkan setelah draf disimpan, dijawab 400 VALIDATION_ERROR pada lines.N.fundingSource atau lines.N.accountCode (REQ-079)."
       x-permission: ssk.duty_submissions.create
       x-requirements:
         - REQ-010
@@ -2678,6 +2682,7 @@ paths:
         - REQ-015
         - REQ-020
         - REQ-040
+        - REQ-079
       parameters:
         - name: dutyOrderId
           in: path
@@ -5814,6 +5819,450 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               examples:
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  /api/v1/ssk/budget-codes:
+    get:
+      tags:
+        - Data induk
+      operationId: sskBudgetCodeList
+      summary: Daftar bersama sumber dana dan kode rekening
+      description: "Satu daftar untuk semua lembaga: sumber dana lebih dulu, lalu kode rekening, masing-masing urut kode. Butir nonaktif ikut dikirim dengan statusnya, supaya kode lama pada draf tetap dapat dijelaskan. Tanpa halaman, karena satu jenis memuat paling banyak 500 butir. canManage bernilai true bila pemanggil boleh mengisi daftar ini, yaitu bila cakupan ssk.budget_codes.manage miliknya memuat unit tingkat dinas."
+      x-permission: ssk.budget_codes.read
+      x-requirements:
+        - REQ-079
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Butir daftar dan hak mengisinya
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - canManage
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/BudgetCode"
+                      canManage:
+                        type: boolean
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 00000000-0000-4000-8000-000000000701
+                      kind: funding_source
+                      code: CONTOH-A
+                      name: Sumber dana contoh A
+                      status: active
+                      rowVersion: 1
+                    - id: 00000000-0000-4000-8000-000000000702
+                      kind: funding_source
+                      code: CONTOH-B
+                      name: Sumber dana contoh B
+                      status: active
+                      rowVersion: 1
+                    - id: 00000000-0000-4000-8000-000000000703
+                      kind: funding_source
+                      code: CONTOH-LAMA
+                      name: Sumber dana contoh yang tidak dipakai lagi
+                      status: inactive
+                      rowVersion: 2
+                    - id: 00000000-0000-4000-8000-000000000711
+                      kind: account_code
+                      code: 9.9.99.01
+                      name: Perjalanan dinas dalam daerah (contoh)
+                      status: active
+                      rowVersion: 1
+                    - id: 00000000-0000-4000-8000-000000000712
+                      kind: account_code
+                      code: 9.9.99.02
+                      name: Perjalanan dinas luar daerah (contoh)
+                      status: active
+                      rowVersion: 1
+                  canManage: true
+                meta:
+                  correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: ACCESS_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Anda tidak berwenang melakukan tindakan ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+    post:
+      tags:
+        - Data induk
+      operationId: sskBudgetCodeCreate
+      summary: Menambah sumber dana atau kode rekening
+      description: "Butir baru langsung aktif dan dapat dipilih semua lembaga. Hanya admin lembaga dinas yang boleh; admin lembaga lain dijawab 403 ACCESS_DENIED, dan kebijakan baris basis data menolaknya juga. Kode yang sudah ada pada jenis yang sama, tanpa membedakan huruf besar dan kecil dan juga bila butirnya nonaktif, dijawab 409 DUPLICATE_CODE. Jenis yang sudah memuat 500 butir dijawab 409 STATE_CONFLICT."
+      x-permission: ssk.budget_codes.manage
+      x-requirements:
+        - REQ-077
+        - REQ-079
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetCodeWrite"
+            example:
+              kind: funding_source
+              code: CONTOH-C
+              name: Sumber dana contoh C
+      responses:
+        "201":
+          description: Butir ditambahkan
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/BudgetCode"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000000704
+                  kind: funding_source
+                  code: CONTOH-C
+                  name: Sumber dana contoh C
+                  status: active
+                  rowVersion: 1
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: code
+                            message: Isi kodenya, paling panjang 80 karakter untuk sumber dana dan 40 untuk kode rekening.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Hanya admin lembaga dinas yang mengisi daftar ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "DUPLICATE_CODE, STATE_CONFLICT, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                DUPLICATE_CODE:
+                  value:
+                    success: false
+                    error:
+                      code: DUPLICATE_CODE
+                      message: Kode ini sudah ada di daftar.
+                    meta:
+                      correlationId: corr-contoh-0001
+                STATE_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: STATE_CONFLICT
+                      message: Daftar jenis ini sudah memuat 500 butir.
+                    meta:
+                      correlationId: corr-contoh-0001
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    success: false
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Kunci ini sudah dipakai untuk permintaan lain.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "429":
+          description: RATE_LIMITED
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Detik sebelum boleh mencoba lagi.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                RATE_LIMITED:
+                  value:
+                    success: false
+                    error:
+                      code: RATE_LIMITED
+                      message: Terlalu banyak permintaan. Coba lagi sebentar.
+                    meta:
+                      correlationId: corr-contoh-0001
+  "/api/v1/ssk/budget-codes/{budgetCodeId}":
+    patch:
+      tags:
+        - Data induk
+      operationId: sskBudgetCodeUpdate
+      summary: Mengubah keterangan atau status sebuah butir
+      description: "Jenis dan kodenya tetap, karena kode itu disalin ke baris biaya dan surat; kode yang salah dinonaktifkan, lalu yang benar ditambahkan. Butir nonaktif tidak dapat dipilih lagi dan dapat diaktifkan kembali. ST yang sudah diajukan dan surat yang sudah terbit tidak berubah. rowVersion yang basi dijawab 409 STALE_VERSION. Admin lembaga selain dinas dijawab 403 ACCESS_DENIED."
+      x-permission: ssk.budget_codes.manage
+      x-requirements:
+        - REQ-079
+      parameters:
+        - name: budgetCodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetCodeUpdate"
+            example:
+              name: Sumber dana contoh A
+              status: inactive
+              rowVersion: 1
+      responses:
+        "200":
+          description: Butir diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    $ref: "#/components/schemas/BudgetCode"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+              example:
+                success: true
+                data:
+                  id: 00000000-0000-4000-8000-000000000701
+                  kind: funding_source
+                  code: CONTOH-A
+                  name: Sumber dana contoh A
+                  status: inactive
+                  rowVersion: 2
+                meta:
+                  correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Periksa isian yang ditandai.
+                      details:
+                        fields:
+                          - field: name
+                            message: Isi keterangannya, paling panjang 160 karakter.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "401":
+          description: AUTH_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                AUTH_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: AUTH_REQUIRED
+                      message: Anda perlu masuk.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "403":
+          description: "ACCESS_DENIED, MFA_ENROLMENT_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ACCESS_DENIED:
+                  value:
+                    success: false
+                    error:
+                      code: ACCESS_DENIED
+                      message: Hanya admin lembaga dinas yang mengisi daftar ini.
+                    meta:
+                      correlationId: corr-contoh-0001
+                MFA_ENROLMENT_REQUIRED:
+                  value:
+                    success: false
+                    error:
+                      code: MFA_ENROLMENT_REQUIRED
+                      message: Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "404":
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                NOT_FOUND:
+                  value:
+                    success: false
+                    error:
+                      code: NOT_FOUND
+                      message: Data tidak ditemukan.
+                    meta:
+                      correlationId: corr-contoh-0001
+        "409":
+          description: "STALE_VERSION, IDEMPOTENCY_CONFLICT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                STALE_VERSION:
+                  value:
+                    success: false
+                    error:
+                      code: STALE_VERSION
+                      message: Data sudah berubah. Muat ulang lalu coba lagi.
+                    meta:
+                      correlationId: corr-contoh-0001
                 IDEMPOTENCY_CONFLICT:
                   value:
                     success: false
@@ -14268,6 +14717,85 @@ components:
         effectiveFrom:
           type: string
           format: date
+    BudgetCodeKind:
+      type: string
+      enum:
+        - funding_source
+        - account_code
+    BudgetCode:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - code
+        - name
+        - status
+        - rowVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/BudgetCodeKind"
+        code:
+          description: Teks yang disalin ke baris biaya dan dicetak pada SPD.
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        rowVersion:
+          type: integer
+    BudgetCodeWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - code
+        - name
+      properties:
+        kind:
+          $ref: "#/components/schemas/BudgetCodeKind"
+        code:
+          description: "Paling panjang 80 karakter untuk sumber dana dan 40 untuk kode rekening. Tidak dapat diubah setelah disimpan."
+          type: string
+          minLength: 1
+          maxLength: 80
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+      if:
+        properties:
+          kind:
+            const: account_code
+      then:
+        properties:
+          code:
+            maxLength: 40
+    BudgetCodeUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - status
+        - rowVersion
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+        rowVersion:
+          type: integer
     Agenda:
       type: object
       additionalProperties: false

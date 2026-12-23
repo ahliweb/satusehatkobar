@@ -17,10 +17,10 @@
 | `sskDutyOrderGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.read` | REQ-013, REQ-033 |
 | `sskDutyOrderUpdate` | PATCH /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.update` | REQ-006, REQ-007, REQ-008 |
 | `sskDutyCostsGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.read` | REQ-009, REQ-034 |
-| `sskDutyCostsReplace` | PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.update` | REQ-009, REQ-051 |
+| `sskDutyCostsReplace` | PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.update` | REQ-009, REQ-051, REQ-079 |
 | `sskDutyConflictCheck` | POST /api/v1/ssk/duty-conflicts | `ssk.duty_orders.read` | REQ-010 |
 | `sskApprovalPreview` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview | `ssk.duty_orders.read` | REQ-014, REQ-015, REQ-018, REQ-040, REQ-078 |
-| `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020, REQ-040 |
+| `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020, REQ-040, REQ-079 |
 | `sskDutyOrderCancel` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel | `ssk.duty_orders.cancel` | REQ-012 |
 | `sskDutyOrderTimeline` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline | `ssk.duty_orders.read` | REQ-013, REQ-020, REQ-036 |
 | `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037, REQ-077 |
@@ -41,6 +41,9 @@
 | `sskStaffSearch` | GET /api/v1/ssk/staff | `ssk.units.read` | REQ-007, REQ-035 |
 | `sskStaffPositionList` | GET /api/v1/ssk/staff-positions | `ssk.units.manage` | REQ-078 |
 | `sskStaffPositionRecord` | POST /api/v1/ssk/staff-positions | `ssk.units.manage` | REQ-078 |
+| `sskBudgetCodeList` | GET /api/v1/ssk/budget-codes | `ssk.budget_codes.read` | REQ-079 |
+| `sskBudgetCodeCreate` | POST /api/v1/ssk/budget-codes | `ssk.budget_codes.manage` | REQ-077, REQ-079 |
+| `sskBudgetCodeUpdate` | PATCH /api/v1/ssk/budget-codes/{budgetCodeId} | `ssk.budget_codes.manage` | REQ-079 |
 | `sskOfficeHolderList` | GET /api/v1/ssk/office-holders | `ssk.office_holders.read` | REQ-031, REQ-050 |
 | `sskOfficeHolderAssign` | POST /api/v1/ssk/office-holders | `ssk.office_holders.assign` | REQ-031 |
 | `sskOfficeHolderRevoke` | POST /api/v1/ssk/office-holders/{officeHolderId}/revoke | `ssk.office_holders.revoke` | REQ-031 |

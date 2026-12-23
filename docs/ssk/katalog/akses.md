@@ -64,6 +64,8 @@ Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verif
 | `ssk.document_templates.read` | - | - | - | lembaga | lembaga | semua | - | - | - |
 | `ssk.document_templates.configure` † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.document_templates.publish` * † | - | - | - | - | lembaga | - | - | - | - |
+| `ssk.budget_codes.read` | lembaga | lembaga | lembaga | - | lembaga | semua | - | - | - |
+| `ssk.budget_codes.manage` † | - | - | - | - | lembaga | - | - | - | - |
 | `ssk.agenda_shares.read` | unit | unit | - | - | lembaga | semua | - | - | - |
 | `ssk.agenda_shares.publish` † | - | unit | - | - | - | - | - | - | - |
 | `ssk.agenda_shares.revoke` † | - | unit | - | - | - | - | - | - | - |

@@ -55,6 +55,8 @@ permissions:
   - { key: ssk.document_templates.read, purpose: Membaca templat naskah, grants: { operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.document_templates.configure, purpose: Menyusun draf templat, grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
   - { key: ssk.document_templates.publish, purpose: Menerbitkan versi templat, grants: { admin_lembaga: lembaga }, step_up: true, mfa_enrolment: true }
+  - { key: ssk.budget_codes.read, purpose: Membaca daftar bersama sumber dana dan kode rekening, grants: { pegawai: lembaga, pejabat: lembaga, keuangan: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.budget_codes.manage, purpose: Mengisi daftar sumber dana dan kode rekening (hanya lembaga dinas), grants: { admin_lembaga: lembaga }, mfa_enrolment: true }
   - { key: ssk.agenda_shares.read, purpose: Melihat pembagian dan penerimaannya, grants: { pegawai: unit, pejabat: unit, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.agenda_shares.publish, purpose: Membagikan ringkasan agenda ke wilayah, grants: { pejabat: unit }, mfa_enrolment: true }
   - { key: ssk.agenda_shares.revoke, purpose: Menarik ringkasan yang dibagikan, grants: { pejabat: unit }, mfa_enrolment: true }

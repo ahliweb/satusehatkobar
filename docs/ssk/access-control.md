@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.7`
-- Last updated: `2026-12-22`
-- Changeset: `Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Version: `v0.2.8`
+- Last updated: `2026-12-23`
+- Changeset: `Bagian 2: siapa mengisi, membaca, dan memakai daftar sumber dana dan kode rekening (REQ-079, #260). Bagian 4 dan 5 mengikutinya. Sebelumnya: Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -39,6 +39,12 @@ Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antre
 - **Membaca:** daftar lengkap dengan tingkat biayanya hanya untuk admin lembaga. Pangkat dan jabatan juga tampil di pemilih pegawai (`ssk.units.read`, dalam cakupan pembacanya) dan pada ST yang boleh dibaca: milik pelaksananya, dan milik penanda tangan ST walaupun ia dari lembaga lain, misalnya Plt. dari dinas. Dari penanda tangan itu hanya jabatan yang berlaku hari itu yang terbuka; jabatan pejabat lain yang ikut menyetujui dan pegawai lain di lembaganya tetap tertutup.
 - **Yang diperiksa database adalah lembaganya, bukan izinnya**, sama dengan tabel SSK yang lain. Di dalam satu lembaga, APIlah yang mencegah pegawai biasa mencatat jabatan atau membaca tingkat biaya rekannya.
 
+**Daftar sumber dana dan kode rekening** (REQ-079, OD-05) satu untuk semua lembaga.
+
+- **Mengisi:** hanya admin lembaga dinas, yaitu pemegang `ssk.budget_codes.manage` yang cakupannya memuat unit tingkat dinas. Admin lembaga puskesmas dan UPTD memegang peran dan izin yang sama, tetapi ditolak API dan database.
+- **Membaca:** semua peran yang membuat, memutuskan, atau memeriksa biaya, di semua lembaga. Daftarnya tidak memuat jumlah uang dan bukan milik satu lembaga.
+- **Memakai:** baris biaya ST hanya menerima butir yang aktif. Database memeriksanya sekali lagi saat baris itu ditulis.
+
 ## 3. Pemisahan tugas
 
 SOD-01 sampai SOD-09 ada di katalog. SOD-01 sampai SOD-04 ditegakkan trigger database karena pelanggarannya menyangkut uang dan keabsahan surat. SOD-08 juga, karena satu akun dengan peran ganda membuka data internal ke luar. Sisanya ditegakkan batasan `CHECK` antara penyusun dan penerbit.
@@ -49,9 +55,9 @@ Bila tidak ada pejabat yang memenuhi syarat, pengajuan ditolak dengan `NO_ELIGIB
 
 Menetapkan atau mengakhiri pejabat, menerbitkan alur, menerbitkan templat, dan mencabut dokumen meminta kode autentikator sekali lagi, atau kode pemulihan. Kata sandi saja tidak diterima, jadi akun tanpa faktor kedua tidak dapat melakukannya. Menyetujui ST tidak, karena dilakukan puluhan kali sehari; penggantinya faktor kedua yang wajib terdaftar dan diminta saat masuk. MFA wajib bagi peran `pejabat` dan `admin_lembaga`, tidak bagi `operator_surat` (OD-11, keputusan pemilik 17 Desember 2026).
 
-**Cara kewajiban itu ditegakkan (OD-11, REQ-077).** Dua puluh izin di [katalog akses](katalog/akses.md) bertanda †: izin yang hanya dipegang `pejabat` atau `admin_lembaga`. Akun yang belum mendaftarkan faktor kedua ditolak memakainya dengan `403 MFA_ENROLMENT_REQUIRED`, dan penolakan itu masuk log keputusan akses. Sebelas di antaranya sudah punya rute, dan sebelas itulah yang disebut pilihan pemilik 22 Desember 2026; sembilan lainnya belum punya rute, ditandai di spesifikasi dengan aturan yang sama, dan baru ditegakkan saat rutenya dibangun. Tanpa faktor, pejabat atau admin lembaga tetap dapat masuk dengan kata sandi dan memakai izin yang tidak bertanda, misalnya membaca ST. Ia tidak dapat membuka antrean persetujuan, memutuskan, mendaftarkan unit, atau menyusun alur dan templat. Setelah faktornya terdaftar, platform meminta kode itu setiap kali ia masuk (kebijakan MFA tenant bawaan, `optional`, menantang akun yang sudah mendaftarkan faktor).
+**Cara kewajiban itu ditegakkan (OD-11, REQ-077).** Dua puluh satu izin di [katalog akses](katalog/akses.md) bertanda †: izin yang hanya dipegang `pejabat` atau `admin_lembaga`. Akun yang belum mendaftarkan faktor kedua ditolak memakainya dengan `403 MFA_ENROLMENT_REQUIRED`, dan penolakan itu masuk log keputusan akses. Dua belas di antaranya sudah punya rute: sebelas yang disebut pilihan pemilik 22 Desember 2026, dan `ssk.budget_codes.manage`, yang ditambahkan sesudahnya dengan aturan yang sama. Sembilan lainnya belum punya rute, ditandai di spesifikasi dengan aturan itu juga, dan baru ditegakkan saat rutenya dibangun. Tanpa faktor, pejabat atau admin lembaga tetap dapat masuk dengan kata sandi dan memakai izin yang tidak bertanda, misalnya membaca ST. Ia tidak dapat membuka antrean persetujuan, memutuskan, mendaftarkan unit, atau menyusun alur dan templat. Setelah faktornya terdaftar, platform meminta kode itu setiap kali ia masuk (kebijakan MFA tenant bawaan, `optional`, menantang akun yang sudah mendaftarkan faktor).
 
-Layar antrean persetujuan, yang pintu masuknya izin bertanda, mengatakan apa yang kurang dan menunjuk ke Akun saya (`/admin/account`). Enam layar lain yang menyembunyikan tombol karena alasan itu menampilkan pemberitahuan yang sama, hanya kepada akun yang memegang izin tombol di layar itu: pejabat tanpa faktor yang membuka layar unit tidak melihatnya, karena tombol di sana milik admin lembaga dan tidak akan muncul setelah ia mendaftar. Di beranda, daftar ST yang menunggu keputusan pejabat itu tidak dimuat, dan layar mengatakan daftar itu tidak ditampilkan, bukan bahwa tidak ada yang menunggu. Pemberitahuan itu bukan otorisasi; yang menolak tetap API.
+Layar antrean persetujuan, yang pintu masuknya izin bertanda, mengatakan apa yang kurang dan menunjuk ke Akun saya (`/admin/account`). Tujuh layar lain yang menyembunyikan tombol karena alasan itu menampilkan pemberitahuan yang sama, hanya kepada akun yang memegang izin tombol di layar itu: pejabat tanpa faktor yang membuka layar unit tidak melihatnya, karena tombol di sana milik admin lembaga dan tidak akan muncul setelah ia mendaftar. Di beranda, daftar ST yang menunggu keputusan pejabat itu tidak dimuat, dan layar mengatakan daftar itu tidak ditampilkan, bukan bahwa tidak ada yang menunggu. Pemberitahuan itu bukan otorisasi; yang menolak tetap API.
 
 Empat batas aturan ini. Tanda itu melekat pada izin, bukan pada peran atau cakupan, jadi siapa pun yang diberi izin bertanda terkena, apa pun perannya, termasuk akun pemilik tenant, yang memegang semua izin. Sebaliknya, izin yang juga dipegang peran lain tidak bertanda: `ssk.agendas.cancel` dipegang pegawai untuk agendanya sendiri dan pejabat untuk agenda unitnya, jadi API tetap menerima pembatalan agenda unit dari pejabat tanpa faktor kedua. Layarnya tidak menawarkan tombol itu untuk agenda orang lain, karena layar mengenali pejabat dari izin konfirmasi, yang bertanda. Token mesin tidak pernah dapat memakai izin bertanda. Dan server harus menyalakan MFA ([penerapan.md](penerapan.md) langkah 3): tanpa itu tidak seorang pun dapat mendaftar, pemegang izin bertanda yang belum terdaftar tetap ditolak, dan pemeriksaan kesiapan keamanan (`security:readiness`) gagal.
 
@@ -61,7 +67,7 @@ Semua tindakan berverifikasi ulang di atas milik `admin_lembaga` atau `pejabat`;
 
 Auditor membaca semua unit tanpa hak tulis. Penetapannya wajib bertanggal akhir, dan setiap pembukaan dokumen serta biaya olehnya diaudit seperti pengguna lain.
 
-Operator surat tidak punya izin biaya: di layar ia hanya melihat keterangan berbiaya (TST-034-1). Formulir SPD menurut Lampiran I meminta akun yang dibebani, jadi cetakannya memuat akun itu, atau sumber dananya bila kode rekening kosong (REQ-034, ALG-009 butir 10). Jumlah uang tidak ikut. Kedua isian itu teks bebas sampai daftar pilihannya ada (OD-05), jadi angka yang diketik pembuat di sana ikut tercetak. Siapa pun yang boleh membuka cetakan (`ssk.documents.read`) melihatnya, bersama NIP lengkap, dan setiap pembukaan dicatat di jejak audit. Di database, keduanya disalin saat pengajuan ke bagian putaran yang dijaga izin yang sama; baris biayanya tetap tertutup.
+Operator surat tidak punya izin biaya: di layar ia hanya melihat keterangan berbiaya (TST-034-1). Formulir SPD menurut Lampiran I meminta akun yang dibebani, jadi cetakannya memuat akun itu, atau sumber dananya bila kode rekening kosong (REQ-034, ALG-009 butir 10). Jumlah uang tidak ikut. Kedua isian itu dipilih dari daftar bersama (REQ-079), jadi pembuat tidak dapat menulis jumlah uang di sana. ST yang diajukan sebelum daftar itu berlaku tetap mencetak teks yang ditulis waktu itu. Siapa pun yang boleh membuka cetakan (`ssk.documents.read`) melihatnya, bersama NIP lengkap, dan setiap pembukaan dicatat di jejak audit. Di database, keduanya disalin saat pengajuan ke bagian putaran yang dijaga izin yang sama; baris biayanya tetap tertutup.
 
 ## 6. Pengelola teknis
 
@@ -121,6 +127,12 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-23 - v0.2.8
+
+- Bagian 2: daftar bersama sumber dana dan kode rekening diisi admin lembaga dinas saja (REQ-079, OD-05, #260).
+- Bagian 4: izin mengisi daftar itu bertanda faktor kedua; hitungannya menjadi dua puluh satu izin, dua belas di antaranya punya rute.
+- Bagian 5: akun yang tercetak pada SPD berasal dari daftar, bukan teks bebas.
 
 ### 2026-12-22 - v0.2.7
 
