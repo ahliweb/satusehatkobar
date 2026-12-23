@@ -1,0 +1,122 @@
+---
+/**
+ * Satu Sehat Kobar, screen UI-25 "Sumber dana dan rekening" (REQ-079): the one
+ * list of funding sources and account codes that the cost lines of every
+ * institution choose from.
+ *
+ * A client-rendered shell, as `ssk-units.astro` is: `ssk-budget-code-screen.ts`
+ * reads and writes through the `/api/v1/ssk/budget-codes` routes.
+ *
+ * ## Access
+ *
+ * The entry decision goes through `loadAdminScreen` and asks for
+ * `ssk.budget_codes.read`; the same transaction asks whether the account holds
+ * `ssk.budget_codes.manage`. That alone does not make a control: the list answers
+ * `canManage`, which is true only for the administrator of the dinas. The API and
+ * the database enforce both again.
+ *
+ * The second factor notice (OD-11) is rendered hidden, because the permission is
+ * also held by the administrators of other institutions, who would then be told to
+ * enrol for controls that never appear. The screen shows it once the list says
+ * `canManage`.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/admin-screens.css";
+import { loadAdminScreen } from "../../lib/auth/admin-screen";
+import SskSecondFactorNotice from "../../components/SskSecondFactorNotice.astro";
+import { lacksRequiredSecondFactor } from "../../modules/ssk/application/second-factor-status";
+import { logAdminPageError } from "../../lib/logging/error-log";
+import { getTranslatorFor } from "../../lib/i18n";
+import { buildSskBudgetCodeText } from "../../lib/ui/ssk-budget-code-text";
+
+const ssr = Astro.locals.ssrContext!;
+const { t } = getTranslatorFor(Astro.locals.locale);
+const text = buildSskBudgetCodeText(t);
+
+const screen = await loadAdminScreen({
+  ssr,
+  workClass: "interactive",
+  authorize: {
+    moduleKey: "ssk",
+    activityCode: "budget_codes",
+    action: "read"
+  },
+  // No rows are read here: the screen reads through the API.
+  load: async ({ can, tx }) => ({
+    manage: await can({
+      moduleKey: "ssk",
+      activityCode: "budget_codes",
+      action: "manage"
+    }),
+    secondFactorMissing: await lacksRequiredSecondFactor(tx, ssr, [
+      "ssk.budget_codes.manage"
+    ])
+  }),
+  onError: (error) => {
+    logAdminPageError(
+      "admin/ssk-budget-codes.astro: the entry decision could not be made",
+      error,
+      { correlationId: Astro.locals.correlationId }
+    );
+  }
+});
+---
+
+<AdminLayout
+  title={t("Funding sources and accounts")}
+  description={t(
+    "The one list of funding sources and account codes that the cost lines of every duty order choose from."
+  )}
+>
+  {screen.state === "denied" && (
+    <p class="state-notice fade-in-up" id="ssk-budget-codes-denied">
+      {t(
+        "You do not have permission to view the funding sources and account codes."
+      )}
+    </p>
+  )}
+  {screen.state === "error" && (
+    <p class="state-notice fade-in-up" id="ssk-budget-codes-error">
+      {t(
+        "The funding sources and account codes could not be loaded right now. Please try again later."
+      )}
+    </p>
+  )}
+  {screen.state === "allowed" && screen.data.secondFactorMissing && (
+    <div id="ssk-budget-second-factor" hidden>
+      <SskSecondFactorNotice variant="actions" />
+    </div>
+  )}
+  {screen.state === "allowed" && (
+    <div
+      id="ssk-budget-code-root"
+      class="fade-in-up"
+      data-ui-text={JSON.stringify(text)}
+      data-capabilities={JSON.stringify({ manage: screen.data.manage })}
+    />
+  )}
+</AdminLayout>
+
+<script>
+  // The import is deliberate: it makes Astro bundle this script as an external
+  // file, because an import-free script is inlined and this app's CSP blocks
+  // inline scripts (see admin-form-client.ts).
+  import { createSskApi } from "../../lib/ui/ssk-api-client";
+  import { mountSskBudgetCodes } from "../../lib/ui/ssk-budget-code-screen";
+  import type { SskBudgetCodeText } from "../../lib/ui/ssk-budget-code-text";
+
+  const root = document.getElementById("ssk-budget-code-root");
+
+  if (root) {
+    const capabilities = JSON.parse(root.dataset.capabilities ?? "{}") as {
+      manage?: boolean;
+    };
+
+    mountSskBudgetCodes(root, {
+      text: JSON.parse(root.dataset.uiText ?? "{}") as SskBudgetCodeText,
+      api: createSskApi(),
+      manage: capabilities.manage === true,
+      secondFactorNotice: document.getElementById("ssk-budget-second-factor")
+    });
+  }
+</script>
