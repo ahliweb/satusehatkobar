@@ -885,6 +885,37 @@ test.describe("UI-06: the timeline and the cancel control", () => {
     await expect(page.locator("#ssk-duty-cancel-open")).toHaveCount(0);
   });
 
+  test("TST-012-1: a draft is cancelled at the version that a saved step gave it", async ({
+    page
+  }) => {
+    const draft = { status: "draft", currentRound: 0 };
+
+    await openOrder(page, { ...draft, rowVersion: 2 });
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ ...draft, rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-members-form")).toBeVisible();
+    await forceBody(
+      page,
+      "GET",
+      ORDER_PATH,
+      200,
+      ok(order({ status: "cancelled", rowVersion: 4 }))
+    );
+    await page.locator("#ssk-duty-cancel-open").click();
+    await page.locator("#ssk-cancel-reason").fill(REASON);
+    await page.locator("#ssk-cancel-submit").click();
+    await expect(page.locator("#ssk-flash")).toContainText("ST dibatalkan");
+    const [post] = only(await requests(page), "POST", `${ORDER_PATH}/cancel`);
+
+    expect(post?.body).toEqual({ rowVersion: 3, reason: REASON });
+  });
+
   test("TST-012-2: an issued duty order offers no cancel and points to revocation by an official", async ({
     page
   }) => {

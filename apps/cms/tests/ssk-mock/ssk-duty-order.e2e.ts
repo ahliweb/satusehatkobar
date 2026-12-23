@@ -1710,6 +1710,32 @@ test.describe("step 5: check and submit", () => {
     );
   });
 
+  test("a submission that goes through takes the refusal before it away", async ({
+    page
+  }) => {
+    await openReview(page);
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      409,
+      "POLICY_NOT_PUBLISHED"
+    );
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-duty-problem")).toBeVisible();
+    await forceOrder(page, {
+      status: "in_review",
+      currentRound: 1,
+      rowVersion: 3
+    });
+    await forceCosts(page);
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-flash")).toContainText(
+      "ST diajukan untuk ditinjau"
+    );
+    await expect(page.locator("#ssk-duty-problem")).toBeHidden();
+  });
+
   test("an order with cost and no SPD fields lists them as missing", async ({
     page
   }) => {
@@ -2032,6 +2058,40 @@ for (const { width, height } of [
       await expect(page.locator("#ssk-duty-conflict-list")).toBeVisible();
       await expect(page.locator("#ssk-duty-check-conflicts")).toBeFocused();
       await expectInView(page.locator("#ssk-duty-check-conflicts"));
+    });
+
+    test("leaves a reader who went on in place when the conflict check answers", async ({
+      page
+    }) => {
+      const heading = page.locator("#ssk-duty-review-heading");
+      const steps = page.locator("#ssk-duty-preview-section [role=region]");
+      const submit = page.locator("#ssk-duty-submit");
+
+      /** Opens the step, goes on in it and only then lets the check answer. */
+      async function answerAfter(goOn: () => Promise<void>) {
+        await openOrder(page);
+        const release = await hold(page, CONFLICTS);
+
+        await step(page, "review");
+        await expectStart(page, "review");
+        await expect(steps).toBeVisible();
+        await goOn();
+        await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+        release();
+        await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+      }
+
+      await answerAfter(async () => {
+        await submit.evaluate((node) => node.scrollIntoView({ block: "end" }));
+        await expect(heading).not.toBeInViewport();
+      });
+      await expect(heading).toBeFocused();
+      await expectInView(submit);
+      await expect(heading).not.toBeInViewport();
+
+      await answerAfter(() => steps.focus());
+      await expect(steps).toBeFocused();
+      await expectInView(steps);
     });
 
     test("that refuses the submission says so on the screen, from the heading down", async ({
