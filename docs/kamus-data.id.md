@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](kamus-data.md)
 
-<!-- i18n-source-hash: sha256:093e519ee8333d323c401dea97f3323062f4494eaffee093e1b0db36c606d14e -->
+<!-- i18n-source-hash: sha256:416070e0f9686b988a855e1e00bcfe27bb9afb37a24a0b483da5d62e255f88c7 -->
 
 # Kamus data
 

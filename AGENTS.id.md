@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](AGENTS.md)
 
-<!-- i18n-source-hash: sha256:6867ea17d9ce4a63e7879c20db33ef5a505b23917030c0cea660116020d839be -->
+<!-- i18n-source-hash: sha256:e043cd450ddccadcf99af772aa9d0bcb80046f0b28cd58774191cf5e3eae0507 -->
 
 # AGENTS.md — kontrak kerja Satu Sehat Kobar
 

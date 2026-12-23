@@ -18,7 +18,10 @@ const read = (relativePath) => readFileSync(new URL(`../${relativePath}`, import
 
 // The documents describe the template, so they are held to the inherited table
 // (a derived product may disable groups in `tools/ci/derived-product.ts`).
-const TEMPLATE_CONTEXTS = TEMPLATE_LEGS.map((leg) => leg.context);
+// Satu Sehat Kobar adds one leg of its own to the table, `local-ci/e2e-ssk`. The list in
+// the documents stays the template's; naming the added leg anywhere is allowed.
+const TEMPLATE_CONTEXTS = TEMPLATE_LEGS.filter((leg) => leg.group !== "e2e-ssk").map((leg) => leg.context);
+const TABLE_CONTEXTS = TEMPLATE_LEGS.map((leg) => leg.context);
 
 const DOCUMENTS_NAMING_CONTEXTS = [
   "AGENTS.md",
@@ -47,6 +50,10 @@ describe("local-ci contexts named in the documents", () => {
   test("the template leg table has twelve distinct contexts", () => {
     assert.equal(TEMPLATE_CONTEXTS.length, 12);
     assert.equal(new Set(TEMPLATE_CONTEXTS).size, 12);
+    assert.deepEqual(
+      TABLE_CONTEXTS.filter((context) => !TEMPLATE_CONTEXTS.includes(context)),
+      ["local-ci/e2e-ssk"]
+    );
   });
 
   for (const file of CONTEXT_DOCUMENTS) {
@@ -63,7 +70,7 @@ describe("local-ci contexts named in the documents", () => {
       const named = [...read(file).matchAll(/local-ci\/([a-z0-9]+(?:-[a-z0-9]+)*)(?![-a-z0-9*])/g)].map(
         (match) => `local-ci/${match[1]}`
       );
-      const unknown = [...new Set(named)].filter((context) => !TEMPLATE_CONTEXTS.includes(context));
+      const unknown = [...new Set(named)].filter((context) => !TABLE_CONTEXTS.includes(context));
       assert.deepEqual(unknown, [], `${file} names contexts that are not in tools/ci/legs.ts`);
     });
   }

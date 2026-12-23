@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](template.md)
 
-<!-- i18n-source-hash: sha256:ce341e8d570501307827d4119bbaf14087bc78f87191c2f41145709f41c9f000 -->
+<!-- i18n-source-hash: sha256:e1498d0430d19a1534bc628dfd0f8e29cfa8806deb9bee4989e86f328ea2ed79 -->
 
 # Menggunakan awcms-one sebagai template
 

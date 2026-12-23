@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](ui-ux.md)
 
-<!-- i18n-source-hash: sha256:f0bf061da6de6942ae0ae5edb55072b36e871d17a122302e75fd6bfbc846e00f -->
+<!-- i18n-source-hash: sha256:a5ed279984cbbbfd740fe6187a1d6c90cbba12070874b17803085fbe3f111664 -->
 
 # UI / UX
 

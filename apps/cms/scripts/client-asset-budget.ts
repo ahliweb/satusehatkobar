@@ -2448,8 +2448,13 @@ export const READER_BUDGET_BYTES = 39_000;
  * else changed and keeps the codes typed for another unit. The other fourteen chunks are
  * 191 B smaller together, because focus code of their own is gone. Same rounding rule as
  * the raises above.
+ *
+ * **Taking template v0.24.0 into Satu Sehat Kobar (derived product) then raises it to
+ * 763,000 B**, MEASURED 762,869 B on a local build of the merged tree (+902 B over the
+ * 761,967 B of S1/36). The delta is the template's own growth since v0.23.0, recorded
+ * above in its own entries. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 762_100;
+export const APP_BUDGET_BYTES = 763_000;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
