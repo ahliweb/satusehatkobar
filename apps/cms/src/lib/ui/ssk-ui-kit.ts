@@ -362,7 +362,8 @@ export function showErrors(
 
   fill(
     box,
-    el("strong", {}, summaryTitle),
+    // The title asks to check what is marked, so it needs something that is.
+    items.length ? el("strong", {}, summaryTitle) : null,
     general ? el("p", {}, general) : null,
     items.length ? el("ul", {}, ...items) : null
   );
