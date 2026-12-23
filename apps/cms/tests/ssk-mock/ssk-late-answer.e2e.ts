@@ -569,7 +569,8 @@ for (const { name, method, path, form, fill, goOn, kept } of FORMS) {
     });
     release();
 
-    await expect(page.locator(`#${form}-summary`)).toContainText(RATE);
+    // Nothing is marked, so nothing asks the reader to check what is.
+    await expect(page.locator(`#${form}-summary`)).toHaveText(RATE);
     await expect(page.locator(kept.field)).toHaveValue(kept.value);
     // Afterwards the form answers again.
     await goOn(page);

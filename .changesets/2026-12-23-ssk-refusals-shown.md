@@ -12,6 +12,7 @@ Some refusals never reached the reader, and many messages were written on a part
 - An executor who was taken off the list stays off it while their cost lines are deleted and saved.
 - The last step names each step that holds a change nobody saved, and the order can be submitted only after it is saved. Before, the order was submitted without that change.
 - A refused cost is explained in words that fit it. A price that made a line too large was called a decimal error, and a refused total was a request to check marked fields while none was marked.
+- A refusal that marks no field stands on its own above the form. Before, every one of them began with the request to check the marked fields.
 - The clash check of the last step runs again after a submission of an order that had changed, where it stayed at "Memuat…", and a late answer about the old dates no longer replaces the new one.
 - A refusal that comes after its dialog was closed, or while the dialog asks about another row, is told on the page with the name of what was not done. An answer about one row no longer closes the dialog of another.
 - What was done or refused is scrolled into view below the top bar of the admin. The same holds for a field that a link in an error summary leads to; the bar covered some of them.
