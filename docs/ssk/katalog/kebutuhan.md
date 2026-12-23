@@ -616,6 +616,7 @@ Sistem HARUS menolak teks isian yang memuat karakter kendali, pengatur arah tuli
 - **TST-081-8:** Given kata kunci pencarian dengan karakter tak terlihat, When daftar dicari, Then sistem menolaknya dengan VALIDATION_ERROR pada isian search.
 - **TST-081-9:** Given teks dari dokumen lain yang memuat karakter tak terlihat, When pengguna menempelkannya di sebuah isian, Then karakter itu dibersihkan di depannya dan jumlahnya disebut di bawah isian itu.
 - **TST-081-10:** Given teks biasa, When pengguna menempelkannya di sebuah isian, Then teksnya masuk apa adanya tanpa pemberitahuan.
+- **TST-081-11:** Given uraian tugas beberapa baris, When ST dibaca di layar atau suratnya dicetak, Then baris-barisnya terpisah seperti saat ditulis.
 
 ## CAP-12 Akses pemangku kepentingan wilayah
 

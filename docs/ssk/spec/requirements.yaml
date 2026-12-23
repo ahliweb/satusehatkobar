@@ -1381,6 +1381,7 @@ requirements:
       - Given kata kunci pencarian dengan karakter tak terlihat, When daftar dicari, Then sistem menolaknya dengan VALIDATION_ERROR pada isian search.
       - Given teks dari dokumen lain yang memuat karakter tak terlihat, When pengguna menempelkannya di sebuah isian, Then karakter itu dibersihkan di depannya dan jumlahnya disebut di bawah isian itu.
       - Given teks biasa, When pengguna menempelkannya di sebuah isian, Then teksnya masuk apa adanya tanpa pemberitahuan.
+      - Given uraian tugas beberapa baris, When ST dibaca di layar atau suratnya dicetak, Then baris-barisnya terpisah seperti saat ditulis.
     ui: [UI-03, UI-05, UI-06, UI-07, UI-08, UI-10, UI-12, UI-25]
     tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_duty_orders, awcms_ssk_duty_order_destinations, awcms_ssk_duty_order_cost_lines, awcms_ssk_approval_decisions, awcms_ssk_documents, awcms_ssk_units, awcms_ssk_office_holders, awcms_ssk_staff_positions, awcms_ssk_budget_codes, awcms_ssk_document_templates]
     perm: [ssk.agendas.create, ssk.agendas.update, ssk.agendas.approve, ssk.agendas.cancel, ssk.duty_orders.create, ssk.duty_orders.update, ssk.duty_orders.cancel, ssk.duty_costs.update, ssk.duty_decisions.approve, ssk.documents.revoke, ssk.units.manage, ssk.office_holders.assign, ssk.office_holders.revoke, ssk.budget_codes.manage, ssk.document_templates.configure]
