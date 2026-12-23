@@ -208,7 +208,7 @@ suite("ssk letterhead logos: database layer (issue #251, REQ-080)", () => {
           width: 60,
           height: 72,
           byteSize: pngImage(60, 72).length,
-          uploadedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:]{8}Z$/)
+          uploadedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
         });
         expect(await placesFor(tx, world.users.auditor)).toEqual([
           regionPlace,
@@ -465,49 +465,58 @@ suite("ssk letterhead logos: database layer (issue #251, REQ-080)", () => {
   });
 
   describe("what a logo is never changes", () => {
-    test("a logo only ever ends: its picture, its place and its author stay, whoever writes", async () => {
+    test("a logo only ever ends, once: its picture, its place and its author stay, whoever writes", async () => {
       await adminRolledBack(async (tx) => {
         const [logo] = (await insertLogo(tx, admins.pkm, world.units.pkm)) as {
           id: string;
         }[];
         const target = tx`id = ${logo!.id}::uuid`;
-        const attempts = [
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET content = ${pngImage(60, 72, [1, 2, 3])} WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET media_type = 'image/jpeg' WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET width_px = 61 WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET height_px = 73 WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET unit_id = NULL WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET created_by = ${admins.rs}::uuid WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET created_at = now() - interval '1 day' WHERE ${target}`,
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET retired_at = NULL, retired_by = NULL WHERE ${target}`,
-          (sp: Bun.SQL) => sp`DELETE FROM awcms_ssk_logos WHERE ${target}`
-        ];
+        const end = tx`retired_at = now(), retired_by = ${admins.pkm}::uuid`;
 
-        for (const attempt of attempts) {
-          await refusedInSavepoint(tx, attempt, /LOGO_IMMUTABLE/);
-        }
-
-        await tx`
-          UPDATE awcms_ssk_logos SET retired_at = now(), retired_by = ${admins.pkm}::uuid
-          WHERE ${target}
-        `;
-
-        for (const attempt of [
-          ...attempts,
-          // Ended once: not again, and not by another person.
-          (sp: Bun.SQL) =>
-            sp`UPDATE awcms_ssk_logos SET retired_by = ${admins.rs}::uuid WHERE ${target}`
+        // Each of these would be allowed if it only ended the logo.
+        for (const changed of [
+          tx`id = gen_random_uuid()`,
+          tx`tenant_id = ${OTHER_TENANT}::uuid`,
+          tx`unit_id = NULL`,
+          tx`media_type = 'image/jpeg'`,
+          tx`width_px = 61`,
+          tx`height_px = 73`,
+          tx`content = ${pngImage(60, 72, [1, 2, 3])}`,
+          tx`created_at = now() - interval '1 day'`,
+          tx`created_by = ${admins.rs}::uuid`
         ]) {
-          await refusedInSavepoint(tx, attempt, /LOGO_IMMUTABLE/);
+          await refusedInSavepoint(
+            tx,
+            (sp) =>
+              sp`UPDATE awcms_ssk_logos SET ${end}, ${changed} WHERE ${target}`,
+            /LOGO_IMMUTABLE/
+          );
         }
+
+        await refusedInSavepoint(
+          tx,
+          (sp) =>
+            sp`UPDATE awcms_ssk_logos SET width_px = width_px WHERE ${target}`,
+          /LOGO_IMMUTABLE/
+        );
+        await tx`UPDATE awcms_ssk_logos SET ${end} WHERE ${target}`;
+
+        for (const again of [
+          tx`retired_by = ${admins.rs}::uuid`,
+          tx`retired_at = NULL, retired_by = NULL`
+        ]) {
+          await refusedInSavepoint(
+            tx,
+            (sp) => sp`UPDATE awcms_ssk_logos SET ${again} WHERE ${target}`,
+            /LOGO_IMMUTABLE/
+          );
+        }
+
+        await refusedInSavepoint(
+          tx,
+          (sp) => sp`DELETE FROM awcms_ssk_logos WHERE ${target}`,
+          /LOGO_IMMUTABLE/
+        );
       });
     });
 
@@ -580,7 +589,7 @@ suite("ssk letterhead logos: database layer (issue #251, REQ-080)", () => {
           await refusedInSavepoint(
             tx,
             (sp) => insertLogo(sp, admins.dinas, place),
-            /awcms_ssk_logos_(region|unit)_in_force_key/
+            /awcms_ssk_logos_in_force_key/
           );
         }
 

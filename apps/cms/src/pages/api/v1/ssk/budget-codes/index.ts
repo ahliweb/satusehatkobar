@@ -3,7 +3,6 @@ import { defineTenantRoute } from "../../../../../modules/_shared/tenant-route";
 import {
   createBudgetCode,
   listBudgetCodes,
-  mayManageBudgetCodes,
   type BudgetCodeView
 } from "../../../../../modules/ssk/application/budget-code-directory";
 import {
@@ -14,7 +13,10 @@ import {
   writeRateLimitRefusal
 } from "../../../../../modules/ssk/application/master-data-support";
 import { recordMasterDataAudit } from "../../../../../modules/ssk/application/ssk-audit-log";
-import { enterSskActorContext } from "../../../../../modules/ssk/application/ssk-actor-context";
+import {
+  enterSskActorContext,
+  scopeHoldsDinas
+} from "../../../../../modules/ssk/application/ssk-actor-context";
 import {
   validateBudgetCodeWrite,
   type BudgetCodeWriteInput
@@ -45,7 +47,7 @@ export const GET = defineTenantRoute({
       permissionKey: "ssk.budget_codes.manage"
     });
 
-    return ok({ items, canManage: await mayManageBudgetCodes(tx) });
+    return ok({ items, canManage: await scopeHoldsDinas(tx) });
   }
 });
 

@@ -59,11 +59,11 @@ import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import {
   createBudgetCode,
   listBudgetCodes,
-  mayManageBudgetCodes,
   updateBudgetCode,
   type BudgetCodeView
 } from "../../src/modules/ssk/application/budget-code-directory";
 import { readCosts } from "../../src/modules/ssk/application/duty-order-draft";
+import { scopeHoldsDinas } from "../../src/modules/ssk/application/ssk-actor-context";
 import {
   BUDGET_CODES_PER_KIND_MAX,
   type BudgetCodeKind,
@@ -415,7 +415,7 @@ suite("ssk shared budget codes: database layer (issue #260, REQ-079)", () => {
           kadis: world.users.kadis
         })) {
           await enter(tx, userId, "ssk.budget_codes.manage");
-          answers[label] = await mayManageBudgetCodes(tx);
+          answers[label] = await scopeHoldsDinas(tx);
         }
 
         expect(answers).toEqual({
