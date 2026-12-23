@@ -15,6 +15,7 @@ export type SskVersionedTextKey =
   | "loadError"
   | "retry"
   | "denied"
+  | "pasteCleaned"
   | "colStatus"
   | "colActions"
   | "cancel"
@@ -179,6 +180,7 @@ export function buildSskVersionedText(t: Translator["t"]): SskVersionedText {
     loadError: t("The data could not be loaded."),
     retry: t("Try again"),
     denied: t("You are not allowed to view this data."),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     colStatus: t("Status"),
     colActions: t("Actions"),
     cancel: t("Cancel"),

@@ -6,6 +6,7 @@ import {
   DEFAULT_APPROVAL_TASK_PAGE_SIZE,
   listApprovalTasks
 } from "../../../../../modules/ssk/application/approval-tasks";
+import { readSearch } from "../../../../../modules/ssk/application/master-data-support";
 import { enterSskActorContext } from "../../../../../modules/ssk/application/ssk-actor-context";
 import { SSK_GUARDS } from "../../../../../modules/ssk/domain/ssk-permissions";
 
@@ -27,12 +28,12 @@ type Prepared = {
 export const GET = defineTenantRoute<Prepared>({
   workClass: "interactive",
   prepare: ({ url }) => {
-    const search = url.searchParams.get("search");
+    const search = readSearch(url);
     const limitText = url.searchParams.get("limit");
     const cursorText = url.searchParams.get("cursor");
 
-    if (search && search.length > 100) {
-      return fail(400, "VALIDATION_ERROR", "search is too long.");
+    if (search instanceof Response) {
+      return search;
     }
 
     let limit: number = DEFAULT_APPROVAL_TASK_PAGE_SIZE;

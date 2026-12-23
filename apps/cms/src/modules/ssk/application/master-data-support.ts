@@ -6,7 +6,7 @@
  */
 import {
   bodyTooLargeResponse,
-  readCappedText
+  readCappedBytes
 } from "../../../lib/security/request-body-limit";
 import { checkRateLimit } from "../../../lib/security/rate-limit";
 import { fail, jsonResponse } from "../../_shared/api-response";
@@ -21,7 +21,8 @@ import {
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
 import { requireStepUp } from "../../identity-access/application/mfa-session-assurance";
-import type { Validated } from "../domain/master-data-validation";
+import type { FieldError, Validated } from "../domain/master-data-validation";
+import { checkBodyTexts, checkText } from "../domain/text-input";
 
 /** The largest body a master data write takes. The biggest one, 100 village codes, is about 2 KiB. */
 export const MASTER_DATA_BODY_LIMIT_BYTES = 16 * 1024;
@@ -49,14 +50,30 @@ export type ListParams = {
   cursor: KeysetCursor | null;
 };
 
+/** The words of a list's `search`, `null` for none, or the 400 to answer with. */
+export function readSearch(url: URL): string | null | Response {
+  const given = url.searchParams.get("search") ?? "";
+  const { text, errors } = checkText("search", given);
+
+  if (errors.length > 0) {
+    return validationFailed(errors);
+  }
+
+  if (given.length > SEARCH_MAX_LENGTH) {
+    return fail(400, "VALIDATION_ERROR", "search is too long.");
+  }
+
+  return text.trim() || null;
+}
+
 /** `search`, `limit` and `cursor` of the list operations, or the 400 to answer with. */
 export function parseListParams(url: URL): ListParams | Response {
-  const search = url.searchParams.get("search");
+  const search = readSearch(url);
   const limitText = url.searchParams.get("limit");
   const cursorText = url.searchParams.get("cursor");
 
-  if (search && search.length > SEARCH_MAX_LENGTH) {
-    return fail(400, "VALIDATION_ERROR", "search is too long.");
+  if (search instanceof Response) {
+    return search;
   }
 
   let limit: number = DEFAULT_MASTER_DATA_PAGE_SIZE;
@@ -77,11 +94,7 @@ export function parseListParams(url: URL): ListParams | Response {
     return fail(400, "VALIDATION_ERROR", "cursor is not valid.");
   }
 
-  return {
-    search: search && search.trim() ? search.trim() : null,
-    limit,
-    cursor
-  };
+  return { search, limit, cursor };
 }
 
 /** `%` and `_` in a search term are literal characters. */
@@ -104,9 +117,7 @@ export function readIdempotencyKey(request: Request): string | Response {
 }
 
 /** A 400 with the contract's `details.fields`. */
-export function validationFailed(
-  errors: readonly { field: string; message: string }[]
-): Response {
+export function validationFailed(errors: readonly FieldError[]): Response {
   return fail(
     400,
     "VALIDATION_ERROR",
@@ -119,7 +130,8 @@ export function validationFailed(
 /**
  * The key, then the capped and validated JSON body. The cap is the master data
  * operations' 16 KB unless the caller names a larger one (the cost lines of a duty
- * order, up to 300 rows).
+ * order, up to 300 rows). Every text in the body is checked first and handed on in the
+ * form it is stored in (REQ-081), so no operation can forget to.
  */
 export async function prepareWrite<T>(
   request: Request,
@@ -132,7 +144,7 @@ export async function prepareWrite<T>(
     return idempotencyKey;
   }
 
-  const read = await readCappedText(request, limitBytes);
+  const read = await readCappedBytes(request, limitBytes);
 
   if (read.tooLarge) {
     return bodyTooLargeResponse(limitBytes);
@@ -140,19 +152,31 @@ export async function prepareWrite<T>(
 
   let raw: unknown = null;
 
-  if (read.text.length > 0) {
+  if (read.bytes.length > 0) {
     try {
-      raw = JSON.parse(read.text);
+      // `fatal`: bytes that are not UTF-8 are an error, not a replacement character.
+      raw = JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(read.bytes)
+      );
     } catch {
       return fail(400, "VALIDATION_ERROR", "Request body must be valid JSON.");
     }
   }
 
-  const validation = validate(raw);
+  const texts = checkBodyTexts(raw);
+  const validation = validate(texts.value);
 
-  return validation.valid
-    ? { idempotencyKey, input: validation.value }
-    : validationFailed(validation.errors);
+  if (validation.valid && texts.errors.length === 0) {
+    return { idempotencyKey, input: validation.value };
+  }
+
+  // A field with a hidden character breaks its other rules because of it: one reason is enough.
+  const named = new Set(texts.errors.map((error) => error.field));
+  const others = validation.valid
+    ? []
+    : validation.errors.filter((error) => !named.has(error.field));
+
+  return validationFailed([...texts.errors, ...others]);
 }
 
 /** `429 RATE_LIMITED` with `Retry-After`, or `null` when the person is within the ceiling. */
