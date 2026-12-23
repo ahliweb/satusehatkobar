@@ -35,9 +35,11 @@ import {
   TEXTS_OF_SEVERAL_LINES
 } from "../src/modules/ssk/domain/text-input";
 import {
+  contractRouteFiles,
   contractTexts,
   SSK_ROUTES,
-  sskRouteFiles
+  sskRouteFiles,
+  textsOf
 } from "./support/ssk-contract-texts";
 import { HOSTILE_TEXTS, type Verdict } from "./support/ssk-hostile-texts";
 
@@ -249,6 +251,28 @@ describe("the texts of a body (ALG-013 points 1, 3, 4 and 6)", () => {
 });
 
 describe("no path goes around the rule", () => {
+  test("the contract knows every route, so every text is in the lists of these tests", () => {
+    expect(sskRouteFiles.length).toBeGreaterThan(35);
+    expect(
+      sskRouteFiles.filter((file) => !contractRouteFiles.has(file))
+    ).toEqual([]);
+  });
+
+  test("a part of the contract that these tests cannot read is not passed over", () => {
+    const text = { type: "string" };
+
+    for (const schema of [
+      { oneOf: [text, { type: "null" }] },
+      { anyOf: [text] },
+      { allOf: [{ properties: { note: text } }] },
+      { additionalProperties: text },
+      { additionalProperties: true },
+      { properties: { open: { patternProperties: { "^x": text } } } }
+    ]) {
+      expect(() => textsOf(schema, "body")).toThrow("body");
+    }
+  });
+
   test("the texts of several lines are the ones that the contract marks", () => {
     const marked = contractTexts.filter((text) => text.lines);
 
@@ -487,6 +511,19 @@ describe("a search (TST-081-8)", () => {
         value: { search: "Caf\u00e9" }
       });
     }
+  });
+
+  test("its length is counted in that form, and a longer one is refused on the field too", async () => {
+    expect(readSearch(listUrl("e\u0301".repeat(60)))).toBe("\u00e9".repeat(60));
+
+    const { status, fields } = await refusalOf(
+      readSearch(listUrl("e".repeat(101)))
+    );
+
+    expect(status).toBe(400);
+    expect(fields).toEqual([
+      { field: "search", message: "Isian ini terlalu panjang." }
+    ]);
   });
 
   test("no search, or an empty one, stays no search", () => {

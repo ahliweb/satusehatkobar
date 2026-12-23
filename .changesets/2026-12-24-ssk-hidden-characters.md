@@ -10,6 +10,7 @@ Any text could carry characters that nobody can see (issue #276, REQ-081). A mar
 
 - Every write of the SSK API, every search and the plan of `bun run ssk:bootstrap` go through one shared check. Control characters, marks of the writing direction, characters without width and halves of a surrogate pair are refused with `400 VALIDATION_ERROR`. `details.fields` names the field, the code `HIDDEN_CHARACTER` and the position, and never repeats the text.
 - Line breaks and tabs are taken in the four texts of several lines: the description of an agenda, the task and the basis of a duty order, and a reason. The contract marks them with `x-multiline`. A line break that a form sends as two characters is stored as one. A joined emoji is taken everywhere.
+- The screens show the words of the server at the field, with the place. The six forms that ask for a reason said only how long a reason must be, or that something failed, and a refused search looked like a list that could not be loaded.
 - Every text is stored in one form of each letter (Unicode NFC).
 - A text that is pasted on an SSK screen is cleaned in front of the writer, with the number of characters below the field, and undo takes the paste back. An ordinary paste goes in without a notice.
 - A request body that is not valid UTF-8, or that is nested more than eight levels deep, is refused.

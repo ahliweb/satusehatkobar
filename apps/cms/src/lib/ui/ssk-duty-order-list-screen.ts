@@ -216,7 +216,8 @@ export function mountSskDutyOrderList(
         {
           denied: text.listDenied,
           loadError: say("listError"),
-          retry: say("retry")
+          retry: say("retry"),
+          search: say("fieldSearch")
         }
       );
 

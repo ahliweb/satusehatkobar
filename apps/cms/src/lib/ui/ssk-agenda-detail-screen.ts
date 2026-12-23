@@ -62,7 +62,8 @@ import {
   pill,
   section,
   standStill,
-  styled
+  styled,
+  wordsAbout
 } from "./ssk-ui-kit";
 
 export type SskAgendaDetailOptions = {
@@ -248,16 +249,14 @@ export function mountSskAgendaDetail(
 
         return;
       }
-      const wrongReason =
-        result.code === "VALIDATION_ERROR" &&
-        Array.isArray(result.details?.fields);
+      const wrongReason = wordsAbout(result, "reason");
 
       reasonDialog.refuse(
         state.reasonMode === mode,
         (reason) =>
           say(mode === "return" ? "notReturned" : "notCancelled", { reason }),
         wrongReason ? undefined : agendaFailureText(result, say),
-        wrongReason ? say("errReason") : undefined
+        wrongReason
       );
 
       return;

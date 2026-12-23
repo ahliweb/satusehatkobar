@@ -84,6 +84,7 @@ import {
   toolRow,
   versionState,
   wibToday,
+  wordsAbout,
   type FieldSpec,
   type SubmitContext
 } from "./ssk-ui-kit";
@@ -995,10 +996,8 @@ export function mountSskDocumentIssue(
     );
 
     if (!result.ok) {
-      const wrongReason = result.code === "VALIDATION_ERROR";
-      const message = wrongReason
-        ? say("errRevokeReason")
-        : refusalText(result);
+      const wrongReason = wordsAbout(result, "reason");
+      const message = wrongReason ?? refusalText(result);
 
       if (form.isConnected) {
         showErrors(

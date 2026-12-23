@@ -325,7 +325,7 @@ export function mountSskDocumentList(
         append ? ledgerMore : ledgerBody,
         result,
         append ? "data-ssk-more-entries" : "data-ssk-retry-ledger",
-        problemWords
+        { ...problemWords, search: say("ledgerSearch") }
       );
 
       return;

@@ -1,9 +1,9 @@
 /**
- * REQ-049 and REQ-080 on paper: how many A4 pages a letter takes, what is on them and
- * where its logos stand, in a real browser with the real print sheet and the content
- * policy of the print operation. The letters are made by the product's own
- * functions from synthetic facts, so no server and no database takes part; the page and
- * the sheet are answered by the test itself. What the rows say is proved by
+ * REQ-049 and REQ-080 on paper: how many A4 pages a letter takes, what is on them, in
+ * which lines (TST-081-11) and where its logos stand, in a real browser with the real
+ * print sheet and the content policy of the print operation. The letters are made by the
+ * product's own functions from synthetic facts, so no server and no database takes part;
+ * the page and the sheet are answered by the test itself. What the rows say is proved by
  * `tests/ssk-document-issue.test.ts`, and that they come from the approved round by
  * `tests/integration/ssk-issuance-db.integration.test.ts`.
  */
@@ -247,6 +247,19 @@ test.describe("REQ-049 Bentuk cetak", () => {
       "VII. Catatan lain-lain",
       /^VIII\. PERHATIAN: PPK /
     ]);
+  });
+
+  test("TST-081-11 a basis and a task of several lines keep them on paper", async ({
+    page
+  }) => {
+    const written = "1. Persiapan\n2. Pelaksanaan\n3. Laporan";
+
+    await openLetter(page, { ...ST, basisText: written, taskText: written });
+    await page.emulateMedia({ media: "print" });
+    // The lines that are seen, not the ones that are in the document.
+    const read = await page.locator("body").innerText();
+
+    expect(read.split(written)).toHaveLength(3);
   });
 
   test("a value nobody recorded leaves the page count as it is", async ({
