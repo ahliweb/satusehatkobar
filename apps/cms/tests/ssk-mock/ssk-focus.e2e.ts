@@ -1,0 +1,774 @@
+/**
+ * Rule 14 of docs/ssk/ux.md for the keyboard (issue S1/36): after an action the reader
+ * goes on where the action was. The guard of the platform switches a button off while its
+ * request runs, and a browser takes the focus from a button that is switched off, drawn
+ * again or gone. So the focus has to come back: to the same control, else to the row it
+ * belonged to, else to the heading of its section, else to the message of what was done.
+ *
+ * Every answer is held back until the browser has let go of the button. Without that, a
+ * check that runs before the loss would pass on a screen that loses the focus.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+import { startHarness } from "./harness";
+import { hold } from "./helpers";
+
+let harness: Awaited<ReturnType<typeof startHarness>>;
+
+test.beforeAll(async () => {
+  harness = await startHarness();
+});
+test.afterAll(() => harness.stop());
+test.beforeEach(async ({ request }) => {
+  await request.get(`${harness.origin}/__harness/reset`);
+});
+
+const ID = (n: number): string =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const API = "/api/v1/ssk";
+const UNITS = `${API}/units`;
+const HOLDERS = `${API}/office-holders`;
+const POSITIONS = `${API}/staff-positions`;
+const AGENDAS = `${API}/agendas`;
+const ORDERS = `${API}/duty-orders`;
+const TASKS = `${API}/approval-tasks`;
+const POLICIES = `${API}/approval-policies`;
+const TEMPLATES = `${API}/document-templates`;
+const LEDGER = `${API}/document-numbers`;
+const FEBRUARY = "?today=2027-02-01";
+const REASON = "Alasan contoh yang cukup panjang.";
+
+const UNIT = {
+  id: ID(101),
+  name: "Bidang Contoh A",
+  orgLevel: "dinas",
+  letterCode: "BID-A"
+};
+const AGENDA = {
+  id: ID(201),
+  unit: UNIT,
+  title: "Supervisi imunisasi di Puskesmas Contoh 1",
+  description: null,
+  startsAt: "2027-02-08T01:00:00Z",
+  endsAt: "2027-02-09T08:00:00Z",
+  locationText: "Puskesmas Contoh 1",
+  regionCode: null,
+  status: "proposed",
+  activeDutyOrders: 0,
+  createdByMe: false,
+  rowVersion: 3
+};
+const ORDER = {
+  id: ID(501),
+  trackingCode: "ST-7K3QF",
+  unit: UNIT,
+  agendaId: AGENDA.id,
+  title: AGENDA.title,
+  taskText: "Melaksanakan supervisi pencatatan imunisasi.",
+  basisText: "Dasar contoh",
+  startsOn: "2027-02-12",
+  endsOn: "2027-02-14",
+  members: [
+    {
+      id: ID(401),
+      employmentId: ID(301),
+      name: "Pegawai Contoh 01",
+      nipMasked: "••••••••••••••0001",
+      rankGrade: "Penata, III/c",
+      positionTitle: "Pengelola Program Contoh",
+      unitName: UNIT.name,
+      isLead: true
+    }
+  ],
+  destinations: [
+    {
+      placeText: "Puskesmas Contoh 1",
+      regionCode: null,
+      arriveOn: "2027-02-12",
+      leaveOn: "2027-02-13"
+    }
+  ],
+  hasCost: false,
+  status: "draft",
+  currentRound: 0,
+  activeStep: null,
+  rowVersion: 2
+};
+const ORDER_ITEM = {
+  id: ORDER.id,
+  trackingCode: ORDER.trackingCode,
+  title: ORDER.title,
+  unitName: UNIT.name,
+  startsOn: ORDER.startsOn,
+  endsOn: ORDER.endsOn,
+  memberCount: 1,
+  hasCost: false,
+  status: "approved",
+  activeRoleLabel: null
+};
+const TASK = {
+  id: ID(601),
+  dutyOrder: { ...ORDER_ITEM, status: "in_review" },
+  stepNo: 1,
+  roleLabel: "Kepala Bidang Contoh A",
+  openedAt: "2027-02-01T03:12:00Z",
+  isLate: false,
+  contentSha256: "a".repeat(64),
+  hasOverlapWarning: false
+};
+const POLICY = {
+  id: ID(852),
+  orgLevel: "dinas",
+  version: 2,
+  status: "draft",
+  effectiveFrom: null,
+  draftedByMe: false,
+  steps: [
+    {
+      stepNo: 1,
+      roleKey: "final_approver",
+      unitSource: "institution",
+      condition: "always",
+      isFinal: true,
+      maxWaitWorkDays: null
+    }
+  ]
+};
+const TEMPLATE = {
+  id: ID(872),
+  documentType: "st",
+  version: 2,
+  status: "draft",
+  legalBasis: "Perbup 7/2025, Lampiran I",
+  signerTitle: null,
+  effectiveFrom: null,
+  draftedByMe: false,
+  blocks: [{ kind: "heading", text: "SURAT TUGAS" }]
+};
+const LETTER = {
+  id: ID(701),
+  dutyOrderId: ORDER.id,
+  documentType: "st",
+  memberId: null,
+  number: "CONTOH/014/BID-A/2027",
+  datedOn: "2027-02-03",
+  templateVersion: 1,
+  status: "issued",
+  contentSha256: "b".repeat(64),
+  signedFile: null as unknown,
+  revokeReason: null
+};
+const SIGNED = {
+  id: ID(751),
+  fileSha256: "c".repeat(64),
+  byteSize: 2048,
+  scanStatus: "pending",
+  uploadedAt: "2027-02-04T04:00:00Z"
+};
+const ENTRY = {
+  id: ID(951),
+  documentId: LETTER.id,
+  documentType: "st",
+  formatted: LETTER.number,
+  year: 2027,
+  status: "issued",
+  voidReason: null
+};
+const PERSON = {
+  employmentId: ID(301),
+  name: "Pegawai Contoh 01",
+  nipMasked: null,
+  unitId: UNIT.id,
+  unitName: UNIT.name,
+  jobTitle: null,
+  current: null,
+  upcoming: null
+};
+
+/** Answers the next request of this method to this path. */
+async function answer(page: Page, method: string, path: string, data: unknown) {
+  await page.request.post(`${harness.origin}/__harness/force`, {
+    data: {
+      method,
+      path,
+      response: {
+        status: 200,
+        body: { success: true, data, meta: { correlationId: "corr-mock" } }
+      }
+    }
+  });
+}
+
+const answerList = (
+  page: Page,
+  path: string,
+  items: unknown[],
+  nextCursor: string | null = null
+) => answer(page, "GET", path, { items, nextCursor });
+
+const visit = (page: Page, path: string) =>
+  page.goto(`${harness.origin}${path}`);
+
+/**
+ * Presses a control with the keyboard. `path` is what it asks the server for: the answer
+ * comes only once the browser has taken the focus away.
+ */
+async function press(
+  page: Page,
+  control: string,
+  path?: string,
+  kind: "writes" | "reads" = "writes"
+) {
+  const release = path ? await hold(page, path, kind) : null;
+
+  await page.locator(control).first().press("Enter");
+  if (!release) return;
+  await expect(page.locator("body")).toBeFocused();
+  release();
+}
+
+type Case = {
+  name: string;
+  run: (page: Page) => Promise<unknown>;
+  /** Where the keyboard goes on. */
+  at: string;
+};
+
+const fillAgenda = async (page: Page) => {
+  await page.locator("#ssk-agenda-unitId").selectOption(UNIT.id);
+  await page.locator("#ssk-agenda-title").fill("Rapat contoh");
+  await page.locator("#ssk-agenda-startsAt").fill("2027-02-08T08:00");
+  await page.locator("#ssk-agenda-endsAt").fill("2027-02-08T10:00");
+  await page.locator("#ssk-agenda-locationText").fill("Ruang rapat contoh");
+};
+
+const SAME_CONTROL: Case[] = [
+  {
+    name: "the next month of the agendas",
+    run: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await press(page, "[data-ssk-shift='1']", `${AGENDAS}?**`, "reads");
+    },
+    at: "[data-ssk-shift='1']"
+  },
+  {
+    name: "a day of the calendar",
+    run: async (page) => {
+      await answerList(page, AGENDAS, [AGENDA]);
+      await visit(page, `/agendas${FEBRUARY}`);
+      await press(page, "[data-ssk-day='2027-02-08']");
+      await expect(page.locator("[data-ssk-clear-day]")).toBeVisible();
+    },
+    at: "[data-ssk-day='2027-02-08']"
+  },
+  {
+    name: "a search among the agendas",
+    run: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await press(page, "#ssk-agenda-search", `${AGENDAS}?**`, "reads");
+    },
+    at: "#ssk-agenda-search"
+  },
+  {
+    name: "a new agenda",
+    run: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await expect(page.locator("#ssk-agenda-unitId option")).not.toHaveCount(
+        1
+      );
+      await fillAgenda(page);
+      await press(page, "#ssk-agenda-submit", AGENDAS);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-agenda-submit"
+  },
+  {
+    name: "a search among the duty orders",
+    run: async (page) => {
+      await visit(page, "/duty-orders");
+      await press(page, "#ssk-duty-search-submit", `${ORDERS}?**`, "reads");
+    },
+    at: "#ssk-duty-search-submit"
+  },
+  {
+    name: "a filter of the number book",
+    run: async (page) => {
+      await visit(page, "/documents");
+      await press(page, "#ssk-doc-ledger-apply", `${LEDGER}?**`, "reads");
+    },
+    at: "#ssk-doc-ledger-apply"
+  },
+  {
+    name: "a filter of the positions",
+    run: async (page) => {
+      await visit(page, "/staff-positions");
+      await press(
+        page,
+        "#ssk-position-filter button",
+        `${POSITIONS}?**`,
+        "reads"
+      );
+    },
+    at: "#ssk-position-filter button"
+  },
+  {
+    name: "a draft of an approval flow",
+    run: async (page) => {
+      await visit(page, `/policies${FEBRUARY}`);
+      await press(page, "#ssk-policy-submit", POLICIES);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-policy-submit"
+  },
+  {
+    name: "a draft of a template",
+    run: async (page) => {
+      await visit(page, `/templates${FEBRUARY}`);
+      await page.locator("[data-ssk-standard-blocks]").click();
+      await page.locator("#ssk-template-legalBasis").fill(TEMPLATE.legalBasis);
+      await press(page, "#ssk-template-submit", TEMPLATES);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-template-submit"
+  },
+  {
+    name: "a work area",
+    run: async (page) => {
+      await visit(page, "/");
+      await press(page, "[data-ssk-areas]");
+      await press(page, "#ssk-areas-submit", `${UNITS}/*/service-areas`);
+      await expect(page.locator("#ssk-areas-flash")).toBeVisible();
+    },
+    at: "#ssk-areas-submit"
+  }
+];
+
+const ROW: Case[] = [
+  {
+    name: "leaving the form of a unit",
+    run: async (page) => {
+      await visit(page, "/");
+      await press(page, "[data-ssk-edit-unit]");
+      await expect(page.locator("#ssk-unit-unitKind")).toBeFocused();
+      await press(page, "[data-ssk-cancel-edit]");
+    },
+    at: "[data-ssk-edit-unit]"
+  },
+  {
+    name: "saving a unit",
+    run: async (page) => {
+      await visit(page, "/");
+      await press(page, "[data-ssk-edit-unit]");
+      await press(page, "#ssk-unit-submit", `${UNITS}/*`);
+      await expect(page.locator("#ssk-units-flash")).toBeVisible();
+    },
+    at: "[data-ssk-edit-unit]"
+  },
+  {
+    name: "publishing an approval flow",
+    run: async (page) => {
+      await answerList(page, POLICIES, [POLICY]);
+      await visit(page, `/policies${FEBRUARY}`);
+      await press(page, "[data-ssk-publish-policy]");
+      await page.locator("#ssk-publish-effectiveFrom").fill("2027-04-01");
+      const published = {
+        ...POLICY,
+        status: "published",
+        effectiveFrom: "2027-04-01"
+      };
+
+      await answerList(page, POLICIES, [published]);
+      await press(page, "#ssk-publish-submit", `${POLICIES}/*/publish`);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: `[data-ssk-draft-from-policy="${POLICY.id}"]`
+  },
+  {
+    name: "publishing a template",
+    run: async (page) => {
+      await answerList(page, TEMPLATES, [TEMPLATE]);
+      await visit(page, `/templates${FEBRUARY}`);
+      await press(page, "[data-ssk-publish-template]");
+      await page.locator("#ssk-publish-effectiveFrom").fill("2027-04-01");
+      const published = {
+        ...TEMPLATE,
+        status: "published",
+        effectiveFrom: "2027-04-01"
+      };
+
+      await answerList(page, TEMPLATES, [published]);
+      await press(page, "#ssk-publish-submit", `${TEMPLATES}/*/publish`);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: `[data-ssk-draft-from-template="${TEMPLATE.id}"]`
+  },
+  {
+    name: "a day that is no longer chosen",
+    run: async (page) => {
+      await answerList(page, AGENDAS, [AGENDA]);
+      await visit(page, `/agendas${FEBRUARY}`);
+      await press(page, "[data-ssk-day='2027-02-08']");
+      await press(page, "[data-ssk-clear-day]");
+      await expect(page.locator("[data-ssk-clear-day]")).toHaveCount(0);
+    },
+    at: "[data-ssk-day='2027-02-08']"
+  },
+  {
+    name: "closing the panel of a letter",
+    run: async (page) => {
+      await openLetters(page);
+      await press(page, "[data-ssk-revoke]");
+      await expect(page.locator("#ssk-doc-reason")).toBeFocused();
+      await press(page, "[data-ssk-close-panel]");
+    },
+    at: `[data-ssk-revoke="${LETTER.id}"]`
+  },
+  {
+    name: "the signed file of a letter",
+    run: async (page) => {
+      await openLetters(page);
+      await press(page, "[data-ssk-upload]");
+      await page.locator("#ssk-doc-file").setInputFiles({
+        name: "st.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7\n%%EOF\n")
+      });
+      await answerLetters(page, { ...LETTER, signedFile: SIGNED });
+      await press(
+        page,
+        "#ssk-doc-upload-send",
+        `/documents/${LETTER.id}/signed-files`
+      );
+      await expect(page.locator("#ssk-doc-flash")).toBeVisible();
+    },
+    at: `[data-ssk-upload="${LETTER.id}"]`
+  },
+  {
+    name: "revoking a letter",
+    run: async (page) => {
+      await openLetters(page);
+      await press(page, "[data-ssk-revoke]");
+      await page.locator("#ssk-doc-reason").fill(REASON);
+      await answerLetters(page, {
+        ...LETTER,
+        status: "revoked",
+        revokeReason: REASON
+      });
+      await press(
+        page,
+        "#ssk-doc-revoke-send",
+        `/documents/${LETTER.id}/revoke`
+      );
+      await expect(page.locator("#ssk-doc-flash")).toBeVisible();
+    },
+    at: `[data-ssk-print="${LETTER.id}"]`
+  }
+];
+
+const HEADING: Case[] = [
+  {
+    name: "a term that has ended",
+    run: async (page) => {
+      await visit(page, "/");
+      await press(page, "[data-ssk-revoke]");
+      await page.locator("#ssk-revoke-reason").fill(REASON);
+      await answerList(page, HOLDERS, []);
+      await press(page, "#ssk-revoke-submit", `${HOLDERS}/*/revoke`);
+      await expect(page.locator("#ssk-holders-flash")).toBeVisible();
+    },
+    at: "#ssk-holders-heading"
+  },
+  {
+    name: "an agenda that was confirmed",
+    run: async (page) => {
+      await openAgenda(page, AGENDA);
+      await press(page, "#ssk-agenda-confirm", `/${AGENDA.id}/confirm`);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-agenda-summary-heading"
+  },
+  {
+    name: "an agenda that was changed",
+    run: async (page) => {
+      await openAgenda(page, { ...AGENDA, status: "draft", createdByMe: true });
+      await press(page, "#ssk-agenda-edit");
+      await press(page, "#ssk-agendaedit-submit", `${AGENDAS}/${AGENDA.id}`);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-agenda-summary-heading"
+  },
+  {
+    name: "a list that could be read the second time",
+    run: async (page) => {
+      await page.request.post(`${harness.origin}/__harness/force`, {
+        data: { method: "GET", path: UNITS, code: "INTERNAL_ERROR" }
+      });
+      await visit(page, "/");
+      await press(page, "[data-ssk-retry-units]", `${UNITS}?**`, "reads");
+      await expect(page.locator("#ssk-units-table")).toBeVisible();
+    },
+    at: "#ssk-units-heading"
+  }
+];
+
+const MESSAGE: Case[] = [
+  {
+    name: "a submitted duty order",
+    run: async (page) => {
+      await answer(page, "GET", `${ORDERS}/${ORDER.id}`, ORDER);
+      await visit(page, `/duty-order?id=${ORDER.id}`);
+      await page.locator("#ssk-duty-step-review").click();
+      await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+      await answer(page, "GET", `${ORDERS}/${ORDER.id}`, {
+        ...ORDER,
+        status: "in_review"
+      });
+      await press(page, "#ssk-duty-submit", `/${ORDER.id}/submit`);
+    },
+    at: "#ssk-duty-flash"
+  },
+  {
+    name: "a decision",
+    run: async (page) => {
+      await answerList(page, TASKS, [TASK]);
+      await answer(page, "GET", `${ORDERS}/${ORDER.id}`, {
+        ...ORDER,
+        status: "in_review"
+      });
+      await visit(page, `/approvals?task=${TASK.id}`);
+      await page.locator("#ssk-decide-approve").check();
+      await press(page, "#ssk-decide-send", `/${TASK.id}/decisions`);
+    },
+    at: "#ssk-approval-flash"
+  },
+  {
+    name: "letters that were issued",
+    run: async (page) => {
+      await openLetters(page, []);
+      await press(page, "#ssk-doc-issue-send", `/${ORDER.id}/documents`);
+    },
+    at: "#ssk-doc-flash"
+  }
+];
+
+/** A list of which the reader asks for the rest, with a control in each row. */
+const LISTS = [
+  {
+    name: "units",
+    page: "/",
+    path: UNITS,
+    first: { ...UNIT, unitKind: "bidang", status: "active", rowVersion: 1 },
+    more: "[data-ssk-more-units]",
+    row: "[data-ssk-edit-unit]"
+  },
+  {
+    name: "agendas",
+    page: `/agendas${FEBRUARY}`,
+    path: AGENDAS,
+    first: AGENDA,
+    more: "[data-ssk-more-agendas]",
+    row: "#ssk-agenda-table a"
+  },
+  {
+    name: "duty orders",
+    page: "/duty-orders",
+    path: ORDERS,
+    first: ORDER_ITEM,
+    more: "[data-ssk-more]",
+    row: "#ssk-duty-table a"
+  },
+  {
+    name: "duty orders that wait for a decision",
+    page: "/approvals",
+    path: TASKS,
+    first: TASK,
+    more: "[data-ssk-more]",
+    row: "#ssk-approval-table a"
+  },
+  {
+    name: "approval flows",
+    page: `/policies${FEBRUARY}`,
+    path: POLICIES,
+    first: { ...POLICY, status: "published", effectiveFrom: "2027-01-01" },
+    more: "[data-ssk-more-policies]",
+    row: "[data-ssk-draft-from-policy]"
+  },
+  {
+    name: "templates",
+    page: `/templates${FEBRUARY}`,
+    path: TEMPLATES,
+    first: { ...TEMPLATE, status: "published", effectiveFrom: "2027-01-01" },
+    more: "[data-ssk-more-templates]",
+    row: "[data-ssk-draft-from-template]"
+  },
+  {
+    name: "duty orders with letters",
+    page: "/documents",
+    path: ORDERS,
+    first: ORDER_ITEM,
+    more: "[data-ssk-more-orders]",
+    row: "#ssk-doc-orders-table a"
+  },
+  {
+    name: "numbers",
+    page: "/documents",
+    path: LEDGER,
+    first: ENTRY,
+    more: "[data-ssk-more-entries]",
+    row: "#ssk-doc-ledger-table a"
+  }
+];
+
+async function openAgenda(page: Page, agenda: typeof AGENDA) {
+  await answer(page, "GET", `${AGENDAS}/${AGENDA.id}`, agenda);
+  await visit(page, `/agenda?id=${AGENDA.id}`);
+}
+
+const answerLetters = (page: Page, ...documents: unknown[]) =>
+  answer(page, "GET", `${ORDERS}/${ORDER.id}/documents`, { documents });
+
+async function openLetters(
+  page: Page,
+  documents: unknown[] = [LETTER],
+  query = ""
+) {
+  await answer(page, "GET", `${ORDERS}/${ORDER.id}`, {
+    ...ORDER,
+    status: "approved"
+  });
+  await answerLetters(page, ...documents);
+  await answerList(page, TEMPLATES, [
+    { ...TEMPLATE, status: "published", effectiveFrom: "2026-01-01" }
+  ]);
+  await visit(page, `/document-order?id=${ORDER.id}${query}`);
+}
+
+for (const [kind, cases] of Object.entries({
+  "the same control": SAME_CONTROL,
+  "the row it was about": ROW,
+  "the heading of the section": HEADING,
+  "the message": MESSAGE
+})) {
+  test.describe(`the keyboard goes on at ${kind} after`, () => {
+    for (const { name, run, at } of cases) {
+      test(name, async ({ page }) => {
+        await run(page);
+        await expect(page.locator(at).first()).toBeFocused();
+      });
+    }
+  });
+}
+
+test.describe("the keyboard goes on at the first new row of", () => {
+  for (const list of LISTS) {
+    test(list.name, async ({ page }) => {
+      const others = [1, 2].map((n) => ({ ...list.first, id: ID(990 + n) }));
+
+      await answerList(page, list.path, [list.first], "next");
+      await visit(page, list.page);
+      await expect(page.locator(list.row)).toHaveCount(1);
+      await answerList(page, list.path, others);
+      await press(page, list.more, `${list.path}?**`, "reads");
+      await expect(page.locator(list.row)).toHaveCount(3);
+      await expect(page.locator(list.row).nth(1)).toBeFocused();
+    });
+  }
+});
+
+test.describe("a list that is drawn again under the reader", () => {
+  const second = {
+    ...PERSON,
+    employmentId: ID(302),
+    name: "Pegawai Contoh 02"
+  };
+  const rowOf = (person: typeof PERSON) =>
+    `[data-ssk-position-edit="${person.employmentId}"]`;
+
+  test("keeps the keyboard on the row that the reader has gone on to", async ({
+    page
+  }) => {
+    await answerList(page, POSITIONS, [PERSON, second]);
+    await visit(page, "/staff-positions");
+    const release = await hold(page, POSITIONS);
+
+    await press(page, rowOf(PERSON));
+    await page.locator("#ssk-position-positionTitle").fill("Analis Contoh");
+    await page.locator("#ssk-position-travelClass").selectOption("C");
+    await page.locator("#ssk-position-save").click();
+    await page.keyboard.press("Escape");
+    await page.locator(rowOf(second)).focus();
+    release();
+    await expect(page.locator("#ssk-position-flash")).toBeVisible();
+    await expect(page.locator(rowOf(second))).toBeFocused();
+  });
+
+  test("gives the keyboard back to the row whose dialog closes afterwards", async ({
+    page
+  }) => {
+    await answerList(page, POSITIONS, [PERSON, second]);
+    await visit(page, "/staff-positions");
+    const release = await hold(page, POSITIONS);
+
+    await press(page, rowOf(PERSON));
+    await page.locator("#ssk-position-positionTitle").fill("Analis Contoh");
+    await page.locator("#ssk-position-travelClass").selectOption("C");
+    await page.locator("#ssk-position-save").click();
+    await page.keyboard.press("Escape");
+    await press(page, rowOf(second));
+    release();
+    await expect(page.locator("#ssk-position-save")).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(rowOf(second))).toBeFocused();
+  });
+
+  test("keeps the keyboard on a letter while its file is being checked", async ({
+    page
+  }) => {
+    await openLetters(page, [{ ...LETTER, signedFile: SIGNED }], "&poll=300");
+    const letter = page.locator(`[data-ssk-print="${LETTER.id}"]`);
+
+    await letter.focus();
+    await answerLetters(page, {
+      ...LETTER,
+      status: "signed",
+      signedFile: { ...SIGNED, scanStatus: "clean" }
+    });
+    await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
+    await expect(letter).toBeFocused();
+  });
+});
+
+test.describe("an answer that comes late", () => {
+  test("leaves the keyboard where the reader has taken it", async ({
+    page
+  }) => {
+    await visit(page, `/policies${FEBRUARY}`);
+    const release = await hold(page, POLICIES);
+
+    await page.locator("#ssk-policy-submit").press("Enter");
+    await page.locator("[data-ssk-draft-from-policy]").first().focus();
+    const elsewhere = await page
+      .locator("[data-ssk-draft-from-policy]")
+      .first()
+      .getAttribute("data-ssk-draft-from-policy");
+
+    release();
+    await expect(page.locator("#ssk-flash")).toBeVisible();
+    await expect(
+      page.locator(`[data-ssk-draft-from-policy="${elsewhere}"]`)
+    ).toBeFocused();
+  });
+
+  test("does not scroll the page back to the button", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await visit(page, "/documents");
+    const release = await hold(page, `${LEDGER}?**`, "reads");
+
+    await page.locator("#ssk-doc-ledger-apply").press("Enter");
+    await expect(page.locator("body")).toBeFocused();
+    await page.evaluate(() => scrollTo(0, 0));
+    release();
+    await expect(page.locator("#ssk-doc-ledger-apply")).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+});
