@@ -2641,22 +2641,31 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
         [fx.dinasAdmin, [regionFor(true)]],
         [fx.pegawai, [regionFor(false)]],
         [fx.pkm1Admin, [regionFor(false), place("pkm1", true, own)]],
-        [fx.labAdmin, [regionFor(false), place("lab", true)]],
-        [
-          fx.auditor,
-          [
-            regionFor(false),
-            place("lab", false),
-            place("pkm1", false, own),
-            place("pkm2", false)
-          ]
-        ]
+        [fx.labAdmin, [regionFor(false), place("lab", true)]]
       ] as const) {
         const listed = await list(actor.token);
 
         expect(listed.status).toBe(200);
         expect(listed.body.data!.items).toEqual([...items]);
       }
+
+      // The auditor reads the whole tenant, with the units that earlier tests of this file
+      // made, and changes nothing in it.
+      const audited = (await list(fx.auditor.token)).body.data!.items;
+      const known: (string | undefined)[] = [
+        undefined,
+        fx.units.lab,
+        fx.units.pkm1,
+        fx.units.pkm2
+      ];
+
+      expect(audited.filter((item) => known.includes(item.unit?.id))).toEqual([
+        regionFor(false),
+        place("lab", false),
+        place("pkm1", false, own),
+        place("pkm2", false)
+      ]);
+      expect(audited.some((item) => item.canManage)).toBe(false);
     });
 
     test("TST-080-3: the regional logo is 403 for the administrator of another institution, a logo out of reach is 404 like an unknown one, and nothing changes", async () => {

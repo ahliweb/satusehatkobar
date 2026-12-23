@@ -24,10 +24,10 @@ import {
   restoreCsvCell
 } from "../../../lib/security/csv-formula";
 import type { CanonicalValue } from "./duty-order-snapshot";
-import { EXIT_TABLES } from "./exit-tables";
+import { EXIT_TABLES, type ExitPictureColumn } from "./exit-tables";
 
 export const EXIT_FORMAT = "ssk-exit-export";
-export const EXIT_FORMAT_VERSION = 3;
+export const EXIT_FORMAT_VERSION = 4;
 
 /** What the folder carries, stated in the manifest so a reader never has to guess. */
 export const EXIT_SCOPE_CODE = "full_costs_and_employee_numbers";
@@ -40,9 +40,10 @@ const tablesWithout = (...later: string[]) =>
 /**
  * The scope and the tables that belong to each format version. Version 1 is from before
  * ADR-SSK-0016: it left the costs out and masked the employee numbers. Version 2 is from
- * before the shared list of funding sources and account codes (REQ-079). A folder of an
- * earlier version can still be checked, no longer written. A table added to `EXIT_TABLES`
- * needs a new version here, or the folders written before it stop verifying.
+ * before the shared list of funding sources and account codes (REQ-079), version 3 from
+ * before the logos of the letterhead (REQ-080). A folder of an earlier version can still
+ * be checked, no longer written. A table added to `EXIT_TABLES` needs a new version here,
+ * or the folders written before it stop verifying.
  */
 export const EXIT_VERSIONS: ReadonlyMap<
   number,
@@ -55,7 +56,8 @@ export const EXIT_VERSIONS: ReadonlyMap<
       tables: tablesWithout(
         "awcms_ssk_duty_order_cost_lines",
         "awcms_ssk_duty_order_round_parts",
-        "awcms_ssk_budget_codes"
+        "awcms_ssk_budget_codes",
+        "awcms_ssk_logos"
       )
     }
   ],
@@ -63,7 +65,14 @@ export const EXIT_VERSIONS: ReadonlyMap<
     2,
     {
       scope: EXIT_SCOPE_CODE,
-      tables: tablesWithout("awcms_ssk_budget_codes")
+      tables: tablesWithout("awcms_ssk_budget_codes", "awcms_ssk_logos")
+    }
+  ],
+  [
+    3,
+    {
+      scope: EXIT_SCOPE_CODE,
+      tables: tablesWithout("awcms_ssk_logos")
     }
   ],
   [
@@ -234,6 +243,15 @@ export function snapshotText(value: CanonicalValue): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
+/** The file of a picture: named by its row, `.png` or `.jpg` by the type the row records. */
+export function picturePath(
+  directory: string,
+  rowId: string,
+  mediaType: string
+): string {
+  return `${directory}/${rowId}.${mediaType === "image/png" ? "png" : "jpg"}`;
+}
+
 // --- the manifest --------------------------------------------------------------------------
 
 export type ManifestTable = {
@@ -245,6 +263,8 @@ export type ManifestTable = {
   sha256: string;
   /** The `jsonb` columns that are NOT in the CSV and where their files are. */
   jsonColumns: { column: string; directory: string }[];
+  /** The picture that is NOT in the CSV, one file per row: see {@link picturePath}. */
+  picture?: ExitPictureColumn;
 };
 
 export type ManifestSnapshot = {

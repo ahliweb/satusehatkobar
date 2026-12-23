@@ -174,5 +174,5 @@ GRANT SELECT, INSERT, UPDATE ON awcms_ssk_logos TO awcms_app;
 
 -- The exit export carries every logo, also the ended ones, because issued letters name
 -- them (`domain/exit-tables.ts`).
-GRANT SELECT (id, tenant_id, unit_id, media_type, width_px, height_px, content, content_sha256, created_at, created_by, retired_at, retired_by)
+GRANT SELECT (id, tenant_id, unit_id, media_type, width_px, height_px, content_sha256, created_at, created_by, retired_at, retired_by, content)
   ON awcms_ssk_logos TO awcms_ssk_export;

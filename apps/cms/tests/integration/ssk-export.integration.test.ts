@@ -10,7 +10,8 @@
  *   - the folder verifies offline, and tampering, a stray file and a missing file do not;
  *   - the data is complete and exact: the CSV of every table, read back with nothing but
  *     the CSV reader into an EMPTY schema, equals the source row by row, every JSON file
- *     equals its column, and the signed originals are byte for byte what was stored;
+ *     equals its column, and the signed originals and the logos are byte for byte what was
+ *     stored;
  *   - TST-034-3, TST-035-3: the costs and the full employee numbers are among them and are
  *     more than zero, while `awcms_worker` is still refused them;
  *   - TST-036-3, TST-036-4: nothing leaves without an active operator of the tenant, whose
@@ -81,12 +82,13 @@ import {
   SskFileStoreError,
   type SskFileStore
 } from "../../src/modules/ssk/application/file-store";
+import { jpegHeader, pngImage } from "../support/ssk-logo-image";
 import { uploadSignedFile } from "../support/ssk-signed-file";
 import { SSK_EXPORT_ROLE_NAME } from "../../src/modules/ssk/domain/database-grants";
 import {
+  checksumList,
   parseCsvDocument,
   sha256OfBytes,
-  sha256OfText,
   type ExitManifest
 } from "../../src/modules/ssk/domain/exit-export";
 import {
@@ -106,6 +108,8 @@ const suite = integrationEnabled ? describe : describe.skip;
 const DATED_ON = "2027-02-03";
 const TENANT_B = "a1920000-0000-4000-8000-00000000000b";
 const encoder = new TextEncoder();
+const FIRST_REGION = pngImage(60, 72);
+const SECOND_REGION = pngImage(60, 72, [10, 120, 60]);
 
 let world: ApprovalWorld;
 /** The connection the export runs on, opened the way `bun run ssk:export` opens it. */
@@ -295,6 +299,28 @@ async function upload(
   });
 }
 
+/** A logo in force from now on, as an upload leaves it; the one it replaces has ended. */
+async function putLogo(
+  unitId: string | null,
+  mediaType: "image/png" | "image/jpeg",
+  content: Uint8Array
+): Promise<void> {
+  const by = world.users.auditor;
+
+  await getAdminSql().begin(async (tx) => {
+    await tx`
+      UPDATE awcms_ssk_logos SET retired_at = now(), retired_by = ${by}::uuid
+      WHERE tenant_id = ${TENANT} AND retired_at IS NULL
+        AND unit_id IS NOT DISTINCT FROM ${unitId}::uuid
+    `;
+    await tx`
+      INSERT INTO awcms_ssk_logos
+        (tenant_id, unit_id, media_type, width_px, height_px, content, created_by)
+      VALUES (${TENANT}, ${unitId}::uuid, ${mediaType}, 60, 72, ${content}, ${by}::uuid)
+    `;
+  });
+}
+
 const runScan = (store: SskFileStore) =>
   scanPendingFilesForTenant(getWorkerRoleSql(), TENANT, {
     store,
@@ -323,7 +349,7 @@ async function allText(dir: string): Promise<string> {
   const parts: string[] = [];
 
   for (const name of await walk(dir)) {
-    if (!name.endsWith(".pdf")) {
+    if (!/\.(pdf|png|jpg)$/.test(name)) {
       parts.push(await readFile(path.join(dir, name), "utf8"));
     }
   }
@@ -356,7 +382,13 @@ async function readManifest(dir: string) {
   ) as {
     exportId: string;
     scope: string;
-    tables: { table: string; rows: number; file: string; columns: string[] }[];
+    tables: {
+      table: string;
+      rows: number;
+      file: string;
+      columns: string[];
+      picture?: { column: string; directory: string };
+    }[];
     snapshots: {
       path: string;
       table: string;
@@ -435,12 +467,16 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     );
 
     // Document A: with costs, signed by a clean scan. Document B: no cost, its scan
-    // still waits (the scanner has not run), so its file is pending and withheld.
+    // still waits (the scanner has not run), so its file is pending and withheld. The
+    // regional logo is replaced between the two.
     store = memoryStore();
+    await putLogo(null, "image/png", FIRST_REGION);
+    await putLogo(world.units.pkm, "image/jpeg", jpegHeader(320, 200));
     documentA = await issuedDocument(true);
     bytesA = pdf("tst-exit-a");
     await upload(store.store, documentA, bytesA);
     await runScan(store.store);
+    await putLogo(null, "image/png", SECOND_REGION);
     documentB = await issuedDocument(false);
 
     // Another tenant with one unit, for isolation.
@@ -562,7 +598,8 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         "awcms_ssk_document_templates",
         "awcms_ssk_document_numbers",
         "awcms_ssk_documents",
-        "awcms_ssk_document_files"
+        "awcms_ssk_document_files",
+        "awcms_ssk_logos"
       ]) {
         expect(
           manifest.tables.find((t) => t.table === name)!.rows
@@ -604,6 +641,63 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       // Nothing waits for the scanner yet, so the run is complete.
       expect(result.status).toBe("complete");
       expect(manifest.files.every((file) => file.path !== null)).toBe(true);
+    });
+
+    test("every logo is a picture of its own, byte for byte, and a letter finds the one it was issued with, replaced or not", async () => {
+      const { out } = await exportTo();
+      const manifest = await readManifest(out);
+      const logos = (await getAdminSql()`
+        SELECT id, media_type, content FROM awcms_ssk_logos
+        WHERE tenant_id = ${TENANT}
+      `) as { id: string; media_type: string; content: Uint8Array }[];
+      const pictureOf = (logo: { id: string; media_type: string }) =>
+        `logos/${logo.id}.${logo.media_type === "image/png" ? "png" : "jpg"}`;
+
+      expect(logos.map((logo) => logo.media_type).sort()).toEqual([
+        "image/jpeg",
+        "image/png",
+        "image/png"
+      ]);
+      expect(
+        (await walk(out)).filter((name) => name.startsWith("logos/"))
+      ).toEqual(logos.map(pictureOf).sort());
+
+      for (const logo of logos) {
+        expect(
+          Buffer.from(logo.content).equals(
+            await readFile(path.join(out, pictureOf(logo)))
+          )
+        ).toBe(true);
+      }
+
+      // The manifest says where the column went that the CSV does not have.
+      const table = manifest.tables.find(
+        (entry) => entry.table === "awcms_ssk_logos"
+      )!;
+
+      expect(table.columns).not.toContain("content");
+      expect(table.picture).toEqual({ column: "content", directory: "logos" });
+
+      for (const [documentId, picture] of [
+        [documentA, FIRST_REGION],
+        [documentB, SECOND_REGION]
+      ] as const) {
+        const letter = JSON.parse(
+          await readFile(
+            path.join(out, `snapshots/documents/${documentId}.json`),
+            "utf8"
+          )
+        ) as { blocks: { logos?: { id: string; sha256: string }[] }[] };
+        const [named, ...others] = letter.blocks[0]!.logos!;
+
+        expect(others).toEqual([]);
+        expect(named!.sha256).toBe(sha256OfBytes(picture));
+        expect(
+          Buffer.from(picture).equals(
+            await readFile(path.join(out, `logos/${named!.id}.png`))
+          )
+        ).toBe(true);
+      }
     });
 
     test("a live file still waiting for the scanner is withheld and the run is partial", async () => {
@@ -961,6 +1055,23 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       return copy;
     }
 
+    /** The checksum list of the folder as it is now: who changed a file can change that too. */
+    async function rewriteChecksums(copy: string) {
+      const names = (await walk(copy)).filter((name) => name !== "SHA256SUMS");
+
+      await writeFile(
+        path.join(copy, "SHA256SUMS"),
+        checksumList(
+          await Promise.all(
+            names.map(async (name) => ({
+              path: name,
+              sha256: sha256OfBytes(await readFile(path.join(copy, name)))
+            }))
+          )
+        )
+      );
+    }
+
     test("a changed original, a changed table, a stray file, a missing file and a changed manifest each fail, by name", async () => {
       const copy = await copyOfExport();
       const manifest = await readManifest(copy);
@@ -1032,49 +1143,72 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       );
     });
 
-    test("a folder of format version 2, from before the shared budget codes, still verifies; one of today without that table does not", async () => {
+    test("a folder of an earlier format version still verifies with the tables of its time; a later one without them does not", async () => {
       const copy = await copyOfExport();
-      const added = "awcms_ssk_budget_codes";
-      const file = `tables/${added}.csv`;
       const manifestPath = path.join(copy, "manifest.json");
       const manifest = JSON.parse(
         await readFile(manifestPath, "utf8")
       ) as ExitManifest;
 
-      expect(manifest.formatVersion).toBe(3);
+      expect(manifest.formatVersion).toBe(4);
 
-      const without = async (formatVersion: number) => {
-        const text = JSON.stringify({
-          ...manifest,
-          formatVersion,
-          tables: manifest.tables.filter((table) => table.table !== added)
-        });
-
-        await writeFile(manifestPath, text);
+      const issuesAs = async (formatVersion: number) => {
         await writeFile(
-          path.join(copy, "SHA256SUMS"),
-          (await readFile(path.join(copy, "SHA256SUMS"), "utf8"))
-            .split("\n")
-            .filter((line) => !line.endsWith(`  ${file}`))
-            .map((line) =>
-              line.endsWith("  manifest.json")
-                ? `${sha256OfText(text)}  manifest.json`
-                : line
-            )
-            .join("\n")
+          manifestPath,
+          JSON.stringify({ ...manifest, formatVersion })
         );
+        await rewriteChecksums(copy);
 
         return (await verifyExportDirectory(copy)).issues;
       };
 
-      await rm(path.join(copy, file));
-      expect(await without(2)).toEqual([]);
-      expect(await without(3)).toEqual([
-        {
-          path: "manifest.json",
-          problem: "the tables are not those of this format version"
-        }
-      ]);
+      await rm(path.join(copy, "logos"), { recursive: true });
+
+      for (const [version, added] of [
+        [4, "awcms_ssk_logos"],
+        [3, "awcms_ssk_budget_codes"]
+      ] as const) {
+        await rm(path.join(copy, `tables/${added}.csv`));
+        manifest.tables = manifest.tables.filter(
+          (table) => table.table !== added
+        );
+        expect(await issuesAs(version - 1)).toEqual([]);
+        expect(await issuesAs(version)).toEqual([
+          {
+            path: "manifest.json",
+            problem: "the tables are not those of this format version"
+          }
+        ]);
+      }
+    });
+
+    test("a changed logo, a missing one and one that no row names are found, although the checksum list agrees with them", async () => {
+      const copy = await copyOfExport();
+      const [changed, missing] = (await walk(copy)).filter((name) =>
+        name.startsWith("logos/")
+      );
+      const stray = `logos/${randomUUID()}.png`;
+
+      await writeFile(path.join(copy, changed!), pngImage(60, 72, [1, 2, 3]));
+      await rm(path.join(copy, missing!));
+      await writeFile(path.join(copy, stray), FIRST_REGION);
+      await rewriteChecksums(copy);
+
+      const { issues } = await verifyExportDirectory(copy);
+
+      expect(issues).toHaveLength(3);
+      expect(issues).toContainEqual({
+        path: changed!,
+        problem: "the picture does not match the recorded SHA-256"
+      });
+      expect(issues).toContainEqual({
+        path: missing!,
+        problem: "the picture is missing"
+      });
+      expect(issues).toContainEqual({
+        path: stray,
+        problem: "present but not described by the manifest"
+      });
     });
 
     test("a folder that is not there fails by name", async () => {

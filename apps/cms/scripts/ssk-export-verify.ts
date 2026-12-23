@@ -4,8 +4,8 @@
  *
  * Checks a folder written by `bun run ssk:export` with nothing but the folder: every
  * file against `SHA256SUMS` and the manifest, every table's header and row count, every
- * letter and every round against the fingerprint the database recorded, and every signed
- * original against its recorded SHA-256 (rules in
+ * letter and every round against the fingerprint the database recorded, and every logo and
+ * every signed original against its recorded SHA-256 (rules in
  * `src/modules/ssk/application/exit-export-verify.ts`). Folders of format version 1, which
  * had no costs and masked numbers, verify too. It opens no database and no network
  * connection and changes nothing, so it can run on any copy, on any machine.
