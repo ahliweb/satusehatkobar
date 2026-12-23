@@ -19,6 +19,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -196,6 +197,7 @@ test.describe("REQ-032 Kebijakan alur berversi", () => {
     await page.locator("#ssk-publish-submit").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Versi diterbitkan.");
+    await expectInView(page.locator("#ssk-flash"));
     const log = await requests(page);
     const post = log.find(
       (entry) => entry.method === "POST" && entry.path.endsWith("/publish")
@@ -268,6 +270,7 @@ test.describe("REQ-032 Kebijakan alur berversi", () => {
     await page.locator("#ssk-policy-step-1-wait").fill("4");
     await page.locator("#ssk-policy-submit").click();
     await expect(page.locator("#ssk-flash")).toHaveText("Draf tersimpan.");
+    await expectInView(page.locator("#ssk-flash"));
 
     const log = await requests(page);
     const writes = log.filter((entry) => API_WRITES.includes(entry.method));
@@ -451,6 +454,7 @@ test.describe("REQ-032 Kebijakan alur berversi", () => {
     await dialog.locator("[data-stepup-confirm]").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Versi diterbitkan.");
+    await expectInView(page.locator("#ssk-flash"));
     const log = await requests(page);
     const posts = log.filter((entry) => entry.path.endsWith("/publish"));
     expect(posts).toHaveLength(2);
@@ -630,6 +634,7 @@ test.describe("REQ-029 Mengelola templat naskah", () => {
     await page.locator("#ssk-template-submit").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Draf tersimpan.");
+    await expectInView(page.locator("#ssk-flash"));
     const writes = (await requests(page)).filter((entry) =>
       API_WRITES.includes(entry.method)
     );

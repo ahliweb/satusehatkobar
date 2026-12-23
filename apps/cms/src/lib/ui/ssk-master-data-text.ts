@@ -74,6 +74,7 @@ export type SskUiTextKey =
   | "savedUnit"
   | "savedHolder"
   | "revokedHolder"
+  | "notRevoked"
   | "savedAreas"
   | "filterUnit"
   | "allUnits"
@@ -240,6 +241,7 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     savedUnit: t("The unit was saved."),
     savedHolder: t("The office holder was set."),
     revokedHolder: t("The term was ended."),
+    notRevoked: t("The term of {holder} was not ended. {reason}"),
     savedAreas: t("The work area was saved."),
     filterUnit: t("Show office holders of"),
     allUnits: t("All units"),

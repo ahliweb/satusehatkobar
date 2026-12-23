@@ -201,6 +201,7 @@ export function buildSskDocumentText(t: Translator["t"]) {
     errUploadState: t(
       "This letter cannot take a signed file now, for example because it was revoked."
     ),
+    notUploaded: t("The file for {number} was not saved. {reason}"),
     uploaded: t(
       "The file was uploaded and is being checked. The letter is signed once the check is clean."
     ),
@@ -220,6 +221,7 @@ export function buildSskDocumentText(t: Translator["t"]) {
       "Only the final approver of this duty order can revoke its letters."
     ),
     revoked: t("The letter was revoked. Its number stays in the book as void."),
+    notRevoked: t("The letter {number} was not revoked. {reason}"),
     stepUpTitle: t("Confirm it is you"),
     stepUpMessage: t("Enter the code of your authenticator app to continue."),
     stepUpCode: t("Authenticator code"),

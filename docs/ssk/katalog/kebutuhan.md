@@ -103,6 +103,7 @@ Sistem HARUS mengambil nama, NIP, pangkat, dan jabatan pelaksana dari data pegaw
 - **TST-007-1:** Given pegawai dipilih sebagai pelaksana, When ST diajukan, Then jabatan yang berlaku hari itu tersimpan dalam cuplikan ST.
 - **TST-007-2:** Given pelaksana naik jabatan setelah ST diajukan, When ST dicetak, Then jabatan pada cuplikan yang tampil.
 - **TST-007-3:** Given akhir masa kerja pegawai dicatat untuk pekan depan, When ST diajukan hari ini, Then ia tetap diterima sebagai pelaksana; mulai harinya ia ditolak.
+- **TST-007-4:** Given pelaksana di konsep ST yang tidak dapat dipilih lagi, When langkah Pelaksana disimpan atau ST diajukan, Then layar menyebut namanya dan menuntun ke barisnya, dan ST dapat diajukan sesudah ia dikeluarkan.
 
 ### REQ-008 Tujuan dan tanggal
 
@@ -147,6 +148,7 @@ Sistem HARUS mengunci isi ST dan menyimpan sidik jarinya (SHA-256) pada setiap p
 
 - **TST-011-1:** Given draf ST lengkap, When diajukan, Then status menjadi ditinjau dan isi tidak dapat diubah.
 - **TST-011-2:** Given penyetuju membuka tinjauan putaran 1, When ST sudah diajukan ulang sebagai putaran 2, Then keputusan atas putaran 1 ditolak sebagai usang.
+- **TST-011-3:** Given perubahan di sebuah langkah yang belum disimpan, When pembuat ST membuka langkah terakhir, Then layar menyebut langkah itu, dan ST baru dapat diajukan sesudah perubahannya disimpan.
 
 ### REQ-012 Membatalkan ST
 

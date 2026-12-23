@@ -15,9 +15,11 @@ import type {
   SskBudgetCodeKind,
   SskCostComponent,
   SskCostLineWrite,
+  SskCosts,
   SskDestination,
   SskDutyOrder,
-  SskDutyOrderStatus
+  SskDutyOrderStatus,
+  SskMember
 } from "./ssk-api-client";
 
 /** `2027-02-08`, a real calendar day. */
@@ -54,16 +56,18 @@ export function isEditable(status: SskDutyOrderStatus): boolean {
   return status === "draft" || status === "returned";
 }
 
-export type WizardStepId =
-  "basics" | "members" | "destinations" | "costs" | "review";
-
-export const WIZARD_STEPS: readonly WizardStepId[] = [
+/** The steps with a form, which save on their own; the last one checks and submits. */
+export const DRAFT_STEPS = [
   "basics",
   "members",
   "destinations",
-  "costs",
-  "review"
-];
+  "costs"
+] as const;
+export type DraftStep = (typeof DRAFT_STEPS)[number];
+
+export type WizardStepId = DraftStep | "review";
+
+export const WIZARD_STEPS: readonly WizardStepId[] = [...DRAFT_STEPS, "review"];
 
 // ---- step 1: basics --------------------------------------------------------------
 
@@ -351,19 +355,117 @@ export function checkCosts(values: CostsFormValues):
   };
 }
 
+// ---- what was typed, and what is saved -----------------------------------------------
+
+/** What the forms of the wizard hold, step by step. */
+export type WizardDraft = {
+  basics: BasicsValues;
+  members: Omit<SskMember, "id">[];
+  destinations: DestinationRow[];
+  costs: { rows: CostRow[]; departFrom: string; transportMode: string };
+};
+
+/** The order as saved, in the shape of the forms. */
+export function draftOf(
+  order: SskDutyOrder,
+  costs: SskCosts | null
+): WizardDraft {
+  return {
+    basics: {
+      title: order.title,
+      taskText: order.taskText,
+      basisText: order.basisText ?? "",
+      startsOn: order.startsOn,
+      endsOn: order.endsOn
+    },
+    members: order.members.map(({ id: _id, ...member }) => member),
+    destinations: order.destinations.map((destination) => ({
+      placeText: destination.placeText,
+      arriveOn: destination.arriveOn,
+      leaveOn: destination.leaveOn
+    })),
+    costs: {
+      rows: (costs?.lines ?? []).map((line) => ({
+        component: line.component,
+        memberId: line.memberId ?? "",
+        fundingSource: line.fundingSource,
+        accountCode: line.accountCode ?? "",
+        quantity: line.quantity,
+        unitLabel: line.unitLabel,
+        unitPrice: line.unitPrice
+      })),
+      departFrom: costs?.departFrom ?? "",
+      transportMode: costs?.transportMode ?? ""
+    }
+  };
+}
+
+/** One step as a save would send it, so that only a real change makes a difference. */
+function asSent(step: DraftStep, draft: WizardDraft): string {
+  const content =
+    step === "members"
+      ? draft.members.map((member) => [member.employmentId, member.isLead])
+      : step === "costs" && draft.costs.rows.length === 0
+        ? null
+        : draft[step];
+
+  return JSON.stringify(content, (name, value: unknown) =>
+    typeof value !== "string"
+      ? value
+      : name === "quantity" || name === "unitPrice"
+        ? (normalizeDecimal(value) ?? value)
+        : value.replaceAll("\r\n", "\n").trim()
+  );
+}
+
+/** TST-011-3: the steps that hold a change nobody saved. */
+export function unsavedSteps(
+  saved: WizardDraft,
+  typed: WizardDraft
+): DraftStep[] {
+  return DRAFT_STEPS.filter(
+    (step) => asSent(step, saved) !== asSent(step, typed)
+  );
+}
+
+/** The control of its step where a field that the server names is filled in. */
+export function controlOf(field: string): string {
+  const [list, index, name] = field.split(".");
+
+  switch (list) {
+    case "members":
+      return `ssk-duty-member-${index}-remove`;
+    case "destinations":
+      return `ssk-duty-dest-${index}-${name}`;
+    case "lines":
+      return `ssk-duty-line-${index}-${name}`;
+    default:
+      return `ssk-duty-${field}`;
+  }
+}
+
 // ---- step 5: review ------------------------------------------------------------------
 
+/** The parts of the order itself that can be missing, by the step that holds them. */
+const PART_STEP = {
+  title: "basics",
+  task: "basics",
+  basis: "basics",
+  period: "basics",
+  members: "members",
+  destinations: "destinations",
+  departFrom: "costs",
+  transportMode: "costs"
+} as const;
+export type MissingPart = keyof typeof PART_STEP;
+
 export type MissingItem =
-  | "title"
-  | "task"
-  | "basis"
-  | "period"
-  | "members"
-  | "destinations"
-  | "departFrom"
-  | "transportMode"
+  | MissingPart
   /** A cost line the server refused for its code; the index counts from zero. */
-  | `line.${number}.${BudgetCodeField}`;
+  | `line.${number}.${BudgetCodeField}`
+  /** An executor the server refused, by the employment. */
+  | `member.${string}`
+  | `unsaved.${DraftStep}`;
 
 /** The line and field of a missing item that is about a cost line. */
 export function costLineOfMissing(
@@ -374,6 +476,22 @@ export function costLineOfMissing(
   return match
     ? { index: Number(match[1]), field: match[2] as BudgetCodeField }
     : null;
+}
+
+/** The step where a missing item is put right. */
+export function stepOfMissing(item: MissingItem): DraftStep {
+  const [kind, name] = item.split(".");
+
+  switch (kind) {
+    case "line":
+      return "costs";
+    case "member":
+      return "members";
+    case "unsaved":
+      return name as DraftStep;
+    default:
+      return PART_STEP[item as MissingPart];
+  }
 }
 
 /** What the server calls a field, as a missing item. */
@@ -389,13 +507,23 @@ const SERVER_FIELD_ITEM: Record<string, MissingItem> = {
   transportMode: "transportMode"
 };
 
-/** One field of a refused submission as a missing item, when the review can name it. */
-export function serverMissingItem(field: string): MissingItem | null {
+/**
+ * One field of a refused submission as a missing item, when the review can name it.
+ * `members` are the executors of the order that was submitted, in its order.
+ */
+export function serverMissingItem(
+  field: string,
+  members: readonly Pick<SskMember, "employmentId">[]
+): MissingItem | null {
   const line = /^lines\.(\d+)\.(fundingSource|accountCode)$/.exec(field);
 
   if (line) {
     return `line.${Number(line[1])}.${line[2] as BudgetCodeField}`;
   }
+  const row = /^members\.(\d+)\./.exec(field);
+  const member = row && members[Number(row[1])];
+
+  if (member) return `member.${member.employmentId}`;
 
   return SERVER_FIELD_ITEM[field.split(".")[0] ?? ""] ?? null;
 }
@@ -436,6 +564,34 @@ export function missingForSubmission(
   }
 
   return out;
+}
+
+/**
+ * What keeps the order from being submitted, in the order of the steps: what is missing
+ * from it as saved and what the server refused. A step with a change that was not saved
+ * is named instead of what it misses, because only saving it shows what is left.
+ */
+export function missingItems(
+  order: SskDutyOrder,
+  costs: SskCosts | null,
+  refused: readonly MissingItem[],
+  typed: WizardDraft
+): MissingItem[] {
+  const unsaved = unsavedSteps(draftOf(order, costs), typed);
+  const items = [
+    ...missingForSubmission(order, costs),
+    ...refused.filter(
+      (item) =>
+        !item.startsWith("member.") ||
+        order.members.some((member) => item === `member.${member.employmentId}`)
+    )
+  ];
+
+  return DRAFT_STEPS.flatMap((step): MissingItem[] =>
+    unsaved.includes(step)
+      ? [`unsaved.${step}`]
+      : [...new Set(items)].filter((item) => stepOfMissing(item) === step)
+  );
 }
 
 /** The two sides of a conflict check the review shows apart: refused, and only noted. */

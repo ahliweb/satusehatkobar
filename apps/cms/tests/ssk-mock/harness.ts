@@ -28,7 +28,8 @@
  * It is a test and development aid, not product code: the real page is
  * `src/pages/admin/ssk-units.astro`, which has the admin layout and the real
  * session. The harness shares everything below the layout (the controller, the
- * client, the text, the admin stylesheets) and nothing else.
+ * client, the text, the admin stylesheets). Of the layout it has the frame only, an
+ * empty top bar and side bar, because the top bar covers what scrolls under it.
  *
  * `POST /__harness/force` with `{ "method": "POST", "path": "/api/v1/ssk/units",
  * "code": "DUPLICATE_CODE" }` makes the next matching request carry
@@ -124,9 +125,11 @@ export async function startHarness(port = 0) {
 <html lang="id" data-theme="light">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title><link rel="stylesheet" href="/styles.css"></head>
-<body><main id="main" class="admin-main"><h1>${title}</h1>
-<div id="${rootId}" data-ui-text='${attr(dictionary)}'></div></main>
-<script type="module" src="${script}"></script></body></html>`;
+<body class="admin-body"><div class="admin-shell"><header class="admin-topbar"></header>
+<div class="admin-layout"><div class="admin-sidebar"></div>
+<main id="main" class="admin-main"><div class="admin-page-head"><h1>${title}</h1></div>
+<div class="admin-page-body"><div id="${rootId}" data-ui-text='${attr(dictionary)}'></div></div></main>
+</div></div><script type="module" src="${script}"></script></body></html>`;
   const pages: Record<string, string> = {
     "/": shell(
       t("Units and office holders"),

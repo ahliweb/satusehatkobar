@@ -59,6 +59,7 @@ import {
   fill,
   formatCalendarDay,
   listProblem,
+  pageNotices,
   pill,
   section,
   select,
@@ -140,17 +141,7 @@ export function mountSskAgendaList(
     generation: 0
   };
 
-  const flash = el("p", {
-    id: "ssk-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-
-  function notify(message: string): void {
-    flash.textContent = message;
-    flash.hidden = false;
-  }
+  const notices = pageNotices("ssk-flash", "ssk-problem");
 
   // ---- the filter ----------------------------------------------------------
 
@@ -567,6 +558,7 @@ export function mountSskAgendaList(
 
   async function submitCreate(_: SubmitContext): Promise<void> {
     if (!createForm) return;
+    notices.clear();
     const body = createForm.validate();
 
     if (!body) return;
@@ -586,7 +578,6 @@ export function mountSskAgendaList(
       locationText: ""
     });
     createForm.clearErrors();
-    notify(say("savedAgenda"));
     // Show the draft where it was saved: its month, with no filter in the way.
     state.search = "";
     state.status = "";
@@ -595,13 +586,14 @@ export function mountSskAgendaList(
     state.allDates = false;
     state.month = monthOf(wibDayOf(result.data.startsAt));
     await loadAgendas();
+    notices.notify(say("savedAgenda"));
   }
 
   // ---- assemble ----------------------------------------------------------------
 
   fill(
     root,
-    flash,
+    ...notices.lines,
     el("p", { class: "cell-muted", id: "ssk-agenda-intro" }, say("listIntro")),
     section(
       "ssk-agendas",

@@ -35,6 +35,7 @@ import {
   formatCalendarDay,
   formHeading,
   listProblem,
+  pageNotices,
   pill,
   section,
   select,
@@ -89,32 +90,7 @@ export function mountSskStaffPositions(
 
   // ---- the list ------------------------------------------------------------------
 
-  /** A message above the list, until the next form opens or the list is read again. */
-  function notice(id: string, role: string, className: string): HTMLElement {
-    const node = el("p", { id, role, class: className });
-
-    node.hidden = true;
-
-    return node;
-  }
-
-  const flash = notice("ssk-position-flash", "status", "state-notice");
-  const problem = notice(
-    "ssk-position-problem",
-    "alert",
-    "state-notice state-notice--error"
-  );
-
-  function tell(node: HTMLElement, words: string): void {
-    node.textContent = words;
-    node.hidden = false;
-  }
-
-  function clearNotices(): void {
-    flash.hidden = true;
-    problem.hidden = true;
-  }
-
+  const notices = pageNotices("ssk-position-flash", "ssk-position-problem");
   const listBody = el("div", { id: "ssk-position-body" });
   const listMore = el("div", { id: "ssk-position-more" });
   const filterForm = el(
@@ -410,7 +386,7 @@ export function mountSskStaffPositions(
     // the person; the position is the one of the new unit when personnel data has it.
     const known = printed ?? entry.current ?? entry.upcoming;
 
-    clearNotices();
+    notices.clear();
     // A copy, so each opening is told from the one before, also for the same person.
     state.editing = { ...entry };
     formTitle.textContent = say("formTitle", { name: entry.name });
@@ -498,18 +474,10 @@ export function mountSskStaffPositions(
         )
       );
       const [first] = Object.values(refused);
-
       const reason = first ?? refusal(result);
-      const tellRefusal = (): void =>
-        tell(problem, say("notSaved", { name: entry.name, reason }));
 
-      if (stillOpen) {
-        show(refused, first ? undefined : reason);
-      } else if (dialog.open) {
-        dialog.addEventListener("close", tellRefusal, { once: true });
-      } else {
-        tellRefusal();
-      }
+      if (stillOpen) show(refused, first ? undefined : reason);
+      else notices.complain(say("notSaved", { name: entry.name, reason }));
 
       return;
     }
@@ -521,8 +489,7 @@ export function mountSskStaffPositions(
     );
     if (stillOpen) dialog.close();
     renderList();
-    tell(
-      flash,
+    notices.note(
       effectiveFrom > wibToday(now())
         ? say("savedLater", {
             name: result.data.name,
@@ -542,8 +509,7 @@ export function mountSskStaffPositions(
       say("heading"),
       el("p", { class: "cell-muted" }, say("intro")),
       filterForm,
-      flash,
-      problem,
+      ...notices.lines,
       listBody,
       listMore
     ),
@@ -566,7 +532,7 @@ export function mountSskStaffPositions(
       return;
     }
     box.removeAttribute("aria-invalid");
-    clearNotices();
+    notices.clear();
     state.search = search;
     state.missing = data.get("recorded") === "missing";
     await load(false);

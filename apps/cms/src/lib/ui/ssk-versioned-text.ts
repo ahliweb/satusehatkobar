@@ -60,6 +60,7 @@ export type SskVersionedTextKey =
   | "hintEffectiveFrom"
   | "errEffectiveFrom"
   | "publishedDone"
+  | "notPublished"
   | "selfDraftNote"
   | "immutableNote"
   | "draftFrom"
@@ -239,6 +240,7 @@ export function buildSskVersionedText(t: Translator["t"]): SskVersionedText {
     hintEffectiveFrom: t("Not before today."),
     errEffectiveFrom: t("Choose a date that is today or later."),
     publishedDone: t("Version published."),
+    notPublished: t("Version {version} was not published. {reason}"),
     selfDraftNote: t(
       "You drafted this version, so someone else must publish it."
     ),

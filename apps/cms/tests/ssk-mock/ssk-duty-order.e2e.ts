@@ -1,10 +1,11 @@
 /**
  * Stage 11.1 evidence of issue S1/11: every scenario of REQ-005 (TST-005-1,
- * TST-005-2), REQ-006 (TST-006-1, TST-006-2), REQ-007 (TST-007-1, TST-007-2),
- * REQ-008 (TST-008-1, TST-008-2), REQ-009 (TST-009-1, TST-009-2), REQ-010
- * (TST-010-1, TST-010-2), REQ-011 (TST-011-1), REQ-034 (TST-034-1, TST-034-2),
- * REQ-035 (TST-035-1) and REQ-051 (TST-051-1, TST-051-2) runs in a real browser
- * against the mock generated from the contract (`tools/ssk/mock.ts`), through the
+ * TST-005-2), REQ-006 (TST-006-1, TST-006-2), REQ-007 (TST-007-1, TST-007-2,
+ * TST-007-4), REQ-008 (TST-008-1, TST-008-2), REQ-009 (TST-009-1, TST-009-2),
+ * REQ-010 (TST-010-1, TST-010-2), REQ-011 (TST-011-1, TST-011-3), REQ-034
+ * (TST-034-1, TST-034-2), REQ-035 (TST-035-1) and REQ-051 (TST-051-1, TST-051-2)
+ * runs in a real browser against the mock generated from the contract
+ * (`tools/ssk/mock.ts`), through the
  * harness pages `/duty-orders` (UI-04), `/duty-order-new` (the form that starts a
  * draft) and `/duty-order?id=...` (UI-05 and UI-06).
  *
@@ -24,6 +25,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -45,6 +47,7 @@ const ORDER_PATH = `${ORDERS}/${ORDER}`;
 const COSTS_PATH = `${ORDER_PATH}/costs`;
 const CONFLICTS = "/api/v1/ssk/duty-conflicts";
 const NIP_MASKED = "••••••••••••••0001";
+const CANNOT_BE_CHOSEN = "Tidak dapat dipilih lagi. Keluarkan dari daftar.";
 
 const MEMBER_1 = {
   id: ID(401),
@@ -523,9 +526,11 @@ test.describe("step 1: basis and period", () => {
     await expect(page.locator("#ssk-duty-problem")).toContainText(
       "berubah sejak Anda membukanya"
     );
+    await expectInView(page.locator("#ssk-duty-problem"));
     await expect(page.locator("#ssk-duty-title")).toHaveValue(
       "Judul terbaru dari server"
     );
+    await expect(page.locator("#ssk-duty-basics-heading")).toBeFocused();
   });
 });
 
@@ -571,7 +576,9 @@ test.describe("step 2: members", () => {
     await expect(page.locator("#ssk-duty-problem")).toContainText(
       "sudah menjadi pelaksana"
     );
+    await expectInView(page.locator("#ssk-duty-problem"));
     await page.locator("[data-ssk-lead]").first().click();
+    await expect(page.locator("#ssk-duty-problem")).toBeHidden();
     await page.locator("#ssk-duty-save").click();
     await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
 
@@ -592,6 +599,95 @@ test.describe("step 2: members", () => {
       "paling sedikit satu pelaksana"
     );
     expect(only(await requests(page), "PATCH", ORDER_PATH)).toHaveLength(0);
+  });
+
+  test("TST-007-4: a save refused for one executor names them, marks the row and can be sent again", async ({
+    page
+  }) => {
+    await openOrder(page);
+    await step(page, "members");
+    await forceError(page, "PATCH", ORDER_PATH, 400, "VALIDATION_ERROR", {
+      fields: [
+        { field: "members.1.employmentId", message: "Tidak dapat dipilih." }
+      ]
+    });
+    await page.locator("#ssk-duty-save").click();
+
+    const summary = page.locator("#ssk-duty-members-summary");
+    const rows = page.locator("#ssk-duty-members-table tbody tr");
+    const remove = page.getByRole("button", {
+      name: "Hapus Pegawai Contoh 02"
+    });
+
+    await expect(summary.getByRole("listitem")).toHaveText([
+      `Pegawai Contoh 02: ${CANNOT_BE_CHOSEN}`
+    ]);
+    await expect(rows.nth(0)).not.toContainText(CANNOT_BE_CHOSEN);
+    await expect(rows.nth(1)).toContainText(CANNOT_BE_CHOSEN);
+    await expect(remove).toHaveAccessibleDescription(CANNOT_BE_CHOSEN);
+
+    await summary.getByRole("link").click();
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
+  });
+
+  test("TST-007-4: of two refused executors, the one still on the list stays marked", async ({
+    page
+  }) => {
+    await openOrder(page);
+    await step(page, "members");
+    await forceError(page, "PATCH", ORDER_PATH, 400, "VALIDATION_ERROR", {
+      fields: [0, 1].map((index) => ({
+        field: `members.${index}.employmentId`,
+        message: "Tidak dapat dipilih."
+      }))
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(
+      page.locator("#ssk-duty-members-summary").getByRole("listitem")
+    ).toHaveCount(2);
+    await page.getByRole("button", { name: "Hapus Pegawai Contoh 01" }).click();
+    await expect(
+      page.getByRole("button", { name: "Hapus Pegawai Contoh 02" })
+    ).toHaveAccessibleDescription(CANNOT_BE_CHOSEN);
+  });
+
+  test("an executor who still has cost lines: the reason is shown, and they stay off the list while the lines are deleted", async ({
+    page
+  }) => {
+    const [, transport] = costs().lines;
+
+    await openOrder(page, { hasCost: true });
+    await step(page, "members");
+    await page.getByRole("button", { name: "Hapus Pegawai Contoh 01" }).click();
+    await forceError(page, "PATCH", ORDER_PATH, 400, "VALIDATION_ERROR", {
+      fields: [{ field: "members", message: "Hapus baris biayanya dahulu." }]
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-members-summary")).toContainText(
+      "Hapus baris biayanya dahulu."
+    );
+
+    await step(page, "costs");
+    await page.locator("[data-ssk-remove-line]").first().click();
+    await forceBody(
+      page,
+      "PUT",
+      COSTS_PATH,
+      200,
+      ok(costs({ lines: [transport], total: "250000.00", rowVersion: 6 }))
+    );
+    await forceOrder(page, { hasCost: true, rowVersion: 6 });
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+
+    await step(page, "members");
+    const table = page.locator("#ssk-duty-members-table");
+
+    await expect(table).toContainText("Pegawai Contoh 02");
+    await expect(table).not.toContainText("Pegawai Contoh 01");
   });
 
   test("a failed search is worded and the list stays", async ({ page }) => {
@@ -1116,6 +1212,26 @@ test.describe("step 4: funding sources and account codes (REQ-079)", () => {
     );
     await expect(page.locator("#ssk-duty-line-0-quantity")).toHaveValue("7");
     await expect(page.locator("#ssk-duty-add-line")).toBeVisible();
+    await expect(funding(page, 0)).toBeFocused();
+  });
+
+  test("a refused amount is explained at its field, a refused total above the form", async ({
+    page
+  }) => {
+    await openCosts(page);
+    await forceError(page, "PUT", COSTS_PATH, 400, "VALIDATION_ERROR", {
+      fields: [
+        { field: "lines.1.unitPrice", message: "Jumlah baris terlalu besar." },
+        { field: "lines", message: "Total biaya terlalu besar." }
+      ]
+    });
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-line-1-unitPrice-error")).toHaveText(
+      "Jumlah baris terlalu besar."
+    );
+    await expect(page.locator("#ssk-duty-costs-summary")).toContainText(
+      "Total biaya terlalu besar."
+    );
   });
 
   test("TST-079-3: a save the server refuses for a code marks that field and reads the list again", async ({
@@ -1262,9 +1378,123 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-duty-missing")).toContainText(
       "Dasar penugasan"
     );
-    await expect(page.locator("#ssk-duty-problem")).toContainText(
-      "Periksa isian yang ditandai"
+    // Nothing is marked on this step; what is missing stands in its list.
+    await expect(page.locator("#ssk-duty-problem")).toHaveText(
+      "Lengkapi yang masih kurang sebelum mengajukan."
     );
+    await expectInView(page.locator("#ssk-duty-problem"));
+
+    // Once the step is saved again the order can be sent again, without a reload.
+    await page.locator("[data-ssk-fix=basis]").click();
+    await page.locator("#ssk-duty-basisText").fill("Undangan CONTOH/01/2027.");
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ basisText: "Undangan CONTOH/01/2027.", rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-members-form")).toBeVisible();
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
+  test("a submission refused for a reason that no step names is told in the server's words", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      400,
+      "VALIDATION_ERROR",
+      { fields: [{ field: "body", message: "ST belum lengkap." }] }
+    );
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-duty-problem")).toHaveText(
+      "ST belum lengkap."
+    );
+  });
+
+  test("a submission of an order that changed meanwhile reads it again, says so and repeats the clash check", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      409,
+      "STALE_VERSION"
+    );
+    await forceOrder(page, { rowVersion: 4 });
+    await forceCosts(page);
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-duty-problem")).toContainText(
+      "berubah sejak Anda membukanya"
+    );
+    await expectInView(page.locator("#ssk-duty-problem"));
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+    await expect(page.locator("#ssk-duty-review-heading")).toBeFocused();
+  });
+
+  test("TST-007-4: a submission refused for one executor names them, leads to the row and can be sent again", async ({
+    page
+  }) => {
+    await openReview(page);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      400,
+      "VALIDATION_ERROR",
+      {
+        fields: [
+          { field: "members.1.employmentId", message: "Tidak dapat dipilih." }
+        ]
+      }
+    );
+    await page.locator("#ssk-duty-submit").click();
+
+    const missing = page.locator("#ssk-duty-missing [data-missing]");
+
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toContainText(
+      "Pegawai Contoh 02 tidak dapat menjadi pelaksana lagi. Keluarkan dari daftar atau pilih pegawai lain."
+    );
+    await missing.getByRole("button").click();
+
+    const remove = page.getByRole("button", {
+      name: "Hapus Pegawai Contoh 02"
+    });
+
+    await expect(page.locator("#ssk-duty-members-summary")).toContainText(
+      `Pegawai Contoh 02: ${CANNOT_BE_CHOSEN}`
+    );
+    await expect(remove).toHaveAccessibleDescription(CANNOT_BE_CHOSEN);
+    await remove.click();
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ members: [MEMBER_1], rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-destinations-form")).toBeVisible();
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-missing")).toContainText(
+      "Semua isian wajib sudah terisi"
+    );
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
   });
 
   test("a complete order says nothing is missing and can be submitted, sending the version it was shown", async ({
@@ -1293,6 +1523,7 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-flash")).toContainText(
       "ST diajukan untuk ditinjau"
     );
+    await expectInView(page.locator("#ssk-flash"));
     await expect(page.locator("#ssk-duty-note")).toContainText(
       "tidak dapat diubah lagi"
     );
@@ -1383,6 +1614,61 @@ test.describe("step 5: check and submit", () => {
     );
   });
 
+  test("a clash check answered after the dates were changed does not replace the new one", async ({
+    page
+  }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+
+    await openOrder(page);
+    await page.route(
+      `**${CONFLICTS}`,
+      async (route) => {
+        await held;
+        await route.fulfill({
+          json: ok({
+            conflicts: [
+              {
+                employmentId: MEMBER_1.employmentId,
+                name: MEMBER_1.name,
+                otherTrackingCode: "ST-2M9XA",
+                overlapFrom: "2027-02-14",
+                overlapTo: "2027-02-14",
+                severity: "block"
+              }
+            ]
+          })
+        });
+      },
+      { times: 1 }
+    );
+    await step(page, "review");
+    await step(page, "basics");
+    await page.locator("#ssk-duty-endsOn").fill("2027-02-13");
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ endsOn: "2027-02-13", rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-flash")).toBeVisible();
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+
+    const late = page.waitForResponse(`**${CONFLICTS}`);
+
+    answer();
+    await (await late).finished();
+    await page.waitForTimeout(200);
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
   test("the refusals of a submit are worded: no published flow, no approver, stale version", async ({
     page
   }) => {
@@ -1432,6 +1718,331 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-duty-submit")).toBeDisabled();
   });
 });
+
+/* ------------------------------------------------------------- changes that were not saved (TST-011-3) */
+
+test.describe("TST-011-3: a change that was not saved", () => {
+  const NOT_SAVED = (name: string) =>
+    `Perubahan di langkah ${name} belum disimpan.`;
+  const EDITS = [
+    {
+      step: "basics",
+      name: "Dasar dan jangka waktu",
+      edit: (page: Page) =>
+        page.locator("#ssk-duty-title").fill("Judul contoh yang baru"),
+      kept: (page: Page) =>
+        expect(page.locator("#ssk-duty-title")).toHaveValue(
+          "Judul contoh yang baru"
+        ),
+      saved: { title: "Judul contoh yang baru" }
+    },
+    {
+      step: "members",
+      name: "Pelaksana",
+      edit: (page: Page) =>
+        page.getByRole("button", { name: "Hapus Pegawai Contoh 02" }).click(),
+      kept: (page: Page) =>
+        expect(page.locator("#ssk-duty-members-table tbody tr")).toHaveCount(1),
+      saved: { members: [MEMBER_1] }
+    },
+    {
+      step: "destinations",
+      name: "Tujuan",
+      edit: (page: Page) =>
+        page.locator("#ssk-duty-dest-0-placeText").fill("Puskesmas Contoh 2"),
+      kept: (page: Page) =>
+        expect(page.locator("#ssk-duty-dest-0-placeText")).toHaveValue(
+          "Puskesmas Contoh 2"
+        ),
+      saved: {
+        destinations: [
+          {
+            placeText: "Puskesmas Contoh 2",
+            regionCode: null,
+            arriveOn: "2027-02-12",
+            leaveOn: "2027-02-13"
+          }
+        ]
+      }
+    }
+  ];
+
+  /** The last step, with a conflict check that finds nothing. */
+  async function review(page: Page) {
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+  }
+
+  for (const change of EDITS) {
+    test(`in the step "${change.name}" is named on the last step, which submits only after it is saved`, async ({
+      page
+    }) => {
+      await openOrder(page);
+      await step(page, change.step);
+      await change.edit(page);
+      await review(page);
+
+      const missing = page.locator("#ssk-duty-missing [data-missing]");
+
+      await expect(missing).toHaveCount(1);
+      await expect(missing).toContainText(NOT_SAVED(change.name));
+      await expect(page.locator("#ssk-duty-submit")).toBeDisabled();
+
+      await missing.getByRole("button").click();
+      await change.kept(page);
+      await forceBody(
+        page,
+        "PATCH",
+        ORDER_PATH,
+        200,
+        ok(order({ ...change.saved, rowVersion: 3 }))
+      );
+      await page.locator("#ssk-duty-save").click();
+      await expect(page.locator("#ssk-flash")).toContainText("tersimpan");
+      await review(page);
+      await expect(missing).toHaveCount(0);
+      await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+    });
+  }
+
+  test('in the step "Biaya" is named too, and saving it leads back to a last step that submits', async ({
+    page
+  }) => {
+    await openOrder(page, { hasCost: true });
+    await step(page, "costs");
+    await page.locator("#ssk-duty-line-0-quantity").fill("4");
+    await review(page);
+
+    const missing = page.locator("#ssk-duty-missing [data-missing]");
+
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toContainText(NOT_SAVED("Biaya"));
+    await expect(page.locator("#ssk-duty-submit")).toBeDisabled();
+
+    await missing.getByRole("button").click();
+    await expect(page.locator("#ssk-duty-line-0-quantity")).toHaveValue("4");
+    await forceBody(page, "PUT", COSTS_PATH, 200, ok(costs({ rowVersion: 6 })));
+    await forceOrder(page, { hasCost: true, rowVersion: 6 });
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+    await expect(missing).toHaveCount(0);
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+
+  test("is not claimed for a step that was only looked at, also when its text holds CRLF", async ({
+    page
+  }) => {
+    await openOrder(page, {
+      hasCost: true,
+      taskText: "Baris pertama.\r\nBaris kedua."
+    });
+    for (const name of ["members", "destinations", "costs", "basics"]) {
+      await step(page, name);
+    }
+    await review(page);
+    await expect(page.locator("#ssk-duty-missing [data-missing]")).toHaveCount(
+      0
+    );
+    await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
+  });
+});
+
+/* ------------------------------------------------------------- where a step starts (rules 13 and 14) */
+
+test("a step stands still while it is being saved, so its refusal and nothing typed is lost", async ({
+  page
+}) => {
+  await openOrder(page);
+  const release = await hold(page, ORDER_PATH);
+
+  await page.locator("#ssk-duty-title").fill("Judul contoh yang baru");
+  await page.locator("#ssk-duty-save").click();
+  // A real press at the place of the link: the step must not change under the request.
+  await page.evaluate(() => scrollTo(0, 0));
+  const link = (await page.locator("#ssk-duty-step-costs").boundingBox())!;
+
+  await page.mouse.click(link.x + link.width / 2, link.y + link.height / 2);
+  await forceError(page, "PATCH", ORDER_PATH, 429, "RATE_LIMITED");
+  release();
+  await expect(page.locator("#ssk-duty-basics-summary")).toContainText(
+    "Terlalu banyak permintaan"
+  );
+  await expect(page.locator("#ssk-duty-title")).toHaveValue(
+    "Judul contoh yang baru"
+  );
+  // Afterwards the links work again.
+  await step(page, "costs");
+  await expect(page.locator("#ssk-duty-costs")).toBeVisible();
+});
+
+test("a button of a step keeps the focus of the keyboard in the step", async ({
+  page
+}) => {
+  const heading = (name: string) => page.locator(`#ssk-duty-${name}-heading`);
+  const press = (name: string) =>
+    page.getByRole("button", { name, exact: true }).press("Enter");
+
+  await openOrder(page, { hasCost: true });
+  await step(page, "members");
+  const lead = page.locator("#ssk-duty-members-table tbody tr button").nth(2);
+
+  await expect(lead).toHaveText("Jadikan ketua");
+  await lead.press("Enter");
+  await expect(lead).toHaveAttribute("aria-pressed", "true");
+  await expect(lead).toBeFocused();
+
+  // The next row takes the place of the one that went; after the last one, the heading.
+  await press("Hapus Pegawai Contoh 01");
+  await expect(
+    page.getByRole("button", { name: "Hapus Pegawai Contoh 02" })
+  ).toBeFocused();
+  await press("Hapus Pegawai Contoh 02");
+  await expect(heading("members")).toBeFocused();
+
+  await page.locator("#ssk-duty-staff-submit").press("Enter");
+  const add = page.locator("[data-ssk-add-member]").first();
+
+  await add.press("Enter");
+  await expect(page.locator("#ssk-duty-members-table tbody tr")).toHaveCount(1);
+  await expect(add).toBeFocused();
+
+  // A new row is where the reader goes on.
+  await step(page, "destinations");
+  await press("Tambah tujuan");
+  await expect(page.locator("#ssk-duty-dest-1-placeText")).toBeFocused();
+  await expectInView(page.locator("#ssk-duty-dest-1"));
+  await press("Hapus tujuan 2");
+  await expect(heading("destinations")).toBeFocused();
+
+  await step(page, "costs");
+  await press("Tambah baris biaya");
+  await expect(page.locator("#ssk-duty-line-2-component")).toBeFocused();
+  await expectInView(page.locator("#ssk-duty-line-2"));
+  await press("Hapus baris biaya 1");
+  await expect(
+    page.getByRole("button", { name: "Hapus baris biaya 1" })
+  ).toBeFocused();
+});
+
+for (const { width, height } of [
+  { width: 1280, height: 720 },
+  { width: 360, height: 740 }
+]) {
+  test.describe(`rule 14 at ${width} px: a step`, () => {
+    test.use({ viewport: { width, height } });
+
+    /** The heading of the step is on the screen, and the keyboard goes on from it. */
+    async function expectStart(page: Page, name: string) {
+      const heading = page.locator(`#ssk-duty-${name}-heading`);
+
+      await expect(heading).toBeFocused();
+      await expectInView(heading);
+    }
+
+    test("starts at its heading after the one before was saved, with the message above it", async ({
+      page
+    }) => {
+      await openOrder(page, { hasCost: true });
+      for (const [next, saved] of [
+        ["members", "Dasar dan jangka waktu tersimpan."],
+        ["destinations", "Pelaksana tersimpan."],
+        ["costs", "Tujuan tersimpan."]
+      ] as const) {
+        await forceBody(
+          page,
+          "PATCH",
+          ORDER_PATH,
+          200,
+          ok(order({ hasCost: true }))
+        );
+        await page.locator("#ssk-duty-save").click();
+        await expectStart(page, next);
+        await expect(page.locator("#ssk-flash")).toHaveText(saved);
+        await expectInView(page.locator("#ssk-flash"));
+      }
+      await forceBody(page, "PUT", COSTS_PATH, 200, ok(costs()));
+      await forceOrder(page, { hasCost: true });
+      await page.locator("#ssk-duty-save").click();
+      await expectStart(page, "review");
+      await expect(page.locator("#ssk-flash")).toHaveText("Biaya tersimpan.");
+      await expectInView(page.locator("#ssk-flash"));
+    });
+
+    test("starts at its heading from a link and from Kembali, also below a long title", async ({
+      page
+    }) => {
+      await openOrder(page, { title: "Supervisi contoh ".repeat(12).trim() });
+      for (const name of ["destinations", "costs", "review", "basics"]) {
+        await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+        await page.locator(`#ssk-duty-step-${name}`).press("Enter");
+        await expectStart(page, name);
+      }
+      await step(page, "costs");
+      await page.locator("#ssk-duty-back-step").click();
+      await expectStart(page, "destinations");
+    });
+
+    test("keeps its start while the conflict check answers, and a new check keeps the focus", async ({
+      page
+    }) => {
+      await openOrder(page);
+      const release = await hold(page, CONFLICTS);
+
+      await step(page, "review");
+      await expectStart(page, "review");
+      await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+      release();
+      await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+      await expectStart(page, "review");
+
+      await forceBody(
+        page,
+        "POST",
+        CONFLICTS,
+        200,
+        ok({
+          conflicts: [
+            {
+              employmentId: MEMBER_1.employmentId,
+              name: MEMBER_1.name,
+              otherTrackingCode: "ST-2M9XA",
+              overlapFrom: "2027-02-14",
+              overlapTo: "2027-02-14",
+              severity: "warn"
+            }
+          ]
+        })
+      );
+      await page.locator("#ssk-duty-check-conflicts").press("Enter");
+      await expect(page.locator("#ssk-duty-conflict-list")).toBeVisible();
+      await expect(page.locator("#ssk-duty-check-conflicts")).toBeFocused();
+      await expectInView(page.locator("#ssk-duty-check-conflicts"));
+    });
+
+    test("that refuses the submission says so on the screen, from the heading down", async ({
+      page
+    }) => {
+      await openOrder(page);
+      await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+      await step(page, "review");
+      await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+      await forceError(
+        page,
+        "POST",
+        `${ORDER_PATH}/submit`,
+        400,
+        "VALIDATION_ERROR",
+        { fields: [{ field: "basisText", message: "Dasar wajib diisi." }] }
+      );
+      await page.locator("#ssk-duty-submit").click();
+      await expectInView(page.locator("#ssk-duty-problem"));
+      await expectStart(page, "review");
+      await expectInView(page.locator("[data-missing=basis]"));
+    });
+  });
+}
 
 /* ------------------------------------------------------------- UI-06: read-only detail */
 
