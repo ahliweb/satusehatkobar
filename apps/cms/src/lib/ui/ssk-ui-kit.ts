@@ -256,12 +256,17 @@ export function pageNotices(flashId: string, problemId: string): PageNotices {
     role: "alert",
     class: "state-notice state-notice--error"
   });
-  const tell = (line: HTMLElement, message: Child[], seen = true): void =>
+  const newest = new Map<HTMLElement, Child[]>();
+  const tell = (line: HTMLElement, message: Child[], seen = true): void => {
+    newest.set(line, message);
     onceUncovered(() => {
+      // It waited, and meanwhile the line got the answer to a later action.
+      if (newest.get(line) !== message) return;
       fill(line, ...message);
       line.hidden = false;
       if (seen) line.scrollIntoView({ block: "nearest" });
     });
+  };
   const clear = (): void => {
     flash.hidden = true;
     problem.hidden = true;
