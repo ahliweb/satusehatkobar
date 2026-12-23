@@ -22,7 +22,7 @@
  * scroll at 360 px, on every step of the wizard and on the read-only detail.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
 import { expectInView, hold } from "./helpers";
@@ -1357,7 +1357,7 @@ test.describe("step 5: check and submit", () => {
     );
     await expect(page.locator("#ssk-duty-submit")).toBeDisabled();
     await expect(page.locator("#ssk-duty-submit-why")).toContainText(
-      "Lengkapi yang masih kurang"
+      "Lengkapi dulu yang masih kurang."
     );
     await page.locator("[data-ssk-fix=basis]").click();
     await expect(page.locator("#ssk-duty-basisText")).toHaveAttribute(
@@ -1393,7 +1393,7 @@ test.describe("step 5: check and submit", () => {
     );
     // Nothing is marked on this step; what is missing stands in its list.
     await expect(page.locator("#ssk-duty-problem")).toHaveText(
-      "Lengkapi yang masih kurang sebelum mengajukan."
+      "Lengkapi dulu yang masih kurang."
     );
     await expectInView(page.locator("#ssk-duty-problem"));
 
@@ -1708,6 +1708,32 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-duty-problem")).toContainText(
       "Tidak ada pejabat"
     );
+  });
+
+  test("a submission that goes through takes the refusal before it away", async ({
+    page
+  }) => {
+    await openReview(page);
+    await forceError(
+      page,
+      "POST",
+      `${ORDER_PATH}/submit`,
+      409,
+      "POLICY_NOT_PUBLISHED"
+    );
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-duty-problem")).toBeVisible();
+    await forceOrder(page, {
+      status: "in_review",
+      currentRound: 1,
+      rowVersion: 3
+    });
+    await forceCosts(page);
+    await page.locator("#ssk-duty-submit").click();
+    await expect(page.locator("#ssk-flash")).toContainText(
+      "ST diajukan untuk ditinjau"
+    );
+    await expect(page.locator("#ssk-duty-problem")).toBeHidden();
   });
 
   test("an order with cost and no SPD fields lists them as missing", async ({
@@ -2032,6 +2058,43 @@ for (const { width, height } of [
       await expect(page.locator("#ssk-duty-conflict-list")).toBeVisible();
       await expect(page.locator("#ssk-duty-check-conflicts")).toBeFocused();
       await expectInView(page.locator("#ssk-duty-check-conflicts"));
+    });
+
+    test("leaves a reader who went on in place when the conflict check answers", async ({
+      page
+    }) => {
+      const heading = page.locator("#ssk-duty-review-heading");
+      const steps = page.locator("#ssk-duty-preview-section [role=region]");
+      const submit = page.locator("#ssk-duty-submit");
+
+      /** Opens the step, goes on to `node` and only then lets the check answer. */
+      async function answerAt(node: Locator, goOn: () => Promise<void>) {
+        const top = () => node.evaluate((it) => it.getBoundingClientRect().top);
+
+        await openOrder(page);
+        const release = await hold(page, CONFLICTS);
+
+        await step(page, "review");
+        await expectStart(page, "review");
+        await expect(steps).toBeVisible();
+        await goOn();
+        const before = await top();
+
+        await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+        release();
+        await expect(page.locator("#ssk-duty-conflicts-none")).toBeVisible();
+        // The answer above it may take a line more than "Memuat…" did.
+        expect(Math.abs((await top()) - before)).toBeLessThan(40);
+      }
+
+      await answerAt(submit, async () => {
+        await submit.evaluate((node) => node.scrollIntoView({ block: "end" }));
+        await expect(heading).not.toBeInViewport();
+      });
+      await expect(heading).toBeFocused();
+
+      await answerAt(steps, () => steps.focus());
+      await expect(steps).toBeFocused();
     });
 
     test("that refuses the submission says so on the screen, from the heading down", async ({

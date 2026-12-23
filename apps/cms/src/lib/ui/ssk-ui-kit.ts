@@ -209,6 +209,16 @@ function clearTopBar(): void {
   );
 }
 
+/** Whether the whole of it is where the page would stop when it scrolls to it. */
+export function inView(node: Element): boolean {
+  const { top, bottom } = node.getBoundingClientRect();
+  const { scrollPaddingBlockStart } = getComputedStyle(
+    document.documentElement
+  );
+
+  return top >= parseFloat(scrollPaddingBlockStart) && bottom <= innerHeight;
+}
+
 function onceUncovered(tell: () => void): void {
   const open = document.querySelector("dialog[open]");
 
@@ -352,7 +362,8 @@ export function showErrors(
 
   fill(
     box,
-    el("strong", {}, summaryTitle),
+    // The title asks to check what is marked, so it needs something that is.
+    items.length ? el("strong", {}, summaryTitle) : null,
     general ? el("p", {}, general) : null,
     items.length ? el("ul", {}, ...items) : null
   );

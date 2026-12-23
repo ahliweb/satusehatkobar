@@ -2,7 +2,8 @@
  * Bare pages that mount the Satu Sehat Kobar screens against the contract mock,
  * for development and for the Playwright suites of this folder: `/` is the units
  * screen (UI-10, `ssk-master-data.e2e.ts`), `/staff-positions` its rank and position
- * section (`ssk-staff-position.e2e.ts`), `/budget-codes` the shared list of funding
+ * section (`ssk-staff-position.e2e.ts`), `/logos` its letterhead logo section
+ * (`ssk-logo.e2e.ts`), `/budget-codes` the shared list of funding
  * sources and account codes (UI-25, `ssk-budget-code.e2e.ts`), `/policies` the approval flow (UI-11)
  * and `/templates` the letter templates (UI-12, both in
  * `ssk-approval-template.e2e.ts`), `/agendas` the agenda list and calendar (UI-02)
@@ -53,6 +54,7 @@ import { buildSskAgendaText } from "../../src/lib/ui/ssk-agenda-text";
 import { buildSskBudgetCodeText } from "../../src/lib/ui/ssk-budget-code-text";
 import { buildSskDocumentText } from "../../src/lib/ui/ssk-document-text";
 import { buildSskDutyOrderText } from "../../src/lib/ui/ssk-duty-order-text";
+import { buildSskLogoText } from "../../src/lib/ui/ssk-logo-text";
 import { buildSskUiText } from "../../src/lib/ui/ssk-master-data-text";
 import { buildSskStaffPositionText } from "../../src/lib/ui/ssk-staff-position-text";
 import { buildSskVersionedText } from "../../src/lib/ui/ssk-versioned-text";
@@ -93,6 +95,7 @@ export async function startHarness(port = 0) {
   const scripts = {
     "/entry.js": await bundle("harness-entry.ts"),
     "/staff-position-entry.js": await bundle("harness-staff-position-entry.ts"),
+    "/logo-entry.js": await bundle("harness-logo-entry.ts"),
     "/budget-code-entry.js": await bundle("harness-budget-code-entry.ts"),
     "/policy-entry.js": await bundle("harness-policy-entry.ts"),
     "/template-entry.js": await bundle("harness-template-entry.ts"),
@@ -142,6 +145,12 @@ export async function startHarness(port = 0) {
       "ssk-staff-position-root",
       buildSskStaffPositionText(t),
       "/staff-position-entry.js"
+    ),
+    "/logos": shell(
+      t("Units and office holders"),
+      "ssk-logo-root",
+      buildSskLogoText(t),
+      "/logo-entry.js"
     ),
     "/budget-codes": shell(
       t("Funding sources and accounts"),
