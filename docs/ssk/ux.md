@@ -82,7 +82,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 11. Label tepat di atas isiannya; petunjuk dan galatnya tepat di bawah isian itu. Kotak centang dan tombol radio berada di kiri namanya.
 12. Di setiap formulir dan dialog hanya tombol kirimnya yang tampil sebagai tombol utama; di dialog tombol itu paling akhir. Lebar dialog paling besar 36 rem.
 13. Penolakan server selalu sampai ke pengguna dan menyebut apa yang ditolak: di formulir atau dialog yang mengirimnya, atau di halaman bila dialog itu sudah ditutup. Baris yang ditolak disebut namanya dan ditautkan.
-14. Hasil sebuah tindakan terlihat tanpa menggulir, lewat pesannya atau lewat baris yang berubah, dan tidak tertutup bilah atas. Langkah wizard yang baru mulai dari judulnya. Fokus papan ketik tidak hilang saat sebuah langkah digambar ulang.
+14. Hasil sebuah tindakan terlihat tanpa menggulir, lewat pesannya atau lewat baris yang berubah, dan tidak tertutup bilah atas. Langkah wizard yang baru mulai dari judulnya. Fokus papan ketik tidak hilang saat sebuah langkah digambar ulang, dan jawaban yang datang belakangan tidak menarik pembaca dari bagian yang sedang dibacanya.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 

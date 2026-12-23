@@ -1129,15 +1129,11 @@ export function mountSskMasterData(
   async function loadAreas(unitId: string): Promise<void> {
     areaNotices.clear();
     state.areasUnitId = unitId;
+    state.areas = null;
     (areasSelect as HTMLSelectElement).value = unitId;
     flag(areasSummary, areasForm, areaSpecs, {});
-
-    if (!unitId) {
-      state.areas = null;
-      renderAreas();
-
-      return;
-    }
+    renderAreas();
+    if (!unitId) return;
 
     fill(
       areasBody,
@@ -1148,8 +1144,6 @@ export function mountSskMasterData(
     // Another unit was chosen meanwhile: its answer is the one to show.
     if (state.areasUnitId !== unitId) return;
     if (!result.ok) {
-      state.areas = null;
-      areasForm.hidden = true;
       listProblem(areasBody, result, "data-ssk-retry-areas", listWords);
 
       return;
@@ -1176,8 +1170,9 @@ export function mountSskMasterData(
       return;
     }
 
+    // The list of units leads to another work area too.
     const result = await standStill(
-      areaSection,
+      root,
       api.replaceServiceAreas(state.areas.unitId, {
         villageCodes: codes,
         rowVersion: state.areas.rowVersion

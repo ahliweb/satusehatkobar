@@ -1784,7 +1784,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "Fill in": ["Isi"],
   "Fill in a duty order step by step, or see where a submitted one stands.": ["Isi ST langkah demi langkah, atau lihat posisi ST yang sudah diajukan."],
   "Fill in this field.": ["Isi kolom ini."],
-  "Fill in what is missing before submitting.": ["Lengkapi yang masih kurang sebelum mengajukan."],
+  "Fill in what is missing before submitting.": ["Lengkapi dulu yang masih kurang."],
   "Filter": ["Filter"],
   "Filter POS sales": ["Saring penjualan POS"],
   "Filter by kind": ["Saring menurut jenis"],

@@ -209,6 +209,16 @@ function clearTopBar(): void {
   );
 }
 
+/** Whether the whole of it is where the page would stop when it scrolls to it. */
+export function inView(node: Element): boolean {
+  const { top, bottom } = node.getBoundingClientRect();
+  const { scrollPaddingBlockStart } = getComputedStyle(
+    document.documentElement
+  );
+
+  return top >= parseFloat(scrollPaddingBlockStart) && bottom <= innerHeight;
+}
+
 function onceUncovered(tell: () => void): void {
   const open = document.querySelector("dialog[open]");
 

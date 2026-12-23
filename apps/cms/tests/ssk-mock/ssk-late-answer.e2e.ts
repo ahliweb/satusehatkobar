@@ -501,6 +501,19 @@ async function pressAt(page: Page, node: Locator) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+const WORK_AREA = {
+  name: "a work area",
+  method: "PUT",
+  path: `${UNITS}/${HEALTH_CENTER}/service-areas`,
+  form: "ssk-areas",
+  fill: async (page: Page) => {
+    await page.locator(`[data-ssk-areas="${HEALTH_CENTER}"]`).click();
+    await expect(page.locator("#ssk-areas-form")).toBeVisible();
+  },
+  goOn: (page: Page) => page.locator("#ssk-areas-unit").press("ArrowUp"),
+  kept: { field: "#ssk-areas-unit", value: HEALTH_CENTER }
+};
+
 const FORMS = [
   {
     name: "a unit",
@@ -531,17 +544,12 @@ const FORMS = [
     goOn: (page: Page) => page.locator("#ssk-holder-decreeRef").press("9"),
     kept: { field: "#ssk-holder-decreeRef", value: "CONTOH-SK-01" }
   },
+  WORK_AREA,
   {
-    name: "a work area",
-    method: "PUT",
-    path: `${UNITS}/${HEALTH_CENTER}/service-areas`,
-    form: "ssk-areas",
-    fill: async (page: Page) => {
-      await page.locator(`[data-ssk-areas="${HEALTH_CENTER}"]`).click();
-      await expect(page.locator("#ssk-areas-form")).toBeVisible();
-    },
-    goOn: (page: Page) => page.locator("#ssk-areas-unit").press("ArrowUp"),
-    kept: { field: "#ssk-areas-unit", value: HEALTH_CENTER }
+    ...WORK_AREA,
+    name: "a work area, left from the list of units,",
+    goOn: (page: Page) =>
+      pressAt(page, page.locator(`[data-ssk-areas="${UNIT.id}"]`))
   }
 ];
 
@@ -568,6 +576,26 @@ for (const { name, method, path, form, fill, goOn, kept } of FORMS) {
     await expect(page.locator(kept.field)).not.toHaveValue(kept.value);
   });
 }
+
+test("a work area cannot be saved while that of another unit is read", async ({
+  page
+}) => {
+  const release = await hold(
+    page,
+    `${UNITS}/${HEALTH_CENTER}/service-areas`,
+    "reads"
+  );
+  const form = page.locator("#ssk-areas-form");
+
+  await page.goto(`${harness.origin}/`);
+  await page.locator(`[data-ssk-areas="${UNIT.id}"]`).click();
+  await expect(form).toBeVisible();
+  await page.locator(`[data-ssk-areas="${HEALTH_CENTER}"]`).click();
+  await expect(page.locator("#ssk-areas-unit")).toHaveValue(HEALTH_CENTER);
+  await expect(form).toBeHidden();
+  release();
+  await expect(form).toBeVisible();
+});
 
 test("the work area of the unit chosen last is shown, whichever answer comes last", async ({
   page
