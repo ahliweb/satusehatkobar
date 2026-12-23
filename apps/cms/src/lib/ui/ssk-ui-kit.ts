@@ -71,6 +71,19 @@ export function styled<T extends HTMLElement>(
   return node;
 }
 
+/** A text that may hold several lines, read in the same lines (rule 18 of docs/ssk/ux.md). */
+export function asWritten<T extends HTMLElement>(node: T): T {
+  return styled(node, { "white-space": "pre-line" });
+}
+
+/** A label and what it says, for a `dl`. */
+export function fact(label: string, value: Node | string, id: string): Node[] {
+  return [
+    styled(el("dt", {}, label), { "font-weight": "600" }),
+    asWritten(styled(el("dd", { id }, value), { margin: "0 0 var(--sp-3)" }))
+  ];
+}
+
 /** The heading of a form or a dialog, spaced by the gap of the form. */
 export function formHeading(id: string, text = ""): HTMLElement {
   return styled(el("h3", { id }, text), { margin: "0" });

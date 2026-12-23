@@ -52,6 +52,7 @@ import type { SskAgenda, SskApi, SskUnit } from "./ssk-api-client";
 import {
   askDialog,
   el,
+  fact,
   fill,
   goOnTo,
   onAction,
@@ -269,16 +270,6 @@ export function mountSskAgendaDetail(
   }
 
   // ---- the detail ----------------------------------------------------------
-
-  function fact(label: string, value: string, id: string): Node[] {
-    const dt = el("dt", {}, label);
-    const dd = el("dd", { id }, value);
-
-    dd.style.setProperty("margin", "0 0 var(--sp-3)");
-    dt.style.setProperty("font-weight", "600");
-
-    return [dt, dd];
-  }
 
   function actionButton(
     label: string,

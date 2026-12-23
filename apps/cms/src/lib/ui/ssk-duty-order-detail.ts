@@ -17,6 +17,7 @@ import type { SayDutyOrder } from "./ssk-duty-order-text";
 import {
   el,
   emptyState,
+  fact,
   formatCalendarDay,
   section,
   table
@@ -29,16 +30,6 @@ export type CostsView = {
 };
 
 export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
-  function fact(label: string, value: string, id: string): Node[] {
-    const dt = el("dt", {}, label);
-    const dd = el("dd", { id }, value);
-
-    dd.style.setProperty("margin", "0 0 var(--sp-3)");
-    dt.style.setProperty("font-weight", "600");
-
-    return [dt, dd];
-  }
-
   function header(order: SskDutyOrder): Node {
     return el(
       "div",
