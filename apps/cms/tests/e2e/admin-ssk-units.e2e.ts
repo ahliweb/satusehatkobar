@@ -139,7 +139,9 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
       code
     );
 
-    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
     const rows = await unitRow(code);
 
     expect(rows).toHaveLength(1);
@@ -209,7 +211,9 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
       code
     );
 
-    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
     const rows = await unitRow(code);
 
     expect(rows[0]).toMatchObject({
@@ -269,7 +273,9 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     await page.locator("#ssk-holder-effectiveTo").fill("2027-01-07");
     await page.locator("#ssk-holder-submit").click();
 
-    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText(
+      "Pejabat ditetapkan."
+    );
     // The register shows the holder the server stored, by name.
     await expect(page.locator("#ssk-holders-table")).toContainText(
       world.holder.displayName
@@ -323,7 +329,9 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     };
 
     await assign(`CONTOH-SK-${world.run}-03`);
-    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText(
+      "Pejabat ditetapkan."
+    );
 
     // The same unit and office, the same period, another decree.
     await page.reload();
