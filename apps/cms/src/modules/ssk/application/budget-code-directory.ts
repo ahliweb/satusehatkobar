@@ -55,7 +55,7 @@ export async function listBudgetCodes(
     SELECT c.id, c.kind, c.code, c.name, c.status, c.row_version
     FROM awcms_ssk_budget_codes c
     WHERE c.tenant_id = ${ctx.tenantId}
-    ORDER BY c.kind DESC, lower(c.code) COLLATE "C"
+    ORDER BY c.kind DESC, lower(c.code) COLLATE "C", c.code COLLATE "C"
   `) as Row[];
 
   return rows.map(toView);
