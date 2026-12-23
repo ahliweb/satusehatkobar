@@ -1,6 +1,6 @@
 # ADR-SSK-0017: Logo kop surat disimpan di basis data
 
-- Status: Diusulkan
+- Status: Diterima (pemilik, 2026-12-23: pilihan A)
 - Tanggal: 2026-12-23
 - Melaksanakan: OD-30 (pemilik, 2026-12-23)
 
