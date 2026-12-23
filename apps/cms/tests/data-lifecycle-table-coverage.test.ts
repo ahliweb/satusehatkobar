@@ -684,7 +684,10 @@ describe("the real repository", () => {
       // **+1 (cap 80) since Satu Sehat Kobar (issue #260).** The shared list of
       // funding sources and account codes: at most five hundred per kind, authored by
       // one administrator, deactivated and never deleted.
-      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(80);
+      // **+1 (cap 81) since Satu Sehat Kobar (issue #251).** The logos of the
+      // letterhead: one in force per institution, uploaded by an administrator; a
+      // replaced one is kept, because the letters that were issued with it name it.
+      expect(BOUNDED_BY_DESIGN.length).toBeLessThanOrEqual(81);
     });
 
     test("every entry names a table that really exists in sql/", () => {

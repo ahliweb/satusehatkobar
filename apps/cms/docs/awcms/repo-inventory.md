@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 470   |
-| `awcms_*` tables                    | 407   |
-| Tables with `FORCE` RLS             | 386   |
+| Migrations                          | 471   |
+| `awcms_*` tables                    | 408   |
+| Tables with `FORCE` RLS             | 387   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1226  |
-| Route files                         | 1031  |
+| Test files                          | 1229  |
+| Route files                         | 1034  |
 | ADR                                 | 348   |
 
 ### Modules
@@ -537,6 +537,7 @@
 | 468 | `sql/9030_awcms_ssk_employment_today.sql`                                   |
 | 469 | `sql/9031_awcms_ssk_budget_code_permissions.sql`                            |
 | 470 | `sql/9032_awcms_ssk_budget_codes.sql`                                       |
+| 471 | `sql/9033_awcms_ssk_logos.sql`                                              |
 
 ### Tables & Row-Level Security
 
@@ -892,6 +893,7 @@
 | `awcms_ssk_duty_order_round_parts`               | `sql/9015_awcms_ssk_submission_schema.sql`                    | yes | yes   |
 | `awcms_ssk_duty_order_rounds`                    | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_duty_orders`                          | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_logos`                                | `sql/9033_awcms_ssk_logos.sql`                                | yes | yes   |
 | `awcms_ssk_number_sequences`                     | `sql/9020_awcms_ssk_issuance_schema.sql`                      | yes | yes   |
 | `awcms_ssk_office_holders`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
 | `awcms_ssk_staff_positions`                      | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`              | yes | yes   |
@@ -954,17 +956,17 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 841        |
+| `(root)`      | 842        |
 | `e2e`         | 43         |
-| `integration` | 327        |
-| `ssk-mock`    | 13         |
+| `integration` | 328        |
+| `ssk-mock`    | 14         |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 859   |
+| `/api/v1/**`    | 862   |
 | `/admin/**`     | 141   |
 | publik / anonim | 31    |
 
