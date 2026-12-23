@@ -8,11 +8,11 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 471   |
+| Migrations                          | 475   |
 | `awcms_*` tables                    | 408   |
 | Tables with `FORCE` RLS             | 387   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1231  |
+| Test files                          | 1245  |
 | Route files                         | 1034  |
 | ADR                                 | 348   |
 
@@ -504,40 +504,44 @@
 | 435 | `sql/1068_awcms_commerce_customer_subject_permissions.sql`                  |
 | 436 | `sql/1069_awcms_commerce_crm_lead_links.sql`                                |
 | 437 | `sql/1070_awcms_commerce_crm_lead_link_permissions.sql`                     |
-| 438 | `sql/9000_awcms_ssk_permissions.sql`                                        |
-| 439 | `sql/9001_awcms_ssk_schema.sql`                                             |
-| 440 | `sql/9002_awcms_ssk_policies_and_guards.sql`                                |
-| 441 | `sql/9003_awcms_ssk_master_data_permissions.sql`                            |
-| 442 | `sql/9004_awcms_ssk_master_data_schema.sql`                                 |
-| 443 | `sql/9005_awcms_ssk_master_data_policies_and_guards.sql`                    |
-| 444 | `sql/9006_awcms_ssk_approval_template_permissions.sql`                      |
-| 445 | `sql/9007_awcms_ssk_approval_template_schema.sql`                           |
-| 446 | `sql/9008_awcms_ssk_approval_template_policies_and_guards.sql`              |
-| 447 | `sql/9009_awcms_ssk_agenda_permissions.sql`                                 |
-| 448 | `sql/9010_awcms_ssk_agenda_policies_and_guards.sql`                         |
-| 449 | `sql/9011_awcms_ssk_duty_order_permissions.sql`                             |
-| 450 | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`                            |
-| 451 | `sql/9013_awcms_ssk_duty_order_draft_policies_and_guards.sql`               |
-| 452 | `sql/9014_awcms_ssk_submission_permissions.sql`                             |
-| 453 | `sql/9015_awcms_ssk_submission_schema.sql`                                  |
-| 454 | `sql/9016_awcms_ssk_submission_policies_and_guards.sql`                     |
-| 455 | `sql/9017_awcms_ssk_decision_permissions.sql`                               |
-| 456 | `sql/9018_awcms_ssk_decision_policies_and_guards.sql`                       |
-| 457 | `sql/9019_awcms_ssk_issuance_permissions.sql`                               |
-| 458 | `sql/9020_awcms_ssk_issuance_schema.sql`                                    |
-| 459 | `sql/9021_awcms_ssk_issuance_policies_and_guards.sql`                       |
-| 460 | `sql/9022_awcms_ssk_signed_file_permissions.sql`                            |
-| 461 | `sql/9023_awcms_ssk_signed_file_schema.sql`                                 |
-| 462 | `sql/9024_awcms_ssk_signed_file_policies_and_guards.sql`                    |
-| 463 | `sql/9025_awcms_ssk_file_scanning.sql`                                      |
-| 464 | `sql/9026_awcms_ssk_exit_export.sql`                                        |
-| 465 | `sql/9027_awcms_ssk_export_role.sql`                                        |
-| 466 | `sql/9028_awcms_ssk_letter_forms.sql`                                       |
-| 467 | `sql/9029_awcms_ssk_staff_position_writes.sql`                              |
-| 468 | `sql/9030_awcms_ssk_employment_today.sql`                                   |
-| 469 | `sql/9031_awcms_ssk_budget_code_permissions.sql`                            |
-| 470 | `sql/9032_awcms_ssk_budget_codes.sql`                                       |
-| 471 | `sql/9033_awcms_ssk_logos.sql`                                              |
+| 438 | `sql/1071_awcms_commerce_push_preferences_consent_locale.sql`               |
+| 439 | `sql/1073_awcms_commerce_worker_credential_columns.sql`                     |
+| 440 | `sql/1074_awcms_commerce_report_views_read_only.sql`                        |
+| 441 | `sql/1075_awcms_commerce_worker_entitlement_insert.sql`                     |
+| 442 | `sql/9000_awcms_ssk_permissions.sql`                                        |
+| 443 | `sql/9001_awcms_ssk_schema.sql`                                             |
+| 444 | `sql/9002_awcms_ssk_policies_and_guards.sql`                                |
+| 445 | `sql/9003_awcms_ssk_master_data_permissions.sql`                            |
+| 446 | `sql/9004_awcms_ssk_master_data_schema.sql`                                 |
+| 447 | `sql/9005_awcms_ssk_master_data_policies_and_guards.sql`                    |
+| 448 | `sql/9006_awcms_ssk_approval_template_permissions.sql`                      |
+| 449 | `sql/9007_awcms_ssk_approval_template_schema.sql`                           |
+| 450 | `sql/9008_awcms_ssk_approval_template_policies_and_guards.sql`              |
+| 451 | `sql/9009_awcms_ssk_agenda_permissions.sql`                                 |
+| 452 | `sql/9010_awcms_ssk_agenda_policies_and_guards.sql`                         |
+| 453 | `sql/9011_awcms_ssk_duty_order_permissions.sql`                             |
+| 454 | `sql/9012_awcms_ssk_duty_order_draft_schema.sql`                            |
+| 455 | `sql/9013_awcms_ssk_duty_order_draft_policies_and_guards.sql`               |
+| 456 | `sql/9014_awcms_ssk_submission_permissions.sql`                             |
+| 457 | `sql/9015_awcms_ssk_submission_schema.sql`                                  |
+| 458 | `sql/9016_awcms_ssk_submission_policies_and_guards.sql`                     |
+| 459 | `sql/9017_awcms_ssk_decision_permissions.sql`                               |
+| 460 | `sql/9018_awcms_ssk_decision_policies_and_guards.sql`                       |
+| 461 | `sql/9019_awcms_ssk_issuance_permissions.sql`                               |
+| 462 | `sql/9020_awcms_ssk_issuance_schema.sql`                                    |
+| 463 | `sql/9021_awcms_ssk_issuance_policies_and_guards.sql`                       |
+| 464 | `sql/9022_awcms_ssk_signed_file_permissions.sql`                            |
+| 465 | `sql/9023_awcms_ssk_signed_file_schema.sql`                                 |
+| 466 | `sql/9024_awcms_ssk_signed_file_policies_and_guards.sql`                    |
+| 467 | `sql/9025_awcms_ssk_file_scanning.sql`                                      |
+| 468 | `sql/9026_awcms_ssk_exit_export.sql`                                        |
+| 469 | `sql/9027_awcms_ssk_export_role.sql`                                        |
+| 470 | `sql/9028_awcms_ssk_letter_forms.sql`                                       |
+| 471 | `sql/9029_awcms_ssk_staff_position_writes.sql`                              |
+| 472 | `sql/9030_awcms_ssk_employment_today.sql`                                   |
+| 473 | `sql/9031_awcms_ssk_budget_code_permissions.sql`                            |
+| 474 | `sql/9032_awcms_ssk_budget_codes.sql`                                       |
+| 475 | `sql/9033_awcms_ssk_logos.sql`                                              |
 
 ### Tables & Row-Level Security
 
@@ -956,9 +960,9 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 843        |
-| `e2e`         | 43         |
-| `integration` | 328        |
+| `(root)`      | 851        |
+| `e2e`         | 44         |
+| `integration` | 333        |
 | `ssk-mock`    | 15         |
 | `unit`        | 2          |
 
