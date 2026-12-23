@@ -5460,7 +5460,7 @@ export const ID_CATALOG: CompiledCatalog = {
   "Units held back": ["Unit ditahan"],
   "Units restocked": ["Unit dimasukkan kembali ke stok"],
   "Units written off": ["Unit dihapuskan"],
-  "Units, their hierarchy, the people who hold each office, the villages each unit serves, and the rank and position of the employees.": ["Unit, hierarkinya, orang yang memegang tiap jabatan, desa yang dilayani tiap unit, serta pangkat dan jabatan pegawai."],
+  "Units, their hierarchy, the people who hold each office, the villages each unit serves, the letterhead logos, and the rank and position of the employees.": ["Unit, hierarkinya, orang yang memegang tiap jabatan, desa yang dilayani tiap unit, logo kop surat, serta pangkat dan jabatan pegawai."],
   "Unknown": ["Tidak diketahui"],
   "Unknown device": ["Perangkat tidak dikenal"],
   "Unknown pipeline": ["Pipeline tidak dikenal"],

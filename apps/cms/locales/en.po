@@ -17492,7 +17492,7 @@ msgstr ""
 msgid "This request key was already used for a different request. Reload and try again."
 msgstr ""
 
-msgid "Units, their hierarchy, the people who hold each office, the villages each unit serves, and the rank and position of the employees."
+msgid "Units, their hierarchy, the people who hold each office, the villages each unit serves, the letterhead logos, and the rank and position of the employees."
 msgstr ""
 
 msgid "You do not have permission to view units and office holders."

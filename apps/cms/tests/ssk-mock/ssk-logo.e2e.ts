@@ -697,3 +697,42 @@ for (const width of [1280, 360]) {
     await check();
   });
 }
+
+// Rows stack into cards on a narrow screen, so what a reader sees after an action
+// is checked at both widths, on a list long enough to scroll.
+for (const width of [1280, 360]) {
+  test(`at ${width} px the outcome of an upload and of a removal is seen`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 640 });
+
+    const places = (ownLogo: unknown): Place[] => [
+      ...dinas(logo(REGION_LOGO)),
+      {
+        unit: unit(104, "Puskesmas Contoh 3"),
+        canManage: true,
+        logo: ownLogo
+      }
+    ];
+    const own = ID(104);
+
+    await answerList(page, places(null));
+    await open(page);
+    await choose(page, own);
+    await answerList(page, places(logo(ID(803))));
+    await save(page).click();
+    await expect(uploadButton(page, own)).toBeFocused();
+    await expectInView(flash(page));
+
+    await removeButton(page, own).click();
+    await answerList(page, places(null));
+    await removeDialog(page)
+      .getByRole("button", { name: "Lepas logo" })
+      .click();
+    await expect(uploadButton(page, own)).toBeFocused();
+    await expect(flash(page)).toHaveText(
+      "Logo Puskesmas Contoh 3 dilepas dari kop."
+    );
+    await expectInView(flash(page));
+  });
+}

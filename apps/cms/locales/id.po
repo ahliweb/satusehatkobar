@@ -17408,8 +17408,8 @@ msgstr "Unit di bawah puskesmas ini masih melayani desa {village}. Lepaskan dulu
 msgid "This request key was already used for a different request. Reload and try again."
 msgstr "Kunci permintaan ini sudah dipakai untuk permintaan lain. Muat ulang lalu coba lagi."
 
-msgid "Units, their hierarchy, the people who hold each office, the villages each unit serves, and the rank and position of the employees."
-msgstr "Unit, hierarkinya, orang yang memegang tiap jabatan, desa yang dilayani tiap unit, serta pangkat dan jabatan pegawai."
+msgid "Units, their hierarchy, the people who hold each office, the villages each unit serves, the letterhead logos, and the rank and position of the employees."
+msgstr "Unit, hierarkinya, orang yang memegang tiap jabatan, desa yang dilayani tiap unit, logo kop surat, serta pangkat dan jabatan pegawai."
 
 msgid "You do not have permission to view units and office holders."
 msgstr "Anda tidak berwenang melihat unit dan pejabat."
