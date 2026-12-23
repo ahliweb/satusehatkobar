@@ -134,6 +134,7 @@ let spdTemplateId = "";
 let bidangExecutors: string[] = [];
 let adminDinas = "";
 let adminPkm = "";
+let adminRs = "";
 let operatorPkm = "";
 
 async function seedBidangExecutor(
@@ -450,6 +451,14 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         officeCode: "pkm",
         roles: ["ssk_admin_lembaga"],
         employeeNo: "99700032"
+      })
+    ).userId;
+    adminRs = (
+      await seedPerson({
+        name: "Admin Contoh 03",
+        officeCode: "rs",
+        roles: ["ssk_admin_lembaga"],
+        employeeNo: "99700034"
       })
     ).userId;
     operatorPkm = (
@@ -1653,6 +1662,7 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       await rolledBack(async (tx) => {
         await putLogo(tx, adminDinas, null, REGION);
         await putLogo(tx, adminPkm, world.units.pkm, OWN);
+        await putLogo(tx, adminRs, world.units.rs, OTHER_OWN);
 
         const both = [
           drawn("left", "Logo daerah", REGION),

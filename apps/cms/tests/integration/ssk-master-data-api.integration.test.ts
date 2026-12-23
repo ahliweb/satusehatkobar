@@ -2668,6 +2668,37 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
       expect(audited.some((item) => item.canManage)).toBe(false);
     });
 
+    test("an administrator who is also an auditor reads every place, and may change only their own", async () => {
+      if (!handlerReady) return;
+      const actor = await seedActor(
+        "padmin-auditor",
+        "ssk_admin_lembaga",
+        UNIT_PERMISSIONS,
+        "Admin Contoh 05",
+        fx.offices.pkm1
+      );
+      const auditorRole = await one(admin()`
+        SELECT id FROM awcms_roles
+        WHERE tenant_id = ${tenantId} AND role_code = 'ssk_auditor'
+      `);
+
+      await withTenantOrThrow(getHandlerDatabaseClient(), tenantId, (tx) =>
+        grantRolePolicy(tx, tenantId, {
+          tenantUserId: actor.userId,
+          roleId: auditorRole,
+          grantedByTenantUserId: null,
+          reason: "ssk master data fixture"
+        })
+      );
+
+      const { items } = (await list(actor.token)).body.data!;
+
+      expect(items.map((item) => item.unit?.id)).toContain(fx.units.pkm2);
+      expect(items.filter((item) => item.canManage)).toEqual([
+        { unit: unitRef("pkm1"), canManage: true, logo: null }
+      ]);
+    });
+
     test("TST-080-3: the regional logo is 403 for the administrator of another institution, a logo out of reach is 404 like an unknown one, and nothing changes", async () => {
       if (!handlerReady) return;
       const region = await uploaded(fx.dinasAdmin, "region");
