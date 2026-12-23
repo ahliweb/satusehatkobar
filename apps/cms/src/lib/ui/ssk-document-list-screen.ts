@@ -25,6 +25,7 @@ import {
   type SskDocumentText
 } from "./ssk-document-text";
 import {
+  asWritten,
   chooser,
   el,
   emptyState,
@@ -248,10 +249,12 @@ export function mountSskDocumentList(
       voided
         ? pill(say("ledgerVoid"), "danger", "\u2715")
         : pill(say("ledgerIssued"), "success", "\u2713"),
-      el(
-        "span",
-        { "data-ssk-void-reason": voided ? "" : undefined },
-        entry.voidReason ?? "-"
+      asWritten(
+        el(
+          "span",
+          { "data-ssk-void-reason": voided ? "" : undefined },
+          entry.voidReason ?? "-"
+        )
       ),
       toolLink(say("printSiblingOpen"), {
         href: options.printHref(entry.documentId),
