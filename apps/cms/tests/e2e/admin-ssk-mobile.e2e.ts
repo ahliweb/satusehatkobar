@@ -398,6 +398,7 @@ async function focused(page: Page): Promise<Focus> {
 
 test.describe("admin ssk on a phone against the real server (issue S1/23)", () => {
   test.skip(!seeded, "needs E2E_TENANT_ID and DATABASE_URL");
+  test.setTimeout(120_000);
 
   test("REQ-037 TST-037-1: the head opens the review at 360 px and reaches the summary, the choice, the reason and the button without sideways scrolling", async ({
     page

@@ -2459,12 +2459,12 @@ export const READER_BUDGET_BYTES = 39_000;
  * Same rounding rule as the raises above.
  *
  * **The home screen of Satu Sehat Kobar S1/41 (derived product) then raises it to
- * 767,300 B**, MEASURED 767,183 B on a local build of the S1/41 head (+2,419 B over the
+ * 767,500 B**, MEASURED 767,362 B on a local build of the S1/41 head (+2,598 B over the
  * 764,764 B of S1/40). The whole delta is the script of that one screen (1,512 B to
- * 3,931 B): it reads three lists instead of one, puts five kinds of rows in the order in
+ * 4,110 B): it reads three lists instead of one, puts five kinds of rows in the order in
  * which they wait, and says which list is missing. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 767_300;
+export const APP_BUDGET_BYTES = 767_500;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

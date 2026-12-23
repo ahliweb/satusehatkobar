@@ -185,7 +185,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 764.900 B (terukur 764.764 B) beserta satu paragraf docblock; selisih 730 B: tanggal agenda di rincian ST, dan peringatan ST yang lebih lama dari agendanya | S1/40 (#281) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Tiga msgid: tanggal agenda, tanda ST yang lebih lama dari agendanya, dan kalimat berisi tanggal serta jumlah hari keduanya | S1/40 (#281) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/fixtures/api-contract/contract-fixtures.json` | Hasil bangkitan: satu isian baru pada jawaban API | S1/40 (#281) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 767.300 B (terukur 767.183 B) beserta satu paragraf docblock; selisih 2.419 B: layar Beranda, yang membaca tiga daftar dan bukan satu | S1/41 (#283) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 767.500 B (terukur 767.362 B) beserta satu paragraf docblock; selisih 2.598 B: layar Beranda, yang membaca tiga daftar dan bukan satu | S1/41 (#283) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Sepuluh msgid: lima kalimat tentang apa yang menunggu, tombol Perbaiki, hitungan yang lebih dari satu halaman, dan tiga daftar yang tidak dapat dimuat | S1/41 (#283) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: satu saringan pada dua daftar, dua isian baru pada jawaban API, dan satu berkas uji | S1/41 (#283) |
 
@@ -195,7 +195,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-24 - v0.45.0
 
-- Baris S1/41 (#283): `APP_BUDGET_BYTES` 767.300 B, sepuluh kalimat di `locales`, dan hasil bangkitan.
+- Baris S1/41 (#283): `APP_BUDGET_BYTES` 767.500 B, sepuluh kalimat di `locales`, dan hasil bangkitan.
 
 ### 2026-12-24 - v0.44.0
 
