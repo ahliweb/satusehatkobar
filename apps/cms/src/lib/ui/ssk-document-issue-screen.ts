@@ -51,7 +51,11 @@ import {
   type SskDocumentText,
   type SskDocumentTextKey
 } from "./ssk-document-text";
-import { formatPeriod } from "./ssk-duty-order-display";
+import {
+  DUTY_ORDER_STATUS_KEY,
+  dutyOrderStatusPill,
+  formatPeriod
+} from "./ssk-duty-order-display";
 import {
   askStepUpCodeIn,
   el,
@@ -59,13 +63,19 @@ import {
   failureText,
   field,
   fill,
+  formActions,
   formatCalendarDay,
+  formHeading,
+  formNote,
   listProblem,
   pill,
   showErrors,
   stepUpDialog,
   summaryBox,
   table,
+  toolButton,
+  toolLink,
+  toolRow,
   versionState,
   wibToday,
   type FieldSpec
@@ -110,12 +120,6 @@ export const askSskDocumentStepUpCode = askStepUpCodeIn(
 const MAX_POLLS = 24;
 const MAX_LIST_PAGES = 5;
 
-const ORDER_STATUS_KEY: Record<string, SskDocumentTextKey> = {
-  approved: "statusApproved",
-  issued: "statusIssued",
-  signed: "statusSigned",
-  revoked: "statusRevoked"
-};
 const DOCUMENT_STATUS_KEY: Record<SskDocument["status"], SskDocumentTextKey> = {
   issued: "statusIssued",
   signed: "statusSigned",
@@ -309,8 +313,6 @@ export function mountSskDocumentIssue(
   // ---- drawing: the header and the checks (UI-12, UI-10) -----------------------------
 
   function renderHead(order: SskDutyOrder): void {
-    const status = ORDER_STATUS_KEY[order.status];
-
     fill(
       head,
       el(
@@ -321,13 +323,7 @@ export function mountSskDocumentIssue(
       el(
         "p",
         {},
-        status
-          ? pill(
-              say(status),
-              order.status === "revoked" ? "danger" : "success",
-              "\u2713"
-            )
-          : el("span", {}, order.status),
+        dutyOrderStatusPill(say, order.status),
         " ",
         el(
           "span",
@@ -499,9 +495,7 @@ export function mountSskDocumentIssue(
           "p",
           { id: "ssk-doc-not-approved", class: "state-notice" },
           say("notApprovedNote", {
-            status: ORDER_STATUS_KEY[order.status]
-              ? say(ORDER_STATUS_KEY[order.status]!).toLowerCase()
-              : order.status
+            status: say(DUTY_ORDER_STATUS_KEY[order.status]).toLowerCase()
           })
         )
       );
@@ -547,12 +541,12 @@ export function mountSskDocumentIssue(
           "form",
           {
             id: "ssk-doc-issue-form",
-            class: "admin-create-form",
+            class: "admin-card admin-form",
             novalidate: true,
             "aria-labelledby": "ssk-doc-issue-heading"
           },
           summaryBox("ssk-doc-issue-summary-box"),
-          ...field(
+          field(
             datedSpec,
             el("input", {
               type: "date",
@@ -561,10 +555,16 @@ export function mountSskDocumentIssue(
             }),
             say("hintDatedOn")
           ),
-          el(
-            "button",
-            { type: "submit", id: "ssk-doc-issue-send" },
-            say("issueButton")
+          formActions(
+            el(
+              "button",
+              {
+                type: "submit",
+                id: "ssk-doc-issue-send",
+                class: "btn-primary"
+              },
+              say("issueButton")
+            )
           )
         )
       )
@@ -677,15 +677,10 @@ export function mountSskDocumentIssue(
       el("br"),
       el("span", { class: "cell-muted" }, formatBytes(file.byteSize)),
       file.scanStatus === "clean"
-        ? el(
-            "a",
-            {
-              class: "module-toggle",
-              href: api.signedFileUrl(document.id, file.id),
-              "data-ssk-download": document.id
-            },
-            say("downloadFile")
-          )
+        ? toolLink(say("downloadFile"), {
+            href: api.signedFileUrl(document.id, file.id),
+            "data-ssk-download": document.id
+          })
         : null,
       file.scanStatus === "pending"
         ? el("p", { class: "cell-muted" }, say("pendingNote"))
@@ -697,47 +692,21 @@ export function mountSskDocumentIssue(
   }
 
   function actionsCell(document: SskDocument): Node {
-    const cell = el("div", { class: "row-actions" });
-
-    cell.append(
-      el(
-        "a",
-        {
-          class: "module-toggle",
-          href: options.printHref(document.id),
-          "data-ssk-print": document.id
-        },
-        say("printLink")
-      )
+    return toolRow(
+      toolLink(say("printLink"), {
+        href: options.printHref(document.id),
+        "data-ssk-print": document.id
+      }),
+      caps.update && canUpload(document)
+        ? toolButton(
+            document.signedFile ? say("replaceButton") : say("uploadButton"),
+            { "data-ssk-upload": document.id }
+          )
+        : null,
+      caps.revoke && canRevoke(document)
+        ? toolButton(say("revokeButton"), { "data-ssk-revoke": document.id })
+        : null
     );
-    if (caps.update && canUpload(document)) {
-      cell.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
-            "data-ssk-upload": document.id
-          },
-          document.signedFile ? say("replaceButton") : say("uploadButton")
-        )
-      );
-    }
-    if (caps.revoke && canRevoke(document)) {
-      cell.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
-            "data-ssk-revoke": document.id
-          },
-          say("revokeButton")
-        )
-      );
-    }
-
-    return cell;
   }
 
   function documentRow(document: SskDocument): Node[] {
@@ -839,32 +808,37 @@ export function mountSskDocumentIssue(
           "form",
           {
             id: "ssk-doc-upload-form",
-            class: "admin-create-form",
+            class: "admin-card admin-form",
             novalidate: true,
             "aria-labelledby": "ssk-doc-upload-heading",
             "data-ssk-document": upload.id
           },
-          el(
-            "h3",
-            { id: "ssk-doc-upload-heading" },
+          formHeading(
+            "ssk-doc-upload-heading",
             say("uploadHeading", { number: upload.number })
           ),
-          el("p", { class: "cell-muted" }, say("uploadIntro")),
+          formNote({ class: "cell-muted" }, say("uploadIntro")),
           summaryBox("ssk-doc-upload-summary"),
-          ...field(fileSpec, fileInput(), say("hintFile")),
-          el(
-            "button",
-            { type: "submit", id: "ssk-doc-upload-send" },
-            say("uploadSend")
-          ),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "module-toggle",
-              "data-ssk-close-panel": ""
-            },
-            say("uploadCancel")
+          field(fileSpec, fileInput(), say("hintFile")),
+          formActions(
+            el(
+              "button",
+              {
+                type: "submit",
+                id: "ssk-doc-upload-send",
+                class: "btn-primary"
+              },
+              say("uploadSend")
+            ),
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn-secondary",
+                "data-ssk-close-panel": ""
+              },
+              say("uploadCancel")
+            )
           )
         )
       );
@@ -878,36 +852,41 @@ export function mountSskDocumentIssue(
           "form",
           {
             id: "ssk-doc-revoke-form",
-            class: "admin-create-form",
+            class: "admin-card admin-form",
             novalidate: true,
             "aria-labelledby": "ssk-doc-revoke-heading",
             "data-ssk-document": revoke.id
           },
-          el(
-            "h3",
-            { id: "ssk-doc-revoke-heading" },
+          formHeading(
+            "ssk-doc-revoke-heading",
             say("revokeHeading", { number: revoke.number })
           ),
-          el("p", { class: "cell-muted" }, say("revokeIntro")),
+          formNote({ class: "cell-muted" }, say("revokeIntro")),
           summaryBox("ssk-doc-revoke-summary"),
-          ...field(
+          field(
             reasonSpec,
             el("textarea", { rows: "3", maxlength: "1000" }),
             say("hintRevokeReason")
           ),
-          el(
-            "button",
-            { type: "submit", id: "ssk-doc-revoke-send" },
-            say("revokeSend")
-          ),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "module-toggle",
-              "data-ssk-close-panel": ""
-            },
-            say("uploadCancel")
+          formActions(
+            el(
+              "button",
+              {
+                type: "submit",
+                id: "ssk-doc-revoke-send",
+                class: "btn-primary"
+              },
+              say("revokeSend")
+            ),
+            el(
+              "button",
+              {
+                type: "button",
+                class: "btn-secondary",
+                "data-ssk-close-panel": ""
+              },
+              say("uploadCancel")
+            )
           )
         )
       );

@@ -1,16 +1,13 @@
 /**
- * What the duty order screens show for a status, and how they write a period.
- * Shared by the list (UI-04) and the wizard and detail (UI-05, UI-06) so that
- * neither imports the other's controller into its own bundle.
+ * What the screens show for the status of a duty order, and how they write a period.
+ * Shared by the list (UI-04), the wizard and detail (UI-05, UI-06) and the letters
+ * (UI-08) so that none imports the other's controller into its own bundle.
  */
 import type { SskCostComponent, SskDutyOrderStatus } from "./ssk-api-client";
 import type { SskDutyOrderTextKey } from "./ssk-duty-order-text";
-import { formatCalendarDay } from "./ssk-ui-kit";
+import { formatCalendarDay, pill } from "./ssk-ui-kit";
 
-export const DUTY_ORDER_STATUS_KEY: Record<
-  SskDutyOrderStatus,
-  SskDutyOrderTextKey
-> = {
+export const DUTY_ORDER_STATUS_KEY = {
   draft: "statusDraft",
   in_review: "statusInReview",
   returned: "statusReturned",
@@ -20,8 +17,8 @@ export const DUTY_ORDER_STATUS_KEY: Record<
   rejected: "statusRejected",
   cancelled: "statusCancelled",
   revoked: "statusRevoked"
-};
-export const DUTY_ORDER_STATUS_TONE: Record<SskDutyOrderStatus, string> = {
+} as const satisfies Record<SskDutyOrderStatus, SskDutyOrderTextKey>;
+const STATUS_TONE: Record<SskDutyOrderStatus, string> = {
   draft: "neutral",
   in_review: "warning",
   returned: "warning",
@@ -32,7 +29,7 @@ export const DUTY_ORDER_STATUS_TONE: Record<SskDutyOrderStatus, string> = {
   cancelled: "neutral",
   revoked: "danger"
 };
-export const DUTY_ORDER_STATUS_GLYPH: Record<SskDutyOrderStatus, string> = {
+const STATUS_GLYPH: Record<SskDutyOrderStatus, string> = {
   draft: "\u270E",
   in_review: "\u2026",
   returned: "\u21A9",
@@ -43,6 +40,18 @@ export const DUTY_ORDER_STATUS_GLYPH: Record<SskDutyOrderStatus, string> = {
   cancelled: "\u2715",
   revoked: "\u2715"
 };
+
+/** The status of a duty order, drawn the same on every screen that shows one. */
+export function dutyOrderStatusPill(
+  say: (key: (typeof DUTY_ORDER_STATUS_KEY)[SskDutyOrderStatus]) => string,
+  status: SskDutyOrderStatus
+): HTMLElement {
+  return pill(
+    say(DUTY_ORDER_STATUS_KEY[status]),
+    STATUS_TONE[status],
+    STATUS_GLYPH[status]
+  );
+}
 
 export function formatPeriod(startsOn: string, endsOn: string): string {
   return startsOn === endsOn

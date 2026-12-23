@@ -54,15 +54,19 @@ import {
   type SskDutyOrderText
 } from "./ssk-duty-order-text";
 import {
+  choice,
   el,
   emptyState,
   field,
+  fieldGroup,
   fill,
+  formActions,
   listProblem,
   pill,
   showErrors,
   summaryBox,
   table,
+  toolLink,
   type FieldSpec
 } from "./ssk-ui-kit";
 
@@ -167,15 +171,10 @@ export function mountSskApprovals(
           ? pill(say("overlapBadge"), "warning", "\u26A0")
           : null
       ),
-      el(
-        "a",
-        {
-          class: "module-toggle",
-          href: options.reviewHref(task.id),
-          "data-ssk-review": task.id
-        },
-        say("openReview")
-      )
+      toolLink(say("openReview"), {
+        href: options.reviewHref(task.id),
+        "data-ssk-review": task.id
+      })
     ];
   }
 
@@ -310,53 +309,44 @@ export function mountSskApprovals(
         : [])
     ];
 
+    const choiceError = el("span", {
+      id: "ssk-decide-choice-error",
+      class: "admin-create-error"
+    });
+    choiceError.hidden = true;
+
     return el(
       "form",
       {
         id: "ssk-decide-form",
-        class: "admin-create-form",
+        class: "admin-card admin-form",
         novalidate: true,
-        "aria-labelledby": "ssk-decide-legend",
+        "aria-label": say("decideLegend"),
         "data-task": task.id
       },
-      el(
-        "p",
-        { class: "form-legend", id: "ssk-decide-legend" },
-        say("decideLegend")
-      ),
       summary,
-      el(
-        "fieldset",
-        { id: "ssk-decide-choice" },
-        el("legend", {}, say("decideLegend")),
+      fieldGroup(
+        "ssk-decide-choice",
+        say("decideLegend"),
         ...choices.map(([value, label]) =>
-          el(
-            "label",
-            { for: `ssk-decide-${value}` },
-            el("input", {
-              type: "radio",
-              id: `ssk-decide-${value}`,
-              name: "decision",
-              value
-            }),
-            " ",
-            label
+          choice(
+            { id: `ssk-decide-${value}`, label },
+            { type: "radio", name: "decision", value }
           )
         ),
-        el("span", {
-          id: "ssk-decide-choice-error",
-          class: "admin-create-error"
-        })
+        choiceError
       ),
-      ...field(
+      field(
         reasonSpec,
         el("textarea", { rows: "4", maxlength: "1000" }),
         say("hintDecisionReason")
       ),
-      el(
-        "button",
-        { type: "submit", id: "ssk-decide-send" },
-        say("sendDecision")
+      formActions(
+        el(
+          "button",
+          { type: "submit", id: "ssk-decide-send", class: "btn-primary" },
+          say("sendDecision")
+        )
       )
     );
   }

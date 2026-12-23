@@ -7,19 +7,17 @@
  */
 import type { SskCosts, SskDutyOrder, SskMember } from "./ssk-api-client";
 import {
-  DUTY_ORDER_STATUS_GLYPH,
+  COMPONENT_KEY,
   DUTY_ORDER_STATUS_KEY,
-  DUTY_ORDER_STATUS_TONE,
+  dutyOrderStatusPill,
   formatPeriod
 } from "./ssk-duty-order-display";
-import { COMPONENT_KEY } from "./ssk-duty-order-display";
 import { formatMoney, isEditable } from "./ssk-duty-order-logic";
 import type { SayDutyOrder } from "./ssk-duty-order-text";
 import {
   el,
   emptyState,
   formatCalendarDay,
-  pill,
   section,
   table
 } from "./ssk-ui-kit";
@@ -31,14 +29,6 @@ export type CostsView = {
 };
 
 export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
-  function statusPill(order: SskDutyOrder): HTMLElement {
-    return pill(
-      say(DUTY_ORDER_STATUS_KEY[order.status]),
-      DUTY_ORDER_STATUS_TONE[order.status],
-      DUTY_ORDER_STATUS_GLYPH[order.status]
-    );
-  }
-
   function fact(label: string, value: string, id: string): Node[] {
     const dt = el("dt", {}, label);
     const dd = el("dd", { id }, value);
@@ -57,7 +47,7 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
       el(
         "p",
         {},
-        statusPill(order),
+        dutyOrderStatusPill(say, order.status),
         " ",
         el(
           "span",
@@ -86,7 +76,8 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
     id: string,
     caption: string,
     rows: readonly Omit<SskMember, "id">[],
-    extra?: (member: Omit<SskMember, "id">, index: number) => Node
+    /** The last two cells of a row, "Team lead" and "Actions", while it is edited. */
+    extra?: (member: Omit<SskMember, "id">, index: number) => [Node, Node]
   ): HTMLElement {
     return table(
       id,
@@ -99,18 +90,16 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
         say("colUnit"),
         ...(extra ? [say("colLead"), say("colActions")] : [say("colLead")])
       ],
-      rows.map((member, index) =>
-        [
-          el("span", {}, member.name),
-          el("span", { class: "ssk-nip" }, member.nipMasked ?? "-"),
-          el("span", {}, member.rankGrade ?? "-"),
-          el("span", {}, member.positionTitle),
-          el("span", {}, member.unitName),
-          ...(extra
-            ? [extra(member, index)]
-            : [el("span", {}, member.isLead ? say("isLead") : "")])
-        ].flat()
-      )
+      rows.map((member, index) => [
+        el("span", {}, member.name),
+        el("span", { class: "ssk-nip" }, member.nipMasked ?? "-"),
+        el("span", {}, member.rankGrade ?? "-"),
+        el("span", {}, member.positionTitle),
+        el("span", {}, member.unitName),
+        ...(extra
+          ? extra(member, index)
+          : [el("span", {}, member.isLead ? say("isLead") : "")])
+      ])
     );
   }
 
@@ -271,5 +260,5 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
     ];
   }
 
-  return { statusPill, fact, header, membersTable, readOnlyChildren };
+  return { fact, header, membersTable, readOnlyChildren };
 }
