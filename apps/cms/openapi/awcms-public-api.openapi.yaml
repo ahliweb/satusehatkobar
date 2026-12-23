@@ -48052,7 +48052,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: List agendas in the caller's scope
-      description: "Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) how many duty orders are active on it (`activeDutyOrders`), and why it was last returned or cancelled (`lastReason`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml."
+      description: "Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) how many duty orders are active on it (`activeDutyOrders`), and why it was last returned or cancelled (`lastReason`). With `awaitingMe=true` it returns only the agendas that wait for the caller, longest waiting first (`statusSince`): his own returned ones, and the proposals of others in a unit where he holds an office. The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml."
       x-permission: ssk.agendas.read
       parameters:
         - name: search
@@ -48093,6 +48093,12 @@ paths:
           schema:
             type: string
             format: date
+        - name: awaitingMe
+          in: query
+          required: false
+          description: Only the agendas that wait for the caller, ordered by `statusSince`, oldest first (REQ-082).
+          schema:
+            type: boolean
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
@@ -49468,7 +49474,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: List duty orders in the caller's scope
-      description: "Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
+      description: "Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. With `awaitingMe=true` it returns only the duty orders that wait for the caller, longest waiting first: his own returned ones, and the approved ones he may issue documents for and has not decided on (SOD-04). The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
       x-permission: ssk.duty_orders.read
       parameters:
         - name: search
@@ -49500,6 +49506,12 @@ paths:
         - name: mine
           in: query
           required: false
+          schema:
+            type: boolean
+        - name: awaitingMe
+          in: query
+          required: false
+          description: Only the duty orders that wait for the caller, ordered by `lastDecisionAt`, oldest first (REQ-082).
           schema:
             type: boolean
         - &a13
@@ -78502,6 +78514,7 @@ components:
         - locationText
         - regionCode
         - status
+        - statusSince
         - lastReason
         - activeDutyOrders
         - createdByMe
@@ -78530,6 +78543,10 @@ components:
           nullable: true
         status:
           $ref: "#/components/schemas/SskAgendaStatus"
+        statusSince:
+          type: string
+          format: date-time
+          description: Since when the agenda has had this status.
         lastReason:
           description: The last return, or the cancellation of a cancelled agenda; null when the agenda was never returned or cancelled.
           oneOf:
@@ -79250,6 +79267,7 @@ components:
         - hasCost
         - status
         - activeRoleLabel
+        - lastDecisionAt
       properties:
         id:
           type: string
@@ -79275,6 +79293,11 @@ components:
         activeRoleLabel:
           type: string
           nullable: true
+        lastDecisionAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the current approval round was last decided on; null while it has no decision. For `returned` and `approved` this is when the status began.
     SskDutyOrderStatus:
       type: string
       enum:

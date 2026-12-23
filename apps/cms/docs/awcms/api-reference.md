@@ -21730,19 +21730,20 @@ Gated by `ssk.units.manage` (`ssk.office_holders.assign` demands a step-up that 
 - **operationId**: `sskAgendaList`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) how many duty orders are active on it (`activeDutyOrders`), and why it was last returned or cancelled (`lastReason`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml.
+Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) how many duty orders are active on it (`activeDutyOrders`), and why it was last returned or cancelled (`lastReason`). With `awaitingMe=true` it returns only the agendas that wait for the caller, longest waiting first (`statusSince`): his own returned ones, and the proposals of others in a unit where he holds an office. The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml.
 
 **Parameters**
 
-| Name               | In     | Required | Type                                         | Description |
-| ------------------ | ------ | -------- | -------------------------------------------- | ----------- |
-| `search`           | query  | no       | string                                       |             |
-| `cursor`           | query  | no       | string                                       |             |
-| `limit`            | query  | no       | enum(`10`, `25`, `50`)                       |             |
-| `status`           | query  | no       | [`SskAgendaStatus`](#schema-sskagendastatus) |             |
-| `from`             | query  | no       | string (date)                                |             |
-| `to`               | query  | no       | string (date)                                |             |
-| `X-Correlation-ID` | header | no       | string                                       |             |
+| Name               | In     | Required | Type                                         | Description                                                                                  |
+| ------------------ | ------ | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `search`           | query  | no       | string                                       |                                                                                              |
+| `cursor`           | query  | no       | string                                       |                                                                                              |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`)                       |                                                                                              |
+| `status`           | query  | no       | [`SskAgendaStatus`](#schema-sskagendastatus) |                                                                                              |
+| `from`             | query  | no       | string (date)                                |                                                                                              |
+| `to`               | query  | no       | string (date)                                |                                                                                              |
+| `awaitingMe`       | query  | no       | boolean                                      | Only the agendas that wait for the caller, ordered by `statusSince`, oldest first (REQ-082). |
+| `X-Correlation-ID` | header | no       | string                                       |                                                                                              |
 
 **Responses**
 
@@ -22437,18 +22438,19 @@ Gated by `ssk.duty_orders.read`. Which other submitted duty orders share a day w
 - **operationId**: `sskDutyOrderList`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml.
+Gated by `ssk.duty_orders.read`. Returns only the duty orders inside the caller's scope (own, unit, institution or all, resolved on the server from the caller's SSK roles and employment), newest first, keyset paginated. With `awaitingMe=true` it returns only the duty orders that wait for the caller, longest waiting first: his own returned ones, and the approved ones he may issue documents for and has not decided on (SOD-04). The scope is applied by the query and again by the database row level security policies (sql/9002); a connection with no actor context reads nothing. No cost figure, name or employee number is returned. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml.
 
 **Parameters**
 
-| Name               | In     | Required | Type                                               | Description |
-| ------------------ | ------ | -------- | -------------------------------------------------- | ----------- |
-| `search`           | query  | no       | string                                             |             |
-| `cursor`           | query  | no       | string                                             |             |
-| `limit`            | query  | no       | enum(`10`, `25`, `50`)                             |             |
-| `status`           | query  | no       | [`SskDutyOrderStatus`](#schema-sskdutyorderstatus) |             |
-| `mine`             | query  | no       | boolean                                            |             |
-| `X-Correlation-ID` | header | no       | string                                             |             |
+| Name               | In     | Required | Type                                               | Description                                                                                         |
+| ------------------ | ------ | -------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `search`           | query  | no       | string                                             |                                                                                                     |
+| `cursor`           | query  | no       | string                                             |                                                                                                     |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`)                             |                                                                                                     |
+| `status`           | query  | no       | [`SskDutyOrderStatus`](#schema-sskdutyorderstatus) |                                                                                                     |
+| `mine`             | query  | no       | boolean                                            |                                                                                                     |
+| `awaitingMe`       | query  | no       | boolean                                            | Only the duty orders that wait for the caller, ordered by `lastDecisionAt`, oldest first (REQ-082). |
+| `X-Correlation-ID` | header | no       | string                                             |                                                                                                     |
 
 **Responses**
 

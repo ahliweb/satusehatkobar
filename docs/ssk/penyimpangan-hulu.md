@@ -187,7 +187,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/fixtures/api-contract/contract-fixtures.json` | Hasil bangkitan: satu isian baru pada jawaban API | S1/40 (#281) |
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 767.500 B (terukur 767.362 B) beserta satu paragraf docblock; selisih 2.598 B: layar Beranda, yang membaca tiga daftar dan bukan satu | S1/41 (#283) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Sepuluh msgid: lima kalimat tentang apa yang menunggu, tombol Perbaiki, hitungan yang lebih dari satu halaman, dan tiga daftar yang tidak dapat dimuat | S1/41 (#283) |
-| `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: satu saringan pada dua daftar, dua isian baru pada jawaban API, dan satu berkas uji | S1/41 (#283) |
+| `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `PROJECT_STATE*` | Hasil bangkitan: satu saringan pada dua daftar, dua isian baru pada jawaban API, dua berkas uji, dan jumlah baris layar | S1/41 (#283) |
 
 Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`, `module-composition-inventory.json`, `PROJECT_STATE*` untuk jumlah layar), `PROJECT_STATE*`, `fixtures/api-contract/contract-fixtures.json`, bundel OpenAPI) dibangkitkan ulang, tidak digabung dengan tangan.
 
