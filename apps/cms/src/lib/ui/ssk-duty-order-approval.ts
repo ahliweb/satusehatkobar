@@ -41,7 +41,8 @@ import {
 export type ApprovalPanelOptions = {
   say: SayDutyOrder;
   api: SskApi;
-  order: SskDutyOrder;
+  /** The order as it is now: every saved step gives it a new version. */
+  order: () => SskDutyOrder;
   /** The reader holds `ssk.duty_orders.cancel`. */
   canCancel: boolean;
   /** Reads the order again and redraws the screen. */
@@ -77,7 +78,8 @@ function bindOnce(): void {
   onSubmitAll("#ssk-cancel-form", async () => {
     if (!current) return;
     const { dialog, options } = current;
-    const { say, api, order, notices } = options;
+    const { say, api, notices } = options;
+    const order = options.order();
     const reason = dialog.value();
 
     if (!reasonIsValid(reason)) {
@@ -132,7 +134,8 @@ export async function mountApprovalPanel(
   host: HTMLElement,
   options: ApprovalPanelOptions
 ): Promise<void> {
-  const { say, api, order } = options;
+  const { say, api } = options;
+  const order = options.order();
   const dialog = askDialog(
     "ssk-cancel",
     { id: "ssk-cancel-reason", label: say("fieldReason") },
