@@ -150,6 +150,22 @@ const STATES: State[] = [
     main: "#ssk-duty-submit"
   },
   {
+    name: "wizard, review without an overlap",
+    path: ORDER,
+    draft: ORDER_API,
+    act: async (page) => {
+      await page.route("**/api/v1/ssk/duty-conflicts", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+
+        body.data.conflicts = [];
+        await route.fulfill({ response, json: body });
+      });
+      await step("review")(page);
+    },
+    main: "#ssk-duty-submit"
+  },
+  {
     name: "wizard, a reason",
     path: ORDER,
     draft: ORDER_API,
@@ -209,7 +225,8 @@ async function open(page: Page, state: State, width: number): Promise<void> {
   await page.goto(`${harness.origin}${state.path}`);
   await page.waitForLoadState("networkidle");
   await state.act?.(page);
-  await page.waitForLoadState("networkidle");
+  // The page was idle before the act, so its requests are awaited by what they draw.
+  await expect(page.getByText("Memuat…", { exact: true })).toHaveCount(0);
 }
 
 /** What breaks a rule on the page as it is drawn now, one line per finding. */
@@ -358,6 +375,23 @@ function findings(mainAction: string | null): string[] {
 
     if (code && shown(texts.currentNode.parentElement!))
       out.push(`a code in place of a word: ${code[0]}`);
+  }
+  for (const head of all("thead th")) {
+    const cell = head
+      .closest("table")!
+      .querySelector(
+        `tbody tr td:nth-child(${(head as HTMLTableCellElement).cellIndex + 1})`
+      );
+    const side = (node: Element): string =>
+      getComputedStyle(node).textAlign.replace("start", "left");
+
+    // On a narrow screen a table is drawn as cards, without its headings.
+    if (
+      cell &&
+      getComputedStyle(cell).display === "table-cell" &&
+      side(head) !== side(cell)
+    )
+      out.push(`heading that is not above its column: ${words(head)}`);
   }
   for (const item of all("td li"))
     if (!["left", "start"].includes(getComputedStyle(item).textAlign))

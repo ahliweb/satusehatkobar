@@ -227,7 +227,9 @@ export async function mountSskDutyOrder(
   const panel = el("div", { id: "ssk-duty-panel" });
   // The timeline and the cancel control (UI-06) and the preview of the approval
   // steps (UI-05, review step) are drawn by a chunk of their own.
-  const approvalHost = el("div", { id: "ssk-duty-approval" });
+  const approvalHost = styled(el("div", { id: "ssk-duty-approval" }), {
+    "margin-block-start": "var(--sp-5)"
+  });
   const previewHost = el("div", { id: "ssk-duty-preview" });
 
   const notify = (message: string, extra: Node[] = []): void => {
@@ -843,7 +845,7 @@ export async function mountSskDutyOrder(
 
     // The table has a frame of its own and needs the width of the page.
     form.classList.remove("admin-card");
-    styled(form, { "max-width": "none", "margin-block-end": "var(--sp-5)" });
+    styled(form, { "max-width": "none" });
 
     return section(
       "ssk-duty-members",

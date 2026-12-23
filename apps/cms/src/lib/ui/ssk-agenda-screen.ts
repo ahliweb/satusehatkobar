@@ -299,7 +299,9 @@ export function mountSskAgendaList(
       "tr",
       {},
       ...WEEKDAY_KEYS.map((key) =>
-        el("th", { scope: "col", abbr: say(key) }, say(key))
+        styled(el("th", { scope: "col", abbr: say(key) }, say(key)), {
+          "text-align": "center"
+        })
       )
     );
     const body = weeks.map((week) =>
