@@ -19287,3 +19287,15 @@ msgstr ""
 
 msgid "The account code of cost line {n} is not on the list or is no longer active."
 msgstr ""
+
+msgid "Your role fills this list, but your account has not been given that permission yet. Ask the tenant administrator for it."
+msgstr ""
+
+msgid "The same code is active in another letter case. Deactivate that entry first."
+msgstr ""
+
+msgid "This entry changed since you opened it. It was reloaded; check it and try again."
+msgstr ""
+
+msgid "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
+msgstr ""

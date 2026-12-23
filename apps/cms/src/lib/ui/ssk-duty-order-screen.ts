@@ -157,7 +157,7 @@ const COST_LINES_MAX = 300;
 
 type CostsState = "none" | "ok" | "denied" | "error";
 /** The shared list of funding sources and account codes, as far as it was read. */
-type BudgetState = "none" | "loading" | "ok" | "error";
+type BudgetState = "none" | "loading" | "ok" | "denied" | "error";
 
 const MISSING_LINE_KEY: Record<BudgetCodeField, SskDutyOrderTextKey> = {
   fundingSource: "missFundingSource",
@@ -1290,9 +1290,7 @@ export async function mountSskDutyOrder(
         { class: "state-notice state-notice--error", role: "alert" },
         say(denied ? "budgetCodesDenied" : "budgetCodesFailed")
       ),
-      denied
-        ? null
-        : toolButton(say("retry"), { "data-ssk-retry-budget": "" })
+      denied ? null : toolButton(say("retry"), { "data-ssk-retry-budget": "" })
     );
   }
 
