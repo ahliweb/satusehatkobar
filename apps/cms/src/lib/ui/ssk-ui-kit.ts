@@ -196,6 +196,87 @@ export function chooser(spec: FieldSpec, list: HTMLSelectElement): HTMLElement {
   });
 }
 
+/**
+ * Rule 14 of docs/ssk/ux.md: the admin's top bar covers the upper edge of the window, so
+ * whatever the page scrolls to stops below it, with room for the label above a field.
+ */
+function clearTopBar(): void {
+  const bar = document.querySelector<HTMLElement>(".admin-topbar");
+
+  document.documentElement.style.setProperty(
+    "scroll-padding-block-start",
+    `calc(${bar?.offsetHeight ?? 0}px + 3rem)`
+  );
+}
+
+function onceUncovered(tell: () => void): void {
+  const open = document.querySelector("dialog[open]");
+
+  if (open) {
+    open.addEventListener("close", () => onceUncovered(tell), { once: true });
+  } else tell();
+}
+
+/** What a page says about the reader's last action, until the next one clears it. */
+export type PageNotices = {
+  /** The line of what was done and the line of what was refused. */
+  lines: HTMLElement[];
+  /** What was done, where the changed row shows it and the page stays in place. */
+  note(...message: Child[]): void;
+  /** What was done, brought into view. */
+  notify(...message: Child[]): void;
+  /** What was refused, brought into view once no dialog covers the page. */
+  complain(message: string): void;
+  clear(): void;
+};
+
+/** Neither line takes the other away: an answer may come after the next action. */
+export function pageNotices(flashId: string, problemId: string): PageNotices {
+  const flash = el("p", {
+    id: flashId,
+    role: "status",
+    class: "state-notice"
+  });
+  const problem = el("p", {
+    id: problemId,
+    role: "alert",
+    class: "state-notice state-notice--error"
+  });
+  const tell = (line: HTMLElement, message: Child[], seen = true): void => {
+    fill(line, ...message);
+    line.hidden = false;
+    if (seen) line.scrollIntoView({ block: "nearest" });
+  };
+  const clear = (): void => {
+    flash.hidden = true;
+    problem.hidden = true;
+  };
+
+  clear();
+  clearTopBar();
+
+  return {
+    lines: [flash, problem],
+    note: (...message) => tell(flash, message, false),
+    notify: (...message) => tell(flash, message),
+    complain: (message) => onceUncovered(() => tell(problem, [message])),
+    clear
+  };
+}
+
+/** Nothing in `host` answers meanwhile, so the answer finds what was sent. */
+export async function standStill<T>(
+  host: HTMLElement,
+  request: Promise<T>
+): Promise<T> {
+  host.inert = true;
+  try {
+    return await request;
+  } finally {
+    host.inert = false;
+  }
+}
+
 /** Where the groups of a form are drawn again as they change, one below the other. */
 export function groupHost(id: string): HTMLElement {
   return styled(el("div", { id, tabindex: "-1" }), {
@@ -212,6 +293,7 @@ export function summaryBox(id: string): HTMLElement {
     tabindex: "-1"
   });
   box.hidden = true;
+  clearTopBar();
 
   return box;
 }
@@ -243,7 +325,9 @@ export function showErrors(
       inline.textContent = message;
       inline.hidden = false;
     }
-    form.querySelector(`#${spec.id}`)?.setAttribute("aria-invalid", "true");
+    form
+      .querySelector(`:is(input, select, textarea)#${spec.id}`)
+      ?.setAttribute("aria-invalid", "true");
     const link = el("a", { href: `#${spec.id}` }, `${spec.label}: ${message}`);
 
     // The summary sits on the solid danger fill of `.admin-create-error`; the
@@ -556,6 +640,17 @@ export type AskDialog = {
   close(): void;
   /** Shows a refusal in the summary, and against the field when `fieldText` is given. */
   show(general?: string, fieldText?: string): void;
+  /**
+   * Rule 13 of docs/ssk/ux.md: shows a refusal of the server in the dialog, or tells it
+   * on the page in the words of `onPage` when the dialog is closed or asks about
+   * something else by now (`same` is false).
+   */
+  refuse(
+    same: boolean,
+    onPage: (reason: string) => string,
+    general?: string,
+    fieldText?: string
+  ): void;
   value(): string;
 };
 
@@ -569,7 +664,8 @@ export function askDialog(
   spec: FieldSpec,
   control: HTMLInputElement | HTMLTextAreaElement,
   words: { hint?: string; cancel: string; errSummary: string },
-  cancelAttr: string
+  cancelAttr: string,
+  notices: PageNotices
 ): AskDialog {
   const title = formHeading(`${prefix}-title`);
   const message = formNote({ id: `${prefix}-message` });
@@ -621,6 +717,7 @@ export function askDialog(
   return {
     dialog,
     open(heading, confirmLabel, text = "") {
+      notices.clear();
       title.textContent = heading;
       message.textContent = text;
       message.hidden = text === "";
@@ -632,6 +729,12 @@ export function askDialog(
     },
     close: () => dialog.close(),
     show,
+    refuse(same, onPage, general, fieldText) {
+      const reason = general ?? fieldText ?? "";
+
+      if (same && dialog.open) show(general, fieldText);
+      else notices.complain(onPage(reason));
+    },
     value: () => control.value.trim()
   };
 }

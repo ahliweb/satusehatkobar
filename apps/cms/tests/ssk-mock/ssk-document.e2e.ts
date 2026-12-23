@@ -28,6 +28,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -293,6 +294,7 @@ test.describe("UI-08: issuing the letters", () => {
     await expect(page.locator("#ssk-doc-flash")).toContainText(
       "1 ST dan 3 SPD"
     );
+    await expectInView(page.locator("#ssk-doc-flash"));
     const numbers = page.locator("[data-ssk-number]");
 
     await expect(numbers).toHaveCount(4);
@@ -348,6 +350,7 @@ test.describe("UI-08: issuing the letters", () => {
     await expect(page.locator("#ssk-doc-problem")).toContainText(
       "tidak ada nomor yang diambil"
     );
+    await expectInView(page.locator("#ssk-doc-problem"));
     await expect(page.locator("#ssk-doc-not-approved")).toBeVisible();
     await expect(page.locator("[data-ssk-number]")).toHaveCount(0);
   });
@@ -589,6 +592,7 @@ test.describe("UI-08: the letters of an order", () => {
     await page.locator("#ssk-document-stepup-dialog-confirm").click();
 
     await expect(page.locator("#ssk-doc-flash")).toContainText("Surat dicabut");
+    await expectInView(page.locator("#ssk-doc-flash"));
     await expect(
       page.locator(`[data-ssk-revoke-reason="${ST}"]`)
     ).toContainText(reason);
@@ -794,6 +798,7 @@ test.describe("UI-08: the signed file", () => {
     await expect(page.locator("#ssk-doc-flash")).toContainText(
       "sedang diperiksa"
     );
+    await expectInView(page.locator("#ssk-doc-flash"));
     await expect(page.locator("[data-ssk-scan='pending']")).toContainText(
       "Sedang diperiksa"
     );

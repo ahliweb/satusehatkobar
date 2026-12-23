@@ -19,6 +19,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -161,6 +162,7 @@ test.describe("REQ-001 Merencanakan agenda", () => {
     await expect(page.locator("#ssk-flash")).toHaveText(
       "Agenda disimpan sebagai draf."
     );
+    await expectInView(page.locator("#ssk-flash"));
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText("Rapat koordinasi contoh");
     await expect(rows(page).first()).toContainText("Draf");
@@ -248,6 +250,7 @@ test.describe("REQ-002 Konfirmasi agenda", () => {
     await page.locator("#ssk-agenda-confirm").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Agenda dikonfirmasi.");
+    await expectInView(page.locator("#ssk-flash"));
     await expect(page.locator("#ssk-agenda-summary")).toContainText(
       "Dikonfirmasi"
     );
@@ -308,6 +311,7 @@ test.describe("REQ-002 Konfirmasi agenda", () => {
     await expect(page.locator("#ssk-agenda-problem")).toContainText(
       "pejabat lain yang berwenang"
     );
+    await expectInView(page.locator("#ssk-agenda-problem"));
     await expect(page.locator("#ssk-agenda-summary")).toContainText("Diajukan");
   });
 
@@ -501,6 +505,7 @@ test.describe("REQ-004 Pembatalan agenda", () => {
     await page.locator("#ssk-reason-submit").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Agenda dibatalkan.");
+    await expectInView(page.locator("#ssk-flash"));
     await expect(page.locator("#ssk-agenda-summary")).toContainText(
       "Dibatalkan"
     );
@@ -610,6 +615,7 @@ test.describe("REQ-001 Ubah draf", () => {
     await page.locator("#ssk-agendaedit-submit").click();
 
     await expect(page.locator("#ssk-flash")).toHaveText("Draf disimpan.");
+    await expectInView(page.locator("#ssk-flash"));
     const patch = (await requests(page)).find(
       (entry) => entry.method === "PATCH"
     );

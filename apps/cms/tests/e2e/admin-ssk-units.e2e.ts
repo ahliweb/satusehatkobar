@@ -139,7 +139,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
       code
     );
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
     const rows = await unitRow(code);
 
     expect(rows).toHaveLength(1);
@@ -187,7 +187,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     await expect(page.locator("#ssk-unit-letterCode-error")).toHaveText(
       "Kode surat ini sudah dipakai unit lain."
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-units-flash")).toBeHidden();
     const after = await world.sql`
       SELECT count(*)::int AS n FROM awcms_ssk_units WHERE tenant_id = ${world.tenantId}
     `;
@@ -209,7 +209,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
       code
     );
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
     const rows = await unitRow(code);
 
     expect(rows[0]).toMatchObject({
@@ -269,7 +269,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     await page.locator("#ssk-holder-effectiveTo").fill("2027-01-07");
     await page.locator("#ssk-holder-submit").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
     // The register shows the holder the server stored, by name.
     await expect(page.locator("#ssk-holders-table")).toContainText(
       world.holder.displayName
@@ -323,7 +323,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     };
 
     await assign(`CONTOH-SK-${world.run}-03`);
-    await expect(page.locator("#ssk-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
 
     // The same unit and office, the same period, another decree.
     await page.reload();
@@ -378,7 +378,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     await expect(page.locator("#ssk-holder-summary")).toContainText(
       "Kode tidak diterima"
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-holders-flash")).toBeHidden();
     const after = (await world.sql`
       SELECT count(*)::int AS n FROM awcms_ssk_office_holders WHERE tenant_id = ${world.tenantId}
     `) as { n: number }[];
@@ -410,7 +410,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
       .fill("Pejabat dipindahkan ke unit lain.");
     await page.locator("#ssk-revoke-submit").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText(
+    await expect(page.locator("#ssk-holders-flash")).toHaveText(
       "Masa jabatan diakhiri."
     );
     const rows = (await world.sql`
@@ -440,7 +440,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     await expect(page.locator("#ssk-areas-form")).toBeVisible();
     await page.locator("#ssk-areas-villageCodes").fill([v1, v2, v3].join("\n"));
     await page.locator("#ssk-areas-submit").click();
-    await expect(page.locator("#ssk-flash")).toHaveText(
+    await expect(page.locator("#ssk-areas-flash")).toHaveText(
       "Wilayah kerja tersimpan."
     );
     await expect(page.locator("#ssk-areas-table tbody tr")).toHaveCount(3);

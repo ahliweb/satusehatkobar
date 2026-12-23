@@ -407,6 +407,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     hintReason: t("10 to 1000 characters."),
     errReason: t("Enter a reason of 10 to 1000 characters."),
     cancelDone: t("The duty order was cancelled. It stays readable."),
+    cancelRefused: t("The duty order was not cancelled. {reason}"),
     openLetters: t("Open the letters"),
     cancelIssued: t(
       "An issued duty order cannot be cancelled. An official revokes it instead."

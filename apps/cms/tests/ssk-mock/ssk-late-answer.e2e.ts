@@ -3,13 +3,16 @@
  * S1/35): the reader may close such a dialog while its request runs. A refusal that
  * comes after that is told on the page and says what did not happen; and on a list,
  * where the dialog may have been opened for another row since, the answer about the
- * first row leaves that dialog alone.
+ * first row leaves that dialog alone. The panels below the letters of a duty order,
+ * which are part of the page, follow the same rule. The three forms of the units page
+ * stand still instead: the answer finds the form with what was sent.
  *
  * The answer is held back with a route, so the order of the events is certain.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -144,21 +147,6 @@ async function answerList(page: Page, path: string, items: unknown[]) {
   }
 }
 
-/** Holds the request to `path` back; the returned function lets it go. */
-async function hold(page: Page, path: string): Promise<() => void> {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-
-  await page.route(`**${path}`, async (route) => {
-    await released;
-    await route.continue();
-  });
-
-  return release;
-}
-
 type Asked = {
   name: string;
   /** Opens the page; a list shows two rows. */
@@ -171,7 +159,8 @@ type Asked = {
   field: string;
   value: string;
   path: string;
-  /** What the page says once the change is made, and once it is refused. */
+  /** What the page says once the change is made, where, and once it is refused. */
+  flash?: string;
   done?: string;
   refused: string;
 };
@@ -231,6 +220,7 @@ const DIALOGS: Asked[] = [
     field: "effectiveFrom",
     value: DAY,
     path: `${POLICIES}/${POLICY.id}/publish`,
+    flash: "#ssk-flash",
     done: "Versi diterbitkan.",
     refused: `Versi 2 (Dinas) tidak diterbitkan. ${RATE}`
   },
@@ -249,6 +239,7 @@ const DIALOGS: Asked[] = [
     field: "effectiveFrom",
     value: DAY,
     path: `${TEMPLATES}/${TEMPLATE.id}/publish`,
+    flash: "#ssk-flash",
     done: "Versi diterbitkan.",
     refused: `Versi 2 (Surat Tugas) tidak diterbitkan. ${RATE}`
   },
@@ -267,6 +258,7 @@ const DIALOGS: Asked[] = [
     field: "reason",
     value: REASON,
     path: `${HOLDERS}/${HOLDER.id}/revoke`,
+    flash: "#ssk-holders-flash",
     done: "Masa jabatan diakhiri.",
     refused: `Masa jabatan Pejabat Contoh 01 tidak diakhiri. ${RATE}`
   }
@@ -307,7 +299,7 @@ for (const asked of DIALOGS) {
 
       await refuse(page, asked.path);
       release();
-      await expect(refusal(page)).toBeVisible();
+      await expectInView(refusal(page));
       await expect(page.locator(dialog)).toBeHidden();
 
       await page.locator(asked.button).click();
@@ -358,7 +350,7 @@ for (const asked of DIALOGS) {
       await page.locator(other).click();
       await page.locator(field).fill(asked.value);
       release();
-      await expect(page.locator("#ssk-flash")).toHaveText(asked.done!);
+      await expect(page.locator(asked.flash!)).toHaveText(asked.done!);
       await expect(page.locator(dialog)).toBeVisible();
       await expect(page.locator(field)).toHaveValue(asked.value);
 
@@ -374,5 +366,235 @@ for (const asked of DIALOGS) {
         })
         .toBe(2);
     });
+
+    test("a refusal stands beside what the dialog of another row did", async ({
+      page
+    }) => {
+      const release = await sendAndClose(page, asked);
+
+      await page.locator(other).click();
+      await page.locator(field).fill(asked.value);
+      await refuse(page, asked.path);
+      release();
+      await expect(page.locator(submit)).toBeEnabled();
+      await page.locator(submit).click();
+      await expect(refusal(page)).toBeVisible();
+      await expect(page.locator(asked.flash!)).toHaveText(asked.done!);
+    });
   });
 }
+
+/* ---------------------------------------------------- the panels below the letters (not dialogs) */
+
+const LETTERS = "/api/v1/ssk/documents";
+const LETTER = {
+  id: ID(601),
+  dutyOrderId: ORDER.id,
+  memberId: null,
+  documentType: "st",
+  number: "CONTOH/094/001/2027",
+  datedOn: "2027-02-10",
+  templateVersion: 1,
+  status: "issued",
+  revokeReason: null,
+  signedFile: null
+};
+
+async function openLetters(page: Page) {
+  await answerWith(page, `${ORDERS}/${ORDER.id}`, {
+    ...ORDER,
+    status: "issued"
+  });
+  for (const _ of [1, 2]) {
+    await answerWith(page, `${ORDERS}/${ORDER.id}/documents`, {
+      documents: [
+        LETTER,
+        { ...LETTER, id: ID(602), number: "CONTOH/094/002/2027" }
+      ]
+    });
+  }
+  await page.goto(`${harness.origin}/document-order?id=${ORDER.id}`);
+  await expect(page.locator("#ssk-doc-table")).toBeVisible();
+}
+
+const PANELS = [
+  {
+    name: "revoking a letter",
+    open: (id: string) => `[data-ssk-revoke="${id}"]`,
+    send: "#ssk-doc-revoke-send",
+    path: `${LETTERS}/${LETTER.id}/revoke`,
+    fill: (page: Page) => page.locator("#ssk-doc-reason").fill(REASON),
+    refused: `Surat ${LETTER.number} tidak dicabut. ${RATE}`,
+    done: "Surat dicabut"
+  },
+  {
+    name: "uploading a signed file",
+    open: (id: string) => `[data-ssk-upload="${id}"]`,
+    send: "#ssk-doc-upload-send",
+    path: `${LETTERS}/${LETTER.id}/signed-files`,
+    fill: (page: Page) =>
+      page.locator("#ssk-doc-file").setInputFiles({
+        name: "contoh.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7\n%%EOF\n")
+      }),
+    refused: `Berkas untuk ${LETTER.number} tidak tersimpan. ${RATE}`,
+    done: "sedang diperiksa"
+  }
+];
+
+for (const panel of PANELS) {
+  test.describe(`${panel.name}, answered after its panel was closed`, () => {
+    test("a refusal is told on the page, and the panel of another letter stays as it is", async ({
+      page
+    }) => {
+      const release = await hold(page, panel.path);
+
+      await openLetters(page);
+      await page.locator(panel.open(LETTER.id)).click();
+      await panel.fill(page);
+      await page.locator(panel.send).click();
+      await page.locator(`[data-ssk-revoke="${ID(602)}"]`).click();
+      await page.locator("#ssk-doc-reason").fill("Isian untuk surat lain.");
+      await refuse(page, panel.path);
+      release();
+
+      await expect(
+        page.getByRole("alert").filter({ hasText: panel.refused })
+      ).toBeVisible();
+      await expect(page.locator("#ssk-doc-reason")).toHaveValue(
+        "Isian untuk surat lain."
+      );
+    });
+
+    test("a change that was made leaves the panel of another letter as it is", async ({
+      page
+    }) => {
+      const release = await hold(page, panel.path);
+
+      await openLetters(page);
+      await page.locator(panel.open(LETTER.id)).click();
+      await panel.fill(page);
+      await page.locator(panel.send).click();
+      await page.locator(`[data-ssk-revoke="${ID(602)}"]`).click();
+      await page.locator("#ssk-doc-reason").fill("Isian untuk surat lain.");
+      release();
+
+      await expect(page.locator("#ssk-doc-flash")).toContainText(panel.done);
+      await expect(page.locator("#ssk-doc-reason")).toHaveValue(
+        "Isian untuk surat lain."
+      );
+    });
+  });
+}
+
+/* ---------------------------------------------------- the forms of the units page */
+
+const UNITS = "/api/v1/ssk/units";
+const HEALTH_CENTER = ID(102);
+
+/** A real press at the place of a button, whether or not it answers. */
+async function pressAt(page: Page, node: Locator) {
+  await node.scrollIntoViewIfNeeded();
+  const box = (await node.boundingBox())!;
+
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+const FORMS = [
+  {
+    name: "a unit",
+    method: "PATCH",
+    path: `${UNITS}/${UNIT.id}`,
+    form: "ssk-unit",
+    fill: async (page: Page) => {
+      await page.locator(`[data-ssk-edit-unit="${UNIT.id}"]`).click();
+      await page.locator("#ssk-unit-letterCode").fill("CONTOH-1");
+    },
+    /** What the reader does while the request runs. */
+    goOn: (page: Page) =>
+      pressAt(page, page.locator(`[data-ssk-edit-unit="${HEALTH_CENTER}"]`)),
+    kept: { field: "#ssk-unit-letterCode", value: "CONTOH-1" }
+  },
+  {
+    name: "an official",
+    method: "POST",
+    path: HOLDERS,
+    form: "ssk-holder",
+    fill: async (page: Page) => {
+      await page.locator("#ssk-holder-unitId").selectOption(UNIT.id);
+      await page.locator("#ssk-holder-userSearch").fill("Pegawai");
+      await page.locator("#ssk-holder-tenantUserId").selectOption(ID(905));
+      await page.locator("#ssk-holder-decreeRef").fill("CONTOH-SK-01");
+      await page.locator("#ssk-holder-effectiveFrom").fill(DAY);
+    },
+    goOn: (page: Page) => page.locator("#ssk-holder-decreeRef").press("9"),
+    kept: { field: "#ssk-holder-decreeRef", value: "CONTOH-SK-01" }
+  },
+  {
+    name: "a work area",
+    method: "PUT",
+    path: `${UNITS}/${HEALTH_CENTER}/service-areas`,
+    form: "ssk-areas",
+    fill: async (page: Page) => {
+      await page.locator(`[data-ssk-areas="${HEALTH_CENTER}"]`).click();
+      await expect(page.locator("#ssk-areas-form")).toBeVisible();
+    },
+    goOn: (page: Page) => page.locator("#ssk-areas-unit").press("ArrowUp"),
+    kept: { field: "#ssk-areas-unit", value: HEALTH_CENTER }
+  }
+];
+
+for (const { name, method, path, form, fill, goOn, kept } of FORMS) {
+  test(`the form of ${name} stands still while it is sent, so its refusal finds what was sent`, async ({
+    page
+  }) => {
+    const release = await hold(page, path);
+
+    await page.goto(`${harness.origin}/`);
+    await fill(page);
+    await page.locator(`#${form}-submit`).click();
+    await goOn(page);
+    await answerNext(page, method, path, 429, {
+      success: false,
+      error: { code: "RATE_LIMITED", message: "Pesan server." }
+    });
+    release();
+
+    await expect(page.locator(`#${form}-summary`)).toContainText(RATE);
+    await expect(page.locator(kept.field)).toHaveValue(kept.value);
+    // Afterwards the form answers again.
+    await goOn(page);
+    await expect(page.locator(kept.field)).not.toHaveValue(kept.value);
+  });
+}
+
+test("the work area of the unit chosen last is shown, whichever answer comes last", async ({
+  page
+}) => {
+  const areas = (id: string) => `${UNITS}/${id}/service-areas`;
+  const release = await hold(page, areas(UNIT.id), "reads");
+  const first = page.locator(`[data-ssk-areas="${UNIT.id}"]`);
+  const shown = page.locator("#ssk-areas-villageCodes");
+
+  await page.goto(`${harness.origin}/`);
+  await answerWith(page, areas(HEALTH_CENTER), {
+    unitId: HEALTH_CENTER,
+    villages: [{ code: "99.01.01.2002", name: "Desa Contoh 2" }],
+    rowVersion: 1
+  });
+  await first.click();
+  await page.locator(`[data-ssk-areas="${HEALTH_CENTER}"]`).click();
+  await expect(shown).toHaveValue("99.01.01.2002");
+  await answerWith(page, areas(UNIT.id), {
+    unitId: UNIT.id,
+    villages: [{ code: "99.01.01.2009", name: "Desa Contoh 9" }],
+    rowVersion: 1
+  });
+  release();
+
+  // The button answers again once its request has been dealt with.
+  await expect(first).toBeEnabled();
+  await expect(page.locator("#ssk-areas-unit")).toHaveValue(HEALTH_CENTER);
+  await expect(shown).toHaveValue("99.01.01.2002");
+});

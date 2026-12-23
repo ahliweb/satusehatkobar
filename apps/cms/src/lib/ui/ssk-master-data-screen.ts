@@ -66,11 +66,13 @@ import {
   formActions,
   formHeading,
   listProblem,
+  pageNotices,
   pill,
   section,
   select,
   serverFieldErrors,
   showErrors,
+  standStill,
   stepUpDialog,
   summaryBox,
   table,
@@ -287,17 +289,10 @@ export function mountSskMasterData(
 
   // ---- shared building blocks --------------------------------------------
 
-  const flash = el("p", {
-    id: "ssk-flash",
-    role: "status",
-    class: "state-notice"
-  });
-  flash.hidden = true;
-
-  function notify(message: string): void {
-    flash.textContent = message;
-    flash.hidden = false;
-  }
+  // Each section speaks for itself: the page is long, and the reader works in one.
+  const unitNotices = pageNotices("ssk-units-flash", "ssk-units-problem");
+  const holderNotices = pageNotices("ssk-holders-flash", "ssk-holders-problem");
+  const areaNotices = pageNotices("ssk-areas-flash", "ssk-areas-problem");
 
   const words: FailureWords = {
     accessDenied: say("errAccessDenied"),
@@ -661,6 +656,7 @@ export function mountSskMasterData(
   }
 
   function setEditing(unit: SskUnit | null): void {
+    unitNotices.clear();
     state.editing = unit;
     unitLegend.textContent = unit ? say("formEditUnit") : say("formCreateUnit");
     unitCancel.hidden = !unit;
@@ -698,6 +694,7 @@ export function mountSskMasterData(
   );
 
   async function submitUnit({ data }: SubmitContext): Promise<void> {
+    unitNotices.clear();
     const value = (name: string): string => String(data.get(name) ?? "").trim();
     const errors: FieldErrors = {};
     // A disabled field is not part of the form data, so an edit reads the office
@@ -733,9 +730,12 @@ export function mountSskMasterData(
           }
         : {})
     };
-    const result = state.editing
-      ? await api.updateUnit(state.editing.id, body)
-      : await api.createUnit(body);
+    const result = await standStill(
+      unitSection,
+      state.editing
+        ? api.updateUnit(state.editing.id, body)
+        : api.createUnit(body)
+    );
 
     if (!result.ok) {
       const fieldErrors = serverFieldErrors(result, unitFieldByName);
@@ -766,8 +766,8 @@ export function mountSskMasterData(
     // Leaving edit mode also re-reads the office list: the office just
     // registered is no longer a candidate.
     setEditing(null);
-    notify(say("savedUnit"));
     await loadUnits();
+    unitNotices.notify(say("savedUnit"));
   }
 
   // ---- office holders --------------------------------------------------------
@@ -953,6 +953,7 @@ export function mountSskMasterData(
   }
 
   async function submitHolder({ data }: SubmitContext): Promise<void> {
+    holderNotices.clear();
     const value = (name: string): string => String(data.get(name) ?? "").trim();
     const errors: FieldErrors = {};
     const acting = value("capacity") !== "definitive";
@@ -984,17 +985,20 @@ export function mountSskMasterData(
       return;
     }
 
-    const result = await api.assignOfficeHolder({
-      unitId: value("unitId"),
-      roleKey: value("roleKey") as SskRoleKey,
-      tenantUserId: value("tenantUserId"),
-      capacity: value("capacity") as SskCapacity,
-      decreeRef: value("decreeRef"),
-      effectiveFrom: wibDayStart(value("effectiveFrom")),
-      effectiveTo: value("effectiveTo")
-        ? wibDayAfter(value("effectiveTo"))
-        : null
-    });
+    const result = await standStill(
+      holderSection,
+      api.assignOfficeHolder({
+        unitId: value("unitId"),
+        roleKey: value("roleKey") as SskRoleKey,
+        tenantUserId: value("tenantUserId"),
+        capacity: value("capacity") as SskCapacity,
+        decreeRef: value("decreeRef"),
+        effectiveFrom: wibDayStart(value("effectiveFrom")),
+        effectiveTo: value("effectiveTo")
+          ? wibDayAfter(value("effectiveTo"))
+          : null
+      })
+    );
 
     if (!result.ok) {
       const fieldErrors = serverFieldErrors(result, holderFieldByName);
@@ -1013,8 +1017,8 @@ export function mountSskMasterData(
     flag(holderSummary, holderForm, holderSpecs, {});
     holderForm.reset();
     accountPicker.clear();
-    notify(say("savedHolder"));
     await loadHolders();
+    holderNotices.notify(say("savedHolder"));
   }
 
   // Revoke asks for a reason (docs/ssk/ux.md rule 5) in a native dialog.
@@ -1023,23 +1027,30 @@ export function mountSskMasterData(
     { id: "ssk-revoke-reason", label: say("revokeReason") },
     el("textarea", { rows: "3", maxlength: "1000" }),
     { cancel: say("cancel"), errSummary: say("errSummary") },
-    "data-ssk-cancel-revoke"
+    "data-ssk-cancel-revoke",
+    holderNotices
   );
 
   async function submitRevoke(): Promise<void> {
+    const holder = state.revoking;
     const reason = revoke.value();
 
-    if (!state.revoking) return;
+    if (!holder) return;
     if (reason.length < 10) {
       revoke.show(undefined, say("errReasonShort"));
 
       return;
     }
 
-    const result = await api.revokeOfficeHolder(state.revoking.id, reason);
+    const result = await api.revokeOfficeHolder(holder.id, reason);
+    // The dialog may be closed, or open for another term, by the time of the answer.
+    const same = state.revoking?.id === holder.id;
 
     if (!result.ok) {
-      revoke.show(
+      revoke.refuse(
+        same,
+        (why) =>
+          say("notRevoked", { holder: holder.holderName, reason: why }),
         result.code === "STATE_CONFLICT"
           ? say("errTermEnded")
           : failureText(result, words)
@@ -1048,10 +1059,12 @@ export function mountSskMasterData(
       return;
     }
 
-    revoke.close();
-    state.revoking = null;
-    notify(say("revokedHolder"));
+    if (same) {
+      revoke.close();
+      state.revoking = null;
+    }
     await loadHolders();
+    holderNotices.notify(say("revokedHolder"));
   }
 
   // ---- work area ---------------------------------------------------------------
@@ -1115,6 +1128,7 @@ export function mountSskMasterData(
   }
 
   async function loadAreas(unitId: string): Promise<void> {
+    areaNotices.clear();
     state.areasUnitId = unitId;
     (areasSelect as HTMLSelectElement).value = unitId;
     flag(areasSummary, areasForm, areaSpecs, {});
@@ -1132,6 +1146,8 @@ export function mountSskMasterData(
     );
     const result = await api.getServiceAreas(unitId);
 
+    // Another unit was chosen meanwhile: its answer is the one to show.
+    if (state.areasUnitId !== unitId) return;
     if (!result.ok) {
       state.areas = null;
       areasForm.hidden = true;
@@ -1146,6 +1162,7 @@ export function mountSskMasterData(
 
   async function submitAreas({ data }: SubmitContext): Promise<void> {
     if (!state.areas) return;
+    areaNotices.clear();
     const lines = String(data.get("villageCodes") ?? "")
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -1160,10 +1177,13 @@ export function mountSskMasterData(
       return;
     }
 
-    const result = await api.replaceServiceAreas(state.areas.unitId, {
-      villageCodes: codes,
-      rowVersion: state.areas.rowVersion
-    });
+    const result = await standStill(
+      areaSection,
+      api.replaceServiceAreas(state.areas.unitId, {
+        villageCodes: codes,
+        rowVersion: state.areas.rowVersion
+      })
+    );
 
     if (!result.ok) {
       const errors: FieldErrors = {};
@@ -1196,7 +1216,7 @@ export function mountSskMasterData(
     state.areas = result.data;
     flag(areasSummary, areasForm, areaSpecs, {});
     renderAreas();
-    notify(say("savedAreas"));
+    areaNotices.notify(say("savedAreas"));
   }
 
   // ---- unit pickers ----------------------------------------------------------
@@ -1222,38 +1242,38 @@ export function mountSskMasterData(
   // ---- assemble ----------------------------------------------------------------
 
   const canAssign = caps.assignHolders && caps.manageUnits;
+  const unitSection = section(
+    "ssk-units",
+    say("unitsHeading"),
+    ...unitNotices.lines,
+    unitsBody,
+    unitsMore,
+    caps.manageUnits ? unitForm : null
+  );
+  const holderSection = section(
+    "ssk-holders",
+    say("holdersHeading"),
+    ...holderNotices.lines,
+    chooser({ id: "ssk-holder-filter", label: say("filterUnit") }, holderFilter),
+    holdersBody,
+    // The account picker is gated by `ssk.units.manage`, so assigning needs both
+    // keys to be usable.
+    canAssign ? holderForm : null
+  );
+  const areaSection = section(
+    "ssk-areas",
+    say("areasHeading"),
+    ...areaNotices.lines,
+    chooser({ id: "ssk-areas-unit", label: say("areasUnit") }, areasSelect),
+    areasBody,
+    caps.manageUnits ? areasForm : null
+  );
 
   fill(
     root,
-    flash,
-    section(
-      "ssk-units",
-      say("unitsHeading"),
-      unitsBody,
-      unitsMore,
-      caps.manageUnits ? unitForm : null
-    ),
-    caps.readHolders
-      ? section(
-          "ssk-holders",
-          say("holdersHeading"),
-          chooser(
-            { id: "ssk-holder-filter", label: say("filterUnit") },
-            holderFilter
-          ),
-          holdersBody,
-          // The account picker is gated by `ssk.units.manage`, so assigning
-          // needs both keys to be usable.
-          canAssign ? holderForm : null
-        )
-      : null,
-    section(
-      "ssk-areas",
-      say("areasHeading"),
-      chooser({ id: "ssk-areas-unit", label: say("areasUnit") }, areasSelect),
-      areasBody,
-      caps.manageUnits ? areasForm : null
-    ),
+    unitSection,
+    caps.readHolders ? holderSection : null,
+    areaSection,
     caps.revokeHolders && caps.readHolders ? revoke.dialog : null,
     stepUpDialog(SSK_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),

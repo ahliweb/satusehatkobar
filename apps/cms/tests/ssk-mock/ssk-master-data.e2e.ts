@@ -24,6 +24,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
+import { expectInView } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -110,7 +111,8 @@ test.describe("REQ-030 Unit organisasi", () => {
     await fillUnit(page, "puskesmas", "puskesmas", "PKM-X");
     await page.locator("#ssk-unit-submit").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
+    await expectInView(page.locator("#ssk-units-flash"));
     const log = await requests(page);
     const post = log.find(
       (entry) => entry.method === "POST" && entry.path === "/api/v1/ssk/units"
@@ -153,7 +155,7 @@ test.describe("REQ-030 Unit organisasi", () => {
       "href",
       "#ssk-unit-letterCode"
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-units-flash")).toBeHidden();
   });
 });
 
@@ -173,7 +175,8 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await page.locator("#ssk-holder-effectiveTo").fill("2027-01-07");
     await page.locator("#ssk-holder-submit").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
+    await expectInView(page.locator("#ssk-holders-flash"));
     const post = (await requests(page)).find(
       (entry) =>
         entry.method === "POST" && entry.path === "/api/v1/ssk/office-holders"
@@ -226,7 +229,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await expect(page.locator("#ssk-holder-capacity-error")).toHaveText(
       "Sudah ada pejabat definitif pada masa itu."
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-holders-flash")).toBeHidden();
   });
 
   test("the register shows the holder with an ended-early action that asks for a reason", async ({
@@ -249,9 +252,10 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
       .locator("#ssk-revoke-reason")
       .fill("Pejabat dipindahkan ke unit lain.");
     await page.locator("#ssk-revoke-submit").click();
-    await expect(page.locator("#ssk-flash")).toHaveText(
+    await expect(page.locator("#ssk-holders-flash")).toHaveText(
       "Masa jabatan diakhiri."
     );
+    await expectInView(page.locator("#ssk-holders-flash"));
     const post = (await requests(page)).find((entry) =>
       entry.path.endsWith("/revoke")
     )!;
@@ -286,7 +290,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await dialog.getByLabel("Kode autentikator").fill("123456");
     await page.locator("#ssk-stepup-dialog-confirm").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Pejabat ditetapkan.");
+    await expect(page.locator("#ssk-holders-flash")).toHaveText("Pejabat ditetapkan.");
     const log = await requests(page);
     const posts = log.filter(
       (entry) =>
@@ -315,7 +319,7 @@ test.describe("REQ-031 Register pejabat bertanggal", () => {
     await expect(page.locator("#ssk-holder-summary")).toContainText(
       "Kode tidak diterima. Tidak ada yang diubah."
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-holders-flash")).toBeHidden();
     expect(await holderPosts(page)).toHaveLength(1);
   });
 
@@ -382,7 +386,7 @@ test.describe("REQ-038 Hierarki unit yang sah", () => {
     await fillUnit(page, "pustu", "puskesmas", "PUSTU-1");
     await page.locator("#ssk-unit-submit").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
     const post = (await requests(page)).find(
       (entry) => entry.method === "POST" && entry.path === "/api/v1/ssk/units"
     )!;
@@ -433,9 +437,10 @@ test.describe("REQ-039 Wilayah kerja unit", () => {
       .fill("99.01.01.2001\n99.01.01.2002\n99.01.01.2003");
     await page.locator("#ssk-areas-submit").click();
 
-    await expect(page.locator("#ssk-flash")).toHaveText(
+    await expect(page.locator("#ssk-areas-flash")).toHaveText(
       "Wilayah kerja tersimpan."
     );
+    await expectInView(page.locator("#ssk-areas-flash"));
     const put = (await requests(page)).find((entry) => entry.method === "PUT")!;
     expect(put.path).toBe(
       "/api/v1/ssk/units/00000000-0000-4000-8000-000000000102/service-areas"
@@ -561,7 +566,7 @@ test.describe("pickers (S1/04)", () => {
 
     await expect(page.locator("#ssk-unit-officeId")).toBeDisabled();
     await page.locator("#ssk-unit-submit").click();
-    await expect(page.locator("#ssk-flash")).toHaveText("Unit tersimpan.");
+    await expect(page.locator("#ssk-units-flash")).toHaveText("Unit tersimpan.");
     const patch = (await requests(page)).find(
       (entry) => entry.method === "PATCH"
     )!;
@@ -620,7 +625,7 @@ test.describe("error codes the server answers (S1/04)", () => {
     await expect(page.locator("#ssk-unit-summary")).toContainText(
       "Anda tidak berwenang melakukan tindakan ini."
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-units-flash")).toBeHidden();
   });
 
   test("REQ-077: a write refused for want of a second factor points to My account and nothing is shown as saved", async ({
@@ -634,7 +639,7 @@ test.describe("error codes the server answers (S1/04)", () => {
     await expect(page.locator("#ssk-unit-summary")).toContainText(
       "Tindakan ini mewajibkan autentikasi dua faktor. Siapkan di Akun saya, lalu coba lagi."
     );
-    await expect(page.locator("#ssk-flash")).toBeHidden();
+    await expect(page.locator("#ssk-units-flash")).toBeHidden();
   });
 
   const AREAS =
