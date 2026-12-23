@@ -24,7 +24,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView } from "./helpers";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -438,7 +438,13 @@ test.describe("REQ-038 Hierarki unit yang sah", () => {
         unit.id === id ? { ...unit, letterCode: "BARU-1", rowVersion: 9 } : unit
       )
     });
+    const release = await hold(page, `${list}?**`, "reads");
+
     await page.locator("#ssk-unit-submit").click();
+    // Nobody leaves the form, or opens another unit, before the answer is there.
+    await expect(page.locator("#ssk-units-table")).toHaveCount(0);
+    await expect(page.locator("#ssk-units[inert]")).toBeVisible();
+    release();
 
     await expect(page.locator("#ssk-unit-summary")).toHaveText(
       "Unit ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."
@@ -826,7 +832,13 @@ test.describe("error codes the server answers (S1/04)", () => {
       villages: [{ code: "99.01.01.2009", name: "Desa Contoh 9" }],
       rowVersion: 7
     });
+    const release = await hold(page, AREAS, "reads");
+
     await page.locator("#ssk-areas-submit").click();
+    // Nobody chooses another unit before the answer is there.
+    await expect(page.locator("#ssk-areas-form")).toBeHidden();
+    await expect(page.locator("[inert] #ssk-areas-unit")).toBeVisible();
+    release();
 
     await expect(page.locator("#ssk-areas-summary")).toHaveText(
       "Wilayah kerja ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."

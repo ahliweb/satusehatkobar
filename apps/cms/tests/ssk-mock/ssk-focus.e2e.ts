@@ -1,5 +1,5 @@
 /**
- * Rule 14 of docs/ssk/ux.md for the keyboard (issue S1/36): after an action the reader
+ * Rule 15 of docs/ssk/ux.md (issue S1/36, #272): after an action the reader
  * goes on where the action was. The guard of the platform switches a button off while its
  * request runs, and a browser takes the focus from a button that is switched off, drawn
  * again or gone. So the focus has to come back: to the same control, else to the row it
@@ -348,6 +348,27 @@ const SAME_CONTROL: Case[] = [
       await expect(page.locator("#ssk-areas-flash")).toBeVisible();
     },
     at: "#ssk-areas-submit"
+  },
+  {
+    name: "Enter in a field",
+    run: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await expect(page.locator("#ssk-agenda-unitId option")).not.toHaveCount(
+        1
+      );
+      await fillAgenda(page);
+      await press(page, "#ssk-agenda-locationText", AGENDAS);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-agenda-locationText"
+  },
+  {
+    name: "a press that does not move the focus, as in Safari",
+    run: async (page) => {
+      await visit(page, "/staff-positions");
+      await page.locator("#ssk-position-filter button").dispatchEvent("click");
+    },
+    at: "#ssk-position-filter button"
   }
 ];
 
@@ -772,6 +793,22 @@ test.describe("an answer that comes late", () => {
     await elsewhere.focus();
     release();
     await expect(page.locator("#ssk-flash")).toBeVisible();
+    await expect(elsewhere).toBeFocused();
+  });
+
+  test("leaves it there when it brings the next rows of a list", async ({
+    page
+  }) => {
+    await answerList(page, ORDERS, [ORDER_ITEM], "next");
+    await visit(page, "/duty-orders");
+    await answerList(page, ORDERS, [{ ...ORDER_ITEM, id: ID(991) }]);
+    const release = await hold(page, `${ORDERS}?**`, "reads");
+    const elsewhere = page.locator("#ssk-duty-search");
+
+    await page.locator("[data-ssk-more]").press("Enter");
+    await elsewhere.focus();
+    release();
+    await expect(page.locator("#ssk-duty-table a")).toHaveCount(2);
     await expect(elsewhere).toBeFocused();
   });
 

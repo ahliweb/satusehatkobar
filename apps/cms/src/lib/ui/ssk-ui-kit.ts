@@ -223,7 +223,7 @@ export function inView(node: Element): boolean {
 }
 
 /**
- * Rule 14 of docs/ssk/ux.md: after an action the keyboard goes on where the action was.
+ * Rule 15 of docs/ssk/ux.md: after an action the keyboard goes on where the action was.
  * The guard of the platform switches the pressed button off while its request runs, and a
  * browser takes the focus from a control that is switched off, drawn again or gone. So a
  * screen binds its actions through `onAction`, `onSubmit` and `onSubmitAll` of this file.
@@ -244,14 +244,11 @@ const usable = (node: unknown): node is HTMLElement =>
   node.getClientRects().length > 0 &&
   !node.matches(":disabled, [inert] *");
 
-/** A dialog keeps the keyboard. Elsewhere a reader who has gone on keeps it. */
+/** Nobody has the keyboard. A reader who has gone on elsewhere, or to a dialog, keeps it. */
 function keyboardIsFree(): boolean {
-  const active = document.activeElement;
+  const { activeElement, body } = document;
 
-  return (
-    !document.querySelector("dialog[open]") &&
-    (active === document.body || !usable(active))
-  );
+  return activeElement === body || !usable(activeElement);
 }
 
 function remember(node: EventTarget | null): void {
