@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.7`
-- Last updated: `2026-12-23`
-- Changeset: `ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Version: `v0.3.8`
+- Last updated: `2026-12-24`
+- Changeset: `ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -301,7 +301,31 @@ Diagram menunjukkan bahwa setiap kunjungan berakhir di selesai, pulang tidak ter
 
 13. **Foto tamu.** Foto tidak pernah ada di daftar (hanya `has_photo`), rekap, cetakan bawaan, ekspor, atau isi peristiwa. Gambar dihapus lebih dulu daripada nomor HP dan tanda tangan, sesuai masa simpan foto (ditetapkan pemilik; belum ditetapkan, OD-22 dan OD-09): pekerja retensi mengosongkan `storage_key` dan mengisi `deleted_at`, dan baris tetap. Selama masa simpan belum ditetapkan, pekerja itu mati. Tidak ada pengenalan atau pencocokan wajah.
 
+### ALG-013 Teks isian
+
+Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunci pencarian (`search`), dan rencana `ssk:bootstrap`. Berkas PDF dan logo diperiksa dengan aturannya sendiri. Nama pegawai, nama kantor, dan nama akun ditulis lewat layar platform, jadi di luar aturan ini. Isian rahasia pada slice lain (kata sandi) juga tidak termasuk.
+
+1. **Bentuk baku.** Teks diubah ke NFC sebelum panjangnya diperiksa, dibandingkan, dan disimpan. Huruf yang sama tidak tersimpan dalam dua bentuk, jadi pencarian dan pemeriksaan kembar menemukannya. NFKC tidak dipakai, sebab ia mengubah isi, misalnya m² menjadi m2.
+2. **Yang ditolak** ada di tabel ini. Tidak satu pun terlihat oleh pembaca, dan sebagian mengubah apa yang terbaca.
+
+| Kelompok | Karakter | Diterima bila |
+| --- | --- | --- |
+| Karakter kendali | U+0000 sampai U+001F, U+007F sampai U+009F | tab (U+0009) dan baris baru (U+000A) di isian berbaris banyak |
+| Pemisah baris lain | U+2028, U+2029 | tidak pernah; baris baru hanya U+000A |
+| Pengatur arah tulisan | U+202A sampai U+202E, U+2066 sampai U+2069 | tidak pernah |
+| Karakter lebar nol | U+200B, U+200C, U+200D, U+FEFF | U+200D yang menyambung dua emoji |
+| Separuh pasangan | U+D800 sampai U+DFFF yang berdiri sendiri | tidak pernah |
+
+3. **Isian berbaris banyak** ditandai `x-multiline` di kontrak. Pada S1 hanya keterangan agenda, uraian tugas, dasar penugasan, dan alasan. Isian lain satu baris.
+4. **Penolakan.** Jawabannya `400 VALIDATION_ERROR`. Setiap isian yang memuatnya disebut di `details.fields` dengan `code` HIDDEN_CHARACTER dan `position`. `position` adalah letak karakter pertama yang ditolak pada teks seperti yang dikirim, dihitung per titik kode dari 0; pesan untuk pembaca menghitung dari 1. Isi teksnya tidak ikut di jawaban, jejak audit, atau log. Galat isian lain ikut di jawaban yang sama.
+5. **Tidak ada yang dihapus diam-diam.** Satu-satunya tempat karakter ini dibersihkan adalah teks yang ditempel di layar, karena terjadi di depan penulisnya, sebelum disimpan. Tab dan pemisah baris menjadi spasi di isian satu baris; di isian berbaris banyak pemisah baris lain menjadi baris baru. Selebihnya dihapus. Jumlahnya disebut di bawah isian itu. Baris baru biasa di teks yang ditempel diatur peramban dan tidak dihitung.
+6. **Badan permintaan** wajib UTF-8 yang utuh dan paling dalam delapan tingkat. Urutan bita yang rusak ditolak seperti JSON yang rusak.
+
 ## Changelog
+
+### 2026-12-24 - v0.3.8
+
+- ALG-013 baru: bentuk baku teks, karakter yang ditolak, isi penolakannya, dan pembersihan teks yang ditempel (REQ-081, #276). Dasarnya standar lintas-portofolio internal tentang validasi masukan (DL-190, DL-191); U+2028, U+2029, dan separuh pasangan ditambahkan di sini.
 
 ### 2026-12-23 - v0.3.7
 

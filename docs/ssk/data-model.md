@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Version: `v0.3.3`
-- Last updated: `2026-12-23`
-- Changeset: `ERD S1 memuat logo kop surat; jumlahnya 23 tabel (REQ-080, #251). Sebelumnya: ERD S1 memuat daftar sumber dana dan kode rekening; jumlahnya 22 tabel (REQ-079, #260). Sebelumnya: ERD S1 memuat tabel bagian putaran; jumlahnya 21 tabel. Sebelumnya: Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
+- Version: `v0.3.4`
+- Last updated: `2026-12-24`
+- Changeset: `Bentuk teks yang disimpan (REQ-081, #276). Sebelumnya: ERD S1 memuat logo kop surat; jumlahnya 23 tabel (REQ-080, #251). Sebelumnya: ERD S1 memuat daftar sumber dana dan kode rekening; jumlahnya 22 tabel (REQ-079, #260). Sebelumnya: ERD S1 memuat tabel bagian putaran; jumlahnya 21 tabel. Sebelumnya: Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
 
-Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Sebagian tabel ini sudah ada di database (lihat [status.md](status.md)).
+Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Sebagian tabel ini sudah ada di database (lihat [status.md](status.md)). Setiap kolom teks yang diisi lewat SSK menyimpan bentuk baku tanpa karakter tak terlihat ([ALG-013](algoritma.md)).
 
 ## 1. ERD
 
@@ -121,6 +121,10 @@ Provinsi sampai desa atau kelurahan memakai data wilayah nasional di platform (`
 Tidak ada data nyata di repo. Unit, pejabat, dan templat daerah dimasukkan admin lewat layar, atau lewat impor yang dirancang bila jumlahnya membutuhkan. Uji memakai nama seperti "Pegawai Contoh 01".
 
 ## Changelog
+
+### 2026-12-24 - v0.3.4
+
+- Kolom teks yang diisi lewat SSK menyimpan bentuk baku menurut ALG-013 (REQ-081, #276). Tidak ada kolom, batasan, atau migrasi baru; aturannya ditegakkan di API.
 
 ### 2026-12-23 - v0.3.3
 

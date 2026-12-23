@@ -5,57 +5,57 @@
 | Operasi | Rute | Izin | Kebutuhan |
 | --- | --- | --- | --- |
 | `sskAgendaList` | GET /api/v1/ssk/agendas | `ssk.agendas.read` | REQ-003 |
-| `sskAgendaCreate` | POST /api/v1/ssk/agendas | `ssk.agendas.create` | REQ-001 |
+| `sskAgendaCreate` | POST /api/v1/ssk/agendas | `ssk.agendas.create` | REQ-001, REQ-081 |
 | `sskAgendaGet` | GET /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.read` | REQ-003 |
-| `sskAgendaUpdate` | PATCH /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.update` | REQ-001 |
+| `sskAgendaUpdate` | PATCH /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.update` | REQ-001, REQ-081 |
 | `sskAgendaPropose` | POST /api/v1/ssk/agendas/{agendaId}/propose | `ssk.agendas.update` | REQ-002 |
 | `sskAgendaConfirm` | POST /api/v1/ssk/agendas/{agendaId}/confirm | `ssk.agendas.approve` | REQ-002 |
-| `sskAgendaReturn` | POST /api/v1/ssk/agendas/{agendaId}/return | `ssk.agendas.approve` | REQ-002 |
-| `sskAgendaCancel` | POST /api/v1/ssk/agendas/{agendaId}/cancel | `ssk.agendas.cancel` | REQ-004, REQ-048 |
+| `sskAgendaReturn` | POST /api/v1/ssk/agendas/{agendaId}/return | `ssk.agendas.approve` | REQ-002, REQ-081 |
+| `sskAgendaCancel` | POST /api/v1/ssk/agendas/{agendaId}/cancel | `ssk.agendas.cancel` | REQ-004, REQ-048, REQ-081 |
 | `sskDutyOrderList` | GET /api/v1/ssk/duty-orders | `ssk.duty_orders.read` | REQ-013, REQ-033 |
-| `sskDutyOrderCreate` | POST /api/v1/ssk/duty-orders | `ssk.duty_orders.create` | REQ-005, REQ-006 |
+| `sskDutyOrderCreate` | POST /api/v1/ssk/duty-orders | `ssk.duty_orders.create` | REQ-005, REQ-006, REQ-081 |
 | `sskDutyOrderGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.read` | REQ-013, REQ-033 |
-| `sskDutyOrderUpdate` | PATCH /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.update` | REQ-006, REQ-007, REQ-008 |
+| `sskDutyOrderUpdate` | PATCH /api/v1/ssk/duty-orders/{dutyOrderId} | `ssk.duty_orders.update` | REQ-006, REQ-007, REQ-008, REQ-081 |
 | `sskDutyCostsGet` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.read` | REQ-009, REQ-034 |
-| `sskDutyCostsReplace` | PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.update` | REQ-009, REQ-051, REQ-079 |
+| `sskDutyCostsReplace` | PUT /api/v1/ssk/duty-orders/{dutyOrderId}/costs | `ssk.duty_costs.update` | REQ-009, REQ-051, REQ-079, REQ-081 |
 | `sskDutyConflictCheck` | POST /api/v1/ssk/duty-conflicts | `ssk.duty_orders.read` | REQ-010 |
 | `sskApprovalPreview` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/approval-preview | `ssk.duty_orders.read` | REQ-014, REQ-015, REQ-018, REQ-040, REQ-078 |
 | `sskDutyOrderSubmit` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/submit | `ssk.duty_submissions.create` | REQ-010, REQ-011, REQ-014, REQ-015, REQ-020, REQ-040, REQ-079 |
-| `sskDutyOrderCancel` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel | `ssk.duty_orders.cancel` | REQ-012 |
+| `sskDutyOrderCancel` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/cancel | `ssk.duty_orders.cancel` | REQ-012, REQ-081 |
 | `sskDutyOrderTimeline` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/timeline | `ssk.duty_orders.read` | REQ-013, REQ-020, REQ-036 |
 | `sskApprovalTaskList` | GET /api/v1/ssk/approval-tasks | `ssk.duty_decisions.approve` | REQ-021, REQ-022, REQ-037, REQ-077 |
-| `sskApprovalDecide` | POST /api/v1/ssk/approval-tasks/{taskId}/decisions | `ssk.duty_decisions.approve` | REQ-016, REQ-017, REQ-018, REQ-019, REQ-037, REQ-077 |
+| `sskApprovalDecide` | POST /api/v1/ssk/approval-tasks/{taskId}/decisions | `ssk.duty_decisions.approve` | REQ-016, REQ-017, REQ-018, REQ-019, REQ-037, REQ-077, REQ-081 |
 | `sskDocumentList` | GET /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.read` | REQ-026 |
 | `sskDocumentIssue` | POST /api/v1/ssk/duty-orders/{dutyOrderId}/documents | `ssk.documents.publish` | REQ-023, REQ-025, REQ-050, REQ-080 |
 | `sskDocumentGet` | GET /api/v1/ssk/documents/{documentId} | `ssk.documents.read` | REQ-025 |
 | `sskDocumentPrint` | GET /api/v1/ssk/documents/{documentId}/print | `ssk.documents.read` | REQ-026, REQ-035, REQ-049, REQ-080 |
 | `sskSignedFileUpload` | POST /api/v1/ssk/documents/{documentId}/signed-files | `ssk.documents.update` | REQ-027 |
 | `sskSignedFileDownload` | GET /api/v1/ssk/documents/{documentId}/signed-files/{fileId} | `ssk.documents.read` | REQ-027 |
-| `sskDocumentRevoke` | POST /api/v1/ssk/documents/{documentId}/revoke | `ssk.documents.revoke` | REQ-024, REQ-028 |
+| `sskDocumentRevoke` | POST /api/v1/ssk/documents/{documentId}/revoke | `ssk.documents.revoke` | REQ-024, REQ-028, REQ-081 |
 | `sskNumberLedger` | GET /api/v1/ssk/document-numbers | `ssk.documents.read` | REQ-024 |
 | `sskUnitList` | GET /api/v1/ssk/units | `ssk.units.read` | REQ-030 |
-| `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038, REQ-077 |
-| `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030, REQ-038 |
+| `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038, REQ-077, REQ-081 |
+| `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030, REQ-038, REQ-081 |
 | `sskOfficeSearch` | GET /api/v1/ssk/offices | `ssk.units.manage` | REQ-030, REQ-038 |
 | `sskAccountSearch` | GET /api/v1/ssk/accounts | `ssk.units.manage` | REQ-031 |
 | `sskStaffSearch` | GET /api/v1/ssk/staff | `ssk.units.read` | REQ-007, REQ-035 |
 | `sskStaffPositionList` | GET /api/v1/ssk/staff-positions | `ssk.units.manage` | REQ-078 |
-| `sskStaffPositionRecord` | POST /api/v1/ssk/staff-positions | `ssk.units.manage` | REQ-078 |
+| `sskStaffPositionRecord` | POST /api/v1/ssk/staff-positions | `ssk.units.manage` | REQ-078, REQ-081 |
 | `sskBudgetCodeList` | GET /api/v1/ssk/budget-codes | `ssk.budget_codes.read` | REQ-079 |
-| `sskBudgetCodeCreate` | POST /api/v1/ssk/budget-codes | `ssk.budget_codes.manage` | REQ-077, REQ-079 |
-| `sskBudgetCodeUpdate` | PATCH /api/v1/ssk/budget-codes/{budgetCodeId} | `ssk.budget_codes.manage` | REQ-079 |
+| `sskBudgetCodeCreate` | POST /api/v1/ssk/budget-codes | `ssk.budget_codes.manage` | REQ-077, REQ-079, REQ-081 |
+| `sskBudgetCodeUpdate` | PATCH /api/v1/ssk/budget-codes/{budgetCodeId} | `ssk.budget_codes.manage` | REQ-079, REQ-081 |
 | `sskLogoList` | GET /api/v1/ssk/logos | `ssk.units.read` | REQ-080 |
 | `sskLogoUpload` | POST /api/v1/ssk/logos | `ssk.units.manage` | REQ-077, REQ-080 |
 | `sskLogoImage` | GET /api/v1/ssk/logos/{logoId}/image | `ssk.units.read` | REQ-080 |
 | `sskLogoRetire` | POST /api/v1/ssk/logos/{logoId}/retire | `ssk.units.manage` | REQ-077, REQ-080 |
 | `sskOfficeHolderList` | GET /api/v1/ssk/office-holders | `ssk.office_holders.read` | REQ-031, REQ-050 |
-| `sskOfficeHolderAssign` | POST /api/v1/ssk/office-holders | `ssk.office_holders.assign` | REQ-031 |
-| `sskOfficeHolderRevoke` | POST /api/v1/ssk/office-holders/{officeHolderId}/revoke | `ssk.office_holders.revoke` | REQ-031 |
+| `sskOfficeHolderAssign` | POST /api/v1/ssk/office-holders | `ssk.office_holders.assign` | REQ-031, REQ-081 |
+| `sskOfficeHolderRevoke` | POST /api/v1/ssk/office-holders/{officeHolderId}/revoke | `ssk.office_holders.revoke` | REQ-031, REQ-081 |
 | `sskApprovalPolicyList` | GET /api/v1/ssk/approval-policies | `ssk.approval_policies.read` | REQ-032 |
 | `sskApprovalPolicyCreate` | POST /api/v1/ssk/approval-policies | `ssk.approval_policies.configure` | REQ-032 |
 | `sskApprovalPolicyPublish` | POST /api/v1/ssk/approval-policies/{policyId}/publish | `ssk.approval_policies.publish` | REQ-016, REQ-032 |
 | `sskTemplateList` | GET /api/v1/ssk/document-templates | `ssk.document_templates.read` | REQ-029, REQ-049 |
-| `sskTemplateCreate` | POST /api/v1/ssk/document-templates | `ssk.document_templates.configure` | REQ-029 |
+| `sskTemplateCreate` | POST /api/v1/ssk/document-templates | `ssk.document_templates.configure` | REQ-029, REQ-081 |
 | `sskTemplatePublish` | POST /api/v1/ssk/document-templates/{templateId}/publish | `ssk.document_templates.publish` | REQ-029 |
 | `sskServiceAreasGet` | GET /api/v1/ssk/units/{unitId}/service-areas | `ssk.units.read` | REQ-039 |
 | `sskServiceAreasReplace` | PUT /api/v1/ssk/units/{unitId}/service-areas | `ssk.units.manage` | REQ-039 |

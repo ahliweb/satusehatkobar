@@ -107,7 +107,7 @@ const resolveRef = (doc: Json, ref: string): Json =>
   ref.replace("#/", "").split("/").reduce((node, key) => node?.[key], doc) as Json;
 
 /** The JSON Schema subset this contract uses. An unknown keyword is reported, never ignored. */
-const KNOWN_KEYWORDS = new Set(["$ref", "type", "enum", "const", "oneOf", "properties", "required", "additionalProperties", "items", "minItems", "maxItems", "minLength", "maxLength", "minimum", "pattern", "format", "description", "default", "if", "then", "contentMediaType"]);
+const KNOWN_KEYWORDS = new Set(["$ref", "type", "enum", "const", "oneOf", "properties", "required", "additionalProperties", "items", "minItems", "maxItems", "minLength", "maxLength", "minimum", "pattern", "format", "description", "default", "if", "then", "contentMediaType", "x-multiline"]);
 const FORMATS: Record<string, RegExp> = {
   uuid: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
   date: /^\d{4}-\d{2}-\d{2}$/,
@@ -122,6 +122,8 @@ export function validate(doc: Json, schema: Json, value: any, at = "$"): string[
     return target ? validate(doc, target, value, at) : [`${at}: unresolved ${schema.$ref}`];
   }
   const out: string[] = Object.keys(schema).filter((k) => !KNOWN_KEYWORDS.has(k)).map((k) => `${at}: unsupported keyword ${k}`);
+  // The mark of ALG-013: this text may hold line breaks and tabs.
+  if ("x-multiline" in schema && (schema["x-multiline"] !== true || ![schema.type].flat().includes("string"))) out.push(`${at}: x-multiline is true, and only on a text`);
   if (schema.oneOf) {
     const passing = (schema.oneOf as Json[]).filter((s) => validate(doc, s, value, at).length === 0).length;
     if (passing !== 1) out.push(`${at}: matches ${passing} of oneOf`);
