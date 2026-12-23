@@ -12,6 +12,7 @@ import { startHarness } from "./harness";
 const SCREENS = [
   "/",
   "/staff-positions",
+  "/budget-codes",
   "/policies",
   "/templates",
   "/agendas",
