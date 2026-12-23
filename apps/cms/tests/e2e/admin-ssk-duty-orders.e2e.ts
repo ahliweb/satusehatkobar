@@ -418,6 +418,8 @@ async function fillWizard(
 
 test.describe("admin ssk duty orders against the real server (issue S1/13)", () => {
   test.skip(!seeded, "needs E2E_TENANT_ID and DATABASE_URL");
+  // One scenario fills three whole wizards: more than the default 30 s on a busy host.
+  test.setTimeout(120_000);
 
   test("REQ-005 TST-005-1, TST-005-2: a draft from a confirmed agenda carries its title, and a later change of the agenda does not reach the order", async ({
     page

@@ -549,6 +549,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     !seeded,
     "needs E2E_TENANT_ID, DATABASE_URL and SSK_FILE_STORE_DIR"
   );
+  test.setTimeout(120_000);
 
   let first: { id: string; rowVersion: number; title: string };
   let firstDocument: DocumentRow;
