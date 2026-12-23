@@ -27,11 +27,22 @@
  *              the answer carries the tracking code.
  *   TST-004-3  the creator of an agenda an officer cancelled reads why, when and by whom.
  *   TST-081-5  a composed emoji in the description is stored as it was written.
+ *   TST-082-2  an agenda sent back waits for its creator, since the moment of the return.
+ *   TST-082-3  a proposal waits for the office holders of its unit, but not for the one
+ *              who wrote it (SOD-07).
+ *   TST-082-5  what waits for somebody else is not listed, also for who may read it.
  *   THR-001    an agenda outside the caller's scope is 404, like one that does not exist.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test
+} from "bun:test";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -53,6 +64,7 @@ import {
 } from "../support/ssk-second-factor";
 import { hashSessionToken } from "../../src/lib/auth/session-token";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
+import { resetRateLimitForTests } from "../../src/lib/security/rate-limit";
 import { grantRolePolicy } from "../../src/modules/identity-access/application/access-policy-writer";
 import {
   GET as listAgendas,
@@ -465,6 +477,9 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
   afterAll(async () => {
     await teardownHandlerDatabase();
   });
+
+  // The file writes faster than a person: 60 writes a minute would be spent halfway.
+  beforeEach(resetRateLimitForTests);
 
   const body = (over: Record<string, unknown> = {}) => ({
     unitId: fx.units.a,

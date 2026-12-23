@@ -26,11 +26,9 @@ import type {
   AgendaStatus,
   AgendaWriteInput
 } from "../domain/agenda-validation";
+import type { SskVisibility } from "../domain/scope";
 import { likePattern } from "./master-data-support";
-import {
-  enterSskActorContext,
-  type SskActorContext
-} from "./ssk-actor-context";
+import { reachOf, type SskActorContext } from "./ssk-actor-context";
 
 /** The words of the last return, or of the cancellation, and which side gave them. */
 export type AgendaReasonView = {
@@ -49,6 +47,7 @@ export type AgendaView = {
   locationText: string;
   regionCode: string | null;
   status: AgendaStatus;
+  statusSince: string;
   lastReason: AgendaReasonView | null;
   activeDutyOrders: number;
   createdByMe: boolean;
@@ -68,13 +67,14 @@ type AgendaRow = {
   location_text: string;
   region_code: string | null;
   status: AgendaStatus;
+  status_since: Date | string;
   row_version: number;
   created_by: string;
   active_orders: number | string;
   last_reason: string | null;
   last_reason_at: Date | string | null;
   last_reason_by: string | null;
-  starts_cursor?: string;
+  page_cursor?: string;
 };
 
 function instant(value: Date | string): string {
@@ -99,6 +99,7 @@ function toView(row: AgendaRow, actorId: string): AgendaView {
     locationText: row.location_text,
     regionCode: row.region_code,
     status: row.status,
+    statusSince: instant(row.status_since),
     lastReason:
       row.last_reason !== null && row.last_reason_at !== null
         ? {
@@ -119,13 +120,18 @@ function agendaColumns(tx: Bun.SQL) {
   return tx`
     a.id, a.unit_id, o.office_name AS unit_name, u.org_level, u.letter_code,
     a.title, a.description, a.starts_at, a.ends_at, a.location_text,
-    a.region_code, a.status, a.row_version, a.created_by,
+    a.region_code, a.status, ev.status_since, a.row_version, a.created_by,
     cardinality(awcms_ssk_agenda_active_order_codes(a.id)) AS active_orders,
     r.reason AS last_reason, r.created_at AS last_reason_at,
     r.created_by AS last_reason_by
   `;
 }
 
+/**
+ * An agenda with its unit (`u`, `o`), the last reason somebody gave (`r`) and the moment it
+ * came into its present status (`ev`): the history has one event per change of status, and
+ * none for a change of the text (`sql/9010`).
+ */
 function agendaFrom(tx: Bun.SQL) {
   return tx`
     awcms_ssk_agendas a
@@ -139,20 +145,52 @@ function agendaFrom(tx: Bun.SQL) {
       ORDER BY e.created_at DESC, e.id DESC
       LIMIT 1
     ) r ON true
+    CROSS JOIN LATERAL (
+      SELECT coalesce(max(e.created_at), a.created_at) AS status_since
+      FROM awcms_ssk_agenda_events e
+      WHERE e.tenant_id = a.tenant_id AND e.agenda_id = a.id
+    ) ev
   `;
 }
 
-/** The scope of the caller's permission as a predicate on `a` (the policy of `sql/9002`, repeated). */
-function agendaScope(tx: Bun.SQL, ctx: SskActorContext) {
-  const s = ctx.settings;
-
+/**
+ * The scope of the caller's permission as a predicate on `a` (the policy of `sql/9002`,
+ * repeated), or that of another permission of the caller.
+ */
+function agendaScope(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  reach: SskVisibility = ctx.visibility
+) {
   return tx`(
-    ${s.scopeAll}::boolean
-    OR a.unit_id = ANY (${ctx.visibility.unitIds as string[]}::uuid[])
-    OR (${s.scopeOwn}::boolean AND a.created_by = ${ctx.actorId}::uuid)
+    ${reach.all}::boolean
+    OR a.unit_id = ANY (${reach.unitIds as string[]}::uuid[])
+    OR (${reach.own}::boolean AND a.created_by = ${ctx.actorId}::uuid)
   )`;
 }
 
+/**
+ * The agendas on which the caller has the next move (REQ-082): a proposal, for the office
+ * holders of its unit but not for the one who wrote it (SOD-07), and a draft that was sent
+ * back, for its creator. A draft carries a reason only when it was sent back.
+ */
+function awaitsCaller(tx: Bun.SQL, ctx: SskActorContext) {
+  return tx`(
+    (a.status = 'proposed'
+      AND a.created_by <> ${ctx.actorId}::uuid
+      AND ${agendaScope(tx, ctx, reachOf(ctx, "ssk.agendas.approve"))}
+      AND awcms_ssk_is_unit_officer(a.tenant_id, a.unit_id, ${ctx.actorId}::uuid))
+    OR (a.status = 'draft'
+      AND r.reason IS NOT NULL
+      AND a.created_by = ${ctx.actorId}::uuid
+      AND ${agendaScope(tx, ctx, reachOf(ctx, "ssk.agendas.update"))})
+  )`;
+}
+
+/**
+ * The agendas in the caller's scope, in start order. With `awaitingMe` only those that wait
+ * for the caller, the longest wait first.
+ */
 export async function listAgendas(
   tx: Bun.SQL,
   ctx: SskActorContext,
@@ -164,12 +202,14 @@ export async function listAgendas(
   // end of `to`, and an agenda belongs to it when it overlaps the period.
   const from = filters.from;
   const to = filters.to;
-  const cursorStart = cursor ? cursor.createdAt : null;
+  const awaitingMe = filters.awaitingMe ?? false;
+  const orderedBy = awaitingMe ? "ev.status_since" : "a.starts_at";
+  const cursorAt = cursor ? cursor.createdAt : null;
   const cursorId = cursor ? cursor.id : null;
 
   const rows = (await tx`
     SELECT ${agendaColumns(tx)},
-           ${tx.unsafe(utcMicrosecondTextSql("a.starts_at"))} AS starts_cursor
+           ${tx.unsafe(utcMicrosecondTextSql(orderedBy))} AS page_cursor
     FROM ${agendaFrom(tx)}
     WHERE a.tenant_id = ${ctx.tenantId}
       AND ${agendaScope(tx, ctx)}
@@ -181,9 +221,10 @@ export async function listAgendas(
       AND (${searchLike}::text IS NULL
            OR a.title ILIKE ${searchLike}::text ESCAPE '\\'
            OR a.location_text ILIKE ${searchLike}::text ESCAPE '\\')
-      AND (${cursorStart}::timestamptz IS NULL
-           OR (a.starts_at, a.id) > (${cursorStart}::timestamptz, ${cursorId}::uuid))
-    ORDER BY a.starts_at ASC, a.id ASC
+      AND (NOT ${awaitingMe}::boolean OR ${awaitsCaller(tx, ctx)})
+      AND (${cursorAt}::timestamptz IS NULL
+           OR (${tx.unsafe(orderedBy)}, a.id) > (${cursorAt}::timestamptz, ${cursorId}::uuid))
+    ORDER BY ${tx.unsafe(orderedBy)} ASC, a.id ASC
     LIMIT ${filters.limit + 1}
   `) as AgendaRow[];
 
@@ -193,8 +234,8 @@ export async function listAgendas(
   return {
     items: page.map((row) => toView(row, ctx.actorId)),
     nextCursor:
-      rows.length > filters.limit && last?.starts_cursor
-        ? encodeKeysetCursor(last.starts_cursor, last.id)
+      rows.length > filters.limit && last?.page_cursor
+        ? encodeKeysetCursor(last.page_cursor, last.id)
         : null
   };
 }
@@ -432,25 +473,10 @@ export async function updateAgenda(
   if (input.unitId !== stored.unit_id) {
     // Moving a draft to another unit needs the same reach as writing a new one:
     // the unit must be in the scope of `ssk.agendas.create`. The context of this
-    // request carries the scope of `ssk.agendas.update` ("milik"), which names no
-    // unit, so the reach is read with the other permission and the update context
-    // is opened again afterwards.
-    const createCtx = await enterSskActorContext(tx, {
-      tenantId: ctx.tenantId,
-      tenantUserId: ctx.actorId,
-      permissionKey: "ssk.agendas.create"
-    });
-    const reaches =
-      createCtx.settings.scopeAll ||
-      createCtx.visibility.unitIds.includes(input.unitId);
+    // request carries the scope of `ssk.agendas.update` ("milik"), which names no unit.
+    const reach = reachOf(ctx, "ssk.agendas.create");
 
-    await enterSskActorContext(tx, {
-      tenantId: ctx.tenantId,
-      tenantUserId: ctx.actorId,
-      permissionKey: ctx.permissionKey
-    });
-
-    if (!reaches) {
+    if (!reach.all && !reach.unitIds.includes(input.unitId)) {
       return { outcome: "scope_denied" };
     }
   }

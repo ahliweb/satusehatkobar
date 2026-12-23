@@ -32,15 +32,17 @@ type ListPrepared = {
   search?: string;
   status?: DutyOrderStatus;
   mine: boolean;
+  awaitingMe: boolean;
   limit: number;
   cursor: ReturnType<typeof parseDutyOrderCursor>;
 };
 
 /**
  * `GET /api/v1/ssk/duty-orders` (`sskDutyOrderList`) - the duty orders in the
- * caller's scope, newest first, keyset paginated. Scope is applied twice: by the
- * query and by the database policies (sql/9002); a connection with no actor
- * context would read nothing.
+ * caller's scope, newest first, keyset paginated. `awaitingMe=true` leaves only the
+ * orders on which the caller has the next move, the longest wait first (REQ-082). Scope
+ * is applied twice: by the query and by the database policies (sql/9002); a connection
+ * with no actor context would read nothing.
  */
 export const GET = defineTenantRoute<ListPrepared>({
   workClass: "interactive",
@@ -48,6 +50,7 @@ export const GET = defineTenantRoute<ListPrepared>({
     const search = readSearch(url);
     const status = url.searchParams.get("status");
     const mine = url.searchParams.get("mine");
+    const awaitingMe = url.searchParams.get("awaitingMe");
     const limitText = url.searchParams.get("limit");
     const cursorText = url.searchParams.get("cursor");
 
@@ -64,6 +67,10 @@ export const GET = defineTenantRoute<ListPrepared>({
 
     if (mine && mine !== "true" && mine !== "false") {
       return fail(400, "VALIDATION_ERROR", "mine must be true or false.");
+    }
+
+    if (awaitingMe && awaitingMe !== "true" && awaitingMe !== "false") {
+      return fail(400, "VALIDATION_ERROR", "awaitingMe must be true or false.");
     }
 
     let limit: number = DEFAULT_DUTY_ORDER_PAGE_SIZE;
@@ -88,6 +95,7 @@ export const GET = defineTenantRoute<ListPrepared>({
       search: search ?? undefined,
       status: (status as DutyOrderStatus | null) ?? undefined,
       mine: mine === "true",
+      awaitingMe: awaitingMe === "true",
       limit,
       cursor
     };
@@ -106,6 +114,7 @@ export const GET = defineTenantRoute<ListPrepared>({
         search: prepared.search,
         status: prepared.status,
         mine: prepared.mine,
+        awaitingMe: prepared.awaitingMe,
         limit: prepared.limit
       },
       prepared.cursor ?? undefined

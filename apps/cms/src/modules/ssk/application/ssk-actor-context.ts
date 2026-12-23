@@ -21,7 +21,8 @@
 import { activeRoleGrants } from "../../identity-access/application/grant-source";
 import {
   SSK_COST_ACCESS_PERMISSIONS,
-  SSK_DOCUMENT_ACCESS_PERMISSIONS
+  SSK_DOCUMENT_ACCESS_PERMISSIONS,
+  type SskRoleId
 } from "../domain/ssk-permissions";
 import {
   resolveVisibility,
@@ -44,6 +45,12 @@ export type SskActorContext = {
   actorId: string;
   permissionKey: string;
   visibility: SskVisibility;
+  /** What every scope of the actor is resolved from; `reachOf` reads it. */
+  standing: {
+    roles: readonly SskRoleId[];
+    actorUnitId: string | null;
+    units: readonly SskUnitNode[];
+  };
   /** Duty orders the actor executes ("milik") or holds a step of ("langkah"). */
   probeDutyOrderIds: readonly string[];
   /** The values written to the settings; the list query repeats the same predicate with them. */
@@ -106,6 +113,26 @@ export async function scopeHoldsDinas(tx: Bun.SQL): Promise<boolean> {
   `) as { holds: boolean }[];
 
   return row!.holds;
+}
+
+/**
+ * How far another permission of the same actor reaches, for a request that has to know it
+ * and keeps its own: an official reads more agendas than they may confirm. It is resolved
+ * from what the context already read, so the settings that the policies judge this request
+ * by stay as they are. The reach says where, not whether the session may use the permission
+ * now; that is the guard's to decide.
+ */
+export function reachOf(
+  ctx: SskActorContext,
+  permissionKey: string
+): SskVisibility {
+  const { roles, actorUnitId, units } = ctx.standing;
+
+  return resolveVisibility({
+    scopes: scopesForPermission(permissionKey, roles),
+    actorUnitId,
+    units
+  });
 }
 
 export async function enterSskActorContext(
@@ -275,6 +302,7 @@ export async function enterSskActorContext(
     actorId: tenantUserId,
     permissionKey,
     visibility,
+    standing: { roles, actorUnitId, units },
     probeDutyOrderIds: [...probeIds],
     settings: {
       scopeAll: visibility.all,

@@ -803,6 +803,44 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
       });
     });
 
+    test("the order on a task says when its round was last decided on, and nothing before the first decision of a round", async () => {
+      await rolledBack(async (tx) => {
+        const { users } = world;
+        const order = await submitFlow(tx, { title: "Putusan terakhir" });
+        const seenBy = async (userId: string) => {
+          const [task] = (await queueOf(tx, userId)).items;
+
+          return task!.dutyOrder.lastDecisionAt;
+        };
+        const [now] = (await tx`SELECT now() AS at`) as { at: Date }[];
+
+        expect(await seenBy(users.headBidang)).toBeNull();
+
+        await decideAs(tx, users.headBidang, order.id, "approve");
+
+        expect(await seenBy(users.sekretaris)).toBe(now!.at.toISOString());
+
+        await decideAs(tx, users.sekretaris, order.id, "return", REASON);
+
+        const [stored] = (await tx`
+          SELECT row_version FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+        `) as { row_version: number }[];
+
+        await submit(tx, users.creatorBidang, order.id, stored!.row_version);
+
+        // The second round has no decision yet; those of the first are in the timeline.
+        expect(await seenBy(users.headBidang)).toBeNull();
+
+        const page = await listDutyOrders(
+          tx,
+          await enter(tx, users.creatorBidang, "ssk.duty_orders.read"),
+          { mine: false, limit: 50 }
+        );
+
+        expect(page.items.map((item) => item.lastDecisionAt)).toEqual([null]);
+      });
+    });
+
     test("an overlap with another submitted order of the same executor is a warning on the task", async () => {
       await rolledBack(async (tx) => {
         const first = await submitFlow(tx, { title: "Tumpang tindih 1" });
