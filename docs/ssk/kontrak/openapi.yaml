@@ -192,6 +192,7 @@ paths:
       x-permission: ssk.agendas.create
       x-requirements:
         - REQ-001
+        - REQ-081
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -456,6 +457,7 @@ paths:
       x-permission: ssk.agendas.update
       x-requirements:
         - REQ-001
+        - REQ-081
       parameters:
         - name: agendaId
           in: path
@@ -1020,6 +1022,7 @@ paths:
       x-permission: ssk.agendas.approve
       x-requirements:
         - REQ-002
+        - REQ-081
       parameters:
         - name: agendaId
           in: path
@@ -1203,6 +1206,7 @@ paths:
       x-requirements:
         - REQ-004
         - REQ-048
+        - REQ-081
       parameters:
         - name: agendaId
           in: path
@@ -1515,6 +1519,7 @@ paths:
       x-requirements:
         - REQ-005
         - REQ-006
+        - REQ-081
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -1818,6 +1823,7 @@ paths:
         - REQ-006
         - REQ-007
         - REQ-008
+        - REQ-081
       parameters:
         - name: dutyOrderId
           in: path
@@ -2145,6 +2151,7 @@ paths:
         - REQ-009
         - REQ-051
         - REQ-079
+        - REQ-081
       parameters:
         - name: dutyOrderId
           in: path
@@ -2908,6 +2915,7 @@ paths:
       x-permission: ssk.duty_orders.cancel
       x-requirements:
         - REQ-012
+        - REQ-081
       parameters:
         - name: dutyOrderId
           in: path
@@ -3386,6 +3394,7 @@ paths:
         - REQ-019
         - REQ-037
         - REQ-077
+        - REQ-081
       parameters:
         - name: taskId
           in: path
@@ -4368,6 +4377,7 @@ paths:
       x-requirements:
         - REQ-024
         - REQ-028
+        - REQ-081
       x-step-up: true
       parameters:
         - name: documentId
@@ -4820,6 +4830,7 @@ paths:
         - REQ-030
         - REQ-038
         - REQ-077
+        - REQ-081
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -4991,6 +5002,7 @@ paths:
       x-requirements:
         - REQ-030
         - REQ-038
+        - REQ-081
       parameters:
         - name: unitId
           in: path
@@ -5703,6 +5715,7 @@ paths:
       x-permission: ssk.units.manage
       x-requirements:
         - REQ-078
+        - REQ-081
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -5968,6 +5981,7 @@ paths:
       x-requirements:
         - REQ-077
         - REQ-079
+        - REQ-081
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -6129,6 +6143,7 @@ paths:
       x-permission: ssk.budget_codes.manage
       x-requirements:
         - REQ-079
+        - REQ-081
       parameters:
         - name: budgetCodeId
           in: path
@@ -6960,6 +6975,7 @@ paths:
       x-permission: ssk.office_holders.assign
       x-requirements:
         - REQ-031
+        - REQ-081
       x-step-up: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -7132,6 +7148,7 @@ paths:
       x-permission: ssk.office_holders.revoke
       x-requirements:
         - REQ-031
+        - REQ-081
       x-step-up: true
       parameters:
         - name: officeHolderId
@@ -7985,6 +8002,7 @@ paths:
       x-permission: ssk.document_templates.configure
       x-requirements:
         - REQ-029
+        - REQ-081
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CorrelationId"
@@ -14912,7 +14930,8 @@ components:
               description: "Kode stabil; klien bercabang pada kode, bukan pada pesan."
             message:
               type: string
-            details: {}
+            details:
+              description: "Rincian menurut code. Pada VALIDATION_ERROR: fields, daftar { field, message }. Teks dengan karakter tak terlihat juga membawa code HIDDEN_CHARACTER dan position, letak karakter pertamanya per titik kode dari 0 (ALG-013)."
         meta:
           $ref: "#/components/schemas/Meta"
     UnitRef:
@@ -15450,6 +15469,7 @@ components:
           type:
             - string
             - "null"
+          x-multiline: true
           maxLength: 2000
         startsAt:
           type: string
@@ -15486,6 +15506,7 @@ components:
           type: integer
         reason:
           type: string
+          x-multiline: true
           minLength: 10
           maxLength: 1000
     Reason:
@@ -15496,6 +15517,7 @@ components:
       properties:
         reason:
           type: string
+          x-multiline: true
           minLength: 10
           maxLength: 1000
     Member:
@@ -15719,12 +15741,14 @@ components:
           maxLength: 200
         taskText:
           type: string
+          x-multiline: true
           minLength: 3
           maxLength: 4000
         basisText:
           type:
             - string
             - "null"
+          x-multiline: true
           maxLength: 1000
         startsOn:
           type: string
@@ -16152,6 +16176,7 @@ components:
             - reject
         reason:
           type: string
+          x-multiline: true
           minLength: 10
           maxLength: 1000
         contentSha256:

@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.8`
-- Last updated: `2026-12-23`
-- Changeset: `Fase S1: fokus papan ketik dan isian yang hilang (#272). Sebelumnya: Fase S1: S1/29 memenuhi REQ-080 (#251). Sebelumnya: Fase S1: pesan yang tidak sampai ke pengguna (#266). Sebelumnya: Fase S1: susunan formulir menurut rancangan (#265). Sebelumnya: Fase S1: dua isu dari keputusan pemilik 23 Desember 2026 (#260, #261). Sebelumnya: Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
+- Version: `v0.3.9`
+- Last updated: `2026-12-24`
+- Changeset: `Fase S1: karakter tak terlihat di isian teks (#276). Sebelumnya: Fase S1: fokus papan ketik dan isian yang hilang (#272). Sebelumnya: Fase S1: S1/29 memenuhi REQ-080 (#251). Sebelumnya: Fase S1: pesan yang tidak sampai ke pengguna (#266). Sebelumnya: Fase S1: susunan formulir menurut rancangan (#265). Sebelumnya: Fase S1: dua isu dari keputusan pemilik 23 Desember 2026 (#260, #261). Sebelumnya: Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -46,6 +46,7 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | Susulan layar, dari pemeriksaan #261 | NFR-05, REQ-037 | S1/34 susunan formulir, tombol, dan dialog (#265) | M | S1/33 |
 | Susulan layar, dari peninjauan #265 | REQ-007, REQ-011, NFR-05 | S1/35 pesan yang tidak sampai ke pengguna (#266) | M | S1/32, S1/34 |
 | Susulan layar, dari pemeriksaan papan ketik | NFR-05, REQ-001, REQ-007, REQ-038, REQ-039 | S1/36 fokus papan ketik dan isian yang hilang (#272) | M | S1/29, S1/35 |
+| Susulan validasi masukan, dari standar internal | REQ-081 | S1/37 karakter kendali dan karakter tak terlihat di isian teks (#276) | M | S1/36 |
 
 ## Fase E1: setelah Gerbang 9 slice E1
 
@@ -94,6 +95,10 @@ Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas member
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-24 - v0.3.9
+
+- Fase S1: S1/37, karakter kendali dan karakter tak terlihat di isian teks (#276). Ditemukan saat S1 dibandingkan dengan standar lintas-portofolio internal tentang validasi masukan (DL-190, DL-191).
 
 ### 2026-12-23 - v0.3.8
 
