@@ -587,10 +587,59 @@ const SEARCH_FIELD: Case[] = [
       await visit(page, `/agendas${FEBRUARY}`);
       await page.locator("#ssk-agendafilter-search").fill("Contoh");
       await page.locator("#ssk-agenda-search").click();
+      // The search has been answered, so the next reading is that of the button.
+      await expect(page.locator("#ssk-agenda-clear-search")).toBeVisible();
       await press(page, "#ssk-agenda-clear-search", `${AGENDAS}?**`, "reads");
       await expect(page.locator("#ssk-agenda-clear-search")).toBeHidden();
     },
     at: "#ssk-agendafilter-search"
+  },
+  {
+    name: "a search without a result that is cleared",
+    run: async (page) => {
+      await visit(page, `/agendas${FEBRUARY}`);
+      await page.locator("#ssk-agendafilter-search").fill("Contoh");
+      await answerList(page, AGENDAS, []);
+      await page.locator("#ssk-agenda-search").click();
+      await expect(
+        page.locator("#ssk-agenda-clear-search-empty")
+      ).toBeVisible();
+      await press(
+        page,
+        "#ssk-agenda-clear-search-empty",
+        `${AGENDAS}?**`,
+        "reads"
+      );
+      await expect(page.locator("#ssk-agenda-table")).toBeVisible();
+    },
+    at: "#ssk-agendafilter-search"
+  },
+  {
+    name: "a search for a duty order that is cleared",
+    run: async (page) => {
+      await visit(page, "/duty-orders");
+      await page.locator("#ssk-duty-search").fill("Contoh");
+      await expect(page.locator("#ssk-duty-table")).toBeVisible();
+      await press(page, "#ssk-duty-clear", ORDERS, "reads");
+      await expect(page.locator("#ssk-duty-table")).toBeVisible();
+    },
+    at: "#ssk-duty-search"
+  },
+  {
+    name: "a search for a duty order without a result that is cleared",
+    run: async (page) => {
+      const empty = "#ssk-duty-list-body [data-ssk-clear]";
+
+      await visit(page, "/duty-orders");
+      await expect(page.locator("#ssk-duty-table")).toBeVisible();
+      await page.locator("#ssk-duty-search").fill("Contoh");
+      await answerList(page, ORDERS, []);
+      await page.locator("#ssk-duty-search-submit").click();
+      await expect(page.locator(empty)).toBeVisible();
+      await press(page, empty, ORDERS, "reads");
+      await expect(page.locator("#ssk-duty-table")).toBeVisible();
+    },
+    at: "#ssk-duty-search"
   }
 ];
 
@@ -770,6 +819,7 @@ for (const [kind, cases] of Object.entries({
   "the same control": SAME_CONTROL,
   "the row it was about": ROW,
   "the heading of the section": HEADING,
+  "the search field": SEARCH_FIELD,
   "the message": MESSAGE
 })) {
   test.describe(`the keyboard goes on at ${kind} after`, () => {
@@ -1098,6 +1148,17 @@ const DONE: Late[] = [
     },
     elsewhere: "#ssk-agenda-title",
     answered: "#ssk-agenda-table"
+  },
+  {
+    name: "a search for a duty order that is cleared",
+    send: async (page) => {
+      await visit(page, "/duty-orders");
+      await expect(page.locator("#ssk-duty-table")).toBeVisible();
+
+      return pressAndHold(page, "#ssk-duty-clear", ORDERS, "reads");
+    },
+    elsewhere: "#ssk-duty-status",
+    answered: "#ssk-duty-table"
   },
   {
     name: "the next rows of a list",

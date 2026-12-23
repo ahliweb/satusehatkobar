@@ -31,6 +31,7 @@ import {
   field,
   fill,
   goOnAt,
+  goOnTo,
   listProblem,
   onAction,
   onSubmit,
@@ -266,6 +267,7 @@ export function mountSskDutyOrderList(
     state.status = "";
     state.mine = false;
     await load(false);
+    goOnTo(control("ssk-duty-search"));
   });
   onAction("[data-ssk-more]", () => load(true));
   onAction("[data-ssk-retry-list]", () => load(false));
