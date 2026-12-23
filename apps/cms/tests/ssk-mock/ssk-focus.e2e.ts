@@ -624,6 +624,7 @@ const MESSAGE: Case[] = [
 /**
  * A list of which the reader asks for the rest, with a control in each row. `rest` is what
  * differs in the two rows that come then; a screen that sorts them shows the second first.
+ * `again` is what the reader presses to have the list read from its first row again.
  */
 const LISTS: {
   name: string;
@@ -631,6 +632,7 @@ const LISTS: {
   path: string;
   first: object;
   rest?: [object, object];
+  again?: string[];
   more: string;
   row: string;
 }[] = [
@@ -638,8 +640,15 @@ const LISTS: {
     name: "units",
     page: "/",
     path: UNITS,
-    first: { ...UNIT, unitKind: "bidang", status: "active", rowVersion: 1 },
+    first: {
+      ...UNIT,
+      officeId: ID(71),
+      unitKind: "bidang",
+      status: "active",
+      rowVersion: 1
+    },
     rest: [{ name: "Bidang Contoh C" }, { name: "Bidang Contoh B" }],
+    again: ["[data-ssk-edit-unit]", "#ssk-unit-submit"],
     more: "[data-ssk-more-units]",
     row: "[data-ssk-edit-unit]"
   },
@@ -648,6 +657,7 @@ const LISTS: {
     page: `/agendas${FEBRUARY}`,
     path: AGENDAS,
     first: AGENDA,
+    again: ["[data-ssk-shift='1']"],
     more: "[data-ssk-more-agendas]",
     row: "#ssk-agenda-table a"
   },
@@ -656,6 +666,7 @@ const LISTS: {
     page: "/duty-orders",
     path: ORDERS,
     first: ORDER_ITEM,
+    again: ["#ssk-duty-search-submit"],
     more: "[data-ssk-more]",
     row: "#ssk-duty-table a"
   },
@@ -678,6 +689,7 @@ const LISTS: {
       effectiveFrom: "2027-01-01"
     },
     rest: [{ version: 1 }, { version: 2 }],
+    again: ["#ssk-policy-submit"],
     more: "[data-ssk-more-policies]",
     row: "[data-ssk-draft-from-policy]"
   },
@@ -692,6 +704,7 @@ const LISTS: {
       effectiveFrom: "2027-01-01"
     },
     rest: [{ version: 1 }, { version: 2 }],
+    again: ["[data-ssk-draft-from-template]", "#ssk-template-submit"],
     more: "[data-ssk-more-templates]",
     row: "[data-ssk-draft-from-template]"
   },
@@ -708,6 +721,7 @@ const LISTS: {
     page: "/documents",
     path: LEDGER,
     first: ENTRY,
+    again: ["#ssk-doc-ledger-apply"],
     more: "[data-ssk-more-entries]",
     row: "#ssk-doc-ledger-table a"
   }
@@ -805,6 +819,31 @@ test.describe("the rows stay when the next ones cannot be read:", () => {
       expect(JSON.stringify(asked)).toContain("cursor=next");
     });
   }
+});
+
+test.describe("no further rows are offered when the first ones cannot be read again:", () => {
+  for (const { name, page: at, path, first, again, more } of LISTS) {
+    if (!again) continue;
+    test(name, async ({ page }) => {
+      await answerList(page, path, [first], "next");
+      await visit(page, at);
+      await expect(page.locator(more)).toBeVisible();
+      await failOnce(page, path);
+      for (const control of again) await press(page, control);
+      await expect(
+        page.getByRole("button", { name: "Coba lagi" })
+      ).toBeVisible();
+      await expect(page.locator(more)).toHaveCount(0);
+    });
+  }
+});
+
+test("Enter in a field of an unfinished form goes on at what is wrong with it", async ({
+  page
+}) => {
+  await visit(page, `/agendas${FEBRUARY}`);
+  await page.locator("#ssk-agenda-title").press("Enter");
+  await expect(page.locator("#ssk-agenda-summary")).toBeFocused();
 });
 
 test("the page scrolls to where the keyboard goes on, whatever an older message says", async ({
@@ -1188,26 +1227,27 @@ for (const [kind, cases] of Object.entries({
   });
 }
 
+const key = (name: string) => (page: Page) => page.keyboard.press(name);
+/** A browser scrolls smoothly: this ends when the page has arrived. */
+const scrolling =
+  (act: (page: Page) => Promise<void>) => async (page: Page) => {
+    const from = await page.evaluate(() => scrollY);
+    let at = from;
+
+    await act(page);
+    await expect
+      .poll(async () => {
+        const before = at;
+
+        at = await page.evaluate(() => scrollY);
+
+        return at !== from && at === before;
+      })
+      .toBe(true);
+  };
+
 test.describe("in a low window, what was done", () => {
   const flash = "#ssk-units-flash";
-  const key = (name: string) => (page: Page) => page.keyboard.press(name);
-  /** A browser scrolls smoothly: this ends when the page has arrived. */
-  const scrolling =
-    (act: (page: Page) => Promise<void>) => async (page: Page) => {
-      const from = await page.evaluate(() => scrollY);
-      let at = from;
-
-      await act(page);
-      await expect
-        .poll(async () => {
-          const before = at;
-
-          at = await page.evaluate(() => scrollY);
-
-          return at !== from && at === before;
-        })
-        .toBe(true);
-    };
 
   test.use({ viewport: { width: 1280, height: 400 } });
 
@@ -1320,6 +1360,25 @@ test.describe("in a low window, what was done", () => {
     await expect(last).toBeFocused();
     await expectInView(last);
   });
+});
+
+test("a refusal is shown to a reader who has scrolled on", async ({ page }) => {
+  const revoke = page.locator("[data-ssk-revoke]").first();
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await visit(page, "/");
+  const path = `${HOLDERS}/${await revoke.getAttribute("data-ssk-revoke")}/revoke`;
+
+  await revoke.click();
+  await page.locator("#ssk-revoke-reason").fill(REASON);
+  await refuseNext(page, "POST", path, 429, "RATE_LIMITED");
+  const release = await hold(page, path);
+
+  await page.locator("#ssk-revoke-submit").click();
+  await page.keyboard.press("Escape");
+  await scrolling(key("End"))(page);
+  release();
+  await expectInView(page.locator("#ssk-holders-problem"));
 });
 
 for (const [how, scrollUp] of Object.entries({

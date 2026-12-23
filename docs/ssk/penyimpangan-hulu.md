@@ -173,7 +173,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json`, `apps/cms/docs/awcms/repo-inventory.md`, `work-class-registry.generated.json`, `PROJECT_STATE*`, `ui-single-flight-audit.md` dan `.id.md` | Hasil bangkitan: empat operasi, tiga rute, dua skema, satu migrasi, dan dua formulir isian | S1/29 (#251) |
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 761.300 B (terukur 761.153 B) beserta satu paragraf docblock; selisih 1.802 B: tempat papan ketik sesudah tindakan di kit bersama, dan layar unit yang memuat ulang data yang diubah orang lain | S1/36 (#272) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Dua msgid: unit atau wilayah kerja yang berubah sejak dibuka sudah dimuat ulang | S1/36 (#272) |
-| `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: satu berkas uji | S1/36 (#272) |
+| `apps/cms/docs/awcms/repo-inventory.md` | Hasil bangkitan: dua berkas uji | S1/36 (#272) |
 
 Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`, `module-composition-inventory.json`, `PROJECT_STATE*` untuk jumlah layar), `PROJECT_STATE*`, `fixtures/api-contract/contract-fixtures.json`, bundel OpenAPI) dibangkitkan ulang, tidak digabung dengan tangan.
 
