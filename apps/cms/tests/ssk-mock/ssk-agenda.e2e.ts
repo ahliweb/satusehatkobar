@@ -632,6 +632,22 @@ test.describe("REQ-001 Ubah draf", () => {
     );
   });
 
+  test("a draft that is being edited cannot be proposed as it was saved before", async ({
+    page
+  }) => {
+    const propose = page.locator("#ssk-agenda-propose");
+
+    await forceOne(page, agenda({ status: "draft", createdByMe: true }));
+    await openDetail(page);
+    await expect(propose).toBeVisible();
+    await page.locator("#ssk-agenda-edit").click();
+    await page.locator("#ssk-agendaedit-title").fill("Judul contoh baru");
+    await expect(propose).toBeHidden();
+    await page.locator("#ssk-agendaedit-cancel").click();
+    await expect(propose).toBeVisible();
+    await expect(page.locator("#ssk-agenda-edit")).toBeFocused();
+  });
+
   test("someone else's draft offers no edit", async ({ page }) => {
     await forceOne(page, agenda({ status: "draft", createdByMe: false }));
     await openDetail(page);

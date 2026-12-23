@@ -31,7 +31,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmitAll, type SubmitContext } from "./admin-form-client";
 import { formatWibInstant } from "./ssk-agenda-logic";
 import type {
   SskApi,
@@ -62,13 +61,16 @@ import {
   fill,
   formActions,
   listProblem,
+  onAction,
+  onSubmitAll,
   pageNotices,
   pill,
   showErrors,
   summaryBox,
   table,
   toolLink,
-  type FieldSpec
+  type FieldSpec,
+  type SubmitContext
 } from "./ssk-ui-kit";
 
 export type SskApprovalQueueCapabilities = {

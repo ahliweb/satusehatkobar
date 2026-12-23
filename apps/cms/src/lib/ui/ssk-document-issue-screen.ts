@@ -27,7 +27,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmitAll, type SubmitContext } from "./admin-form-client";
 import type {
   SskApi,
   SskApiFailure,
@@ -68,6 +67,8 @@ import {
   formHeading,
   formNote,
   listProblem,
+  onAction,
+  onSubmitAll,
   pageNotices,
   pill,
   showErrors,
@@ -79,7 +80,8 @@ import {
   toolRow,
   versionState,
   wibToday,
-  type FieldSpec
+  type FieldSpec,
+  type SubmitContext
 } from "./ssk-ui-kit";
 import { reasonIsValid } from "./ssk-approval-logic";
 

@@ -13,7 +13,6 @@
  * Four states, as every list (rule 3 of docs/ssk/ux.md): loading, empty, no
  * result and failed. Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmit } from "./admin-form-client";
 import type {
   SskApi,
   SskDutyOrderItem,
@@ -32,6 +31,8 @@ import {
   field,
   fill,
   listProblem,
+  onAction,
+  onSubmit,
   pill,
   select,
   sharing,

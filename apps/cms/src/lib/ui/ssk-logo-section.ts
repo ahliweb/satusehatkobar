@@ -11,7 +11,6 @@
  * That answer is told on the page with the name of its place and leaves the open
  * form alone.
  */
-import { onAction, onSubmit } from "./admin-form-client";
 import { readPixelDimensions, sniffImageType } from "./media-image-header";
 import type {
   SskApi,
@@ -32,6 +31,8 @@ import {
   formHeading,
   formNote,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   refusedFields,
@@ -42,9 +43,9 @@ import {
   summaryBox,
   table,
   wibToday,
+  type FailureWords,
   type FieldErrors,
-  type FieldSpec,
-  type FailureWords
+  type FieldSpec
 } from "./ssk-ui-kit";
 
 export type SskLogoOptions = {

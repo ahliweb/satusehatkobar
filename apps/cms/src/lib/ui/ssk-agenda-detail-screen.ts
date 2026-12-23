@@ -28,7 +28,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmit, onSubmitAll } from "./admin-form-client";
 import {
   agendaFailureText,
   agendaToFormValues,
@@ -54,6 +53,9 @@ import {
   askDialog,
   el,
   fill,
+  onAction,
+  onSubmit,
+  onSubmitAll,
   pageNotices,
   pill,
   section,

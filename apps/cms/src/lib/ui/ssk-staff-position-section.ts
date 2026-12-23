@@ -16,7 +16,6 @@
  * That answer is told above the list, with the name of the person it is about, and
  * leaves the open form alone. A refusal waits until no form covers the page.
  */
-import { onAction, onSubmit } from "./admin-form-client";
 import type {
   SskApi,
   SskApiFailure,
@@ -35,6 +34,8 @@ import {
   formatCalendarDay,
   formHeading,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,

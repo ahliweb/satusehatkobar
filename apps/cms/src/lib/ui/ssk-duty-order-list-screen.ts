@@ -13,7 +13,6 @@
  * result (with a button that clears the search) and failed. Text nodes are built
  * with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmit } from "./admin-form-client";
 import {
   SSK_DUTY_ORDER_STATUSES,
   type SskApi,
@@ -32,6 +31,8 @@ import {
   field,
   fill,
   listProblem,
+  onAction,
+  onSubmit,
   select,
   sharing,
   table

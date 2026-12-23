@@ -29,7 +29,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import { createAgendaForm, sayWith } from "./ssk-agenda-form";
 import {
   agendasOnDay,
@@ -59,6 +58,8 @@ import {
   fill,
   formatCalendarDay,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
@@ -66,7 +67,8 @@ import {
   sharing,
   styled,
   table,
-  wibToday
+  wibToday,
+  type SubmitContext
 } from "./ssk-ui-kit";
 
 export type SskAgendaListCapabilities = Pick<SskAgendaCapabilities, "create">;

@@ -27,7 +27,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import {
   SSK_DOCUMENT_TYPES,
   SSK_TEMPLATE_BLOCK_KINDS,
@@ -54,6 +53,8 @@ import {
   formNote,
   groupHost,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
@@ -71,6 +72,7 @@ import {
   type FailureWords,
   type FieldErrors,
   type FieldSpec,
+  type SubmitContext,
   type VersionState
 } from "./ssk-ui-kit";
 import type {

@@ -39,7 +39,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmitAll } from "./admin-form-client";
 import {
   SSK_COST_COMPONENTS,
   type SskApi,
@@ -98,6 +97,8 @@ import {
   formatCalendarDay,
   formNote,
   inView,
+  onAction,
+  onSubmitAll,
   pageNotices,
   refusedFields,
   section,

@@ -36,7 +36,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import {
   SSK_CAPACITIES,
   SSK_ORG_LEVELS,
@@ -66,6 +65,8 @@ import {
   formActions,
   formHeading,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
@@ -78,7 +79,8 @@ import {
   table,
   type FailureWords,
   type FieldErrors,
-  type FieldSpec
+  type FieldSpec,
+  type SubmitContext
 } from "./ssk-ui-kit";
 
 /**
