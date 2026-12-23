@@ -383,6 +383,28 @@ test.describe("UI-01: a list that is missing", () => {
     await expect(waiting(page)).toHaveCount(1);
   });
 
+  test("after the list is read again the keyboard goes on at the heading of what waits", async ({
+    page
+  }) => {
+    for (let n = 0; n < 2; n += 1) await refusal(page, "tasks");
+    await openHome(page, { tasks: [task()] });
+
+    const retry = page.locator("[data-ssk-retry-home]");
+
+    // Refused once more: the reader is still at the button.
+    await retry.press("Enter");
+    await expect
+      .poll(async () => (await requests(page, "tasks")).length)
+      .toBe(2);
+    await expect(retry).toBeFocused();
+
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Menunggu Anda" })
+    ).toBeFocused();
+  });
+
   test("TST-077-1: a task list refused for want of a second factor says how to see it", async ({
     page
   }) => {
