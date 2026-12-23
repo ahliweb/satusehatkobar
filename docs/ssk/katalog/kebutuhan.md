@@ -407,6 +407,23 @@ Sistem HARUS menolak penerbitan SPD selama pejabat penerbit SPD lembaga itu belu
 - **TST-050-1:** Given ST berbiaya disetujui dan pejabat penerbit SPD terdaftar, When operator menerbitkan, Then SPD memuat nama pejabat itu dan ST memuat kepala lembaga.
 - **TST-050-2:** Given ST berbiaya dan jabatan penerbit SPD kosong, When operator menerbitkan, Then penerbitan ditolak dan tidak ada nomor yang terpakai.
 
+### REQ-080 Logo pada kop surat
+
+Sistem HARUS mencetak pada kop ST dan SPD logo daerah di kiri dan, untuk UPTD, logo UPTD di kanan, dari gambar yang diunggah admin lembaga.
+
+- **Persona:** PSN-06
+- **Prioritas:** Must
+- **Ukuran keberhasilan:** jumlah surat yang terbit tanpa logo daerah sesudah logo itu diunggah (nol)
+
+- **TST-080-1:** Given admin lembaga dinas mengunggah logo daerah, When ST puskesmas terbit sesudahnya, Then kopnya memuat logo daerah di kiri.
+- **TST-080-2:** Given puskesmas dengan logonya sendiri, When ST puskesmas itu terbit, Then logonya tercetak di kanan dan ST lembaga lain tidak memuatnya.
+- **TST-080-3:** Given admin lembaga puskesmas, When ia mencoba mengunggah logo daerah atau logo lembaga lain, Then API dan database menolaknya.
+- **TST-080-4:** Given berkas yang isinya bukan PNG atau JPEG, misalnya SVG bernama logo.png, When berkas itu diunggah, Then sistem menolaknya dengan UNSUPPORTED_FILE dan tidak menyimpan apa pun.
+- **TST-080-5:** Given gambar di atas 1 MiB atau di atas 4000 piksel, When gambar itu diunggah, Then sistem menolaknya dan logo yang berlaku tidak berubah.
+- **TST-080-6:** Given surat yang sudah terbit, When logonya diganti atau dilepas dari kop, Then cetakan surat itu tetap memuat logo yang lama.
+- **TST-080-7:** Given belum ada logo, When surat dicetak, Then kopnya memuat teksnya saja, dengan susunan yang sama seperti sebelum logo ada.
+- **TST-080-8:** Given surat dengan logo, When cetakannya dibaca alat bantu, Then setiap logo punya teks pengganti yang menyebut pemiliknya.
+
 ## CAP-05 Data induk organisasi dan pejabat
 
 Slice S1.

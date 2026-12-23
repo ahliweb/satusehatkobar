@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.5`
+- Version: `v0.3.6`
 - Last updated: `2026-12-23`
-- Changeset: `Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -50,7 +50,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-07 | Antrean dan tinjauan | Layak disetujui? | Setujui |
 | UI-08 | Penerbitan dokumen | Nomor dan berkas apa yang keluar? | Terbitkan |
 | UI-09 | Pratinjau cetak ([bentuknya](naskah-cetak.md)) | Suratnya benar? | Cetak |
-| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? Pegawai mana yang pangkatnya belum dicatat? | Tetapkan pejabat |
+| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? Pegawai mana yang pangkatnya belum dicatat? Logo apa yang tercetak pada kop? | Tetapkan pejabat |
 | UI-11 | Alur persetujuan | Langkah apa yang berlaku? | Susun versi baru |
 | UI-12 | Templat naskah | Bentuk surat yang berlaku? | Susun versi baru |
 | UI-13 | Jadwal wilayah | Kegiatan apa yang akan datang ke wilayah saya? | Sudah saya terima |
@@ -176,6 +176,10 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-23 - v0.3.6
+
+- UI-10: layar Unit dan pejabat juga memuat logo daerah dan logo UPTD untuk kop surat (REQ-080, #251). Prototipe hanya menandai tempat logonya pada cetakan; bagian ini belum diuji pengguna.
 
 ### 2026-12-23 - v0.3.5
 

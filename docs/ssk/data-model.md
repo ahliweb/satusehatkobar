@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.2`
+- Version: `v0.3.3`
 - Last updated: `2026-12-23`
-- Changeset: `ERD S1 memuat daftar sumber dana dan kode rekening; jumlahnya 22 tabel (REQ-079, #260). Sebelumnya: ERD S1 memuat tabel bagian putaran; jumlahnya 21 tabel. Sebelumnya: Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
+- Changeset: `ERD S1 memuat logo kop surat; jumlahnya 23 tabel (REQ-080, #251). Sebelumnya: ERD S1 memuat daftar sumber dana dan kode rekening; jumlahnya 22 tabel (REQ-079, #260). Sebelumnya: ERD S1 memuat tabel bagian putaran; jumlahnya 21 tabel. Sebelumnya: Putaran menyimpan cuplikan tersamar; NIP lengkap dan biaya dipisah ke tabel bagian putaran dengan izin baca sendiri (S1/15). Sebelumnya: Menambah ERD slice T1: titik buku tamu, kunjungan, tanda tangan, dan riwayatnya.`
 
 Kolom, kelas data, dan retensi setiap tabel ada di [katalog model data](katalog/model-data.md), yang dihasilkan dari `spec/data-model.yaml`. Sebagian tabel ini sudah ada di database (lihat [status.md](status.md)).
 
@@ -36,9 +36,11 @@ erDiagram
     DOCUMENT_NUMBERS ||--|| DOCUMENTS : menomori
     DOCUMENT_TEMPLATES ||--o{ DOCUMENTS : membentuk
     DOCUMENTS ||--o{ DOCUMENT_FILES : dipindai
+    UNITS |o--o{ LOGOS : memiliki
+    LOGOS }o..o{ DOCUMENTS : tercetak
 ```
 
-Diagram menunjukkan 22 tabel slice S1 dengan ST sebagai pusat; putaran memisahkan isi yang diajukan dari draf yang masih dapat berubah. Garis putus-putus berarti baris biaya menyalin kode butirnya, tanpa kunci asing: baris lama dan surat yang terbit tidak bergantung pada daftar itu (REQ-079).
+Diagram menunjukkan 23 tabel slice S1 dengan ST sebagai pusat; putaran memisahkan isi yang diajukan dari draf yang masih dapat berubah. Garis putus-putus berarti hubungan tanpa kunci asing. Baris biaya menyalin kode butirnya, jadi baris lama dan surat yang terbit tidak bergantung pada daftar itu (REQ-079). Surat menyebut id dan sidik jari logonya di cuplikan, dan baris logo tidak pernah dihapus (REQ-080). Logo tanpa unit adalah logo daerah.
 
 ### Slice E1: akses mitra
 
@@ -119,6 +121,10 @@ Provinsi sampai desa atau kelurahan memakai data wilayah nasional di platform (`
 Tidak ada data nyata di repo. Unit, pejabat, dan templat daerah dimasukkan admin lewat layar, atau lewat impor yang dirancang bila jumlahnya membutuhkan. Uji memakai nama seperti "Pegawai Contoh 01".
 
 ## Changelog
+
+### 2026-12-23 - v0.3.3
+
+- ERD slice S1: `awcms_ssk_logos` ditambahkan; jumlahnya 23 tabel (REQ-080, #251).
 
 ### 2026-12-23 - v0.3.2
 

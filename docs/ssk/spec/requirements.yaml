@@ -1341,6 +1341,28 @@ requirements:
     api: [sskBudgetCodeList, sskBudgetCodeCreate, sskBudgetCodeUpdate, sskDutyCostsReplace, sskDutyOrderSubmit]
     thr: [THR-006]
     alg: [ALG-009]
+  - id: REQ-080
+    cap: CAP-04
+    title: Logo pada kop surat
+    persona: PSN-06
+    moscow: Must
+    statement: Sistem HARUS mencetak pada kop ST dan SPD logo daerah di kiri dan, untuk UPTD, logo UPTD di kanan, dari gambar yang diunggah admin lembaga.
+    measure: jumlah surat yang terbit tanpa logo daerah sesudah logo itu diunggah (nol)
+    scenarios:
+      - Given admin lembaga dinas mengunggah logo daerah, When ST puskesmas terbit sesudahnya, Then kopnya memuat logo daerah di kiri.
+      - Given puskesmas dengan logonya sendiri, When ST puskesmas itu terbit, Then logonya tercetak di kanan dan ST lembaga lain tidak memuatnya.
+      - Given admin lembaga puskesmas, When ia mencoba mengunggah logo daerah atau logo lembaga lain, Then API dan database menolaknya.
+      - "Given berkas yang isinya bukan PNG atau JPEG, misalnya SVG bernama logo.png, When berkas itu diunggah, Then sistem menolaknya dengan UNSUPPORTED_FILE dan tidak menyimpan apa pun."
+      - Given gambar di atas 1 MiB atau di atas 4000 piksel, When gambar itu diunggah, Then sistem menolaknya dan logo yang berlaku tidak berubah.
+      - Given surat yang sudah terbit, When logonya diganti atau dilepas dari kop, Then cetakan surat itu tetap memuat logo yang lama.
+      - Given belum ada logo, When surat dicetak, Then kopnya memuat teksnya saja, dengan susunan yang sama seperti sebelum logo ada.
+      - Given surat dengan logo, When cetakannya dibaca alat bantu, Then setiap logo punya teks pengganti yang menyebut pemiliknya.
+    ui: [UI-09, UI-10]
+    tbl: [awcms_ssk_logos, awcms_ssk_documents]
+    perm: [ssk.units.read, ssk.units.manage, ssk.documents.publish, ssk.documents.read]
+    api: [sskLogoList, sskLogoImage, sskLogoUpload, sskLogoRetire, sskDocumentIssue, sskDocumentPrint]
+    thr: [THR-011]
+    alg: [ALG-009]
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

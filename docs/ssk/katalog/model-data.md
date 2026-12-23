@@ -42,10 +42,30 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 | `letter_code` | text | wajib | S1 | kode unit pada nomor surat |
 | `letterhead_address` | text | opsional | S0 | alamat pada kop; wajib untuk unit puncak lembaga |
 | `letterhead_contact` | text | opsional | S0 | telepon, pos-el, dan laman pada kop |
-| `logo_media_id` | uuid | opsional | S0 | logo UPTD di kanan kop; logo daerah disimpan satu untuk tenant |
+| `logo_media_id` | uuid | opsional | S0 | tidak dipakai dan selalu kosong; logo tersimpan di awcms_ssk_logos (REQ-080, ADR-SSK-0017) |
 | `status` | text | wajib | S1 | active, inactive |
 | `row_version` | integer | wajib | S1 | kunci optimistik unit; naik pada setiap perubahan |
 | `service_area_version` | integer | wajib | S1 | kunci optimistik himpunan wilayah kerja unit, terpisah dari row_version |
+
+## awcms_ssk_logos
+
+Logo daerah dan logo UPTD pada kop surat, beserta gambarnya (ADR-SSK-0017).
+
+- **Kelas:** S1
+- **Retensi:** RET-MASTER
+- **Aturan:** Paling banyak satu logo berlaku untuk daerah dan satu untuk setiap UPTD (indeks unik parsial). Sebuah baris tidak pernah dihapus dan gambarnya tidak pernah berubah; yang berubah hanya bahwa ia berhenti berlaku (trigger). Mengganti logo menambah baris baru. Logo daerah hanya ditulis aktor yang cakupannya memuat unit tingkat dinas, logo UPTD hanya oleh aktor yang cakupannya memuat UPTD itu; yang membaca setiap aktor SSK tenant itu, karena logonya tercetak pada surat yang dibacanya. Surat menunjuk logonya dengan id dan sidik jari di content_snapshot.
+- **Kebutuhan:** REQ-080
+
+| Kolom | Tipe | Wajib | Kelas | Catatan |
+| --- | --- | --- | --- | --- |
+| `unit_id` | uuid | opsional | S1 | FK awcms_ssk_units, unit puncak lembaga selain dinas (trigger); kosong = logo daerah |
+| `media_type` | text | wajib | S0 | image/png atau image/jpeg, ditetapkan dari isi berkas |
+| `width_px` | integer | wajib | S0 | 1 sampai 4000 (batas teknis) |
+| `height_px` | integer | wajib | S0 | 1 sampai 4000 (batas teknis) |
+| `content` | bytea | wajib | S0 | isi berkas, paling besar 1 MiB (batas teknis) |
+| `content_sha256` | text | wajib | S0 | sidik jari content, dihitung database |
+| `retired_at` | timestamptz | opsional | S1 | berhenti berlaku; terisi bersama retired_by |
+| `retired_by` | uuid | opsional | S1 | FK awcms_tenant_users; siapa yang mengganti atau melepasnya |
 
 ## awcms_ssk_staff_positions
 
@@ -407,7 +427,7 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (duty_order_id, document_type, member_id) untuk dokumen yang tidak dicabut. Kolom isi tidak dapat diubah (trigger).
-- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059
+- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059, REQ-080
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
