@@ -28,12 +28,7 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import {
-  onAction,
-  onSubmit,
-  onSubmitAll,
-  type SubmitContext
-} from "./admin-form-client";
+import { onAction, onSubmit, onSubmitAll } from "./admin-form-client";
 import {
   agendaFailureText,
   agendaToFormValues,
@@ -55,15 +50,7 @@ import {
 } from "./ssk-agenda-screen";
 import type { SskAgendaText, SskAgendaTextKey } from "./ssk-agenda-text";
 import type { SskAgenda, SskApi, SskUnit } from "./ssk-api-client";
-import {
-  el,
-  field,
-  fill,
-  pill,
-  section,
-  showErrors,
-  summaryBox
-} from "./ssk-ui-kit";
+import { askDialog, el, fill, pill, section, styled } from "./ssk-ui-kit";
 
 export type SskAgendaDetailOptions = {
   text: SskAgendaText;
@@ -141,14 +128,14 @@ export function mountSskAgendaDetail(
   const editForm: AgendaFormHandle = createAgendaForm({
     say,
     prefix: "ssk-agendaedit",
-    legend: say("editLegend"),
+    title: { text: say("editLegend") },
     submitLabel: say("saveDraft"),
     extra: [
       el(
         "button",
         {
           type: "button",
-          class: "module-toggle",
+          class: "btn-secondary",
           id: "ssk-agendaedit-cancel",
           "data-ssk-cancel-edit": ""
         },
@@ -156,7 +143,9 @@ export function mountSskAgendaDetail(
       )
     ]
   });
-  const editHost = el("div", { id: "ssk-agenda-edit-host" });
+  const editHost = styled(el("div", { id: "ssk-agenda-edit-host" }), {
+    "margin-block-start": "var(--sp-4)"
+  });
 
   async function loadUnits(): Promise<void> {
     const units: SskUnit[] = [];
@@ -201,80 +190,33 @@ export function mountSskAgendaDetail(
 
   // ---- the reason dialog ---------------------------------------------------
 
-  const reasonSpec = { id: "ssk-reason-reason", label: say("fieldReason") };
-  const reasonTitle = el("h3", { id: "ssk-reason-title" });
-  const reasonMessage = el("p", { id: "ssk-reason-message" });
-  const reasonSummary = summaryBox("ssk-reason-summary");
-  const reasonSubmit = el("button", {
-    type: "submit",
-    id: "ssk-reason-submit"
-  });
-  const reasonForm = el(
-    "form",
+  const reasonDialog = askDialog(
+    "ssk-reason",
+    { id: "ssk-reason-reason", label: say("fieldReason") },
+    el("textarea", { rows: "4", maxlength: "1000" }),
     {
-      id: "ssk-reason-form",
-      class: "admin-create-form",
-      novalidate: true,
-      "aria-labelledby": "ssk-reason-title"
+      hint: say("hintReason"),
+      cancel: say("close"),
+      errSummary: say("errSummary")
     },
-    reasonTitle,
-    reasonMessage,
-    reasonSummary,
-    ...field(
-      reasonSpec,
-      el("textarea", { rows: "4", maxlength: "1000" }),
-      say("hintReason")
-    ),
-    el(
-      "button",
-      {
-        type: "button",
-        class: "module-toggle",
-        "data-ssk-close-reason": ""
-      },
-      say("close")
-    ),
-    reasonSubmit
+    "data-ssk-close-reason"
   );
-  const reasonDialog = el(
-    "dialog",
-    {
-      id: "ssk-reason-dialog",
-      role: "dialog",
-      "aria-labelledby": "ssk-reason-title",
-      "aria-describedby": "ssk-reason-message"
-    },
-    reasonForm
-  );
-  const reasonInput =
-    reasonForm.querySelector<HTMLTextAreaElement>("#ssk-reason-reason")!;
-
-  function showReason(errorText?: string, fieldText?: string): void {
-    showErrors(
-      reasonSummary,
-      reasonForm,
-      [reasonSpec],
-      fieldText ? { [reasonSpec.id]: fieldText } : {},
-      say("errSummary"),
-      errorText
-    );
-  }
 
   function openReason(mode: ReasonMode): void {
     state.reasonMode = mode;
-    reasonTitle.textContent = say(
-      mode === "return" ? "reasonReturnTitle" : "reasonCancelTitle"
-    );
-    reasonMessage.textContent = say(
-      mode === "return" ? "reasonReturnMessage" : "reasonCancelMessage"
-    );
-    reasonSubmit.textContent = say(
-      mode === "return" ? "confirmReturn" : "confirmCancel"
-    );
-    reasonInput.value = "";
-    showReason();
-    reasonDialog.showModal();
-    reasonInput.focus();
+    if (mode === "return") {
+      reasonDialog.open(
+        say("reasonReturnTitle"),
+        say("confirmReturn"),
+        say("reasonReturnMessage")
+      );
+    } else {
+      reasonDialog.open(
+        say("reasonCancelTitle"),
+        say("confirmCancel"),
+        say("reasonCancelMessage")
+      );
+    }
   }
 
   function closeReason(): void {
@@ -282,15 +224,15 @@ export function mountSskAgendaDetail(
     state.reasonMode = null;
   }
 
-  async function submitReason({ data }: SubmitContext): Promise<void> {
+  async function submitReason(): Promise<void> {
     const agenda = state.agenda;
     const mode = state.reasonMode;
 
     if (!agenda || !mode) return;
-    const reason = String(data.get("reason") ?? "").trim();
+    const reason = reasonDialog.value();
 
     if (checkReason(reason) !== "ok") {
-      showReason(undefined, say("errReason"));
+      reasonDialog.show(undefined, say("errReason"));
 
       return;
     }
@@ -311,11 +253,11 @@ export function mountSskAgendaDetail(
       const fields = result.details?.fields;
 
       if (result.code === "VALIDATION_ERROR" && Array.isArray(fields)) {
-        showReason(undefined, say("errReason"));
+        reasonDialog.show(undefined, say("errReason"));
 
         return;
       }
-      showReason(agendaFailureText(result, say));
+      reasonDialog.show(agendaFailureText(result, say));
 
       return;
     }
@@ -409,7 +351,7 @@ export function mountSskAgendaDetail(
           "a",
           {
             id: "ssk-agenda-create-duty-order",
-            class: "btn btn-primary",
+            class: "btn-primary",
             href: options.createDutyOrderHref(agenda.id)
           },
           say("actCreateDutyOrder")
@@ -590,7 +532,7 @@ export function mountSskAgendaDetail(
     flash,
     problem,
     body,
-    reasonDialog
+    reasonDialog.dialog
   );
 
   // The edit form is built when "Edit draft" is pressed, so it is bound by selector.

@@ -286,8 +286,8 @@ export function buildSskVersionedText(t: Translator["t"]): SskVersionedText {
     finalHint: t(
       "The last step is always decided by the final approver and always applies."
     ),
-    fieldStepRole: t("Office"),
-    fieldStepUnit: t("Unit"),
+    fieldStepRole: t("Office held"),
+    fieldStepUnit: t("Organizational unit"),
     fieldStepCondition: t("Applies"),
     fieldStepWait: t("Working days before it is marked late"),
     hintStepWait: t("Leave empty to use the default."),

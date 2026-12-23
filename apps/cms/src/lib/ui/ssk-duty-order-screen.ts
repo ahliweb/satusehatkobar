@@ -77,13 +77,20 @@ import {
   emptyState,
   field,
   fieldGroup,
+  fieldRow,
   fill,
+  formActions,
   formatCalendarDay,
+  formNote,
   section,
   serverFieldErrors,
+  sharing,
   showErrors,
+  styled,
   summaryBox,
   table,
+  toolButton,
+  toolRow,
   type Child,
   type FieldErrors,
   type FieldSpec
@@ -220,7 +227,9 @@ export async function mountSskDutyOrder(
   const panel = el("div", { id: "ssk-duty-panel" });
   // The timeline and the cancel control (UI-06) and the preview of the approval
   // steps (UI-05, review step) are drawn by a chunk of their own.
-  const approvalHost = el("div", { id: "ssk-duty-approval" });
+  const approvalHost = styled(el("div", { id: "ssk-duty-approval" }), {
+    "margin-block-start": "var(--sp-5)"
+  });
   const previewHost = el("div", { id: "ssk-duty-preview" });
 
   const notify = (message: string, extra: Node[] = []): void => {
@@ -416,32 +425,40 @@ export async function mountSskDutyOrder(
   function renderNav(): void {
     const index = WIZARD_STEPS.indexOf(state.step);
 
+    const steps = WIZARD_STEPS.map((step, position) => {
+      const button = el(
+        "button",
+        {
+          type: "button",
+          class: "module-toggle",
+          "data-ssk-goto": step,
+          id: `ssk-duty-step-${step}`,
+          "aria-current": step === state.step ? "step" : undefined
+        },
+        `${position + 1}. ${say(STEP_KEY[step])}`
+      );
+
+      if (step === state.step) {
+        styled(button, {
+          background: "var(--color-primary-soft)",
+          "border-color": "var(--color-primary)",
+          color: "var(--color-primary-on-soft)"
+        });
+      }
+
+      return el("li", {}, button);
+    });
+
     fill(
       nav,
-      el(
-        "ol",
-        {
-          class: "ssk-steps",
-          style:
-            "display:flex;flex-wrap:wrap;gap:var(--sp-2);list-style:none;padding:0;margin:0 0 var(--sp-3)"
-        },
-        ...WIZARD_STEPS.map((step, position) => {
-          const current = step === state.step;
-          const button = el(
-            "button",
-            {
-              type: "button",
-              class: current ? "btn btn-primary" : "module-toggle",
-              "data-ssk-goto": step,
-              id: `ssk-duty-step-${step}`,
-              "aria-current": current ? "step" : undefined
-            },
-            `${position + 1}. ${say(STEP_KEY[step])}`
-          );
-
-          return el("li", {}, button);
-        })
-      ),
+      styled(el("ol", { class: "ssk-steps" }, ...steps), {
+        display: "flex",
+        "flex-wrap": "wrap",
+        gap: "var(--sp-2)",
+        "list-style": "none",
+        padding: "0",
+        margin: "0 0 var(--sp-3)"
+      }),
       el(
         "p",
         { id: "ssk-duty-step-of", class: "cell-muted" },
@@ -560,48 +577,61 @@ export async function mountSskDutyOrder(
   const stepBefore = (step: WizardStepId): WizardStepId =>
     WIZARD_STEPS[Math.max(WIZARD_STEPS.indexOf(step) - 1, 0)]!;
 
-  function navButtons(submitLabel?: string): Child[] {
-    return [
-      el(
-        "button",
-        {
-          type: "button",
-          class: "module-toggle",
-          "data-ssk-back": "",
-          id: "ssk-duty-back-step"
-        },
-        say("back")
-      ),
-      submitLabel
-        ? el("button", { type: "submit", id: "ssk-duty-save" }, submitLabel)
-        : null
-    ];
+  /** The way back, and what leads on from the step. */
+  function navButtons(next?: Child): HTMLElement {
+    return formActions(
+      state.step === "basics"
+        ? null
+        : el(
+            "button",
+            {
+              type: "button",
+              class: "btn-secondary",
+              "data-ssk-back": "",
+              id: "ssk-duty-back-step"
+            },
+            say("back")
+          ),
+      next
+    );
   }
 
-  /** The common frame of a step: a form with its error summary and its buttons. */
+  const saveButton = (): HTMLElement =>
+    el(
+      "button",
+      { type: "submit", id: "ssk-duty-save", class: "btn-primary" },
+      say("saveContinue")
+    );
+  const continueButton = (): HTMLElement =>
+    el(
+      "button",
+      {
+        type: "button",
+        class: "btn-primary",
+        id: "ssk-duty-continue",
+        "data-ssk-goto": "review"
+      },
+      say("continueNext")
+    );
+  /** The form of a step, with its error summary and its buttons. */
   function stepForm(
     step: WizardStepId,
-    legend: string,
-    children: Child[],
-    submitLabel?: string
-  ): { form: HTMLFormElement; summary: HTMLElement } {
-    const summary = summaryBox(`ssk-duty-${step}-summary`);
-    const form = el(
+    next: HTMLElement,
+    ...children: Child[]
+  ): HTMLFormElement {
+    return el(
       "form",
       {
         id: `ssk-duty-${step}-form`,
-        class: "admin-create-form",
+        class: "admin-card admin-form",
         novalidate: true,
         "data-ssk-step": step,
-        "aria-labelledby": `ssk-duty-${step}-legend`
+        "aria-labelledby": `ssk-duty-${step}-heading`
       },
-      el("p", { class: "form-legend", id: `ssk-duty-${step}-legend` }, legend),
-      summary,
+      summaryBox(`ssk-duty-${step}-summary`),
       ...children,
-      ...navButtons(submitLabel)
+      navButtons(next)
     );
-
-    return { form, summary };
   }
 
   function specsOf(form: HTMLElement): FieldSpec[] {
@@ -688,39 +718,39 @@ export async function mountSskDutyOrder(
     const basisHint = order.agendaId
       ? say("hintBasisAgenda")
       : say("hintBasisNoAgenda");
-    const { form } = stepForm(
-      "basics",
+
+    return section(
+      "ssk-duty-basics",
       say("stepBasics"),
-      [
-        ...field(
+      stepForm(
+        "basics",
+        saveButton(),
+        field(
           { id: "ssk-duty-title", label: say("fieldTitle") },
           el("input", { type: "text", maxlength: "200", value: values.title })
         ),
-        ...field(
+        field(
           { id: "ssk-duty-taskText", label: say("fieldTask") },
           el("textarea", { rows: "3", maxlength: "4000" }, values.taskText),
           say("hintTask")
         ),
-        ...field(
+        field(
           { id: "ssk-duty-basisText", label: say("fieldBasis") },
           el("textarea", { rows: "3", maxlength: "1000" }, values.basisText),
           basisHint
         ),
-        ...field(
-          { id: "ssk-duty-startsOn", label: say("fieldStartsOn") },
-          el("input", { type: "date", value: values.startsOn })
-        ),
-        ...field(
-          { id: "ssk-duty-endsOn", label: say("fieldEndsOn") },
-          el("input", { type: "date", value: values.endsOn })
+        fieldRow(
+          field(
+            { id: "ssk-duty-startsOn", label: say("fieldStartsOn") },
+            el("input", { type: "date", value: values.startsOn })
+          ),
+          field(
+            { id: "ssk-duty-endsOn", label: say("fieldEndsOn") },
+            el("input", { type: "date", value: values.endsOn })
+          )
         )
-      ],
-      say("saveContinue")
+      )
     );
-
-    form.querySelector("#ssk-duty-back-step")?.remove();
-
-    return section("ssk-duty-basics", say("stepBasics"), form);
   }
 
   async function submitBasics(form: HTMLFormElement): Promise<void> {
@@ -766,24 +796,20 @@ export async function mountSskDutyOrder(
       "form",
       {
         id: "ssk-duty-staff-form",
-        class: "admin-create-form",
+        class: "admin-filter-form",
         novalidate: true,
         role: "search",
-        "aria-labelledby": "ssk-duty-staff-legend"
+        "aria-label": say("staffLegend")
       },
-      el(
-        "p",
-        { class: "form-legend", id: "ssk-duty-staff-legend" },
-        say("staffLegend")
-      ),
-      ...field(
-        { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
-        el("input", { type: "search", maxlength: "100" }),
-        say("hintStaff")
+      ...sharing(
+        field(
+          { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
+          el("input", { type: "search", maxlength: "100" })
+        )
       ),
       el(
         "button",
-        { type: "submit", id: "ssk-duty-staff-submit" },
+        { type: "submit", id: "ssk-duty-staff-submit", class: "btn-secondary" },
         say("searchStaffButton")
       )
     );
@@ -791,53 +817,40 @@ export async function mountSskDutyOrder(
 
     renderStaff(results);
 
-    const { form } = stepForm(
+    const form = stepForm(
       "members",
-      say("membersLegend"),
-      [
-        state.members.length === 0
-          ? emptyState(say("noMembers"))
-          : membersTable(
-              "ssk-duty-members-table",
-              say("membersCaption"),
-              state.members,
-              (member, index) =>
-                el(
-                  "span",
-                  { class: "row-actions" },
-                  el(
-                    "button",
-                    {
-                      type: "button",
-                      class: member.isLead
-                        ? "btn btn-primary"
-                        : "module-toggle",
-                      "data-ssk-lead": String(index),
-                      "aria-pressed": member.isLead ? "true" : "false"
-                    },
-                    member.isLead ? say("isLead") : say("makeLead")
-                  ),
-                  el(
-                    "button",
-                    {
-                      type: "button",
-                      class: "module-toggle",
-                      "data-ssk-remove-member": String(index),
-                      "aria-label": say("removeMemberLabel", {
-                        name: member.name
-                      })
-                    },
-                    say("removeMember")
-                  )
-                )
-            )
-      ],
-      say("saveContinue")
+      saveButton(),
+      state.members.length === 0
+        ? emptyState(say("noMembers"))
+        : membersTable(
+            "ssk-duty-members-table",
+            say("membersCaption"),
+            state.members,
+            (member, index) => [
+              toolRow(
+                toolButton(member.isLead ? say("isLead") : say("makeLead"), {
+                  "data-ssk-lead": String(index),
+                  "aria-pressed": member.isLead ? "true" : "false"
+                })
+              ),
+              toolRow(
+                toolButton(say("removeMember"), {
+                  "data-ssk-remove-member": String(index),
+                  "aria-label": say("removeMemberLabel", { name: member.name })
+                })
+              )
+            ]
+          )
     );
+
+    // The table has a frame of its own and needs the width of the page.
+    form.classList.remove("admin-card");
+    styled(form, { "max-width": "none" });
 
     return section(
       "ssk-duty-members",
       say("membersLegend"),
+      el("p", { class: "cell-muted" }, say("hintStaff")),
       searchForm,
       results,
       form
@@ -974,72 +987,58 @@ export async function mountSskDutyOrder(
   function destinationsPanel(): HTMLElement {
     const order = state.order!;
     const rows = state.destRows;
-    const { form } = stepForm(
-      "destinations",
+
+    return section(
+      "ssk-duty-destinations",
       say("destinationsLegend"),
-      [
-        el("p", { class: "cell-muted" }, say("destinationHint")),
-        el(
-          "p",
+      stepForm(
+        "destinations",
+        saveButton(),
+        formNote({ class: "cell-muted" }, say("destinationHint")),
+        formNote(
           { id: "ssk-duty-range", class: "cell-muted" },
           formatPeriod(order.startsOn, order.endsOn)
         ),
-        ...rows.map((row, index) =>
-          fieldGroup(
+        ...rows.map((row, index) => {
+          const id = (name: string): string => `ssk-duty-dest-${index}-${name}`;
+
+          return fieldGroup(
             `ssk-duty-dest-${index}`,
             say("destinationRow", { n: String(index + 1) }),
-            ...field(
-              {
-                id: `ssk-duty-dest-${index}-placeText`,
-                label: say("fieldPlace")
-              },
+            field(
+              { id: id("placeText"), label: say("fieldPlace") },
               el("input", {
                 type: "text",
                 maxlength: "200",
                 value: row.placeText
               })
             ),
-            ...field(
-              {
-                id: `ssk-duty-dest-${index}-arriveOn`,
-                label: say("fieldArrive")
-              },
-              el("input", { type: "date", value: row.arriveOn })
+            fieldRow(
+              field(
+                { id: id("arriveOn"), label: say("fieldArrive") },
+                el("input", { type: "date", value: row.arriveOn })
+              ),
+              field(
+                { id: id("leaveOn"), label: say("fieldLeave") },
+                el("input", { type: "date", value: row.leaveOn })
+              )
             ),
-            ...field(
-              {
-                id: `ssk-duty-dest-${index}-leaveOn`,
-                label: say("fieldLeave")
-              },
-              el("input", { type: "date", value: row.leaveOn })
-            ),
-            el(
-              "button",
-              {
-                type: "button",
-                class: "module-toggle",
+            toolRow(
+              toolButton(say("removeMember"), {
                 "data-ssk-remove-dest": String(index),
                 "aria-label": say("removeDestination", { n: String(index + 1) })
-              },
-              say("removeMember")
+              })
             )
-          )
-        ),
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
+          );
+        }),
+        toolRow(
+          toolButton(say("addDestination"), {
             id: "ssk-duty-add-dest",
             "data-ssk-add-dest": ""
-          },
-          say("addDestination")
+          })
         )
-      ],
-      say("saveContinue")
+      )
     );
-
-    return section("ssk-duty-destinations", say("destinationsLegend"), form);
   }
 
   function destinationErrors(
@@ -1149,17 +1148,7 @@ export async function mountSskDutyOrder(
           { id: "ssk-duty-cost-note" },
           order.hasCost ? say("costsHasCostNoAmount") : say("costsNoCostNote")
         ),
-        el("p", {}, ...navButtons()),
-        el(
-          "button",
-          {
-            type: "button",
-            class: "btn btn-primary",
-            id: "ssk-duty-continue",
-            "data-ssk-goto": "review"
-          },
-          say("continueNext")
-        )
+        navButtons(continueButton())
       );
     }
     if (state.costsState === "denied" || state.costsState === "error") {
@@ -1177,20 +1166,22 @@ export async function mountSskDutyOrder(
             ? say("costsDenied")
             : say("costsLoadFailed")
         ),
-        el("p", {}, ...navButtons())
+        navButtons()
       );
     }
     const rows = state.costRows;
     const saved = state.costs;
     const editableCosts = caps.costsUpdate;
-    const { form } = stepForm(
-      "costs",
+
+    return section(
+      "ssk-duty-costs",
       say("costsLegend"),
-      [
-        el("p", { class: "cell-muted" }, say("costsIntro")),
+      stepForm(
+        "costs",
+        editableCosts ? saveButton() : continueButton(),
+        formNote({ class: "cell-muted" }, say("costsIntro")),
         rows.length === 0
-          ? el(
-              "p",
+          ? formNote(
               { id: "ssk-duty-cost-empty", class: "cell-muted" },
               say("costsEmpty")
             )
@@ -1199,15 +1190,11 @@ export async function mountSskDutyOrder(
           costLineGroup(row, index, saved, editableCosts)
         ),
         editableCosts
-          ? el(
-              "button",
-              {
-                type: "button",
-                class: "module-toggle",
+          ? toolRow(
+              toolButton(say("addLine"), {
                 id: "ssk-duty-add-line",
                 "data-ssk-add-line": ""
-              },
-              say("addLine")
+              })
             )
           : null,
         // The two SPD fields exist only while there is a cost line (REQ-051).
@@ -1215,62 +1202,41 @@ export async function mountSskDutyOrder(
           ? fieldGroup(
               "ssk-duty-spd",
               say("spdLegend"),
-              el(
-                "p",
-                { class: "cell-muted", style: "flex:1 1 100%;margin:0" },
-                say("spdHint")
-              ),
-              ...field(
-                { id: "ssk-duty-departFrom", label: say("fieldDepartFrom") },
-                el("input", {
-                  type: "text",
-                  maxlength: "160",
-                  value: state.departFrom,
-                  disabled: !editableCosts
-                })
-              ),
-              ...field(
-                {
-                  id: "ssk-duty-transportMode",
-                  label: say("fieldTransportMode")
-                },
-                el("input", {
-                  type: "text",
-                  maxlength: "80",
-                  value: state.transportMode,
-                  disabled: !editableCosts
-                })
+              formNote({ class: "cell-muted" }, say("spdHint")),
+              fieldRow(
+                field(
+                  { id: "ssk-duty-departFrom", label: say("fieldDepartFrom") },
+                  el("input", {
+                    type: "text",
+                    maxlength: "160",
+                    value: state.departFrom,
+                    disabled: !editableCosts
+                  })
+                ),
+                field(
+                  {
+                    id: "ssk-duty-transportMode",
+                    label: say("fieldTransportMode")
+                  },
+                  el("input", {
+                    type: "text",
+                    maxlength: "80",
+                    value: state.transportMode,
+                    disabled: !editableCosts
+                  })
+                )
               )
             )
           : null,
         saved
-          ? el(
-              "p",
+          ? formNote(
               {},
               `${say("totalLabel")}: `,
               el("strong", { id: "ssk-duty-total" }, formatMoney(saved.total))
             )
           : null
-      ].filter((node): node is HTMLElement => node !== null),
-      editableCosts ? say("saveContinue") : undefined
+      )
     );
-
-    if (!editableCosts) {
-      form.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: "btn btn-primary",
-            id: "ssk-duty-continue",
-            "data-ssk-goto": "review"
-          },
-          say("continueNext")
-        )
-      );
-    }
-
-    return section("ssk-duty-costs", say("costsLegend"), form);
   }
 
   function costLineGroup(
@@ -1322,47 +1288,50 @@ export async function mountSskDutyOrder(
     return fieldGroup(
       `ssk-duty-line-${index}`,
       say("costLine", { n: String(index + 1) }),
-      ...field(
-        { id: id("component"), label: say("fieldComponent") },
-        component
+      fieldRow(
+        field({ id: id("component"), label: say("fieldComponent") }, component),
+        field({ id: id("memberId"), label: say("fieldCostMember") }, member)
       ),
-      ...field({ id: id("memberId"), label: say("fieldCostMember") }, member),
-      ...field(
-        { id: id("fundingSource"), label: say("fieldFunding") },
-        el("input", {
-          type: "text",
-          value: row.fundingSource,
-          disabled: !editableCosts
-        }),
-        say("hintFunding")
+      fieldRow(
+        field(
+          { id: id("fundingSource"), label: say("fieldFunding") },
+          el("input", {
+            type: "text",
+            value: row.fundingSource,
+            disabled: !editableCosts
+          }),
+          say("hintFunding")
+        ),
+        field(
+          { id: id("accountCode"), label: say("fieldAccount") },
+          el("input", {
+            type: "text",
+            value: row.accountCode,
+            disabled: !editableCosts
+          })
+        )
       ),
-      ...field(
-        { id: id("accountCode"), label: say("fieldAccount") },
-        el("input", {
-          type: "text",
-          value: row.accountCode,
-          disabled: !editableCosts
-        })
+      fieldRow(
+        field(
+          { id: id("quantity"), label: say("fieldQuantity") },
+          el("input", {
+            type: "text",
+            inputmode: "decimal",
+            value: row.quantity,
+            disabled: !editableCosts
+          })
+        ),
+        field(
+          { id: id("unitLabel"), label: say("fieldUnitLabel") },
+          el("input", {
+            type: "text",
+            value: row.unitLabel,
+            disabled: !editableCosts
+          }),
+          say("hintUnitLabel")
+        )
       ),
-      ...field(
-        { id: id("quantity"), label: say("fieldQuantity") },
-        el("input", {
-          type: "text",
-          inputmode: "decimal",
-          value: row.quantity,
-          disabled: !editableCosts
-        })
-      ),
-      ...field(
-        { id: id("unitLabel"), label: say("fieldUnitLabel") },
-        el("input", {
-          type: "text",
-          value: row.unitLabel,
-          disabled: !editableCosts
-        }),
-        say("hintUnitLabel")
-      ),
-      ...field(
+      field(
         { id: id("unitPrice"), label: say("fieldUnitPrice") },
         el("input", {
           type: "text",
@@ -1371,9 +1340,8 @@ export async function mountSskDutyOrder(
           disabled: !editableCosts
         })
       ),
-      el(
-        "p",
-        { style: "flex:1 1 100%;margin:0" },
+      formNote(
+        {},
         `${say("colAmount")}: `,
         el(
           "strong",
@@ -1388,15 +1356,11 @@ export async function mountSskDutyOrder(
         )
       ),
       editableCosts
-        ? el(
-            "button",
-            {
-              type: "button",
-              class: "module-toggle",
+        ? toolRow(
+            toolButton(say("removeMember"), {
               "data-ssk-remove-line": String(index),
               "aria-label": say("removeLine", { n: String(index + 1) })
-            },
-            say("removeMember")
+            })
           )
         : null
     );
@@ -1607,40 +1571,6 @@ export async function mountSskDutyOrder(
           say("checkConflicts")
         )
       ),
-      previewHost,
-      el(
-        "p",
-        {},
-        el(
-          "button",
-          {
-            type: "button",
-            class: "module-toggle",
-            id: "ssk-duty-back-step",
-            "data-ssk-back": ""
-          },
-          say("back")
-        ),
-        " ",
-        caps.submit
-          ? el(
-              "button",
-              {
-                type: "button",
-                class: "btn btn-primary",
-                id: "ssk-duty-submit",
-                "data-ssk-submit": "",
-                disabled: !canSubmit,
-                "aria-describedby":
-                  reason === "" ? undefined : "ssk-duty-submit-why"
-              },
-              say("submit")
-            )
-          : null
-      ),
-      reason === ""
-        ? null
-        : el("p", { id: "ssk-duty-submit-why", class: "cell-muted" }, reason),
       el(
         "p",
         { class: "cell-muted" },
@@ -1657,7 +1587,28 @@ export async function mountSskDutyOrder(
               formatMoney(state.costs.total)
             )
           )
-        : null
+        : null,
+      previewHost,
+      navButtons(
+        caps.submit
+          ? el(
+              "button",
+              {
+                type: "button",
+                class: "btn-primary",
+                id: "ssk-duty-submit",
+                "data-ssk-submit": "",
+                disabled: !canSubmit,
+                "aria-describedby":
+                  reason === "" ? undefined : "ssk-duty-submit-why"
+              },
+              say("submit")
+            )
+          : null
+      ),
+      reason === ""
+        ? null
+        : el("p", { id: "ssk-duty-submit-why", class: "cell-muted" }, reason)
     );
   }
 

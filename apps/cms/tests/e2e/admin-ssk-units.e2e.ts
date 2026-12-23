@@ -370,8 +370,8 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     const dialog = page.locator("#ssk-stepup-dialog");
 
     await expect(dialog).toBeVisible();
-    await page.locator("#ssk-stepup-code").fill("000000");
-    await page.locator("#ssk-stepup-confirm").click();
+    await page.locator("#ssk-stepup-dialog-code").fill("000000");
+    await page.locator("#ssk-stepup-dialog-confirm").click();
 
     // The seeded factor holds a placeholder secret, so no code can match it. The
     // platform answers `MFA_INVALID_CODE`; the screen says so in words.
