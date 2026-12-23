@@ -54,6 +54,8 @@ const TENANT_A = "a1780000-0000-4000-8000-00000000000a";
 const TENANT_B = "a1780000-0000-4000-8000-00000000000b";
 const HASH_1 = "a".repeat(64);
 const HASH_2 = "b".repeat(64);
+/** As seeded below. Not "99 and six more digits": one random id in 740 holds those too. */
+const EMPLOYEE_NUMBER = /990000\d\d/;
 
 const SSK_TABLES = [
   "awcms_ssk_units",
@@ -922,7 +924,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
         // Since S1/12 the detail names the executors (REQ-007) but the employee
         // number is masked (REQ-035) and no cost figure is ever in it (REQ-034).
         expect(order?.members.length).toBeGreaterThan(0);
-        expect(text).not.toMatch(/99\d{6}/);
+        expect(text).not.toMatch(EMPLOYEE_NUMBER);
         expect(text).not.toMatch(/unitPrice|amount|costLines/);
         for (const member of order?.members ?? []) {
           expect(member.nipMasked ?? "").not.toMatch(/\d/);
@@ -1010,7 +1012,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
       ]) {
         expect(text).not.toContain(forbidden);
       }
-      expect(text).not.toMatch(/99\d{6}/);
+      expect(text).not.toMatch(EMPLOYEE_NUMBER);
     });
   });
 
@@ -1052,7 +1054,7 @@ suite("ssk: row level security, actor context and guards (WORLD-1)", () => {
         // The steps name the official who holds or decided them (S1/15, contract
         // `holderName`); an employee number never appears.
         expect(timeline.steps[0]!.holderName).toBe("Pejabat Contoh 01");
-        expect(JSON.stringify(timeline)).not.toMatch(/99\d{6}/);
+        expect(JSON.stringify(timeline)).not.toMatch(EMPLOYEE_NUMBER);
       });
 
       // The decider, who holds the step office, finds it too (the probe).

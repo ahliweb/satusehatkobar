@@ -63,6 +63,9 @@ let handlerReady = false;
 let tenantId = "";
 let counter = 0;
 
+/** As seeded below. Not "99 and six more digits": one random id in 740 holds those too. */
+const EMPLOYEE_NUMBER = /991000\d\d/;
+
 type Actor = { token: string; userId: string };
 
 async function one(rows: Promise<unknown>): Promise<string> {
@@ -630,7 +633,7 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
     const text = JSON.stringify(response.body);
 
     expect(text).not.toContain("Pegawai Contoh");
-    expect(text).not.toMatch(/99\d{6}/);
+    expect(text).not.toMatch(EMPLOYEE_NUMBER);
   });
 
   test("TST-033-1: another unit's duty order is 404, identical to a missing id, and audited", async () => {
@@ -727,6 +730,6 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
     ]) {
       expect(text).not.toContain(forbidden);
     }
-    expect(text).not.toMatch(/99\d{6}/);
+    expect(text).not.toMatch(EMPLOYEE_NUMBER);
   });
 });
