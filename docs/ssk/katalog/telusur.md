@@ -12,11 +12,11 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2 | `sskAgendaCancel` |
 | REQ-005 | UI-03, UI-05 | tidak ada | ALG-002 | TST-005-1, TST-005-2 | `sskDutyOrderCreate` |
 | REQ-006 | UI-05 | tidak ada | ALG-002 | TST-006-1, TST-006-2 | `sskDutyOrderCreate`, `sskDutyOrderUpdate` |
-| REQ-007 | UI-05 | THR-002 | ALG-002, ALG-007 | TST-007-1, TST-007-2, TST-007-3 | `sskDutyOrderUpdate`, `sskStaffSearch` |
+| REQ-007 | UI-05 | THR-002 | ALG-002, ALG-007 | TST-007-1, TST-007-2, TST-007-3, TST-007-4 | `sskDutyOrderUpdate`, `sskStaffSearch` |
 | REQ-008 | UI-05 | tidak ada | ALG-005 | TST-008-1, TST-008-2 | `sskDutyOrderUpdate` |
 | REQ-009 | UI-05 | THR-006 | ALG-006 | TST-009-1, TST-009-2 | `sskDutyCostsGet`, `sskDutyCostsReplace` |
 | REQ-010 | UI-05, UI-07 | THR-006 | ALG-005 | TST-010-1, TST-010-2 | `sskDutyConflictCheck`, `sskDutyOrderSubmit` |
-| REQ-011 | UI-05, UI-06 | THR-005 | ALG-002 | TST-011-1, TST-011-2 | `sskDutyOrderSubmit` |
+| REQ-011 | UI-05, UI-06 | THR-005 | ALG-002 | TST-011-1, TST-011-2, TST-011-3 | `sskDutyOrderSubmit` |
 | REQ-012 | UI-06 | tidak ada | ALG-002 | TST-012-1, TST-012-2 | `sskDutyOrderCancel` |
 | REQ-013 | UI-04, UI-06 | THR-001 | tidak ada | TST-013-1, TST-013-2 | `sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline` |
 | REQ-014 | UI-05, UI-11 | THR-007 | ALG-003 | TST-014-1, TST-014-2 | `sskApprovalPreview`, `sskDutyOrderSubmit` |
