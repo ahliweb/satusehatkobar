@@ -456,6 +456,7 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
         "endsOn",
         "hasCost",
         "id",
+        "lastDecisionAt",
         "memberCount",
         "startsOn",
         "status",
@@ -554,6 +555,21 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
     );
 
     expect(mine.body.data!.items).toEqual([]);
+
+    // The auditor reads every order and none waits for them; `false` is the whole list.
+    for (const [query, waiting] of [
+      ["awaitingMe=true", 0],
+      ["awaitingMe=false", fx.many.length + 3]
+    ] as const) {
+      const page = await call<Page>(
+        listDutyOrders,
+        "/api/v1/ssk/duty-orders",
+        fx.auditor.token,
+        { query: `limit=50&${query}` }
+      );
+
+      expect(page.body.data!.items).toHaveLength(waiting);
+    }
   });
 
   test("invalid parameters are 400", async () => {
@@ -562,6 +578,7 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
       "limit=7",
       "status=bogus",
       "mine=maybe",
+      "awaitingMe=maybe",
       "cursor=not-a-cursor"
     ]) {
       const response = await call(

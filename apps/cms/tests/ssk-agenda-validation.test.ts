@@ -170,8 +170,25 @@ describe("the list query", () => {
   test("no filter is valid and all null", () => {
     expect(query("")).toEqual({
       valid: true,
-      value: { status: null, from: null, to: null }
+      value: { status: null, from: null, to: null, awaitingMe: false }
     });
+  });
+
+  test("REQ-082: only what waits for the caller is asked for with true, and nothing else than true or false is taken", () => {
+    const awaiting = (text: string) => {
+      const result = query(`awaitingMe=${text}`);
+
+      return result.valid
+        ? result.value.awaitingMe
+        : result.errors.map((error) => error.field);
+    };
+
+    expect(awaiting("true")).toBe(true);
+    expect(awaiting("false")).toBe(false);
+
+    for (const text of ["ya", "TRUE", "1", "true%20"]) {
+      expect(awaiting(text)).toEqual(["awaitingMe"]);
+    }
   });
 
   test("a status and a period are accepted; a bad status, a bad day, or a reversed period are refused", () => {

@@ -88,6 +88,7 @@ type Agenda = {
   locationText: string;
   regionCode: string | null;
   status: string;
+  statusSince: string;
   lastReason: AgendaReason | null;
   activeDutyOrders: number;
   createdByMe: boolean;
@@ -404,6 +405,16 @@ const fieldsOf = (body: Envelope): string[] =>
   ).map((entry) => entry.field);
 
 const REASON = "Kegiatan ditunda ke triwulan berikutnya.";
+
+/** When the history says that the agenda came into its present status. */
+async function lastMoveAt(agendaId: string) {
+  const rows = (await admin()`
+    SELECT max(created_at) AS at FROM awcms_ssk_agenda_events
+    WHERE agenda_id = ${agendaId}::uuid
+  `) as { at: Date }[];
+
+  return rows[0]!.at.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
 
 /** When the history says that a reason was given, as the contract writes an instant. */
 async function reasonGivenAt(agendaId: string, reason: string) {
@@ -1104,6 +1115,185 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
 
         expect(response.status).toBe(400);
       }
+    });
+  });
+
+  // --- REQ-082 ------------------------------------------------------------------------------
+
+  describe("the agendas that wait for the caller (REQ-082)", () => {
+    /** The titles of what waits for `actor`, among the agendas of one test. */
+    const waiting = async (actor: Actor, titles: string) => {
+      const page = await list(
+        actor,
+        `awaitingMe=true&search=${encodeURIComponent(titles)}`
+      );
+
+      expect(page.status).toBe(200);
+
+      return page.body.data!.items.map((item) => item.title);
+    };
+
+    test("TST-082-3, TST-082-5: a proposal waits for the office holders of its unit but its creator, and for nobody else", async () => {
+      if (!handlerReady) return;
+      const byEmployee = await makeProposed(fx.empA1, {
+        title: "TST-082-3 dari pegawai"
+      });
+
+      await makeProposed(fx.headSelfA, { title: "TST-082-3 dari pejabat" });
+      await makeProposed(fx.empB1, {
+        title: "TST-082-3 unit B",
+        unitId: fx.units.b
+      });
+      await create(fx.empA1, body({ title: "TST-082-3 masih draf" }));
+
+      // Two officers of unit A; one of them wrote the second proposal (SOD-07).
+      expect(await waiting(fx.headA, "TST-082-3")).toEqual([
+        "TST-082-3 dari pegawai",
+        "TST-082-3 dari pejabat"
+      ]);
+      expect(await waiting(fx.headSelfA, "TST-082-3")).toEqual([
+        "TST-082-3 dari pegawai"
+      ]);
+      expect(await waiting(fx.headB, "TST-082-3")).toEqual([
+        "TST-082-3 unit B"
+      ]);
+
+      // They may read the proposals, and cannot act on them.
+      for (const reader of [
+        fx.empA1,
+        fx.empA2,
+        fx.pejabatNoOffice,
+        fx.auditor
+      ]) {
+        expect(
+          (await list(reader, "search=TST-082-3")).body.data!.items.length
+        ).toBeGreaterThan(0);
+        expect(await waiting(reader, "TST-082-3")).toEqual([]);
+      }
+
+      await confirm(fx.headA, byEmployee);
+
+      expect(await waiting(fx.headA, "TST-082-3")).toEqual([
+        "TST-082-3 dari pejabat"
+      ]);
+    });
+
+    test("TST-082-5: an office alone is not enough: without the permission to confirm, a proposal does not wait for its holder", async () => {
+      if (!handlerReady) return;
+      const [unit] = (await admin()`
+        SELECT office_id FROM awcms_ssk_units WHERE id = ${fx.units.a}::uuid
+      `) as { office_id: string }[];
+      const holder = await seedActor(
+        "holdernokey",
+        [{ roleCode: "ssk_pegawai", keys: PEGAWAI_KEYS }],
+        "Pejabat Contoh 05",
+        unit!.office_id
+      );
+
+      await seedOfficeHolder(
+        fx.units.a,
+        holder.userId,
+        fx.auditor.userId,
+        "finance_verifier"
+      );
+
+      const agenda = await makeProposed(fx.empA1, {
+        title: "TST-082-5 tanpa izin"
+      });
+
+      expect((await confirm(holder, agenda)).status).toBe(403);
+      expect(await waiting(holder, "TST-082-5")).toEqual([]);
+      expect(await waiting(fx.headA, "TST-082-5")).toEqual([
+        "TST-082-5 tanpa izin"
+      ]);
+    });
+
+    test("TST-082-2: an agenda sent back waits for its creator since that moment, until it is proposed again", async () => {
+      if (!handlerReady) return;
+      const title = "TST-082-2 dikembalikan";
+      const agenda = await makeProposed(fx.empA1, { title });
+
+      expect(agenda.statusSince).toBe(await lastMoveAt(agenda.id));
+      expect(await waiting(fx.empA1, title)).toEqual([]);
+
+      const returned = (await sendBack(fx.headA, agenda)).body.data!;
+      const page = await list(fx.empA1, "awaitingMe=true&search=TST-082-2");
+
+      expect(returned).toMatchObject({
+        status: "draft",
+        statusSince: await reasonGivenAt(agenda.id, REASON)
+      });
+      expect(page.body.data!.items).toEqual([
+        { ...returned, createdByMe: true }
+      ]);
+
+      // A colleague reads the same draft, and the officer has done their part.
+      expect(await waiting(fx.empA2, title)).toEqual([]);
+      expect(await waiting(fx.headA, title)).toEqual([]);
+
+      // Changing the draft does not start the wait again.
+      const changed = (
+        await patch(
+          fx.empA1,
+          agenda.id,
+          body({
+            title,
+            locationText: "Puskesmas Contoh 2",
+            rowVersion: returned.rowVersion
+          })
+        )
+      ).body.data!;
+
+      expect(changed.statusSince).toBe(returned.statusSince);
+      expect(await waiting(fx.empA1, title)).toEqual([title]);
+
+      const again = (await propose(fx.empA1, changed)).body.data!;
+
+      expect(again.statusSince).toBe(await lastMoveAt(agenda.id));
+      expect(await waiting(fx.empA1, title)).toEqual([]);
+      expect(await waiting(fx.headA, title)).toEqual([title]);
+    });
+
+    test("the other filters still apply, `false` asks for everything, and any other value is 400 on the field", async () => {
+      if (!handlerReady) return;
+      const title = "REQ-082 saringan";
+
+      await makeProposed(fx.empA1, {
+        title,
+        startsAt: "2027-11-03T01:00:00Z",
+        endsAt: "2027-11-03T05:00:00Z"
+      });
+
+      const titles = async (query: string) =>
+        (await list(fx.headA, query)).body.data!.items.map(
+          (item) => item.title
+        );
+      const period = "from=2027-11-01&to=2027-11-30";
+
+      expect(await titles(`awaitingMe=true&${period}`)).toEqual([title]);
+      expect(await titles(`awaitingMe=true&${period}&status=draft`)).toEqual(
+        []
+      );
+      expect(await titles("awaitingMe=true&from=2027-12-01")).toEqual([]);
+
+      await create(
+        fx.empA1,
+        body({
+          title: `${title} draf`,
+          startsAt: "2027-11-04T01:00:00Z",
+          endsAt: "2027-11-04T05:00:00Z"
+        })
+      );
+
+      expect(await titles(`awaitingMe=false&${period}`)).toEqual([
+        title,
+        `${title} draf`
+      ]);
+
+      const bad = await list(fx.headA, "awaitingMe=ya");
+
+      expect(bad.status).toBe(400);
+      expect(fieldsOf(bad.body)).toEqual(["awaitingMe"]);
     });
   });
 

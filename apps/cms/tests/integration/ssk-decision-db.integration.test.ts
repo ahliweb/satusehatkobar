@@ -28,6 +28,11 @@
  *   TST-021-2  an official with nothing to decide has an empty queue.
  *   TST-022-1  an open finance step is one task with its tracking code.
  *   TST-022-2  a skipped finance step is a task for nobody.
+ *   TST-082-1  an order sent back waits for its creator, since that decision.
+ *   TST-082-4  an approved order waits for the letter office of its institution, but
+ *              not for an operator who decided on it in any round (SOD-04).
+ *   TST-082-5  what waits for somebody else is not listed, also for who may read it.
+ *   TST-082-6  what waits comes in the order in which it began to wait.
  *   And the completions of S1/15: TST-011-2 (a decision on the old round is refused),
  *   TST-013-1 (the return reason is on the timeline), TST-015-2 (the step after the
  *   secretary is the final approver when the finance step is skipped), and every
@@ -78,7 +83,8 @@ import {
 import { listApprovalTasks } from "../../src/modules/ssk/application/approval-tasks";
 import {
   getDutyOrder,
-  getDutyOrderTimeline
+  getDutyOrderTimeline,
+  listDutyOrders
 } from "../../src/modules/ssk/application/duty-order-directory";
 import { updateDutyOrder } from "../../src/modules/ssk/application/duty-order-draft";
 import { roleLabel } from "../../src/modules/ssk/domain/ssk-labels";
@@ -811,6 +817,186 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
         expect(new Set(queue.items.map((item) => item.dutyOrder.id))).toEqual(
           new Set([first.id, second.id])
         );
+      });
+    });
+  });
+
+  // --- what waits for the reader --------------------------------------------------------------
+
+  describe("the duty orders that wait for the reader (REQ-082)", () => {
+    const waitingFor = async (
+      tx: Bun.TransactionSQL,
+      userId: string,
+      limit = 50,
+      cursor: string | null = null
+    ) =>
+      listDutyOrders(
+        tx,
+        await enter(tx, userId, "ssk.duty_orders.read"),
+        { mine: false, awaitingMe: true, limit },
+        cursor ? (decodeKeysetCursor(cursor) ?? undefined) : undefined
+      );
+    const titlesFor = async (tx: Bun.TransactionSQL, userId: string) =>
+      (await waitingFor(tx, userId)).items.map((item) => item.title);
+    const alsoLetterOffice = (tx: Bun.TransactionSQL, userId: string) => tx`
+      INSERT INTO awcms_access_policies (tenant_id, tenant_user_id, role_id, scope_id)
+      SELECT ${TENANT}, ${userId}::uuid, r.id, ${TENANT}
+      FROM awcms_roles r
+      WHERE r.tenant_id = ${TENANT} AND r.role_code = 'ssk_operator_surat'
+    `;
+
+    test("TST-082-1, TST-082-4, TST-082-5: an order sent back waits for its creator and an approved one for the letter office, since the last decision", async () => {
+      await rolledBack(async (tx) => {
+        const { users } = world;
+        const returned = await submitFlow(tx, { title: "Dikembalikan" });
+        const approved = await submitFlow(tx, { title: "Disetujui" });
+
+        await submitFlow(tx, { title: "Masih ditinjau" });
+        await decideAs(tx, users.headBidang, returned.id, "return", REASON);
+        await approveAllAs(tx, approved.id, [
+          users.headBidang,
+          users.sekretaris,
+          users.kadis
+        ]);
+
+        expect(await titlesFor(tx, users.creatorBidang)).toEqual([
+          "Dikembalikan"
+        ]);
+        expect(await titlesFor(tx, users.operatorDinas)).toEqual(["Disetujui"]);
+
+        for (const reader of [
+          users.headBidang,
+          users.sekretaris,
+          users.kadis,
+          users.keuanganDinas,
+          users.auditor,
+          users.creatorBidang2
+        ]) {
+          expect(await titlesFor(tx, reader)).toEqual([]);
+        }
+
+        // The time is that of the last decision, for everyone who reads the order.
+        const [now] = (await tx`SELECT now() AS at`) as { at: Date }[];
+
+        for (const reader of [
+          users.creatorBidang,
+          users.operatorDinas,
+          users.keuanganDinas,
+          users.auditor
+        ]) {
+          const ctx = await enter(tx, reader, "ssk.duty_orders.read");
+          const page = await listDutyOrders(tx, ctx, {
+            mine: false,
+            limit: 50
+          });
+
+          expect(
+            Object.fromEntries(
+              page.items.map((item) => [item.title, item.lastDecisionAt])
+            )
+          ).toEqual({
+            Dikembalikan: now!.at.toISOString(),
+            Disetujui: now!.at.toISOString(),
+            "Masih ditinjau": null
+          });
+        }
+      });
+    });
+
+    test("TST-082-4, SOD-04: an approved order does not wait for a letter operator who decided on it, in whichever round", async () => {
+      await adminRolledBack(async (tx) => {
+        const { users, units } = world;
+        const both = users.plhBidang;
+
+        await alsoLetterOffice(tx, both);
+        await appoint(tx, units.bidang, both, "unit_head", "acting_absent");
+        await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+        await tx`SET LOCAL ROLE awcms_app`;
+
+        const rest = [users.sekretaris, users.kadis];
+        const others = await submitFlow(tx, { title: "Diputuskan orang lain" });
+        const own = await submitFlow(tx, { title: "Diputuskan sendiri" });
+        const earlier = await submitFlow(tx, { title: "Dikembalikan sendiri" });
+
+        await approveAllAs(tx, others.id, [users.headBidang, ...rest]);
+        await approveAllAs(tx, own.id, [both, ...rest]);
+        await decideAs(tx, both, earlier.id, "return", REASON);
+
+        const [stored] = (await tx`
+          SELECT row_version FROM awcms_ssk_duty_orders WHERE id = ${earlier.id}::uuid
+        `) as { row_version: number }[];
+
+        await submit(tx, users.creatorBidang, earlier.id, stored!.row_version);
+        await approveAllAs(tx, earlier.id, [users.headBidang, ...rest]);
+
+        expect(await titlesFor(tx, both)).toEqual(["Diputuskan orang lain"]);
+        expect((await titlesFor(tx, users.operatorDinas)).sort()).toEqual([
+          "Dikembalikan sendiri",
+          "Diputuskan orang lain",
+          "Diputuskan sendiri"
+        ]);
+      });
+    });
+
+    test("TST-082-6: what waits comes in the order in which it began to wait, page by page", async () => {
+      await adminRolledBack(async (tx) => {
+        const { users } = world;
+        // A creator who also issues letters: both kinds wait for one person.
+        const reader = users.creatorBidang;
+        const waits: [title: string, hours: number][] = [
+          ["Disetujui kedua", 1],
+          ["Disetujui pertama", 3],
+          ["Dikembalikan", 4],
+          ["Disetujui ketiga", 1]
+        ];
+
+        await alsoLetterOffice(tx, reader);
+
+        for (const [title, hours] of waits) {
+          const { id } = await submitFlow(tx, { title });
+
+          if (title === "Dikembalikan") {
+            await decideAs(tx, users.headBidang, id, "return", REASON);
+          } else {
+            await approveAllAs(tx, id, [
+              users.headBidang,
+              users.sekretaris,
+              users.kadis
+            ]);
+          }
+
+          await tx`ALTER TABLE awcms_ssk_approval_decisions DISABLE TRIGGER USER`;
+          await tx`
+            UPDATE awcms_ssk_approval_decisions
+            SET created_at = now() - make_interval(hours => ${hours})
+            WHERE round_id IN (
+              SELECT r.id FROM awcms_ssk_duty_order_rounds r
+              WHERE r.duty_order_id = ${id}::uuid
+            )
+          `;
+          await tx`ALTER TABLE awcms_ssk_approval_decisions ENABLE TRIGGER USER`;
+        }
+
+        await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+        await tx`SET LOCAL ROLE awcms_app`;
+
+        const first = await waitingFor(tx, reader, 3);
+        const second = await waitingFor(tx, reader, 3, first.nextCursor);
+        const titles = [...first.items, ...second.items].map(
+          (item) => item.title
+        );
+
+        expect(first.items).toHaveLength(3);
+        expect(titles.slice(0, 2)).toEqual([
+          "Dikembalikan",
+          "Disetujui pertama"
+        ]);
+        // Two that began to wait at the same instant, one on each page.
+        expect(titles.slice(2).sort()).toEqual([
+          "Disetujui kedua",
+          "Disetujui ketiga"
+        ]);
+        expect(second.nextCursor).toBeNull();
       });
     });
   });

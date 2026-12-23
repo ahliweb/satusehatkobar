@@ -3,8 +3,9 @@
  * UI-08, `/admin/ssk-documents`, UI-08 and the number book, `/admin/ssk-documents/[id]`,
  * UI-09) against the REAL server and database, for REQ-023 to REQ-028, REQ-049 and
  * REQ-027 (TST-023-1, TST-023-2, TST-024-1, TST-024-2, TST-025-1, TST-026-2,
- * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1), and for REQ-078 the whole
- * way from the units screen to the printed letter (TST-078-1).
+ * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1), for REQ-078 the whole way
+ * from the units screen to the printed letter (TST-078-1), and for REQ-082 the home
+ * screen of the letter office (`/admin/ssk-home`, UI-01: TST-082-4).
  *
  * Every scenario drives the pages the way a letter office and a final approver do and
  * then reads the database to prove what the screen claims: which numbers exist and
@@ -581,13 +582,21 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(await documentsOf(waiting.id)).toEqual([]);
   });
 
-  test("REQ-023, REQ-026 TST-023-1, TST-026-2, TST-025-1: the letter office issues an approved order without cost on the screen: one ST and no SPD, the number the server took, and the template version it keeps", async ({
+  test("REQ-023, REQ-026, REQ-082 TST-023-1, TST-026-2, TST-025-1, TST-082-4: the letter office finds an approved order without cost on the home screen and issues it: one ST and no SPD, the number the server took, and the template version it keeps", async ({
     page
   }) => {
     first = await approvedAndApproved("Surat Pertama");
 
     await signIn(page, operator);
-    await page.goto(documentsUrl(first.id));
+    await page.goto("/admin/ssk-home");
+
+    const waiting = page.getByRole("link", {
+      name: `Terbitkan ${first.title}`,
+      exact: true
+    });
+
+    await waiting.click();
+    await expect(page).toHaveURL(new RegExp(`${documentsUrl(first.id)}$`));
     await expect(page.locator("#ssk-doc-issue-form")).toBeVisible();
     await page.locator("#ssk-doc-dated").fill(DATED_ON);
     await page.locator("#ssk-doc-issue-send").click();
@@ -628,6 +637,11 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
       page.locator(`[data-ssk-template-version="${firstDocument.id}"]`)
     ).toContainText(String(version));
     expect((await documentsOf(first.id))[0]!.template_version).toBe(version);
+
+    // Issued, it waits for nobody.
+    await page.goto("/admin/ssk-home");
+    await expect(page.locator("#ssk-home-body")).toContainText("menunggu");
+    await expect(waiting).toHaveCount(0);
   });
 
   test("REQ-023 TST-023-1: two operators issue two orders of the same unit at once and get two different numbers", async () => {

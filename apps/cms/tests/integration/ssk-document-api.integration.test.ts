@@ -17,6 +17,9 @@
  *   THR-002    a replay of an issue with the same key answers with the first result and
  *              spends no number; the same key with another body is 409.
  *   SOD-04     whoever decided cannot issue (403 SELF_DECISION).
+ *   TST-082-1  an order sent back waits for its creator until it is submitted again.
+ *   TST-082-4  an approved order waits for the letter office of its institution until
+ *              its letters are issued.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
  */
@@ -61,7 +64,10 @@ import {
   PATCH as updateOrder
 } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]";
 import { POST as submitOrder } from "../../src/pages/api/v1/ssk/duty-orders/[dutyOrderId]/submit";
-import { POST as createOrder } from "../../src/pages/api/v1/ssk/duty-orders/index";
+import {
+  GET as listOrders,
+  POST as createOrder
+} from "../../src/pages/api/v1/ssk/duty-orders/index";
 import { POST as setupInitialize } from "../../src/pages/api/v1/setup/initialize";
 
 // Built at runtime: GitGuardian scans every committed literal.
@@ -265,6 +271,11 @@ type Task = {
   contentSha256: string;
 };
 type Order = { id: string; status: string; rowVersion: number };
+type ListedOrder = {
+  id: string;
+  status: string;
+  lastDecisionAt: string | null;
+};
 
 type Fixture = {
   creator: Actor;
@@ -531,7 +542,11 @@ const suiteBody = () => {
     return id;
   }
 
-  const decideAs = async (actor: Actor, orderId: string) => {
+  const decideAs = async (
+    actor: Actor,
+    orderId: string,
+    decision: "approve" | "return" = "approve"
+  ) => {
     const page = await call<{ items: Task[] }>(
       listTasks,
       "GET",
@@ -548,7 +563,11 @@ const suiteBody = () => {
       actor.token,
       {
         params: { taskId: task.id },
-        body: { decision: "approve", contentSha256: task.contentSha256 }
+        body: {
+          decision,
+          contentSha256: task.contentSha256,
+          ...(decision === "return" ? { reason: REASON } : {})
+        }
       }
     );
 
@@ -934,6 +953,89 @@ const suiteBody = () => {
         (item) => item.documentId === document.id
       )
     ).toBe(false);
+  });
+
+  /** The order as the list of what waits for the actor has it, or undefined. */
+  async function waitsFor(actor: Actor, id: string) {
+    const page = await call<{ items: ListedOrder[] }>(
+      listOrders,
+      "GET",
+      "/api/v1/ssk/duty-orders",
+      actor.token,
+      { query: "awaitingMe=true&limit=50" }
+    );
+
+    expect(page.status).toBe(200);
+
+    return page.body.data!.items.find((item) => item.id === id);
+  }
+
+  test("TST-082-1: an order sent back waits for its creator until it is submitted again", async () => {
+    if (!handlerReady) return;
+    const id = await submitted("Supervisi dikembalikan");
+
+    expect(await waitsFor(fx.creator, id)).toBeUndefined();
+    await decideAs(fx.head, id, "return");
+
+    const [decision] = (await admin()`
+      SELECT max(dd.created_at) AS at
+      FROM awcms_ssk_approval_decisions dd
+      JOIN awcms_ssk_duty_order_rounds r ON r.id = dd.round_id
+      WHERE r.duty_order_id = ${id}::uuid
+    `) as { at: Date }[];
+
+    expect(await waitsFor(fx.creator, id)).toMatchObject({
+      status: "returned",
+      lastDecisionAt: decision!.at.toISOString()
+    });
+
+    // Both read the order, but it is not theirs to repair.
+    for (const reader of [fx.head, fx.operator]) {
+      expect(await waitsFor(reader, id)).toBeUndefined();
+    }
+
+    const stored = await call<Order>(
+      getOrder,
+      "GET",
+      `/api/v1/ssk/duty-orders/${id}`,
+      fx.creator.token,
+      { params: { dutyOrderId: id } }
+    );
+    const again = await call(
+      submitOrder,
+      "POST",
+      `/api/v1/ssk/duty-orders/${id}/submit`,
+      fx.creator.token,
+      {
+        params: { dutyOrderId: id },
+        body: { rowVersion: stored.body.data!.rowVersion }
+      }
+    );
+
+    expect(again.status).toBe(200);
+    expect(await waitsFor(fx.creator, id)).toBeUndefined();
+  });
+
+  test("TST-082-4: an approved order waits for the letter office of its institution until its letters are issued", async () => {
+    if (!handlerReady) return;
+    const order = await approved("Supervisi menunggu terbit");
+
+    expect(await waitsFor(fx.operator, order.id)).toMatchObject({
+      status: "approved"
+    });
+
+    // The letter office of another institution, the creator and the final approver.
+    for (const reader of [fx.stranger, fx.creator, fx.chief]) {
+      expect(await waitsFor(reader, order.id)).toBeUndefined();
+    }
+
+    const issuedNow = await issue(fx.operator, order, {
+      datedOn: DATED_ON,
+      rowVersion: order.rowVersion
+    });
+
+    expect(issuedNow.status).toBe(201);
+    expect(await waitsFor(fx.operator, order.id)).toBeUndefined();
   });
 
   test("TST-028 and TST-024-2: revocation needs a step-up and the final office; the number turns void and the print says DICABUT", async () => {
