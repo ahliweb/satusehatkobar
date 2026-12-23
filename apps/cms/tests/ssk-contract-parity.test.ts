@@ -15,10 +15,23 @@ type Schema = {
   required?: string[];
   enum?: string[];
 };
-type Operation = { operationId?: string; "x-permission"?: string };
+type Parameter = {
+  $ref?: string;
+  name?: string;
+  in?: string;
+  required?: boolean;
+};
+type Operation = {
+  operationId?: string;
+  "x-permission"?: string;
+  parameters?: Parameter[];
+};
 type Contract = {
   paths: Record<string, Record<string, Operation>>;
-  components: { schemas: Record<string, Schema> };
+  components: {
+    schemas: Record<string, Schema>;
+    parameters?: Record<string, Parameter>;
+  };
 };
 
 const read = (file: string): Contract =>
@@ -63,6 +76,34 @@ const operations = (contract: Contract) =>
     )
   );
 
+/**
+ * What a caller may put in the path and in the query of each operation. The two headers are
+ * the platform's in the served contract, so they are not compared.
+ */
+const inputs = (contract: Contract) => {
+  const resolved = (parameter: Parameter): Parameter | undefined =>
+    parameter.$ref
+      ? contract.components.parameters?.[parameter.$ref.split("/").pop()!]
+      : parameter;
+
+  return new Map(
+    Object.values(contract.paths)
+      .flatMap((item) => Object.values(item))
+      .filter((operation) => operation.operationId)
+      .map((operation) => [
+        operation.operationId!,
+        (operation.parameters ?? [])
+          .map(resolved)
+          .filter((entry) => entry?.in === "path" || entry?.in === "query")
+          .map(
+            (entry) =>
+              `${entry!.in} ${entry!.name}${entry!.required ? ", required" : ""}`
+          )
+          .sort()
+      ])
+  );
+};
+
 describe("the served contract of the ssk module says what the product contract says", () => {
   const names = Object.keys(served.components.schemas);
 
@@ -90,6 +131,14 @@ describe("the served contract of the ssk module says what the product contract s
 
     for (const [id, where] of operations(served)) {
       expect(`${id}: ${where}`).toBe(`${id}: ${planned.get(id)}`);
+    }
+  });
+
+  test("every operation takes the same path and query parameters", () => {
+    const planned = inputs(product);
+
+    for (const [id, taken] of inputs(served)) {
+      expect([id, ...taken]).toEqual([id, ...(planned.get(id) ?? [])]);
     }
   });
 });

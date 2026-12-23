@@ -1,20 +1,19 @@
 ---
 /**
- * Satu Sehat Kobar, screen UI-01 "Beranda" (issue S1/14): what waits for the reader
- * today, which for an official is the approval steps that became active for them
- * (REQ-022). More panels (agendas, duty orders, documents) join it in later slices.
+ * Satu Sehat Kobar, screen UI-01 "Beranda" (issues S1/14 and S1/41): what waits for the
+ * reader today, the longest waiting on top (REQ-022, REQ-082).
  *
  * ## A client-rendered shell, on purpose
  *
  * The page reads no data on the server: `ssk-home-screen.ts` renders into the root
- * element and talks to `/api/v1/ssk/approval-tasks` through `ssk-api-client.ts`.
- * A skipped step never reaches that list, so it is never shown as a task.
+ * element and talks to `/api/v1/ssk/approval-tasks`, `/agendas` and `/duty-orders`
+ * through `ssk-api-client.ts`. The server decides what waits for the reader.
  *
  * ## Access
  *
- * The entry asks for `ssk.duty_orders.read` (every employee has it) and the tasks
- * panel is shown by `ssk.duty_decisions.approve`. The API and the database enforce
- * the key again.
+ * The entry asks for `ssk.duty_orders.read` (every employee has it). The approval steps
+ * are asked for with `ssk.duty_decisions.approve` and the agendas with `ssk.agendas.read`.
+ * The API and the database enforce the keys again.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import "../../styles/admin-screens.css";
@@ -42,6 +41,11 @@ const screen = await loadAdminScreen({
       moduleKey: "ssk",
       activityCode: "duty_decisions",
       action: "approve"
+    }),
+    agendas: await can({
+      moduleKey: "ssk",
+      activityCode: "agendas",
+      action: "read"
     }),
     // OD-11: a control of this screen that needs the second factor is hidden
     // from an account without one; the notice below says so. Not an authorization.
@@ -102,6 +106,12 @@ const screen = await loadAdminScreen({
       ) as Partial<SskHomeCapabilities>,
       reviewHref: (taskId) =>
         `/admin/ssk-approvals?task=${encodeURIComponent(taskId)}`,
+      agendaHref: (agendaId) =>
+        `/admin/ssk-agendas/${encodeURIComponent(agendaId)}`,
+      orderHref: (dutyOrderId) =>
+        `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}`,
+      lettersHref: (dutyOrderId) =>
+        `/admin/ssk-duty-orders/${encodeURIComponent(dutyOrderId)}/documents`,
       queueHref: "/admin/ssk-approvals",
       api: createSskApi()
     });

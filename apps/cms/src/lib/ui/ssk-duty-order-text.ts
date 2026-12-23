@@ -508,12 +508,27 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     ),
     homeTasksTitle: t("Waiting for you"),
     homeTasksCount: t("{n} waiting"),
+    homeTasksCountMore: t("More than {n} waiting"),
     homeTasksNone: t("Nothing waits for you."),
     homeTasksHidden: t(
       "The duty orders that wait for your decision are not shown."
     ),
+    homeTasksFailed: t(
+      "The duty orders that wait for your decision could not be loaded."
+    ),
+    homeAgendasFailed: t("The agendas that wait for you could not be loaded."),
+    homeOrdersFailed: t(
+      "The duty orders to fix or to issue could not be loaded."
+    ),
+    homeStep: t("{code}, waits for your decision as {role} since {since}"),
+    homeProposal: t("Agenda, waits for your confirmation since {since}"),
+    homeReturnedAgenda: t("Agenda, sent back to you on {since}"),
+    homeReturnedOrder: t("{code}, sent back to you on {since}"),
+    homeApprovedOrder: t("{code}, approved on {since}, ready to issue"),
+    homeCheck: t("Check"),
+    homeFix: t("Fix"),
+    homeIssue: t("Issue"),
     homeOpenQueue: t("Open the approvals"),
-    homeTaskLink: t("Open {code}"),
 
     // read-only costs
     costsReadOnlyTitle: t("Costs")

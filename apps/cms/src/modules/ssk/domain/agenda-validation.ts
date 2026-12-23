@@ -50,6 +50,7 @@ export const AGENDA_MESSAGES = {
   status: "Status agenda tidak dikenal.",
   day: "Tanggal harus berformat TTTT-BB-HH.",
   periodOrder: "Tanggal akhir tidak boleh sebelum tanggal awal.",
+  trueOrFalse: "Isian ini harus true atau false.",
   unitNotFound: MASTER_DATA_MESSAGES.unitNotFound,
   unitInactive: MASTER_DATA_MESSAGES.unitInactive
 } as const;
@@ -302,9 +303,11 @@ export type AgendaListFilters = {
   /** WIB calendar days, both ends included. */
   from: string | null;
   to: string | null;
+  /** Only the agendas that wait for the caller (REQ-082). */
+  awaitingMe?: boolean;
 };
 
-/** `status`, `from` and `to` of `sskAgendaList`, or the field errors to answer with. */
+/** `status`, `from`, `to` and `awaitingMe` of `sskAgendaList`, or the field errors to answer with. */
 export function validateAgendaListQuery(
   url: URL
 ): Validated<AgendaListFilters> {
@@ -312,6 +315,7 @@ export function validateAgendaListQuery(
   const status = url.searchParams.get("status");
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
+  const awaitingMe = url.searchParams.get("awaitingMe");
 
   if (status && !(AGENDA_STATUSES as readonly string[]).includes(status)) {
     errors.push({ field: "status", message: AGENDA_MESSAGES.status });
@@ -329,9 +333,14 @@ export function validateAgendaListQuery(
     errors.push({ field: "to", message: AGENDA_MESSAGES.periodOrder });
   }
 
+  if (awaitingMe && awaitingMe !== "true" && awaitingMe !== "false") {
+    errors.push({ field: "awaitingMe", message: AGENDA_MESSAGES.trueOrFalse });
+  }
+
   return finish(errors, {
     status: (status || null) as AgendaStatus | null,
     from: from || null,
-    to: to || null
+    to: to || null,
+    awaitingMe: awaitingMe === "true"
   });
 }

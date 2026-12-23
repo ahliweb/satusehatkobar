@@ -4,11 +4,11 @@
  * (TST-013-1, TST-013-2), REQ-014 (TST-014-1, TST-014-2), REQ-015 (TST-015-1, TST-015-2), REQ-040
  * (TST-040-1, TST-040-2, TST-040-3), REQ-016 (TST-016-2), REQ-017 (TST-017-1,
  * TST-017-2), REQ-018 (TST-018-1, TST-018-2), REQ-019 (TST-019-1, TST-019-2),
- * REQ-020 (TST-020-1, TST-020-2), REQ-021 (TST-021-1, TST-021-2) and REQ-022
- * (TST-022-1, TST-022-2) runs in a real browser against the mock generated from the
- * contract (`tools/ssk/mock.ts`), through the harness pages `/approvals` (UI-07),
- * `/home` (UI-01) and `/duty-order?id=...` (the preview of UI-05 and the timeline
- * and cancel of UI-06).
+ * REQ-020 (TST-020-1, TST-020-2) and REQ-021 (TST-021-1, TST-021-2) runs in a real
+ * browser against the mock generated from the contract (`tools/ssk/mock.ts`), through
+ * the harness pages `/approvals` (UI-07) and `/duty-order?id=...` (the preview of UI-05
+ * and the timeline and cancel of UI-06). The home screen (REQ-022) is in
+ * `ssk-home.e2e.ts`.
  *
  * The mock keeps no state, so what a test can prove is the screen's side of each
  * scenario: the request it sends, what it shows for the answer, and what it refuses
@@ -26,8 +26,7 @@
  * office holder on UI-10 (`ssk-master-data.e2e.ts`).
  *
  * Also here: axe with no `serious` or `critical` violation and no horizontal scroll
- * at 360 px on the queue, the review, the cancel dialog, the preview, the timeline
- * and the home screen.
+ * at 360 px on the queue, the review, the cancel dialog, the preview and the timeline.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -1317,87 +1316,6 @@ test.describe("UI-05: the approval steps that will apply", () => {
   });
 });
 
-/* ------------------------------------------------------------------ UI-01: the home screen */
-
-test.describe("UI-01: the home screen", () => {
-  test("TST-022-1: an official sees one task with the tracking code and a link, and the count", async ({
-    page
-  }) => {
-    await forceTasks(page, [task()]);
-    await page.goto(`${harness.origin}/home`);
-
-    await expect(page.locator("#ssk-home-count")).toContainText("1 menunggu");
-    const link = page.locator("#ssk-home-task-list a");
-
-    await expect(link).toHaveCount(1);
-    await expect(link).toContainText("ST-7K3QF");
-    await expect(link).toHaveAttribute("href", `/approvals?task=${TASK}`);
-    await expect(page.locator("#ssk-home-open-queue")).toHaveAttribute(
-      "href",
-      "/approvals"
-    );
-  });
-
-  test("TST-022-2: when no step is the reader's, no task is shown", async ({
-    page
-  }) => {
-    await forceTasks(page, []);
-    await page.goto(`${harness.origin}/home`);
-    await expect(page.locator("#ssk-home-body")).toContainText(
-      "Tidak ada yang menunggu Anda."
-    );
-    await expect(page.locator("#ssk-home-task-list")).toHaveCount(0);
-  });
-
-  test("a reader who decides on nothing never asks for tasks", async ({
-    page
-  }) => {
-    await page.goto(`${harness.origin}/home?without=tasks`);
-    await expect(page.locator("#ssk-home-body")).toContainText(
-      "Tidak ada yang menunggu Anda."
-    );
-    expect(only(await requests(page), "GET", TASKS)).toHaveLength(0);
-  });
-
-  test("REQ-077: an official whose tasks are withheld for want of a second factor is not told that nothing waits", async ({
-    page
-  }) => {
-    await page.goto(
-      `${harness.origin}/home?without=tasks&with=secondFactorMissing`
-    );
-    await expect(page.locator("#ssk-home-tasks-hidden")).toContainText(
-      "ST yang menunggu keputusan Anda tidak ditampilkan."
-    );
-    await expect(page.locator("#ssk-home-body")).not.toContainText(
-      "Tidak ada yang menunggu Anda."
-    );
-    expect(only(await requests(page), "GET", TASKS)).toHaveLength(0);
-  });
-
-  test("a task list that cannot be read says so and offers a retry", async ({
-    page
-  }) => {
-    await forceError(page, "GET", TASKS, 500, "INTERNAL_ERROR");
-    await page.goto(`${harness.origin}/home`);
-    await expect(page.locator("#ssk-home-body [role=alert]")).toContainText(
-      "Tugas Anda tidak dapat dimuat"
-    );
-    await forceTasks(page, [task()]);
-    await page.locator("[data-ssk-retry-home]").click();
-    await expect(page.locator("#ssk-home-task-list")).toBeVisible();
-  });
-
-  test("TST-077-1: a task list refused for want of a second factor says how to see it", async ({
-    page
-  }) => {
-    await forceError(page, "GET", TASKS, 403, "MFA_ENROLMENT_REQUIRED");
-    await page.goto(`${harness.origin}/home`);
-    await expect(page.locator("#ssk-home-body [role=alert]")).toHaveText(
-      "Bagian layar ini yang mewajibkan autentikasi dua faktor disembunyikan sampai Anda menyiapkannya di Akun saya dan membuka kembali layar ini."
-    );
-  });
-});
-
 /* ------------------------------------------------------------------ accessibility and narrow screens */
 
 async function expectNoSeriousViolation(page: Page) {
@@ -1512,13 +1430,6 @@ test.describe("accessibility and narrow screens", () => {
     await page.locator("#ssk-duty-step-review").click();
     await expect(page.locator("#ssk-duty-preview-table")).toBeVisible();
     await expect(page.locator("#ssk-duty-missing-positions")).toBeVisible();
-    await checkBoth(page);
-  });
-
-  test("the home screen: axe and 360 px", async ({ page }) => {
-    await forceTasks(page, [task(), task({ id: ID(602), isLate: true })]);
-    await page.goto(`${harness.origin}/home`);
-    await expect(page.locator("#ssk-home-task-list")).toBeVisible();
     await checkBoth(page);
   });
 });

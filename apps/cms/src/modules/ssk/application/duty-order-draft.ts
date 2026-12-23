@@ -58,10 +58,7 @@ import {
   readMemberFacts,
   type CostLineView
 } from "./duty-order-parts";
-import {
-  enterSskActorContext,
-  type SskActorContext
-} from "./ssk-actor-context";
+import { reachOf, type SskActorContext } from "./ssk-actor-context";
 
 // --- database refusals -------------------------------------------------------------------
 
@@ -260,37 +257,14 @@ async function todayInJakarta(tx: Bun.SQL): Promise<string> {
   return rows[0]!.today;
 }
 
-/**
- * The units the caller may pick executors from: the reach of `ssk.units.read` (the
- * permission of the staff search). The reach is read with that permission and the
- * request's own context is opened again afterwards.
- */
-async function staffReach(
-  tx: Bun.SQL,
-  ctx: SskActorContext
-): Promise<{ all: boolean; unitIds: readonly string[] }> {
-  const reach = await enterSskActorContext(tx, {
-    tenantId: ctx.tenantId,
-    tenantUserId: ctx.actorId,
-    permissionKey: "ssk.units.read"
-  });
-
-  await enterSskActorContext(tx, {
-    tenantId: ctx.tenantId,
-    tenantUserId: ctx.actorId,
-    permissionKey: ctx.permissionKey
-  });
-
-  return { all: reach.settings.scopeAll, unitIds: reach.visibility.unitIds };
-}
-
 /** The employments, of those asked for, that are active and reachable by the staff search. */
 async function selectableEmployments(
   tx: Bun.SQL,
   ctx: SskActorContext,
   employmentIds: readonly string[]
 ): Promise<Set<string>> {
-  const reach = await staffReach(tx, ctx);
+  // The permission of the staff search, not that of this request.
+  const reach = reachOf(ctx, "ssk.units.read");
   const rows = (await tx`
     SELECT e.id
     FROM awcms_hr_employments e

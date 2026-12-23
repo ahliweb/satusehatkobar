@@ -19464,3 +19464,33 @@ msgstr ""
 
 msgid "Agenda: {agenda}, days: {agendaDays}. This duty order: {order}, days: {orderDays}."
 msgstr ""
+
+msgid "More than {n} waiting"
+msgstr ""
+
+msgid "The duty orders that wait for your decision could not be loaded."
+msgstr ""
+
+msgid "The agendas that wait for you could not be loaded."
+msgstr ""
+
+msgid "The duty orders to fix or to issue could not be loaded."
+msgstr ""
+
+msgid "{code}, waits for your decision as {role} since {since}"
+msgstr ""
+
+msgid "Agenda, waits for your confirmation since {since}"
+msgstr ""
+
+msgid "Agenda, sent back to you on {since}"
+msgstr ""
+
+msgid "{code}, sent back to you on {since}"
+msgstr ""
+
+msgid "{code}, approved on {since}, ready to issue"
+msgstr ""
+
+msgid "Fix"
+msgstr ""

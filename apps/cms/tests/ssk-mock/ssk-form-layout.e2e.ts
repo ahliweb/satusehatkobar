@@ -41,7 +41,11 @@ const step = (name: string) => (page: Page) =>
 const ORDER_API = "**/api/v1/ssk/duty-orders/*";
 
 const STATES: State[] = [
-  { name: "home", path: "/home", main: "#ssk-home-open-queue" },
+  {
+    name: "home",
+    path: "/home",
+    main: "#ssk-home-task-list > li:first-child a"
+  },
   { name: "units", path: "/", main: "#ssk-holder-submit" },
   {
     name: "units, a unit being edited",

@@ -379,6 +379,8 @@ export type SskAgenda = {
   locationText: string;
   regionCode: string | null;
   status: SskAgendaStatus;
+  /** Since when the agenda has had this status, an instant in UTC. */
+  statusSince: string;
   /** The last return, or the cancellation of a cancelled agenda; it names no person. */
   lastReason: {
     reason: string;
@@ -428,6 +430,8 @@ export type SskDutyOrderItem = {
   hasCost: boolean;
   status: SskDutyOrderStatus;
   activeRoleLabel: string | null;
+  /** When the current round was last decided on: for `returned` and `approved` the start of the status. */
+  lastDecisionAt: string | null;
 };
 
 export type SskMember = {
@@ -725,6 +729,8 @@ export type SskAgendaListQuery = {
   from?: string;
   /** A calendar day in WIB: the agenda starts on or before it. */
   to?: string;
+  /** `true`: only what waits for the reader, the longest waiting first (REQ-082). */
+  awaitingMe?: string;
 };
 
 export type SskPage<T> = { items: T[]; nextCursor: string | null };
@@ -970,6 +976,8 @@ export function createSskApi(options: SskApiOptions = {}) {
       limit?: string;
       status?: string;
       mine?: string;
+      /** `true`: only what waits for the reader, the longest waiting first (REQ-082). */
+      awaitingMe?: string;
     }) => read<SskPage<SskDutyOrderItem>>("/duty-orders", compact(query)),
     getDutyOrder: (dutyOrderId: string) =>
       read<SskDutyOrder>(`/duty-orders/${encodeURIComponent(dutyOrderId)}`),

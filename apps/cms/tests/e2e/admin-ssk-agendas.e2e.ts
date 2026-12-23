@@ -3,7 +3,8 @@
  * (`/admin/ssk-agendas`, UI-02) and the agenda detail (`/admin/ssk-agendas/[id]`,
  * UI-03) against the REAL server and database, for REQ-001 to REQ-004
  * (TST-001-1, TST-001-2, TST-002-1 to TST-002-4, TST-003-1, TST-003-2, TST-004-1 to
- * TST-004-3).
+ * TST-004-3), and for REQ-082 the agendas on the home screen (`/admin/ssk-home`, UI-01:
+ * TST-082-2, TST-082-3).
  *
  * Every scenario drives the page the way an employee or an officer does (the form,
  * the search box, the action buttons, the reason dialog) and then reads the
@@ -60,6 +61,8 @@ const EMPLOYEE_KEYS = [
   "ssk.agendas.create",
   "ssk.agendas.update",
   "ssk.agendas.cancel",
+  // The home screen follows this key.
+  "ssk.duty_orders.read",
   // The button that opens a duty order from a confirmed agenda follows this key (S1/13).
   "ssk.duty_orders.create"
 ] as const;
@@ -68,7 +71,8 @@ const OFFICER_KEYS = [
   "ssk.units.read",
   "ssk.agendas.read",
   "ssk.agendas.approve",
-  "ssk.agendas.cancel"
+  "ssk.agendas.cancel",
+  "ssk.duty_orders.read"
 ] as const;
 /** An auditor-like reader: sees agendas, writes none. */
 const READER_KEYS = ["ssk.units.read", "ssk.agendas.read"] as const;
@@ -165,6 +169,22 @@ async function openList(page: Page, actor: SskActor) {
 async function openDetail(page: Page, actor: SskActor, agendaId: string) {
   await signIn(page, actor);
   await page.goto(`/admin/ssk-agendas/${agendaId}`);
+  await expect(page.locator("#ssk-agenda-summary")).toBeVisible();
+}
+
+/** Opens an agenda that waits for the actor by its link on the home screen. */
+async function openFromHome(
+  page: Page,
+  actor: SskActor,
+  action: string,
+  agenda: { id: string; title: string }
+) {
+  await signIn(page, actor);
+  await page.goto("/admin/ssk-home");
+  await page
+    .getByRole("link", { name: `${action} ${agenda.title}`, exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/admin/ssk-agendas/${agenda.id}$`));
   await expect(page.locator("#ssk-agenda-summary")).toBeVisible();
 }
 
@@ -567,7 +587,7 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     expect((await agendaOf(id)).status).toBe("confirmed");
   });
 
-  test("REQ-002 TST-002-3, TST-002-4: the employee reads why the officer returned the proposal, and the officer still reads it when it comes back", async ({
+  test("REQ-002, REQ-082 TST-002-3, TST-002-4, TST-082-2, TST-082-3: the proposal waits on the officer's home screen, returned it waits on the employee's with the reason, and the officer still reads it when it comes back", async ({
     page
   }) => {
     const title = `Rapat Dikembalikan Contoh ${world.run} 8`;
@@ -581,7 +601,7 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     const notice = page.locator("#ssk-agenda-reason");
 
     await advance(id, "proposed");
-    await openDetail(page, officerA, id);
+    await openFromHome(page, officerA, "Periksa", { id, title });
     await expect(notice).toHaveCount(0);
     await page.locator("#ssk-agenda-return").click();
     await page.locator("#ssk-reason-reason").fill(reason);
@@ -596,7 +616,7 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     await expect(
       page.locator("#ssk-agenda-table tbody tr").filter({ hasText: title })
     ).toContainText("Dikembalikan");
-    await openDetail(page, employeeA, id);
+    await openFromHome(page, employeeA, "Perbaiki", { id, title });
     await expect(notice).toContainText("Dikembalikan pejabat unit pada");
     expect(await notice.innerText()).toContain(`Alasan: ${reason}`);
 
