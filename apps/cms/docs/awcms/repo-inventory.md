@@ -8,12 +8,12 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 468   |
-| `awcms_*` tables                    | 406   |
-| Tables with `FORCE` RLS             | 385   |
+| Migrations                          | 470   |
+| `awcms_*` tables                    | 407   |
+| Tables with `FORCE` RLS             | 386   |
 | RLS-free tables (global, by design) | 21    |
-| Test files                          | 1220  |
-| Route files                         | 1028  |
+| Test files                          | 1224  |
+| Route files                         | 1031  |
 | ADR                                 | 348   |
 
 ### Modules
@@ -535,6 +535,8 @@
 | 466 | `sql/9028_awcms_ssk_letter_forms.sql`                                       |
 | 467 | `sql/9029_awcms_ssk_staff_position_writes.sql`                              |
 | 468 | `sql/9030_awcms_ssk_employment_today.sql`                                   |
+| 469 | `sql/9031_awcms_ssk_budget_code_permissions.sql`                            |
+| 470 | `sql/9032_awcms_ssk_budget_codes.sql`                                       |
 
 ### Tables & Row-Level Security
 
@@ -879,6 +881,7 @@
 | `awcms_ssk_approval_policies`                    | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_approval_policy_steps`                | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
 | `awcms_ssk_approval_steps`                       | `sql/9001_awcms_ssk_schema.sql`                               | yes | yes   |
+| `awcms_ssk_budget_codes`                         | `sql/9032_awcms_ssk_budget_codes.sql`                         | yes | yes   |
 | `awcms_ssk_document_files`                       | `sql/9023_awcms_ssk_signed_file_schema.sql`                   | yes | yes   |
 | `awcms_ssk_document_numbers`                     | `sql/9020_awcms_ssk_issuance_schema.sql`                      | yes | yes   |
 | `awcms_ssk_document_templates`                   | `sql/9007_awcms_ssk_approval_template_schema.sql`             | yes | yes   |
@@ -951,18 +954,18 @@
 
 | Directory     | Test files |
 | ------------- | ---------- |
-| `(root)`      | 840        |
-| `e2e`         | 42         |
-| `integration` | 326        |
-| `ssk-mock`    | 10         |
+| `(root)`      | 841        |
+| `e2e`         | 43         |
+| `integration` | 327        |
+| `ssk-mock`    | 11         |
 | `unit`        | 2          |
 
 ### Routes
 
 | Surface         | Files |
 | --------------- | ----- |
-| `/api/v1/**`    | 857   |
-| `/admin/**`     | 140   |
+| `/api/v1/**`    | 859   |
+| `/admin/**`     | 141   |
 | publik / anonim | 31    |
 
 <!-- END GENERATED: repo-inventory -->

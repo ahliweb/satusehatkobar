@@ -1,4 +1,4 @@
-# Sumber tunggal model data Satu Sehat Kobar (langkah 5). Tabel slice S1 sudah dimigrasi (apps/cms/sql/9001 sampai 9023); tabel slice lain belum ada di database.
+# Sumber tunggal model data Satu Sehat Kobar (langkah 5). Tabel slice S1 sudah dimigrasi (apps/cms/sql/9001 sampai 9032); tabel slice lain belum ada di database.
 # Kolom: "nama | tipe | wajib/opsional | kelas | catatan". Kelas: S0 publik, S1 internal, S2 pribadi, S3 pribadi spesifik.
 # Setiap tabel WAJIB punya class dan retention; setiap kolom S2/S3 mewarisi retention tabelnya.
 
