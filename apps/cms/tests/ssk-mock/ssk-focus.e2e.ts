@@ -292,6 +292,7 @@ const SAME_CONTROL: Case[] = [
     name: "a search among the duty orders",
     run: async (page) => {
       await visit(page, "/duty-orders");
+      await page.locator("#ssk-duty-search").fill("Contoh");
       await press(page, "#ssk-duty-search-submit", `${ORDERS}?**`, "reads");
     },
     at: "#ssk-duty-search-submit"
@@ -374,11 +375,8 @@ const ROW: Case[] = [
   {
     name: "saving a draft agenda",
     run: async (page) => {
-      const draft = { ...AGENDA, status: "draft", createdByMe: true };
-
-      await openAgenda(page, draft);
+      await openAgenda(page, { ...AGENDA, status: "draft", createdByMe: true });
       await press(page, "#ssk-agenda-edit");
-      await answer(page, "PATCH", `${AGENDAS}/${AGENDA.id}`, draft);
       await press(page, "#ssk-agendaedit-submit", `${AGENDAS}/${AGENDA.id}`);
       await expect(page.locator("#ssk-flash")).toBeVisible();
     },
@@ -503,16 +501,6 @@ const HEADING: Case[] = [
     run: async (page) => {
       await openAgenda(page, AGENDA);
       await press(page, "#ssk-agenda-confirm", `/${AGENDA.id}/confirm`);
-      await expect(page.locator("#ssk-flash")).toBeVisible();
-    },
-    at: "#ssk-agenda-summary-heading"
-  },
-  {
-    name: "an agenda that was changed",
-    run: async (page) => {
-      await openAgenda(page, { ...AGENDA, status: "draft", createdByMe: true });
-      await press(page, "#ssk-agenda-edit");
-      await press(page, "#ssk-agendaedit-submit", `${AGENDAS}/${AGENDA.id}`);
       await expect(page.locator("#ssk-flash")).toBeVisible();
     },
     at: "#ssk-agenda-summary-heading"
@@ -774,21 +762,17 @@ test.describe("an answer that comes late", () => {
   test("leaves the keyboard where the reader has taken it", async ({
     page
   }) => {
-    await visit(page, `/policies${FEBRUARY}`);
-    const release = await hold(page, POLICIES);
+    await visit(page, `/agendas${FEBRUARY}`);
+    await expect(page.locator("#ssk-agenda-unitId option")).not.toHaveCount(1);
+    await fillAgenda(page);
+    const release = await hold(page, AGENDAS);
+    const elsewhere = page.locator("#ssk-agenda-search");
 
-    await page.locator("#ssk-policy-submit").press("Enter");
-    await page.locator("[data-ssk-draft-from-policy]").first().focus();
-    const elsewhere = await page
-      .locator("[data-ssk-draft-from-policy]")
-      .first()
-      .getAttribute("data-ssk-draft-from-policy");
-
+    await page.locator("#ssk-agenda-submit").press("Enter");
+    await elsewhere.focus();
     release();
     await expect(page.locator("#ssk-flash")).toBeVisible();
-    await expect(
-      page.locator(`[data-ssk-draft-from-policy="${elsewhere}"]`)
-    ).toBeFocused();
+    await expect(elsewhere).toBeFocused();
   });
 
   test("does not scroll the page back to the button", async ({ page }) => {

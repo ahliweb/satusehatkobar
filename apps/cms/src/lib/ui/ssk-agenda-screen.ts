@@ -567,10 +567,7 @@ export function mountSskAgendaList(
     const body = createForm.validate();
 
     if (!body) return;
-    const result = await standStill(
-      createForm.form,
-      api.createAgenda(body)
-    );
+    const result = await standStill(createForm.form, api.createAgenda(body));
 
     if (!result.ok) {
       createForm.showFailure(result);

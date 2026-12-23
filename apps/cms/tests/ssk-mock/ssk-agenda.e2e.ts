@@ -717,6 +717,7 @@ test("axe finds none in the reason dialog and the edit form", async ({
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
 
+  await page.locator("#ssk-agendaedit-cancel").click();
   await page.locator("#ssk-agenda-cancel").click();
   await expect(page.locator("#ssk-reason-dialog")).toBeVisible();
   const dialog = await new AxeBuilder({ page })

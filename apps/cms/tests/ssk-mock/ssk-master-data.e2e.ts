@@ -858,24 +858,26 @@ test.describe("error codes the server answers (S1/04)", () => {
   test("codes typed for one unit are still there after a look at another, until they are saved", async ({
     page
   }) => {
-    const unit = page.locator("#ssk-areas-unit");
+    const mine = "00000000-0000-4000-8000-000000000102";
+    const other = "00000000-0000-4000-8000-000000000101";
     const codes = page.locator("#ssk-areas-villageCodes");
     const typed = "99.01.01.2001\n99.01.01.2009";
+    const look = async (unitId: string, code: string) => {
+      await answer(page, `/api/v1/ssk/units/${unitId}/service-areas`, {
+        unitId,
+        villages: [{ code, name: "Desa Contoh" }],
+        rowVersion: 8
+      });
+      await page.locator("#ssk-areas-unit").selectOption(unitId);
+    };
 
     await saveAreas(page);
-    const saved = await codes.inputValue();
-
     await codes.fill(typed);
-    await unit.selectOption("00000000-0000-4000-8000-000000000101");
-    await expect(codes).toHaveValue(saved);
-    // Somebody else saves the first unit meanwhile. The codes were typed on the
+    await look(other, "99.01.01.2007");
+    await expect(codes).toHaveValue("99.01.01.2007");
+    // Somebody else saved the first unit meanwhile. The codes were typed on the
     // version before that, and the server is told so.
-    await answer(page, AREAS, {
-      unitId: "00000000-0000-4000-8000-000000000102",
-      villages: [{ code: "99.01.01.2008", name: "Desa Contoh 8" }],
-      rowVersion: 8
-    });
-    await unit.selectOption("00000000-0000-4000-8000-000000000102");
+    await look(mine, "99.01.01.2008");
     await expect(codes).toHaveValue(typed);
     await page.locator("#ssk-areas-submit").click();
     await expect(page.locator("#ssk-areas-flash")).toHaveText(
@@ -886,10 +888,10 @@ test.describe("error codes the server answers (S1/04)", () => {
       rowVersion: 1
     });
 
-    await unit.selectOption("00000000-0000-4000-8000-000000000101");
-    await expect(codes).toHaveValue(saved);
-    await unit.selectOption("00000000-0000-4000-8000-000000000102");
-    await expect(codes).toHaveValue(saved);
+    await look(other, "99.01.01.2007");
+    await expect(codes).toHaveValue("99.01.01.2007");
+    await look(mine, "99.01.01.2008");
+    await expect(codes).toHaveValue("99.01.01.2008");
   });
 });
 
