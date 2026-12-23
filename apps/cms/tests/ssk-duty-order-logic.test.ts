@@ -19,6 +19,7 @@ import {
   formatMoney,
   isDay,
   isEditable,
+  longerThanAgenda,
   missingForSubmission,
   missingItems,
   normalizeDecimal,
@@ -587,6 +588,39 @@ describe("conflicts and days", () => {
     expect(dayOfInstant("2027-02-08T20:00:00Z")).toBe("2027-02-09");
     expect(dayOfInstant("2027-02-08T01:00:00Z")).toBe("2027-02-08");
     expect(dayOfInstant("nope")).toBe("");
+  });
+});
+
+describe("an order that lasts longer than its agenda (TST-005-4)", () => {
+  const agenda = { startsOn: "2027-02-08", endsOn: "2027-02-09" };
+  const daysOf = (
+    startsOn: string,
+    endsOn: string,
+    agendaPeriod: SskDutyOrder["agendaPeriod"] = agenda
+  ) => longerThanAgenda({ startsOn, endsOn, agendaPeriod });
+
+  test("gives the days of both, the first and the last included", () => {
+    expect(daysOf("2027-02-08", "2027-02-11")).toEqual({ agenda: 2, order: 4 });
+    expect(daysOf("2027-02-08", "2027-02-10")).toEqual({ agenda: 2, order: 3 });
+    // Over the end of a month, in a year with 29 February.
+    expect(
+      daysOf("2028-02-28", "2028-03-02", {
+        startsOn: "2028-02-28",
+        endsOn: "2028-02-28"
+      })
+    ).toEqual({ agenda: 1, order: 4 });
+  });
+
+  test("the length counts, not the days themselves", () => {
+    expect(daysOf("2027-02-08", "2027-02-09")).toBeNull();
+    expect(daysOf("2027-02-09", "2027-02-09")).toBeNull();
+    // Other days, as many as the agenda has: the dates are in the detail (TST-005-3).
+    expect(daysOf("2027-02-15", "2027-02-16")).toBeNull();
+    expect(daysOf("2027-02-15", "2027-02-17")).toEqual({ agenda: 2, order: 3 });
+  });
+
+  test("an order without an agenda has nothing to be compared with", () => {
+    expect(daysOf("2027-02-08", "2027-03-08", null)).toBeNull();
   });
 });
 

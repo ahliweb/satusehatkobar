@@ -5,7 +5,8 @@
  * UI-06) against the REAL server and database, for REQ-011 to REQ-013, REQ-016 to
  * REQ-022 (TST-011-2 is proved by the integration tests, see below; TST-012-1,
  * TST-013-1, TST-016-1, TST-017-1, TST-018-1, TST-018-2, TST-019-1, TST-019-2,
- * TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2), and for REQ-077 the
+ * TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2), for REQ-005 the warning about
+ * an order that lasts longer than its agenda (TST-005-3, TST-005-4), and for REQ-077 the
  * screens of an official without a second factor (TST-077-1; the API side is
  * `tests/integration/ssk-second-factor.integration.test.ts`).
  *
@@ -255,20 +256,25 @@ function titleOf(label: string): string {
 // ---- driving the wizard --------------------------------------------------------
 
 /**
- * The creator drives the wizard of a draft, with one executor and no cost, and
- * submits it. The dates differ per call, so two orders of the one executor never
- * overlap.
+ * The creator drives the wizard of a draft, with one executor and no cost, up to its
+ * last step. The dates differ per call, so two orders of the one executor never
+ * overlap. With `agendaId` the draft is made from that agenda and takes its title.
  */
-async function submitOrder(
+async function prepareOrder(
   page: Page,
   title: string,
-  dates: { startsOn: string; endsOn: string }
-): Promise<OrderRow> {
+  dates: { startsOn: string; endsOn: string },
+  agendaId?: string
+): Promise<void> {
   await signIn(page, creator);
-  await page.goto("/admin/ssk-duty-orders/new");
+  await page.goto(
+    `/admin/ssk-duty-orders/new${agendaId ? `?agendaId=${agendaId}` : ""}`
+  );
   await expect(page.locator("#ssk-dutynew-form")).toBeVisible();
-  await page.locator("#ssk-dutynew-unitId").selectOption(world.units.lab);
-  await page.locator("#ssk-dutynew-title").fill(title);
+  if (!agendaId) {
+    await page.locator("#ssk-dutynew-unitId").selectOption(world.units.lab);
+    await page.locator("#ssk-dutynew-title").fill(title);
+  }
   await page.locator("#ssk-dutynew-submit").click();
   await page.waitForURL(/\/admin\/ssk-duty-orders\/[0-9a-f-]{36}$/);
   await expect(page.locator("#ssk-duty-panel")).toBeVisible();
@@ -302,7 +308,10 @@ async function submitOrder(
   await expect(page.locator("#ssk-duty-costs-form")).toBeVisible();
   await page.locator("#ssk-duty-save").click();
   await expect(page.locator("#ssk-duty-review")).toBeVisible();
+}
 
+/** Submits the order that the wizard shows in its last step. */
+async function submitPrepared(page: Page, title: string): Promise<OrderRow> {
   await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
   await page.locator("#ssk-duty-submit").click();
   await expect(page.locator("#ssk-flash")).toContainText(
@@ -310,6 +319,16 @@ async function submitOrder(
   );
 
   return orderByTitle(title);
+}
+
+async function submitOrder(
+  page: Page,
+  title: string,
+  dates: { startsOn: string; endsOn: string }
+): Promise<OrderRow> {
+  await prepareOrder(page, title, dates);
+
+  return submitPrepared(page, title);
 }
 
 /** Opens the review of the step the queue lists for this order, through its row. */
@@ -666,6 +685,64 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     expect([403, 404, 409]).toContain(refused.status());
     expect(await decisionsOf(fourth.id)).toEqual([]);
     expect((await orderByTitle(title)).status).toBe("in_review");
+  });
+
+  test("REQ-005 TST-005-3, TST-005-4: an order that lasts longer than its agenda is warned about before it is submitted and in the review of an official who may not open the agenda, and is approved", async ({
+    page
+  }) => {
+    const title = titleOf("Pengambilan Contoh Uji Lebih Lama");
+    // 30 August 00:30 to 31 August 12:00 in WIB; in UTC the first is the 29th.
+    const rows = (await world.sql`
+      INSERT INTO awcms_ssk_agendas
+        (tenant_id, unit_id, title, description, starts_at, ends_at, location_text,
+         created_by)
+      VALUES (${world.tenantId}, ${world.units.lab}, ${title}, 'Uraian contoh',
+              '2027-08-29T17:30:00Z'::timestamptz, '2027-08-31T05:00:00Z'::timestamptz,
+              'Aula Contoh', ${creator.tenantUserId})
+      RETURNING id
+    `) as { id: string }[];
+    const agendaId = rows[0]!.id;
+
+    for (const status of ["proposed", "confirmed"]) {
+      await world.sql`
+        UPDATE awcms_ssk_agendas SET status = ${status}, row_version = row_version + 1
+        WHERE tenant_id = ${world.tenantId} AND id = ${agendaId}
+      `;
+    }
+
+    const warning = page.locator("#ssk-duty-longer");
+    const bothPeriods =
+      "Agenda 30 Agustus 2027 - 31 Agustus 2027 (2 hari), ST ini 30 Agustus 2027 - 3 September 2027 (5 hari).";
+
+    await prepareOrder(
+      page,
+      title,
+      { startsOn: "2027-08-30", endsOn: "2027-09-03" },
+      agendaId
+    );
+    await expect(warning).toContainText("Lebih lama dari agendanya");
+    await expect(warning).toContainText(bothPeriods);
+    const longer = await submitPrepared(page, title);
+
+    // The official has the order in the queue and no permission to read any agenda.
+    await openReviewFrom(page, head, longer);
+    expect(
+      (await page.request.get(`/api/v1/ssk/agendas/${agendaId}`)).status()
+    ).toBe(403);
+    await expect(warning).toContainText("Lebih lama dari agendanya");
+    await expect(warning).toContainText(bothPeriods);
+    await expect(page.locator("#ssk-duty-agenda-period")).toHaveText(
+      "30 Agustus 2027 - 31 Agustus 2027"
+    );
+
+    await page.locator("#ssk-decide-approve").check();
+    await page.locator("#ssk-decide-send").click();
+    await expect(page.locator("#ssk-approval-flash")).toContainText(
+      "Disetujui."
+    );
+    expect(await decisionsOf(longer.id)).toMatchObject([
+      { round_no: 1, step_no: 1, decision: "approve" }
+    ]);
   });
 
   test("REQ-077 TST-077-1 at the screen: an official without a second factor is pointed to the account screen, on the queue and on the home screen", async ({
