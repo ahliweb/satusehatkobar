@@ -239,16 +239,17 @@ export async function seedSskWorld(
     }
 
     for (const grant of grants) {
-      const existing = (await sql`
-        SELECT id FROM awcms_roles WHERE tenant_id = ${tenantId} AND role_code = ${grant.roleCode}
-      `) as { id: string }[];
-      const roleId =
-        existing[0]?.id ??
-        (await id(sql`
-          INSERT INTO awcms_roles (tenant_id, role_code, role_name)
-          VALUES (${tenantId}, ${grant.roleCode}, ${grant.roleCode})
-          RETURNING id
-        `));
+      // Written first and read afterwards: another spec may seed the same role now.
+      await sql`
+        INSERT INTO awcms_roles (tenant_id, role_code, role_name)
+        VALUES (${tenantId}, ${grant.roleCode}, ${grant.roleCode})
+        ON CONFLICT DO NOTHING
+      `;
+      const roleId = await id(sql`
+        SELECT id FROM awcms_roles
+        WHERE tenant_id = ${tenantId} AND role_code = ${grant.roleCode}
+          AND deleted_at IS NULL
+      `);
 
       for (const key of grant.keys) {
         const [moduleKey, activityCode, action] = key.split(".");
@@ -376,31 +377,28 @@ export async function seedSskWorld(
     lab: await unit(lab, "laboratorium_kesehatan", `LAB-${run}`)
   };
 
-  // Four villages of the active region dataset. The codes carry the run so a
-  // second run against the same database does not meet this run's work areas.
-  const two = (divisor: number) =>
-    String((Math.floor(Date.now() / divisor) % 90) + 10);
-  const prefix = `99.${two(1000)}.${two(90_000)}`;
-  // The last segment is random as well: two specs seed a world in the same second
-  // when the write wave runs them in parallel (S1/07 added the second one), and
-  // the same time-derived prefix would then collide on `(dataset_id, code)`.
+  // Four villages of the active region dataset. The codes are random, not taken from
+  // the clock: two specs seed a world in the same second when the write wave runs them
+  // in parallel, and a second run can meet the same database.
+  const two = () => String(10 + Math.floor(Math.random() * 90));
+  const prefix = `99.${two()}.${two()}`;
   const tail = 1000 + Math.floor(Math.random() * 8000);
   const villages = [0, 1, 2, 3].map(
     (n) => `${prefix}.${tail + n}`
   ) as SskWorld["villages"];
-  const active = (await sql`
-    SELECT id FROM awcms_idn_region_datasets WHERE status = 'active' LIMIT 1
-  `) as { id: string }[];
-  const datasetId =
-    active[0]?.id ??
-    (await id(sql`
-      INSERT INTO awcms_idn_region_datasets
-        (dataset_code, source_type, source_repository, source_path, source_commit_sha,
-         source_file_sha256, row_count, status, activated_at)
-      VALUES (${`ssk-e2e-${run}`}, 'third_party_github_repository', 'example/repo', 'dataset.csv',
-              'deadbeef', 'deadbeef', 4, 'active', now())
-      RETURNING id
-    `));
+
+  // Only one dataset can be active, and another spec may seed it now.
+  await sql`
+    INSERT INTO awcms_idn_region_datasets
+      (dataset_code, source_type, source_repository, source_path, source_commit_sha,
+       source_file_sha256, row_count, status, activated_at)
+    VALUES (${`ssk-e2e-${run}`}, 'third_party_github_repository', 'example/repo', 'dataset.csv',
+            'deadbeef', 'deadbeef', 4, 'active', now())
+    ON CONFLICT DO NOTHING
+  `;
+  const datasetId = await id(sql`
+    SELECT id FROM awcms_idn_region_datasets WHERE status = 'active'
+  `);
 
   for (const [index, code] of villages.entries()) {
     await sql`
