@@ -41,6 +41,7 @@ const holder = (over: Partial<SskOfficeHolder>): SskOfficeHolder => ({
   effectiveFrom: "2027-01-01T00:00:00Z",
   effectiveTo: null,
   revokedAt: null,
+  revokeReason: null,
   ...over
 });
 

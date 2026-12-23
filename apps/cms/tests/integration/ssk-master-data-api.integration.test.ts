@@ -1570,8 +1570,11 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
         "GET",
         "/api/v1/ssk/office-holders",
         fx.dinasAdmin.token,
-        { query: `unitId=${fx.units.bid}&limit=100` }
+        { query: `unitId=${fx.units.bid}&limit=50` }
       );
+
+      expect(register.status).toBe(200);
+
       const ended = register.body.data!.items.filter(
         (item) => item.revokedAt !== null
       );

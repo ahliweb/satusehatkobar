@@ -32,6 +32,13 @@ import {
   type SskActorContext
 } from "./ssk-actor-context";
 
+/** The words of the last return, or of the cancellation, and which side gave them. */
+export type AgendaReasonView = {
+  reason: string;
+  givenBy: "creator" | "officer";
+  at: string;
+};
+
 export type AgendaView = {
   id: string;
   unit: { id: string; name: string; orgLevel: string; letterCode: string };
@@ -42,6 +49,7 @@ export type AgendaView = {
   locationText: string;
   regionCode: string | null;
   status: AgendaStatus;
+  lastReason: AgendaReasonView | null;
   activeDutyOrders: number;
   createdByMe: boolean;
   rowVersion: number;
@@ -63,6 +71,9 @@ type AgendaRow = {
   row_version: number;
   created_by: string;
   active_orders: number | string;
+  last_reason: string | null;
+  last_reason_at: Date | string | null;
+  last_reason_by: string | null;
   starts_cursor?: string;
 };
 
@@ -88,6 +99,16 @@ function toView(row: AgendaRow, actorId: string): AgendaView {
     locationText: row.location_text,
     regionCode: row.region_code,
     status: row.status,
+    lastReason:
+      row.last_reason !== null && row.last_reason_at !== null
+        ? {
+            reason: row.last_reason,
+            // Only the creator and an officer of the unit can give one (`sql/9010`).
+            givenBy:
+              row.last_reason_by === row.created_by ? "creator" : "officer",
+            at: instant(row.last_reason_at)
+          }
+        : null,
     activeDutyOrders: Number(row.active_orders),
     createdByMe: row.created_by === actorId,
     rowVersion: Number(row.row_version)
@@ -99,7 +120,9 @@ function agendaColumns(tx: Bun.SQL) {
     a.id, a.unit_id, o.office_name AS unit_name, u.org_level, u.letter_code,
     a.title, a.description, a.starts_at, a.ends_at, a.location_text,
     a.region_code, a.status, a.row_version, a.created_by,
-    cardinality(awcms_ssk_agenda_active_order_codes(a.id)) AS active_orders
+    cardinality(awcms_ssk_agenda_active_order_codes(a.id)) AS active_orders,
+    r.reason AS last_reason, r.created_at AS last_reason_at,
+    r.created_by AS last_reason_by
   `;
 }
 
@@ -108,6 +131,14 @@ function agendaFrom(tx: Bun.SQL) {
     awcms_ssk_agendas a
     JOIN awcms_ssk_units u ON u.tenant_id = a.tenant_id AND u.id = a.unit_id
     JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    LEFT JOIN LATERAL (
+      SELECT e.reason, e.created_at, e.created_by
+      FROM awcms_ssk_agenda_events e
+      WHERE e.tenant_id = a.tenant_id AND e.agenda_id = a.id
+        AND e.reason IS NOT NULL
+      ORDER BY e.created_at DESC, e.id DESC
+      LIMIT 1
+    ) r ON true
   `;
 }
 

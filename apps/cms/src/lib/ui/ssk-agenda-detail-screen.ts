@@ -22,7 +22,9 @@
  *   rule and asks for another officer (TST-002-2); `AGENDA_HAS_ACTIVE_ORDER` lists
  *   the tracking codes of the duty orders that stop a cancellation (TST-004-2).
  * - **A reason, always.** Returning and cancelling ask for one in a dialog (rule 5
- *   of docs/ssk/ux.md), 10 to 1000 characters.
+ *   of docs/ssk/ux.md), 10 to 1000 characters. The reader of a returned or cancelled
+ *   agenda finds it above the facts, with the time and the side that gave it; it goes
+ *   when the agenda is confirmed (TST-002-3, TST-002-4, TST-004-3).
  * - **No duty order here.** "Create duty order" is a link to the screen that
  *   arrives with the duty order slice; this screen creates nothing of the sort.
  *
@@ -37,6 +39,7 @@ import {
 } from "./ssk-agenda-form";
 import {
   checkReason,
+  formatWibInstant,
   formatWibPeriod,
   planAgendaActions,
   type AgendaAction,
@@ -50,6 +53,7 @@ import {
 import type { SskAgendaText, SskAgendaTextKey } from "./ssk-agenda-text";
 import type { SskAgenda, SskApi, SskUnit } from "./ssk-api-client";
 import {
+  asWritten,
   askDialog,
   el,
   fact,
@@ -83,6 +87,15 @@ const NOTE_KEY: Record<SskAgenda["status"], SskAgendaTextKey> = {
   confirmed: "noteConfirmed",
   cancelled: "noteCancelled",
   completed: "noteCompleted"
+};
+
+/** Whose words the last return or cancellation carries. */
+const REASON_KEY: Record<
+  "returned" | "cancelled",
+  Record<"creator" | "officer", SskAgendaTextKey>
+> = {
+  returned: { creator: "returnedByCreator", officer: "returnedByOfficer" },
+  cancelled: { creator: "cancelledByCreator", officer: "cancelledByOfficer" }
 };
 
 type ReasonMode = "return" | "cancel";
@@ -282,6 +295,25 @@ export function mountSskAgendaDetail(
     );
   }
 
+  /** Why the agenda came back or ends here; a confirmed one has left that behind. */
+  function lastReason(agenda: SskAgenda): HTMLElement | null {
+    const last = agenda.lastReason;
+
+    if (!last || agenda.status === "confirmed" || agenda.status === "completed")
+      return null;
+    const kind = agenda.status === "cancelled" ? "cancelled" : "returned";
+
+    return el(
+      "div",
+      { id: "ssk-agenda-reason", class: "state-notice" },
+      say(REASON_KEY[kind][last.givenBy], { when: formatWibInstant(last.at) }),
+      styled(
+        asWritten(el("div", {}, say("reasonGiven", { reason: last.reason }))),
+        { color: "var(--color-text)" }
+      )
+    );
+  }
+
   function render(): void {
     const agenda = state.agenda;
 
@@ -391,6 +423,7 @@ export function mountSskAgendaDetail(
             say(NOTE_KEY[agenda.status])
           )
         ),
+        lastReason(agenda),
         facts,
         el(
           "p",

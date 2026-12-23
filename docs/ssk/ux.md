@@ -86,7 +86,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 15. Sesudah sebuah tindakan, papan ketik melanjutkan di tempatnya: di tombol yang sama; bila tombol itu sudah tidak ada, di baris yang ditindak, lalu di judul bagiannya, lalu di pesannya. "Muat lebih banyak" melanjutkan di baris baru yang pertama, dan menghapus pencarian melanjutkan di kotak pencariannya. Halaman bergulir ke tempat itu bila belum terlihat, kecuali ada pesan yang harus terlihat (aturan 14). Pembaca yang sudah menggulir, pindah ke isian lain, atau menekan tombol lain tidak ditarik kembali. Hanya penolakan yang tetap diperlihatkan kepadanya, tanpa memindahkan papan ketiknya.
 16. Formulir di halaman tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Dialog boleh ditutup selama dikirim; jawabannya tetap sampai (aturan 13). Isian yang belum disimpan tetap ada saat bagiannya digambar ulang, dan baris daftar tetap ada bila lanjutannya gagal dimuat. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
 17. Teks yang ditempel dibersihkan dari karakter tak terlihat di depan penulisnya, dan jumlahnya disebut di bawah isian itu (ALG-013). Membatalkannya dengan papan ketik tetap berfungsi, dan teks biasa masuk apa adanya tanpa pemberitahuan. Karakter tak terlihat yang masuk dengan cara lain ditolak server, dan penolakannya menunjuk isian serta posisinya.
-18. Teks beberapa baris (keterangan agenda, uraian tugas, dasar penugasan, dan alasan) tampil dengan baris yang sama seperti saat ditulis, di layar maupun di surat cetak.
+18. Teks beberapa baris (keterangan agenda, uraian tugas, dasar penugasan, dan alasan) tampil dengan baris yang sama seperti saat ditulis, di layar maupun di surat cetak. Kata yang lebih lebar dari layar, misalnya tautan, dipatahkan, sehingga halaman tidak bergeser ke samping.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -186,6 +186,7 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 ### 2026-12-24 - v0.3.10
 
 - Aturan layar 5: alasan yang wajib diketik terbaca lagi di layar objeknya (REQ-002, REQ-004, REQ-031, #279). Alasan mengembalikan dan membatalkan agenda tampil di prototipe, tetapi tidak dimuat kontrak API, sehingga layar aplikasinya tidak menampilkannya. Alasan mengakhiri masa jabatan tidak tampil di keduanya. Pengguna belum mengujinya.
+- Aturan layar 18: kata yang lebih lebar dari layar dipatahkan (NFR-05, #279). Tautan panjang di keterangan agenda atau uraian tugas menggeser halaman ponsel ke samping.
 
 ### 2026-12-24 - v0.3.9
 

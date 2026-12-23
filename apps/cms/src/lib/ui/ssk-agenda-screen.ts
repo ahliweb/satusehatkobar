@@ -453,10 +453,19 @@ export function mountSskAgendaList(
               formatWibPeriod(agenda.startsAt, agenda.endsAt)
             ),
             document.createTextNode(agenda.locationText),
-            pill(
-              say(AGENDA_STATUS_KEY[agenda.status]),
-              AGENDA_STATUS_TONE[agenda.status],
-              AGENDA_STATUS_GLYPH[agenda.status]
+            el(
+              "span",
+              {},
+              pill(
+                say(AGENDA_STATUS_KEY[agenda.status]),
+                AGENDA_STATUS_TONE[agenda.status],
+                AGENDA_STATUS_GLYPH[agenda.status]
+              ),
+              // A draft with a reason is one that an officer sent back to its author.
+              agenda.status === "draft" && agenda.lastReason ? " " : null,
+              agenda.status === "draft" && agenda.lastReason
+                ? el("span", { class: "cell-muted" }, say("returnedMark"))
+                : null
             )
           ])
         )

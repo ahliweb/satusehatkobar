@@ -538,7 +538,7 @@ test("a reason with a word that is wider than the screen does not push the page 
       createdByMe: true,
       lastReason: lastReason(
         "officer",
-        `Lihat https://contoh.test/${"undangan-".repeat(12)}`
+        `Lihat https://contoh.test/${"undangan".repeat(12)}`
       )
     })
   );

@@ -71,9 +71,15 @@ export function styled<T extends HTMLElement>(
   return node;
 }
 
-/** A text that may hold several lines, read in the same lines (rule 18 of docs/ssk/ux.md). */
+/**
+ * A text that may hold several lines, read in the same lines (rule 18 of docs/ssk/ux.md).
+ * A word that is wider than the screen, such as a link, is broken.
+ */
 export function asWritten<T extends HTMLElement>(node: T): T {
-  return styled(node, { "white-space": "pre-line" });
+  return styled(node, {
+    "white-space": "pre-line",
+    "overflow-wrap": "anywhere"
+  });
 }
 
 /** A label and what it says, for a `dl`. */
