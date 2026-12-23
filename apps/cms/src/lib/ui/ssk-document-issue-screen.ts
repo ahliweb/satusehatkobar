@@ -66,11 +66,13 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   listProblem,
   onAction,
   onSubmitAll,
   pageNotices,
   pill,
+  resume,
   showErrors,
   stepUpDialog,
   summaryBox,
@@ -885,9 +887,12 @@ export function mountSskDocumentIssue(
   }
 
   function closePanel(): void {
+    const { uploadFor, revokeFor } = state;
+
     state.uploadFor = null;
     state.revokeFor = null;
     renderPanel();
+    goOnAt(uploadFor ?? revokeFor, uploadFor ? "sskUpload" : "sskRevoke");
   }
 
   async function submitUpload({ form, data }: SubmitContext): Promise<void> {
@@ -1031,7 +1036,10 @@ export function mountSskDocumentIssue(
     state.timer = setTimeout(async () => {
       state.polls += 1;
       await loadDocuments();
+      const reading = documentsHost.contains(document.activeElement);
+
       renderDocuments();
+      if (reading) resume();
       schedulePoll();
     }, options.pollMs ?? 5000);
   }

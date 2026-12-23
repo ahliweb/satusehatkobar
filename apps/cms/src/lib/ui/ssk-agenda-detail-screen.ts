@@ -59,6 +59,7 @@ import {
   pageNotices,
   pill,
   section,
+  standStill,
   styled
 } from "./ssk-ui-kit";
 
@@ -154,6 +155,15 @@ export function mountSskAgendaDetail(
     state.units = units;
   }
 
+  /** The form takes the place of the actions, which act on the draft as it was saved. */
+  function setEditing(editing: boolean): void {
+    const actions = body.querySelector<HTMLElement>("#ssk-agenda-actions");
+
+    state.editing = editing;
+    fill(editHost, editing ? editForm.form : null);
+    if (actions) actions.hidden = editing;
+  }
+
   function openEdit(agenda: SskAgenda): void {
     const known = state.units.some((unit) => unit.id === agenda.unit.id);
     const options_ = known
@@ -164,14 +174,13 @@ export function mountSskAgendaDetail(
     if (state.unitsFailed) editForm.unitsFailed();
     editForm.write(agendaToFormValues(agenda));
     editForm.clearErrors();
-    state.editing = true;
-    fill(editHost, editForm.form);
+    setEditing(true);
     editForm.form.querySelector<HTMLElement>("#ssk-agendaedit-title")?.focus();
   }
 
-  function closeEdit(): void {
-    state.editing = false;
-    fill(editHost);
+  function leaveEdit(): void {
+    setEditing(false);
+    body.querySelector<HTMLElement>("#ssk-agenda-edit")?.focus();
   }
 
   // ---- the reason dialog ---------------------------------------------------
@@ -401,7 +410,7 @@ export function mountSskAgendaDetail(
         editHost
       )
     );
-    if (state.editing && !offers("edit")) closeEdit();
+    setEditing(state.editing && offers("edit"));
   }
 
   async function reload(): Promise<boolean> {
@@ -445,7 +454,7 @@ export function mountSskAgendaDetail(
     }
 
     state.agenda = result.data;
-    closeEdit();
+    state.editing = false;
     render();
 
     return true;
@@ -485,10 +494,10 @@ export function mountSskAgendaDetail(
     const form = editForm.validate();
 
     if (!form) return;
-    const result = await api.updateAgenda(agenda.id, {
-      ...form,
-      rowVersion: agenda.rowVersion
-    });
+    const result = await standStill(
+      editForm.form,
+      api.updateAgenda(agenda.id, { ...form, rowVersion: agenda.rowVersion })
+    );
 
     if (!result.ok) {
       if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
@@ -503,8 +512,8 @@ export function mountSskAgendaDetail(
     }
 
     state.agenda = result.data;
-    closeEdit();
     render();
+    leaveEdit();
     notices.notify(say("savedDraft"));
   }
 
@@ -533,10 +542,7 @@ export function mountSskAgendaDetail(
   onAction("[data-ssk-edit]", () => {
     if (state.agenda) openEdit(state.agenda);
   });
-  onAction("[data-ssk-cancel-edit]", () => {
-    closeEdit();
-    document.getElementById("ssk-agenda-edit")?.focus();
-  });
+  onAction("[data-ssk-cancel-edit]", () => leaveEdit());
   onAction("[data-ssk-propose]", () =>
     move(
       (agenda) => api.proposeAgenda(agenda.id, agenda.rowVersion),

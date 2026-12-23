@@ -57,6 +57,7 @@ import {
   field,
   fill,
   formatCalendarDay,
+  goOnAt,
   listProblem,
   onAction,
   onSubmit,
@@ -65,6 +66,7 @@ import {
   section,
   select,
   sharing,
+  standStill,
   styled,
   table,
   wibToday,
@@ -522,6 +524,7 @@ export function mountSskAgendaList(
     state.cursor = result.data.nextCursor;
     if (!more) state.day = null;
     renderAll();
+    if (more) goOnAt(result.data.items[0]?.id);
   }
 
   // ---- the form ------------------------------------------------------------
@@ -564,7 +567,10 @@ export function mountSskAgendaList(
     const body = createForm.validate();
 
     if (!body) return;
-    const result = await api.createAgenda(body);
+    const result = await standStill(
+      createForm.form,
+      api.createAgenda(body)
+    );
 
     if (!result.ok) {
       createForm.showFailure(result);
@@ -652,10 +658,13 @@ export function mountSskAgendaList(
     renderList();
   });
   onAction("[data-ssk-clear-day]", () => {
+    const { day } = state;
+
     state.day = null;
     renderCalendar();
     renderDayNote();
     renderList();
+    goOnAt(day);
   });
   onAction("[data-ssk-more-agendas]", () => loadAgendas(true));
   onAction("[data-ssk-retry-agendas]", () => loadAgendas());

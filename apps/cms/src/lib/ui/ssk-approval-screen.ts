@@ -61,6 +61,7 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   groupHost,
   listProblem,
   onAction,
@@ -71,6 +72,7 @@ import {
   select,
   serverFieldErrors,
   showErrors,
+  standStill,
   stepUpDialog,
   styled,
   summaryBox,
@@ -473,6 +475,7 @@ export function mountSskApprovalPolicies(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderPolicies();
+    if (more) goOnAt(result.data.items[0]?.id);
   }
 
   // ---- the draft form ------------------------------------------------------
@@ -757,22 +760,26 @@ export function mountSskApprovalPolicies(
     }
 
     const orgLevel = String(data.get("orgLevel") ?? "") as SskOrgLevel;
-    const result = await api.createApprovalPolicy({
-      orgLevel,
-      steps: buildPolicySteps(
-        state.regular.map((step, index) => ({
-          roleKey: step.roleKey,
-          unitSource: step.unitSource,
-          condition: step.condition,
-          maxWaitWorkDays: waits[index] ?? null
-        })),
-        {
-          roleKey: state.last.roleKey,
-          unitSource: state.last.unitSource,
-          maxWaitWorkDays: lastDays === "invalid" ? null : lastDays
-        }
-      )
-    });
+    // The versions above can start another draft in the same form.
+    const result = await standStill(
+      policySection,
+      api.createApprovalPolicy({
+        orgLevel,
+        steps: buildPolicySteps(
+          state.regular.map((step, index) => ({
+            roleKey: step.roleKey,
+            unitSource: step.unitSource,
+            condition: step.condition,
+            maxWaitWorkDays: waits[index] ?? null
+          })),
+          {
+            roleKey: state.last.roleKey,
+            unitSource: state.last.unitSource,
+            maxWaitWorkDays: lastDays === "invalid" ? null : lastDays
+          }
+        )
+      })
+    );
 
     if (!result.ok) {
       const fieldErrors = serverFieldErrors(result, {
@@ -859,17 +866,19 @@ export function mountSskApprovalPolicies(
 
   // ---- assemble ----------------------------------------------------------------
 
+  const policySection = section(
+    "ssk-policies",
+    say("polHeading"),
+    versionsBody,
+    versionsMore,
+    caps.configure ? policyForm : null
+  );
+
   fill(
     root,
     ...notices.lines,
     el("p", { class: "cell-muted", id: "ssk-policies-intro" }, say("polIntro")),
-    section(
-      "ssk-policies",
-      say("polHeading"),
-      versionsBody,
-      versionsMore,
-      caps.configure ? policyForm : null
-    ),
+    policySection,
     caps.publish ? publishDialog.dialog : null,
     stepUpDialog(SSK_POLICY_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),

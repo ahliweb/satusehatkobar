@@ -33,6 +33,7 @@ import {
   formActions,
   formatCalendarDay,
   formHeading,
+  goOnAt,
   listProblem,
   onAction,
   onSubmit,
@@ -228,14 +229,6 @@ export function mountSskStaffPositions(
     );
   }
 
-  function focusRow(employmentId: string | undefined): void {
-    root
-      .querySelector<HTMLElement>(
-        `[data-ssk-position-edit="${CSS.escape(employmentId ?? "")}"]`
-      )
-      ?.focus();
-  }
-
   /** Reads the first page, or the next one below the rows that are there. */
   async function load(more: boolean): Promise<void> {
     const generation = ++state.generation;
@@ -276,7 +269,7 @@ export function mountSskStaffPositions(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderList();
-    if (more) focusRow(result.data.items[0]?.employmentId);
+    if (more) goOnAt(result.data.items[0]?.employmentId);
   }
 
   // ---- the form ------------------------------------------------------------------
@@ -498,7 +491,6 @@ export function mountSskStaffPositions(
           })
         : say("saved", { name: result.data.name })
     );
-    if (stillOpen) focusRow(result.data.employmentId);
   }
 
   // ---- the page ------------------------------------------------------------------

@@ -30,6 +30,7 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   listProblem,
   onAction,
   onSubmit,
@@ -224,27 +225,6 @@ export function mountSskLogos(
     );
   }
 
-  /**
-   * The list draws its buttons anew, so the focus they had goes to the one of the same
-   * place. A reader who went on to another section keeps it there.
-   */
-  function focusPlace(place: string): void {
-    const active = document.activeElement;
-    // Right after closing, the focus may still be reported inside the dialog.
-    const lost =
-      active === document.body ||
-      upload.dialog.contains(active) ||
-      removal.dialog.contains(active);
-
-    if (!lost) return;
-
-    root
-      .querySelector<HTMLElement>(
-        `[data-ssk-logo-upload="${CSS.escape(place)}"]`
-      )
-      ?.focus({ preventScroll: true });
-  }
-
   // ---- the forms -----------------------------------------------------------------
 
   const failureWords: FailureWords = {
@@ -340,19 +320,6 @@ export function mountSskLogos(
   );
 
   removal.dialog.setAttribute("aria-describedby", removeMessage.id);
-
-  // An answer may have redrawn the list under an open dialog, taking away the button
-  // that the browser would give the focus back to.
-  for (const [view, opening] of [
-    [upload, () => state.uploading],
-    [removal, () => state.removing]
-  ] as const) {
-    view.dialog.addEventListener("close", () => {
-      const place = opening()?.place;
-
-      if (place) focusPlace(place);
-    });
-  }
 
   async function inspect(file: File | undefined): Promise<Picture> {
     const refuse = (key: keyof SskLogoText): Picture => ({
@@ -528,7 +495,6 @@ export function mountSskLogos(
     }
     if (same) upload.dialog.close();
     await load(true);
-    if (same) focusPlace(opening.place);
     notices.notify(say("saved", { logo: opening.name }));
   }
 
@@ -552,7 +518,7 @@ export function mountSskLogos(
     }
     if (same) removal.dialog.close();
     await load(true);
-    if (same) focusPlace(opening.place);
+    goOnAt(opening.place, "sskLogoUpload");
     if (result.ok) notices.notify(say("removed", { logo: opening.name }));
     else {
       // Somebody else was first: the list now shows what is in force.

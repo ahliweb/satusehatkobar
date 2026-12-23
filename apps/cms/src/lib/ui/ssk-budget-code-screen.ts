@@ -471,13 +471,6 @@ export function mountSskBudgetCodes(
     if (stillOpen) edit.dialog.close();
     await load(true);
     notices.note(say("saved", { code: result.data.code }));
-    if (stillOpen) {
-      root
-        .querySelector<HTMLElement>(
-          `[data-ssk-budget-edit="${CSS.escape(entry.id)}"]`
-        )
-        ?.focus();
-    }
   }
 
   // ---- the page ------------------------------------------------------------------

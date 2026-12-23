@@ -30,6 +30,7 @@ import {
   emptyState,
   field,
   fill,
+  goOnAt,
   listProblem,
   onAction,
   onSubmit,
@@ -187,6 +188,7 @@ export function mountSskDocumentList(
       : result.data.items;
     state.ordersCursor = result.data.nextCursor;
     renderOrders();
+    if (append) goOnAt(result.data.items[0]?.id);
   }
 
   // ---- the number book -------------------------------------------------------------
@@ -246,7 +248,8 @@ export function mountSskDocumentList(
         entry.voidReason ?? "-"
       ),
       toolLink(say("printSiblingOpen"), {
-        href: options.printHref(entry.documentId)
+        href: options.printHref(entry.documentId),
+        "data-ssk-row": entry.documentId
       })
     ];
   }
@@ -322,6 +325,7 @@ export function mountSskDocumentList(
       : result.data.items;
     state.entriesCursor = result.data.nextCursor;
     renderLedger();
+    if (append) goOnAt(result.data.items[0]?.documentId);
   }
 
   // ---- the page --------------------------------------------------------------------

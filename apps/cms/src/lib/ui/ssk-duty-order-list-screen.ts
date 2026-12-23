@@ -30,6 +30,7 @@ import {
   emptyState,
   field,
   fill,
+  goOnAt,
   listProblem,
   onAction,
   onSubmit,
@@ -120,7 +121,11 @@ export function mountSskDutyOrderList(
   function row(item: SskDutyOrderItem): Node[] {
     return [
       el("span", { class: "ssk-code" }, item.trackingCode),
-      el("a", { href: options.detailHref(item.id) }, item.title),
+      el(
+        "a",
+        { href: options.detailHref(item.id), "data-ssk-row": item.id },
+        item.title
+      ),
       el("span", {}, item.unitName),
       el("span", {}, formatPeriod(item.startsOn, item.endsOn)),
       el("span", {}, String(item.memberCount)),
@@ -217,6 +222,7 @@ export function mountSskDutyOrderList(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     render();
+    if (append) goOnAt(result.data.items[0]?.id);
   }
 
   fill(

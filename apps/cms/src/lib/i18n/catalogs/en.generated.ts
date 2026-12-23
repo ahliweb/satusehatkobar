@@ -9,5 +9,7 @@
 import type { CompiledCatalog } from "../catalog";
 
 export const EN_CATALOG: CompiledCatalog = {
-  "Cek status": ["Check status"]
+  "Cek status": ["Check status"],
+  "This unit changed since you opened it. It was reloaded; check it and try again.": ["This unit changed since you opened it. It was reloaded; check it and try again."],
+  "This work area changed since you opened it. It was reloaded; check it and try again.": ["This work area changed since you opened it. It was reloaded; check it and try again."]
 };

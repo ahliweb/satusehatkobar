@@ -19295,6 +19295,12 @@ msgstr ""
 msgid "This entry changed since you opened it. It was reloaded; check it and try again."
 msgstr ""
 
+msgid "This unit changed since you opened it. It was reloaded; check it and try again."
+msgstr "This unit changed since you opened it. It was reloaded; check it and try again."
+
+msgid "This work area changed since you opened it. It was reloaded; check it and try again."
+msgstr "This work area changed since you opened it. It was reloaded; check it and try again."
+
 msgid "Your account may not read the list of funding sources and account codes yet, so costs cannot be entered. Ask the tenant administrator for that permission."
 
 msgid "Version {version} was not published. {reason}"

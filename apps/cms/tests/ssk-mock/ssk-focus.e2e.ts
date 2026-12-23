@@ -173,7 +173,6 @@ const SIGNED = {
   uploadedAt: "2027-02-04T04:00:00Z"
 };
 const ENTRY = {
-  id: ID(951),
   documentId: LETTER.id,
   documentType: "st",
   formatted: LETTER.number,
@@ -309,6 +308,7 @@ const SAME_CONTROL: Case[] = [
     name: "a filter of the positions",
     run: async (page) => {
       await visit(page, "/staff-positions");
+      await page.locator("#ssk-position-search").fill("Contoh");
       await press(
         page,
         "#ssk-position-filter button",
@@ -370,6 +370,19 @@ const ROW: Case[] = [
       await expect(page.locator("#ssk-units-flash")).toBeVisible();
     },
     at: "[data-ssk-edit-unit]"
+  },
+  {
+    name: "saving a draft agenda",
+    run: async (page) => {
+      const draft = { ...AGENDA, status: "draft", createdByMe: true };
+
+      await openAgenda(page, draft);
+      await press(page, "#ssk-agenda-edit");
+      await answer(page, "PATCH", `${AGENDAS}/${AGENDA.id}`, draft);
+      await press(page, "#ssk-agendaedit-submit", `${AGENDAS}/${AGENDA.id}`);
+      await expect(page.locator("#ssk-flash")).toBeVisible();
+    },
+    at: "#ssk-agenda-edit"
   },
   {
     name: "publishing an approval flow",
@@ -671,7 +684,11 @@ for (const [kind, cases] of Object.entries({
 test.describe("the keyboard goes on at the first new row of", () => {
   for (const list of LISTS) {
     test(list.name, async ({ page }) => {
-      const others = [1, 2].map((n) => ({ ...list.first, id: ID(990 + n) }));
+      const others = [ID(991), ID(992)].map((id) => ({
+        ...list.first,
+        id,
+        documentId: id
+      }));
 
       await answerList(page, list.path, [list.first], "next");
       await visit(page, list.page);

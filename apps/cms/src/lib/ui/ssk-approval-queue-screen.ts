@@ -60,6 +60,7 @@ import {
   fieldGroup,
   fill,
   formActions,
+  goOnAt,
   listProblem,
   onAction,
   onSubmitAll,
@@ -226,6 +227,7 @@ export function mountSskApprovals(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderQueue();
+    if (append) goOnAt(result.data.items[0]?.id);
   }
 
   // ---- the review ------------------------------------------------------------------

@@ -207,6 +207,7 @@ export async function mountSskDutyOrder(
     budgetCodes: [] as SskBudgetCode[],
     budgetState: "none" as BudgetState,
     step: "basics" as WizardStepId,
+    staffSearch: "",
     staff: null as SskStaff[] | null,
     staffFailed: false,
     conflicts: null as SskConflict[] | null,
@@ -534,6 +535,8 @@ export async function mountSskDutyOrder(
         startsOn: read("startsOn"),
         endsOn: read("endsOn")
       };
+    } else if (state.step === "members") {
+      state.staffSearch = read("staff-search");
     } else if (state.step === "destinations") {
       draft.destinations = draft.destinations.map((_, index) => ({
         placeText: read(`dest-${index}-placeText`),
@@ -794,7 +797,11 @@ export async function mountSskDutyOrder(
   function membersPanel(): HTMLElement {
     const search = field(
       { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
-      el("input", { type: "search", maxlength: "100" }),
+      el("input", {
+        type: "search",
+        maxlength: "100",
+        value: state.staffSearch
+      }),
       say("hintStaff")
     );
     // On a line of its own below the row, so that the button stays level with the field.

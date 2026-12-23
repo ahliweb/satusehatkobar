@@ -459,21 +459,68 @@ test.describe("REQ-038 Hierarki unit yang sah", () => {
     });
   });
 
-  test("a changed unit that is no longer on the list says that it changed", async ({
+  for (const [what, readAgain] of [
+    [
+      "is no longer on the list",
+      (page: Page, list: string) =>
+        answer(page, list, { items: [], nextCursor: null })
+    ],
+    [
+      "cannot be read again",
+      (page: Page, list: string) => force(page, "GET", list, "INTERNAL_ERROR")
+    ]
+  ] as const) {
+    test(`a changed unit that ${what} says that it changed`, async ({
+      page
+    }) => {
+      const id = "00000000-0000-4000-8000-000000000101";
+      const list = "/api/v1/ssk/units";
+
+      await open(page);
+      await page.locator(`[data-ssk-edit-unit="${id}"]`).click();
+      await force(page, "PATCH", `${list}/${id}`, "STALE_VERSION");
+      await readAgain(page, list);
+      await page.locator("#ssk-unit-submit").click();
+
+      await expect(page.locator("#ssk-unit-summary")).toHaveText(
+        "Data sudah berubah. Muat ulang lalu coba lagi."
+      );
+    });
+  }
+
+  test("a unit of a later page is still on the list after it was saved", async ({
     page
   }) => {
-    const id = "00000000-0000-4000-8000-000000000101";
     const list = "/api/v1/ssk/units";
+    const { data } = await (
+      await page.request.get(`${harness.origin}${list}`)
+    ).json();
+    const [first] = data.items;
+    const second = {
+      ...first,
+      id: "00000000-0000-4000-8000-000000000199",
+      name: "Unit Contoh 99",
+      letterCode: "LAMA-99"
+    };
+    const pages = async (changed: object = {}) => {
+      await answer(page, list, { items: [first], nextCursor: "next" });
+      await answer(page, list, {
+        items: [{ ...second, ...changed }],
+        nextCursor: null
+      });
+    };
 
+    await pages();
     await open(page);
-    await page.locator(`[data-ssk-edit-unit="${id}"]`).click();
-    await force(page, "PATCH", `${list}/${id}`, "STALE_VERSION");
-    await answer(page, list, { items: [], nextCursor: null });
+    await page.locator("[data-ssk-more-units]").click();
+    await page.locator(`[data-ssk-edit-unit="${second.id}"]`).click();
+    await pages({ letterCode: "BARU-99" });
     await page.locator("#ssk-unit-submit").click();
 
-    await expect(page.locator("#ssk-unit-summary")).toHaveText(
-      "Data sudah berubah. Muat ulang lalu coba lagi."
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
     );
+    await expect(page.locator("#ssk-units-table")).toContainText("BARU-99");
   });
 
   test("TST-038-2 a Pustu under a technical unit is refused and the lawful parent kind is named", async ({

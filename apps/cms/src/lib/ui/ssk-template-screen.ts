@@ -51,6 +51,7 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   groupHost,
   listProblem,
   onAction,
@@ -61,6 +62,7 @@ import {
   select,
   serverFieldErrors,
   showErrors,
+  standStill,
   stepUpDialog,
   styled,
   summaryBox,
@@ -496,6 +498,7 @@ export function mountSskTemplates(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     renderTemplates();
+    if (more) goOnAt(result.data.items[0]?.id);
   }
 
   // ---- the draft form ------------------------------------------------------
@@ -790,12 +793,16 @@ export function mountSskTemplates(
       return;
     }
 
-    const result = await api.createTemplate({
-      documentType,
-      legalBasis,
-      signerTitle: signerTitle === "" ? null : signerTitle,
-      blocks: buildTemplateBlocks(state.blocks)
-    });
+    // The versions above can start another draft in the same form.
+    const result = await standStill(
+      templateSection,
+      api.createTemplate({
+        documentType,
+        legalBasis,
+        signerTitle: signerTitle === "" ? null : signerTitle,
+        blocks: buildTemplateBlocks(state.blocks)
+      })
+    );
 
     if (!result.ok) {
       const fieldErrors = {
@@ -884,6 +891,14 @@ export function mountSskTemplates(
 
   // ---- assemble ----------------------------------------------------------------
 
+  const templateSection = section(
+    "ssk-templates",
+    say("tplHeading"),
+    versionsBody,
+    versionsMore,
+    caps.configure ? templateForm : null
+  );
+
   fill(
     root,
     ...notices.lines,
@@ -892,13 +907,7 @@ export function mountSskTemplates(
       { class: "cell-muted", id: "ssk-templates-intro" },
       say("tplIntro")
     ),
-    section(
-      "ssk-templates",
-      say("tplHeading"),
-      versionsBody,
-      versionsMore,
-      caps.configure ? templateForm : null
-    ),
+    templateSection,
     caps.publish ? publishDialog.dialog : null,
     stepUpDialog(SSK_TEMPLATE_STEP_UP_DIALOG_ID, {
       title: say("stepUpTitle"),
