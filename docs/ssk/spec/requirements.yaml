@@ -48,10 +48,12 @@ requirements:
     scenarios:
       - Given agenda diajukan pegawai unit A, When pejabat unit A mengonfirmasi, Then status menjadi dikonfirmasi dan tombol Buat ST tersedia.
       - Given agenda dibuat oleh pejabat unit A sendiri, When ia mencoba mengonfirmasinya, Then sistem menolak dan menyebut pejabat lain yang berwenang.
-    ui: [UI-03]
+      - Given agenda yang diajukan, When pejabat unit mengembalikannya dengan alasan, Then pembuatnya melihat di daftar bahwa drafnya dikembalikan dan membaca alasan, waktu, serta pihaknya di detail agenda.
+      - Given draf yang dikembalikan, When pembuatnya mengubah lalu mengajukannya lagi, Then alasan pengembaliannya tetap terbaca oleh pejabat yang meninjaunya sampai agendanya dikonfirmasi.
+    ui: [UI-02, UI-03]
     tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_office_holders]
-    perm: [ssk.agendas.approve, ssk.agendas.update]
-    api: [sskAgendaPropose, sskAgendaConfirm, sskAgendaReturn]
+    perm: [ssk.agendas.read, ssk.agendas.approve, ssk.agendas.update]
+    api: [sskAgendaList, sskAgendaGet, sskAgendaPropose, sskAgendaConfirm, sskAgendaReturn]
     thr: [THR-004]
     alg: [ALG-001]
   - id: REQ-003
@@ -80,10 +82,11 @@ requirements:
     scenarios:
       - Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
       - Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
+      - Given agenda yang dibatalkan pejabat unit, When pembuatnya membukanya, Then alasan pembatalan, waktunya, dan pihak yang membatalkannya tampil.
     ui: [UI-03]
     tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_duty_orders]
-    perm: [ssk.agendas.cancel]
-    api: [sskAgendaCancel]
+    perm: [ssk.agendas.read, ssk.agendas.cancel]
+    api: [sskAgendaGet, sskAgendaCancel]
     thr: []
     alg: [ALG-001]
 
@@ -578,6 +581,7 @@ requirements:
     scenarios:
       - Given Kepala Bidang cuti, When admin menetapkan Plh tanggal 3 sampai 7, Then Plh menerima antrean selama tanggal itu.
       - Given jabatan sudah punya pemegang definitif yang berlaku, When admin menambah pemegang definitif kedua pada tanggal yang sama, Then sistem menolak.
+      - Given masa jabatan yang diakhiri lebih awal, When register pejabat dibuka, Then hari berakhirnya dan alasannya tampil.
     ui: [UI-10]
     tbl: [awcms_ssk_office_holders]
     perm: [ssk.office_holders.read, ssk.office_holders.assign, ssk.office_holders.revoke, ssk.units.manage]

@@ -43,6 +43,8 @@ Sistem HARUS mensyaratkan konfirmasi pejabat unit sebelum sebuah agenda dapat me
 
 - **TST-002-1:** Given agenda diajukan pegawai unit A, When pejabat unit A mengonfirmasi, Then status menjadi dikonfirmasi dan tombol Buat ST tersedia.
 - **TST-002-2:** Given agenda dibuat oleh pejabat unit A sendiri, When ia mencoba mengonfirmasinya, Then sistem menolak dan menyebut pejabat lain yang berwenang.
+- **TST-002-3:** Given agenda yang diajukan, When pejabat unit mengembalikannya dengan alasan, Then pembuatnya melihat di daftar bahwa drafnya dikembalikan dan membaca alasan, waktu, serta pihaknya di detail agenda.
+- **TST-002-4:** Given draf yang dikembalikan, When pembuatnya mengubah lalu mengajukannya lagi, Then alasan pengembaliannya tetap terbaca oleh pejabat yang meninjaunya sampai agendanya dikonfirmasi.
 
 ### REQ-003 Mencari agenda
 
@@ -65,6 +67,7 @@ Sistem HARUS menolak pembatalan agenda yang masih memiliki Surat Tugas aktif.
 
 - **TST-004-1:** Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
 - **TST-004-2:** Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
+- **TST-004-3:** Given agenda yang dibatalkan pejabat unit, When pembuatnya membukanya, Then alasan pembatalan, waktunya, dan pihak yang membatalkannya tampil.
 
 ## CAP-02 Penugasan (ST dan SPD)
 
@@ -449,6 +452,7 @@ Sistem HARUS menyimpan pemegang jabatan dengan kapasitas (definitif, Plt, atau P
 
 - **TST-031-1:** Given Kepala Bidang cuti, When admin menetapkan Plh tanggal 3 sampai 7, Then Plh menerima antrean selama tanggal itu.
 - **TST-031-2:** Given jabatan sudah punya pemegang definitif yang berlaku, When admin menambah pemegang definitif kedua pada tanggal yang sama, Then sistem menolak.
+- **TST-031-3:** Given masa jabatan yang diakhiri lebih awal, When register pejabat dibuka, Then hari berakhirnya dan alasannya tampil.
 
 ### REQ-032 Kebijakan alur berversi
 

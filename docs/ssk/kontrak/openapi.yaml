@@ -33,6 +33,7 @@ paths:
       summary: Daftar agenda dalam cakupan pengguna
       x-permission: ssk.agendas.read
       x-requirements:
+        - REQ-002
         - REQ-003
       parameters:
         - name: search
@@ -129,6 +130,7 @@ paths:
                       locationText: Puskesmas Contoh 1
                       regionCode: null
                       status: confirmed
+                      lastReason: null
                       activeDutyOrders: 1
                       createdByMe: false
                       rowVersion: 3
@@ -243,6 +245,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: draft
+                  lastReason: null
                   activeDutyOrders: 0
                   createdByMe: true
                   rowVersion: 1
@@ -340,7 +343,9 @@ paths:
       summary: Detail agenda
       x-permission: ssk.agendas.read
       x-requirements:
+        - REQ-002
         - REQ-003
+        - REQ-004
       parameters:
         - name: agendaId
           in: path
@@ -384,6 +389,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: confirmed
+                  lastReason: null
                   activeDutyOrders: 1
                   createdByMe: false
                   rowVersion: 3
@@ -515,6 +521,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: draft
+                  lastReason: null
                   activeDutyOrders: 1
                   createdByMe: true
                   rowVersion: 2
@@ -696,6 +703,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: proposed
+                  lastReason: null
                   activeDutyOrders: 1
                   createdByMe: true
                   rowVersion: 3
@@ -877,6 +885,7 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: confirmed
+                  lastReason: null
                   activeDutyOrders: 1
                   createdByMe: false
                   rowVersion: 3
@@ -1076,6 +1085,10 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: draft
+                  lastReason:
+                    reason: Tanggal bentrok dengan rapat koordinasi.
+                    givenBy: officer
+                    at: 2027-01-20T03:15:00Z
                   activeDutyOrders: 1
                   createdByMe: false
                   rowVersion: 3
@@ -1260,6 +1273,10 @@ paths:
                   locationText: Puskesmas Contoh 1
                   regionCode: null
                   status: cancelled
+                  lastReason:
+                    reason: Kegiatan ditunda ke triwulan berikutnya.
+                    givenBy: creator
+                    at: 2027-01-22T02:00:00Z
                   activeDutyOrders: 0
                   createdByMe: true
                   rowVersion: 3
@@ -6933,6 +6950,7 @@ paths:
                       effectiveFrom: 2027-01-01T00:00:00Z
                       effectiveTo: null
                       revokedAt: null
+                      revokeReason: null
                   nextCursor: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -7028,6 +7046,7 @@ paths:
                   effectiveFrom: 2027-03-03T00:00:00Z
                   effectiveTo: 2027-03-08T00:00:00Z
                   revokedAt: null
+                  revokeReason: null
                 meta:
                   correlationId: corr-contoh-0001
         "400":
@@ -7144,7 +7163,7 @@ paths:
         - Data induk
       operationId: sskOfficeHolderRevoke
       summary: Mengakhiri masa jabatan lebih awal
-      description: "Mengakhiri masa jabatan lebih awal: revokedAt diisi saat ini dan alasan disimpan. Masa yang sudah berakhir (dicabut atau effectiveTo terlewati) dijawab 409 STATE_CONFLICT; pejabat di luar cakupan dijawab 404 seperti yang tidak ada. Alasan tidak masuk jejak audit. Tindakan ini memerlukan verifikasi ulang (step-up). Tanpa verifikasi yang masih berlaku jawabannya 403 STEP_UP_REQUIRED, dan penolakan itu dicatat. Klien menyelesaikannya lewat endpoint platform POST /api/v1/auth/mfa/step-up dengan kode autentikator (TOTP) atau kode pemulihan akun, lalu mengulang permintaan ini dengan Idempotency-Key yang sama; masa berlakunya mengikuti AUTH_MFA_STEPUP_TTL_SEC milik platform. Faktor kedua itu bukan kata sandi. Akun yang belum mendaftarkan autentikator ditolak lebih dulu dengan 403 MFA_ENROLMENT_REQUIRED (OD-11, REQ-077), sebelum step-up diperiksa."
+      description: "Mengakhiri masa jabatan lebih awal: revokedAt diisi saat ini, dan alasan disimpan lalu tampil sebagai revokeReason di register pejabat. Masa yang sudah berakhir (dicabut atau effectiveTo terlewati) dijawab 409 STATE_CONFLICT; pejabat di luar cakupan dijawab 404 seperti yang tidak ada. Alasan tidak masuk jejak audit. Tindakan ini memerlukan verifikasi ulang (step-up). Tanpa verifikasi yang masih berlaku jawabannya 403 STEP_UP_REQUIRED, dan penolakan itu dicatat. Klien menyelesaikannya lewat endpoint platform POST /api/v1/auth/mfa/step-up dengan kode autentikator (TOTP) atau kode pemulihan akun, lalu mengulang permintaan ini dengan Idempotency-Key yang sama; masa berlakunya mengikuti AUTH_MFA_STEPUP_TTL_SEC milik platform. Faktor kedua itu bukan kata sandi. Akun yang belum mendaftarkan autentikator ditolak lebih dulu dengan 403 MFA_ENROLMENT_REQUIRED (OD-11, REQ-077), sebelum step-up diperiksa."
       x-permission: ssk.office_holders.revoke
       x-requirements:
         - REQ-031
@@ -7201,6 +7220,7 @@ paths:
                   effectiveFrom: 2027-01-01T00:00:00Z
                   effectiveTo: null
                   revokedAt: 2027-03-05T01:00:00Z
+                  revokeReason: Pejabat definitif kembali bertugas.
                 meta:
                   correlationId: corr-contoh-0001
         "400":
@@ -15406,6 +15426,7 @@ components:
         - locationText
         - regionCode
         - status
+        - lastReason
         - activeDutyOrders
         - createdByMe
         - rowVersion
@@ -15441,6 +15462,11 @@ components:
             - confirmed
             - cancelled
             - completed
+        lastReason:
+          description: "Alasan pengembalian terakhir, atau alasan pembatalan bila status cancelled. null bila agenda belum pernah dikembalikan atau dibatalkan."
+          oneOf:
+            - $ref: "#/components/schemas/AgendaReason"
+            - type: "null"
         activeDutyOrders:
           type: integer
         createdByMe:
@@ -15448,6 +15474,25 @@ components:
           description: "true bila pembaca membuat agenda ini; pembuatnya tidak mengonfirmasinya (SOD-07) dan hanya pembuatnya mengubah drafnya."
         rowVersion:
           type: integer
+    AgendaReason:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - givenBy
+        - at
+      properties:
+        reason:
+          type: string
+        givenBy:
+          type: string
+          enum:
+            - creator
+            - officer
+          description: "creator bila pembuat agenda sendiri; officer bila pejabat unitnya. Namanya tidak disebut."
+        at:
+          type: string
+          format: date-time
     AgendaWrite:
       type: object
       additionalProperties: false
@@ -16358,6 +16403,7 @@ components:
         - effectiveFrom
         - effectiveTo
         - revokedAt
+        - revokeReason
       properties:
         id:
           type: string
@@ -16394,6 +16440,11 @@ components:
             - string
             - "null"
           format: date-time
+        revokeReason:
+          description: "Alasan mengakhiri masa jabatan lebih awal; null bila revokedAt null."
+          type:
+            - string
+            - "null"
     OfficeHolderWrite:
       type: object
       additionalProperties: false

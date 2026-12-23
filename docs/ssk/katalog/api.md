@@ -4,9 +4,9 @@
 
 | Operasi | Rute | Izin | Kebutuhan |
 | --- | --- | --- | --- |
-| `sskAgendaList` | GET /api/v1/ssk/agendas | `ssk.agendas.read` | REQ-003 |
+| `sskAgendaList` | GET /api/v1/ssk/agendas | `ssk.agendas.read` | REQ-002, REQ-003 |
 | `sskAgendaCreate` | POST /api/v1/ssk/agendas | `ssk.agendas.create` | REQ-001, REQ-081 |
-| `sskAgendaGet` | GET /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.read` | REQ-003 |
+| `sskAgendaGet` | GET /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.read` | REQ-002, REQ-003, REQ-004 |
 | `sskAgendaUpdate` | PATCH /api/v1/ssk/agendas/{agendaId} | `ssk.agendas.update` | REQ-001, REQ-081 |
 | `sskAgendaPropose` | POST /api/v1/ssk/agendas/{agendaId}/propose | `ssk.agendas.update` | REQ-002 |
 | `sskAgendaConfirm` | POST /api/v1/ssk/agendas/{agendaId}/confirm | `ssk.agendas.approve` | REQ-002 |
