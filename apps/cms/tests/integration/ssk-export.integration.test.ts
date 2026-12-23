@@ -85,7 +85,9 @@ import { uploadSignedFile } from "../support/ssk-signed-file";
 import { SSK_EXPORT_ROLE_NAME } from "../../src/modules/ssk/domain/database-grants";
 import {
   parseCsvDocument,
-  sha256OfBytes
+  sha256OfBytes,
+  sha256OfText,
+  type ExitManifest
 } from "../../src/modules/ssk/domain/exit-export";
 import {
   EXIT_NOT_EXPORTED,
@@ -551,6 +553,7 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         "awcms_ssk_units",
         "awcms_ssk_office_holders",
         "awcms_ssk_duty_orders",
+        "awcms_ssk_budget_codes",
         "awcms_ssk_duty_order_cost_lines",
         "awcms_ssk_duty_order_rounds",
         "awcms_ssk_duty_order_round_parts",
@@ -1027,6 +1030,51 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       expect(issues.map((issue) => issue.problem)).toContain(
         "the SHA-256 differs from the manifest"
       );
+    });
+
+    test("a folder of format version 2, from before the shared budget codes, still verifies; one of today without that table does not", async () => {
+      const copy = await copyOfExport();
+      const added = "awcms_ssk_budget_codes";
+      const file = `tables/${added}.csv`;
+      const manifestPath = path.join(copy, "manifest.json");
+      const manifest = JSON.parse(
+        await readFile(manifestPath, "utf8")
+      ) as ExitManifest;
+
+      expect(manifest.formatVersion).toBe(3);
+
+      const without = async (formatVersion: number) => {
+        const text = JSON.stringify({
+          ...manifest,
+          formatVersion,
+          tables: manifest.tables.filter((table) => table.table !== added)
+        });
+
+        await writeFile(manifestPath, text);
+        await writeFile(
+          path.join(copy, "SHA256SUMS"),
+          (await readFile(path.join(copy, "SHA256SUMS"), "utf8"))
+            .split("\n")
+            .filter((line) => !line.endsWith(`  ${file}`))
+            .map((line) =>
+              line.endsWith("  manifest.json")
+                ? `${sha256OfText(text)}  manifest.json`
+                : line
+            )
+            .join("\n")
+        );
+
+        return (await verifyExportDirectory(copy)).issues;
+      };
+
+      await rm(path.join(copy, file));
+      expect(await without(2)).toEqual([]);
+      expect(await without(3)).toEqual([
+        {
+          path: "manifest.json",
+          problem: "the tables are not those of this format version"
+        }
+      ]);
     });
 
     test("a folder that is not there fails by name", async () => {

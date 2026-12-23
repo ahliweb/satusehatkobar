@@ -15,9 +15,10 @@
  * the amount of a line is computed with whole numbers in cents (ALG-006), and the
  * database computes it again as a generated column.
  *
- * Nothing here decides what waits for the owner: the funding source is free text
- * until the owner fixes the list (OD-05), and no rate is checked (the rate check
- * against the regent's regulation waits for the same decision).
+ * The funding source and the account code of a line are checked here for their length
+ * only. Whether they are on the shared list (REQ-079) needs the database, so
+ * `application/budget-code-directory.ts` answers that. No rate is checked: the rate
+ * table is not part of the first release (OD-05).
  */
 import {
   MASTER_DATA_MESSAGES,
