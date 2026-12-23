@@ -806,10 +806,10 @@ test.describe("a list that is drawn again under the reader", () => {
     await expect(page.locator(rowOf(second))).toBeFocused();
   });
 
-  test("keeps the keyboard on a letter while its file is being checked", async ({
-    page
-  }) => {
+  /** The reader is on a letter whose page keeps asking whether its file was checked. */
+  async function openPendingLetter(page: Page) {
     const file = { ...SIGNED };
+    const letter = page.locator(`[data-ssk-print="${LETTER.id}"]`);
 
     await page.route(`**${ORDERS}/${ORDER.id}/documents`, (route) =>
       route.fulfill({
@@ -820,12 +820,34 @@ test.describe("a list that is drawn again under the reader", () => {
       })
     );
     await openLetters(page, [], "&poll=300");
-    const letter = page.locator(`[data-ssk-print="${LETTER.id}"]`);
-
     await letter.focus();
-    file.scanStatus = "clean";
-    await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
+
+    return {
+      letter,
+      endCheck: async () => {
+        file.scanStatus = "clean";
+        await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
+      }
+    };
+  }
+
+  test("keeps the keyboard on a letter while its file is being checked", async ({
+    page
+  }) => {
+    const { letter, endCheck } = await openPendingLetter(page);
+
+    await endCheck();
     await expect(letter).toBeFocused();
+  });
+
+  test("does not take up the keyboard that the reader has put down", async ({
+    page
+  }) => {
+    const { letter, endCheck } = await openPendingLetter(page);
+
+    await letter.blur();
+    await endCheck();
+    await expect(page.locator("body")).toBeFocused();
   });
 });
 
@@ -865,17 +887,12 @@ test.describe("an answer that comes late", () => {
   for (const [how, scrollUp] of Object.entries({
     "the wheel": (page: Page) => page.mouse.wheel(0, -9999),
     "the keys": (page: Page) => page.keyboard.press("Home"),
-    "a finger": async (page: Page) => {
-      const touch = await page.context().newCDPSession(page);
-
-      await touch.send("Input.synthesizeScrollGesture", {
-        x: 600,
-        y: 200,
-        yDistance: 9999,
-        speed: 99999,
-        gestureSourceType: "touch"
-      });
-    }
+    // A headless browser does not scroll for a gesture, so the page does it itself.
+    "a finger": (page: Page) =>
+      page.evaluate(() => {
+        document.body.dispatchEvent(new Event("touchmove", { bubbles: true }));
+        scrollTo(0, 0);
+      })
   })) {
     test(`does not pull a reader back who has scrolled on with ${how}`, async ({
       page

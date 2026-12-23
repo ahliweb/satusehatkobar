@@ -232,10 +232,10 @@ const reader = {
   /** The control outside a dialog that had the keyboard last, and the id of its heading. */
   control: null as HTMLElement | null,
   heading: "",
-  /** The actions that have not ended, and where the page stood when the last one began. */
+  /** The actions that have not ended. */
   running: 0,
-  scrollY: 0,
-  /** The line that the page told since then. */
+  /** Since the last one began: whether the reader may have scrolled, and the line told. */
+  scrolled: false,
   told: null as HTMLElement | null
 };
 
@@ -261,12 +261,15 @@ function remember(node: EventTarget | null): void {
 
 const onFocusIn = ({ target }: FocusEvent): void => remember(target);
 
+/** Not the scroll event: a part that is drawn again moves the page as well. */
+const onScrolling = (): void => {
+  reader.scrolled = true;
+};
+
 function focusOn(target: HTMLElement): void {
   if (target.tabIndex < 0) target.tabIndex = -1;
   // The page stays where its message is, or where the reader has scrolled to.
-  target.focus({
-    preventScroll: usable(reader.told) || scrollY !== reader.scrollY
-  });
+  target.focus({ preventScroll: usable(reader.told) || reader.scrolled });
 }
 
 /** The links and buttons about one record or day: a data attribute holds its value. */
@@ -303,12 +306,12 @@ export function resume(): void {
   const same = control.id
     ? document.getElementById(control.id)
     : name && document.querySelector(`[${name}="${CSS.escape(value)}"]`);
-  const others = running === 0 && [
+  const others = [
     /^[0-9a-f-]{36}$/.test(value) && controlsAbout(value)[0],
     document.getElementById(heading),
     told
   ];
-  const target = [same, ...(others || [])].find(usable);
+  const target = [same, ...(running > 0 ? [] : others)].find(usable);
 
   if (target) focusOn(target);
 }
@@ -319,11 +322,13 @@ function followed<T>(
   pressed: (given: T) => HTMLElement | null
 ): (given: T) => Promise<void> {
   document.addEventListener("focusin", onFocusIn);
+  for (const input of ["wheel", "touchmove", "keydown"])
+    document.addEventListener(input, onScrolling, { passive: true });
 
   return async (given) => {
     // Not every browser moves the focus to a button that is clicked.
     remember(pressed(given));
-    reader.scrollY = scrollY;
+    reader.scrolled = false;
     reader.told = null;
     reader.running += 1;
     try {

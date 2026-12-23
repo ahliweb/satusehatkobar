@@ -2426,8 +2426,16 @@ export const READER_BUDGET_BYTES = 39_000;
  * (+555 B, the place of the two logos). The check of the picture reuses
  * `media-image-header.ts` of the media library, which became a chunk of its own instead of
  * a second copy. Same rounding rule as the raises above.
+ *
+ * **The keyboard's place of Satu Sehat Kobar S1/36 (derived product) then raises it to
+ * 761,300 B**, MEASURED 761,153 B on a local build of the S1/36 head (+1,802 B over the
+ * 759,351 B of S1/29). The delta is the shared kit (+1,660 B), which gives the focus back
+ * after every action of every SSK screen, and the units screen (+668 B), which reads a unit
+ * again that somebody else changed and keeps the codes typed for another unit; the focus
+ * code that three screens had of their own is gone (-636 B). Same rounding rule as the
+ * raises above.
  */
-export const APP_BUDGET_BYTES = 759_500;
+export const APP_BUDGET_BYTES = 761_300;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
