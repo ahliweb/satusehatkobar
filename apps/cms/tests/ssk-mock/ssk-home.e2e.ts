@@ -378,8 +378,9 @@ test.describe("UI-01: a list that is missing", () => {
   test("TST-082-7: two missing lists are both named in one message, with one button", async ({
     page
   }) => {
-    await refusal(page, "agendas");
-    await refusal(page, "orders", 403, "ACCESS_DENIED");
+    // The button stays beside a refusal: the other list can still be read.
+    await refusal(page, "agendas", 403, "ACCESS_DENIED");
+    await refusal(page, "orders");
     await openHome(page, { tasks: [task()] });
 
     await expect(page.locator("#ssk-home-body [role=alert]")).toHaveText(
