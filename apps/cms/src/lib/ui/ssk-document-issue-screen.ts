@@ -27,7 +27,6 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmitAll, type SubmitContext } from "./admin-form-client";
 import type {
   SskApi,
   SskApiFailure,
@@ -67,10 +66,15 @@ import {
   formatCalendarDay,
   formHeading,
   formNote,
+  goOnAt,
   listProblem,
+  onAction,
+  onSubmitAll,
   pageNotices,
   pill,
+  resume,
   showErrors,
+  standStill,
   stepUpDialog,
   summaryBox,
   table,
@@ -79,7 +83,8 @@ import {
   toolRow,
   versionState,
   wibToday,
-  type FieldSpec
+  type FieldSpec,
+  type SubmitContext
 } from "./ssk-ui-kit";
 import { reasonIsValid } from "./ssk-approval-logic";
 
@@ -570,10 +575,10 @@ export function mountSskDocumentIssue(
       return;
     }
     showErrors(summary, form, [datedSpec], {}, say("errSummary"));
-    const result = await api.issueDocuments(orderId, {
-      datedOn,
-      rowVersion: order.rowVersion
-    });
+    const result = await standStill(
+      form,
+      api.issueDocuments(orderId, { datedOn, rowVersion: order.rowVersion })
+    );
 
     if (!result.ok) {
       if (result.code === "VALIDATION_ERROR") {
@@ -883,9 +888,12 @@ export function mountSskDocumentIssue(
   }
 
   function closePanel(): void {
+    const { uploadFor, revokeFor } = state;
+
     state.uploadFor = null;
     state.revokeFor = null;
     renderPanel();
+    goOnAt([uploadFor ?? revokeFor], uploadFor ? "sskUpload" : "sskRevoke");
   }
 
   async function submitUpload({ form, data }: SubmitContext): Promise<void> {
@@ -927,7 +935,10 @@ export function mountSskDocumentIssue(
       return;
     }
     showErrors(summary, form, [fileSpec], {}, say("errSummary"));
-    const result = await api.uploadSignedFile(documentId, file);
+    const result = await standStill(
+      form,
+      api.uploadSignedFile(documentId, file)
+    );
 
     if (!result.ok) {
       const message =
@@ -975,7 +986,10 @@ export function mountSskDocumentIssue(
       return;
     }
     showErrors(summary, form, [reasonSpec], {}, say("errSummary"));
-    const result = await api.revokeDocument(documentId, reason);
+    const result = await standStill(
+      form,
+      api.revokeDocument(documentId, reason)
+    );
 
     if (!result.ok) {
       const wrongReason = result.code === "VALIDATION_ERROR";
@@ -1029,7 +1043,10 @@ export function mountSskDocumentIssue(
     state.timer = setTimeout(async () => {
       state.polls += 1;
       await loadDocuments();
+      const reading = documentsHost.contains(document.activeElement);
+
       renderDocuments();
+      if (reading) resume(true);
       schedulePoll();
     }, options.pollMs ?? 5000);
   }

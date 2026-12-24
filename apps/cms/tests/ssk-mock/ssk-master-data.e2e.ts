@@ -24,7 +24,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView } from "./helpers";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -65,6 +65,20 @@ async function forceResponse(
           error,
           meta: { correlationId: "corr-mock" }
         }
+      }
+    }
+  });
+}
+
+/** Answers the next read of `path` with this data. */
+async function answer(page: Page, path: string, data: unknown) {
+  await page.request.post(`${harness.origin}/__harness/force`, {
+    data: {
+      method: "GET",
+      path,
+      response: {
+        status: 200,
+        body: { success: true, data, meta: { correlationId: "corr-mock" } }
       }
     }
   });
@@ -404,6 +418,117 @@ test.describe("REQ-038 Hierarki unit yang sah", () => {
     });
   });
 
+  test("a unit that somebody else changed is read again, and the next save goes on from it", async ({
+    page
+  }) => {
+    const id = "00000000-0000-4000-8000-000000000101";
+    const list = "/api/v1/ssk/units";
+    const letterCode = page.locator("#ssk-unit-letterCode");
+    const { data } = await (
+      await page.request.get(`${harness.origin}${list}`)
+    ).json();
+
+    await open(page);
+    await page.locator(`[data-ssk-edit-unit="${id}"]`).click();
+    await letterCode.fill("CONTOH-1");
+    await force(page, "PATCH", `${list}/${id}`, "STALE_VERSION");
+    await answer(page, list, {
+      ...data,
+      items: data.items.map((unit: { id: string }) =>
+        unit.id === id ? { ...unit, letterCode: "BARU-1", rowVersion: 9 } : unit
+      )
+    });
+    const release = await hold(page, `${list}?**`, "reads");
+
+    await page.locator("#ssk-unit-submit").click();
+    // Nobody leaves the form, or opens another unit, before the answer is there.
+    await expect(page.locator("#ssk-units-table")).toHaveCount(0);
+    await expect(page.locator("#ssk-units[inert]")).toBeVisible();
+    release();
+
+    await expect(page.locator("#ssk-unit-summary")).toHaveText(
+      "Unit ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."
+    );
+    await expect(letterCode).toHaveValue("BARU-1");
+    await letterCode.fill("CONTOH-2");
+    await page.locator("#ssk-unit-submit").click();
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
+    const patches = (await requests(page)).filter(
+      (entry) => entry.method === "PATCH"
+    );
+
+    expect(patches.at(-1)?.body).toMatchObject({
+      letterCode: "CONTOH-2",
+      rowVersion: 9
+    });
+  });
+
+  for (const [what, readAgain] of [
+    [
+      "is no longer on the list",
+      (page: Page, list: string) =>
+        answer(page, list, { items: [], nextCursor: null })
+    ],
+    [
+      "cannot be read again",
+      (page: Page, list: string) => force(page, "GET", list, "INTERNAL_ERROR")
+    ]
+  ] as const) {
+    test(`a changed unit that ${what} says that it changed`, async ({
+      page
+    }) => {
+      const id = "00000000-0000-4000-8000-000000000101";
+      const list = "/api/v1/ssk/units";
+
+      await open(page);
+      await page.locator(`[data-ssk-edit-unit="${id}"]`).click();
+      await force(page, "PATCH", `${list}/${id}`, "STALE_VERSION");
+      await readAgain(page, list);
+      await page.locator("#ssk-unit-submit").click();
+
+      await expect(page.locator("#ssk-unit-summary")).toHaveText(
+        "Data sudah berubah. Muat ulang lalu coba lagi."
+      );
+    });
+  }
+
+  test("a unit of a later page is still on the list after it was saved", async ({
+    page
+  }) => {
+    const list = "/api/v1/ssk/units";
+    const { data } = await (
+      await page.request.get(`${harness.origin}${list}`)
+    ).json();
+    const [first] = data.items;
+    const second = {
+      ...first,
+      id: "00000000-0000-4000-8000-000000000199",
+      name: "Unit Contoh 99",
+      letterCode: "LAMA-99"
+    };
+    const pages = async (changed: object = {}) => {
+      await answer(page, list, { items: [first], nextCursor: "next" });
+      await answer(page, list, {
+        items: [{ ...second, ...changed }],
+        nextCursor: null
+      });
+    };
+
+    await pages();
+    await open(page);
+    await page.locator("[data-ssk-more-units]").click();
+    await page.locator(`[data-ssk-edit-unit="${second.id}"]`).click();
+    await pages({ letterCode: "BARU-99" });
+    await page.locator("#ssk-unit-submit").click();
+
+    await expect(page.locator("#ssk-units-flash")).toHaveText(
+      "Unit tersimpan."
+    );
+    await expect(page.locator("#ssk-units-table")).toContainText("BARU-99");
+  });
+
   test("TST-038-2 a Pustu under a technical unit is refused and the lawful parent kind is named", async ({
     page
   }) => {
@@ -655,6 +780,9 @@ test.describe("error codes the server answers (S1/04)", () => {
   const AREAS =
     "/api/v1/ssk/units/00000000-0000-4000-8000-000000000102/service-areas";
 
+  const puts = async (page: Page) =>
+    (await requests(page)).filter((entry) => entry.method === "PUT");
+
   async function saveAreas(page: Page) {
     await open(page);
     await page
@@ -691,14 +819,98 @@ test.describe("error codes the server answers (S1/04)", () => {
     );
   });
 
-  test("STALE_VERSION on the work area asks for a reload", async ({ page }) => {
+  test("a work area that somebody else changed is read again, and the next save goes on from it", async ({
+    page
+  }) => {
+    const codes = page.locator("#ssk-areas-villageCodes");
+
     await saveAreas(page);
+    await codes.fill("99.01.01.2001");
     await force(page, "PUT", AREAS, "STALE_VERSION");
+    await answer(page, AREAS, {
+      unitId: "00000000-0000-4000-8000-000000000102",
+      villages: [{ code: "99.01.01.2009", name: "Desa Contoh 9" }],
+      rowVersion: 7
+    });
+    const release = await hold(page, AREAS, "reads");
+
+    await page.locator("#ssk-areas-submit").click();
+    // Nobody chooses another unit before the answer is there.
+    await expect(page.locator("#ssk-areas-form")).toBeHidden();
+    await expect(page.locator("[inert] #ssk-areas-unit")).toBeVisible();
+    release();
+
+    await expect(page.locator("#ssk-areas-summary")).toHaveText(
+      "Wilayah kerja ini berubah sejak Anda membukanya. Isinya sudah dimuat ulang; periksa lalu coba lagi."
+    );
+    await expect(codes).toHaveValue("99.01.01.2009");
+    await page.locator("#ssk-areas-submit").click();
+    await expect(page.locator("#ssk-areas-flash")).toHaveText(
+      "Wilayah kerja tersimpan."
+    );
+    expect((await puts(page)).at(-1)?.body).toEqual({
+      villageCodes: ["99.01.01.2009"],
+      rowVersion: 7
+    });
+  });
+
+  test("a work area that cannot be read again says that it changed, and keeps what was typed", async ({
+    page
+  }) => {
+    const codes = page.locator("#ssk-areas-villageCodes");
+
+    await saveAreas(page);
+    await codes.fill("99.01.01.2005");
+    await force(page, "PUT", AREAS, "STALE_VERSION");
+    await force(page, "GET", AREAS, "INTERNAL_ERROR");
     await page.locator("#ssk-areas-submit").click();
 
-    await expect(page.locator("#ssk-areas-summary")).toContainText(
+    await expect(page.locator("#ssk-areas-problem")).toHaveText(
       "Data sudah berubah. Muat ulang lalu coba lagi."
     );
+    await page.locator("[data-ssk-retry-areas]").click();
+    // The form is hidden until the answer is there.
+    await expect(codes).toBeVisible();
+    await expect(codes).toHaveValue("99.01.01.2005");
+  });
+
+  test("codes typed for one unit are still there after a look at another, until they are saved", async ({
+    page
+  }) => {
+    const mine = "00000000-0000-4000-8000-000000000102";
+    const other = "00000000-0000-4000-8000-000000000101";
+    const codes = page.locator("#ssk-areas-villageCodes");
+    const typed = "99.01.01.2001\n99.01.01.2009";
+    const look = async (unitId: string, code: string) => {
+      await answer(page, `/api/v1/ssk/units/${unitId}/service-areas`, {
+        unitId,
+        villages: [{ code, name: "Desa Contoh" }],
+        rowVersion: 8
+      });
+      await page.locator("#ssk-areas-unit").selectOption(unitId);
+    };
+
+    await saveAreas(page);
+    await codes.fill(typed);
+    await look(other, "99.01.01.2007");
+    await expect(codes).toHaveValue("99.01.01.2007");
+    // Somebody else saved the first unit meanwhile. The codes were typed on the
+    // version before that, and the server is told so.
+    await look(mine, "99.01.01.2008");
+    await expect(codes).toHaveValue(typed);
+    await page.locator("#ssk-areas-submit").click();
+    await expect(page.locator("#ssk-areas-flash")).toHaveText(
+      "Wilayah kerja tersimpan."
+    );
+    expect((await puts(page)).at(-1)?.body).toEqual({
+      villageCodes: typed.split("\n"),
+      rowVersion: 1
+    });
+
+    await look(other, "99.01.01.2007");
+    await expect(codes).toHaveValue("99.01.01.2007");
+    await look(mine, "99.01.01.2008");
+    await expect(codes).toHaveValue("99.01.01.2008");
   });
 });
 

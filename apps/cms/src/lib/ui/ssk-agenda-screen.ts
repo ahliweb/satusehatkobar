@@ -29,7 +29,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import { createAgendaForm, sayWith } from "./ssk-agenda-form";
 import {
   agendasOnDay,
@@ -58,15 +57,21 @@ import {
   field,
   fill,
   formatCalendarDay,
+  goOnAt,
+  goOnTo,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
   select,
   sharing,
+  standStill,
   styled,
   table,
-  wibToday
+  wibToday,
+  type SubmitContext
 } from "./ssk-ui-kit";
 
 export type SskAgendaListCapabilities = Pick<SskAgendaCapabilities, "create">;
@@ -490,6 +495,7 @@ export function mountSskAgendaList(
         listBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
+      fill(listMore);
     }
     const bounds = state.allDates ? null : monthBounds(state.month);
     const result = await api.listAgendas({
@@ -504,12 +510,16 @@ export function mountSskAgendaList(
     if (generation !== state.generation) return;
 
     if (!result.ok) {
-      listProblem(listBody, result, "data-ssk-retry-agendas", {
-        denied: text.listDenied,
-        loadError: text.listError,
-        retry: say("retry")
-      });
-      fill(listMore);
+      listProblem(
+        more ? listMore : listBody,
+        result,
+        more ? "data-ssk-more-agendas" : "data-ssk-retry-agendas",
+        {
+          denied: text.listDenied,
+          loadError: text.listError,
+          retry: say("retry")
+        }
+      );
 
       return;
     }
@@ -520,6 +530,7 @@ export function mountSskAgendaList(
     state.cursor = result.data.nextCursor;
     if (!more) state.day = null;
     renderAll();
+    if (more) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   // ---- the form ------------------------------------------------------------
@@ -562,7 +573,7 @@ export function mountSskAgendaList(
     const body = createForm.validate();
 
     if (!body) return;
-    const result = await api.createAgenda(body);
+    const result = await standStill(createForm.form, api.createAgenda(body));
 
     if (!result.ok) {
       createForm.showFailure(result);
@@ -624,7 +635,7 @@ export function mountSskAgendaList(
     searchInput.value = "";
     statusSelect.value = "";
     await loadAgendas();
-    searchInput.focus();
+    goOnTo(searchInput);
   });
   onAction("[data-ssk-shift]", async (button) => {
     const next = shiftMonth(state.month, Number(button.dataset.sskShift));
@@ -650,10 +661,13 @@ export function mountSskAgendaList(
     renderList();
   });
   onAction("[data-ssk-clear-day]", () => {
+    const { day } = state;
+
     state.day = null;
     renderCalendar();
     renderDayNote();
     renderList();
+    goOnAt([day]);
   });
   onAction("[data-ssk-more-agendas]", () => loadAgendas(true));
   onAction("[data-ssk-retry-agendas]", () => loadAgendas());

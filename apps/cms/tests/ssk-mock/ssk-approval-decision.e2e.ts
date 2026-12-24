@@ -364,7 +364,7 @@ test.describe("UI-07: the queue", () => {
     );
     await page.goto(`${harness.origin}/approvals`);
     await forceTasks(page, [row(2)]);
-    await page.locator("#ssk-approval-more-button").click();
+    await page.locator("[data-ssk-more]").click();
     await expect(page.locator("#ssk-approval-table tbody tr")).toHaveCount(2);
     const log = only(await requests(page), "GET", TASKS);
 

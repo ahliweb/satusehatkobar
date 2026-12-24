@@ -13,7 +13,6 @@
  * result (with a button that clears the search) and failed. Text nodes are built
  * with DOM calls, never `innerHTML`.
  */
-import { onAction, onSubmit } from "./admin-form-client";
 import {
   SSK_DUTY_ORDER_STATUSES,
   type SskApi,
@@ -31,7 +30,11 @@ import {
   emptyState,
   field,
   fill,
+  goOnAt,
+  goOnTo,
   listProblem,
+  onAction,
+  onSubmit,
   select,
   sharing,
   table
@@ -119,7 +122,11 @@ export function mountSskDutyOrderList(
   function row(item: SskDutyOrderItem): Node[] {
     return [
       el("span", { class: "ssk-code" }, item.trackingCode),
-      el("a", { href: options.detailHref(item.id) }, item.title),
+      el(
+        "a",
+        { href: options.detailHref(item.id), "data-ssk-row": item.id },
+        item.title
+      ),
       el("span", {}, item.unitName),
       el("span", {}, formatPeriod(item.startsOn, item.endsOn)),
       el("span", {}, String(item.memberCount)),
@@ -175,7 +182,6 @@ export function mountSskDutyOrderList(
             {
               type: "button",
               class: "module-toggle",
-              id: "ssk-duty-more",
               "data-ssk-more": ""
             },
             say("loadMore")
@@ -203,11 +209,16 @@ export function mountSskDutyOrderList(
 
     if (generation !== state.generation) return;
     if (!result.ok) {
-      listProblem(body, result, "data-ssk-retry-list", {
-        denied: text.listDenied,
-        loadError: say("listError"),
-        retry: say("retry")
-      });
+      listProblem(
+        append ? more : body,
+        result,
+        append ? "data-ssk-more" : "data-ssk-retry-list",
+        {
+          denied: text.listDenied,
+          loadError: say("listError"),
+          retry: say("retry")
+        }
+      );
 
       return;
     }
@@ -216,6 +227,7 @@ export function mountSskDutyOrderList(
       : result.data.items;
     state.cursor = result.data.nextCursor;
     render();
+    if (append) goOnAt(result.data.items.map(({ id }) => id));
   }
 
   fill(
@@ -255,6 +267,7 @@ export function mountSskDutyOrderList(
     state.status = "";
     state.mine = false;
     await load(false);
+    goOnTo(control("ssk-duty-search"));
   });
   onAction("[data-ssk-more]", () => load(true));
   onAction("[data-ssk-retry-list]", () => load(false));

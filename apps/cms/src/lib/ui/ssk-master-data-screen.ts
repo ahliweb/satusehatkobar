@@ -36,7 +36,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmit, type SubmitContext } from "./admin-form-client";
 import {
   SSK_CAPACITIES,
   SSK_ORG_LEVELS,
@@ -65,7 +64,11 @@ import {
   fill,
   formActions,
   formHeading,
+  goOnAt,
+  goOnTo,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   section,
@@ -78,7 +81,8 @@ import {
   table,
   type FailureWords,
   type FieldErrors,
-  type FieldSpec
+  type FieldSpec,
+  type SubmitContext
 } from "./ssk-ui-kit";
 
 /**
@@ -630,32 +634,49 @@ export function mountSskMasterData(
     syncUnitSelects();
   }
 
+  /** Reads the next page, or the list again as far as it was read before. */
   async function loadUnits(more = false): Promise<void> {
-    if (!more)
+    const known = state.units.length;
+    const units = more ? [...state.units] : [];
+    let cursor = more ? state.unitsCursor : null;
+
+    if (!more) {
       fill(
         unitsBody,
         el("p", { class: "cell-muted", role: "status" }, say("loading"))
       );
-    const result = await api.listUnits({
-      limit: "50",
-      cursor: more ? (state.unitsCursor ?? undefined) : undefined
-    });
-
-    if (!result.ok) {
-      listProblem(unitsBody, result, "data-ssk-retry-units", listWords);
-
-      return;
+      fill(unitsMore);
     }
+    do {
+      const result = await api.listUnits({
+        limit: "50",
+        cursor: cursor ?? undefined
+      });
 
-    state.units = more
-      ? [...state.units, ...result.data.items]
-      : result.data.items;
-    state.unitsCursor = result.data.nextCursor;
+      if (!result.ok) {
+        listProblem(
+          more ? unitsMore : unitsBody,
+          result,
+          more ? "data-ssk-more-units" : "data-ssk-retry-units",
+          listWords
+        );
+
+        return;
+      }
+      units.push(...result.data.items);
+      cursor = result.data.nextCursor;
+    } while (cursor && units.length < known);
+
+    state.units = units;
+    state.unitsCursor = cursor;
     state.unitsLoaded = true;
     renderUnits();
+    if (more) goOnAt(units.slice(known).map(({ id }) => id));
   }
 
   function setEditing(unit: SskUnit | null): void {
+    const left = state.editing;
+
     unitNotices.clear();
     state.editing = unit;
     unitLegend.textContent = unit ? say("formEditUnit") : say("formCreateUnit");
@@ -686,7 +707,8 @@ export function mountSskMasterData(
       unit?.letterheadContact ?? "";
     input(unitForm, "ssk-unit-status").value = unit?.status ?? "active";
     flag(unitSummary, unitForm, unitSpecs, {});
-    if (unit) input(unitForm, "ssk-unit-unitKind").focus();
+    if (unit) goOnTo(input(unitForm, "ssk-unit-unitKind"));
+    else goOnAt([left?.id], "sskEditUnit");
   }
 
   const unitFieldByName: Record<string, string> = Object.fromEntries(
@@ -753,6 +775,16 @@ export function mountSskMasterData(
         });
       } else if (result.code === "STATE_CONFLICT") {
         fieldErrors["ssk-unit-officeId"] = say("errUnitConflict");
+      } else if (result.code === "STALE_VERSION" && state.editing) {
+        const { id, rowVersion } = state.editing;
+
+        await standStill(unitSection, loadUnits());
+        const current = state.units.find(
+          (unit) => unit.id === id && unit.rowVersion !== rowVersion
+        );
+
+        if (current) setEditing(current);
+        general = say(current ? "errUnitReloaded" : "errStale");
       } else if (Object.keys(fieldErrors).length === 0) {
         general = failureText(result, words);
       }
@@ -1096,7 +1128,17 @@ export function mountSskMasterData(
       )
     )
   );
+  const areasCodes = input(areasForm, "ssk-areas-villageCodes");
+  /** Codes that are typed and not saved, by unit, with the version they were typed on. */
+  const typedCodes = new Map<string, { text: string; rowVersion: number }>();
+
   areasForm.hidden = true;
+  areasCodes.addEventListener("input", () => {
+    if (!state.areas) return;
+    const { unitId, rowVersion } = state.areas;
+
+    typedCodes.set(unitId, { text: areasCodes.value, rowVersion });
+  });
 
   function renderAreas(): void {
     areasForm.hidden = !state.areas || !caps.manageUnits;
@@ -1107,9 +1149,9 @@ export function mountSskMasterData(
       return;
     }
 
-    input(areasForm, "ssk-areas-villageCodes").value = state.areas.villages
-      .map((village) => village.code)
-      .join("\n");
+    areasCodes.value =
+      typedCodes.get(state.areas.unitId)?.text ??
+      state.areas.villages.map((village) => village.code).join("\n");
     fill(
       areasBody,
       state.areas.villages.length === 0
@@ -1149,7 +1191,11 @@ export function mountSskMasterData(
       return;
     }
 
-    state.areas = result.data;
+    const typed = typedCodes.get(unitId);
+
+    state.areas = typed
+      ? { ...result.data, rowVersion: typed.rowVersion }
+      : result.data;
     renderAreas();
   }
 
@@ -1170,13 +1216,11 @@ export function mountSskMasterData(
       return;
     }
 
+    const { unitId, rowVersion } = state.areas;
     // The list of units leads to another work area too.
     const result = await standStill(
       root,
-      api.replaceServiceAreas(state.areas.unitId, {
-        villageCodes: codes,
-        rowVersion: state.areas.rowVersion
-      })
+      api.replaceServiceAreas(unitId, { villageCodes: codes, rowVersion })
     );
 
     if (!result.ok) {
@@ -1194,6 +1238,18 @@ export function mountSskMasterData(
           result.details?.reason === "used_by_child"
             ? say("errOutsideParentUsed", { village })
             : say("errOutsideParent", { village });
+      } else if (result.code === "STALE_VERSION") {
+        const typed = typedCodes.get(unitId);
+
+        typedCodes.delete(unitId);
+        await standStill(root, loadAreas(unitId));
+        if (!state.areas) {
+          if (typed) typedCodes.set(unitId, typed);
+          areaNotices.complain(say("errStale"));
+
+          return;
+        }
+        general = say("errAreasReloaded");
       } else {
         Object.assign(
           errors,
@@ -1207,6 +1263,7 @@ export function mountSskMasterData(
       return;
     }
 
+    typedCodes.delete(unitId);
     state.areas = result.data;
     flag(areasSummary, areasForm, areaSpecs, {});
     renderAreas();
@@ -1299,10 +1356,11 @@ export function mountSskMasterData(
   onAction("[data-ssk-retry-holders]", () => loadHolders());
   onAction("[data-ssk-retry-areas]", () => loadAreas(state.areasUnitId));
   onAction("[data-ssk-areas]", async (button) => {
-    const id = button.dataset.sskAreas ?? "";
-    await loadAreas(id);
+    const read = loadAreas(button.dataset.sskAreas ?? "");
+
     areasSelect.scrollIntoView({ block: "center" });
     areasSelect.focus();
+    await read;
   });
   onAction("[data-ssk-revoke]", (button) => {
     const holder = state.holders.find(

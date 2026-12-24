@@ -11,12 +11,15 @@
  * platform's own classes. What those classes leave open is set here through the style
  * object: the page's content policy refuses a style attribute.
  */
+import * as guard from "./admin-form-client";
 import {
   promptStepUpCode,
   STEP_UP_CANCELLED,
   STEP_UP_FAILED
 } from "./commerce-stepup-client";
 import type { SskApiFailure } from "./ssk-api-client";
+
+export type { SubmitContext } from "./admin-form-client";
 
 export type Child = Node | string | null | undefined | false;
 export type Attrs = Record<string, string | boolean | undefined> & {
@@ -219,6 +222,178 @@ export function inView(node: Element): boolean {
   return top >= parseFloat(scrollPaddingBlockStart) && bottom <= innerHeight;
 }
 
+/**
+ * Rule 15 of docs/ssk/ux.md: after an action the keyboard goes on where the action was.
+ * The guard of the platform switches the pressed button off while its request runs, and a
+ * browser takes the focus from a control that is switched off, drawn again or gone. So a
+ * screen binds its actions through `onAction`, `onSubmit` and `onSubmitAll` of this file.
+ */
+const reader = {
+  /** The control outside a dialog that had the keyboard last, and the id of its heading. */
+  control: null as HTMLElement | null,
+  heading: "",
+  /** The actions that have not ended. */
+  running: 0,
+  /** Since the last one began: whether the reader has gone on, and the line told. */
+  movedOn: false,
+  told: null as HTMLElement | null
+};
+
+const usable = (node: unknown): node is HTMLElement =>
+  node instanceof HTMLElement &&
+  node.getClientRects().length > 0 &&
+  !node.matches(":disabled");
+
+/** Nobody has the keyboard. A reader who has gone on elsewhere, or to a dialog, keeps it. */
+export function keyboardIsFree(): boolean {
+  const { activeElement, body } = document;
+
+  return activeElement === body || !usable(activeElement);
+}
+
+function remember(node: EventTarget | null): void {
+  if (!(node instanceof HTMLElement) || node.closest("dialog")) return;
+  const part = node.closest("section[aria-labelledby]");
+
+  reader.control = node;
+  reader.heading = part?.getAttribute("aria-labelledby") ?? "";
+}
+
+const onFocusIn = ({ target }: FocusEvent): void => remember(target);
+
+/** The keys that scroll the page, or take the keyboard to another control. */
+const MOVES = /^(Tab|Home|End|Page|Arrow| )/;
+const CONTROLS = "a, button, input, label, select, textarea";
+
+/**
+ * Notes that the reader goes on: scrolls, or turns to another control. Not by the scroll
+ * event, because a part that is drawn again moves the page as well. What is done in a
+ * dialog leaves the page behind it where it is.
+ */
+const onInput = (event: Event): void => {
+  const goesOn =
+    event.type === "keydown"
+      ? MOVES.test((event as KeyboardEvent).key)
+      : event.type !== "mousedown" ||
+        (event.target as Element).closest(CONTROLS);
+
+  if (goesOn && !document.querySelector("dialog[open]")) reader.movedOn = true;
+};
+
+function focusOn(target: HTMLElement, still = false): void {
+  if (target.tabIndex < 0) target.tabIndex = -1;
+  // The page stays where its message is, or where the reader has gone on to.
+  target.focus({
+    preventScroll: still || usable(reader.told) || reader.movedOn
+  });
+}
+
+/** Takes the keyboard on to `target`, unless the reader has it elsewhere. */
+export function goOnTo(target: HTMLElement | null | undefined): void {
+  if (target && keyboardIsFree()) focusOn(target);
+}
+
+/** The links and buttons about these records or days: a data attribute holds the value. */
+const controlsAbout = (
+  values: readonly (string | null | undefined)[]
+): HTMLElement[] =>
+  [...document.querySelectorAll<HTMLElement>("a, button")].filter(
+    (node) =>
+      usable(node) &&
+      Object.values(node.dataset).some((value) => values.includes(value))
+  );
+
+/**
+ * Takes the keyboard on to the first control on the page that is about one of `values`,
+ * such as the rows that are new. `name` prefers one of the controls of a row.
+ */
+export function goOnAt(
+  values: readonly (string | null | undefined)[],
+  name = ""
+): void {
+  const about = controlsAbout(values);
+
+  goOnTo(about.find((node) => values.includes(node.dataset[name])) ?? about[0]);
+}
+
+/**
+ * Gives the keyboard back to the same control, also when that was drawn again. If it is
+ * gone, then once every action has ended: to another control about the same record, to
+ * the heading of the section, or to the message. `still` keeps the page where it is.
+ */
+export function resume(still = false): void {
+  const { control, heading, running, told } = reader;
+
+  if (!control || !keyboardIsFree()) return;
+  const name = control
+    .getAttributeNames()
+    .find((attribute) => attribute.startsWith("data-ssk-"));
+  const value = name ? control.getAttribute(name)! : "";
+  const same = control.id
+    ? document.getElementById(control.id)
+    : name && document.querySelector(`[${name}="${CSS.escape(value)}"]`);
+  const others = [
+    /^[0-9a-f-]{36}$/.test(value) && controlsAbout([value])[0],
+    document.getElementById(heading),
+    told
+  ];
+  const target = [same, ...(running > 0 ? [] : others)].find(usable);
+
+  if (target) focusOn(target, still);
+}
+
+/** Runs an action of the reader, and gives the keyboard back when it has ended. */
+function followed<T>(
+  handler: (given: T) => void | Promise<void>,
+  pressed: (given: T) => HTMLElement | null
+): (given: T) => Promise<void> {
+  document.addEventListener("focusin", onFocusIn);
+  for (const input of ["wheel", "touchmove", "keydown", "mousedown"])
+    document.addEventListener(input, onInput, { passive: true });
+
+  return async (given) => {
+    // Not every browser moves the focus to a button that is clicked.
+    remember(pressed(given));
+    // An earlier action still runs: the reader has gone on from it to this one.
+    reader.movedOn = reader.running > 0;
+    reader.told = null;
+    reader.running += 1;
+    try {
+      await handler(given);
+    } finally {
+      // Not before the guard has switched the button on again.
+      setTimeout(() => {
+        reader.running -= 1;
+        resume();
+      });
+    }
+  };
+}
+
+export function onAction(
+  selector: string,
+  handler: (button: HTMLButtonElement) => void | Promise<void>
+): void {
+  guard.onAction(
+    selector,
+    followed(handler, (button) => button)
+  );
+}
+
+type SubmitHandler = (context: guard.SubmitContext) => void | Promise<void>;
+
+/** Enter in a field sends the form too: then the reader goes on in that field. */
+const sent = ({ form, submit }: guard.SubmitContext): HTMLElement | null =>
+  form.contains(reader.control) ? null : submit;
+
+export function onSubmit(formId: string, handler: SubmitHandler): void {
+  guard.onSubmit(formId, followed(handler, sent));
+}
+
+export function onSubmitAll(selector: string, handler: SubmitHandler): void {
+  guard.onSubmitAll(selector, followed(handler, sent));
+}
+
 function onceUncovered(tell: () => void): void {
   const open = document.querySelector("dialog[open]");
 
@@ -237,7 +412,7 @@ export type PageNotices = {
   lines: HTMLElement[];
   /** What was done, where the changed row shows it and the page stays in place. */
   note(...message: Child[]): void;
-  /** What was done, brought into view. */
+  /** What was done, brought into view unless the reader has gone on. */
   notify(...message: Child[]): void;
   /** What was refused, brought into view. */
   complain(message: string): void;
@@ -264,7 +439,9 @@ export function pageNotices(flashId: string, problemId: string): PageNotices {
       if (newest.get(line) !== message) return;
       fill(line, ...message);
       line.hidden = false;
-      if (seen) line.scrollIntoView({ block: "nearest" });
+      reader.told = line;
+      if (seen && (line === problem || !reader.movedOn))
+        line.scrollIntoView({ block: "nearest" });
     });
   };
   const clear = (): void => {
@@ -378,7 +555,9 @@ export function showErrors(
     items.length ? el("ul", {}, ...items) : null
   );
   box.hidden = false;
-  box.focus();
+  // A reader who has gone on elsewhere sees it too, and keeps the keyboard.
+  if (keyboardIsFree() || form.contains(document.activeElement)) box.focus();
+  else box.scrollIntoView({ block: "nearest" });
 }
 
 /** The fields that a refusal names, each with the server's words about it. */
@@ -651,7 +830,12 @@ export function dialogBox(
   attrs: Attrs,
   ...children: Child[]
 ): HTMLDialogElement {
-  return styled(el("dialog", attrs, ...children), {
+  const dialog = el("dialog", attrs, ...children);
+
+  // The browser gives the keyboard back only to the very node that had it.
+  dialog.addEventListener("close", () => resume());
+
+  return styled(dialog, {
     "box-sizing": "border-box",
     width: "min(36rem, calc(100vw - 2rem))",
     padding: "var(--sp-5)",

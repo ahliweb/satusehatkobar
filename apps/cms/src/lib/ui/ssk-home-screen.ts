@@ -17,10 +17,17 @@
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import { onAction } from "./admin-form-client";
 import type { SskApi, SskApprovalTask } from "./ssk-api-client";
 import { sayDutyOrder, type SskDutyOrderText } from "./ssk-duty-order-text";
-import { el, emptyState, fill, listProblem, pill, section } from "./ssk-ui-kit";
+import {
+  el,
+  emptyState,
+  fill,
+  listProblem,
+  onAction,
+  pill,
+  section
+} from "./ssk-ui-kit";
 
 export type SskHomeCapabilities = {
   /** The reader decides on duty orders, so approval tasks can wait for them. */

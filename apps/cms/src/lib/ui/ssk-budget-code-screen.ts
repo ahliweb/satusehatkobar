@@ -12,7 +12,6 @@
  * copied onto cost lines and letters. After a save the list is read again, so it
  * stays in the server's order.
  */
-import { onAction, onSubmit } from "./admin-form-client";
 import type {
   SskApi,
   SskApiFailure,
@@ -34,6 +33,8 @@ import {
   formHeading,
   formNote,
   listProblem,
+  onAction,
+  onSubmit,
   pageNotices,
   pill,
   select,
@@ -470,13 +471,6 @@ export function mountSskBudgetCodes(
     if (stillOpen) edit.dialog.close();
     await load(true);
     notices.note(say("saved", { code: result.data.code }));
-    if (stillOpen) {
-      root
-        .querySelector<HTMLElement>(
-          `[data-ssk-budget-edit="${CSS.escape(entry.id)}"]`
-        )
-        ?.focus();
-    }
   }
 
   // ---- the page ------------------------------------------------------------------

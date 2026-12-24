@@ -39,7 +39,6 @@
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
  */
-import { onAction, onSubmitAll } from "./admin-form-client";
 import {
   SSK_COST_COMPONENTS,
   type SskApi,
@@ -98,6 +97,9 @@ import {
   formatCalendarDay,
   formNote,
   inView,
+  keyboardIsFree,
+  onAction,
+  onSubmitAll,
   pageNotices,
   refusedFields,
   section,
@@ -206,6 +208,7 @@ export async function mountSskDutyOrder(
     budgetCodes: [] as SskBudgetCode[],
     budgetState: "none" as BudgetState,
     step: "basics" as WizardStepId,
+    staffSearch: "",
     staff: null as SskStaff[] | null,
     staffFailed: false,
     conflicts: null as SskConflict[] | null,
@@ -330,7 +333,7 @@ export async function mountSskDutyOrder(
       return false;
     }
     await reload();
-    heading()?.focus({ preventScroll: true });
+    land();
     notices.complain(dutyOrderFailureText(failure, say));
 
     return true;
@@ -484,11 +487,14 @@ export async function mountSskDutyOrder(
   const byId = (ids: string[]): HTMLElement | null | undefined =>
     ids.map((id) => document.getElementById(id)).find((node) => node);
 
-  /** Moves the keyboard to the first of these controls that is there, or to the heading. */
+  /**
+   * Goes on at the first of these controls that is there, or at the heading. A reader who
+   * has the keyboard elsewhere keeps it.
+   */
   function land(...ids: string[]): void {
     const target = byId(ids) ?? heading();
 
-    target?.focus({ preventScroll: true });
+    if (keyboardIsFree()) target?.focus({ preventScroll: true });
     // A row of fields is shown as a whole, as far as it fits.
     target?.closest("fieldset")?.scrollIntoView({ block: "nearest" });
     target?.scrollIntoView({ block: "nearest" });
@@ -533,6 +539,8 @@ export async function mountSskDutyOrder(
         startsOn: read("startsOn"),
         endsOn: read("endsOn")
       };
+    } else if (state.step === "members") {
+      state.staffSearch = read("staff-search");
     } else if (state.step === "destinations") {
       draft.destinations = draft.destinations.map((_, index) => ({
         placeText: read(`dest-${index}-placeText`),
@@ -576,8 +584,11 @@ export async function mountSskDutyOrder(
     if (step === "review") previewHost.dataset.loaded = "";
     draw(errors);
     if (panel.contains(document.activeElement)) return;
-    if (saved !== "") notices.notify(saved);
-    else nav.scrollIntoView({ block: "nearest" });
+    if (saved !== "") {
+      // The whole step is new, so it opens in view for a reader who scrolled on too.
+      notices.note(saved);
+      notices.lines[0]!.scrollIntoView({ block: "nearest" });
+    } else nav.scrollIntoView({ block: "nearest" });
     land();
   }
 
@@ -793,7 +804,11 @@ export async function mountSskDutyOrder(
   function membersPanel(): HTMLElement {
     const search = field(
       { id: "ssk-duty-staff-search", label: say("fieldStaffSearch") },
-      el("input", { type: "search", maxlength: "100" }),
+      el("input", {
+        type: "search",
+        maxlength: "100",
+        value: state.staffSearch
+      }),
       say("hintStaff")
     );
     // On a line of its own below the row, so that the button stays level with the field.
