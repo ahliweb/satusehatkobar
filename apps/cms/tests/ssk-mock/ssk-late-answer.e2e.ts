@@ -457,7 +457,8 @@ const LETTER = {
   templateVersion: 1,
   status: "issued",
   revokeReason: null,
-  signedFile: null
+  signedFile: null,
+  replacement: null
 };
 
 async function openLetters(page: Page) {

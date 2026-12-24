@@ -114,6 +114,7 @@ function doc(over: Record<string, unknown> = {}) {
     status: "issued",
     contentSha256: HASH,
     signedFile: null,
+    replacement: null,
     revokeReason: null,
     ...over
   };
@@ -133,6 +134,7 @@ const signedFile = (over: Record<string, unknown> = {}) => ({
   fileSha256: HASH,
   byteSize: 2_097_152,
   scanStatus: "pending",
+  rejectionReason: null,
   uploadedAt: "2027-02-04T04:00:00Z",
   ...over
 });
@@ -792,8 +794,8 @@ test.describe("UI-08: the signed file", () => {
     expect(sent).not.toBeNull();
     expect(Buffer.compare(sent!, pdf)).toBe(0);
     expect(request.headers()["idempotency-key"]).toBeTruthy();
-    await expect(page.locator("#ssk-doc-flash")).toContainText(
-      "sedang diperiksa"
+    await expect(page.locator("#ssk-doc-flash")).toHaveText(
+      "Berkas untuk CONTOH/014/BID-A/2027 diunggah dan sedang diperiksa. Hasilnya tampil di sini."
     );
     await expectInView(page.locator("#ssk-doc-flash"));
     await expect(page.locator("[data-ssk-scan='pending']")).toContainText(
@@ -855,14 +857,19 @@ test.describe("UI-08: the signed file", () => {
     page
   }) => {
     const { orderReads, sign } = await openWaiting(page);
-    const code = await page.locator("#ssk-doc-order-code").elementHandle();
+    const [code, fingerprint] = await Promise.all(
+      ["#ssk-doc-order-code", ".ssk-doc-sha"].map((selector) =>
+        page.locator(selector).elementHandle()
+      )
+    );
 
-    // A letter that still waits says nothing new about its order, whose text stays as it
-    // is under a reader who is copying from it.
+    // A letter that still waits says nothing new, neither about its order nor about itself:
+    // the texts stay as they are under a reader who is copying from them.
     await page.waitForResponse(`**${ORDER_DOCS}`);
     await page.waitForResponse(`**${ORDER_DOCS}`);
     expect(orderReads).toEqual(["issued"]);
     expect(await code!.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await fingerprint!.evaluate((node) => node.isConnected)).toBe(true);
 
     sign();
     await expect(page.locator("#ssk-doc-head")).toContainText("Ditandatangani");
@@ -1017,14 +1024,442 @@ test.describe("UI-08: the signed file", () => {
   test("a rejected file shows its fingerprint, no download, and asks for another file", async ({
     page
   }) => {
-    await openOrder(page, withLetter(signedFile({ scanStatus: "rejected" })));
+    await openOrder(
+      page,
+      withLetter(
+        signedFile({ scanStatus: "rejected", rejectionReason: "encrypted" })
+      )
+    );
     await expect(page.locator("[data-ssk-scan='rejected']")).toContainText(
       "Ditolak oleh pemeriksaan"
+    );
+    await expect(page.locator("[data-ssk-scan='rejected']")).toContainText(
+      HASH
     );
     await expect(page.locator("[data-ssk-download]")).toHaveCount(0);
     await expect(page.locator(`[data-ssk-upload="${ST}"]`)).toHaveText(
       "Unggah berkas lain"
     );
+    // The page tells the result of a check that ended while it was open, not an old one.
+    await expect(page.locator("#ssk-doc-problem")).toBeHidden();
+  });
+
+  const FLASH = "#ssk-doc-flash";
+  const PROBLEM = "#ssk-doc-problem";
+  const [NO_ST, NO_SPD_1, NO_SPD_2, NO_SPD_3] = [14, 21, 22, 23].map(
+    (n) => `CONTOH/0${n}/BID-A/2027`
+  );
+  const REASONS = {
+    encrypted: "PDF ini terkunci. Simpan ulang tanpa kata sandi, lalu unggah.",
+    active_content:
+      "PDF ini memuat skrip, formulir, atau lampiran. Pindai suratnya langsung ke PDF, lalu unggah.",
+    damaged:
+      "Berkas ini rusak atau bukan PDF yang utuh. Pindai ulang suratnya, lalu unggah.",
+    infected:
+      "Pemindai menemukan ancaman di berkas ini. Jangan membukanya; pindai ulang suratnya dari kertas, dan beri tahu admin sistem."
+  };
+  const rejected = (rejectionReason: string, over = {}) =>
+    signedFile({ scanStatus: "rejected", rejectionReason, ...over });
+  const clean = (over = {}) => signedFile({ scanStatus: "clean", ...over });
+  const cellOf = (page: Page, letter: string) =>
+    page
+      .locator("#ssk-doc-table tbody tr")
+      .filter({ has: page.locator(`[data-ssk-number="${letter}"]`) })
+      .locator(".ssk-doc-file");
+
+  /**
+   * The letters of an order, its ST first, every read answered with what `show` said last;
+   * the order says what its ST says. With `poll` null the page looks again as often as it
+   * does for a reader. `refuse` lets the next read fail, and `hold` answers it with what is
+   * true at that moment, but not before the returned function is called.
+   */
+  async function openLetters(
+    page: Page,
+    first: ReturnType<typeof doc>[],
+    poll: number | null = 300
+  ) {
+    let letters = first;
+    let reads = 0;
+    let next = {} as { refused?: true; held?: Promise<void> };
+
+    await page.route(`**${ORDER_DOCS}`, async (route) => {
+      const documents = letters;
+      const { refused, held } = next;
+
+      next = {};
+      reads += 1;
+      await held;
+      await route.fulfill(
+        refused
+          ? { status: 500, json: { success: false } }
+          : { json: ok({ documents }) }
+      );
+    });
+    await page.route(`**${ORDER_PATH}`, (route) =>
+      route.fulfill({ json: ok(order({ status: letters[0]!.status })) })
+    );
+    await openOrder(page, { query: poll === null ? "" : `&poll=${poll}` });
+
+    return {
+      show: (...now: ReturnType<typeof doc>[]) => {
+        letters = now;
+      },
+      refuse: () => {
+        next = { refused: true };
+      },
+      hold: () => {
+        let release = () => {};
+
+        next = { held: new Promise((resolve) => (release = resolve)) };
+
+        return release;
+      },
+      reads: () => reads
+    };
+  }
+
+  /** Uploads a scan for a letter; the server answers with `file`. */
+  async function send(page: Page, letter: string, file = signedFile()) {
+    await page.locator(`[data-ssk-upload="${letter}"]`).click();
+    await page.locator("#ssk-doc-file").setInputFiles({
+      name: "pindaian.pdf",
+      mimeType: "application/pdf",
+      buffer: pdfBytes()
+    });
+    await forceBody(
+      page,
+      "POST",
+      `/api/v1/ssk/documents/${letter}/signed-files`,
+      201,
+      ok(file)
+    );
+    await page.locator("#ssk-doc-upload-send").click();
+  }
+
+  test("TST-027-4: a clean check is told with the number of the letter, in the place of the upload", async ({
+    page
+  }) => {
+    const letters = await openLetters(page, [doc()]);
+
+    letters.show(doc({ signedFile: signedFile() }));
+    await send(page, ST);
+    await expect(page.locator(FLASH)).toContainText("sedang diperiksa");
+
+    letters.show(doc({ status: "signed", signedFile: clean() }));
+    await expect(page.locator(FLASH)).toHaveText(
+      `Berkas untuk ${NO_ST} lolos pemeriksaan. Surat sudah bertanda tangan.`
+    );
+    await expect(page.locator(PROBLEM)).toBeHidden();
+    await expect(page.locator("main")).not.toContainText(/sedang diperiksa/i);
+  });
+
+  test("TST-027-4: a rejection is told with the number, the reason and what to do, and nothing says that the file is being checked", async ({
+    page
+  }) => {
+    const letters = await openLetters(page, [doc()]);
+
+    letters.show(doc({ signedFile: signedFile() }));
+    await send(page, ST);
+    await expect(page.locator(FLASH)).toContainText("sedang diperiksa");
+
+    letters.show(doc({ signedFile: rejected("encrypted") }));
+    await expect(page.locator(PROBLEM)).toHaveText(
+      `Pemeriksaan menolak berkas untuk ${NO_ST}. ${REASONS.encrypted}`
+    );
+    await expect(page.locator(FLASH)).toBeHidden();
+    await expect(cellOf(page, ST)).toContainText(
+      `${REASONS.encrypted} Surat belum bertanda tangan.`
+    );
+    // The hidden line keeps its text, so this asks for what a reader sees.
+    await expect(page.locator("main")).not.toContainText(/sedang diperiksa/i, {
+      useInnerText: true
+    });
+  });
+
+  test("TST-027-4: results that come together are told together, each reason with its letter", async ({
+    page
+  }) => {
+    const waiting = [
+      doc({ signedFile: signedFile() }),
+      ...[1, 2, 3].map((n) =>
+        spd(n, { signedFile: signedFile({ id: ID(751 + n) }) })
+      )
+    ];
+    const letters = await openLetters(page, waiting);
+
+    await expect(page.locator("[data-ssk-scan='pending']")).toHaveCount(4);
+    letters.show(
+      doc({ signedFile: rejected("active_content") }),
+      spd(1, { status: "signed", signedFile: clean({ id: ID(752) }) }),
+      spd(2, { signedFile: rejected("damaged", { id: ID(753) }) }),
+      spd(3, { status: "signed", signedFile: clean({ id: ID(754) }) })
+    );
+    await expect(page.locator(FLASH)).toHaveText(
+      `Berkas untuk ${NO_SPD_1}, ${NO_SPD_3} lolos pemeriksaan. Surat sudah bertanda tangan.`
+    );
+    await expect(page.locator(PROBLEM)).toHaveText(
+      `Pemeriksaan menolak berkas untuk ${NO_ST}. ${REASONS.active_content} ` +
+        `Pemeriksaan menolak berkas untuk ${NO_SPD_2}. ${REASONS.damaged}`
+    );
+  });
+
+  test("TST-027-4: a finding of the scanner says not to open the file", async ({
+    page
+  }) => {
+    await openOrder(page, withLetter(rejected("infected")));
+    await expect(cellOf(page, ST)).toContainText(REASONS.infected);
+  });
+
+  test("TST-027-4: a result that another action already brought in is told as well", async ({
+    page
+  }) => {
+    // On the clock of the test, so the page does not look again before the upload has.
+    await page.clock.install();
+    const letters = await openLetters(
+      page,
+      [doc({ signedFile: signedFile() }), spd(1)],
+      60_000
+    );
+
+    letters.show(
+      doc({ status: "signed", signedFile: clean() }),
+      spd(1, { signedFile: signedFile({ id: ID(752) }) })
+    );
+    await send(page, SPD_1, signedFile({ id: ID(752) }));
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_SPD_1} diunggah dan sedang diperiksa`
+    );
+    await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
+    await page.clock.fastForward(60_000);
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+  });
+
+  test("TST-027-4: a result is told although the letters could not be read after the upload", async ({
+    page
+  }) => {
+    const letters = await openLetters(page, [doc()]);
+
+    letters.refuse();
+    letters.show(doc({ signedFile: signedFile() }));
+    await send(page, ST);
+    await expect(page.locator(FLASH)).toContainText("Hasilnya tampil di sini.");
+    await expect(page.locator("[data-ssk-scan='pending']")).toBeVisible();
+    letters.show(doc({ status: "signed", signedFile: clean() }));
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+  });
+
+  test("TST-027-4: an answer from before the upload that comes after it does not end the wait", async ({
+    page
+  }) => {
+    const signed = doc({ status: "signed", signedFile: clean() });
+    const letters = await openLetters(page, [
+      doc({ signedFile: signedFile() }),
+      spd(1)
+    ]);
+    const looked = letters.reads();
+    const release = letters.hold();
+
+    letters.show(signed, spd(1));
+    await expect.poll(letters.reads).toBe(looked + 1);
+    letters.show(signed, spd(1, { signedFile: signedFile({ id: ID(752) }) }));
+    await send(page, SPD_1, signedFile({ id: ID(752) }));
+    await expect(cellOf(page, SPD_1)).toContainText("Sedang diperiksa");
+
+    release();
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+    await expect(cellOf(page, SPD_1)).toContainText("Sedang diperiksa");
+    letters.show(
+      signed,
+      spd(1, { status: "signed", signedFile: clean({ id: ID(752) }) })
+    );
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_SPD_1} lolos pemeriksaan`
+    );
+  });
+
+  test("TST-027-4: a page that has waited 15 minutes says that it stops, and waits again after the next upload", async ({
+    page
+  }) => {
+    await page.clock.install();
+    const letters = await openLetters(
+      page,
+      [doc({ signedFile: signedFile() })],
+      null
+    );
+
+    await page.clock.fastForward("14:45");
+    await expect.poll(letters.reads).toBe(2);
+    await expect(page.locator(FLASH)).toBeHidden();
+    await page.clock.fastForward("00:20");
+    await expect(page.locator(FLASH)).toHaveText(
+      "Halaman ini berhenti menunggu hasil pemeriksaan. Muat ulang halaman ini nanti untuk melihat hasilnya."
+    );
+    const looked = letters.reads();
+
+    await page.clock.fastForward("05:00");
+    await page.waitForTimeout(300);
+    expect(letters.reads()).toBe(looked);
+
+    letters.show(doc({ signedFile: signedFile({ id: ID(752) }) }));
+    await send(page, ST, signedFile({ id: ID(752) }));
+    await expect(page.locator(FLASH)).toContainText("diunggah");
+    letters.show(doc({ status: "signed", signedFile: clean({ id: ID(752) }) }));
+    await page.clock.fastForward("00:10");
+    await expect(page.locator(FLASH)).toContainText("lolos pemeriksaan");
+  });
+
+  test("TST-027-4: a result that comes with the last look is told, and the page looks once more for the others", async ({
+    page
+  }) => {
+    await page.clock.install();
+    const signed = doc({ status: "signed", signedFile: clean() });
+    const waiting = spd(1, { signedFile: signedFile({ id: ID(752) }) });
+    const letters = await openLetters(
+      page,
+      [doc({ signedFile: signedFile() }), waiting],
+      null
+    );
+
+    await page.clock.fastForward("14:55");
+    await expect.poll(letters.reads).toBe(2);
+    letters.show(signed, waiting);
+    await page.clock.fastForward("00:10");
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+    letters.show(
+      signed,
+      spd(1, { status: "signed", signedFile: clean({ id: ID(752) }) })
+    );
+    await page.clock.fastForward("00:10");
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_SPD_1} lolos pemeriksaan`
+    );
+  });
+
+  test("TST-027-5: a replacement that waits is shown below the file in force, which stays downloadable", async ({
+    page
+  }) => {
+    const inForce = { status: "signed", signedFile: clean() };
+    const better = { id: ID(752), fileSha256: "a".repeat(64) };
+    const letters = await openLetters(page, [
+      doc({ ...inForce, replacement: signedFile(better) })
+    ]);
+    const [file, replacement] = [0, 1].map((n) => cellOf(page, ST).nth(n));
+
+    await expect(file!).toContainText("Diperiksa, bersih");
+    await expect(file!.locator(`[data-ssk-download="${ST}"]`)).toHaveAttribute(
+      "href",
+      `/api/v1/ssk/documents/${ST}/signed-files/${FILE}`
+    );
+    await expect(replacement!).toContainText("Berkas pengganti");
+    await expect(replacement!).toContainText("Sedang diperiksa");
+    await expect(replacement!).toContainText(
+      "Berkas di atas tetap berlaku sampai berkas pengganti ini bersih."
+    );
+
+    letters.show(doc({ ...inForce, replacement: rejected("damaged", better) }));
+    await expect(page.locator(PROBLEM)).toHaveText(
+      `Pemeriksaan menolak berkas untuk ${NO_ST}. ${REASONS.damaged}`
+    );
+    await expect(replacement!).toContainText(
+      `${REASONS.damaged} Berkas yang lama tetap berlaku.`
+    );
+    await expect(page.locator("[data-ssk-download]")).toHaveCount(1);
+    await expect(page.locator("#ssk-doc-table")).not.toContainText(
+      "belum bertanda tangan"
+    );
+  });
+
+  test("TST-027-5: a replacement that turns out clean takes the place of the file in force", async ({
+    page
+  }) => {
+    const better = { id: ID(752), fileSha256: "a".repeat(64) };
+    const letters = await openLetters(page, [
+      doc({
+        status: "signed",
+        signedFile: clean(),
+        replacement: signedFile(better)
+      })
+    ]);
+
+    await expect(cellOf(page, ST)).toHaveCount(2);
+    letters.show(doc({ status: "signed", signedFile: clean(better) }));
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+    await expect(cellOf(page, ST)).toHaveCount(1);
+    await expect(page.locator(".ssk-doc-sha")).toHaveText(better.fileSha256);
+  });
+
+  test("TST-027-6: nobody waits for the file of a letter that was revoked", async ({
+    page
+  }) => {
+    const revoked = {
+      status: "revoked",
+      revokeReason: "Tanggal pelaksanaan salah tercetak."
+    };
+    const letters = await openLetters(
+      page,
+      [
+        doc({ ...revoked, signedFile: signedFile() }),
+        spd(1, {
+          status: "revoked",
+          signedFile: clean({ id: ID(752) }),
+          replacement: signedFile({ id: ID(753) })
+        }),
+        spd(2, {
+          status: "revoked",
+          signedFile: rejected("damaged", { id: ID(754) })
+        })
+      ],
+      50
+    );
+
+    await expect(cellOf(page, ST)).toContainText("Tidak diperiksa");
+    await expect(cellOf(page, ST)).toContainText(
+      "Surat dicabut sebelum berkas ini selesai diperiksa."
+    );
+    // What was in force stays as evidence; what never came into force says nothing more.
+    await expect(cellOf(page, SPD_1)).toHaveCount(1);
+    await expect(cellOf(page, SPD_1)).toContainText("Diperiksa, bersih");
+    await expect(cellOf(page, SPD_2)).toContainText("Ditolak oleh pemeriksaan");
+    await expect(cellOf(page, SPD_2)).not.toContainText("lalu unggah");
+    await expect(page.locator("main")).not.toContainText(/sedang diperiksa/i);
+    await page.waitForTimeout(300);
+    expect(letters.reads()).toBe(1);
+  });
+
+  test("TST-027-6: a letter that is revoked during the check ends the wait without a result", async ({
+    page
+  }) => {
+    const letters = await openLetters(
+      page,
+      [doc({ signedFile: signedFile() })],
+      200
+    );
+
+    // Judged clean and revoked between two looks: the letter is no longer signed.
+    letters.show(
+      doc({
+        status: "revoked",
+        revokeReason: "Tanggal pelaksanaan salah tercetak.",
+        signedFile: clean()
+      })
+    );
+    await expect(page.locator("#ssk-doc-table")).toContainText("Dicabut");
+    const looked = letters.reads();
+
+    await page.waitForTimeout(600);
+    expect(letters.reads()).toBe(looked);
+    await expect(page.locator(FLASH)).toBeHidden();
+    await expect(page.locator(PROBLEM)).toBeHidden();
   });
 
   test("a caller without the update capability is not offered the upload", async ({
@@ -1379,6 +1814,44 @@ test.describe("accessibility and narrow screens", () => {
     });
     await page.locator(`[data-ssk-upload="${ST}"]`).click();
     await expect(page.locator("#ssk-doc-upload-form")).toBeVisible();
+    await checkBoth(page);
+  });
+
+  test("the results of a check, a replacement and a revoked letter's file: axe and 360 px", async ({
+    page
+  }) => {
+    const file = (n: number, over = {}) =>
+      signedFile({ id: ID(750 + n), ...over });
+    const refused = { scanStatus: "rejected", rejectionReason: "infected" };
+    let judged = false;
+
+    await page.route(`**${ORDER_DOCS}`, (route) =>
+      route.fulfill({
+        json: ok({
+          documents: [
+            doc({
+              status: "signed",
+              signedFile: file(1, { scanStatus: "clean" }),
+              replacement: file(2, judged ? refused : {})
+            }),
+            spd(1, {
+              status: judged ? "signed" : "issued",
+              signedFile: file(3, judged ? { scanStatus: "clean" } : {})
+            }),
+            spd(2, { signedFile: file(4) }),
+            spd(3, { status: "revoked", signedFile: file(5) })
+          ]
+        })
+      })
+    );
+    await openOrder(page, {
+      order: order({ status: "signed" }),
+      query: "&poll=300"
+    });
+    await expect(page.locator("[data-ssk-scan='pending']")).toHaveCount(3);
+    judged = true;
+    await expect(page.locator("#ssk-doc-flash")).toBeVisible();
+    await expect(page.locator("#ssk-doc-problem")).toBeVisible();
     await checkBoth(page);
   });
 

@@ -39,7 +39,10 @@ import {
 } from "./ssk-approval-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
-import { issueDocuments } from "../../src/modules/ssk/application/document-issue";
+import {
+  issueDocuments,
+  revokeDocument
+} from "../../src/modules/ssk/application/document-issue";
 import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
 import type { SskFileScanner } from "../../src/modules/ssk/application/file-scanner";
 import {
@@ -95,6 +98,76 @@ const pdf = (label: string): Uint8Array =>
 
 const collect = (tenantId = TENANT, now = new Date()) =>
   collectSskMetrics(getWorkerRoleSql(), tenantId, now);
+
+/** An order without cost, approved and issued by the operator: the id of its letter. */
+async function issueLetter(title?: string): Promise<string> {
+  return getAdminSql().begin(async (tx) => {
+    const issued = await readyOrder(
+      tx,
+      world.users.creatorBidang,
+      world.units.bidang,
+      [world.employments.execBidang],
+      false,
+      title
+    );
+    const first = await submit(
+      tx,
+      world.users.creatorBidang,
+      issued.id,
+      issued.rowVersion
+    );
+
+    if (first.outcome !== "ok") {
+      throw new Error(`submit refused: ${JSON.stringify(first)}`);
+    }
+
+    await approveAllAs(tx, issued.id, [
+      world.users.headBidang,
+      world.users.sekretaris,
+      world.users.kadis
+    ]);
+
+    const rows = (await tx`
+      SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders WHERE id = ${issued.id}::uuid
+    `) as { row_version: number }[];
+    const ctx = await enter(
+      tx,
+      world.users.operatorDinas,
+      "ssk.documents.publish"
+    );
+    const result = await issueDocuments(tx, ctx, issued.id, {
+      datedOn: "2027-02-03",
+      rowVersion: rows[0]!.row_version
+    });
+
+    if (result.outcome !== "ok") {
+      throw new Error(`issue refused: ${JSON.stringify(result)}`);
+    }
+
+    return result.documents[0]!.id;
+  });
+}
+
+/** The operator uploads the signed scan of a letter; it waits for the scanner. */
+async function uploadScan(letter: string, label: string): Promise<void> {
+  const bytes = pdf(label);
+
+  await getAdminSql().begin(async (tx) => {
+    const ctx = await enter(
+      tx,
+      world.users.operatorDinas,
+      "ssk.documents.update"
+    );
+    const uploaded = await uploadSignedFile(tx, ctx, memoryStore(), letter, {
+      bytes,
+      fileSha256: await sha256Hex(bytes)
+    });
+
+    if (uploaded.outcome !== "ok") {
+      throw new Error(`upload refused: ${JSON.stringify(uploaded)}`);
+    }
+  });
+}
 
 async function insertAudit(
   tenantId: string,
@@ -175,50 +248,7 @@ suite("ssk operating signals (S1/25)", () => {
 
     // One order issued as a letter, whose signed scan is uploaded and still pending, and
     // one order submitted and waiting at its first step.
-    await getAdminSql().begin(async (tx) => {
-      const issued = await readyOrder(
-        tx,
-        world.users.creatorBidang,
-        world.units.bidang,
-        [world.employments.execBidang],
-        false
-      );
-      const first = await submit(
-        tx,
-        world.users.creatorBidang,
-        issued.id,
-        issued.rowVersion
-      );
-
-      if (first.outcome !== "ok") {
-        throw new Error(`submit refused: ${JSON.stringify(first)}`);
-      }
-
-      await approveAllAs(tx, issued.id, [
-        world.users.headBidang,
-        world.users.sekretaris,
-        world.users.kadis
-      ]);
-
-      const rows = (await tx`
-        SELECT row_version::int AS row_version FROM awcms_ssk_duty_orders WHERE id = ${issued.id}::uuid
-      `) as { row_version: number }[];
-      const ctx = await enter(
-        tx,
-        world.users.operatorDinas,
-        "ssk.documents.publish"
-      );
-      const result = await issueDocuments(tx, ctx, issued.id, {
-        datedOn: "2027-02-03",
-        rowVersion: rows[0]!.row_version
-      });
-
-      if (result.outcome !== "ok") {
-        throw new Error(`issue refused: ${JSON.stringify(result)}`);
-      }
-
-      documentId = result.documents[0]!.id;
-    });
+    documentId = await issueLetter();
 
     await getAdminSql().begin(async (tx) => {
       const waiting = await readyOrder(
@@ -241,29 +271,7 @@ suite("ssk operating signals (S1/25)", () => {
       }
     });
 
-    const bytes = pdf("tst-metrics");
-
-    await getAdminSql().begin(async (tx) => {
-      const ctx = await enter(
-        tx,
-        world.users.operatorDinas,
-        "ssk.documents.update"
-      );
-      const uploaded = await uploadSignedFile(
-        tx,
-        ctx,
-        memoryStore(),
-        documentId,
-        {
-          bytes,
-          fileSha256: await sha256Hex(bytes)
-        }
-      );
-
-      if (uploaded.outcome !== "ok") {
-        throw new Error(`upload refused: ${JSON.stringify(uploaded)}`);
-      }
-    });
+    await uploadScan(documentId, "tst-metrics");
 
     await getAdminSql()`
       INSERT INTO awcms_tenants (id, tenant_code, tenant_name, legal_name, status, default_locale, default_theme)
@@ -567,6 +575,35 @@ suite("ssk operating signals (S1/25)", () => {
 
     expect(snapshot.ledgerDifference).toBe(2);
     expect(evaluateMetrics(snapshot).alerts).toContain("ledger_mismatch");
+  });
+
+  test("TST-027-6: the scan of a letter that was revoked meanwhile is not waited for", async () => {
+    const letter = await issueLetter("Supervisi dicabut Contoh");
+
+    await uploadScan(letter, "tst-metrics-revoked");
+    const later = new Date(Date.now() + 16 * MINUTE);
+
+    expect((await collect(TENANT, later)).pendingScans).toBe(1);
+
+    await getAdminSql().begin(async (tx) => {
+      const ctx = await enter(tx, world.users.kadis, "ssk.documents.revoke");
+      const revoked = await revokeDocument(
+        tx,
+        ctx,
+        letter,
+        "Tanggal salah tercetak."
+      );
+
+      expect(revoked.outcome).toBe("ok");
+    });
+
+    const snapshot = await collect(TENANT, later);
+
+    expect(snapshot).toMatchObject({
+      pendingScans: 0,
+      oldestPendingScanAgeSeconds: 0
+    });
+    expect(evaluateMetrics(snapshot).alerts).not.toContain("scan_pending");
   });
 
   test("a run writes nothing: no audit row, no row anywhere", async () => {
