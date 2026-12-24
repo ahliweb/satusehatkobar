@@ -3,8 +3,8 @@
  * (`/admin/ssk-agendas`, UI-02) and the agenda detail (`/admin/ssk-agendas/[id]`,
  * UI-03) against the REAL server and database, for REQ-001 to REQ-004
  * (TST-001-1, TST-001-2, TST-002-1 to TST-002-5, TST-003-1, TST-003-2, TST-003-4,
- * TST-004-1 to TST-004-3), and for REQ-082 the agendas on the home screen (`/admin/ssk-home`, UI-01:
- * TST-082-2, TST-082-3).
+ * TST-004-1 to TST-004-3), and for REQ-082 the agendas on the home screen
+ * (`/admin/ssk-home`, UI-01: TST-082-2, TST-082-3).
  *
  * Every scenario drives the page the way an employee or an officer does (the form,
  * the search box, the action buttons, the reason dialog) and then reads the

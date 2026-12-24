@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:88fb79a350775f13972ddb72b7773bb4932443417113b243af70981bd28d6ce0 -->
+<!-- i18n-source-hash: sha256:e534d2bffa97fcd793ff187109fc0f3ebd983476162be6fa51128ce751ba8b40 -->
 
 # `ssk`
 
@@ -77,7 +77,7 @@ Setiap layar dirender di sisi klien dan membaca serta menulis lewat rute modul i
 
 Tombol yang disembunyikan tidak melindungi apa pun, begitu pula pemeriksaan API saja. Kedua lapis memutuskan pertanyaan yang sama: ST mana yang boleh dibaca aktor ini?
 
-1. **Lapis API.** `enterSskActorContext` (`application/ssk-actor-context.ts`) membaca peran aktor (peran tenant bernama `ssk_<id peran>`), menentukan cakupan yang diberikan tiap peran untuk izin itu (`domain/scope.ts`: `all`, `unit` beserta turunannya dalam lembaga yang sama, `own`, `step`, `duty_order`), lalu menyusun keterlihatan. `scopePredicate` di `application/duty-order-directory.ts` menyempitkan setiap kueri ke sana. Id di luar cakupan dijawab `404`, sama persis dengan id yang tidak ada, dan menulis baris audit `ssk.duty_order.read_denied` yang hanya memuat pengenal dan kode (`domain/ssk-audit.ts` menolak selain itu).
+1. **Lapis API.** `enterSskActorContext` (`application/ssk-actor-context.ts`) membaca peran aktor (peran tenant bernama `ssk_<id peran>`), menentukan cakupan yang diberikan tiap peran untuk izin itu (`domain/scope.ts`: `all`, `unit` beserta turunannya dalam lembaga yang sama, `own`, `step`, `duty_order`; pada agenda, pejabat juga menjangkau unit yang sedang ia pimpin menurut register pejabat, tanpa unit di bawahnya: `unit_and_headed`, ALG-007 butir 7), lalu menyusun keterlihatan. `scopePredicate` di `application/duty-order-directory.ts` menyempitkan setiap kueri ke sana. Id di luar cakupan dijawab `404`, sama persis dengan id yang tidak ada, dan menulis baris audit `ssk.duty_order.read_denied` yang hanya memuat pengenal dan kode (`domain/ssk-audit.ts` menolak selain itu).
 2. **Lapis basis data.** Fungsi yang sama menulis pengaturan lokal-transaksi (`ssk.actor_id`, `ssk.scope_all`, `ssk.scope_units`, `ssk.scope_unit_offices` (kantor dari unit dalam cakupan, yang tidak dapat dibaca kebijakan tulis dari tabel yang dilindunginya), `ssk.scope_own`, `ssk.scope_duty_orders`) dengan `set_config(..., true)`. Kebijakan di `sql/9002` membacanya lewat tiga fungsi bantu `STABLE`. Tanpa aktor, setiap tabel mengembalikan nol baris (gagal-tertutup). Fase penyelidikan mencari ST yang aktor ikuti sebagai anggota atau pegang langkahnya sebelum pengaturan cakupan ditulis, dengan predikat aktor yang eksplisit supaya tidak bergantung pada RLS untuk menyempitkan dirinya.
 
 `tests/integration/ssk-rls.integration.test.ts` membuktikan, di bawah peran runtime dengan `FORCE ROW LEVEL SECURITY`, bahwa predikat API dan kebijakan mengembalikan baris yang sama untuk setiap aktor. `tests/integration/ssk-api.integration.test.ts` menjalankan handler nyata; ia berjalan di koneksi superuser, sehingga di sana lapis API yang menyaring.

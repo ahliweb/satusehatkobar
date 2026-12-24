@@ -62,6 +62,7 @@ import {
   type AgendaMove,
   type AgendaView
 } from "../../src/modules/ssk/application/agenda-directory";
+import { createDutyOrder } from "../../src/modules/ssk/application/duty-order-draft";
 import { enterSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
 import type { AgendaWriteInput } from "../../src/modules/ssk/domain/agenda-validation";
 
@@ -361,7 +362,8 @@ type Key =
   | "ssk.agendas.create"
   | "ssk.agendas.update"
   | "ssk.agendas.approve"
-  | "ssk.agendas.cancel";
+  | "ssk.agendas.cancel"
+  | "ssk.duty_orders.create";
 
 function enter(
   tx: Bun.TransactionSQL,
@@ -1666,7 +1668,7 @@ suite("ssk agendas: the database layer", () => {
       });
     });
 
-    test("heading a unit lets nobody write an agenda for it, nor move a draft there", async () => {
+    test("heading a unit lets nobody write an agenda or a duty order for it, nor move a draft there", async () => {
       const acting = await officerFromB(world.units.a, {}, [
         "ssk_pegawai",
         "ssk_pejabat"
@@ -1688,6 +1690,13 @@ suite("ssk agendas: the database layer", () => {
             await enter(tx, acting, "ssk.agendas.update"),
             own.id,
             bodyFor(world.units.a, { rowVersion: own.rowVersion })
+          )
+        ).toEqual({ outcome: "scope_denied" });
+        expect(
+          await createDutyOrder(
+            tx,
+            await enter(tx, acting, "ssk.duty_orders.create"),
+            { unitId: world.units.a, agendaId: null, title: "ST Contoh" }
           )
         ).toEqual({ outcome: "scope_denied" });
       });
