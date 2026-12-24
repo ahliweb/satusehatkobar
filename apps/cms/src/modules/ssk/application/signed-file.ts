@@ -29,7 +29,12 @@
 import { scopePredicate } from "./duty-order-directory";
 import type { SskActorContext } from "./ssk-actor-context";
 import { SskFileStoreError, type SskFileStore } from "./file-store";
-import { MAX_SIGNED_FILE_BYTES, sha256Hex } from "../domain/signed-file";
+import {
+  MAX_SIGNED_FILE_BYTES,
+  rejectionReasonOf,
+  sha256Hex,
+  type RejectionReason
+} from "../domain/signed-file";
 
 export type ScanStatus = "pending" | "clean" | "rejected";
 
@@ -38,6 +43,8 @@ export type SignedFileView = {
   fileSha256: string;
   byteSize: number;
   scanStatus: ScanStatus;
+  /** `null` unless the check rejected the file. */
+  rejectionReason: RejectionReason | null;
   uploadedAt: string;
 };
 
@@ -46,6 +53,7 @@ type FileRow = {
   file_sha256: string;
   byte_size: number;
   scan_status: ScanStatus;
+  scan_reason: string | null;
   created_at: Date | string;
 };
 
@@ -55,29 +63,42 @@ function viewOf(row: FileRow): SignedFileView {
     fileSha256: row.file_sha256,
     byteSize: row.byte_size,
     scanStatus: row.scan_status,
+    rejectionReason:
+      row.scan_status === "rejected"
+        ? rejectionReasonOf(row.scan_reason)
+        : null,
     uploadedAt: new Date(row.created_at).toISOString()
   };
 }
 
+/** What a document shows of its files (REQ-027). */
+export type DocumentFiles = {
+  /** The clean one if there is one, else the newest that is not superseded. */
+  signedFile: SignedFileView | null;
+  /** Next to a clean one: the newest that has not come into force, waiting or rejected. */
+  replacement: SignedFileView | null;
+};
+
 /**
- * The file a document shows: the clean one if there is one, else the newest that is
- * not superseded. Read under the caller's own row level security (the policy of
- * `sql/9024` follows the document). One query for any number of documents.
+ * The files each document shows; a document without any is not in the answer. Read under
+ * the caller's own row level security (the policy of `sql/9024` follows the document). One
+ * query for any number of documents.
  */
 export async function liveSignedFiles(
   tx: Bun.SQL,
   tenantId: string,
   documentIds: readonly string[]
-): Promise<Map<string, SignedFileView>> {
-  const live = new Map<string, SignedFileView>();
+): Promise<Map<string, DocumentFiles>> {
+  const live = new Map<string, DocumentFiles>();
 
   if (documentIds.length === 0) {
     return live;
   }
 
   const rows = (await tx`
-    SELECT DISTINCT ON (f.document_id)
-           f.document_id, f.id, f.file_sha256, f.byte_size, f.scan_status, f.created_at
+    SELECT DISTINCT ON (f.document_id, (f.scan_status = 'clean'))
+           f.document_id, f.id, f.file_sha256, f.byte_size, f.scan_status,
+           f.scan_reason, f.created_at
     FROM awcms_ssk_document_files f
     WHERE f.tenant_id = ${tenantId}
       AND f.document_id = ANY(${tx.array([...documentIds], "uuid")})
@@ -86,7 +107,17 @@ export async function liveSignedFiles(
   `) as (FileRow & { document_id: string })[];
 
   for (const row of rows) {
-    live.set(row.document_id, viewOf(row));
+    const inForce = live.get(row.document_id);
+
+    // The clean file of a document comes first.
+    if (inForce) {
+      inForce.replacement = viewOf(row);
+    } else {
+      live.set(row.document_id, {
+        signedFile: viewOf(row),
+        replacement: null
+      });
+    }
   }
 
   return live;
@@ -213,7 +244,7 @@ export async function recordSignedFile(
         VALUES (${ctx.tenantId}, ${documentId}::uuid, ${check.contentSha256},
                 ${file.storageKey}, ${file.fileSha256}, ${file.byteSize}, 'scan',
                 ${ctx.actorId}::uuid)
-        RETURNING id, file_sha256, byte_size, scan_status, created_at
+        RETURNING id, file_sha256, byte_size, scan_status, scan_reason, created_at
       `) as FileRow[];
 
       return { outcome: "ok" as const, file: viewOf(rows[0]!) };
@@ -239,7 +270,7 @@ export async function getSignedFileView(
   fileId: string
 ): Promise<SignedFileView | null> {
   const rows = (await tx`
-    SELECT f.id, f.file_sha256, f.byte_size, f.scan_status, f.created_at
+    SELECT f.id, f.file_sha256, f.byte_size, f.scan_status, f.scan_reason, f.created_at
     FROM awcms_ssk_document_files f
     JOIN awcms_ssk_documents doc
       ON doc.tenant_id = f.tenant_id AND doc.id = f.document_id

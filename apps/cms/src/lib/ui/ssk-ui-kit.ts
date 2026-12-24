@@ -487,6 +487,8 @@ export type PageNotices = {
   notify(...message: Child[]): void;
   /** What was refused, brought into view. */
   complain(message: string): void;
+  /** What was refused in a check that ended by itself: the page stays in place. */
+  warn(message: string): void;
   clear(): void;
 };
 
@@ -528,6 +530,7 @@ export function pageNotices(flashId: string, problemId: string): PageNotices {
     note: (...message) => tell(flash, message, false),
     notify: (...message) => tell(flash, message),
     complain: (message) => tell(problem, [message]),
+    warn: (message) => tell(problem, [message], false),
     clear
   };
 }

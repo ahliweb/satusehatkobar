@@ -306,6 +306,10 @@ export type SskTemplateWrite = {
 
 export type SskSignedFileScanStatus = "pending" | "clean" | "rejected";
 
+/** Why the check rejected a file, as far as its uploader can act on it. */
+export type SskRejectionReason =
+  "encrypted" | "active_content" | "damaged" | "infected";
+
 /** `SignedFile` of the contract: the uploaded scan of a signed document. */
 export type SskSignedFile = {
   id: string;
@@ -313,6 +317,8 @@ export type SskSignedFile = {
   fileSha256: string;
   byteSize: number;
   scanStatus: SskSignedFileScanStatus;
+  /** `null` unless the check rejected the file. */
+  rejectionReason: SskRejectionReason | null;
   uploadedAt: string;
 };
 
@@ -334,6 +340,8 @@ export type SskDocument = {
   /** SHA-256 of the frozen content of the document. */
   contentSha256: string;
   signedFile: SskSignedFile | null;
+  /** Next to a clean `signedFile`: the one that waits for its check or was rejected. */
+  replacement: SskSignedFile | null;
   revokeReason: string | null;
 };
 

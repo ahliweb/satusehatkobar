@@ -435,6 +435,7 @@ async function readManifest(dir: string) {
     }[];
     files: {
       fileId: string;
+      documentId: string;
       path: string | null;
       withheld: string | null;
       recordedSha256: string;

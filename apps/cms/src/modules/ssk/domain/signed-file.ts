@@ -12,8 +12,10 @@
  *     fingerprint the operator sees.
  *
  * Whether the content is malicious is a different question and belongs to the scanner
- * (S1/21): passing these checks only means "this is shaped like a PDF".
+ * (S1/21): passing these checks only means "this is shaped like a PDF". What the uploader
+ * is told when the check rejects a file is `rejectionReasonOf`.
  */
+import type { PdfRefusal } from "./pdf-inspection";
 
 /** NFR-07: the largest scan accepted, in bytes (10 MiB). */
 export const MAX_SIGNED_FILE_BYTES = 10 * 1024 * 1024;
@@ -90,6 +92,43 @@ function endsWithEofMarker(bytes: Uint8Array): boolean {
 export type SignedFileVerdict =
   | { ok: true; byteSize: number }
   | { ok: false; reason: "empty" | "too_large" | "not_pdf" };
+
+/** Why a file was rejected, as far as its uploader can act on it (contract `SignedFile`). */
+export type RejectionReason =
+  "encrypted" | "active_content" | "damaged" | "infected";
+
+/**
+ * The codes the check gives by itself (`application/file-scan.ts`). Keyed by their types, so
+ * a check that learns to refuse something else does not compile before it says what the
+ * uploader is told.
+ */
+const CHECK_CODES: Record<
+  | PdfRefusal
+  | `type_${Extract<SignedFileVerdict, { ok: false }>["reason"]}`
+  | "fingerprint_mismatch",
+  RejectionReason
+> = {
+  encrypted: "encrypted",
+  script: "active_content",
+  launch_action: "active_content",
+  embedded_file: "active_content",
+  rich_media: "active_content",
+  form_submission: "active_content",
+  type_empty: "damaged",
+  type_too_large: "damaged",
+  type_not_pdf: "damaged",
+  fingerprint_mismatch: "damaged"
+};
+
+/**
+ * Every other code is a finding of the scanner. Its name for it helps nobody who only wants
+ * to upload a letter, so it stays in the database and in the log.
+ */
+export function rejectionReasonOf(code: string | null): RejectionReason {
+  return code !== null && Object.hasOwn(CHECK_CODES, code)
+    ? CHECK_CODES[code as keyof typeof CHECK_CODES]
+    : "infected";
+}
 
 /** Decides, from the content alone, whether the bytes are shaped like a PDF within the ceiling. */
 export function judgeSignedFile(bytes: Uint8Array): SignedFileVerdict {

@@ -857,14 +857,19 @@ test.describe("UI-08: the signed file", () => {
     page
   }) => {
     const { orderReads, sign } = await openWaiting(page);
-    const code = await page.locator("#ssk-doc-order-code").elementHandle();
+    const [code, fingerprint] = await Promise.all(
+      ["#ssk-doc-order-code", ".ssk-doc-sha"].map((selector) =>
+        page.locator(selector).elementHandle()
+      )
+    );
 
-    // A letter that still waits says nothing new about its order, whose text stays as it
-    // is under a reader who is copying from it.
+    // A letter that still waits says nothing new, neither about its order nor about itself:
+    // the texts stay as they are under a reader who is copying from them.
     await page.waitForResponse(`**${ORDER_DOCS}`);
     await page.waitForResponse(`**${ORDER_DOCS}`);
     expect(orderReads).toEqual(["issued"]);
     expect(await code!.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await fingerprint!.evaluate((node) => node.isConnected)).toBe(true);
 
     sign();
     await expect(page.locator("#ssk-doc-head")).toContainText("Ditandatangani");
@@ -1065,7 +1070,8 @@ test.describe("UI-08: the signed file", () => {
   /**
    * The letters of an order, its ST first, every read answered with what `show` said last;
    * the order says what its ST says. With `poll` null the page looks again as often as it
-   * does for a reader.
+   * does for a reader. `refuse` lets the next read fail, and `hold` answers it with what is
+   * true at that moment, but not before the returned function is called.
    */
   async function openLetters(
     page: Page,
@@ -1074,11 +1080,20 @@ test.describe("UI-08: the signed file", () => {
   ) {
     let letters = first;
     let reads = 0;
+    let next = {} as { refused?: true; held?: Promise<void> };
 
-    await page.route(`**${ORDER_DOCS}`, (route) => {
+    await page.route(`**${ORDER_DOCS}`, async (route) => {
+      const documents = letters;
+      const { refused, held } = next;
+
+      next = {};
       reads += 1;
-
-      return route.fulfill({ json: ok({ documents: letters }) });
+      await held;
+      await route.fulfill(
+        refused
+          ? { status: 500, json: { success: false } }
+          : { json: ok({ documents }) }
+      );
     });
     await page.route(`**${ORDER_PATH}`, (route) =>
       route.fulfill({ json: ok(order({ status: letters[0]!.status })) })
@@ -1086,8 +1101,18 @@ test.describe("UI-08: the signed file", () => {
     await openOrder(page, { query: poll === null ? "" : `&poll=${poll}` });
 
     return {
-      show: (...next: ReturnType<typeof doc>[]) => {
-        letters = next;
+      show: (...now: ReturnType<typeof doc>[]) => {
+        letters = now;
+      },
+      refuse: () => {
+        next = { refused: true };
+      },
+      hold: () => {
+        let release = () => {};
+
+        next = { held: new Promise((resolve) => (release = resolve)) };
+
+        return release;
       },
       reads: () => reads
     };
@@ -1145,7 +1170,10 @@ test.describe("UI-08: the signed file", () => {
     await expect(cellOf(page, ST)).toContainText(
       `${REASONS.encrypted} Surat belum bertanda tangan.`
     );
-    await expect(page.locator("main")).not.toContainText(/sedang diperiksa/i);
+    // The hidden line keeps its text, so this asks for what a reader sees.
+    await expect(page.locator("main")).not.toContainText(/sedang diperiksa/i, {
+      useInnerText: true
+    });
   });
 
   test("TST-027-4: results that come together are told together, each reason with its letter", async ({
@@ -1208,6 +1236,53 @@ test.describe("UI-08: the signed file", () => {
     );
   });
 
+  test("TST-027-4: a result is told although the letters could not be read after the upload", async ({
+    page
+  }) => {
+    const letters = await openLetters(page, [doc()]);
+
+    letters.refuse();
+    letters.show(doc({ signedFile: signedFile() }));
+    await send(page, ST);
+    await expect(page.locator(FLASH)).toContainText("Hasilnya tampil di sini.");
+    await expect(page.locator("[data-ssk-scan='pending']")).toBeVisible();
+    letters.show(doc({ status: "signed", signedFile: clean() }));
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+  });
+
+  test("TST-027-4: an answer from before the upload that comes after it does not end the wait", async ({
+    page
+  }) => {
+    const signed = doc({ status: "signed", signedFile: clean() });
+    const letters = await openLetters(page, [
+      doc({ signedFile: signedFile() }),
+      spd(1)
+    ]);
+    const looked = letters.reads();
+    const release = letters.hold();
+
+    letters.show(signed, spd(1));
+    await expect.poll(letters.reads).toBe(looked + 1);
+    letters.show(signed, spd(1, { signedFile: signedFile({ id: ID(752) }) }));
+    await send(page, SPD_1, signedFile({ id: ID(752) }));
+    await expect(cellOf(page, SPD_1)).toContainText("Sedang diperiksa");
+
+    release();
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+    await expect(cellOf(page, SPD_1)).toContainText("Sedang diperiksa");
+    letters.show(
+      signed,
+      spd(1, { status: "signed", signedFile: clean({ id: ID(752) }) })
+    );
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_SPD_1} lolos pemeriksaan`
+    );
+  });
+
   test("TST-027-4: a page that has waited 15 minutes says that it stops, and waits again after the next upload", async ({
     page
   }) => {
@@ -1237,6 +1312,35 @@ test.describe("UI-08: the signed file", () => {
     letters.show(doc({ status: "signed", signedFile: clean({ id: ID(752) }) }));
     await page.clock.fastForward("00:10");
     await expect(page.locator(FLASH)).toContainText("lolos pemeriksaan");
+  });
+
+  test("TST-027-4: a result that comes with the last look is told, and the page waits on for the others", async ({
+    page
+  }) => {
+    await page.clock.install();
+    const signed = doc({ status: "signed", signedFile: clean() });
+    const waiting = spd(1, { signedFile: signedFile({ id: ID(752) }) });
+    const letters = await openLetters(
+      page,
+      [doc({ signedFile: signedFile() }), waiting],
+      null
+    );
+
+    await page.clock.fastForward("14:55");
+    await expect.poll(letters.reads).toBe(2);
+    letters.show(signed, waiting);
+    await page.clock.fastForward("00:10");
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_ST} lolos pemeriksaan`
+    );
+    letters.show(
+      signed,
+      spd(1, { status: "signed", signedFile: clean({ id: ID(752) }) })
+    );
+    await page.clock.fastForward("00:10");
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_SPD_1} lolos pemeriksaan`
+    );
   });
 
   test("TST-027-5: a replacement that waits is shown below the file in force, which stays downloadable", async ({
