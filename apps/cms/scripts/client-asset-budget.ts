@@ -2463,8 +2463,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * 764,764 B of S1/40). The whole delta is the script of that one screen (1,512 B to
  * 4,110 B): it reads three lists instead of one, puts five kinds of rows in the order in
  * which they wait, and says which list is missing. Same rounding rule as the raises above.
+ *
+ * **The top of a duty order of Satu Sehat Kobar S1/42 (derived product) then raises it to
+ * 769,200 B**, MEASURED 769,093 B on a local build of the S1/42 head (+1,731 B over the
+ * 767,362 B of S1/41). It is the chunk that draws the detail (+1,300 B: who has the order,
+ * since when, and why it came back or ended), its rules (+448 B), the list (+153 B) and
+ * the wizard (+151 B); the approval panel lost 323 B, because it no longer reads the
+ * timeline itself. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 767_500;
+export const APP_BUDGET_BYTES = 769_200;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
