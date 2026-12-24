@@ -14,7 +14,7 @@ Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 men
 | -------------------------- | ---------- | ----------------------------------------------------------------------------------------- | --------- |
 | -                          | buat       | pembuat anggota unit                                                                      | draft     |
 | draft                      | ajukan     | isian wajib lengkap                                                                       | proposed  |
-| proposed                   | konfirmasi | pejabat unit yang berlaku (pejabat langkah pertama ALG-003 untuk unit itu), bukan pembuat | confirmed |
+| proposed                   | konfirmasi | pejabat unit yang berlaku, jabatan apa pun (usulan OD-32), bukan pembuat                  | confirmed |
 | proposed                   | kembalikan | pejabat unit, alasan diisi                                                                | draft     |
 | draft, proposed, confirmed | batalkan   | tidak ada ST aktif, alasan diisi                                                          | cancelled |
 | confirmed                  | selesai    | waktu selesai sudah lewat                                                                 | completed |
@@ -340,6 +340,7 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 ### 2026-12-24 - v0.3.12
 
 - ALG-001: tiga isian yang menyebut apa yang boleh dilakukan pembaca atas sebuah agenda, `createdByMe`, `mayDecide`, dan `mayCreateDutyOrder` (REQ-002, REQ-005, #294).
+- ALG-001: konfirmasi menerima jabatan apa pun yang berlaku di unit itu, sebagai usulan OD-32. Sebelumnya tertulis pejabat langkah pertama ALG-003; kodenya tidak pernah begitu.
 
 ### 2026-12-24 - v0.3.11
 
