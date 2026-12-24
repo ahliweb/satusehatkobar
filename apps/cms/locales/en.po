@@ -19494,3 +19494,36 @@ msgstr ""
 
 msgid "Fix"
 msgstr ""
+
+msgid "Its author"
+msgstr ""
+
+msgid "Letter operator"
+msgstr ""
+
+msgid "Now with: {role}, since {when}"
+msgstr ""
+
+msgid "Now with: {role} ({name}), since {when}"
+msgstr ""
+
+msgid "Returned by {role} on {when}."
+msgstr ""
+
+msgid "Rejected by {role} on {when}."
+msgstr ""
+
+msgid "Revoked by {role} on {when}."
+msgstr ""
+
+msgid "The reason could not be loaded right now. Reload this page to read it."
+msgstr ""
+
+msgid "Only its author can change this duty order."
+msgstr ""
+
+msgid "No member yet."
+msgstr ""
+
+msgid "No destination yet."
+msgstr ""

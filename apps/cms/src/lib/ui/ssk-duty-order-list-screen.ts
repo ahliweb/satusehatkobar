@@ -18,6 +18,7 @@ import {
   type SskApi,
   type SskDutyOrderItem
 } from "./ssk-api-client";
+import { holderOf } from "./ssk-approval-logic";
 import { sayDutyOrder, type SskDutyOrderText } from "./ssk-duty-order-text";
 import {
   DUTY_ORDER_STATUS_KEY,
@@ -119,6 +120,17 @@ export function mountSskDutyOrderList(
   const control = <T extends HTMLElement>(id: string): T =>
     form.querySelector<T>(`#${id}`)!;
 
+  /** Who has to act on the order now (REQ-013); the server names the office of a step. */
+  function holder(item: SskDutyOrderItem): string {
+    const who = holderOf(item.status);
+
+    return who === "author"
+      ? say("holderAuthor")
+      : who === "operator"
+        ? say("holderOperator")
+        : (item.activeRoleLabel ?? say("noHolder"));
+  }
+
   function row(item: SskDutyOrderItem): Node[] {
     return [
       el("span", { class: "ssk-code" }, item.trackingCode),
@@ -132,7 +144,7 @@ export function mountSskDutyOrderList(
       el("span", {}, String(item.memberCount)),
       el("span", {}, item.hasCost ? say("costYes") : say("costNo")),
       dutyOrderStatusPill(say, item.status),
-      el("span", {}, item.activeRoleLabel ?? say("noHolder"))
+      el("span", {}, holder(item))
     ];
   }
 

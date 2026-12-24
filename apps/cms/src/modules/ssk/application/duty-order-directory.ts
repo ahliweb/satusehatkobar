@@ -13,9 +13,9 @@
  * The list returns no person at all. The detail returns the executors with the
  * name read from the workforce register and the employee number MASKED (REQ-035),
  * and the destinations (`duty-order-parts.ts`); it never returns a cost figure
- * (REQ-034; the cost lines have their own operation and permission). `holderName`
- * is still `null` and `actorLabel` names the kind of actor (see
- * `domain/ssk-labels.ts`), until the approval slices fill them.
+ * (REQ-034; the cost lines have their own operation and permission). The timeline
+ * names the officials of the approval steps (`duty-order-approval.ts`); whoever caused
+ * an event is named by the kind of actor only (`domain/ssk-labels.ts`).
  */
 import {
   decodeKeysetCursor,
@@ -88,6 +88,8 @@ export type DutyOrder = {
   status: DutyOrderStatus;
   currentRound: number;
   activeStep: { stepNo: number; roleLabel: string; openedAt: string } | null;
+  /** Only its creator changes, submits and cancels an order; an executor reads it. */
+  createdByMe: boolean;
   rowVersion: number;
 };
 
@@ -105,7 +107,8 @@ export type ApprovalStepView = {
 
 export type TimelineEventView = {
   at: string;
-  kind: "created" | "submitted" | "decision" | "issued" | "cancelled";
+  kind:
+    "created" | "submitted" | "decision" | "issued" | "revoked" | "cancelled";
   round: number | null;
   actorLabel: string;
   summary: string;
@@ -315,6 +318,7 @@ type DetailRow = {
   has_cost: boolean;
   status: DutyOrderStatus;
   current_round: number;
+  created_by: string;
   row_version: number;
   active_step_no: number | null;
   active_role_key: string | null;
@@ -338,7 +342,7 @@ export async function getDutyOrder(
            to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on,
            to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on,
            d.has_cost, d.status, d.current_round::int AS current_round,
-           d.row_version,
+           d.created_by, d.row_version,
            st.step_no AS active_step_no, st.role_key AS active_role_key,
            st.opened_at AS active_opened_at
     FROM awcms_ssk_duty_orders d
@@ -394,6 +398,7 @@ export async function getDutyOrder(
             openedAt
           }
         : null,
+    createdByMe: row.created_by === ctx.actorId,
     rowVersion: row.row_version
   };
 }
@@ -413,6 +418,9 @@ type EventRow = {
  * an id `getDutyOrder` already returned, so the scope was checked; the policies
  * check it again on every table read here. The decisions of earlier rounds stay in
  * the events.
+ *
+ * An event is a change of the order's status, so its letters are read from the ST
+ * alone: the SPDs are issued with it, and revoking one of them leaves the order as it is.
  */
 export async function getDutyOrderTimeline(
   tx: Bun.SQL,
@@ -468,6 +476,14 @@ export async function getDutyOrderTimeline(
     FROM awcms_ssk_documents doc
     WHERE doc.tenant_id = ${ctx.tenantId}
       AND doc.duty_order_id = ${dutyOrderId}::uuid
+      AND doc.document_type = 'st'
+    UNION ALL
+    SELECT doc.revoked_at, 'revoked', NULL, NULL, doc.revoke_reason,
+           'final_approver'
+    FROM awcms_ssk_documents doc
+    WHERE doc.tenant_id = ${ctx.tenantId}
+      AND doc.duty_order_id = ${dutyOrderId}::uuid
+      AND doc.document_type = 'st' AND doc.revoked_at IS NOT NULL
     ORDER BY at, kind
   `) as EventRow[];
 
@@ -520,6 +536,15 @@ export async function getDutyOrderTimeline(
             actorLabel: text.issued.actor,
             summary: text.issued.summary,
             reason: null
+          };
+        case "revoked":
+          return {
+            at,
+            kind: "revoked" as const,
+            round: null,
+            actorLabel: roleLabel(row.role_key!),
+            summary: text.revoked.summary,
+            reason: row.reason
           };
         default:
           return {

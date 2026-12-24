@@ -6,7 +6,8 @@
  *
  * It is a chunk of its own, loaded by the controller after the order is read: the
  * controller (`ssk-duty-order-screen.ts`) is close to the per-file budget of the
- * client bundle, and a reader who only edits a draft never needs the timeline.
+ * client bundle. The controller also reads the timeline, because the top of the
+ * screen says from it who has the order now and why it came back.
  *
  * ## What the screen shows, and what it does not decide
  *
@@ -15,14 +16,19 @@
  *   skipped. The screen never works out a flow, a holder or a skip (ALG-003).
  * - **Cancel is a reason and a version.** It sends the version the order was read
  *   at and a reason of 10 to 1000 characters; the server decides whether the order
- *   can still be cancelled. An issued order is not offered the control, and the
- *   note says an official revokes it instead (TST-012-2).
+ *   can still be cancelled. Only the author is offered it (TST-013-5). An issued
+ *   order is not, and the note says an official revokes it instead (TST-012-2).
  * - **The timeline is for readers of the order.** A caller the server refuses is
  *   told so in words; the screen never infers the timeline from the order.
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
-import type { SskApi, SskDutyOrder } from "./ssk-api-client";
+import type {
+  SskApi,
+  SskApiResult,
+  SskDutyOrder,
+  SskTimeline
+} from "./ssk-api-client";
 import { isCancellable, isIssued, reasonIsValid } from "./ssk-approval-logic";
 import { stepsTable, timelineSection } from "./ssk-approval-parts";
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
@@ -34,7 +40,6 @@ import {
   onAction,
   onSubmitAll,
   section,
-  toolLink,
   wordsAbout,
   type AskDialog,
   type PageNotices
@@ -45,20 +50,14 @@ export type ApprovalPanelOptions = {
   api: SskApi;
   /** The order as it is now: every saved step gives it a new version. */
   order: () => SskDutyOrder;
-  /** The reader holds `ssk.duty_orders.cancel`. */
+  /** As read with the order, refusal included. */
+  timeline: SskApiResult<SskTimeline>;
+  /** The reader is the author and holds `ssk.duty_orders.cancel`. */
   canCancel: boolean;
   /** Reads the order again and redraws the screen. */
   reload: () => Promise<unknown>;
   notices: PageNotices;
-  /**
-   * Where the letters of an approved, issued or revoked order open (UI-08). Left
-   * out, the link is not drawn.
-   */
-  documentsHref?: (dutyOrderId: string) => string;
 };
-
-/** The statuses from which an order has letters, or is waiting for them (ALG-002). */
-const LETTER_STATUSES = ["approved", "issued", "signed", "revoked"];
 
 let current: { options: ApprovalPanelOptions; dialog: AskDialog } | null = null;
 let bound = false;
@@ -132,11 +131,11 @@ function bindOnce(): void {
  * Draws the timeline of an order and, when the reader may and the status allows,
  * the control that cancels it.
  */
-export async function mountApprovalPanel(
+export function mountApprovalPanel(
   host: HTMLElement,
   options: ApprovalPanelOptions
-): Promise<void> {
-  const { say, api } = options;
+): void {
+  const { say, timeline } = options;
   const order = options.order();
   const dialog = askDialog(
     "ssk-cancel",
@@ -182,46 +181,28 @@ export async function mountApprovalPanel(
       )
     );
   }
-  const letters =
-    options.documentsHref && LETTER_STATUSES.includes(order.status)
-      ? el(
-          "p",
-          { id: "ssk-duty-documents" },
-          toolLink(say("openLetters"), {
-            id: "ssk-duty-documents-link",
-            href: options.documentsHref(order.id)
-          })
-        )
-      : null;
-  const timeline = el(
-    "div",
-    { id: "ssk-duty-timeline-host" },
-    el("p", { class: "cell-muted", role: "status" }, say("loading"))
+  fill(
+    host,
+    control,
+    el(
+      "div",
+      { id: "ssk-duty-timeline-host" },
+      timeline.ok
+        ? timelineSection(say, timeline.data)
+        : el(
+            "p",
+            {
+              id: "ssk-duty-timeline-problem",
+              class: "state-notice state-notice--error",
+              role: "alert"
+            },
+            timeline.code === "ACCESS_DENIED"
+              ? say("timelineDenied")
+              : say("timelineFailed")
+          )
+    ),
+    dialog.dialog
   );
-
-  fill(host, letters, control, timeline, dialog.dialog);
-
-  const result = await api.getDutyOrderTimeline(order.id);
-
-  if (!result.ok) {
-    fill(
-      timeline,
-      el(
-        "p",
-        {
-          id: "ssk-duty-timeline-problem",
-          class: "state-notice state-notice--error",
-          role: "alert"
-        },
-        result.code === "ACCESS_DENIED"
-          ? say("timelineDenied")
-          : say("timelineFailed")
-      )
-    );
-
-    return;
-  }
-  fill(timeline, timelineSection(say, result.data));
 }
 
 /**

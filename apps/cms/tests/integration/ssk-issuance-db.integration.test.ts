@@ -124,7 +124,7 @@ const ISSUED_EVENT = {
   actorLabel: "Operator surat",
   summary: "Dokumen diterbitkan",
   reason: null
-};
+} as const;
 
 /** The standard structure of the two letters, as the template screen offers it. */
 const ST_BLOCKS = STANDARD_BLOCKS.st.map((kind) => ({ kind }));

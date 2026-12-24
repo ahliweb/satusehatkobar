@@ -1132,7 +1132,7 @@ test.describe("the top of a duty order (UI-04 to UI-07)", () => {
     await forceTimeline(page, [], [event({ reason: written })]);
     await openOrder(page, { status: "returned" });
     await expect
-      .poll(() => reasonBox(page).evaluate((node) => node.innerText))
+      .poll(() => reasonBox(page).innerText())
       .toContain(`Alasan: ${written}`);
     await noHorizontalScroll(page);
   });

@@ -90,6 +90,8 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     colCost: t("Cost"),
     colHolder: t("Now with"),
     noHolder: t("No one"),
+    holderAuthor: t("Its author"),
+    holderOperator: t("Letter operator"),
     loadMore: t("Load more"),
     listEmpty: t("There are no duty orders yet."),
     listNoResults: t("No duty order matches your search."),
@@ -149,6 +151,16 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     codeLabel: t("Tracking code"),
     roundLabel: t("Round {n}"),
     withRole: t("Now with: {role}"),
+    withRoleSince: t("Now with: {role}, since {when}"),
+    withNameSince: t("Now with: {role} ({name}), since {when}"),
+    returnedBy: t("Returned by {role} on {when}."),
+    rejectedBy: t("Rejected by {role} on {when}."),
+    cancelledBy: t("Cancelled by its author on {when}."),
+    revokedBy: t("Revoked by {role} on {when}."),
+    reasonGiven: t("Reason: {reason}"),
+    reasonUnknown: t(
+      "The reason could not be loaded right now. Reload this page to read it."
+    ),
     noteDraft: t("A draft can be changed until it is submitted."),
     noteReturned: t(
       "This duty order was returned for changes. Fix it and submit it again."
@@ -157,6 +169,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "This duty order can no longer be changed here. Its status is {status}."
     ),
     noteNoUpdate: t("You can read this duty order but not change it."),
+    noteNotAuthor: t("Only its author can change this duty order."),
     fromAgenda: t("This duty order comes from an agenda."),
     noAgenda: t("This duty order has no agenda, so it needs a basis."),
 
@@ -197,6 +210,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     isLead: t("Team lead"),
     membersCaption: t("Members of the duty order"),
     noMembers: t("No member yet. Find an employee above and add them."),
+    noMembersYet: t("No member yet."),
     alreadyMember: t("{name} is already a member."),
     membersLimit: t("A duty order has at most 100 members."),
     errMembersRequired: t("Choose at least one member."),
@@ -220,6 +234,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "The date must be inside the period of the duty order ({from} to {to})."
     ),
     errDestinationsRequired: t("Add at least one destination."),
+    noDestinationsYet: t("No destination yet."),
     savedDestinations: t("The destinations were saved."),
     destinationsLimit: t("A duty order has at most 30 destinations."),
 
