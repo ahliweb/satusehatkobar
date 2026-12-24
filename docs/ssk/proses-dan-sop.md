@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.6`
-- Last updated: `2026-12-23`
-- Changeset: `SOP-010 baru: memasang logo kop surat (REQ-080, #251). Sebelumnya: SOP-009 baru: mengisi daftar sumber dana dan kode rekening (REQ-079, #260). Sebelumnya: SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
+- Version: `v0.1.7`
+- Last updated: `2026-12-24`
+- Changeset: `SOP-002: peran dan faktor kedua Plt atau Plh, dan agenda yang terbuka baginya (OD-31, #292). Sebelumnya: SOP-010 baru: memasang logo kop surat (REQ-080, #251). Sebelumnya: SOP-009 baru: mengisi daftar sumber dana dan kode rekening (REQ-079, #260). Sebelumnya: SOP-002: jadwal tinjauan register menunjuk OD-29. Sebelumnya: SOP-008: mutasi boleh dicatat sebelum harinya (#254). Sebelumnya: SOP-008 baru: mencatat pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). SOP-002 langkah 4: kode autentikator, bukan kata sandi. Sebelumnya: Tugas mendesak: tidak ada jalur mendesak; terlambat sesudah 2 hari kerja (OD-07). Sebelumnya: Langkah 7: model proses dan prosedur kerja slice S1, E1, dan E2, belum disahkan.`
 
 Naskah ini draf teknis. SOP resmi disahkan pejabat berwenang dengan nomor dan tanda tangan; agen dan pengembang tidak mengisinya.
 
@@ -75,7 +75,10 @@ Warna tinta dan letak paraf mengikuti Perbup 7/2025 Pasal 26, 35, dan 36 ([naska
 2. Buka Unit dan pejabat, pilih jabatannya.
 3. Isi nama, kapasitas, nomor keputusan, tanggal mulai, dan tanggal akhir.
 4. Masukkan kode dari aplikasi autentikator.
-5. Beri tahu pejabat yang ditunjuk.
+5. Pastikan akunnya berperan Pejabat dan sudah mendaftarkan faktor kedua. Tanpa keduanya ia tidak dapat memutuskan.
+6. Beri tahu pejabat yang ditunjuk.
+
+Penempatannya di data kepegawaian tidak perlu diubah. Selama masa jabatannya, Plt atau Plh kepala unit melihat dan memutuskan agenda unit itu; sesudahnya agenda itu tertutup lagi baginya (OD-31).
 
 Register ditinjau auditor setiap (ditetapkan pemilik; belum ditetapkan, OD-29) untuk mengurangi THR-003.
 
@@ -159,6 +162,10 @@ Admin lembaga dinas memasang logo daerah; admin puskesmas atau UPTD memasang log
 Mengganti atau melepas logo hanya berlaku bagi surat yang terbit sesudahnya. Bila sebuah surat terlanjur terbit dengan logo yang salah dan harus diganti, ikuti SOP-003.
 
 ## Changelog
+
+### 2026-12-24 - v0.1.7
+
+- SOP-002: langkah baru untuk peran dan faktor kedua; penempatan tidak perlu diubah karena agenda unit yang dipimpin terbuka selama masa jabatannya (OD-31, #292).
 
 ### 2026-12-23 - v0.1.6
 

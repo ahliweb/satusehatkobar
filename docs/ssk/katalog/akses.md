@@ -4,16 +4,17 @@
 
 ## Cakupan
 
-| Cakupan | Arti |
-| --- | --- |
-| Milik sendiri | pembuat atau pelaksana catatan itu |
-| Unit | unit penugasan pengguna dan unit di bawahnya dalam lembaga yang sama |
-| Langkah aktif | pengguna memegang jabatan langkah yang sedang aktif atau pernah memutuskannya |
-| Lembaga | seluruh unit dalam lembaga pengguna: dinas, atau satu UPTD/puskesmas |
-| Semua unit | seluruh unit dalam tenant |
-| Dituju | kunjungan tamu yang menyebut pengguna sebagai pegawai yang dituju |
-| Titik QR | hanya titik buku tamu pada kode QR yang dipindai, dan hanya kunjungan yang dibuat oleh sesi tamu itu |
-| Wilayah | hanya ringkasan yang dibagikan ke wilayah akun, wilayah di atasnya, atau di bawahnya; dibatasi lagi oleh jenjang di spec/organization.yaml |
+| Cakupan | Di matriks | Arti |
+| --- | --- | --- |
+| Milik sendiri | `milik` | pembuat atau pelaksana catatan itu |
+| Unit | `unit` | unit penugasan pengguna dan unit di bawahnya dalam lembaga yang sama |
+| Unit dan unit yang dipimpin | `unit_and_headed` | cakupan Unit, ditambah setiap unit yang jabatan kepalanya sedang dipegang pengguna di register pejabat (definitif, Plt, atau Plh), selama masa jabatannya dan tanpa unit di bawahnya (ALG-007 butir 7, OD-31) |
+| Langkah aktif | `langkah` | pengguna memegang jabatan langkah yang sedang aktif atau pernah memutuskannya |
+| Lembaga | `lembaga` | seluruh unit dalam lembaga pengguna: dinas, atau satu UPTD/puskesmas |
+| Semua unit | `semua` | seluruh unit dalam tenant |
+| Dituju | `dituju` | kunjungan tamu yang menyebut pengguna sebagai pegawai yang dituju |
+| Titik QR | `titik` | hanya titik buku tamu pada kode QR yang dipindai, dan hanya kunjungan yang dibuat oleh sesi tamu itu |
+| Wilayah | `wilayah` | hanya ringkasan yang dibagikan ke wilayah akun, wilayah di atasnya, atau di bawahnya; dibatasi lagi oleh jenjang di spec/organization.yaml |
 
 ## Peran
 
@@ -35,11 +36,11 @@ Sel berisi cakupan terluas. Tanda - berarti ditolak. Bintang berarti perlu verif
 
 | Izin | Pegawai | Pejabat | Keuangan | Operator surat | Admin lembaga | Auditor | Petugas buku tamu | Tamu lewat QR | Mitra wilayah |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ssk.agendas.read` | unit | unit | unit | lembaga | lembaga | semua | - | - | - |
+| `ssk.agendas.read` | unit | unit_and_headed | unit | lembaga | lembaga | semua | - | - | - |
 | `ssk.agendas.create` | unit | - | - | - | - | - | - | - | - |
 | `ssk.agendas.update` | milik | - | - | - | - | - | - | - | - |
-| `ssk.agendas.approve` † | - | unit | - | - | - | - | - | - | - |
-| `ssk.agendas.cancel` | milik | unit | - | - | - | - | - | - | - |
+| `ssk.agendas.approve` † | - | unit_and_headed | - | - | - | - | - | - | - |
+| `ssk.agendas.cancel` | milik | unit_and_headed | - | - | - | - | - | - | - |
 | `ssk.duty_orders.read` | milik | langkah | lembaga | lembaga | lembaga | semua | - | - | - |
 | `ssk.duty_orders.create` | unit | - | - | - | - | - | - | - | - |
 | `ssk.duty_orders.update` | milik | - | - | - | - | - | - | - | - |

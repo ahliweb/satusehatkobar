@@ -45,10 +45,11 @@ Sistem HARUS mensyaratkan konfirmasi pejabat unit sebelum sebuah agenda dapat me
 - **TST-002-2:** Given agenda dibuat oleh pejabat unit A sendiri, When ia mencoba mengonfirmasinya, Then sistem menolak dan menyebut pejabat lain yang berwenang.
 - **TST-002-3:** Given agenda yang diajukan, When pejabat unit mengembalikannya dengan alasan, Then pembuatnya melihat di daftar bahwa drafnya dikembalikan dan membaca alasan, waktu, serta pihaknya di detail agenda.
 - **TST-002-4:** Given draf yang dikembalikan, When pembuatnya mengubah lalu mengajukannya lagi, Then alasan pengembaliannya tetap terbaca oleh pejabat yang meninjaunya sampai agendanya dikonfirmasi.
+- **TST-002-5:** Given agenda usulan unit A dan Plh kepala unit A yang bekerja di unit lain, When ia mengonfirmasi atau mengembalikannya dalam masa jabatannya, Then keputusannya berlaku sama dengan keputusan kepala definitif.
 
 ### REQ-003 Mencari agenda
 
-Sistem HARUS menampilkan agenda dalam cakupan unit pengguna sebagai daftar yang dapat dicari dan sebagai kalender bulanan.
+Sistem HARUS menampilkan agenda dalam cakupan pengguna, termasuk agenda unit yang sedang ia pimpin, sebagai daftar yang dapat dicari dan sebagai kalender bulanan.
 
 - **Persona:** PSN-01
 - **Prioritas:** Must
@@ -56,6 +57,8 @@ Sistem HARUS menampilkan agenda dalam cakupan unit pengguna sebagai daftar yang 
 
 - **TST-003-1:** Given 3 agenda unit A dan 2 agenda unit B pada bulan yang sama, When pegawai unit A membuka daftar, Then hanya 3 agenda tampil.
 - **TST-003-2:** Given kata kunci yang tidak cocok dengan agenda mana pun, When ia mencari, Then tampil keadaan tanpa hasil dengan tombol Hapus pencarian.
+- **TST-003-3:** Given Plt kepala unit A yang bekerja di unit B, When ia membuka daftar agenda dalam masa jabatannya, Then agenda unit A tampil bersama agenda dalam cakupan unit B, sedangkan agenda unit di bawah unit A tidak tampil.
+- **TST-003-4:** Given masa jabatan kepala unit A yang belum mulai, sudah habis, atau diakhiri lebih awal, When pemegangnya yang bekerja di unit lain membuka daftar agenda atau tautan sebuah agenda unit A, Then agenda itu tidak tampil dan tautannya dijawab tidak ditemukan.
 
 ### REQ-004 Membatalkan agenda
 
@@ -68,6 +71,7 @@ Sistem HARUS menolak pembatalan agenda yang masih memiliki Surat Tugas aktif.
 - **TST-004-1:** Given agenda dikonfirmasi tanpa ST, When pembuatnya membatalkan dengan alasan, Then status menjadi dibatalkan dan alasannya tersimpan.
 - **TST-004-2:** Given agenda dengan satu ST yang sedang ditinjau, When pembuatnya membatalkan, Then sistem menolak dan menampilkan kode pelacakan ST tersebut.
 - **TST-004-3:** Given agenda yang dibatalkan pejabat unit, When pembuatnya membukanya, Then alasan pembatalan, waktunya, dan pihak yang membatalkannya tampil.
+- **TST-004-4:** Given agenda unit A tanpa ST aktif, When Plh kepala unit A yang bekerja di unit lain membatalkannya dengan alasan dalam masa jabatannya, Then status menjadi dibatalkan dan alasannya tersimpan.
 
 ## CAP-02 Penugasan (ST dan SPD)
 

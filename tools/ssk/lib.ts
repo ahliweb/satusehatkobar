@@ -390,7 +390,7 @@ export function renderCatalog(spec: Spec): Record<string, string> {
   ]);
   const access = page("Matriks akses", "`docs/ssk/spec/access.yaml`", [
     "## Cakupan",
-    table(["Cakupan", "Arti"], spec.scopes.map((s) => [s.name, s.rule])),
+    table(["Cakupan", "Di matriks", "Arti"], spec.scopes.map((s) => [s.name, code(s.id), s.rule])),
     "## Peran",
     table(["Peran", "Catatan"], spec.roles.map((r) => [r.name, r.note])),
     "## Izin per peran",
