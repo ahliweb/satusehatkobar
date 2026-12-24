@@ -272,10 +272,14 @@ async function approvedOrder(
   return approve(tx, order, options.withCost);
 }
 
+/** Of a test whose own COMMIT ends the request, and so has to run the rules kept for it. */
+const COMMITS = { commits: true };
+
 async function issue(
   tx: Bun.TransactionSQL,
   order: { id: string; rowVersion: number },
-  by = world.users.operatorDinas
+  by = world.users.operatorDinas,
+  { commits } = { commits: false }
 ): Promise<IssueOutcome> {
   const ctx = await enter(tx, by, "ssk.documents.publish");
   const result = await issueDocuments(tx, ctx, order.id, {
@@ -283,7 +287,7 @@ async function issue(
     rowVersion: order.rowVersion
   });
 
-  await endRequest(tx);
+  if (!commits) await endRequest(tx);
 
   return result;
 }
@@ -306,12 +310,13 @@ async function revoke(
   tx: Bun.TransactionSQL,
   by: string,
   documentId: string,
-  reason = REASON
+  reason = REASON,
+  { commits } = { commits: false }
 ) {
   const ctx = await enter(tx, by, "ssk.documents.revoke");
   const result = await revokeDocument(tx, ctx, documentId, reason);
 
-  await endRequest(tx);
+  if (!commits) await endRequest(tx);
 
   return result;
 }
@@ -608,7 +613,7 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       });
     });
 
-    test("TST-026-1: the ST and the three SPD are kept when each step commits, and one revocation ends them all", async () => {
+    test("TST-026-1: the ST and the three SPD are kept once their issue commits, and one committed revocation ends them all", async () => {
       // As in production: every request is a transaction of its own that is closed.
       const request = <T>(fn: (tx: Bun.TransactionSQL) => Promise<T>) =>
         withTenantOrThrow(getRuntimeSql(), TENANT, fn);
@@ -633,7 +638,9 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           title: "Perjalanan Contoh Bertiga"
         })
       );
-      const result = await request((tx) => issue(tx, order));
+      const result = await request((tx) =>
+        issue(tx, order, world.users.operatorDinas, COMMITS)
+      );
 
       if (result.outcome !== "ok") {
         throw new Error(`issue refused: ${JSON.stringify(result)}`);
@@ -670,7 +677,7 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
 
       // Revoking the ST ends the three SPD and the order with it, in one transaction.
       const revoked = await request((tx) =>
-        revoke(tx, world.users.kadis, result.documents[0]!.id)
+        revoke(tx, world.users.kadis, result.documents[0]!.id, REASON, COMMITS)
       );
 
       expect(revoked.outcome).toBe("ok");
@@ -699,7 +706,9 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       ];
       const results = await Promise.all(
         orders.map((order) =>
-          withTenantOrThrow(getRuntimeSql(), TENANT, (tx) => issue(tx, order))
+          withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
+            issue(tx, order, world.users.operatorDinas, COMMITS)
+          )
         )
       );
 

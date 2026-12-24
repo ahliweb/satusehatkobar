@@ -113,7 +113,7 @@ Dalam transaksi penerbitan:
 4. Untuk SPD, ulangi per pelaksana menurut `sort_no`.
 5. Bekukan cuplikan, hitung sidik jari, dan simpan dokumen.
 
-Bila transaksi gagal, pencacah ikut batal sehingga tidak ada nomor yang hilang. Saat transaksi ditutup, basis data memeriksa bahwa pencacah setiap deret sama dengan nomor tertingginya di buku nomor. Yang dibandingkan adalah pencacah pada akhir transaksi, karena satu penerbitan mengambil satu nomor SPD untuk setiap pelaksana dari deret yang sama. Pencabutan mengubah status nomor menjadi `void` dan tidak menurunkan pencacah. Tahun mengikuti tanggal WIB saat terbit.
+Bila transaksi gagal, pencacah ikut batal sehingga tidak ada nomor yang hilang. Saat transaksi ditutup, basis data memeriksa setiap deret yang pencacahnya diubah transaksi itu: pencacahnya harus sama dengan nomor tertinggi deret itu di buku nomor. Yang dibandingkan adalah pencacah pada akhir transaksi, karena satu penerbitan mengambil satu nomor SPD untuk setiap pelaksana dari deret yang sama. Pencabutan mengubah status nomor menjadi `void` dan tidak menurunkan pencacah. Tahun mengikuti tanggal WIB saat terbit.
 
 Perbup 7/2025 Pasal 22 menyerahkan penomoran ke aturan lain, sehingga pola resmi belum diketahui (OD-03). Contoh di dokumen dan prototipe berawalan `CONTOH/` supaya tidak disangka nomor sah.
 
