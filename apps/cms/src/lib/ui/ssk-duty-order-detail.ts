@@ -23,7 +23,8 @@ import {
 import {
   formatMoney,
   isEditable,
-  longerThanAgenda
+  longerThanAgenda,
+  plainDecimal
 } from "./ssk-duty-order-logic";
 import type { SayDutyOrder, SskDutyOrderTextKey } from "./ssk-duty-order-text";
 import {
@@ -305,7 +306,7 @@ export function createDutyOrderDetail(
             el("span", {}, say(COMPONENT_KEY[line.component])),
             el("span", {}, member ? member.name : say("memberShared")),
             el("span", {}, line.fundingSource),
-            el("span", {}, `${line.quantity} ${line.unitLabel}`),
+            el("span", {}, `${plainDecimal(line.quantity)} ${line.unitLabel}`),
             el("span", {}, formatMoney(line.unitPrice)),
             el("span", {}, formatMoney(line.amount))
           ];

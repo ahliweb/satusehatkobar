@@ -28,7 +28,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView } from "./helpers";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -479,6 +479,92 @@ test.describe("UI-08: issuing the letters", () => {
     ).toHaveAttribute("href", "/templates");
   });
 
+  const lettersOfAll = () => [doc(), spd(1), spd(2), spd(3)];
+
+  for (const [what, documents] of [
+    ["before the letters exist", []],
+    ["once the letters exist", lettersOfAll()]
+  ] as const) {
+    test(`a reader who cannot issue is not told about templates and signers, ${what}`, async ({
+      page
+    }) => {
+      await openOrder(page, {
+        query: "&without=publish",
+        documents: [...documents]
+      });
+      await expect(page.locator("#ssk-doc-checks")).toHaveCount(0);
+
+      // Most roles may read neither list, so the screen does not ask for them either.
+      const log = await requests(page);
+
+      expect(only(log, "GET", TEMPLATES)).toHaveLength(0);
+      expect(only(log, "GET", HOLDERS)).toHaveLength(0);
+    });
+  }
+
+  test("what issuing needs leaves together with the form, once the letters are issued", async ({
+    page
+  }) => {
+    await openOrder(page);
+    await expect(page.locator("#ssk-doc-issuers")).toBeVisible();
+    await forceBody(
+      page,
+      "POST",
+      ORDER_DOCS,
+      201,
+      ok({ documents: lettersOfAll() })
+    );
+    // The order cannot be read again at that moment, so the page still holds it as approved.
+    await forceError(page, "GET", ORDER_PATH, 500, "INTERNAL_ERROR");
+    await page.locator("#ssk-doc-issue-send").click();
+    await expect(page.locator("[data-ssk-number]")).toHaveCount(4);
+    await expect(page.locator("#ssk-doc-checks")).toHaveCount(0);
+    await expect(page.locator("#ssk-doc-issue-form")).toHaveCount(0);
+  });
+
+  test("an order that ended without letters is not prepared for any", async ({
+    page
+  }) => {
+    await openOrder(page, { order: order({ status: "cancelled" }) });
+    await expect(page.locator("#ssk-doc-not-approved")).toBeVisible();
+    await expect(page.locator("#ssk-doc-checks")).toHaveCount(0);
+  });
+
+  test("templates and signers that are still being read are said to load, not to have failed", async ({
+    page
+  }) => {
+    const releases = [
+      await hold(page, `${TEMPLATES}*`, "reads"),
+      await hold(page, `${HOLDERS}*`, "reads")
+    ];
+
+    await openOrder(page);
+    const checks = page.locator("#ssk-doc-checks");
+
+    await expect(checks.getByRole("status")).toHaveText("Memuat…");
+    await expect(checks).not.toContainText("tidak dapat dibaca");
+    for (const release of releases) release();
+    await expect(page.locator("#ssk-doc-template-st")).toContainText("versi 3");
+    await expect(page.locator("#ssk-doc-issuers")).toBeVisible();
+    await expect(checks.getByRole("status")).toHaveCount(0);
+  });
+
+  test("templates and signers that could not be read are said so to who may issue", async ({
+    page
+  }) => {
+    await forceError(page, "GET", TEMPLATES, 500, "INTERNAL_ERROR");
+    await forceError(page, "GET", HOLDERS, 500, "INTERNAL_ERROR");
+    await openOrder(page);
+    await expect(page.locator("#ssk-doc-templates-problem")).toHaveText(
+      "Templat tidak dapat dibaca."
+    );
+    await expect(page.locator("#ssk-doc-issuer-problem")).toHaveText(
+      "Register pejabat tidak dapat dibaca."
+    );
+    // The checks are a hint: the letters can still be issued.
+    await expect(page.locator("#ssk-doc-issue-send")).toBeEnabled();
+  });
+
   test("TST-024-2: a refusal TEMPLATE_NOT_PUBLISHED says that no number was taken", async ({
     page
   }) => {
@@ -539,7 +625,8 @@ test.describe("UI-08: the letters of an order", () => {
     await expect(
       page.locator(`[data-ssk-template-version="${ST}"]`)
     ).toHaveText("Versi 3");
-    await expect(page.locator("#ssk-doc-template-st")).toContainText("versi 4");
+    // The version is the letter's own: what is in force now is not even asked for.
+    expect(only(await requests(page), "GET", TEMPLATES)).toHaveLength(0);
   });
 
   test("an SPD row names its executor", async ({ page }) => {
@@ -1736,6 +1823,30 @@ test.describe("UI-09: the print preview", () => {
     await expect(page.locator(`[data-ssk-sibling="${SPD_1}"]`)).toContainText(
       "CONTOH/021/BID-A/2027"
     );
+  });
+
+  test("TST-026-3: the preview of an SPD names its executor, and so does the list of the other letters", async ({
+    page
+  }) => {
+    await forceBody(page, "GET", ORDER_PATH, 200, ok(order()));
+    await open(page, spd(2), [doc(), spd(1), spd(3)]);
+    await expect(page.locator("#ssk-print-kind")).toHaveText(
+      "Surat Perintah Perjalanan Dinas (SPD) untuk Pegawai Contoh 02"
+    );
+    await expect(page.locator("[data-ssk-sibling]")).toHaveText([
+      "CONTOH/014/BID-A/2027 - Surat Tugas (ST)",
+      "CONTOH/021/BID-A/2027 - Surat Perintah Perjalanan Dinas (SPD) untuk Pegawai Contoh 01",
+      "CONTOH/023/BID-A/2027 - Surat Perintah Perjalanan Dinas (SPD) untuk Pegawai Contoh 03"
+    ]);
+  });
+
+  test("an SPD whose duty order cannot be read is still shown, and can be printed", async ({
+    page
+  }) => {
+    await forceError(page, "GET", ORDER_PATH, 500, "INTERNAL_ERROR");
+    await open(page, spd(2), [doc()]);
+    await expect(page.locator("#ssk-print-kind")).toHaveText("SPD");
+    await expect(page.locator("#ssk-print-now")).toBeEnabled();
   });
 
   test("the print button opens the form in a tab that prints once it has loaded", async ({

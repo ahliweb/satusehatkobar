@@ -23,9 +23,12 @@ import {
   missingForSubmission,
   missingItems,
   normalizeDecimal,
+  plainDecimal,
   splitConflicts,
   stepOfMissing,
+  storedAmount,
   unsavedSteps,
+  type CostRow,
   type DraftStep,
   type WizardDraft
 } from "../src/lib/ui/ssk-duty-order-logic";
@@ -194,6 +197,22 @@ describe("normalizeDecimal", () => {
       "1.234"
     ]) {
       expect(normalizeDecimal(bad)).toBeNull();
+    }
+  });
+});
+
+describe("plainDecimal", () => {
+  test("a stored number reads as a person writes it, and is read back as the same number", () => {
+    for (const [stored, written] of [
+      ["2.00", "2"],
+      ["150000.00", "150000"],
+      ["100.00", "100"],
+      ["0.00", "0"],
+      ["1.50", "1,50"],
+      ["100000.05", "100000,05"]
+    ] as const) {
+      expect(plainDecimal(stored)).toBe(written);
+      expect(normalizeDecimal(written)).toBe(stored);
     }
   });
 });
@@ -414,6 +433,58 @@ function typed(edit: (draft: WizardDraft) => void = () => {}): WizardDraft {
 
   return draft;
 }
+
+test("the forms start from the saved numbers as a person writes them", () => {
+  expect(typed().costs.rows[0]).toMatchObject({
+    quantity: "3",
+    unitPrice: "250000,50"
+  });
+});
+
+describe("the amount of a line that is being changed (TST-009-2)", () => {
+  const [line] = saved.costs.lines;
+  const amountOf = (change: Partial<CostRow> = {}): string | null =>
+    storedAmount({ ...typed().costs.rows[0]!, ...change }, line);
+
+  test("is the server's while the form says what was saved, however it is written", () => {
+    expect(amountOf()).toBe("750001.50");
+    for (const same of [
+      { quantity: "3,00" },
+      { quantity: " 3.0 " },
+      { unitPrice: "250000.50" },
+      { unitPrice: "250000,5" },
+      { unitLabel: " kali " }
+    ]) {
+      expect({ same, amount: amountOf(same) }).toEqual({
+        same,
+        amount: "750001.50"
+      });
+    }
+  });
+
+  test("is not known once any of its fields says something else", () => {
+    for (const change of [
+      { component: "lodging" },
+      { memberId: "member-1" },
+      { fundingSource: "CONTOH-B" },
+      { accountCode: "CONTOH-1" },
+      { quantity: "4" },
+      { quantity: "" },
+      { unitLabel: "hari" },
+      { unitPrice: "250000" },
+      { unitPrice: "banyak" }
+    ] satisfies Partial<CostRow>[]) {
+      expect({ change, amount: amountOf(change) }).toEqual({
+        change,
+        amount: null
+      });
+    }
+  });
+
+  test("is not known for a line that was never saved", () => {
+    expect(storedAmount(typed().costs.rows[0]!, undefined)).toBeNull();
+  });
+});
 
 describe("a step with a change that was not saved (TST-011-3)", () => {
   const unsaved = (draft: WizardDraft): DraftStep[] =>

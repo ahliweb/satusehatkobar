@@ -455,9 +455,14 @@ test.describe("admin ssk duty orders against the real server (issue S1/13)", () 
     await expect(page.locator("#ssk-dutynew-agenda-place")).toHaveText(
       "Aula Contoh"
     );
+    // Both screens of an order name the list it is part of.
+    const parentList = page.locator(".admin-breadcrumb li").nth(1);
+
+    await expect(parentList).toHaveText("Surat Tugas");
     await page.locator("#ssk-dutynew-submit").click();
     await page.waitForURL(/\/admin\/ssk-duty-orders\/[0-9a-f-]{36}$/);
     await expect(page.locator("#ssk-duty-title")).toHaveValue(agendaTitle);
+    await expect(parentList).toHaveText("Surat Tugas");
 
     const order = await orderByTitle(agendaTitle);
 

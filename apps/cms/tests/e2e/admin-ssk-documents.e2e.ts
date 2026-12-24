@@ -766,7 +766,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(rows[1]!.value - rows[0]!.value).toBe(1);
   });
 
-  test("REQ-023, REQ-026, REQ-028 TST-026-1: the letter office issues an order with a cost and three executors: one ST and an SPD for each, in the order of the executors, and revoking the signed ST ends them all", async ({
+  test("REQ-023, REQ-026, REQ-028 TST-026-1, TST-026-3: the letter office issues an order with a cost and three executors: one ST and an SPD for each, in the order of the executors, whose print preview names them, and revoking the signed ST ends them all", async ({
     page
   }) => {
     const names = ["Satu", "Dua", "Tiga"].map(
@@ -820,6 +820,21 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
         `Surat Perintah Perjalanan Dinas (SPD) untuk ${names[index]} ${world.run}`
       );
     }
+
+    // TST-026-3: whose SPD is about to be printed is read before the form is opened.
+    const travelOf = (index: number) =>
+      `Surat Perintah Perjalanan Dinas (SPD) untuk ${names[index]} ${world.run}`;
+    const parentList = page.locator(".admin-breadcrumb li").nth(1);
+
+    await expect(parentList).toHaveText("Surat");
+    await page.goto(`/admin/ssk-documents/${travel[1]!.id}`);
+    await expect(page.locator("#ssk-print-kind")).toHaveText(travelOf(1));
+    await expect(page.locator("[data-ssk-sibling]")).toHaveText([
+      `${st!.number} - Surat Tugas (ST)`,
+      `${travel[0]!.number} - ${travelOf(0)}`,
+      `${travel[2]!.number} - ${travelOf(2)}`
+    ]);
+    await expect(parentList).toHaveText("Surat");
 
     // The scan of the ST signs the ST alone: a travel order waits for its own.
     const uploaded = await api(
@@ -1362,6 +1377,8 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     await page.goto(documentsUrl(order.id));
     await expect(page.locator("#ssk-doc-no-publish")).toBeVisible();
     await expect(page.locator("#ssk-doc-issue-form")).toHaveCount(0);
+    // Nor what issuing needs: this role may read neither the templates nor the register.
+    await expect(page.locator("#ssk-doc-checks")).toHaveCount(0);
 
     const before = await countNumbers();
     const refused = await api(
