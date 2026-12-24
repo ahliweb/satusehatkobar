@@ -2175,6 +2175,14 @@ for (const { width, height } of [
 
       await page.locator("#ssk-duty-save").click();
       await page.mouse.wheel(0, 9999);
+      // The page arrives a moment after the wheel; the answer comes only then.
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollHeight - innerHeight - scrollY
+          )
+        )
+        .toBeLessThan(1);
       release();
       await expectStart(page, "members");
       await expectInView(page.locator("#ssk-flash"));
