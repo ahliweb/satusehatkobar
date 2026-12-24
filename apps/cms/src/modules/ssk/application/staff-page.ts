@@ -2,12 +2,13 @@
  * One page of the employees who work today in a unit of the caller's scope, by name.
  * The executor picker (REQ-007) and the list of positions (REQ-078) both start from it.
  *
- * The units come from the actor context, which has read them already, and not from a join
- * (issue #307). Behind a row policy PostgreSQL takes a name filter to match one person,
- * and a table as small as the units, which is never analysed on its own, to hold one row.
- * With both guesses in one join it paired every unit with every person first, then read
- * all employees once for each pair. How many units a list of ids holds, it knows. What
- * else belongs to a person, a caller joins to the page, which is short.
+ * It reads only what decides who is on the page. The name of the unit and the position a
+ * caller joins to the page, which is short (issue #307). In one join with the offices,
+ * PostgreSQL paired every person with every office and read all employees once for each
+ * pair: behind a row policy it takes a name filter to match one person, and a table that
+ * small, which is never analysed on its own, to hold one row.
+ *
+ * The units come from the actor context, which has read them already.
  */
 import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
 import { likePattern } from "./master-data-support";
