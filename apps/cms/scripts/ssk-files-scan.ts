@@ -1,13 +1,15 @@
 /**
  * ssk-files-scan.ts - `bun run ssk:files:scan` (Satu Sehat Kobar, issue S1/21).
  * Internal worker entrypoint, run by an operator or on a schedule the owner sets. Runs
- * as the least-privilege `awcms_worker` role (grants in `sql/9025`), never as a user.
+ * as the least-privilege `awcms_worker` role (grants in `sql/9025` and `sql/9034`), never
+ * as a user.
  *
  * For every active tenant it takes the signed scans that are still `pending`, examines
  * them (docs in `src/modules/ssk/application/file-scan.ts`) and writes the result: a
- * clean file moves its document from `issued` to `signed`; a file with a script or an
- * embedded file, or one that changed in the store, is `rejected`; a file that could not
- * be read or judged stays `pending`, held in quarantine and never served.
+ * clean file moves its document from `issued` to `signed`, and with an ST its duty order;
+ * a file with a script or an embedded file, or one that changed in the store, is
+ * `rejected`; a file that could not be read or judged stays `pending`, held in quarantine
+ * and never served.
  *
  * Fails closed:
  *   - with no private store configured (`SSK_FILE_STORE_*`) the run ends `failed` (it

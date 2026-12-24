@@ -2,7 +2,7 @@
  * Scanning the uploaded files of one tenant (S1/21; REQ-027, THR-011, ADR-SSK-0008,
  * ALG-002). Runs in the background job `ssk:files:scan` as the role `awcms_worker`,
  * which holds no acting user: it is the one seat the database lets write a scan result
- * (`sql/9024`, `sql/9025`).
+ * (`sql/9024`, `sql/9025`, `sql/9034`).
  *
  * One file, in this order, and every step can only keep a file out of service:
  *
@@ -25,8 +25,9 @@
  * one). The result is then written in a short transaction of its own that re-reads the
  * file under a lock: a file that is no longer pending, was superseded, or belongs to a
  * document that is no longer live is skipped. A clean file supersedes the older live
- * files of its document and moves the document from `issued` to `signed`, in the same
- * transaction, so the status and the file never disagree.
+ * files of its document and moves the document from `issued` to `signed`, and with an ST
+ * its duty order, in the same transaction: the file and the two statuses never disagree
+ * (`sql/9034` refuses the one without the other).
  */
 import { withTenantOrThrow } from "../../../lib/database/tenant-context";
 import { log } from "../../../lib/logging/logger";
@@ -314,15 +315,35 @@ async function applyDecision(
     sql,
     tenantId,
     async (tx) => {
+      // The order, then the document, then the file: the order of locks of the issue, the
+      // revocation and the upload. The worker can lock an `issued` order only (`sql/9034`),
+      // which is the only one it writes.
+      await tx`
+        SELECT o.id
+        FROM awcms_ssk_document_files f
+        JOIN awcms_ssk_documents d
+          ON d.tenant_id = f.tenant_id AND d.id = f.document_id
+        JOIN awcms_ssk_duty_orders o
+          ON o.tenant_id = d.tenant_id AND o.id = d.duty_order_id
+        WHERE f.tenant_id = ${tenantId} AND f.id = ${fileId}::uuid
+        FOR UPDATE OF o
+      `;
+
       const rows = (await tx`
-        SELECT f.document_id, d.status AS document_status
+        SELECT f.document_id, d.status AS document_status, d.document_type,
+               d.duty_order_id
         FROM awcms_ssk_document_files f
         JOIN awcms_ssk_documents d
           ON d.tenant_id = f.tenant_id AND d.id = f.document_id
         WHERE f.tenant_id = ${tenantId} AND f.id = ${fileId}::uuid
           AND f.scan_status = 'pending' AND f.superseded_at IS NULL
-        FOR UPDATE OF f, d
-      `) as { document_id: string; document_status: string }[];
+        FOR UPDATE OF d, f
+      `) as {
+        document_id: string;
+        document_status: string;
+        document_type: string;
+        duty_order_id: string;
+      }[];
       const row = rows[0];
 
       if (
@@ -357,6 +378,14 @@ async function applyDecision(
           WHERE tenant_id = ${tenantId} AND id = ${row.document_id}::uuid
             AND status = 'issued'
         `;
+
+        if (row.document_type === "st") {
+          await tx`
+            UPDATE awcms_ssk_duty_orders SET status = 'signed'
+            WHERE tenant_id = ${tenantId} AND id = ${row.duty_order_id}::uuid
+              AND status = 'issued'
+          `;
+        }
 
         return "signed" as const;
       }
