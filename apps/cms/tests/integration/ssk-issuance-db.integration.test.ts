@@ -107,6 +107,7 @@ import {
   type IssueOutcome
 } from "../../src/modules/ssk/application/document-issue";
 import { readDocumentForPrint } from "../../src/modules/ssk/application/document-print";
+import { getDutyOrderTimeline } from "../../src/modules/ssk/application/duty-order-directory";
 import {
   retireLogo,
   uploadLogo
@@ -118,6 +119,12 @@ const suite = integrationEnabled ? describe : describe.skip;
 
 const DATED_ON = "2027-02-03";
 const REASON = "Tanggal pelaksanaan salah tercetak.";
+const ISSUED_EVENT = {
+  kind: "issued",
+  actorLabel: "Operator surat",
+  summary: "Dokumen diterbitkan",
+  reason: null
+};
 
 /** The standard structure of the two letters, as the template screen offers it. */
 const ST_BLOCKS = STANDARD_BLOCKS.st.map((kind) => ({ kind }));
@@ -300,6 +307,27 @@ async function revoke(
   const ctx = await enter(tx, by, "ssk.documents.revoke");
 
   return revokeDocument(tx, ctx, documentId, reason);
+}
+
+/** What the timeline of an order says about its letters, as its creator reads it. */
+async function letterEvents(tx: Bun.TransactionSQL, orderId: string) {
+  const ctx = await enter(
+    tx,
+    world.users.creatorBidang,
+    "ssk.duty_orders.read"
+  );
+  const { events } = await getDutyOrderTimeline(tx, ctx, orderId);
+
+  return events
+    .filter(
+      (event) => !["created", "submitted", "decision"].includes(event.kind)
+    )
+    .map(({ kind, actorLabel, summary, reason }) => ({
+      kind,
+      actorLabel,
+      summary,
+      reason
+    }));
 }
 
 async function numberCount(tx: Bun.SQL): Promise<number> {
@@ -564,6 +592,11 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         `) as { value: number }[];
 
         expect(values[2]!.value - values[0]!.value).toBe(2);
+
+        // The order was issued once, however many letters it has (REQ-013).
+        expect(await letterEvents(tx, documents[0]!.dutyOrderId)).toEqual([
+          ISSUED_EVENT
+        ]);
       });
     });
   });
@@ -874,6 +907,17 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
 
         expect(html).toContain("DICABUT");
 
+        // TST-013-3: the creator reads who ended the order, and why.
+        expect(await letterEvents(tx, order.id)).toEqual([
+          ISSUED_EVENT,
+          {
+            kind: "revoked",
+            actorLabel: "Penyetuju akhir",
+            summary: "ST dicabut",
+            reason: REASON
+          }
+        ]);
+
         // The revoked document cannot be revoked again.
         const again = await revoke(tx, world.users.kadis, documents[0]!.id);
 
@@ -901,6 +945,8 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         `) as { status: string }[];
 
         expect(orderRow[0]!.status).toBe("issued");
+        // The status of the order did not change, so its timeline says nothing new.
+        expect(await letterEvents(tx, order.id)).toEqual([ISSUED_EVENT]);
       });
     });
 
