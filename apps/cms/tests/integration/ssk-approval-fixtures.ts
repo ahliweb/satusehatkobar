@@ -58,6 +58,10 @@ export class Rollback extends Error {}
  * database keeps for the commit, while the session still acts as the person who wrote,
  * and lets the next request queue its own. Without it the test never reaches those rules
  * and passes for a flow that no commit accepts (issue #299).
+ *
+ * Call it before the next `enter`: what waits is judged as the person who acts then. The
+ * second statement restores what was there, because every deferrable rule in `sql/` starts
+ * deferred. A test that commits does not call it, or its COMMIT has nothing left to judge.
  */
 export async function endRequest(tx: Bun.SQL): Promise<void> {
   await tx`SET CONSTRAINTS ALL IMMEDIATE`;
