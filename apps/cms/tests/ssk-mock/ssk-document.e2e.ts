@@ -1420,25 +1420,34 @@ test.describe("UI-08: the signed file", () => {
     page
   }) => {
     await page.clock.install();
-    const signed = doc({ status: "signed", signedFile: clean() });
-    const waiting = spd(1, { signedFile: signedFile({ id: ID(752) }) });
+    const letter = (n: 0 | 1 | 2, passed: boolean) => {
+      const file = { id: ID(751 + n) };
+      const over = passed
+        ? { status: "signed", signedFile: clean(file) }
+        : { signedFile: signedFile(file) };
+
+      return n === 0 ? doc(over) : spd(n, over);
+    };
     const letters = await openLetters(
       page,
-      [doc({ signedFile: signedFile() }), waiting],
+      [letter(0, false), letter(1, false), letter(2, false)],
       null
     );
 
+    // Each look brings one result, the second one after the 15 minutes. The page tells it
+    // and sets the time of its next look at once, so the clock waits for the words: a count
+    // of the reads is ahead of the page, which may not have the answer yet.
+    letters.show(letter(0, false), letter(1, false), letter(2, true));
     await page.clock.fastForward("14:55");
-    await expect.poll(letters.reads).toBe(2);
-    letters.show(signed, waiting);
+    await expect(page.locator(FLASH)).toContainText(
+      `${NO_SPD_2} lolos pemeriksaan`
+    );
+    letters.show(letter(0, true), letter(1, false), letter(2, true));
     await page.clock.fastForward("00:10");
     await expect(page.locator(FLASH)).toContainText(
       `${NO_ST} lolos pemeriksaan`
     );
-    letters.show(
-      signed,
-      spd(1, { status: "signed", signedFile: clean({ id: ID(752) }) })
-    );
+    letters.show(letter(0, true), letter(1, true), letter(2, true));
     await page.clock.fastForward("00:10");
     await expect(page.locator(FLASH)).toContainText(
       `${NO_SPD_1} lolos pemeriksaan`
