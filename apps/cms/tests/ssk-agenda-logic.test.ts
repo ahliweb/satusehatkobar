@@ -99,12 +99,15 @@ describe("the month", () => {
 const seen = (
   status: SskAgendaStatus,
   createdByMe: boolean,
-  over: Partial<Pick<SskAgenda, "mayDecide" | "mayCreateDutyOrder">> = {}
+  over: Partial<
+    Pick<SskAgenda, "mayDecide" | "mayCreateDutyOrder" | "unitActive">
+  > = {}
 ) => ({
   status,
   createdByMe,
   mayDecide: true,
   mayCreateDutyOrder: true,
+  unitActive: true,
   ...over
 });
 
@@ -192,8 +195,32 @@ describe("what an agenda offers (ALG-001)", () => {
     });
   });
 
+  test("TST-005-6: a confirmed agenda of a unit that is no longer active offers no duty order, whoever reads it", () => {
+    for (const mayCreateDutyOrder of [true, false]) {
+      expect(
+        planAgendaActions(
+          seen("confirmed", false, { mayCreateDutyOrder, unitActive: false }),
+          ALL
+        )
+      ).toEqual({
+        offered: ["cancel"],
+        refused: [{ action: "createDutyOrder", reason: "unitInactive" }]
+      });
+    }
+    // Nothing else depends on it: the server takes a decision for such a unit.
+    for (const status of ["draft", "proposed"] as const) {
+      expect(
+        planAgendaActions(seen(status, true, { unitActive: false }), ALL)
+      ).toEqual(planAgendaActions(seen(status, true), ALL));
+    }
+  });
+
   test("a reader without the permission is told nothing about the action", () => {
-    const elsewhere = { mayDecide: false, mayCreateDutyOrder: false };
+    const elsewhere = {
+      mayDecide: false,
+      mayCreateDutyOrder: false,
+      unitActive: false
+    };
 
     for (const status of ["proposed", "confirmed"] as const) {
       expect(
