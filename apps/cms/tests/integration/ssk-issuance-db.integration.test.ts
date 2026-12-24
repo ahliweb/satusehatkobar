@@ -71,6 +71,7 @@ import {
   dayAt,
   employmentOf,
   endEmployment,
+  endRequest,
   enter,
   fill,
   hire,
@@ -80,7 +81,6 @@ import {
   refusedInSavepoint,
   Rollback,
   rolledBack,
-  runCommitRules,
   seedApprovalWorld,
   seedOfficeHolder,
   seedPerson,
@@ -201,7 +201,6 @@ async function adminRolledBack<T>(
   try {
     await getAdminSql().begin(async (tx) => {
       result = await fn(tx);
-      await runCommitRules(tx);
       throw new Rollback("rollback");
     });
   } catch (error) {
@@ -279,11 +278,14 @@ async function issue(
   by = world.users.operatorDinas
 ): Promise<IssueOutcome> {
   const ctx = await enter(tx, by, "ssk.documents.publish");
-
-  return issueDocuments(tx, ctx, order.id, {
+  const result = await issueDocuments(tx, ctx, order.id, {
     datedOn: DATED_ON,
     rowVersion: order.rowVersion
   });
+
+  await endRequest(tx);
+
+  return result;
 }
 
 async function issued(
@@ -307,8 +309,11 @@ async function revoke(
   reason = REASON
 ) {
   const ctx = await enter(tx, by, "ssk.documents.revoke");
+  const result = await revokeDocument(tx, ctx, documentId, reason);
 
-  return revokeDocument(tx, ctx, documentId, reason);
+  await endRequest(tx);
+
+  return result;
 }
 
 /** What the timeline of an order says about its letters, as its creator reads it. */
@@ -607,10 +612,24 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       // As in production: every request is a transaction of its own that is closed.
       const request = <T>(fn: (tx: Bun.TransactionSQL) => Promise<T>) =>
         withTenantOrThrow(getRuntimeSql(), TENANT, fn);
+      const executors: string[] = [];
+
+      // People of its own: an order that a failure here leaves behind stops no other test.
+      for (const last of [1, 2, 3]) {
+        const person = await seedPerson({
+          name: `Pegawai Contoh Bertiga 0${last}`,
+          officeCode: "bidang",
+          roles: ["ssk_pegawai"],
+          employeeNo: `9970004${last}`
+        });
+
+        executors.push(person.employmentId);
+      }
+
       const order = await request((tx) =>
         approvedOrder(tx, {
           withCost: true,
-          executors: bidangExecutors,
+          executors,
           title: "Perjalanan Contoh Bertiga"
         })
       );

@@ -38,12 +38,12 @@ import {
 } from "./harness";
 import {
   approveAllAs,
+  endRequest,
   enter,
   readyOrder,
   refusedInSavepoint,
   Rollback,
   rolledBack,
-  runCommitRules,
   seedApprovalWorld,
   submit,
   TENANT,
@@ -108,7 +108,6 @@ async function adminRolledBack<T>(
   try {
     await getAdminSql().begin(async (tx) => {
       result = await fn(tx);
-      await runCommitRules(tx);
       throw new Rollback("rollback");
     });
   } catch (error) {
@@ -161,6 +160,8 @@ async function approvedAndIssued(tx: Bun.TransactionSQL) {
   if (result.outcome !== "ok") {
     throw new Error(`issue refused: ${JSON.stringify(result)}`);
   }
+
+  await endRequest(tx);
 
   const [document] = (await tx`
     SELECT id, content_sha256 FROM awcms_ssk_documents WHERE id = ${result.documents[0]!.id}::uuid
@@ -369,6 +370,7 @@ suite("ssk signed scans: database layer (S1/20)", () => {
         const revoked = await revokeDocument(tx, revoker, document.id, REASON);
 
         expect(revoked.outcome).toBe("ok");
+        await endRequest(tx);
         expect(
           (
             await uploadAs(

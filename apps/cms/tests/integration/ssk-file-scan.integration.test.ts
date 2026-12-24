@@ -49,11 +49,11 @@ import {
 } from "./harness";
 import {
   approveAllAs,
+  endRequest,
   enter,
   readyOrder,
   refusedInSavepoint,
   Rollback,
-  runCommitRules,
   seedApprovalWorld,
   seedOfficeHolder,
   seedPerson,
@@ -174,7 +174,6 @@ async function adminRolledBack<T>(
   try {
     await getAdminSql().begin(async (tx) => {
       result = await fn(tx);
-      await runCommitRules(tx);
       throw new Rollback("rollback");
     });
   } catch (error) {
@@ -232,6 +231,8 @@ async function approvedAndIssued(
   if (result.outcome !== "ok") {
     throw new Error(`issue refused: ${JSON.stringify(result)}`);
   }
+
+  await endRequest(tx);
 
   // The ST comes before the travel orders.
   const [document, travelOrder] = (await tx`

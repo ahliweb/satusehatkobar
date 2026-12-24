@@ -47,6 +47,7 @@ import {
 import {
   approveAllAs,
   decideAs,
+  endRequest,
   enter,
   readyOrder,
   refusedInSavepoint,
@@ -442,6 +443,7 @@ suite(
           );
 
           expect(issued.outcome).toBe("ok");
+          await endRequest(tx);
 
           const ctx = await enter(
             tx,
