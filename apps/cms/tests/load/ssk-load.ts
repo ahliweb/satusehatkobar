@@ -661,8 +661,8 @@ type Who = { lab: Lab; user: User; random: () => number };
  * The reads of each role, with the weight of each in that role's traffic. They are the
  * list and detail reads of the screens in S1 (`docs/ssk/ux.md`): the home, the queue and
  * the letters of an official, the lists, the detail and the executor picker of an
- * employee, the letters of the letter office. Weights are a judgement, stated here and in the report,
- * not a measured mix.
+ * employee, the letters of the letter office. Weights are a judgement, stated here and in
+ * the report, not a measured mix.
  */
 const READS: Record<Role, Read[]> = {
   employee: [

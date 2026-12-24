@@ -39,6 +39,7 @@ import {
 import {
   approveAllAs,
   decideAs,
+  employmentOf,
   endRequest,
   makeDraft,
   readyOrder,
@@ -316,6 +317,20 @@ suite("ssk requests about some of the orders (issue #308)", () => {
 
       await decideAs(tx, world.users.headBidang, order, "approve");
       expect(ordersOf(await open(tx, next, READ))).toEqual([order]);
+    });
+  });
+
+  test("an office leads to orders only with a role that reads by steps, a travel only with one that reads its own", async () => {
+    await adminRolledBack(async (tx) => {
+      const employee = world.users.creatorBidang2;
+      const official = world.users.plhBidang;
+      const { id: executor } = await employmentOf(tx, official);
+
+      await standIn(tx, world.units.bidang, employee);
+      await waitingOrder(tx, { executor });
+
+      expect(ordersOf(await open(tx, employee, READ))).toEqual([]);
+      expect(ordersOf(await open(tx, official, READ))).toEqual([]);
     });
   });
 
