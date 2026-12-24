@@ -57,6 +57,7 @@ import {
 } from "./ssk-duty-order-display";
 import {
   askStepUpCodeIn,
+  asWritten,
   el,
   emptyState,
   failureText,
@@ -719,10 +720,12 @@ export function mountSskDocumentIssue(
           DOCUMENT_STATUS_GLYPH[document.status]
         ),
         document.status === "revoked" && document.revokeReason
-          ? el(
-              "p",
-              { class: "cell-muted", "data-ssk-revoke-reason": document.id },
-              say("revokedReason", { reason: document.revokeReason })
+          ? asWritten(
+              el(
+                "p",
+                { class: "cell-muted", "data-ssk-revoke-reason": document.id },
+                say("revokedReason", { reason: document.revokeReason })
+              )
             )
           : null,
         document.status === "revoked" && !document.revokeReason

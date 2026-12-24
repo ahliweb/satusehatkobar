@@ -22,7 +22,7 @@ import type {
   SskTimelineEvent
 } from "./ssk-api-client";
 import type { SayDutyOrder, SskDutyOrderTextKey } from "./ssk-duty-order-text";
-import { el, pill, section, table } from "./ssk-ui-kit";
+import { asWritten, el, pill, section, table } from "./ssk-ui-kit";
 
 const STATE_KEY: Record<SskStepState, SskDutyOrderTextKey> = {
   waiting: "stepWaiting",
@@ -143,7 +143,7 @@ export function eventsTable(
       el("span", {}, event.round === null ? "-" : String(event.round)),
       el("span", {}, event.actorLabel),
       el("span", {}, say(EVENT_KEY[event.kind]), ": ", event.summary),
-      el("span", {}, event.reason ?? "")
+      asWritten(el("span", {}, event.reason ?? ""))
     ])
   );
 }

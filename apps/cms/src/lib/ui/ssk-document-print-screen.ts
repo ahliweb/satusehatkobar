@@ -25,6 +25,7 @@ import {
 } from "./ssk-document-text";
 import {
   el,
+  fact,
   fill,
   formActions,
   formatCalendarDay,
@@ -50,16 +51,6 @@ export function mountSskDocumentPrint(
 ): void {
   const { text, api, documentId } = options;
   const say: SayDocument = sayDocument(text);
-
-  function fact(label: string, value: Node | string, id: string): Node[] {
-    const dt = el("dt", {}, label);
-    const dd = el("dd", { id }, value);
-
-    dd.style.setProperty("margin", "0 0 var(--sp-3)");
-    dt.style.setProperty("font-weight", "600");
-
-    return [dt, dd];
-  }
 
   function kindWord(document: SskDocument): string {
     return document.documentType === "st" ? say("typeSt") : say("typeSpd");
