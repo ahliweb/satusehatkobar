@@ -54,10 +54,11 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
-  IF EXISTS (
+  -- `revoked`: the order was signed and revoked in the same transaction.
+  IF NOT EXISTS (
     SELECT 1 FROM awcms_ssk_duty_orders o
     WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.duty_order_id
-      AND o.status = 'issued'
+      AND o.status IN ('signed', 'revoked')
   ) THEN
     RAISE EXCEPTION 'awcms_ssk: [ORDER_NOT_SIGNED] signing an ST signs its duty order'
       USING ERRCODE = '55000';

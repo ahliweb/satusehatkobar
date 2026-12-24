@@ -46,7 +46,7 @@ async function main() {
       {
         name: "ssk:files:scan",
         description:
-          "Scans the pending signed scans of every active tenant; a clean file signs its document, a bad one is rejected, an unjudged one stays held.",
+          "Scans the pending signed scans of every active tenant; a clean file signs its document (an ST together with its duty order), a bad one is rejected, an unjudged one stays held.",
         handler: async (ctx) => {
           // A thrown error is the runner's `failed`: nothing was scanned.
           const store = requireSskFileStore();

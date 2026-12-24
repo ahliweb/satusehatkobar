@@ -315,9 +315,9 @@ async function applyDecision(
     sql,
     tenantId,
     async (tx) => {
-      // The order, then the document, then the file: the order of locks of the issue, the
-      // revocation and the upload. The worker can lock an `issued` order only (`sql/9034`),
-      // which is the only one it writes.
+      // The order, then the document, then the file. The issue, the revocation and the
+      // upload each lock some of these three, never against this order. The worker locks an
+      // `issued` order only (`sql/9034`), which is the only one it writes.
       await tx`
         SELECT o.id
         FROM awcms_ssk_document_files f

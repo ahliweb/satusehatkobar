@@ -54,9 +54,9 @@ Diagram menunjukkan bahwa ST yang sudah terbit tidak dapat dibatalkan, hanya dic
 
 **Sidik jari:** kunci JSON diurutkan, angka uang berupa string, tanpa spasi, UTF-8 NFC. Uji memakai vektor tetap supaya dua implementasi tidak menyimpang.
 
-**Transaksi:** baris ST dikunci `FOR UPDATE`, versi dibandingkan, lalu putaran, langkah, peristiwa, dan audit ditulis bersama. Salah satu gagal berarti semua batal. Penerbitan, pencabutan, unggahan, dan pemindaian mengunci dengan urutan yang sama: ST, dokumennya, lalu berkas pindaiannya. Pemindai yang menemukan ST sudah dicabut atau berkasnya sudah diganti tidak menulis apa pun.
+**Transaksi:** baris ST dikunci `FOR UPDATE`, versi dibandingkan, lalu putaran, langkah, peristiwa, dan audit ditulis bersama. Salah satu gagal berarti semua batal. Urutan kunci sesudah ST terbit: ST, dokumennya, lalu berkas pindaiannya. Pencabutan mengunci ST dan dokumennya, unggahan mengunci dokumen dan berkasnya, dan pemindaian mengunci ketiganya selama ST masih `issued`; tidak ada yang mengunci dengan urutan sebaliknya. Pemindai yang menemukan ST sudah dicabut atau berkasnya sudah diganti tidak menulis apa pun.
 
-**Garis waktu (REQ-013):** satu baris per perubahan status, dengan waktu, jabatan pelakunya, dan alasannya. Penerbitan satu baris, berapa pun SPD-nya. Penandatanganan memakai waktu pindaian ST pertama kali dinyatakan bersih; pindaian pengganti tidak menambah baris. Mencabut ST tercatat beserta alasannya; mencabut satu SPD tidak mengubah status ST, jadi tidak ada di garis waktunya.
+**Garis waktu (REQ-013):** satu baris per perubahan status, dengan waktu, jabatan pelakunya, dan alasannya. Penerbitan satu baris, berapa pun SPD-nya. Penandatanganan memakai waktu pindaian ST pertama kali dinyatakan bersih; pindaian pengganti tidak menambah baris. Pembatalan dan pencabutan selalu baris terakhir, juga bila waktunya sama dengan atau sedikit lebih awal daripada baris sebelumnya karena transaksinya menunggu. Mencabut ST tercatat beserta alasannya; mencabut satu SPD tidak mengubah status ST, jadi tidak ada di garis waktunya.
 
 ### ALG-003 Menyusun dan menjalankan langkah
 
@@ -330,7 +330,7 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 
 ### 2026-12-24 - v0.3.10
 
-- ALG-002 butir 6: ST menjadi `signed` bersama dokumen ST-nya dan hanya oleh pemindai; garis waktu memuat waktunya. Urutan kunci ST, dokumen, dan berkas ditulis (REQ-027, #288).
+- ALG-002 butir 6: ST menjadi `signed` bersama dokumen ST-nya dan hanya oleh pemindai; garis waktu memuat waktunya, dan pencabutan selalu di bawahnya. Urutan kunci ST, dokumen, dan berkas ditulis (REQ-027, #288).
 
 ### 2026-12-24 - v0.3.9
 

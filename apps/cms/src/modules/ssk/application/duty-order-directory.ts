@@ -455,7 +455,10 @@ export async function getDutyOrderTimeline(
       ? await readRoundSteps(tx, ctx, dutyOrderId, current[0].current_round)
       : [];
 
+  // A time here is the start of a transaction, so a revocation that waited for the scan
+  // can carry the earlier one. Nothing follows a cancellation or a revocation.
   const eventRows = (await tx`
+    SELECT e.* FROM (
     SELECT d.created_at AS at, 'created'::text AS kind, NULL::int AS round,
            NULL::text AS decision, NULL::text AS reason, NULL::text AS role_key
     FROM awcms_ssk_duty_orders d
@@ -501,7 +504,8 @@ export async function getDutyOrderTimeline(
     WHERE doc.tenant_id = ${ctx.tenantId}
       AND doc.duty_order_id = ${dutyOrderId}::uuid
       AND doc.document_type = 'st' AND doc.revoked_at IS NOT NULL
-    ORDER BY at, kind
+    ) e
+    ORDER BY e.kind IN ('cancelled', 'revoked'), e.at, e.kind
   `) as EventRow[];
 
   return {

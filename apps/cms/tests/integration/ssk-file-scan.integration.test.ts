@@ -37,6 +37,7 @@ import path from "node:path";
 
 import {
   getAdminSql,
+  getRuntimeSql,
   getWorkerRoleSql,
   integrationEnabled,
   resetDatabase,
@@ -59,6 +60,7 @@ import {
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { readSignedFile, uploadSignedFile } from "../support/ssk-signed-file";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { STANDARD_BLOCKS } from "../../src/lib/ui/ssk-template-screen";
 import { getDocumentView } from "../../src/modules/ssk/application/document-directory";
 import {
@@ -88,6 +90,7 @@ import { unconfiguredFileScanner } from "../../src/modules/ssk/infrastructure/fi
 const suite = integrationEnabled ? describe : describe.skip;
 
 const DATED_ON = "2027-02-03";
+const OTHER_TENANT = "a1920000-0000-4000-8000-0000000000ff";
 const encoder = new TextEncoder();
 
 let world: ApprovalWorld;
@@ -303,8 +306,8 @@ async function pendingFiles(
   });
 }
 
-/** The clean scan of one letter, as the job writes it. Leaves the session in the scanner's seat. */
-async function signLetter(
+/** A clean scan of one letter. Leaves the session in the scanner's seat, the letter unsigned. */
+async function cleanScan(
   tx: Bun.TransactionSQL,
   letter: { id: string },
   label: string
@@ -328,7 +331,19 @@ async function signLetter(
     UPDATE awcms_ssk_document_files SET scan_status = 'clean', scanned_at = now()
     WHERE id = ${fileIdOf(uploaded)}::uuid
   `;
-  await tx`UPDATE awcms_ssk_documents SET status = 'signed' WHERE id = ${letter.id}::uuid`;
+}
+
+const markSigned = (tx: Bun.SQL, letter: { id: string }) =>
+  tx`UPDATE awcms_ssk_documents SET status = 'signed' WHERE id = ${letter.id}::uuid`;
+
+/** What the job writes for a clean scan of one letter, without its duty order. */
+async function signLetter(
+  tx: Bun.TransactionSQL,
+  letter: { id: string },
+  label: string
+) {
+  await cleanScan(tx, letter, label);
+  await markSigned(tx, letter);
 }
 
 /**
@@ -343,6 +358,10 @@ async function scanWhileHeld(
   let scan: ReturnType<typeof runScan> | undefined;
 
   await getAdminSql().begin(async (tx) => {
+    const [holder] = (await tx`SELECT pg_backend_pid() AS pid`) as {
+      pid: number;
+    }[];
+
     await hold(tx);
     scan = runScan(store, cleanScanner());
     // Read below; a failure before that must not end the test run.
@@ -357,7 +376,7 @@ async function scanWhileHeld(
 
       const [row] = (await getAdminSql()`
         SELECT count(*)::int AS n FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'
+        WHERE ${holder!.pid}::int = ANY (pg_blocking_pids(pid))
       `) as { n: number }[];
 
       waiting = row!.n;
@@ -410,14 +429,13 @@ async function statusOf(documentId: string) {
   return rows[0]!.status;
 }
 
-/** The status of an order and its signature and revocation on the timeline, as its creator reads them. */
-async function orderAsRead(orderId: string) {
-  return getAdminSql().begin(async (tx) => {
-    const ctx = await enter(
-      tx,
-      world.users.creatorBidang,
-      "ssk.duty_orders.read"
-    );
+/** The status of an order and its signature and revocation on the timeline, as `userId` reads them. */
+async function orderAsRead(
+  orderId: string,
+  userId = world.users.creatorBidang
+) {
+  return withTenantOrThrow(getRuntimeSql(), TENANT, async (tx) => {
+    const ctx = await enter(tx, userId, "ssk.duty_orders.read");
     const order = await getDutyOrder(tx, ctx, orderId);
     const { events } = await getDutyOrderTimeline(tx, ctx, orderId);
 
@@ -605,6 +623,7 @@ suite("ssk file scan (S1/21)", () => {
 
     test("TST-027-3: a clean scan of the ST signs the duty order, and its timeline says when", async () => {
       const { orderId, document } = await issuedOrder();
+      const unscanned = await issuedOrder();
       const memory = memoryStore();
       const fileId = fileIdOf(
         await upload(memory.store, document.id, pdf("st"))
@@ -650,8 +669,20 @@ suite("ssk file scan (S1/21)", () => {
         ]
       };
 
-      expect(await orderAsRead(orderId)).toEqual(signed);
+      for (const reader of [
+        world.users.creatorBidang,
+        world.users.kadis,
+        world.users.operatorDinas,
+        world.users.auditor
+      ]) {
+        expect(await orderAsRead(orderId, reader)).toEqual(signed);
+      }
+
       expect(await listedAsSigned()).toContain(orderId);
+      expect(await orderAsRead(unscanned.orderId)).toEqual({
+        status: "issued",
+        events: []
+      });
 
       // A better scan takes the place of the file; the order was signed with the first.
       await upload(memory.store, document.id, pdf("st, straight"));
@@ -725,6 +756,27 @@ suite("ssk file scan (S1/21)", () => {
         status: "revoked",
         events: [{ kind: "revoked" }]
       });
+    });
+
+    test("a revocation that began before the scan ended stands after the signature on the timeline", async () => {
+      const { orderId, document } = await issuedOrder();
+      const memory = memoryStore();
+
+      await upload(memory.store, document.id, pdf("overlapping"));
+      await getAdminSql().begin(async (tx) => {
+        // The time of this transaction is taken here.
+        const ctx = await enter(tx, world.users.kadis, "ssk.documents.revoke");
+
+        await runScan(memory.store, cleanScanner());
+        expect(
+          await revokeDocument(tx, ctx, document.id, "Tanggal salah tercetak.")
+        ).toMatchObject({ outcome: "ok" });
+      });
+
+      const { status, events } = await orderAsRead(orderId);
+
+      expect(status).toBe("revoked");
+      expect(events.map(({ kind }) => kind)).toEqual(["signed", "revoked"]);
     });
 
     test("a better scan uploaded while the first one is being judged takes its place", async () => {
@@ -1250,7 +1302,7 @@ suite("ssk file scan (S1/21)", () => {
         });
 
       expect(await count(TENANT)).toBe(1);
-      expect(await count("a1920000-0000-4000-8000-0000000000ff")).toBe(0);
+      expect(await count(OTHER_TENANT)).toBe(0);
     });
 
     test("a document is signed only by the scanner's seat and only with a clean file bound to its content", async () => {
@@ -1339,13 +1391,37 @@ suite("ssk file scan (S1/21)", () => {
         await refusedInSavepoint(tx, sign, /ST_NOT_SIGNED/);
         await commit(tx);
 
-        // A signed ST does not leave its order behind.
-        await signLetter(tx, document, "guard-st");
+        // A signed ST does not leave its order behind, not even when the worker's
+        // transaction ends where it does not see the order.
+        await cleanScan(tx, document, "guard-st");
+        await refusedInSavepoint(
+          tx,
+          async (sp) => {
+            await sp`SET LOCAL ROLE awcms_worker`;
+            await sp`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+            await markSigned(sp, document);
+            await sp`SELECT set_config('app.current_tenant_id', ${OTHER_TENANT}, true)`;
+            await commit(sp);
+          },
+          /ORDER_NOT_SIGNED/
+        );
+        await markSigned(tx, document);
         await refusedInSavepoint(tx, commit, /ORDER_NOT_SIGNED/);
 
-        // A request does not sign, not even once the ST is signed.
+        // A request does not sign, not even once the ST is signed: neither the operator
+        // who uploaded the scan nor the creator, whose role may write this very order.
         await enter(tx, world.users.operatorDinas, "ssk.documents.update");
         await refusedInSavepoint(tx, sign, /SIGN_RESERVED/);
+        await enter(tx, world.users.creatorBidang, "ssk.duty_orders.update");
+        await refusedInSavepoint(
+          tx,
+          async (sp) => {
+            await sp`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+            await sp`SET LOCAL ROLE awcms_app`;
+            await sign(sp);
+          },
+          /SIGN_RESERVED/
+        );
 
         await clearSskActorContext(tx);
         await sign(tx);
@@ -1359,9 +1435,36 @@ suite("ssk file scan (S1/21)", () => {
       });
     });
 
+    test("an ST signed and revoked in one transaction takes its duty order with it both times", async () => {
+      await adminRolledBack(async (tx) => {
+        const { orderId, document } = await approvedAndIssued(tx);
+
+        await signLetter(tx, document, "signed-then-revoked");
+        await tx`UPDATE awcms_ssk_duty_orders SET status = 'signed' WHERE id = ${orderId}::uuid`;
+
+        const ctx = await enter(tx, world.users.kadis, "ssk.documents.revoke");
+
+        expect(
+          await revokeDocument(tx, ctx, document.id, "Tanggal salah tercetak.")
+        ).toMatchObject({ outcome: "ok" });
+        await tx`SET CONSTRAINTS ALL IMMEDIATE`;
+
+        const rows = (await tx`
+          SELECT status FROM awcms_ssk_duty_orders WHERE id = ${orderId}::uuid
+        `) as { status: string }[];
+
+        expect(rows[0]!.status).toBe("revoked");
+      });
+    });
+
     test("the worker takes a duty order from issued to signed and nowhere else, and writes nothing else of it", async () => {
       const { orderId } = await issuedOrder();
+      const signed = await issuedOrder();
+      const memory = memoryStore();
       let draftId = "";
+
+      await upload(memory.store, signed.document.id, pdf("signed-order"));
+      await runScan(memory.store, cleanScanner());
 
       await getAdminSql().begin(async (tx) => {
         draftId = (
@@ -1385,6 +1488,11 @@ suite("ssk file scan (S1/21)", () => {
       for (const [attempt, refusal] of [
         [
           (tx: Bun.TransactionSQL) =>
+            tx`UPDATE awcms_ssk_duty_orders SET status = 'signed' WHERE id = ${orderId}::uuid`,
+          /ST_NOT_SIGNED/
+        ],
+        [
+          (tx: Bun.TransactionSQL) =>
             tx`UPDATE awcms_ssk_duty_orders SET status = 'revoked' WHERE id = ${orderId}::uuid`,
           /row-level security/
         ],
@@ -1403,13 +1511,18 @@ suite("ssk file scan (S1/21)", () => {
         resetDatabaseCircuitBreakerForTests();
       }
 
-      // A draft is out of its reach altogether.
-      const touched = (await asWorker(
-        (tx) =>
-          tx`UPDATE awcms_ssk_duty_orders SET status = 'cancelled' WHERE id = ${draftId}::uuid RETURNING id`
-      )) as unknown[];
+      // A draft and a signed order are out of its reach altogether, to lock as to write.
+      for (const [id, next] of [
+        [draftId, "cancelled"],
+        [signed.orderId, "revoked"]
+      ] as const) {
+        const reached = await asWorker(async (tx) => [
+          ...((await tx`UPDATE awcms_ssk_duty_orders SET status = ${next} WHERE id = ${id}::uuid RETURNING id`) as unknown[]),
+          ...((await tx`SELECT id FROM awcms_ssk_duty_orders WHERE id = ${id}::uuid FOR UPDATE`) as unknown[])
+        ]);
 
-      expect(touched).toHaveLength(0);
+        expect(reached).toEqual([]);
+      }
     });
 
     test("the migration signs the orders whose ST was signed before it, and no other", async () => {
