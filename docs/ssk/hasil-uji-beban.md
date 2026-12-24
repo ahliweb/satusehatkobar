@@ -2,11 +2,13 @@
 
 ## Metadata
 
-- Version: `v0.1.0`
-- Last updated: `2026-12-18`
-- Changeset: `Dokumen awal (S1/23): alat uji beban `ssk:load`, spesifikasi e2e `admin-ssk-mobile.e2e.ts`, angka terukur secara lokal, temuan topbar 20 piksel terlalu lebar pada layar 360 piksel, dan langkah pemilik untuk staging dan ponsel nyata.`
+- Version: `v0.2.0`
+- Last updated: `2026-12-25`
+- Changeset: `Hasil pada satu dan lima tahun data, sebelum dan sesudah #307, dan pilihan baru pada alatnya (NFR-01). Sebelumnya: Dokumen awal (S1/23): alat uji beban ssk:load, spesifikasi e2e admin-ssk-mobile.e2e.ts, angka terukur secara lokal, temuan topbar 20 piksel terlalu lebar pada layar 360 piksel, dan langkah pemilik untuk staging dan ponsel nyata.`
 
 Dokumen ini mencatat **pengukuran**, bukan klaim. Semua angka berasal dari satu mesin dan satu build, dengan aplikasi, PostgreSQL, dan pembangkit beban di mesin yang sama. Angka ini **bukan kapasitas staging atau produksi**. NFR-01 menyebut "uji beban di staging" sebagai cara mengukur ([blueprint.md](blueprint.md) bagian 6); pengukuran di staging adalah langkah operator di bagian "Langkah pemilik dan operator" di bawah, dan belum dilakukan.
+
+**Ringkasnya:** pada satu tahun data (4.300 ST), setiap bacaan layar SSK yang diukur selesai di bawah 500 ms sesudah perbaikan #307; sebelumnya @OVER@ di antaranya tidak. Pada lima tahun data, @FIVESHORT@ (#308).
 
 ## Apa yang diukur dan terhadap apa
 
@@ -25,11 +27,14 @@ docker run -d --name ssk-uji --cpus=1 -e POSTGRES_USER=awcms -e POSTGRES_PASSWOR
 export DATABASE_URL=postgres://awcms:<sandi-lokal>@127.0.0.1:<port>/awcms
 cd apps/cms && bun run db:migrate && bun run build
 
-# 2. Jalankan aplikasi hasil build di loopback
-APP_URL=http://127.0.0.1:4390 HOST=127.0.0.1 PORT=4390 bun ./dist/standalone-entry.mjs
+# 2. Jalankan aplikasi hasil build di loopback, dengan peran basis data produksi.
+#    Lebih dulu, sebagai pemilik basis data: ALTER ROLE awcms_app LOGIN PASSWORD '<sandi-lokal>';
+#    (begitu pula awcms_worker dan awcms_setup, untuk WORKER_DATABASE_URL dan SETUP_DATABASE_URL)
+DATABASE_URL=postgres://awcms_app:<sandi-lokal>@127.0.0.1:<port>/awcms \
+  APP_URL=http://127.0.0.1:4390 HOST=127.0.0.1 PORT=4390 bun ./dist/standalone-entry.mjs
 
-# 3. Uji beban (membuat tenant sekali pakai lewat setup/initialize, atau --tenant-id)
-bun run ssk:load -- --base-url http://127.0.0.1:4390 --json hasil.json
+# 3. Uji beban pada satu tahun data (membuat tenant sekali pakai lewat setup/initialize, atau --tenant-id)
+bun run ssk:load -- --base-url http://127.0.0.1:4390 --history 4000 --json hasil.json
 
 # 4. Uji ponsel (butuh E2E_TENANT_ID dari tenant yang sama)
 E2E_BASE_URL=http://127.0.0.1:4390 E2E_TENANT_ID=<id> \
@@ -38,13 +43,35 @@ E2E_BASE_URL=http://127.0.0.1:4390 E2E_TENANT_ID=<id> \
 
 `bun run ssk:load` menyemai 20 lembaga (UPTD laboratorium sintetis), masing-masing dengan satu kepala, satu penyetuju akhir, satu operator surat, dan tujuh pegawai: tepat 200 pengguna aktif. Ia lalu menulis 15 ST per lembaga lewat API sebenarnya (buat, isi, ajukan, putuskan, terbitkan), supaya bacaan bertemu baris dalam setiap keadaan: menunggu kepala, menunggu penyetuju akhir, disetujui, terbit. Semua nama sintetis ("Pegawai Contoh ...").
 
+Dua pilihan menambah isi dan ketelitiannya (#307):
+
+- `--history <n>` menambah `n` ST selesai dari setahun terakhir, separuhnya di lembaga pertama. Setiap ST itu salinan ST yang terbit lewat API beserta putaran, langkah, keputusan, surat, dan nomornya, dengan empat pelaksana dan satu pindaian bersih; separuhnya berbiaya dan tiga dari lima berasal dari agenda. Sesudahnya hanya tabel yang bertambah yang dianalisis, seperti yang dilakukan autovacuum. Tanpa pilihan ini tidak ada riwayat.
+- `--each <n>` (bawaan 20) mengukur setiap bacaan di lembaga pertama satu per satu, sebelum tahap bebannya, untuk enam pembaca: pegawai, kepala, penyetuju akhir, operator surat, admin lembaga, dan auditor.
+
+Aplikasinya harus tersambung sebagai `awcms_app`. Dengan sambungan superuser, aturan akses per baris tidak berlaku, jadi waktunya tidak ikut terukur.
+
 Beban dibangkitkan **terbuka** (arrival tetap per detik, tidak menunggu jawaban) dengan tiga tahap yang berasal dari [system-design.md](system-design.md) bagian 6: jam tersibuk (1,5 per detik), lonjakan sepuluh kali (15 per detik), dan sepuluh kali lonjakan (150 per detik, batas yang diperkirakan di sana). Tiap kedatangan memilih satu dari 200 pengguna dan satu bacaan yang boleh dilakukan perannya. **Bobot campuran bacaan adalah penilaian, bukan hasil ukur**: pegawai membaca daftar dan detail STnya sendiri, pejabat membaca antrean dan detail, operator surat membaca buku nomor dan dokumen. Hanya bacaan yang sah menurut cakupan yang dipilih, supaya 404 dari cakupan tidak ikut terhitung sebagai waktu jawab layar.
 
-## Hasil uji beban (satu kali jalan)
+## Hasil pada satu tahun data
 
-Diukur 18 Desember 2026, 04.46 UTC. Build dari commit `180ed6b3b` ditambah perubahan irisan ini (satu perubahan CSS topbar, lihat temuan di bawah). Bun 1.4.5. Mesin: 4 CPU logis (Intel Xeon E-2324G), RAM 15 GiB, dipakai bersama pekerjaan lain; PostgreSQL 18.7 dalam kontainer dibatasi 1 CPU; aplikasi dan pembangkit beban di mesin yang sama.
+@ONEYEAR@
 
-Isi basis data saat tahap dimulai (seluruh tenant, termasuk beberapa jalan percobaan sebelumnya): 337 ST, 674 langkah persetujuan, 331 keputusan, 44 dokumen, 1.395 peristiwa audit. Itu **sekitar 1% dari volume satu tahun** menurut [system-design.md](system-design.md) bagian 6 (4.000 ST dan 224.000 baris per tahun). Volume satu tahun belum diuji; bacaan daftar memakai keyset, tetapi pengaruh volume yang lebih besar belum terukur.
+### Penyebab dan perbaikannya
+
+- **Kompilasi JIT.** PostgreSQL mengompilasi kueri yang perkiraan biayanya melewati sebuah batas. Aturan akses setiap tabel SSK membaca tabel SSK lain yang juga beraturan, dan semuanya masuk ke perkiraan itu. Kueri yang selesai dalam puluhan milidetik karena itu lebih dulu dikompilasi selama beberapa detik. Transaksi SSK sekarang mematikan JIT untuk dirinya sendiri; setelan server tidak disentuh.
+- **Pencarian pegawai.** Di balik aturan akses, PostgreSQL mengira sebuah nama hanya cocok dengan satu orang, dan tabel unit yang kecil, yang tidak pernah dianalisis sendiri, dikira berisi satu baris. Ia lalu memasangkan setiap pegawai dengan setiap unit. Kuerinya sekarang mengambil pegawai dalam cakupan lebih dulu, baru mencocokkan namanya.
+
+Siapa yang melihat apa tidak berubah. Uji integrasi `ssk-read-volume-db` menjaga keduanya dengan memeriksa setelan JIT dan menghitung baris yang dibaca, bukan waktunya, sehingga hasilnya tidak bergantung pada kesibukan mesin.
+
+## Hasil pada lima tahun data
+
+@FIVEYEARS@
+
+## Hasil tanpa riwayat
+
+Diukur 18 Desember 2026, 04.46 UTC. Aplikasinya waktu itu tersambung sebagai superuser, jadi waktu yang dipakai aturan akses per baris tidak ikut terukur, dan mencari pegawai belum termasuk bacaannya. Build dari commit `180ed6b3b` ditambah perubahan irisan ini (satu perubahan CSS topbar, lihat temuan di bawah). Bun 1.4.5. Mesin: 4 CPU logis (Intel Xeon E-2324G), RAM 15 GiB, dipakai bersama pekerjaan lain; PostgreSQL 18.7 dalam kontainer dibatasi 1 CPU; aplikasi dan pembangkit beban di mesin yang sama.
+
+Isi basis data saat tahap dimulai (seluruh tenant, termasuk beberapa jalan percobaan sebelumnya): 337 ST, 674 langkah persetujuan, 331 keputusan, 44 dokumen, 1.395 peristiwa audit. Itu **sekitar 1% dari volume satu tahun** menurut [system-design.md](system-design.md) bagian 6 (4.000 ST dan 224.000 baris per tahun). Pengaruh volume yang lebih besar diukur kemudian; hasilnya di dua bagian di atas.
 
 Pemanasan 10 detik, tidak dihitung. Satu jalan penuh; tidak diulang, sehingga sebaran antar jalan belum diketahui.
 
@@ -62,7 +89,8 @@ Pemanasan 10 detik, tidak dihitung. Satu jalan penuh; tidak diulang, sehingga se
 ### Yang belum diukur
 
 - Staging, dan jaringan nyata antara pengguna dan server (Cloudflare, Traefik).
-- Volume satu tahun, dan beban saat pemindai berkas, pekerja, dan cadangan berjalan.
+- Beban saat pemindai berkas, pekerja, dan cadangan berjalan.
+- Bacaan yang isinya tidak bertambah bersama ST, yaitu alur persetujuan, templat naskah, daftar kode rekening, dan logo, serta pratinjau langkah persetujuan dan unduhan pindaian.
 - Penulisan di bawah beban (menyetujui, menerbitkan) dan nomor surat di bawah persaingan; yang terakhir dibuktikan oleh uji integrasi, bukan oleh angka waktu.
 - Memori dan CPU aplikasi per tahap: tidak direkam oleh alat ini.
 - Pengguna "aktif" di sini dimodelkan lewat laju kedatangan sistem-design (1,5 per detik pada jam tersibuk), bukan 200 orang yang menekan tombol bersamaan. Model lain (misalnya waktu berpikir lima detik per pengguna, sekitar 40 per detik) belum dijalankan; tahap lonjakan 15 per detik dan sepuluh kali lonjakan melingkupi rentang itu sebagian.
@@ -85,7 +113,7 @@ Spesifikasi: `apps/cms/tests/e2e/admin-ssk-mobile.e2e.ts`, terhadap server dan P
 - **Ponsel nyata.** Emulasi tidak menunjukkan papan ketik layar yang menutupi kolom alasan, GPU lambat, bilah alamat, atau jaringan kantor sebenarnya. Pemeriksaan di ponsel nyata adalah langkah pemilik.
 - **Keberhasilan tugas pada uji usabilitas** (ukuran REQ-037): belum dilakukan ([ux.md](ux.md), bahan K/02).
 - Hanya UI-01 dan UI-07 yang diperiksa pada server nyata di irisan ini; layar lain di 360 piksel diperiksa di suite mock, yang tidak memuat kerangka admin.
-- Aplikasi tersambung sebagai superuser basis data di spesifikasi e2e (kebiasaan suite); RLS dibuktikan oleh uji integrasi.
+- Waktu itu aplikasinya tersambung sebagai superuser basis data. Sejak #303, leg `e2e-ssk` memakai peran `awcms_app`, jadi aturan akses per baris ikut berlaku.
 
 ## Langkah pemilik dan operator
 
@@ -94,6 +122,12 @@ Spesifikasi: `apps/cms/tests/e2e/admin-ssk-mobile.e2e.ts`, terhadap server dan P
 3. **Angka sasaran** yang masih `(ditetapkan pemilik; belum ditetapkan)`: waktu muat di ponsel, laju galat yang dapat diterima pada beban puncak, dan batas pengguna serentak.
 
 ## Changelog
+
+### 2026-12-25 - v0.2.0
+
+- Hasil pada satu tahun data (4.300 ST), sebelum dan sesudah perbaikan #307, dan pada lima tahun data (NFR-01).
+- Cara mengulang: aplikasi tersambung sebagai `awcms_app`, dan `ssk:load` menerima `--history` dan `--each`.
+- Koreksi: angka 18 Desember 2026 diukur dengan sambungan superuser, jadi tanpa waktu aturan akses per baris.
 
 ### 2026-12-18 - v0.1.0
 

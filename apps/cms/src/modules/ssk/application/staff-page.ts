@@ -44,7 +44,7 @@ export function staffPage(
   const afterId = query.after?.id ?? null;
 
   return tx`
-    WITH staff AS MATERIALIZED (
+    WITH staff AS (
       SELECT e.id AS employment_id, p.display_name AS name, e.employee_no, t.job_title,
              u.unit_id
       FROM unnest(
