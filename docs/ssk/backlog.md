@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.20`
+- Version: `v0.3.21`
 - Last updated: `2026-12-24`
-- Changeset: `Fase S1: surat dari ST berbiaya dengan dua pelaksana atau lebih yang tidak dapat terbit (#299). Sebelumnya: Fase S1: unit di formulir agenda dan ST yang pasti ditolak (#296). Sebelumnya: Fase S1: tindakan agenda yang ditawarkan lalu ditolak (#294). Sebelumnya: Fase S1: Plt atau Plh yang tidak melihat agenda unit yang ia pimpin (#292). Sebelumnya: Fase S1: hasil pemeriksaan pindaian yang tidak sampai ke operator surat (#290). Sebelumnya: Fase S1: ST yang tidak pernah berstatus Ditandatangani (#288). Sebelumnya: Fase S1: pemegang, alasan, dan pembuat ST di layarnya (#287). Sebelumnya: Fase S1: Beranda yang hanya menampilkan langkah persetujuan (#283). Sebelumnya: Fase S1: ST yang lebih lama dari agendanya (#281). Sebelumnya: Fase S1: alasan yang tidak dapat dibaca lagi (#279). Sebelumnya: Fase S1: baris baru yang hilang di layar (#277). Sebelumnya: Fase S1: karakter tak terlihat di isian teks (#276). Sebelumnya: Fase S1: fokus papan ketik dan isian yang hilang (#272). Sebelumnya: Fase S1: S1/29 memenuhi REQ-080 (#251). Sebelumnya: Fase S1: pesan yang tidak sampai ke pengguna (#266). Sebelumnya: Fase S1: susunan formulir menurut rancangan (#265). Sebelumnya: Fase S1: dua isu dari keputusan pemilik 23 Desember 2026 (#260, #261). Sebelumnya: Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
+- Changeset: `Fase S1: layar yang menyatakan hal yang tidak benar pada saat itu (#301). Sebelumnya: Fase S1: surat dari ST berbiaya dengan dua pelaksana atau lebih yang tidak dapat terbit (#299). Sebelumnya: Fase S1: unit di formulir agenda dan ST yang pasti ditolak (#296). Sebelumnya: Fase S1: tindakan agenda yang ditawarkan lalu ditolak (#294). Sebelumnya: Fase S1: Plt atau Plh yang tidak melihat agenda unit yang ia pimpin (#292). Sebelumnya: Fase S1: hasil pemeriksaan pindaian yang tidak sampai ke operator surat (#290). Sebelumnya: Fase S1: ST yang tidak pernah berstatus Ditandatangani (#288). Sebelumnya: Fase S1: pemegang, alasan, dan pembuat ST di layarnya (#287). Sebelumnya: Fase S1: Beranda yang hanya menampilkan langkah persetujuan (#283). Sebelumnya: Fase S1: ST yang lebih lama dari agendanya (#281). Sebelumnya: Fase S1: alasan yang tidak dapat dibaca lagi (#279). Sebelumnya: Fase S1: baris baru yang hilang di layar (#277). Sebelumnya: Fase S1: karakter tak terlihat di isian teks (#276). Sebelumnya: Fase S1: fokus papan ketik dan isian yang hilang (#272). Sebelumnya: Fase S1: S1/29 memenuhi REQ-080 (#251). Sebelumnya: Fase S1: pesan yang tidak sampai ke pengguna (#266). Sebelumnya: Fase S1: susunan formulir menurut rancangan (#265). Sebelumnya: Fase S1: dua isu dari keputusan pemilik 23 Desember 2026 (#260, #261). Sebelumnya: Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -58,6 +58,7 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | Susulan agenda | REQ-002, REQ-004, REQ-005 | S1/46 layar agenda menawarkan tindakan yang pasti ditolak server (#294) | M | S1/45 |
 | Susulan agenda | REQ-001, REQ-005, REQ-006 | S1/47 formulir agenda dan ST memuat unit yang pasti ditolak server (#296) | M | S1/46 |
 | Susulan penerbitan surat | REQ-023, REQ-024, REQ-026 | S1/48 surat dari ST berbiaya dengan dua pelaksana atau lebih tidak dapat terbit (#299) | S | S1/19 |
+| Susulan layar | REQ-002, REQ-009, REQ-010, REQ-014, REQ-026 | S1/49 layar yang menyatakan hal yang tidak benar pada saat itu (#301) | S | S1/48 |
 
 ## Fase E1: setelah Gerbang 9 slice E1
 
@@ -106,6 +107,10 @@ Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas member
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-24 - v0.3.21
+
+- Fase S1: S1/49 layar yang menyatakan hal yang tidak benar pada saat itu (REQ-002, REQ-009, REQ-010, REQ-014, REQ-026, #301).
 
 ### 2026-12-24 - v0.3.20
 
