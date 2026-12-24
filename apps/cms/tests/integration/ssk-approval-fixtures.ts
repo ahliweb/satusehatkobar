@@ -53,6 +53,15 @@ export const TENANT = "a1920000-0000-4000-8000-00000000000a";
 
 export class Rollback extends Error {}
 
+/**
+ * Runs the rules that the database keeps for the end of a transaction, as a commit does.
+ * A test that only rolls back never reaches them, so it would pass for a flow that no
+ * commit accepts (issue #299).
+ */
+export async function runCommitRules(tx: Bun.SQL): Promise<void> {
+  await tx`SET CONSTRAINTS ALL IMMEDIATE`;
+}
+
 export async function rolledBack<T>(
   fn: (tx: Bun.TransactionSQL) => Promise<T>,
   tenantId = TENANT
@@ -62,6 +71,7 @@ export async function rolledBack<T>(
   try {
     await withTenantOrThrow(getRuntimeSql(), tenantId, async (tx) => {
       result = await fn(tx);
+      await runCommitRules(tx);
       throw new Rollback("rollback");
     });
   } catch (error) {

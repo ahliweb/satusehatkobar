@@ -53,6 +53,7 @@ import {
   readyOrder,
   refusedInSavepoint,
   Rollback,
+  runCommitRules,
   seedApprovalWorld,
   seedOfficeHolder,
   seedPerson,
@@ -173,6 +174,7 @@ async function adminRolledBack<T>(
   try {
     await getAdminSql().begin(async (tx) => {
       result = await fn(tx);
+      await runCommitRules(tx);
       throw new Rollback("rollback");
     });
   } catch (error) {

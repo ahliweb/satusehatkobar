@@ -80,6 +80,7 @@ import {
   refusedInSavepoint,
   Rollback,
   rolledBack,
+  runCommitRules,
   seedApprovalWorld,
   seedOfficeHolder,
   seedPerson,
@@ -200,6 +201,7 @@ async function adminRolledBack<T>(
   try {
     await getAdminSql().begin(async (tx) => {
       result = await fn(tx);
+      await runCommitRules(tx);
       throw new Rollback("rollback");
     });
   } catch (error) {
@@ -599,6 +601,67 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           ISSUED_EVENT
         ]);
       });
+    });
+
+    test("TST-026-1: the ST and the three SPD are kept when each step commits, and one revocation ends them all", async () => {
+      // As in production: every request is a transaction of its own that is closed.
+      const request = <T>(fn: (tx: Bun.TransactionSQL) => Promise<T>) =>
+        withTenantOrThrow(getRuntimeSql(), TENANT, fn);
+      const order = await request((tx) =>
+        approvedOrder(tx, {
+          withCost: true,
+          executors: bidangExecutors,
+          title: "Perjalanan Contoh Bertiga"
+        })
+      );
+      const result = await request((tx) => issue(tx, order));
+
+      if (result.outcome !== "ok") {
+        throw new Error(`issue refused: ${JSON.stringify(result)}`);
+      }
+
+      const kept = async () =>
+        (await getAdminSql()`
+          SELECT d.document_type, d.status, n.status AS number_status,
+                 (n.value - min(n.value) OVER (PARTITION BY n.sequence_id))::int AS step,
+                 (s.last_value = max(n.value) OVER (PARTITION BY n.sequence_id)) AS counter_is_highest
+          FROM awcms_ssk_documents d
+          JOIN awcms_ssk_document_numbers n ON n.id = d.number_id
+          JOIN awcms_ssk_number_sequences s ON s.id = n.sequence_id
+          WHERE d.duty_order_id = ${order.id}::uuid
+          ORDER BY d.document_type DESC, n.value
+        `) as Record<string, unknown>[];
+      const letters = (status: string, numberStatus: string) =>
+        (
+          [
+            ["st", 0],
+            ["spd", 0],
+            ["spd", 1],
+            ["spd", 2]
+          ] as const
+        ).map(([documentType, step]) => ({
+          document_type: documentType,
+          status,
+          number_status: numberStatus,
+          step,
+          counter_is_highest: true
+        }));
+
+      expect(await kept()).toEqual(letters("issued", "issued"));
+
+      // Revoking the ST ends the three SPD and the order with it, in one transaction.
+      const revoked = await request((tx) =>
+        revoke(tx, world.users.kadis, result.documents[0]!.id)
+      );
+
+      expect(revoked.outcome).toBe("ok");
+      expect(await kept()).toEqual(letters("revoked", "void"));
+
+      const rows = (await getAdminSql()`
+        SELECT status FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+      `) as { status: string }[];
+
+      expect(rows[0]!.status).toBe("revoked");
     });
   });
 
