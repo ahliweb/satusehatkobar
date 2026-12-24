@@ -22,7 +22,8 @@
  * 4. With `--history <n>`, copies the issued ones into `n` finished orders of the past
  *    year (`ssk-load-history.ts`), half of them in the first institution.
  * 5. Times each read of that institution on its own, `--each` times (default 20): the
- *    employee, the two officials, the letter office, and an auditor who reads everything.
+ *    employee, the two officials, the letter office, the administrator, and an auditor
+ *    who reads everything.
  * 6. Runs the stages (`--stage name:rate:seconds`, default: peak hour, a burst of ten
  *    times and the ten-times-burst limit of `docs/ssk/system-design.md` section 6).
  *    Arrivals are open-loop at a fixed rate; each arrival picks one of the 200 users
@@ -82,6 +83,7 @@ const EMPLOYEE_KEYS = [
 ] as const;
 const OFFICIAL_KEYS = [
   "ssk.units.read",
+  "ssk.agendas.read",
   "ssk.duty_orders.read",
   "ssk.duty_costs.read",
   "ssk.duty_decisions.approve",
@@ -104,8 +106,13 @@ const AUDITOR_KEYS = [
   "ssk.duty_costs.read",
   "ssk.documents.read"
 ] as const;
+const ADMINISTRATOR_KEYS = [
+  "ssk.units.read",
+  "ssk.units.manage",
+  "ssk.office_holders.read"
+] as const;
 
-type Role = "employee" | "official" | "operator" | "auditor";
+type Role = "employee" | "official" | "operator" | "auditor" | "administrator";
 
 type User = SskActor & {
   role: Role;
@@ -129,6 +136,8 @@ type Lab = {
     /** 0 waits for the head, 1 waits for the final approver, 2 is approved. */
     stage: number;
   }[];
+  /** One agenda of the unit; only the history has any. */
+  agendaId: string | null;
 };
 
 type Options = {
@@ -395,11 +404,12 @@ async function seedWorld(options: Options, tenantId: string) {
       operator,
       employees,
       executors,
-      orders: []
+      orders: [],
+      agendaId: null
     });
   }
 
-  // Not one of the active users of the stages: nobody reads more than an auditor.
+  // These two are not among the active users of the stages.
   const auditor: User = {
     ...(await world.addActor({
       label: "auditor",
@@ -408,6 +418,16 @@ async function seedWorld(options: Options, tenantId: string) {
       officeId: world.offices.dinas
     })),
     role: "auditor",
+    lab: 0
+  };
+  const administrator: User = {
+    ...(await world.addActor({
+      label: "admin-01",
+      displayName: `Admin Contoh 01 ${world.run}`,
+      roles: [{ roleCode: "ssk_admin_lembaga", keys: ADMINISTRATOR_KEYS }],
+      officeId: labs[0]!.officeId
+    })),
+    role: "administrator",
     lab: 0
   };
 
@@ -439,7 +459,7 @@ async function seedWorld(options: Options, tenantId: string) {
     ]
   });
 
-  return { world, labs, auditor };
+  return { world, labs, auditor, administrator };
 }
 
 /** Writes the duty orders of one laboratory through the real API, in the order a person would. */
@@ -629,6 +649,7 @@ async function decide(
 
 type Read = {
   operation: string;
+  /** Its share of the role's traffic; 0 for a read that is only timed on its own. */
   weight: number;
   path: (who: Who) => string | null;
 };
@@ -640,7 +661,7 @@ type Who = { lab: Lab; user: User; random: () => number };
  * list and detail reads of the screens in S1 (`docs/ssk/ux.md`): the home and the queue
  * of an official, the lists, the detail and the executor picker of an employee, the
  * letters of the letter office. Weights are a judgement, stated here and in the report,
- * not a measured mix. An auditor is no part of the mix and only timed one read at a time.
+ * not a measured mix.
  */
 const READS: Record<Role, Read[]> = {
   employee: [
@@ -675,6 +696,17 @@ const READS: Record<Role, Read[]> = {
       operation: "duty-orders:timeline",
       weight: 1,
       path: (who) => orderPath(who, "/timeline")
+    },
+    {
+      operation: "duty-orders:costs",
+      weight: 0,
+      path: (who) => orderPath(who, "/costs")
+    },
+    {
+      operation: "agendas:get",
+      weight: 0,
+      path: ({ lab }) =>
+        lab.agendaId ? `/api/v1/ssk/agendas/${lab.agendaId}` : null
     }
   ],
   official: [
@@ -697,6 +729,16 @@ const READS: Record<Role, Read[]> = {
       operation: "duty-orders:timeline",
       weight: 2,
       path: (who) => orderPath(who, "/timeline")
+    },
+    {
+      operation: "duty-orders:costs",
+      weight: 0,
+      path: (who) => orderPath(who, "/costs")
+    },
+    {
+      operation: "agendas:waiting",
+      weight: 0,
+      path: () => "/api/v1/ssk/agendas?awaitingMe=true&limit=50"
     }
   ],
   operator: [
@@ -718,39 +760,80 @@ const READS: Record<Role, Read[]> = {
     {
       operation: "documents:get",
       weight: 3,
-      path: ({ lab, random }) => {
-        const issued = lab.orders.filter((order) => order.documentId);
-
-        return issued.length === 0
-          ? null
-          : `/api/v1/ssk/documents/${issued[Math.floor(random() * issued.length)]!.documentId}`;
-      }
+      path: (who) => documentPath(who, "")
+    },
+    {
+      operation: "documents:print",
+      weight: 0,
+      path: (who) => documentPath(who, "/print")
+    },
+    {
+      operation: "duty-orders:get",
+      weight: 0,
+      path: (who) => orderPath(who, "")
     }
   ],
   auditor: [
     {
       operation: "duty-orders:list",
-      weight: 1,
+      weight: 0,
       path: () => "/api/v1/ssk/duty-orders?limit=25"
     },
     {
       operation: "duty-orders:search",
-      weight: 1,
+      weight: 0,
       path: () => "/api/v1/ssk/duty-orders?limit=25&search=Contoh"
     },
     {
       operation: "duty-orders:get",
-      weight: 1,
+      weight: 0,
       path: (who) => orderPath(who, "")
     },
     {
       operation: "duty-orders:timeline",
-      weight: 1,
+      weight: 0,
       path: (who) => orderPath(who, "/timeline")
     },
-    { operation: "agendas:list", weight: 1, path: () => "/api/v1/ssk/agendas" }
+    { operation: "agendas:list", weight: 0, path: () => "/api/v1/ssk/agendas" }
+  ],
+  administrator: [
+    {
+      operation: "staff-positions:search",
+      weight: 0,
+      path: () => "/api/v1/ssk/staff-positions?search=Contoh&limit=25"
+    },
+    {
+      operation: "staff-positions:missing",
+      weight: 0,
+      path: () =>
+        "/api/v1/ssk/staff-positions?missing=true&search=Contoh&limit=25"
+    },
+    {
+      operation: "office-holders:list",
+      weight: 0,
+      path: () => "/api/v1/ssk/office-holders?limit=25"
+    },
+    {
+      operation: "accounts:search",
+      weight: 0,
+      path: () => "/api/v1/ssk/accounts?search=Contoh&limit=25"
+    },
+    {
+      operation: "offices:search",
+      weight: 0,
+      path: () => "/api/v1/ssk/offices?search=Contoh&limit=25"
+    }
   ]
 };
+
+/** A letter that this run issued for the institution. */
+function documentPath({ lab, random }: Who, suffix: string): string | null {
+  const issued = lab.orders.filter((order) => order.documentId);
+
+  return issued.length === 0
+    ? null
+    : `/api/v1/ssk/documents/${issued[Math.floor(random() * issued.length)]!.documentId}${suffix}`;
+}
 
 /**
  * An order the user may lawfully read: an employee reads the orders they wrote, the head
@@ -788,14 +871,15 @@ async function timeOneByOne(
   options: Options,
   tenantId: string,
   lab: Lab,
-  auditor: User
+  others: { auditor: User; administrator: User }
 ): Promise<OneByOneRow[]> {
   const readers: [string, User][] = [
     ["employee", lab.employees[0]!],
     ["head", lab.head],
     ["final approver", lab.chief],
     ["letter office", lab.operator],
-    ["auditor", auditor]
+    ["administrator", others.administrator],
+    ["auditor", others.auditor]
   ];
   const rows: OneByOneRow[] = [];
 
@@ -946,7 +1030,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
   const tenantId = options.tenantId ?? (await createTenant(options));
   const seedSamples: Sample[] = [];
-  const { world, labs, auditor } = await seedWorld(options, tenantId);
+  const { world, labs, auditor, administrator } = await seedWorld(
+    options,
+    tenantId
+  );
 
   try {
     await Promise.all(
@@ -964,6 +1051,12 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           writers: lab.employees.map((employee) => employee.tenantUserId)
         }))
       );
+
+      const [agenda] = (await world.sql`
+        SELECT id FROM awcms_ssk_agendas WHERE unit_id = ${labs[0]!.unitId} LIMIT 1
+      `) as { id: string }[];
+
+      labs[0]!.agendaId = agenda?.id ?? null;
     }
 
     const users: User[] = labs.flatMap((lab) => [
@@ -1011,7 +1104,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
     const oneByOne =
       options.each > 0
-        ? await timeOneByOne(options, tenantId, labs[0]!, auditor)
+        ? await timeOneByOne(options, tenantId, labs[0]!, {
+            auditor,
+            administrator
+          })
         : [];
     const stages = [];
 
