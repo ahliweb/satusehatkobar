@@ -25,11 +25,10 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so
- *   the row level security policies are not exercised: they are proved as the
- *   runtime role by `tests/integration/ssk-agenda-db.integration.test.ts`. The
- *   scope of the list is therefore the API's own predicate, which is what the
- *   "only the employee's unit" scenario relies on.
+ * - Which guard holds a row back. In the leg `local-ci/e2e-ssk` the app connects as
+ *   the runtime role, so the row level security policies apply beside the API's own
+ *   predicate; `tests/integration/ssk-agenda-db.integration.test.ts` proves the
+ *   policies on their own.
  * - No duty order screen exists yet, so the duty orders that block a cancellation
  *   are written straight into the database, as the integration tests do.
  * - A cancelled or completed agenda never changing, and the guard triggers for

@@ -22,9 +22,9 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so
- *   the row level security policies are not exercised: they are proved as the
- *   runtime role by `tests/integration/ssk-master-data-db.integration.test.ts`.
+ * - What each row level security policy allows. In the leg `local-ci/e2e-ssk` the app
+ *   connects as the runtime role, so they apply here;
+ *   `tests/integration/ssk-master-data-db.integration.test.ts` proves them one by one.
  * - A second factor cannot be enrolled from a test, so the step-up is covered up
  *   to the platform's refusal: a lapsed proof opens the code dialog, a wrong code
  *   is refused by the real `POST /api/v1/auth/mfa/step-up`, and nothing is

@@ -24,11 +24,10 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so
- *   the row level security policies are not exercised: they are proved as the
- *   runtime role by `tests/integration/ssk-duty-order-db.integration.test.ts`.
- *   The scope of rows is therefore the API's own predicate, which is what the
- *   "another unit's order is not found" scenario relies on.
+ * - Which guard holds a row back. In the leg `local-ci/e2e-ssk` the app connects as
+ *   the runtime role, so the row level security policies apply beside the API's own
+ *   predicate; `tests/integration/ssk-duty-order-db.integration.test.ts` proves the
+ *   policies on their own.
  * - Approval of a submitted order is the subject of `admin-ssk-decisions.e2e.ts`.
  *   Submitting here writes one round, sets the order in review and forms the steps
  *   of the flow in force, so each health center needs a holder of the final step
