@@ -6,7 +6,7 @@
  * the screen from sending what it already knows will be refused. The browser side
  * of each TST scenario is in `tests/ssk-mock/ssk-document.e2e.ts`.
  */
-import type { SskDocument } from "./ssk-api-client";
+import type { SskDocument, SskDutyOrder } from "./ssk-api-client";
 
 /** NFR-07: a signed file is at most 10 MB (`awcms_ssk_document_files.byte_size`). */
 export const MAX_SIGNED_FILE_BYTES = 10_485_760;
@@ -67,6 +67,20 @@ export function countByType(documents: readonly SskDocument[]): {
 export function hasPendingFile(documents: readonly SskDocument[]): boolean {
   return documents.some(
     (document) => document.signedFile?.scanStatus === "pending"
+  );
+}
+
+/**
+ * Whether the duty order was read before its ST last changed: the two are signed together
+ * and revoked together (ALG-002), so the ST with another status is the newer answer.
+ */
+export function orderIsBehind(
+  order: Pick<SskDutyOrder, "status">,
+  documents: readonly SskDocument[]
+): boolean {
+  return documents.some(
+    ({ documentType, status }) =>
+      documentType === "st" && status !== order.status
   );
 }
 

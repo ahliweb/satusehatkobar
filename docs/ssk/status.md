@@ -60,7 +60,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-24 - v0.2.61
 
-- Status Ditandatangani (REQ-027, #288): pindaian ST yang lolos kini mengubah status surat tugasnya, bukan hanya status dokumennya. ST itu ditemukan lewat saringan Ditandatangani, dan linimasanya menyebut kapan pindaiannya diterima. Sebelumnya ST tetap Diterbitkan. Pindaian SPD tidak mengubah status ST. Mengunggah pindaian yang lebih baik saat pindaian pertama sedang diperiksa tidak lagi gagal. Migrasi 9034: hanya pemindai yang dapat menulis status itu, bersama dokumen ST-nya, dan peran basis datanya tidak dapat menulis status lain. Tanpa izin baru. Pemindainya sendiri belum dipasang di server mana pun.
+- Status Ditandatangani (REQ-027, #288): pindaian ST yang lolos kini mengubah status surat tugasnya, bukan hanya status dokumennya. ST itu ditemukan lewat saringan Ditandatangani, dan linimasanya menyebut kapan pindaiannya diterima. Sebelumnya ST tetap Diterbitkan. Pindaian SPD tidak mengubah status ST. Mengunggah pindaian yang lebih baik saat pindaian pertama sedang diperiksa tidak lagi gagal. Layar surat yang sedang terbuka ikut berubah tanpa dimuat ulang. Migrasi 9034: basis data menolak permintaan pengguna yang menulis status itu; pemindai menulisnya bersama dokumen ST-nya, dan peran basis datanya tidak dapat menulis status lain. Tanpa izin baru. Pemindainya sendiri belum dipasang di server mana pun.
 
 ### 2026-12-24 - v0.2.60
 

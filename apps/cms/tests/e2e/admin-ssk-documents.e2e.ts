@@ -744,7 +744,11 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect((await filesOf(firstDocument.id))[0]!.scan_status).toBe("clean");
     expect(await statusOfDocument(firstDocument.id)).toBe("signed");
 
-    await page.reload();
+    // The open screen follows by itself: the order above the letters, and the letter.
+    await expect(page.locator("#ssk-doc-head")).toContainText(
+      "Ditandatangani",
+      { timeout: 20_000 }
+    );
     await expect(page.locator(".ssk-doc-sha").first()).toContainText(
       fingerprint
     );

@@ -2470,8 +2470,14 @@ export const READER_BUDGET_BYTES = 39_000;
  * since when, and why it came back or ended), its rules (+448 B), the list (+153 B) and
  * the wizard (+151 B); the approval panel lost 323 B, because it no longer reads the
  * timeline itself. Same rounding rule as the raises above.
+ *
+ * **The letter screen of Satu Sehat Kobar S1/43 (derived product) then raises it to
+ * 769,500 B**, MEASURED 769,316 B on a local build of the S1/43 head (+223 B over the
+ * 769,093 B of S1/42). The whole delta is the script of that one screen: the scan that
+ * signs an ST signs its duty order too, so the screen reads the order again when its ST
+ * has moved on. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 769_200;
+export const APP_BUDGET_BYTES = 769_500;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
