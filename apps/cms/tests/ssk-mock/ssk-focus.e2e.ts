@@ -56,6 +56,8 @@ const AGENDA = {
   status: "proposed",
   activeDutyOrders: 0,
   createdByMe: false,
+  mayDecide: true,
+  mayCreateDutyOrder: true,
   rowVersion: 3
 };
 const ORDER = {

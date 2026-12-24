@@ -39,6 +39,7 @@ type State = {
 const step = (name: string) => (page: Page) =>
   page.locator(`[data-ssk-goto="${name}"]`).first().click();
 const ORDER_API = "**/api/v1/ssk/duty-orders/*";
+const AGENDA_API = "**/api/v1/ssk/agendas/*";
 
 const STATES: State[] = [
   {
@@ -121,12 +122,13 @@ const STATES: State[] = [
   {
     name: "agenda, being edited",
     path: AGENDA,
-    draft: "**/api/v1/ssk/agendas/*",
+    draft: AGENDA_API,
     act: (page) => page.locator("#ssk-agenda-edit").click()
   },
   {
     name: "agenda, a reason",
     path: AGENDA,
+    draft: AGENDA_API,
     act: (page) => page.locator("#ssk-agenda-cancel").click(),
     main: "#ssk-reason-submit"
   },
