@@ -43,11 +43,14 @@ const UNIT_A = ID(101);
 const ORDER = ID(501);
 const AGENDA_ID = ID(201);
 const ORDERS = "/api/v1/ssk/duty-orders";
+const UNITS = "/api/v1/ssk/units";
 const ORDER_PATH = `${ORDERS}/${ORDER}`;
 const COSTS_PATH = `${ORDER_PATH}/costs`;
 const CONFLICTS = "/api/v1/ssk/duty-conflicts";
 const NIP_MASKED = "••••••••••••••0001";
 const CANNOT_BE_CHOSEN = "Tidak dapat dipilih lagi. Keluarkan dari daftar.";
+const UNIT_CLOSED =
+  "Bidang Contoh A sudah tidak aktif, jadi ST baru untuk unit itu tidak dapat dibuat. Bila kegiatannya tetap berjalan, rencanakan di unit yang masih aktif.";
 
 const MEMBER_1 = {
   id: ID(401),
@@ -395,6 +398,7 @@ test.describe("starting a draft", () => {
     createdByMe: false,
     mayDecide: false,
     mayCreateDutyOrder: true,
+    unitActive: true,
     rowVersion: 3,
     ...over
   });
@@ -473,6 +477,49 @@ test.describe("starting a draft", () => {
     await noHorizontalScroll(page);
   });
 
+  test("TST-005-6: the link to the form for an agenda of a unit that is no longer active says so, and offers no form", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceBody(
+      page,
+      "GET",
+      `/api/v1/ssk/agendas/${AGENDA_ID}`,
+      200,
+      ok(agenda({ unitActive: false }))
+    );
+    await page.goto(`${harness.origin}/duty-order-new?agendaId=${AGENDA_ID}`);
+
+    await expect(page.locator("#ssk-dutynew-unit-inactive")).toHaveText(
+      UNIT_CLOSED
+    );
+    await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+    await expect(page.locator("#ssk-dutynew-back")).toBeVisible();
+    await expectNoSeriousViolation(page);
+    await noHorizontalScroll(page);
+  });
+
+  test("a unit that is closed while the form of its agenda is open is named above the form, which has no field for it", async ({
+    page
+  }) => {
+    await forceBody(
+      page,
+      "GET",
+      `/api/v1/ssk/agendas/${AGENDA_ID}`,
+      200,
+      ok(agenda())
+    );
+    await page.goto(`${harness.origin}/duty-order-new?agendaId=${AGENDA_ID}`);
+    await forceError(page, "POST", ORDERS, 400, "VALIDATION_ERROR", {
+      fields: [{ field: "unitId", message: "Unit tidak aktif." }]
+    });
+    await page.locator("#ssk-dutynew-submit").click();
+    const summary = page.locator("#ssk-dutynew-summary");
+
+    await expect(summary).toContainText(UNIT_CLOSED);
+    await expect(summary.locator("a")).toHaveCount(0);
+  });
+
   test("TST-005-2 (screen side): the detail of an order never reads the agenda, so a changed agenda title cannot reach it", async ({
     page
   }) => {
@@ -510,6 +557,71 @@ test.describe("starting a draft", () => {
     expect(body.title).toBe("Pembinaan posyandu tanpa agenda");
     expect(body.unitId).toMatch(/^[0-9a-f-]{36}$/);
     expect(body).not.toHaveProperty("agendaId");
+  });
+
+  test("TST-006-3: it asks for the units of a new duty order, and the only one is chosen", async ({
+    page
+  }) => {
+    await forceBody(
+      page,
+      "GET",
+      UNITS,
+      200,
+      ok({
+        items: [{ id: ID(103), name: "Pustu Contoh C", status: "active" }],
+        nextCursor: null
+      })
+    );
+    await page.goto(`${harness.origin}/duty-order-new`);
+    const unit = page.locator("#ssk-dutynew-unitId");
+
+    await expect(unit.locator("option:checked")).toHaveText("Pustu Contoh C");
+    const asked = only(await requests(page), "GET", UNITS);
+
+    expect(asked).toHaveLength(1);
+    expect(
+      Object.fromEntries(new URLSearchParams(asked[0]?.query ?? ""))
+    ).toEqual({ limit: "50", mayCreate: "duty_order" });
+
+    // With more than one the writer chooses.
+    await page.goto(`${harness.origin}/duty-order-new`);
+    await expect(unit.locator("option")).toHaveCount(3);
+    await expect(unit).toHaveValue("");
+  });
+
+  test("units that could not be loaded are no reason to say that the writer works nowhere", async ({
+    page
+  }) => {
+    await forceError(page, "GET", UNITS, 500, "INTERNAL_ERROR");
+    await page.goto(`${harness.origin}/duty-order-new`);
+
+    await expect(page.locator("#ssk-dutynew-unitId-error")).toHaveText(
+      "Unit tidak dapat dimuat. Muat ulang halaman untuk memilih unit."
+    );
+    await expect(page.locator("#ssk-dutynew-form")).toBeVisible();
+    await expect(page.locator("#ssk-dutynew-no-unit")).toHaveCount(0);
+  });
+
+  test("TST-006-4: an account that works in no active unit reads why and who arranges it, instead of a form", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceBody(
+      page,
+      "GET",
+      UNITS,
+      200,
+      ok({ items: [], nextCursor: null })
+    );
+    await page.goto(`${harness.origin}/duty-order-new`);
+
+    await expect(page.locator("#ssk-dutynew-no-unit")).toHaveText(
+      "Hari ini Anda tidak tercatat bekerja di unit yang aktif, jadi ST belum dapat Anda buat. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya."
+    );
+    await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+    await expect(page.locator("#ssk-dutynew-back")).toBeVisible();
+    await expectNoSeriousViolation(page);
+    await noHorizontalScroll(page);
   });
 
   test("TST-006-1: the basis is typed in the first step and saved with the draft", async ({

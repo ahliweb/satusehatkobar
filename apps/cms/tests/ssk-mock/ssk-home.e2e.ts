@@ -94,6 +94,7 @@ const agenda = (over: Row = {}): Row => ({
   createdByMe: false,
   mayDecide: true,
   mayCreateDutyOrder: true,
+  unitActive: true,
   rowVersion: 3,
   ...over
 });

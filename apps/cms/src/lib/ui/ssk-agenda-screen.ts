@@ -25,6 +25,9 @@
  *   the month of the new agenda, so the draft is visible where it was saved. An end
  *   that does not come after the start is refused before anything is sent and the
  *   end field is the one marked (TST-001-2); the server refuses it again.
+ * - **The units of a new agenda** are those the server offers this reader. The only one
+ *   is chosen already (TST-001-3); where there is none, the screen says why and who
+ *   arranges it instead of showing a form that cannot be sent (TST-001-4).
  *
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
@@ -48,8 +51,7 @@ import {
   SSK_AGENDA_STATUSES,
   type SskAgenda,
   type SskAgendaStatus,
-  type SskApi,
-  type SskUnit
+  type SskApi
 } from "./ssk-api-client";
 import {
   el,
@@ -73,6 +75,7 @@ import {
   wibToday,
   type SubmitContext
 } from "./ssk-ui-kit";
+import { unitsToChooseFrom } from "./ssk-unit-choice";
 
 export type SskAgendaListCapabilities = Pick<SskAgendaCapabilities, "create">;
 
@@ -117,9 +120,6 @@ const WEEKDAY_KEYS: SskAgendaTextKey[] = [
   "daySat",
   "daySun"
 ];
-
-/** Units are paged 50 at a time; the form needs the whole list to choose from. */
-const UNIT_PAGES_MAX = 4;
 
 export function mountSskAgendaList(
   root: HTMLElement,
@@ -557,24 +557,18 @@ export function mountSskAgendaList(
 
   async function loadUnits(): Promise<void> {
     if (!createForm) return;
-    const units: SskUnit[] = [];
-    let cursor: string | undefined;
+    const units = await unitsToChooseFrom(api, "agenda");
 
-    for (let page = 0; page < UNIT_PAGES_MAX; page += 1) {
-      const result = await api.listUnits({ limit: "50", cursor });
-
-      if (!result.ok) {
-        createForm.unitsFailed();
-
-        return;
-      }
-      units.push(
-        ...result.data.items.filter((unit) => unit.status === "active")
+    if (!units) createForm.unitsFailed();
+    else if (units.length > 0) createForm.setUnits(units);
+    else
+      createForm.form.replaceWith(
+        el(
+          "p",
+          { id: "ssk-agenda-no-unit", class: "state-notice" },
+          say("noUnit")
+        )
       );
-      if (!result.data.nextCursor) break;
-      cursor = result.data.nextCursor;
-    }
-    createForm.setUnits(units);
   }
 
   async function submitCreate(_: SubmitContext): Promise<void> {

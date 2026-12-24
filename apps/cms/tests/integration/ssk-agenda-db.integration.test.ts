@@ -7,6 +7,11 @@
  *
  *   TST-001-1  a draft agenda written by an employee appears in the list.
  *   TST-001-2  an end before the start is refused by the check on the table.
+ *   TST-001-3  the units offered to a writer are the active ones where they work and
+ *              below it, however many more they read (also TST-006-3).
+ *   TST-001-4  somebody who works in no unit, or in one that was closed, is offered none
+ *              (also TST-006-4).
+ *   TST-001-5  a draft keeps its unit when its creator moves or the unit is closed.
  *   TST-002-1  an office holder of the unit confirms a proposed agenda written by
  *              someone else; its status is confirmed and the history says who.
  *   TST-002-2  the creator, who is also an office holder, cannot confirm their own
@@ -31,6 +36,8 @@
  *              names the tracking code, also when the caller cannot see that order.
  *   TST-004-4  the acting head cancels an agenda of the unit with a reason.
  *   TST-005-5  an agenda tells its reader whether they may create a duty order for its unit.
+ *   TST-005-6  an agenda says when its unit is no longer active, and no duty order comes
+ *              of it then.
  *   ALG-001    every transition the guard refuses is tried against the table, as a
  *              writer that skips the API would.
  *   RLS        another unit and another tenant read and write nothing.
@@ -67,6 +74,7 @@ import {
 } from "../../src/modules/ssk/application/agenda-directory";
 import { createDutyOrder } from "../../src/modules/ssk/application/duty-order-draft";
 import { enterSskActorContext } from "../../src/modules/ssk/application/ssk-actor-context";
+import { listUnits } from "../../src/modules/ssk/application/unit-directory";
 import type { AgendaWriteInput } from "../../src/modules/ssk/domain/agenda-validation";
 
 const suite = integrationEnabled ? describe : describe.skip;
@@ -366,7 +374,8 @@ type Key =
   | "ssk.agendas.update"
   | "ssk.agendas.approve"
   | "ssk.agendas.cancel"
-  | "ssk.duty_orders.create";
+  | "ssk.duty_orders.create"
+  | "ssk.units.read";
 
 function enter(
   tx: Bun.TransactionSQL,
@@ -1985,6 +1994,231 @@ suite("ssk agendas: the database layer", () => {
         ).toMatchObject({
           outcome: "ok",
           agenda: { mayDecide: true, mayCreateDutyOrder: false }
+        });
+      });
+    });
+  });
+
+  // --- ALG-007 item 8: the units offered to a writer ------------------------------------------------
+
+  describe("the units offered for a new agenda or duty order (ALG-007)", () => {
+    const WHAT = ["agenda", "duty_order"] as const;
+    /** A unit below unit A that was closed down after an agenda was confirmed for it. */
+    let closed = "";
+    let confirmed = "";
+    let left = "";
+
+    const read = (
+      tx: Bun.TransactionSQL,
+      userId: string,
+      mayCreate: (typeof WHAT)[number] | null
+    ) =>
+      enter(tx, userId, "ssk.units.read")
+        .then((ctx) =>
+          listUnits(tx, ctx, { search: null, limit: 50, mayCreate }, null)
+        )
+        .then(({ items }) => items.map(({ id }) => id).sort());
+
+    /** Ends the present term of employment, half a year ago. */
+    const leaves = (userId: string) =>
+      one(getAdminSql()`
+        UPDATE awcms_hr_employment_terms t SET effective_to = '2026-06-30'
+        FROM awcms_hr_employments e
+        WHERE e.id = t.employment_id AND e.tenant_user_id = ${userId}
+        RETURNING e.id
+      `);
+
+    beforeAll(async () => {
+      const { users, units } = world;
+      const sql = getAdminSql();
+      const officeOfA = await one(
+        sql`SELECT office_id AS id FROM awcms_ssk_units WHERE id = ${units.a}`
+      );
+
+      closed = await seedUnit(
+        TENANT,
+        await seedOffice(TENANT, "pst-x", officeOfA),
+        "pustu",
+        "PST-X",
+        users.auditor
+      );
+      const head = await officerFromB(closed);
+
+      await withTenantOrThrow(getRuntimeSql(), TENANT, async (tx) => {
+        const writes = async (title: string) =>
+          draft(tx, users.empA1, closed, { title });
+        const planned = await writes("Contoh sebelum unitnya ditutup");
+        const proposal = await move(
+          tx,
+          users.empA1,
+          "ssk.agendas.update",
+          planned,
+          "propose"
+        );
+
+        if (proposal.outcome !== "ok") throw new Error(proposal.outcome);
+        const decision = await move(
+          tx,
+          head,
+          "ssk.agendas.approve",
+          proposal.agenda,
+          "confirm"
+        );
+
+        if (decision.outcome !== "ok") throw new Error(decision.outcome);
+        confirmed = planned.id;
+        left = (await writes("Contoh draf yang tertinggal")).id;
+      });
+      await sql`
+        UPDATE awcms_ssk_units SET status = 'inactive' WHERE id = ${closed}
+      `;
+    });
+
+    test("TST-001-3, TST-006-3: they are the active units where the writer works and below it", async () => {
+      const { users, units } = world;
+      const works = ["ssk_pegawai", "ssk_pejabat"] as const;
+      const writers: [string, string[]][] = [
+        [users.empA1, [units.a, units.belowA]],
+        [users.headSelfA, [units.a, units.belowA]],
+        // Heading unit A does not make somebody write for it.
+        [await officerFromB(units.a, {}, works), [units.b]],
+        // An auditor reads every unit, also when they work in one.
+        [
+          await officerFromB(units.b, {}, ["ssk_pegawai", "ssk_auditor"]),
+          [units.b]
+        ],
+        // Neither role writes an agenda or a duty order.
+        [users.headA, []],
+        [users.auditor, []]
+      ];
+
+      await rolledBack(TENANT, async (tx) => {
+        for (const [writer, offered] of writers) {
+          for (const what of WHAT) {
+            expect(await read(tx, writer, what)).toEqual([...offered].sort());
+          }
+        }
+        // What they read is wider, and has the closed unit in it.
+        expect(await read(tx, users.empA1, null)).toEqual(
+          [units.a, units.belowA, closed].sort()
+        );
+      });
+    });
+
+    test("TST-001-4, TST-006-4: a writer who works in no unit, or in a closed one, is offered none", async () => {
+      const { users, units } = world;
+      const unregistered = await seedUser(TENANT, "Pegawai Contoh 06");
+      const former = await seedUser(TENANT, "Pegawai Contoh 07");
+
+      await seedMember(
+        TENANT,
+        unregistered,
+        await seedOffice(TENANT, "gudang", null),
+        ["ssk_pegawai"],
+        "99500020"
+      );
+      await seedMember(
+        TENANT,
+        former,
+        world.officeB,
+        ["ssk_pegawai"],
+        "99500021"
+      );
+      await leaves(former);
+
+      await rolledBack(TENANT, async (tx) => {
+        for (const what of WHAT) {
+          expect(await read(tx, unregistered, what)).toEqual([]);
+          expect(await read(tx, former, what)).toEqual([]);
+          // Unit C was closed down.
+          expect(await read(tx, users.empC, what)).toEqual([]);
+        }
+        expect(await read(tx, users.empC, null)).toEqual([units.c]);
+      });
+    });
+
+    test("TST-001-5: a draft keeps its unit when the unit is closed or its creator moves, and moves to a unit that is offered", async () => {
+      const { units } = world;
+      const mover = await seedUser(TENANT, "Pegawai Contoh 08");
+      const officeOfA = await one(
+        getAdminSql()`SELECT office_id AS id FROM awcms_ssk_units WHERE id = ${units.a}`
+      );
+
+      await seedMember(TENANT, mover, officeOfA, ["ssk_pegawai"], "99500022");
+      const before = await withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
+        draft(tx, mover, units.a, { title: "Contoh sebelum pindah" })
+      );
+
+      await getAdminSql()`
+        INSERT INTO awcms_hr_employment_terms
+          (tenant_id, employment_id, office_id, employment_type, status, effective_from)
+        VALUES (${TENANT}, ${await leaves(mover)}, ${world.officeB}, 'permanent', 'active', '2026-07-01')
+      `;
+      await rolledBack(TENANT, async (tx) => {
+        const save = async (
+          writer: string,
+          agendaId: string,
+          unitId: string,
+          rowVersion: number
+        ) =>
+          updateAgenda(
+            tx,
+            await enter(tx, writer, "ssk.agendas.update"),
+            agendaId,
+            bodyFor(unitId, { title: "Contoh judul baru", rowVersion })
+          );
+
+        expect(await read(tx, mover, "agenda")).toEqual([units.b]);
+        expect(await save(mover, before.id, units.a, 1)).toMatchObject({
+          outcome: "ok",
+          agenda: { title: "Contoh judul baru", unit: { id: units.a } }
+        });
+        expect(await save(mover, before.id, units.b, 2)).toMatchObject({
+          outcome: "ok",
+          agenda: { unit: { id: units.b } }
+        });
+        // The one that was left in the closed unit.
+        expect(await save(world.users.empA1, left, closed, 1)).toMatchObject({
+          outcome: "ok",
+          agenda: { unit: { id: closed }, unitActive: false }
+        });
+      });
+    });
+
+    test("TST-005-6: an agenda says when its unit is no longer active, and no duty order comes of it", async () => {
+      const { empA1 } = world.users;
+
+      await rolledBack(TENANT, async (tx) => {
+        const ctx = await enter(tx, empA1, "ssk.agendas.read");
+        const { items } = await listAgendas(
+          tx,
+          ctx,
+          { status: null, from: null, to: null, search: "Contoh", limit: 50 },
+          null
+        );
+        const inClosed = items.filter(({ unit }) => unit.id === closed);
+
+        expect(inClosed.map(({ id }) => id).sort()).toEqual(
+          [confirmed, left].sort()
+        );
+        expect(items.length).toBeGreaterThan(inClosed.length);
+        for (const { unit, unitActive } of items) {
+          expect(unitActive).toBe(unit.id !== closed);
+        }
+        expect(await getAgendaInScope(tx, ctx, confirmed)).toMatchObject({
+          status: "confirmed",
+          mayCreateDutyOrder: true,
+          unitActive: false
+        });
+        expect(
+          await createDutyOrder(
+            tx,
+            await enter(tx, empA1, "ssk.duty_orders.create"),
+            { unitId: closed, agendaId: confirmed, title: null }
+          )
+        ).toMatchObject({
+          outcome: "invalid",
+          fields: [{ field: "unitId", message: "Unit tidak aktif." }]
         });
       });
     });

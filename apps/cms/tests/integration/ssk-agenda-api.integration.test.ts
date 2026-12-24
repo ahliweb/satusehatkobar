@@ -109,6 +109,7 @@ type Agenda = {
   createdByMe: boolean;
   mayDecide: boolean;
   mayCreateDutyOrder: boolean;
+  unitActive: boolean;
   rowVersion: number;
 };
 type Page<T> = { items: T[]; nextCursor: string | null };

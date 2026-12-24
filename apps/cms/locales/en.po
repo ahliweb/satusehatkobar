@@ -18005,6 +18005,15 @@ msgstr ""
 msgid "You do not work in {unit}, so its own staff create the duty order from this agenda."
 msgstr ""
 
+msgid "You are not registered as working in an active unit today, so you cannot plan an agenda yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+msgstr ""
+
+msgid "You are not registered as working in an active unit today, so you cannot create a duty order yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+msgstr ""
+
+msgid "{unit} is no longer active, so no new duty order can be created for it. If the activity goes ahead, plan it in a unit that is still active."
+msgstr ""
+
 msgid "Returned by an officer of the unit on {when}."
 msgstr ""
 

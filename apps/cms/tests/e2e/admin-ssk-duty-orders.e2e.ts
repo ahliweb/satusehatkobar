@@ -3,7 +3,7 @@
  * UI-04), the form that starts a draft and the wizard and detail
  * (`/admin/ssk-duty-orders/[id]`, UI-05 and UI-06) against the REAL server and
  * database, for REQ-005 to REQ-011, REQ-034, REQ-035 and REQ-051 (TST-005-1,
- * TST-005-2, TST-006-1, TST-006-2, TST-007-1, TST-008-1, TST-008-2, TST-009-1,
+ * TST-005-2, TST-006-1 to TST-006-3, TST-007-1, TST-008-1, TST-008-2, TST-009-1,
  * TST-010-1, TST-010-2, TST-011-1, TST-034-1, TST-034-2, TST-035-1, TST-051-1,
  * TST-051-2), and of issue #260: the cost step chooses from the shared list of
  * funding sources (REQ-079, TST-079-1 and TST-079-5).
@@ -295,7 +295,10 @@ async function startDraft(page: Page, title: string): Promise<string> {
   await signIn(page, employeeA);
   await page.goto("/admin/ssk-duty-orders/new");
   await expect(page.locator("#ssk-dutynew-form")).toBeVisible();
-  await page.locator("#ssk-dutynew-unitId").selectOption(world.units.pkm1);
+  // The only unit of the employee is chosen already (TST-006-3).
+  await expect(page.locator("#ssk-dutynew-unitId")).toHaveValue(
+    world.units.pkm1
+  );
   await page.locator("#ssk-dutynew-title").fill(title);
   await page.locator("#ssk-dutynew-submit").click();
   await page.waitForURL(/\/admin\/ssk-duty-orders\/[0-9a-f-]{36}$/);

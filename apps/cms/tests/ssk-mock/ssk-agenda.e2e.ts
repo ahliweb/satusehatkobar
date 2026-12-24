@@ -42,6 +42,24 @@ const ID = (n: number): string =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const UNIT_A = ID(101);
 const AGENDAS = "/api/v1/ssk/agendas";
+const UNITS = "/api/v1/ssk/units";
+const UNIT_C = {
+  id: ID(103),
+  name: "Pustu Contoh C",
+  orgLevel: "puskesmas",
+  letterCode: "PST-C",
+  officeId: ID(113),
+  parentUnitId: null,
+  unitKind: "pustu",
+  letterheadAddress: null,
+  letterheadContact: null,
+  status: "active",
+  rowVersion: 1
+};
+const UNITS_FAILED =
+  "Unit tidak dapat dimuat. Muat ulang halaman untuk memilih unit.";
+const NO_UNIT =
+  "Hari ini Anda tidak tercatat bekerja di unit yang aktif, jadi agenda belum dapat Anda rencanakan. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya.";
 const TODAY = "2027-02-10";
 
 function agenda(over: Record<string, unknown>) {
@@ -65,6 +83,7 @@ function agenda(over: Record<string, unknown>) {
     createdByMe: false,
     mayDecide: true,
     mayCreateDutyOrder: true,
+    unitActive: true,
     rowVersion: 3,
     ...over
   };
@@ -92,6 +111,15 @@ async function forceBody(
 ) {
   await page.request.post(`${harness.origin}/__harness/force`, {
     data: { method, path, response: { status, body } }
+  });
+}
+
+/** The next answer to the list of units; without it the mock gives the contract's example. */
+async function forceUnits(page: Page, items: unknown[]) {
+  await forceBody(page, "GET", UNITS, 200, {
+    success: true,
+    data: { items, nextCursor: null },
+    meta: { correlationId: "corr-mock" }
   });
 }
 
@@ -253,6 +281,51 @@ test.describe("REQ-001 Merencanakan agenda", () => {
       "aria-invalid",
       "true"
     );
+  });
+
+  test("TST-001-3 the form asks for the units of a new agenda, and the only one is chosen", async ({
+    page
+  }) => {
+    await forceUnits(page, [UNIT_C]);
+    await openList(page);
+    const unit = page.locator("#ssk-agenda-unitId");
+
+    await expect(unit.locator("option:checked")).toHaveText("Pustu Contoh C");
+    const asked = (await requests(page)).filter(
+      (entry) => entry.method === "GET" && entry.path === UNITS
+    );
+    expect(asked.map(queryOf)).toEqual([{ limit: "50", mayCreate: "agenda" }]);
+
+    // With more than one the writer chooses.
+    await openList(page);
+    await expect(unit.locator("option")).toHaveCount(3);
+    await expect(unit).toHaveValue("");
+  });
+
+  test("TST-001-4 an account that works in no active unit reads why and who arranges it, instead of a form", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceUnits(page, []);
+    await openList(page);
+
+    await expect(page.locator("#ssk-agenda-no-unit")).toHaveText(NO_UNIT);
+    await expect(page.locator("#ssk-agenda-form")).toHaveCount(0);
+    await expect(rows(page).first()).toBeVisible();
+    await expectReadable(page);
+  });
+
+  test("units that could not be loaded are no reason to say that the writer works nowhere", async ({
+    page
+  }) => {
+    await forceError(page, "GET", UNITS, 500, "INTERNAL_ERROR");
+    await openList(page);
+
+    await expect(page.locator("#ssk-agenda-unitId-error")).toHaveText(
+      UNITS_FAILED
+    );
+    await expect(page.locator("#ssk-agenda-form")).toBeVisible();
+    await expect(page.locator("#ssk-agenda-no-unit")).toHaveCount(0);
   });
 
   test("a caller who may not plan agendas gets no form", async ({ page }) => {
@@ -558,6 +631,25 @@ test.describe("what the server would refuse is not offered (#294)", () => {
     await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(0);
     // The officer of the unit keeps what is theirs.
     await expect(page.locator("#ssk-agenda-cancel")).toBeEnabled();
+    await expectReadable(page);
+  });
+
+  test("TST-005-6 a confirmed agenda of a unit that is no longer active offers no duty order and says so", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const mayCreateDutyOrder of [true, false]) {
+      await forceOne(page, agenda({ unitActive: false, mayCreateDutyOrder }));
+      await openDetail(page);
+
+      await expect(nextStep(page)).toHaveText(
+        "Bidang Contoh A sudah tidak aktif, jadi ST baru untuk unit itu tidak dapat dibuat. Bila kegiatannya tetap berjalan, rencanakan di unit yang masih aktif."
+      );
+      await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(
+        0
+      );
+      await expect(page.locator("#ssk-agenda-cancel")).toBeEnabled();
+    }
     await expectReadable(page);
   });
 
@@ -958,6 +1050,54 @@ test.describe("REQ-001 Ubah draf", () => {
     await expect(page.locator("#ssk-flash")).toHaveText(
       "Agenda diajukan ke pejabat unit."
     );
+  });
+
+  test("TST-001-5 the unit of the draft stays chosen when it is not among those offered", async ({
+    page
+  }) => {
+    await forceUnits(page, [UNIT_C]);
+    await forceOne(page, agenda({ status: "draft", createdByMe: true }));
+    await openDetail(page);
+    await page.locator("#ssk-agenda-edit").click();
+    const unit = page.locator("#ssk-agendaedit-unitId");
+
+    await expect(unit.locator("option:checked")).toHaveText("Bidang Contoh A");
+    await expect(unit.locator("option")).toHaveText([
+      "Pilih unit",
+      "Pustu Contoh C",
+      "Bidang Contoh A"
+    ]);
+    const asked = (await requests(page)).find(
+      (entry) => entry.method === "GET" && entry.path === UNITS
+    );
+    expect(queryOf(asked)).toEqual({ limit: "50", mayCreate: "agenda" });
+
+    await page.locator("#ssk-agendaedit-title").fill("Judul contoh baru");
+    await page.locator("#ssk-agendaedit-submit").click();
+    await expect(page.locator("#ssk-flash")).toBeVisible();
+    const saved = (await requests(page)).find(
+      (entry) => entry.method === "PATCH"
+    );
+    expect(saved?.body).toMatchObject({
+      unitId: UNIT_A,
+      title: "Judul contoh baru"
+    });
+  });
+
+  test("units that could not be loaded are named in the form, which keeps the unit of the draft", async ({
+    page
+  }) => {
+    await forceError(page, "GET", UNITS, 500, "INTERNAL_ERROR");
+    await forceOne(page, agenda({ status: "draft", createdByMe: true }));
+    await openDetail(page);
+    await page.locator("#ssk-agenda-edit").click();
+
+    await expect(page.locator("#ssk-agendaedit-unitId-error")).toHaveText(
+      UNITS_FAILED
+    );
+    await expect(
+      page.locator("#ssk-agendaedit-unitId option:checked")
+    ).toHaveText("Bidang Contoh A");
   });
 
   test("a draft that is being edited cannot be proposed as it was saved before", async ({
