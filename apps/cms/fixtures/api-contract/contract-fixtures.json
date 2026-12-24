@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "1622835b9dd48afa6b999515568c2d131140fa30c4a23c9ef201958b3bfae0cb",
+  "contractSha256": "deb909588ea5c2444ea265fbc694c7b8b960ec55332c080cf33ff9fde523956e",
   "summary": {
     "operations": 1129,
     "fixtures": 2737,
@@ -57912,6 +57912,8 @@
                   },
                   "activeDutyOrders": 1,
                   "createdByMe": true,
+                  "mayDecide": true,
+                  "mayCreateDutyOrder": true,
                   "rowVersion": 1
                 }
               ],
@@ -57962,6 +57964,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -58041,6 +58045,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -58091,6 +58097,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -58173,6 +58181,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -58249,6 +58259,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -58324,6 +58336,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -58399,6 +58413,8 @@
               },
               "activeDutyOrders": 1,
               "createdByMe": true,
+              "mayDecide": true,
+              "mayCreateDutyOrder": true,
               "rowVersion": 1
             },
             "meta": {}

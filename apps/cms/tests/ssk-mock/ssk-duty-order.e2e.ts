@@ -2174,26 +2174,18 @@ for (const { width, height } of [
       const release = await hold(page, ORDER_PATH);
 
       await page.locator("#ssk-duty-save").click();
-      // EXPERIMENT: the wheel's scroll reaches the page only once the new step stands.
-      const lag = test.info().repeatEachIndex * 15;
-      release();
-      await page.waitForTimeout(lag);
       await page.mouse.wheel(0, 9999);
-      await page.waitForTimeout(1500);
-      const got = await page.evaluate(() => {
-        const heading = document.querySelector("#ssk-duty-members-heading");
-        const line = document.querySelector("#ssk-flash")?.getBoundingClientRect();
-        return {
-          y: scrollY,
-          max: document.documentElement.scrollHeight - innerHeight,
-          heading: heading ? Math.round(heading.getBoundingClientRect().top) : null,
-          flash: line ? [Math.round(line.top), Math.round(line.bottom)] : null
-        };
-      });
-      console.log("LATE", lag, innerWidth0(page), JSON.stringify(got));
-      function innerWidth0(p: typeof page) {
-        return p.viewportSize()?.width;
-      }
+      // The page arrives a moment after the wheel; the answer comes only then.
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollHeight - innerHeight - scrollY
+          )
+        )
+        .toBeLessThan(1);
+      release();
+      await expectStart(page, "members");
+      await expectInView(page.locator("#ssk-flash"));
     });
 
     test("starts at its heading from a link and from Kembali, also below a long title", async ({
