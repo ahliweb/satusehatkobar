@@ -115,10 +115,14 @@ async function forceBody(
 }
 
 /** The next answer to the list of units; without it the mock gives the contract's example. */
-async function forceUnits(page: Page, items: unknown[]) {
+async function forceUnits(
+  page: Page,
+  items: unknown[],
+  nextCursor: string | null = null
+) {
   await forceBody(page, "GET", UNITS, 200, {
     success: true,
-    data: { items, nextCursor: null },
+    data: { items, nextCursor },
     meta: { correlationId: "corr-mock" }
   });
 }
@@ -300,6 +304,27 @@ test.describe("REQ-001 Merencanakan agenda", () => {
     await openList(page);
     await expect(unit.locator("option")).toHaveCount(3);
     await expect(unit).toHaveValue("");
+  });
+
+  test("TST-001-3 units that come in more than one answer are all offered", async ({
+    page
+  }) => {
+    await forceUnits(page, [UNIT_C], "more");
+    await forceUnits(page, [{ ...UNIT_C, id: ID(104), name: "Pustu Contoh D" }]);
+    await openList(page);
+
+    await expect(page.locator("#ssk-agenda-unitId option")).toHaveText([
+      "Pilih unit",
+      "Pustu Contoh C",
+      "Pustu Contoh D"
+    ]);
+    const asked = (await requests(page)).filter(
+      (entry) => entry.method === "GET" && entry.path === UNITS
+    );
+    expect(asked.map(queryOf)).toEqual([
+      { limit: "50", mayCreate: "agenda" },
+      { limit: "50", mayCreate: "agenda", cursor: "more" }
+    ]);
   });
 
   test("TST-001-4 an account that works in no active unit reads why and who arranges it, instead of a form", async ({
@@ -680,11 +705,13 @@ test.describe("what the server would refuse is not offered (#294)", () => {
 
     await page.locator("#ssk-agenda-confirm").click();
 
+    await expect(decisions(page)).toHaveCount(0);
+    await expect(nextStep(page)).toBeVisible();
+    // Looked at last: the page that was read again must not take it away.
+    await expect(page.locator("#ssk-agenda-problem")).toBeVisible();
     await expect(page.locator("#ssk-agenda-problem")).toContainText(
       "tidak sedang menjabat"
     );
-    await expect(decisions(page)).toHaveCount(0);
-    await expect(nextStep(page)).toBeVisible();
   });
 
   // A return names the office; a cancellation is refused with the bare code (`sskAgendaCancel`).
@@ -710,10 +737,11 @@ test.describe("what the server would refuse is not offered (#294)", () => {
       await page.locator("#ssk-reason-reason").fill(RETURN_REASON);
       await page.locator("#ssk-reason-submit").click();
 
-      await expect(page.locator("#ssk-agenda-problem")).toContainText(words);
       await expect(page.locator("#ssk-reason-dialog")).toBeHidden();
       await expect(decisions(page)).toHaveCount(0);
       await expect(nextStep(page)).toBeVisible();
+      await expect(page.locator("#ssk-agenda-problem")).toBeVisible();
+      await expect(page.locator("#ssk-agenda-problem")).toContainText(words);
     });
   }
 });
