@@ -92,6 +92,7 @@ const ORDER = {
   status: "draft",
   currentRound: 0,
   activeStep: null,
+  createdByMe: true,
   rowVersion: 2
 };
 const NO_COSTS = {

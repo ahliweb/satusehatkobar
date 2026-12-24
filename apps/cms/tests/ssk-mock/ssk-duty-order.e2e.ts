@@ -103,6 +103,7 @@ function order(over: Record<string, unknown> = {}) {
     status: "draft",
     currentRound: 0,
     activeStep: null,
+    createdByMe: true,
     rowVersion: 2,
     ...over
   };
@@ -277,6 +278,43 @@ test.describe("UI-04: the list", () => {
       "href",
       "/duty-order-new"
     );
+  });
+
+  test("TST-013-4: names who holds each order now: the office of its step, the letter operator or its author; no one once it was issued or ended", async ({
+    page
+  }) => {
+    const HOLDER = {
+      draft: "Pembuatnya",
+      in_review: "Sekretaris Dinas",
+      returned: "Pembuatnya",
+      approved: "Operator surat",
+      issued: "Tidak ada orang",
+      signed: "Tidak ada orang",
+      rejected: "Tidak ada orang",
+      cancelled: "Tidak ada orang",
+      revoked: "Tidak ada orang"
+    };
+
+    await forceBody(
+      page,
+      "GET",
+      ORDERS,
+      200,
+      ok({
+        items: Object.keys(HOLDER).map((status, index) =>
+          item({
+            id: ID(510 + index),
+            status,
+            activeRoleLabel: status === "in_review" ? "Sekretaris Dinas" : null
+          })
+        ),
+        nextCursor: null
+      })
+    );
+    await page.goto(`${harness.origin}/duty-orders`);
+    await expect(
+      page.locator("#ssk-duty-table tbody td:last-child")
+    ).toHaveText(Object.values(HOLDER));
   });
 
   test("has four states: empty, no result with a way out, and failed with a retry", async ({

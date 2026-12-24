@@ -1616,6 +1616,7 @@ paths:
                   status: draft
                   currentRound: 0
                   activeStep: null
+                  createdByMe: true
                   rowVersion: 1
                 meta:
                   correlationId: corr-contoh-0001
@@ -1812,6 +1813,7 @@ paths:
                     stepNo: 2
                     roleLabel: Sekretaris Dinas
                     openedAt: 2027-02-01T03:12:00Z
+                  createdByMe: true
                   rowVersion: 5
                 meta:
                   correlationId: corr-contoh-0001
@@ -1962,6 +1964,7 @@ paths:
                   status: draft
                   currentRound: 0
                   activeStep: null
+                  createdByMe: true
                   rowVersion: 2
                 meta:
                   correlationId: corr-contoh-0001
@@ -3048,6 +3051,7 @@ paths:
                   status: cancelled
                   currentRound: 1
                   activeStep: null
+                  createdByMe: true
                   rowVersion: 5
                 meta:
                   correlationId: corr-contoh-0001
@@ -15697,6 +15701,7 @@ components:
         - status
         - currentRound
         - activeStep
+        - createdByMe
         - rowVersion
       properties:
         id:
@@ -15748,6 +15753,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ActiveStep"
             - type: "null"
+        createdByMe:
+          type: boolean
+          description: "true bila pembaca membuat ST ini. Hanya pembuatnya mengubah isinya, mengajukannya, dan membatalkannya, walaupun izin `ssk.duty_orders.update` seorang pelaksana juga mencakup ST yang memuat dirinya."
         rowVersion:
           type: integer
     AgendaPeriod:
@@ -16114,6 +16122,7 @@ components:
         unitName:
           type: string
         holderName:
+          description: "Nama pejabat langkah ini (ALG-003). Langkah yang sudah diputuskan menyebut yang memutuskannya. Langkah yang terbuka atau menunggu menyebut pemegang jabatannya hari ini, atau null bila belum ada yang boleh memutuskannya. Langkah yang ditutup menyebut pejabat yang direncanakan saat pengajuan. null untuk langkah yang dilewati."
           type:
             - string
             - "null"
@@ -16194,6 +16203,7 @@ components:
           items:
             $ref: "#/components/schemas/ApprovalStep"
         events:
+          description: "Satu butir per perubahan status ST, yang terdahulu lebih dulu. Penerbitan satu butir berapa pun SPD-nya. Pencabutan ST memuat alasannya; mencabut satu SPD tidak mengubah status ST dan tidak dicatat di sini."
           type: array
           items:
             $ref: "#/components/schemas/TimelineEvent"

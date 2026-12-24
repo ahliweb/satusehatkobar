@@ -234,8 +234,11 @@ requirements:
     scenarios:
       - Given ST dikembalikan Sekretaris dengan alasan, When pelaksana membuka ST, Then nama jabatan, waktu, dan alasan tampil.
       - Given pegawai yang bukan pembuat, pelaksana, atau penyetuju, When ia membuka tautan ST itu, Then sistem menjawab tidak ditemukan.
-    ui: [UI-04, UI-06]
-    tbl: [awcms_ssk_approval_decisions, awcms_ssk_duty_orders, awcms_ssk_duty_order_rounds]
+      - Given ST dikembalikan, ditolak, dibatalkan, atau dicabut, When pembacanya membuka ST itu, Then pelaku, waktu, dan alasannya tampil di atas isinya, dan kejadian yang sama tercatat di garis waktu.
+      - Given ST menunggu keputusan atau penerbitan, When pembacanya membuka ST itu atau daftarnya, Then jabatan yang memegangnya sekarang tampil; layar ST-nya juga menyebut nama pejabatnya dan sejak kapan, juga sesudah pejabatnya berganti.
+      - Given draf atau ST yang dikembalikan, When pelaksana yang bukan pembuatnya membukanya, Then isinya tampil tanpa formulir, tombol ajukan, dan tombol batal, dan layar menyebut bahwa hanya pembuatnya yang dapat mengubahnya.
+    ui: [UI-04, UI-05, UI-06]
+    tbl: [awcms_ssk_approval_decisions, awcms_ssk_approval_steps, awcms_ssk_office_holders, awcms_ssk_duty_orders, awcms_ssk_duty_order_rounds, awcms_ssk_documents]
     perm: [ssk.duty_orders.read]
     api: [sskDutyOrderList, sskDutyOrderGet, sskDutyOrderTimeline]
     thr: [THR-001]

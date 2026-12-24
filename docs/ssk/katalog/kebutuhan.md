@@ -176,6 +176,9 @@ Sistem HARUS menampilkan setiap perubahan status ST beserta waktu, pelaku, dan a
 
 - **TST-013-1:** Given ST dikembalikan Sekretaris dengan alasan, When pelaksana membuka ST, Then nama jabatan, waktu, dan alasan tampil.
 - **TST-013-2:** Given pegawai yang bukan pembuat, pelaksana, atau penyetuju, When ia membuka tautan ST itu, Then sistem menjawab tidak ditemukan.
+- **TST-013-3:** Given ST dikembalikan, ditolak, dibatalkan, atau dicabut, When pembacanya membuka ST itu, Then pelaku, waktu, dan alasannya tampil di atas isinya, dan kejadian yang sama tercatat di garis waktu.
+- **TST-013-4:** Given ST menunggu keputusan atau penerbitan, When pembacanya membuka ST itu atau daftarnya, Then jabatan yang memegangnya sekarang tampil; layar ST-nya juga menyebut nama pejabatnya dan sejak kapan, juga sesudah pejabatnya berganti.
+- **TST-013-5:** Given draf atau ST yang dikembalikan, When pelaksana yang bukan pembuatnya membukanya, Then isinya tampil tanpa formulir, tombol ajukan, dan tombol batal, dan layar menyebut bahwa hanya pembuatnya yang dapat mengubahnya.
 
 ## CAP-03 Persetujuan bertingkat
 
