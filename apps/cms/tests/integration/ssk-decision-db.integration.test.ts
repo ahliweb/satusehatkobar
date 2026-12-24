@@ -140,16 +140,16 @@ async function appoint(
   unitId: string,
   userId: string,
   roleKey: string,
-  capacity: "definitive" | "acting_vacant" | "acting_absent"
+  capacity: "definitive" | "acting_vacant" | "acting_absent",
+  from = "2026-01-01T00:00:00Z",
+  to = capacity === "definitive" ? null : "2099-01-01T00:00:00Z"
 ): Promise<string> {
   const rows = (await tx`
     INSERT INTO awcms_ssk_office_holders
       (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
        effective_from, effective_to, created_by)
     VALUES (${TENANT}, ${unitId}::uuid, ${roleKey}, ${userId}::uuid, ${capacity},
-            'SK Contoh 02', '2026-01-01T00:00:00Z',
-            ${capacity === "definitive" ? null : "2099-01-01T00:00:00Z"},
-            ${world.users.auditor}::uuid)
+            'SK Contoh 02', ${from}, ${to}, ${world.users.auditor}::uuid)
     RETURNING id
   `) as { id: string }[];
 
@@ -1152,6 +1152,62 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
         expect((await holdersOf(tx, order.id)).slice(0, 2)).toEqual([
           ["approved", "Pejabat Contoh 09", "acting_absent"],
           ["open", null, null]
+        ]);
+      });
+    });
+
+    test("TST-013-4: nobody is named whose term is over or has not begun", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          executors: [world.employments.headBidang2]
+        });
+
+        // Whoever stands in for the head of the unit comes before them, but only then.
+        for (const [user, from, to] of [
+          [
+            world.users.plhBidang,
+            "2026-01-01T00:00:00Z",
+            "2026-02-01T00:00:00Z"
+          ],
+          [world.users.pltKadis, "2098-01-01T00:00:00Z", "2099-01-01T00:00:00Z"]
+        ] as const) {
+          await appoint(
+            tx,
+            world.units.bidang,
+            user,
+            "unit_head",
+            "acting_absent",
+            from,
+            to
+          );
+        }
+
+        expect((await holdersOf(tx, order.id))[0]).toEqual([
+          "open",
+          "Pejabat Contoh 01",
+          "definitive"
+        ]);
+      });
+    });
+
+    test("a step that was never reached keeps the name of who was to decide it", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          executors: [world.employments.headBidang2]
+        });
+
+        await decideAs(tx, world.users.headBidang, order.id, "return", REASON);
+        await tx`
+          UPDATE awcms_ssk_office_holders
+          SET revoked_at = now(), revoke_reason = 'Pindah ke jabatan lain.'
+          WHERE tenant_user_id = ${world.users.sekretaris}::uuid
+        `;
+
+        expect(await holdersOf(tx, order.id)).toEqual([
+          ["returned", "Pejabat Contoh 01", "definitive"],
+          ["closed", "Pejabat Contoh 02", "definitive"],
+          ["skipped", null, null],
+          ["closed", "Pejabat Contoh 04", "definitive"]
         ]);
       });
     });
