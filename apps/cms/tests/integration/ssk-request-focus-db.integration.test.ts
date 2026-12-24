@@ -88,7 +88,7 @@ const REASON = "Alasan contoh yang cukup panjang.";
 
 let world: ApprovalWorld;
 
-/** A superuser transaction that leaves nothing behind, for the test that changes the offices. */
+/** A superuser transaction that leaves nothing behind: no policy narrows what a query finds. */
 async function adminRolledBack(
   fn: (tx: Bun.TransactionSQL) => Promise<void>
 ): Promise<void> {
@@ -185,8 +185,7 @@ async function waitingOrder(
 function orderElsewhere(tx: Bun.TransactionSQL): Promise<string> {
   return waitingOrder(tx, {
     by: world.users.creatorBidang2,
-    unit: world.units.bidang2,
-    executor: world.employments.headBidang2
+    unit: world.units.bidang2
   });
 }
 
@@ -305,6 +304,18 @@ suite("ssk requests about some of the orders (issue #308)", () => {
         expect(await openOrders(tx)).toEqual([]);
         expect(await getDutyOrder(tx, ctx, order)).toBeNull();
       }
+    });
+  });
+
+  test("a step that has not come yet leads its official to no order, by the query alone either", async () => {
+    await adminRolledBack(async (tx) => {
+      const order = await waitingOrder(tx);
+      const next = world.users.sekretaris;
+
+      expect(ordersOf(await open(tx, next, READ))).toEqual([]);
+
+      await decideAs(tx, world.users.headBidang, order, "approve");
+      expect(ordersOf(await open(tx, next, READ))).toEqual([order]);
     });
   });
 
