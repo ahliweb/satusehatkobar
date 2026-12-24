@@ -63,7 +63,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     ),
     unitPlaceholder: t("Choose a unit"),
     noUnit: t(
-      "You are not registered as working in any unit today, so you cannot create a duty order yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+      "You are not registered as working in an active unit today, so you cannot create a duty order yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
     ),
 
     // ---- UI-04: the list

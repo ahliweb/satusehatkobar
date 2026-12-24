@@ -589,7 +589,20 @@ test.describe("starting a draft", () => {
     await expect(unit).toHaveValue("");
   });
 
-  test("TST-006-4: an account that works in no unit reads why and who arranges it, instead of a form", async ({
+  test("units that could not be loaded are no reason to say that the writer works nowhere", async ({
+    page
+  }) => {
+    await forceError(page, "GET", UNITS, 500, "INTERNAL_ERROR");
+    await page.goto(`${harness.origin}/duty-order-new`);
+
+    await expect(page.locator("#ssk-dutynew-unitId-error")).toHaveText(
+      "Unit tidak dapat dimuat. Muat ulang halaman untuk memilih unit."
+    );
+    await expect(page.locator("#ssk-dutynew-form")).toBeVisible();
+    await expect(page.locator("#ssk-dutynew-no-unit")).toHaveCount(0);
+  });
+
+  test("TST-006-4: an account that works in no active unit reads why and who arranges it, instead of a form", async ({
     page
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -603,7 +616,7 @@ test.describe("starting a draft", () => {
     await page.goto(`${harness.origin}/duty-order-new`);
 
     await expect(page.locator("#ssk-dutynew-no-unit")).toHaveText(
-      "Hari ini Anda tidak tercatat bekerja di unit mana pun, jadi ST belum dapat Anda buat. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya."
+      "Hari ini Anda tidak tercatat bekerja di unit yang aktif, jadi ST belum dapat Anda buat. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya."
     );
     await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
     await expect(page.locator("#ssk-dutynew-back")).toBeVisible();

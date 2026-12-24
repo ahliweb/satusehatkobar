@@ -33,8 +33,8 @@ Sistem HARUS menyimpan agenda kegiatan sebagai draf milik pembuatnya.
 - **TST-001-1:** Given pegawai unit A mengisi judul, waktu mulai, waktu selesai, dan unit penyelenggara, When ia menyimpan, Then agenda berstatus draf tampil di daftarnya.
 - **TST-001-2:** Given waktu selesai mendahului waktu mulai, When ia menyimpan, Then penyimpanan ditolak dan isian waktu selesai ditandai.
 - **TST-001-3:** Given pegawai unit A di lembaga yang juga punya unit B, When ia membuka formulir agenda, Then pilihan unitnya hanya unit aktif tempat ia bekerja dan yang di bawahnya, dan pilihan satu-satunya sudah terpilih.
-- **TST-001-4:** Given akun pegawai yang hari ini tidak tercatat bekerja di unit mana pun, When ia membuka halaman agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
-- **TST-001-5:** Given draf agenda unit A yang pembuatnya sudah pindah ke unit B, When ia membuka formulir ubahnya, Then unit A tetap terpilih dan isian lain dapat disimpan.
+- **TST-001-4:** Given akun pegawai yang hari ini tidak tercatat bekerja di unit yang aktif, When ia membuka halaman agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
+- **TST-001-5:** Given draf agenda milik unit A yang sejak itu sudah tidak aktif, When pembuatnya membuka formulir ubahnya, Then unit A tetap terpilih dan isian lain dapat disimpan.
 
 ### REQ-002 Konfirmasi agenda oleh atasan
 
@@ -107,7 +107,7 @@ Sistem HARUS mewajibkan dasar penugasan pada ST yang dibuat tanpa agenda.
 - **TST-006-1:** Given pegawai membuat ST tanpa agenda dan mengisi dasar penugasan, When ia menyimpan, Then draf ST tersimpan.
 - **TST-006-2:** Given dasar penugasan kosong, When ia mengajukan ST tanpa agenda, Then pengajuan ditolak dan isian dasar ditandai.
 - **TST-006-3:** Given pegawai unit A di lembaga yang juga punya unit B, When ia membuka formulir ST tanpa agenda, Then pilihan unitnya hanya unit aktif tempat ia bekerja dan yang di bawahnya, dan pilihan satu-satunya sudah terpilih.
-- **TST-006-4:** Given akun pegawai yang hari ini tidak tercatat bekerja di unit mana pun, When ia membuka formulir ST tanpa agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
+- **TST-006-4:** Given akun pegawai yang hari ini tidak tercatat bekerja di unit yang aktif, When ia membuka formulir ST tanpa agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
 
 ### REQ-007 Pelaksana dari data pegawai
 

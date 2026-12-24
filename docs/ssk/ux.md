@@ -73,7 +73,7 @@ Layar ST (UI-05, UI-06) dan tinjauannya (UI-07) menyebut pemegangnya di bawah st
 
 Detail agenda (UI-03) hanya menawarkan tindakan yang akan diterima server. Pejabat yang tidak menjabat di unit agenda itu tidak mendapat tombol Konfirmasi, Kembalikan, dan Batalkan, dan membaca bahwa pejabat unit itu yang memutuskannya (REQ-002). Pembaca yang tidak boleh membuat ST untuk unit itu membaca bahwa pegawai unit itu yang membuatnya, di detail agenda dan di formulir ST yang dibuka lewat tautannya (REQ-005). Agenda milik unit yang sudah tidak aktif menyebutnya di kedua tempat itu, juga kepada pegawainya.
 
-Formulir agenda (UI-02, UI-03) dan formulir ST tanpa agenda (UI-05) hanya memuat unit yang boleh dipakai pembuatnya, dan unit satu-satunya sudah terpilih. Akun yang hari ini tidak tercatat bekerja di unit mana pun membaca sebabnya dan siapa yang mengaturnya, sebagai ganti formulir (REQ-001, REQ-006).
+Formulir agenda (UI-02, UI-03) dan formulir ST tanpa agenda (UI-05) hanya memuat unit yang boleh dipakai pembuatnya, dan unit satu-satunya sudah terpilih. Akun yang hari ini tidak tercatat bekerja di unit yang aktif membaca sebabnya dan siapa yang mengaturnya, sebagai ganti formulir (REQ-001, REQ-006).
 
 ## 3. Aturan layar
 

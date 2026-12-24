@@ -56,8 +56,10 @@ const UNIT_C = {
   status: "active",
   rowVersion: 1
 };
+const UNITS_FAILED =
+  "Unit tidak dapat dimuat. Muat ulang halaman untuk memilih unit.";
 const NO_UNIT =
-  "Hari ini Anda tidak tercatat bekerja di unit mana pun, jadi agenda belum dapat Anda rencanakan. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya.";
+  "Hari ini Anda tidak tercatat bekerja di unit yang aktif, jadi agenda belum dapat Anda rencanakan. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya.";
 const TODAY = "2027-02-10";
 
 function agenda(over: Record<string, unknown>) {
@@ -300,7 +302,7 @@ test.describe("REQ-001 Merencanakan agenda", () => {
     await expect(unit).toHaveValue("");
   });
 
-  test("TST-001-4 an account that works in no unit reads why and who arranges it, instead of a form", async ({
+  test("TST-001-4 an account that works in no active unit reads why and who arranges it, instead of a form", async ({
     page
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -311,6 +313,19 @@ test.describe("REQ-001 Merencanakan agenda", () => {
     await expect(page.locator("#ssk-agenda-form")).toHaveCount(0);
     await expect(rows(page).first()).toBeVisible();
     await expectReadable(page);
+  });
+
+  test("units that could not be loaded are no reason to say that the writer works nowhere", async ({
+    page
+  }) => {
+    await forceError(page, "GET", UNITS, 500, "INTERNAL_ERROR");
+    await openList(page);
+
+    await expect(page.locator("#ssk-agenda-unitId-error")).toHaveText(
+      UNITS_FAILED
+    );
+    await expect(page.locator("#ssk-agenda-form")).toBeVisible();
+    await expect(page.locator("#ssk-agenda-no-unit")).toHaveCount(0);
   });
 
   test("a caller who may not plan agendas gets no form", async ({ page }) => {
@@ -1067,6 +1082,22 @@ test.describe("REQ-001 Ubah draf", () => {
       unitId: UNIT_A,
       title: "Judul contoh baru"
     });
+  });
+
+  test("units that could not be loaded are named in the form, which keeps the unit of the draft", async ({
+    page
+  }) => {
+    await forceError(page, "GET", UNITS, 500, "INTERNAL_ERROR");
+    await forceOne(page, agenda({ status: "draft", createdByMe: true }));
+    await openDetail(page);
+    await page.locator("#ssk-agenda-edit").click();
+
+    await expect(page.locator("#ssk-agendaedit-unitId-error")).toHaveText(
+      UNITS_FAILED
+    );
+    await expect(
+      page.locator("#ssk-agendaedit-unitId option:checked")
+    ).toHaveText("Bidang Contoh A");
   });
 
   test("a draft that is being edited cannot be proposed as it was saved before", async ({

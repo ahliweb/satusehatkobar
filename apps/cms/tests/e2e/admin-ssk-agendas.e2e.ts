@@ -2,10 +2,11 @@
  * Stage 11.3 evidence of issue S1/10: the agenda list and calendar
  * (`/admin/ssk-agendas`, UI-02) and the agenda detail (`/admin/ssk-agendas/[id]`,
  * UI-03) against the REAL server and database, for REQ-001 to REQ-004
- * (TST-001-1, TST-001-2, TST-002-1 to TST-002-6, TST-003-1, TST-003-2, TST-003-4,
+ * (TST-001-1 to TST-001-5, TST-002-1 to TST-002-6, TST-003-1, TST-003-2, TST-003-4,
  * TST-004-1 to TST-004-3), for REQ-005 the step from an agenda to its duty order
- * (TST-005-5), and for REQ-082 the agendas on the home screen (`/admin/ssk-home`,
- * UI-01: TST-082-2, TST-082-3).
+ * (TST-005-5, TST-005-6), for REQ-006 the units of the form without an agenda
+ * (TST-006-3, TST-006-4), and for REQ-082 the agendas on the home screen
+ * (`/admin/ssk-home`, UI-01: TST-082-2, TST-082-3).
  *
  * Every scenario drives the page the way an employee or an officer does (the form,
  * the search box, the action buttons, the reason dialog) and then reads the
@@ -369,9 +370,10 @@ async function fillAgendaForm(
     description?: string;
   }
 ) {
-  await page.locator("#ssk-agenda-unitId").selectOption({
-    label: world.names.pkm1
-  });
+  // The only unit of the employee is chosen already (TST-001-3).
+  await expect(page.locator("#ssk-agenda-unitId option:checked")).toHaveText(
+    world.names.pkm1
+  );
   await page.locator("#ssk-agenda-title").fill(values.title);
   if (values.description)
     await page.locator("#ssk-agenda-description").fill(values.description);
@@ -480,6 +482,138 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     expect(refused.code).toBe("VALIDATION_ERROR");
     expect(refused.fields).toContain("endsAt");
     expect(await agendaIdByTitle(title)).toBeUndefined();
+  });
+
+  test("REQ-001, REQ-006 TST-001-3, TST-006-3: both forms offer an employee of a division that division alone, although they read the units of the whole dinas", async ({
+    page
+  }) => {
+    const employee = await world.addActor({
+      label: "agenda-emp-bidang",
+      displayName: `Pegawai Bidang Contoh ${world.run}`,
+      roles: [{ roleCode: "ssk_pegawai", keys: EMPLOYEE_KEYS }],
+      officeId: world.offices.bidang
+    });
+
+    await openList(page, employee);
+    await expect(page.locator("#ssk-agenda-unitId option")).toHaveText([
+      "Pilih unit",
+      world.names.bidang
+    ]);
+    await expect(page.locator("#ssk-agenda-unitId")).toHaveValue(
+      world.units.bidang
+    );
+
+    await page.goto("/admin/ssk-duty-orders/new");
+    await expect(page.locator("#ssk-dutynew-unitId option")).toHaveText([
+      "Pilih unit",
+      world.names.bidang
+    ]);
+    await expect(page.locator("#ssk-dutynew-unitId")).toHaveValue(
+      world.units.bidang
+    );
+  });
+
+  test("REQ-001, REQ-006 TST-001-4, TST-006-4: an employee who works in no unit reads why and who arranges it, instead of the forms", async ({
+    page
+  }) => {
+    const employee = await world.addActor({
+      label: "agenda-emp-none",
+      displayName: `Pegawai Tanpa Unit Contoh ${world.run}`,
+      roles: [{ roleCode: "ssk_pegawai", keys: EMPLOYEE_KEYS }],
+      officeId: null
+    });
+    const arranged =
+      "Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya.";
+
+    await openList(page, employee);
+    await expect(page.locator("#ssk-agenda-no-unit")).toHaveText(
+      `Hari ini Anda tidak tercatat bekerja di unit yang aktif, jadi agenda belum dapat Anda rencanakan. ${arranged}`
+    );
+    await expect(page.locator("#ssk-agenda-form")).toHaveCount(0);
+
+    await page.goto("/admin/ssk-duty-orders/new");
+    await expect(page.locator("#ssk-dutynew-no-unit")).toHaveText(
+      `Hari ini Anda tidak tercatat bekerja di unit yang aktif, jadi ST belum dapat Anda buat. ${arranged}`
+    );
+    await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+  });
+
+  test("REQ-001, REQ-005 TST-001-5, TST-005-6: once a unit is closed its draft keeps it, and no duty order is offered for its confirmed agenda", async ({
+    page
+  }) => {
+    const name = world.names.newPustu;
+    const units = (await world.sql`
+      INSERT INTO awcms_ssk_units
+        (tenant_id, office_id, institution_office_id, unit_kind, org_level, letter_code, created_by)
+      VALUES (${world.tenantId}, ${world.offices.newPustu}, ${world.offices.newPustu}, 'pustu',
+              'puskesmas', ${`PST-${world.run}`}, ${world.admin.tenantUserId})
+      RETURNING id
+    `) as { id: string }[];
+    const unitId = units[0]!.id;
+    const employee = await world.addActor({
+      label: "agenda-emp-pustu",
+      displayName: `Pegawai Pustu Contoh ${world.run}`,
+      roles: [{ roleCode: "ssk_pegawai", keys: EMPLOYEE_KEYS }],
+      officeId: world.offices.newPustu
+    });
+    const draft = await seedDraft({
+      unitId,
+      creator: employee,
+      title: `Rapat Pustu Contoh ${world.run} 12`,
+      day: 27
+    });
+    const confirmed = await seedDraft({
+      unitId,
+      creator: employee,
+      title: `Rapat Pustu Contoh ${world.run} 13`,
+      day: 28
+    });
+
+    await advance(confirmed, "proposed");
+    await advance(confirmed, "confirmed");
+    await world.sql`
+      UPDATE awcms_ssk_units SET status = 'inactive', row_version = row_version + 1
+      WHERE tenant_id = ${world.tenantId} AND id = ${unitId}
+    `;
+
+    await openDetail(page, employee, draft);
+    await page.locator("#ssk-agenda-edit").click();
+    await expect(
+      page.locator("#ssk-agendaedit-unitId option:checked")
+    ).toHaveText(name);
+    await page
+      .locator("#ssk-agendaedit-title")
+      .fill(`Rapat Pustu Ubahan Contoh ${world.run} 12`);
+    await page.locator("#ssk-agendaedit-submit").click();
+    await expect(page.locator("#ssk-flash")).toHaveText("Draf disimpan.");
+    expect(await agendaOf(draft)).toMatchObject({
+      title: `Rapat Pustu Ubahan Contoh ${world.run} 12`,
+      unit_id: unitId,
+      status: "draft"
+    });
+
+    const closed = `${name} sudah tidak aktif, jadi ST baru untuk unit itu tidak dapat dibuat. Bila kegiatannya tetap berjalan, rencanakan di unit yang masih aktif.`;
+
+    await openDetail(page, employee, confirmed);
+    await expect(page.locator("#ssk-agenda-next-step")).toHaveText(closed);
+    await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(0);
+    await page.goto(`/admin/ssk-duty-orders/new?agendaId=${confirmed}`);
+    await expect(page.locator("#ssk-dutynew-unit-inactive")).toHaveText(closed);
+    await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+
+    // The server refuses the same duty order made directly, and names the unit.
+    const refused = await sendFromPage(
+      page,
+      "POST",
+      "/api/v1/ssk/duty-orders",
+      { unitId, agendaId: confirmed }
+    );
+
+    expect(refused).toMatchObject({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      fields: ["unitId"]
+    });
   });
 
   test("REQ-002 TST-002-1: an office holder of the unit confirms a proposal, and the employee, not the officer, is offered the duty order button", async ({

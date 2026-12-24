@@ -174,17 +174,17 @@ export function mountSskAgendaDetail(
   function openEdit(agenda: SskAgenda): void {
     const offered: Pick<SskUnit, "id" | "name">[] = state.units ?? [];
 
-    // The unit of the draft stays, also when its creator works elsewhere by now or the unit
-    // was closed: only a change of it asks for one of the others (TST-001-5).
+    // The unit of the draft stays, also when it was closed and is not offered any more: the
+    // server asks for one of the others only when the unit is changed (TST-001-5).
     editForm.setUnits(
       offered.some((unit) => unit.id === agenda.unit.id)
         ? offered
         : [...offered, agenda.unit],
       agenda.unit.id
     );
-    if (!state.units) editForm.unitsFailed();
     editForm.write(agendaToFormValues(agenda));
     editForm.clearErrors();
+    if (!state.units) editForm.unitsFailed();
     setEditing(true);
     editForm.form.querySelector<HTMLElement>("#ssk-agendaedit-title")?.focus();
   }
