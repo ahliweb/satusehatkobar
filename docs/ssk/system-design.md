@@ -271,7 +271,7 @@ Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk tran
 1. **Penyimpanan pindaian**, terutama bila operator memindai berwarna. Tindakan: panduan 200 dpi hitam putih, batas 10 MB.
 2. **Memori pemindai.** Tindakan: pindahkan ke server lain; hanya `jobs` yang memanggilnya.
 3. **Antrean kerja interaktif**, pada sekitar 160 permintaan per detik dengan asumsi waktu database 50 milidetik, atau sekitar 10 kali lonjakan di atas. Pada satu tahun data di mesin kerja yang sibuk, antreannya sudah penuh ketika yang terlayani 31 sampai 47 per detik.
-4. **Daftar ST, surat, dan buku nomor seorang pejabat**, karena permintaannya tetap membawa ID semua ST yang pernah ia tangani (#308). Pada lima tahun data p95-nya 212 sampai 436 ms. Di atas 20.000 ST per pejabat, yang tertua tidak ikut; admin lembaga dan auditor tetap melihat semuanya.
+4. **Daftar ST, surat, dan buku nomor seorang pejabat**, karena permintaannya tetap membawa ID semua ST yang pernah ia tangani (#308). Pada lima tahun data p95-nya 212 sampai 436 ms. Di atas 20.000 ST per pejabat, yang tertua tidak tampil dan suratnya tidak dapat ia buka atau cabut. Batas ini tidak mengenai admin lembaga, operator surat, dan auditor.
 
 Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari keempatnya.
 

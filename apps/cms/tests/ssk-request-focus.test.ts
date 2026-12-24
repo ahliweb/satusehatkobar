@@ -66,7 +66,7 @@ describe("a request says which duty orders it is about", () => {
     ]);
   });
 
-  test("and what it names is what its address names", () => {
+  test("and names the id in its own address, the queue the open steps", () => {
     expect(
       callsOf("enterSskActorContext").flatMap(({ file, args }) => {
         const about = args.match(/\babout: (.+)/)?.[1];

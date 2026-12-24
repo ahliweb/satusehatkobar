@@ -134,7 +134,7 @@ Dengan #307 saja, 9 dan 8 bacaan melewati 500 ms. Sesudah #308 tidak satu pun; y
 
 Keputusan bukan bacaan, jadi tidak ada di tabel di atas. Diukur pada satu sambungan tanpa HTTP, tujuh kali: median satu keputusan penyetuju akhir turun dari 1.010 menjadi 109 ms, dan keputusan kepala dari 393 menjadi 33 ms.
 
-Siapa yang melihat apa tidak berubah. Uji integrasi `ssk-read-volume-db` memeriksa setelan JIT, menghitung baris yang dibaca, dan mencatat ID yang dibawa, bukan waktunya, sehingga hasilnya tidak bergantung pada kesibukan mesin. `ssk-request-focus-db` membandingkan jawaban permintaan yang dipersempit dengan yang membawa semua ID, untuk setiap peran dan keadaan ST.
+Siapa yang melihat apa tidak berubah. Uji integrasi `ssk-read-volume-db` memeriksa setelan JIT, menghitung baris yang dibaca, dan mencatat ID yang dibawa, bukan waktunya, sehingga hasilnya tidak bergantung pada kesibukan mesin. `ssk-request-focus-db` membandingkan jawaban permintaan yang dipersempit dengan yang membawa semua ID, untuk keenam peran S1 dan kesembilan keadaan ST.
 
 ## Hasil tanpa riwayat
 
