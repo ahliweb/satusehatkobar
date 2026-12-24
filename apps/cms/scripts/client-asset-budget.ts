@@ -2271,6 +2271,19 @@ export const READER_BUDGET_BYTES = 39_000;
  * not additive across lineages). A measurement of the merged build, rounded up
  * to the next 100 B plus a 100 B margin for the local/CI build difference.
  *
+ * **Issue #678 then raises it to 574,900 B**, MEASURED 574,749 B (574,365 B at the
+ * `c8beaf22` sync, so +384 B): style rules for the feature switches of
+ * `/admin/commerce-settings` (a row that keeps a switch and its label together,
+ * a knob that moves and stays visible in high-contrast modes) and save bar
+ * buttons that wrap on a narrow phone. Rounded up to the next 100 B plus a 100 B
+ * margin for the local/CI build difference.
+ *
+ * **Issue #699 then raises it to 575,400 B**, MEASURED 575,267 B (+518 B). One
+ * sender with one key per request replaced the key handling of 19 screens and
+ * client modules; the growth is the question before a late press and the
+ * confirm dialog on the three screens that had none. Rounded up to the next
+ * 100 B plus a 100 B margin for the local/CI build difference.
+ *
  * **Satu Sehat Kobar S1/02 (derived product) then raises it to 594,400 B**,
  * MEASURED 594,215 B by `local-ci/check-cms` on the stacked S1/03 head, which
  * carries no browser byte beyond S1/02 (574,365 B before it, so +19,850 B).
@@ -2507,8 +2520,14 @@ export const READER_BUDGET_BYTES = 39_000;
  * of a cost line only while the line says what was saved, and no step that waits for a
  * decision before the order is submitted) and the main button of an agenda (+40 B). Same
  * rounding rule as the raises above.
+ *
+ * **Taking template v0.24.0 into Satu Sehat Kobar (derived product) then raises it to
+ * 773,300 B**, MEASURED 773,153 B on a local build of the merged tree (+902 B over the
+ * 772,251 B of S1/49). The delta is the template's own growth since v0.23.0: the scripts of
+ * the store's screens and the shared `admin-screens.css` (+369 B). No SSK chunk changes
+ * size. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 772_400;
+export const APP_BUDGET_BYTES = 773_300;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

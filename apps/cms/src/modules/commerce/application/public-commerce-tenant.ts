@@ -1,4 +1,5 @@
 import { withTenantOrThrow } from "../../../lib/database/tenant-context";
+import { bodyTooLargeResponse } from "../../../lib/security/request-body-limit";
 import {
   isCrossOriginRequest,
   parseRequestOrigin
@@ -12,6 +13,7 @@ import {
 import { fetchTenantModuleEntry } from "../../module-management/application/tenant-module-lifecycle";
 import {
   commerceCorsHeaders,
+  needsPreflight,
   type CommerceOriginDecision
 } from "../domain/commerce-cors";
 
@@ -122,6 +124,64 @@ export async function resolvePublicCommerceOrigin(
   return tenant
     ? { decision: { kind: "granted", origin: parsed.origin }, tenant }
     : { decision: { kind: "refused" }, tenant: null };
+}
+
+/**
+ * Lets the calling page read a refusal that a route builds in the `catch`
+ * around `withPublicCommerceTenant` (issue #695). The handler threw, so its
+ * transaction rolled back and the outcome, `corsHeaders` included, was never
+ * returned; the shop is looked up once more for this one answer.
+ */
+export async function withPublicCommerceCors(
+  sql: Bun.SQL,
+  request: Request,
+  response: Response
+): Promise<Response> {
+  const { decision } = await resolvePublicCommerceOrigin(sql, request);
+  return withHeaders(response, commerceCorsHeaders(decision));
+}
+
+/**
+ * Headers of an answer that is given before the shop is looked up: too many
+ * requests, a malformed request, a body that is too large (issue #695,
+ * ADR-0007). It holds no shop data, so the page that called may read it, and no
+ * query is spent on it. After the lookup only the `corsHeaders` of
+ * `withPublicCommerceTenant` are right.
+ *
+ * A `POST` that needs no preflight is left out. Any site could send it again and
+ * again and count from the answers how often its visitor has tried to order or
+ * to sign in within the last hour. The storefront sends no such request.
+ */
+export function earlyRefusalHeaders(request: Request): Record<string, string> {
+  const caller = parseRequestOrigin(request.headers.get("origin"));
+  return commerceCorsHeaders(
+    caller &&
+      isCrossOriginRequest(caller, request.url) &&
+      (request.method === "GET" || needsPreflight(request))
+      ? { kind: "granted", origin: caller.origin }
+      : { kind: "same_origin" }
+  );
+}
+
+/** The `413` of a storefront route, with {@link earlyRefusalHeaders}. */
+export function refuseLargeBody(
+  request: Request,
+  limitBytes: number
+): Response {
+  return withHeaders(
+    bodyTooLargeResponse(limitBytes),
+    earlyRefusalHeaders(request)
+  );
+}
+
+function withHeaders(
+  response: Response,
+  headers: Record<string, string>
+): Response {
+  for (const [name, value] of Object.entries(headers)) {
+    response.headers.set(name, value);
+  }
+  return response;
 }
 
 export type PublicCommerceOutcome<T> = {

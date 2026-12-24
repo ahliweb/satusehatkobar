@@ -1,22 +1,23 @@
 import type { APIRoute } from "astro";
-import { createHash } from "node:crypto";
 
 import { getDatabaseClient } from "../../../../../../../lib/database/client";
+import { persistableClientIpHash } from "../../../../../../../lib/security/client-fingerprint";
 import {
   checkSharedRateLimit,
   resolveClientIp
 } from "../../../../../../../lib/security/rate-limit";
 import { parsePositiveIntSetting } from "../../../../../../../lib/security/env-thresholds";
-import {
-  bodyTooLargeResponse,
-  readJsonBody
-} from "../../../../../../../lib/security/request-body-limit";
+import { readJsonBody } from "../../../../../../../lib/security/request-body-limit";
 import { fail, ok } from "../../../../../../../modules/_shared/api-response";
 import { verifyCustomerOtp } from "../../../../../../../modules/commerce/application/customer-auth";
 import { parseOtpVerifyIdempotencyKey } from "../../../../../../../modules/commerce/domain/customer-otp-idempotency";
 import { commerceIdempotentPreflightHeaders } from "../../../../../../../modules/commerce/domain/commerce-cors";
 import { commercePreflightResponse } from "../../../../../../../modules/commerce/application/public-commerce-preflight";
-import { withPublicCommerceTenant } from "../../../../../../../modules/commerce/application/public-commerce-tenant";
+import {
+  earlyRefusalHeaders,
+  refuseLargeBody,
+  withPublicCommerceTenant
+} from "../../../../../../../modules/commerce/application/public-commerce-tenant";
 
 /**
  * `POST /api/v1/commerce/storefront/account/otp/verify` (Issue #89,
@@ -48,11 +49,6 @@ const PREFLIGHT_ALLOWED_HEADERS = commerceIdempotentPreflightHeaders([
   "content-type"
 ]);
 
-/** A coarse, non-reversible client fingerprint for `client_ip_hash` — same idea `awcms_sessions` already uses, own copy so this module has no dependency on the staff session hasher. */
-function hashClientIp(ip: string): string {
-  return `sha256:${createHash("sha256").update(ip, "utf8").digest("hex")}`;
-}
-
 function summarizeUserAgent(value: string | null): string | null {
   if (!value) return null;
   return value.slice(0, 200);
@@ -74,7 +70,10 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
       "Too many requests from this source. Try again later.",
       {},
       undefined,
-      { "retry-after": String(ipLimit.retryAfterSec), vary: "Origin" }
+      {
+        "retry-after": String(ipLimit.retryAfterSec),
+        ...earlyRefusalHeaders(request)
+      }
     );
   }
 
@@ -92,12 +91,12 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
       "Idempotency-Key must be 16 to 128 characters of A-Z, a-z, 0-9, '_' or '-'.",
       {},
       undefined,
-      { vary: "Origin" }
+      earlyRefusalHeaders(request)
     );
   }
 
   const bodyRead = await readJsonBody(request);
-  if (bodyRead.tooLarge) return bodyTooLargeResponse(bodyRead.limitBytes);
+  if (bodyRead.tooLarge) return refuseLargeBody(request, bodyRead.limitBytes);
 
   const body = (bodyRead.value ?? {}) as Record<string, unknown>;
 
@@ -117,7 +116,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
           purpose: unknown;
         },
         {
-          clientIpHash: hashClientIp(clientIp),
+          clientIpHash: persistableClientIpHash(clientIp),
           userAgentSummary: summarizeUserAgent(
             request.headers.get("user-agent")
           )

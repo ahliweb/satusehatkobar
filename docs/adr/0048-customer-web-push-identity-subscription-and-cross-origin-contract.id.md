@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](0048-customer-web-push-identity-subscription-and-cross-origin-contract.md)
 
-<!-- i18n-source-hash: sha256:b3b3ff8aae6a5565d1438f0be382dde1c4706b1b64337fa54dede9f8c3c813b4 -->
+<!-- i18n-source-hash: sha256:a35ee3bf50ca7aef24a04e2fd6448413f427487fdf67cd73c5a8c3f52c4807f2 -->
 
 # ADR-0048 — Web Push pelanggan: identitas, model langganan, dan kontrak lintas origin
 
@@ -246,6 +246,7 @@ Consumer dideklarasikan di descriptor `commerce` (`domainEventConsumers`, seam y
 5. Pilih perangkat akun yang `active`, yang sesinya hidup dan yang originnya masih valid. Tidak ada: berhenti (kotak masuk adalah fallback).
 6. Terapkan batas notifikasi akun (12 per jam bergulir, 40 per hari bergulir, nilai awal untuk Q7). Melebihi batas: tidak menyisipkan apa pun dan hitung `suppressed_rate_limit`.
 7. Sisipkan satu baris per perangkat: `dedupe_key = <id peristiwa>:<id perangkat>`, `ON CONFLICT DO NOTHING`, judul dan isi generik dalam locale bawaan tenant, path tetap untuk tujuan itu, `expires_at` dari kebijakan.
+   - **Diamandemen oleh [ADR-0064](0064-the-storefront-ui-language-is-one-locale-per-build-and-a-push-consent-grant-records-its-language.id.md) D9 (22 Desember 2026).** Judul dan isi memakai bahasa persetujuan (`consent_text_locale` pada baris preferensi tujuan itu), bukan locale bawaan tenant.
 
 ### 5.5 Kelayakan saat kirim (satu query, dievaluasi per pesan dalam transaksi pendeknya sendiri)
 
@@ -300,7 +301,7 @@ Melebihi batas: 429 dengan `Retry-After`. Batas body: 8 KiB.
 
 - **Pemetaan origin.** Storefront adalah origin berbeda dari CMS ([ADR-0007](0007-cart-and-checkout-stay-static-the-browser-calls-anonymous-commerce-endpoints.id.md)). Service worker dan langganan push hidup di origin **storefront**. `storefront_origin` adalah `Origin` permintaan, diterima hanya jika: `https` (origin loopback `http` hanya di profil pengembangan); tanpa userinfo, path, atau query; hostnya ter-resolve, lewat pencarian yang sama dengan yang dipakai CORS, ke domain aktif **tenant ini**; dan berbeda dari origin CMS/admin (`APP_URL`). Permintaan satu-origin (tanpa `Origin` lintas-origin) ditolak di v1: deployment yang menyajikan storefront dan CMS dari satu origin mendapat `reason: "origin_not_supported"` dan tanpa push pelanggan (Q3). PWA admin upstream tetap di origin CMS dan tidak pernah mendaftarkan pembeli.
 - **Validasi target.** Target klik tidak pernah diambil dari permintaan atau peristiwa. Ia adalah path tetap untuk tujuan itu, digabung ke `storefront_origin` tersimpan perangkat saat kirim, setelah memeriksa ulang bahwa origin itu masih domain aktif tenant. Domain yang dihapus menonaktifkan perangkat (`origin_revoked`). Path juga dijalankan lewat `validatePushTargetPath`, dan service worker storefront me-resolve-nya terhadap originnya sendiri untuk ketiga kalinya.
-- **CORS.** Keluarga commerce yang ada: allow-origin hanya menggemakan origin yang ter-resolve ke tenant, `Vary: Origin`, `authorization` dan `content-type` diizinkan, metode mencakup `DELETE` dan `PUT`, **tanpa `Access-Control-Allow-Credentials`** ([ADR-0016](0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.id.md) D3).
+- **CORS.** Keluarga commerce yang ada: allow-origin hanya menggemakan origin yang ter-resolve ke tenant (sejak 23 Desember 2026 juga origin pemanggil itu sendiri pada penolakan yang diberikan sebelum pencarian, [ADR-0007](0007-cart-and-checkout-stay-static-the-browser-calls-anonymous-commerce-endpoints.id.md), amendemen untuk #695), `Vary: Origin`, `authorization` dan `content-type` diizinkan, metode mencakup `DELETE` dan `PUT`, **tanpa `Access-Control-Allow-Credentials`** ([ADR-0016](0016-customer-accounts-are-otp-verified-commerce-accounts-with-bearer-sessions.id.md) D3).
 - **CSRF.** Tidak terpapar: otoritasnya adalah header `Authorization` yang dilampirkan skrip secara sengaja; tidak ada cookie, tidak ada kredensial ambien, dan tidak ada CORS berkredensial, sehingga halaman pihak ketiga tidak dapat memicu permintaan terautentikasi. Satu sisa risiko, pencurian token lewat XSS, milik ADR-0016 dan tidak diperlebar: service worker tidak memegang token.
 - **CSP.** Storefront: origin tidak berubah. `worker-src` jatuh ke `default-src 'self'`; `connect-src` sudah menyebut origin CMS; service worker first-party dan tanpa hash pada URL tetap. CMS: hanya API. Tanpa SDK Firebase, tanpa skrip pihak ketiga.
 
@@ -623,6 +624,7 @@ Pemilik menjawab setiap pertanyaan dengan rekomendasinya pada 24 Oktober 2026 ("
 **Yang tidak ditutup ini**
 
 - UAT perangkat fisik (D8), tinjauan penasihat hukum (Q8/D8), teks persetujuan Inggris (storefront belum punya mekanisme locale), sisi pengiriman (#432). E2E browser mengganti stack push dengan mock di dalam halaman dan ditulis tanpa browser tersedia; ia berjalan di host tepercaya.
+  - **Diamandemen oleh [ADR-0064](0064-the-storefront-ui-language-is-one-locale-per-build-and-a-push-consent-grant-records-its-language.id.md) (22 Desember 2026).** Storefront kini punya locale per build (`SITE_LOCALE`), dan teks persetujuan Inggris ada sebagai versi `draft-2026-12`. Kedua teks masih draf.
 - `pushsubscriptionchange` tidak ditangani: kunjungan berikutnya ke halaman pengaturan merekonsiliasi (penanda tanpa langganan hidup dibuang dan opt-in ditawarkan lagi).
 
 **Tes.** TS-E1 (ganti akun dan keluar, `push-alur.test.ts` dan `akun-notifikasi.e2e.ts`), TS-E2 (prompt hanya dari klik, statis di penjaga root dan di e2e), TS-E3 (worker, `push-pekerja.test.ts`), TS-E4 (`push-build-smoke.test.ts`, ketiga profil, flag mati dan menyala), TS-E5 (axe dan 360px di `akun-notifikasi.e2e.ts` dan gerbang halaman kunci). TS-D1 tetap gerbang perangkat fisik.

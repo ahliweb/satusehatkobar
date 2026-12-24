@@ -6,10 +6,7 @@ import {
   resolveClientIp
 } from "../../../../../../lib/security/rate-limit";
 import { parsePositiveIntSetting } from "../../../../../../lib/security/env-thresholds";
-import {
-  bodyTooLargeResponse,
-  readJsonBody
-} from "../../../../../../lib/security/request-body-limit";
+import { readJsonBody } from "../../../../../../lib/security/request-body-limit";
 import {
   fail,
   jsonResponse
@@ -21,7 +18,12 @@ import {
 } from "../../../../../../modules/commerce/application/order-directory";
 import { mediaLibraryPortAdapter } from "../../../../../../modules/media-library/application/media-library-port-adapter";
 import { commercePreflightResponse } from "../../../../../../modules/commerce/application/public-commerce-preflight";
-import { withPublicCommerceTenant } from "../../../../../../modules/commerce/application/public-commerce-tenant";
+import {
+  earlyRefusalHeaders,
+  refuseLargeBody,
+  withPublicCommerceCors,
+  withPublicCommerceTenant
+} from "../../../../../../modules/commerce/application/public-commerce-tenant";
 import { requireCustomerSession } from "../../../../../../modules/commerce/application/customer-session-auth";
 import { validateCreateOrderInput } from "../../../../../../modules/commerce/domain/order-request-validation";
 import { normalizePhoneNumber } from "../../../../../../modules/commerce/domain/phone-normalisation";
@@ -57,6 +59,21 @@ const RATE_LIMIT_MAX_PER_PHONE = parsePositiveIntSetting(
   "COMMERCE_ORDER_CREATE_RATE_LIMIT_MAX_PER_PHONE"
 );
 
+/** The answer to a refusal that rolled the order back; `null` for any other error. */
+function refusalOf(error: unknown): Response | null {
+  if (error instanceof IdempotencyPayloadMismatchError) {
+    return fail(409, "IDEMPOTENCY_CONFLICT", error.message);
+  }
+  if (error instanceof LoyaltyIdempotencyConflictError) {
+    return fail(
+      409,
+      "IDEMPOTENCY_CONFLICT",
+      "idempotencyKey was already used with a different request."
+    );
+  }
+  return inventoryErrorResponse(error);
+}
+
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   const clientIp = resolveClientIp(request, clientAddress);
   const ipLimit = await checkSharedRateLimit(
@@ -75,13 +92,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       undefined,
       {
         "retry-after": String(ipLimit.retryAfterSec),
-        vary: "Origin"
+        ...earlyRefusalHeaders(request)
       }
     );
   }
 
   const bodyRead = await readJsonBody(request);
-  if (bodyRead.tooLarge) return bodyTooLargeResponse(bodyRead.limitBytes);
+  if (bodyRead.tooLarge) return refuseLargeBody(request, bodyRead.limitBytes);
 
   const validation = validateCreateOrderInput(bodyRead.value);
   if (!validation.valid) {
@@ -91,9 +108,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       "Invalid order request.",
       {},
       validation.errors,
-      {
-        vary: "Origin"
-      }
+      earlyRefusalHeaders(request)
     );
   }
 
@@ -110,7 +125,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
           message: "customer.phone is not a valid Indonesian phone number."
         }
       ],
-      { vary: "Origin" }
+      earlyRefusalHeaders(request)
     );
   }
 
@@ -130,7 +145,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       undefined,
       {
         "retry-after": String(phoneLimit.retryAfterSec),
-        vary: "Origin"
+        ...earlyRefusalHeaders(request)
       }
     );
   }
@@ -147,37 +162,44 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   const sql = getDatabaseClient();
 
-  try {
-    const { result, corsHeaders } = await withPublicCommerceTenant(
-      sql,
-      request,
-      async (tx, tenant) => {
-        let accountCustomerId: string | undefined;
+  const placeOrder = () =>
+    withPublicCommerceTenant(sql, request, async (tx, tenant) => {
+      let accountCustomerId: string | undefined;
 
-        if (hasAuthorizationHeader) {
-          const authOutcome = await requireCustomerSession(
-            request,
-            tx,
-            tenant.tenantId
-          );
-          if (!authOutcome.ok) {
-            return { kind: "unauthenticated" } as const;
-          }
-          accountCustomerId = authOutcome.account.customerId;
-        }
-
-        // `validation.value.affiliateCode` (Issue #91) is shape-validated
-        // only and deliberately NOT passed to `createOrderFromCart` — #92
-        // is what wires affiliate attribution to a commission record.
-        return createOrderFromCart(
+      if (hasAuthorizationHeader) {
+        const authOutcome = await requireCustomerSession(
+          request,
           tx,
-          tenant.tenantId,
-          mediaLibraryPortAdapter,
-          validation.value,
-          undefined,
-          undefined,
-          accountCustomerId
+          tenant.tenantId
         );
+        if (!authOutcome.ok) {
+          return { kind: "unauthenticated" } as const;
+        }
+        accountCustomerId = authOutcome.account.customerId;
+      }
+
+      // `validation.value.affiliateCode` (Issue #91) is shape-validated
+      // only and deliberately NOT passed to `createOrderFromCart` — #92
+      // is what wires affiliate attribution to a commission record.
+      return createOrderFromCart(
+        tx,
+        tenant.tenantId,
+        mediaLibraryPortAdapter,
+        validation.value,
+        undefined,
+        undefined,
+        accountCustomerId
+      );
+    });
+
+  try {
+    const { result, corsHeaders } = await placeOrder().catch(
+      (error: unknown) => {
+        // A writer that did not queue on the key stored its order first, and
+        // this attempt was rolled back. Run it once more: it finds that order
+        // and answers as any later repeat does.
+        if (error instanceof IdempotencyRaceLostError) return placeOrder();
+        throw error;
       }
     );
 
@@ -242,31 +264,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       { status: 201, headers: corsHeaders }
     );
   } catch (error) {
-    if (error instanceof IdempotencyRaceLostError) {
-      if (error.replay) {
-        return jsonResponse(error.replay.responseBody, {
-          status: error.replay.responseStatus
-        });
-      }
-      return fail(
-        409,
-        "IDEMPOTENCY_CONFLICT",
-        "idempotencyKey was already used with a different request."
-      );
-    }
-    if (error instanceof IdempotencyPayloadMismatchError) {
-      return fail(409, "IDEMPOTENCY_CONFLICT", error.message);
-    }
-    if (error instanceof LoyaltyIdempotencyConflictError) {
-      return fail(
-        409,
-        "IDEMPOTENCY_CONFLICT",
-        "idempotencyKey was already used with a different request."
-      );
-    }
-    const inventoryFailure = inventoryErrorResponse(error, { vary: "Origin" });
-    if (inventoryFailure) return inventoryFailure;
-    throw error;
+    const refusal = refusalOf(error);
+    if (!refusal) throw error;
+    return withPublicCommerceCors(sql, request, refusal);
   }
 };
 

@@ -21,6 +21,7 @@ import {
 import { isValidGatewayRedirectUrl } from "../lib/gateway-redirect";
 import { formatPrice } from "../lib/harga";
 import { describeShippingOption, isShippingOptionSelected } from "../lib/kurir-opsi";
+import { cartOrderedText, orderRefusalText } from "../lib/order-refusals";
 import { previewIndonesianPhone } from "../lib/telepon";
 import { buildWhatsappCartMessage, buildWhatsappUrl } from "../lib/wa-fallback";
 import { PESANAN_PHONE_KEY } from "../lib/pesanan-sesi";
@@ -560,12 +561,9 @@ if (root) {
         }
 
         if (error.code === "RATE_LIMITED") {
-          const seconds = error.retryAfterSeconds;
           if (submitErrorEl && submitErrorMessageEl) {
             submitErrorEl.hidden = false;
-            submitErrorMessageEl.textContent = seconds
-              ? `Terlalu banyak percobaan. Coba lagi dalam ${seconds} detik.`
-              : "Terlalu banyak percobaan. Coba lagi sebentar lagi.";
+            submitErrorMessageEl.textContent = error.message;
           }
           return;
         }
@@ -574,7 +572,9 @@ if (root) {
       if (submitErrorEl && submitErrorMessageEl) {
         submitErrorEl.hidden = false;
         submitErrorMessageEl.textContent =
-          error instanceof Error ? error.message : "Terjadi kesalahan yang tidak terduga.";
+          cartOrderedText(error) ??
+          orderRefusalText(error) ??
+          (error instanceof Error ? error.message : "Terjadi kesalahan yang tidak terduga.");
       }
 
       if (waFallbackLink && whatsappNumber) {

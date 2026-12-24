@@ -15,6 +15,7 @@
  */
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { assertCleanBuildOutput } from "./build-canary";
 import { startStub } from "./stub-lifecycle";
 import {
   excludedRouteKeys,
@@ -48,8 +49,14 @@ export const GROUP_SITEMAP_PATHS = {
 export const STOREFRONT_ROOT = new URL("../", import.meta.url).pathname;
 export const DIST_CLIENT = join(STOREFRONT_ROOT, "dist", "client");
 
-/** Generous: a two-core CI runner building the hybrid site under `bun test`'s own load. */
-export const BUILD_TIMEOUT_MS = 90_000;
+export { BUILD_TIMEOUT_MS } from "./stub-deadline";
+
+/**
+ * Every secret a stub build is given, by variable name. The canary (issue
+ * #639) searches the build output for each value, so a new build-time secret
+ * belongs here.
+ */
+export const BUILD_SECRETS = { AWCMS_API_TOKEN: "stub-token" } as const;
 
 export function canSpawnBun(): boolean {
   try {
@@ -63,9 +70,15 @@ export function canSpawnBun(): boolean {
  * Starts the stub CMS (a real, OS-assigned free port via `startStub()` —
  * see `tests/stub-lifecycle.ts`), runs `astro build` for `profile` into
  * `dist/`, stops the stub. Throws (with the build's own output) on a
- * non-zero exit — never a silent pass.
+ * non-zero exit — never a silent pass — and when the output holds a build
+ * secret or personal data (`./build-canary.ts`, issue #639).
+ *
+ * `siteLocale` becomes `SITE_LOCALE`; empty means the default locale. It is
+ * always set: a variable that is merely absent here would still be read from
+ * `apps/storefront/.env`, and a store that builds in English would then see
+ * the suites that assert on the default build fail.
  */
-export async function buildProfile(profile: SiteProfile): Promise<void> {
+export async function buildProfile(profile: SiteProfile, siteLocale = ""): Promise<void> {
   rmSync(join(STOREFRONT_ROOT, "dist"), { recursive: true, force: true });
 
   const stub = await startStub();
@@ -77,10 +90,11 @@ export async function buildProfile(profile: SiteProfile): Promise<void> {
       env: {
         ...process.env,
         AWCMS_API_URL: `http://localhost:${stubPort}`,
-        AWCMS_API_TOKEN: "stub-token",
+        ...BUILD_SECRETS,
         SITE_URL: "http://localhost:4321",
         PUBLIC_AWCMS_ORIGIN: "https://cms.example.com",
-        SITE_PROFILE: profile
+        SITE_PROFILE: profile,
+        SITE_LOCALE: siteLocale
       },
       stdout: "pipe",
       stderr: "pipe"
@@ -94,6 +108,8 @@ export async function buildProfile(profile: SiteProfile): Promise<void> {
   } finally {
     await stub.stop();
   }
+
+  assertCleanBuildOutput(join(STOREFRONT_ROOT, "dist"), BUILD_SECRETS);
 }
 
 /** Every file under `dir`, as POSIX paths relative to it. */

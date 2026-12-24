@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](template.md)
 
-<!-- i18n-source-hash: sha256:51853baa1f266ad90804cdb77ced4e649cf5fe3d6c78d6c9c134da7d5f03371e -->
+<!-- i18n-source-hash: sha256:e1498d0430d19a1534bc628dfd0f8e29cfa8806deb9bee4989e86f328ea2ed79 -->
 
 # Menggunakan awcms-one sebagai template
 
@@ -83,7 +83,8 @@ Persis permukaan merek yang dinamai [ADR-0018 D4](adr/0018-awcms-one-is-a-templa
 - `bun.lock` — HANYA field `name` milik workspace root (`workspaces[""].name`), agar cocok dengan `name` `package.json` yang ditulis ulang; tidak ada bagian lain lockfile yang disentuh atau dibuat ulang (issue #227 — membiarkan field ini tetap `"awcms-one"` membuat `bun run check:lockfile` gagal di setiap repo turunan)
 - `README.md`/`README.id.md` — bagian hero
 - `SUPPORT.md`/`SUPPORT.id.md` — kalimat hero
-- `.env.example` — default tenant skrip seed (`SEED_TENANT_CODE`/`SEED_TENANT_NAME`/`SEED_OFFICE_CODE`/`SEED_OFFICE_NAME`/`SEED_OWNER_EMAIL`)
+- `.env.example` — default tenant skrip seed (`SEED_TENANT_CODE`/`SEED_TENANT_NAME`/`SEED_OFFICE_CODE`/`SEED_OFFICE_NAME`/`SEED_OWNER_EMAIL`). `SEED_OWNER_EMAIL` menjadi placeholder `owner@<slug>.local`, tidak pernah `--kontak-email`: ini login pemilik yang di-seed dan berkas ini di-commit. Isi alamat pemilik yang sebenarnya saat seed, di environment yang tidak dilacak git, dan jangan di-commit (isu [#651](https://github.com/ahliweb/awcms-one/issues/651))
+- `packages/gerbang/data-pribadi-allowlist.json` — entri untuk path yang dihapus, dan entri yang tidak lagi mencakup apa pun setelah penulisan ulang, dibuang; tidak pernah ada yang ditambahkan (isu [#651](https://github.com/ahliweb/awcms-one/issues/651)). Bila jalankan berikutnya menulis kontak nyata ke berkas yang entrinya sudah dibuang, `audit:data-pribadi` melaporkannya
 - `apps/storefront/.env.example` — `SITE_URL`, `SITE_NAME`, `SITE_DESCRIPTION`, dan baris `SITE_PROFILE` milik #137 sendiri (dihapus komentarnya dan diatur ke profil pilihan)
 - `tools/seed-cms.ts` (issue #139) — default `--profil`-nya, dari `contoh:borneojek-mart` menjadi profil pilihan deployment; skrip `db:seed:cms` milik `package.json` ditulis ulang dengan cara yang sama, dari `bun tools/seed-cms.ts` menjadi `bun tools/seed-cms.ts --profil <profil pilihan>`
 
@@ -121,7 +122,7 @@ Artefak khusus BjekMart yang tidak dibutuhkan deployment turunan dan tidak sehar
 
 ### Setelah ia berjalan
 
-`template:init` selesai dengan menjalankan, secara berurutan: `docs:i18n:stamp`, `bun install`, `audit:dokumen`, `audit:translation`, `audit:rilis`, dan root `bun test` — sehingga commit pertama repo turunan sudah hijau, titik awal "gerbang lulus sebelum Anda menyentuh apa pun" yang sama yang diharapkan `AGENTS.md` repo ini sendiri dari setiap perubahan di sini.
+`template:init` selesai dengan menjalankan, secara berurutan: `docs:i18n:stamp`, `bun install`, `audit:dokumen`, `audit:translation`, `audit:rilis`, `audit:data-pribadi`, dan root `bun test` — sehingga commit pertama repo turunan sudah hijau, titik awal "gerbang lulus sebelum Anda menyentuh apa pun" yang sama yang diharapkan `AGENTS.md` repo ini sendiri dari setiap perubahan di sini.
 
 **Repositori turunan dimulai tanpa satu pun workflow GitHub Actions di root, secara sengaja (issue #225, ADR-0021).** `template:init` tidak pernah membuat atau merujuk apa pun di bawah `.github/workflows/`, di bawah flag apa pun — `awcms-one` sendiri menjalankan nol GitHub Actions, dan repositori yang dibuat darinya mewarisi titik awal itu alih-alih sebuah berkas workflow yang toh perlu ditulis ulang untuk owner/repo baru. Rangkaian gerbang yang dijalankan `tools/ci/` (`bun run ci`, `bun run ci:pr -- <pr-number>`, `bun run ci:watch`) berfungsi tanpa modifikasi di repositori turunan dengan cara yang sama seperti di sini — tidak ada apa pun di dalamnya yang spesifik-`awcms-one` di luar owner/repo GitHub yang diresolusi `tools/ci/lib/github.ts` dari `git remote get-url origin` (atau `LOCAL_CI_GITHUB_OWNER`/`LOCAL_CI_GITHUB_REPO`) — jadi menjalankan `bun run ci` secara lokal, atau menyiapkan pengaturan polling/pelaporan-status yang sama di infrastruktur milik repositori turunan sendiri, adalah jalur bawaan. Maintainer repositori turunan boleh sebaliknya memasang sistem CI lain yang disetujui, tapi itu adalah keputusan governance eksplisit milik mereka sendiri untuk repositori mereka sendiri, bukan sesuatu yang dipilih template ini untuk mereka atau diperkenalkan ulang atas nama mereka.
 
@@ -140,6 +141,7 @@ Artefak khusus BjekMart yang tidak dibutuhkan deployment turunan dan tidak sehar
 | URL repositori | `repository.url` di `package.json` menjadi `git+https://github.com/GANTI-ORG/<slug>.git` | Ganti `GANTI-ORG`. Tautan issue, advisory, dan ADR di `README*.md`, `SUPPORT*.md`, dan `SECURITY*.md` tetap menunjuk ke `ahliweb/awcms-one` |
 | README, AGENTS, CONTRIBUTING, dan dokumen root lain | Paragraf hero `README` dan kalimat hero `SUPPORT`, beserta mirror `.id` | Judul `README` dan tabel "Repo ini"-nya masih berbunyi `awcms-one`. Tulis ulang keduanya dan `AGENTS.md`, lalu tinjau `CONTRIBUTING*`, `GOVERNANCE*`, `SECURITY*`, `CODE_OF_CONDUCT*`, dan `docs/template*.md`, yang masih menggambarkan awcms-one dan BjekMart. Pertahankan atribusi historis, lalu jalankan `bun run docs:i18n:stamp` |
 | Penamaan image deploy dan Compose | `compose.yaml` (basis data lokal): nama project, nama container, named volume | `compose.production.yaml` tidak ditulis ulang: nama project, container, volume, dan image-nya serta variabel `AWCMS_ONE_*` bisa menamai sumber daya yang sudah persisten. Inventarisasi dan ubah hanya lewat migrasi terpisah yang ditinjau dan punya rollback; jangan pernah cari-dan-ganti |
+| Bahasa antarmuka | — | `template:init` tidak menulis locale: repo turunan membangun dalam bahasa Indonesia (`id`). Setel `SITE_LOCALE=en` untuk build Inggris; hanya permukaan yang disebut [`status.md`](status.id.md) yang sudah diterjemahkan ([ADR-0064](adr/0064-the-storefront-ui-language-is-one-locale-per-build-and-a-push-consent-grant-records-its-language.id.md)) |
 | Pewarisan UI/UX versus adaptasi lokal | `DEFAULT_IDENTITY` dan `DEFAULT_THEME_COLORS`, yang mengisi token tema, manifest, dan ikon PNG hasil generate | Font, tata letak, citra, dan teks diwarisi apa adanya. Adaptasi secara lokal dan batasi cakupannya (misalnya ke satu `SITE_PROFILE`) agar profil lain tetap mewarisi template; lihat [`ui-ux.md`](ui-ux.id.md) |
 | Pin runtime dan metadata rilis | `version` di `package.json` menjadi `0.1.0`; `awcmsOne.templateVersion` mencatat versi template; `CHANGELOG.md` direset ke satu entri; `.changesets/*.md` dibersihkan (sekali saja) | Pin Bun (`packageManager`, `engines.bun`) diwarisi apa adanya; naikkan dengan sengaja. Changeset milik produk menua sejak hari ditulis (`audit:rilis` mengizinkan 20 berkas dan 14 hari), jadi rencanakan rilis pertama: [`.changesets/README.md`](../.changesets/README.id.md), [`rilis.md`](rilis.id.md). Versi yang tampil di dalam subfolder yang dibangun sendiri butuh cermin yang dideklarasikan di [`tools/version-mirrors.json`](../tools/version-mirrors.json) (kosong sebagaimana dikirim) agar rilis menulis ulangnya |
 | Tautan status dan branding | `apps/storefront/.env.example`: `SITE_URL`, `SITE_NAME`, `SITE_DESCRIPTION`, `SITE_PROFILE` | [`status.md`](status.id.md) menyatakan keadaan awcms-one sendiri, bukan keadaan produk: tulis ulang. Periksa tautan kontak, advisory, dan dukungan di `SECURITY*` dan `SUPPORT*` |
@@ -150,6 +152,8 @@ Artefak khusus BjekMart yang tidak dibutuhkan deployment turunan dan tidak sehar
 Produk yang tidak lagi memerlukan satu grup penuh leg `local-ci/*` (misalnya grup `template`, yang menjalankan ulang `template:init` pada checkout sekali pakai dan tidak masuk akal setelah repositori diinisialisasi) mengedit **satu berkas**, `tools/ci/derived-product.ts`, dan tidak pernah tabel leg di `tools/ci/legs.ts`. Isi `DISABLED_LEG_GROUPS` dengan salah satu dari `"check"`, `"template"`, `"e2e"`, `"security"`; template mengirimkannya kosong, sehingga setiap leg berjalan. `LEGS` dan `LEG_CONTEXTS` lalu tidak memuat grup yang dimatikan, `bun run ci` dan `ci:pr` hanya menjalankan dan memposting context yang tersisa, dan `--leg <context>` (atau pintasan `ci:*`) untuk leg yang dimatikan berhenti dengan `Unknown leg context`. Nama grup yang tidak dikenal melempar galat saat impor. Mengubah check wajib branch protection produk menjadi himpunan yang tersisa tetap langkah manual; `tests/local-ci-legs.test.mjs` mengunci context template, jadi perbarui daftar terkunci itu dalam perubahan yang sama.
 
 ## Profil build
+
+`SITE_LOCALE` (`id` bawaan, `en`) adalah variabel build terpisah dan independen untuk bahasa antarmuka; profil apa pun bisa dibangun dengan keduanya. `template:init` tidak menyetelnya. Lihat [ADR-0064](adr/0064-the-storefront-ui-language-is-one-locale-per-build-and-a-push-consent-grant-records-its-language.id.md).
 
 `SITE_PROFILE` (dibaca saat build oleh `apps/storefront/src/config/profil.ts`, [#137](https://github.com/ahliweb/awcms-one/issues/137)) memilih kelompok halaman mana yang disertakan sebuah build. Penalaran lengkap: [ADR-0018 D2/D3](adr/0018-awcms-one-is-a-template-with-build-profiles-and-an-idempotent-init.id.md).
 
@@ -226,6 +230,8 @@ Setiap file di bawah `apps/storefront/src/pages/**` termasuk tepat satu kelompok
 | `wishlist.astro` | toko | Wishlist commerce |
 
 **Total:** shared 10, `toko` 26, `berita` 19 (total 55).
+
+Skrip header toko (hitungan keranjang, wishlist, tautan akun) hanya dicapai lewat alias `@profil/shop-header-scripts` dan `@profil/shop-account-script` milik `apps/storefront/integrations/profil.mjs`, yang kosong tanpa grup `toko`, sehingga build `berita` dan `landing` tidak mengirim satu pun ([#642](https://github.com/ahliweb/awcms-one/issues/642)). Penangkapan referral (`?ref=`) tetap ada di setiap profil berdasarkan keputusan ([`docs/routing.md`](routing.md)).
 
 ### Navigasi, sitemap, feed, robots, CSP, dan fixture per profil
 

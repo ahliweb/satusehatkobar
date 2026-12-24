@@ -6,10 +6,7 @@ import {
   resolveClientIp
 } from "../../../../../../../lib/security/rate-limit";
 import { parsePositiveIntSetting } from "../../../../../../../lib/security/env-thresholds";
-import {
-  bodyTooLargeResponse,
-  readJsonBody
-} from "../../../../../../../lib/security/request-body-limit";
+import { readJsonBody } from "../../../../../../../lib/security/request-body-limit";
 import { fail, ok } from "../../../../../../../modules/_shared/api-response";
 import { OrderNotCancellableError } from "../../../../../../../modules/commerce/application/order-directory";
 import { commerceIdempotentPreflightHeaders } from "../../../../../../../modules/commerce/domain/commerce-cors";
@@ -20,7 +17,12 @@ import {
 } from "../../../../../../../modules/commerce/application/storefront-idempotency-http";
 import { mediaLibraryPortAdapter } from "../../../../../../../modules/media-library/application/media-library-port-adapter";
 import { commercePreflightResponse } from "../../../../../../../modules/commerce/application/public-commerce-preflight";
-import { withPublicCommerceTenant } from "../../../../../../../modules/commerce/application/public-commerce-tenant";
+import {
+  earlyRefusalHeaders,
+  refuseLargeBody,
+  withPublicCommerceCors,
+  withPublicCommerceTenant
+} from "../../../../../../../modules/commerce/application/public-commerce-tenant";
 import { normalizePhoneNumber } from "../../../../../../../modules/commerce/domain/phone-normalisation";
 import { validateCancelOrderInput } from "../../../../../../../modules/commerce/domain/public-request-validation";
 import { BookingOrderUseAdapterError } from "../../../../../../../modules/commerce/application/booking-order-guards";
@@ -52,6 +54,17 @@ const RATE_LIMIT_WINDOW_SEC = parsePositiveIntSetting(
   "COMMERCE_STOREFRONT_RATE_LIMIT_WINDOW_SEC"
 );
 
+/** The answer to a refusal that rolled the cancellation back; `null` for any other error. */
+function refusalOf(error: unknown): Response | null {
+  if (error instanceof BookingOrderUseAdapterError) {
+    return fail(409, "BOOKING_ORDER_USE_ADAPTER", error.message);
+  }
+  if (error instanceof OrderNotCancellableError) {
+    return fail(409, "ORDER_NOT_CANCELLABLE", error.message);
+  }
+  return inventoryErrorResponse(error);
+}
+
 export const POST: APIRoute = async ({
   params,
   request,
@@ -75,7 +88,7 @@ export const POST: APIRoute = async ({
       undefined,
       {
         "retry-after": String(rateLimit.retryAfterSec),
-        vary: "Origin"
+        ...earlyRefusalHeaders(request)
       }
     );
   }
@@ -85,13 +98,18 @@ export const POST: APIRoute = async ({
 
   const orderCode = params.orderCode;
   if (!orderCode) {
-    return fail(404, "NOT_FOUND", "Not found.", {}, undefined, {
-      vary: "Origin"
-    });
+    return fail(
+      404,
+      "NOT_FOUND",
+      "Not found.",
+      {},
+      undefined,
+      earlyRefusalHeaders(request)
+    );
   }
 
   const bodyRead = await readJsonBody(request);
-  if (bodyRead.tooLarge) return bodyTooLargeResponse(bodyRead.limitBytes);
+  if (bodyRead.tooLarge) return refuseLargeBody(request, bodyRead.limitBytes);
 
   const validation = validateCancelOrderInput(bodyRead.value);
   if (!validation.valid) {
@@ -101,17 +119,20 @@ export const POST: APIRoute = async ({
       "Invalid cancel request.",
       {},
       validation.errors,
-      {
-        vary: "Origin"
-      }
+      earlyRefusalHeaders(request)
     );
   }
 
   const phoneResult = normalizePhoneNumber(validation.value.phone);
   if (!phoneResult.valid) {
-    return fail(404, "NOT_FOUND", "Not found.", {}, undefined, {
-      vary: "Origin"
-    });
+    return fail(
+      404,
+      "NOT_FOUND",
+      "Not found.",
+      {},
+      undefined,
+      earlyRefusalHeaders(request)
+    );
   }
 
   const sql = getDatabaseClient();
@@ -153,26 +174,9 @@ export const POST: APIRoute = async ({
       corsHeaders
     );
   } catch (error) {
-    if (error instanceof BookingOrderUseAdapterError) {
-      return fail(
-        409,
-        "BOOKING_ORDER_USE_ADAPTER",
-        error.message,
-        {},
-        undefined,
-        {
-          vary: "Origin"
-        }
-      );
-    }
-    if (error instanceof OrderNotCancellableError) {
-      return fail(409, "ORDER_NOT_CANCELLABLE", error.message, {}, undefined, {
-        vary: "Origin"
-      });
-    }
-    const inventoryFailure = inventoryErrorResponse(error, { vary: "Origin" });
-    if (inventoryFailure) return inventoryFailure;
-    throw error;
+    const refusal = refusalOf(error);
+    if (!refusal) throw error;
+    return withPublicCommerceCors(sql, request, refusal);
   }
 };
 
