@@ -8,7 +8,7 @@
 | Aspect                              | Value |
 | ----------------------------------- | ----- |
 | Registered modules                  | 42    |
-| Migrations                          | 471   |
+| Migrations                          | 472   |
 | `awcms_*` tables                    | 408   |
 | Tables with `FORCE` RLS             | 387   |
 | RLS-free tables (global, by design) | 21    |
@@ -538,6 +538,7 @@
 | 469 | `sql/9031_awcms_ssk_budget_code_permissions.sql`                            |
 | 470 | `sql/9032_awcms_ssk_budget_codes.sql`                                       |
 | 471 | `sql/9033_awcms_ssk_logos.sql`                                              |
+| 472 | `sql/9034_awcms_ssk_signed_duty_order.sql`                                  |
 
 ### Tables & Row-Level Security
 
