@@ -353,7 +353,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
   let order: OrderRow;
   let firstRoundStep: string;
 
-  test("REQ-011 TST-018-1 at the screen: the creator submits, the flow of the level is fixed and only the head's step opens, and the creator is not offered the queue", async ({
+  test("REQ-011, REQ-013 TST-018-1, TST-013-4 at the screen: the creator submits, the flow of the level is fixed and only the head's step opens, the creator reads who has the order now and is not offered the queue", async ({
     page
   }) => {
     const title = titleOf("Pengambilan Contoh Uji Keputusan");
@@ -438,7 +438,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     );
   });
 
-  test("REQ-019 TST-019-1, REQ-013 TST-013-1, REQ-082 TST-082-1: returning without a reason is refused and writes nothing, returning with one ends the round, and the creator finds it on the home screen and reads who returned it and why", async ({
+  test("REQ-019 TST-019-1, REQ-013 TST-013-1, TST-013-3, TST-013-5, REQ-082 TST-082-1: returning without a reason is refused and writes nothing, returning with one ends the round, the creator finds it on the home screen and reads who returned it and why, and the executor reads the same without a form", async ({
     page
   }) => {
     await openReviewFrom(page, head, order);
