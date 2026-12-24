@@ -463,6 +463,7 @@ requirements:
     scenarios:
       - Given ST berbiaya dengan 3 pelaksana, When operator menerbitkan, Then tersedia 1 ST dan 3 SPD.
       - Given ST tidak berbiaya, When operator menerbitkan, Then hanya ST yang tersedia.
+      - Given surat terbit dari ST berbiaya dengan 3 pelaksana, When pratinjau cetak salah satu SPD dibuka, Then layar menyebut pelaksana SPD itu, dan daftar surat lain dari ST yang sama menyebut pelaksana setiap SPD.
     ui: [UI-08, UI-09]
     tbl: [awcms_ssk_documents]
     perm: [ssk.documents.read]

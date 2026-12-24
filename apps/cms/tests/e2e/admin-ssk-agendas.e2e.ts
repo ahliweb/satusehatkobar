@@ -627,8 +627,11 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
       day: 13
     });
 
-    // The employee proposes it from the detail screen.
+    // The employee proposes it from the detail screen, which names the list it is part of.
     await openDetail(page, employeeA, id);
+    await expect(page.locator(".admin-breadcrumb li").nth(1)).toHaveText(
+      "Agenda"
+    );
     await expect(page.locator("#ssk-agenda-confirm")).toHaveCount(0);
     await page.locator("#ssk-agenda-propose").click();
     await expect(page.locator("#ssk-flash")).toHaveText(

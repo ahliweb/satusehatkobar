@@ -1044,6 +1044,47 @@ test.describe("REQ-004 Pembatalan agenda", () => {
   });
 });
 
+test.describe("one main button: the next step of this reader (rule 1)", () => {
+  // The whole page, because a second main button elsewhere would spoil it as well.
+  const main = (page: Page) => page.locator(".btn-primary:visible");
+
+  for (const [what, over, labels] of [
+    [
+      "a draft of their own",
+      { status: "draft", createdByMe: true },
+      ["Ajukan ke pejabat unit"]
+    ],
+    [
+      "a proposal that this officer may decide",
+      { status: "proposed" },
+      ["Konfirmasi agenda"]
+    ],
+    ["a confirmed agenda of their unit", {}, ["Buat ST"]],
+    [
+      "a proposal of their own, which someone else confirms",
+      { status: "proposed", createdByMe: true },
+      []
+    ],
+    ["an agenda that was cancelled", { status: "cancelled" }, []]
+  ] as const) {
+    test(`${what}: ${labels[0] ?? "none"}`, async ({ page }) => {
+      await forceOne(page, agenda(over));
+      await openDetail(page);
+      await expect(page.locator("#ssk-agenda-facts")).toBeVisible();
+      await expect(main(page)).toHaveText([...labels]);
+    });
+  }
+
+  test("a draft that is being edited: only the button that saves it", async ({
+    page
+  }) => {
+    await forceOne(page, agenda({ status: "draft", createdByMe: true }));
+    await openDetail(page);
+    await page.locator("#ssk-agenda-edit").click();
+    await expect(main(page)).toHaveText(["Simpan draf"]);
+  });
+});
+
 test.describe("REQ-001 Ubah draf", () => {
   test("a creator edits the draft and proposes it", async ({ page }) => {
     await forceOne(

@@ -293,7 +293,10 @@ export async function mountApprovalPreview(
         say,
         "ssk-duty-preview-table",
         say("previewTitle"),
-        result.data.steps
+        // Before the order is submitted nobody is waited for, not even at the first step.
+        result.data.steps.map((step) =>
+          step.state === "open" ? { ...step, state: "waiting" } : step
+        )
       )
     ),
     missingPositions(say, result.data.membersWithoutPosition)

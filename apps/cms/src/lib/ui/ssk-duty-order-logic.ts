@@ -15,6 +15,7 @@ import type {
   SskBudgetCode,
   SskBudgetCodeKind,
   SskCostComponent,
+  SskCostLine,
   SskCostLineWrite,
   SskCosts,
   SskDestination,
@@ -214,6 +215,10 @@ export function normalizeDecimal(input: string): string | null {
   return `${match[1]}.${(match[2] ?? "").padEnd(2, "0")}`;
 }
 
+/** A stored number as a person writes it: `2.00` is `2`, `100000.50` is `100000,50`. */
+export const plainDecimal = (stored: string): string =>
+  stored.replace(/\.00$/, "").replace(".", ",");
+
 export type CostRow = {
   component: SskCostComponent;
   memberId: string;
@@ -223,6 +228,25 @@ export type CostRow = {
   unitLabel: string;
   unitPrice: string;
 };
+/**
+ * The server's amount of a line, as long as the form says what was saved (REQ-009). A
+ * line that says something else has no amount until the server computes it again.
+ */
+export function storedAmount(
+  row: CostRow,
+  line: SskCostLine | undefined
+): string | null {
+  return line !== undefined &&
+    line.component === row.component &&
+    (line.memberId ?? "") === row.memberId &&
+    line.fundingSource === row.fundingSource &&
+    (line.accountCode ?? "") === row.accountCode &&
+    line.quantity === normalizeDecimal(row.quantity) &&
+    line.unitLabel === row.unitLabel.trim() &&
+    line.unitPrice === normalizeDecimal(row.unitPrice)
+    ? line.amount
+    : null;
+}
 /** The two fields of a cost line that take a code of the shared list (REQ-079). */
 export type BudgetCodeField = "fundingSource" | "accountCode";
 export const BUDGET_CODE_KIND: Record<BudgetCodeField, SskBudgetCodeKind> = {
@@ -391,9 +415,9 @@ export function draftOf(
         memberId: line.memberId ?? "",
         fundingSource: line.fundingSource,
         accountCode: line.accountCode ?? "",
-        quantity: line.quantity,
+        quantity: plainDecimal(line.quantity),
         unitLabel: line.unitLabel,
-        unitPrice: line.unitPrice
+        unitPrice: plainDecimal(line.unitPrice)
       })),
       departFrom: costs?.departFrom ?? "",
       transportMode: costs?.transportMode ?? ""

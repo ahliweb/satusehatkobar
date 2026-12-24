@@ -183,7 +183,9 @@ describe("formatBytes and isCalendarDay", () => {
   test("writes a size the way a person reads it", () => {
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(340 * 1024)).toBe("340 KB");
-    expect(formatBytes(2_097_152)).toBe("2.0 MB");
+    expect(formatBytes(2_097_152)).toBe("2 MB");
+    expect(formatBytes(2_411_725)).toBe("2,3 MB");
+    expect(formatBytes(10_485_760)).toBe("10 MB");
   });
 
   test("accepts only a real calendar day", () => {

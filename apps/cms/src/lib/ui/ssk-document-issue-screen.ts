@@ -54,6 +54,7 @@ import {
   waitingFiles
 } from "./ssk-document-logic";
 import {
+  letterName,
   sayDocument,
   type SayDocument,
   type SskDocumentText,
@@ -212,6 +213,8 @@ export function mountSskDocumentIssue(
   const state = {
     order: null as SskDutyOrder | null,
     documents: [] as SskDocument[],
+    /** What issuing needs, asked for once. A list that is `null` then could not be read. */
+    needs: "unasked" as "unasked" | "loading" | "read",
     templates: null as SskTemplate[] | null,
     holders: null as SskOfficeHolder[] | null,
     uploadFor: null as string | null,
@@ -456,10 +459,69 @@ export function mountSskDocumentIssue(
     );
   }
 
-  function renderChecks(order: SskDutyOrder): void {
-    const templatesProblem = state.templates === null;
-    const holdersProblem = order.hasCost && state.holders === null;
+  /** What was read of the two lists, each with the way to the screen that changes it. */
+  function needsOf(order: SskDutyOrder): (Node | null)[] {
+    return [
+      state.templates === null
+        ? el(
+            "p",
+            { class: "state-notice", id: "ssk-doc-templates-problem" },
+            say("templateUnreadable")
+          )
+        : el(
+            "ul",
+            { id: "ssk-doc-templates" },
+            templateLine("st", "ssk-doc-template-st"),
+            order.hasCost ? templateLine("spd", "ssk-doc-template-spd") : null
+          ),
+      el(
+        "p",
+        {},
+        el("a", { href: options.templatesHref }, say("templatesLink"))
+      ),
+      el("h3", {}, say("spdIssuerHeading")),
+      !order.hasCost
+        ? el(
+            "p",
+            { id: "ssk-doc-issuer-note", class: "cell-muted" },
+            say("spdIssuerNotNeeded")
+          )
+        : state.holders === null
+          ? el(
+              "p",
+              { class: "state-notice", id: "ssk-doc-issuer-problem" },
+              say("spdIssuerUnreadable")
+            )
+          : el("ul", { id: "ssk-doc-issuers" }, ...holderLines()),
+      order.hasCost
+        ? el("p", {}, el("a", { href: options.unitsHref }, say("unitsLink")))
+        : null
+    ];
+  }
 
+  /**
+   * The issue itself does not need the two lists: they fill in after the first paint, and a
+   * failure to read them only costs the hint.
+   */
+  async function loadNeeds(order: SskDutyOrder): Promise<void> {
+    state.needs = "loading";
+    await Promise.all([loadTemplates(), order.hasCost ? loadHolders() : null]);
+    state.needs = "read";
+    if (state.order) renderChecks(state.order);
+  }
+
+  /** Comes and goes with the form: nobody else needs it, and most roles may read neither list. */
+  function renderChecks(order: SskDutyOrder): void {
+    if (
+      !caps.publish ||
+      order.status !== "approved" ||
+      state.documents.length
+    ) {
+      fill(checks);
+
+      return;
+    }
+    if (state.needs === "unasked") void loadNeeds(order);
     fill(
       checks,
       el(
@@ -475,40 +537,9 @@ export function mountSskDocumentIssue(
           say("checksHeading")
         ),
         el("p", { class: "cell-muted" }, say("checksIntro")),
-        templatesProblem
-          ? el(
-              "p",
-              { class: "state-notice", id: "ssk-doc-templates-problem" },
-              say("templateUnreadable")
-            )
-          : el(
-              "ul",
-              { id: "ssk-doc-templates" },
-              templateLine("st", "ssk-doc-template-st"),
-              order.hasCost ? templateLine("spd", "ssk-doc-template-spd") : null
-            ),
-        el(
-          "p",
-          {},
-          el("a", { href: options.templatesHref }, say("templatesLink"))
-        ),
-        el("h3", {}, say("spdIssuerHeading")),
-        !order.hasCost
-          ? el(
-              "p",
-              { id: "ssk-doc-issuer-note", class: "cell-muted" },
-              say("spdIssuerNotNeeded")
-            )
-          : holdersProblem
-            ? el(
-                "p",
-                { class: "state-notice", id: "ssk-doc-issuer-problem" },
-                say("spdIssuerUnreadable")
-              )
-            : el("ul", { id: "ssk-doc-issuers" }, ...holderLines()),
-        order.hasCost
-          ? el("p", {}, el("a", { href: options.unitsHref }, say("unitsLink")))
-          : null
+        ...(state.needs === "read"
+          ? needsOf(order)
+          : [el("p", { class: "cell-muted", role: "status" }, say("loading"))])
       )
     );
   }
@@ -667,14 +698,8 @@ export function mountSskDocumentIssue(
 
   // ---- drawing: the letters ---------------------------------------------------------
 
-  function documentLabel(document: SskDocument): string {
-    if (document.documentType === "st") return say("typeSt");
-    const member = state.order?.members.find(
-      (entry) => entry.id === document.memberId
-    );
-
-    return member ? say("typeSpdFor", { name: member.name }) : say("typeSpd");
-  }
+  const documentLabel = (document: SskDocument): string =>
+    letterName(say, document, state.order?.members);
 
   const rejectionText = ({ rejectionReason }: SskSignedFile): string =>
     say(REJECTION_KEY[rejectionReason ?? "infected"]);
@@ -1221,14 +1246,6 @@ export function mountSskDocumentIssue(
     );
     renderAll();
     keepLooking();
-    // The checks read two lists the issue itself does not need; they fill in after
-    // the first paint, and a failure to read them only costs the hint.
-    void Promise.all([
-      loadTemplates(),
-      state.order.hasCost ? loadHolders() : Promise.resolve()
-    ]).then(() => {
-      if (state.order) renderChecks(state.order);
-    });
   }
 
   onSubmitAll("#ssk-doc-issue-form", submitIssue);

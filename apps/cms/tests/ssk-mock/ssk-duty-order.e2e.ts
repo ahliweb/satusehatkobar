@@ -1186,6 +1186,70 @@ test.describe("step 4: costs", () => {
     );
   });
 
+  test("saved numbers come back as a person writes them, and are sent as they were stored", async ({
+    page
+  }) => {
+    const [allowance, transport] = costs().lines;
+
+    await openOrder(page, { hasCost: true }, "", {
+      lines: [
+        allowance,
+        { ...transport, quantity: "1.50", unitPrice: "250000.25" }
+      ]
+    });
+    await step(page, "costs");
+    const line = (index: number, name: string) =>
+      page.locator(`#ssk-duty-line-${index}-${name}`);
+
+    await expect(line(0, "quantity")).toHaveValue("3");
+    await expect(line(0, "unitPrice")).toHaveValue("100000");
+    await expect(line(1, "quantity")).toHaveValue("1,50");
+    await expect(line(1, "unitPrice")).toHaveValue("250000,25");
+    // Written differently is not changed: the amounts are still those of the server.
+    await expect(line(0, "amount")).toHaveText("Rp 300.000,00");
+    await expect(line(1, "amount")).toHaveText("Rp 250.000,00");
+
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+    const [put] = only(await requests(page), "PUT", COSTS_PATH);
+
+    expect(put?.body).toMatchObject({
+      lines: [
+        { quantity: "3.00", unitPrice: "100000.00" },
+        { quantity: "1.50", unitPrice: "250000.25" }
+      ]
+    });
+  });
+
+  test("TST-009-2: an amount is told only while its line says what was saved", async ({
+    page
+  }) => {
+    await openOrder(page, { hasCost: true });
+    await step(page, "costs");
+    const line = (index: number, name: string) =>
+      page.locator(`#ssk-duty-line-${index}-${name}`);
+    const group = page.locator("#ssk-duty-line-0");
+    const others = page.locator("#ssk-duty-line-1");
+
+    for (const [name, change, stored] of [
+      ["quantity", "4", "3"],
+      ["unitLabel", "malam", "hari"],
+      ["unitPrice", "120000", "100000"]
+    ] as const) {
+      await line(0, name).fill(change);
+      await expect(line(0, "amount")).toHaveText("Tampil setelah disimpan");
+      await expect(group).not.toContainText("Dihitung server");
+      await line(0, name).fill(stored);
+      await expect(line(0, "amount")).toHaveText("Rp 300.000,00");
+      await expect(group).toContainText("Dihitung server");
+    }
+    await line(0, "component").selectOption("lodging");
+    await expect(line(0, "amount")).toHaveText("Tampil setelah disimpan");
+    // Another line keeps the amount that was saved for it.
+    await expect(line(1, "amount")).toHaveText("Rp 250.000,00");
+    await expect(others).toContainText("Dihitung server");
+  });
+
   test("a bad number marks its field and sends nothing", async ({ page }) => {
     await openOrder(page, { hasCost: true });
     await step(page, "costs");
@@ -1952,6 +2016,49 @@ test.describe("step 5: check and submit", () => {
     await expect(page.locator("#ssk-duty-submit")).toBeEnabled();
   });
 
+  test("what an earlier check found is not told while the new one runs", async ({
+    page
+  }) => {
+    const box = page.locator("#ssk-duty-conflicts");
+    const none = page.locator("#ssk-duty-conflicts-none");
+
+    await openOrder(page);
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    await step(page, "review");
+    await expect(none).toBeVisible();
+
+    // The dates are moved, so the last answer was about other days.
+    await step(page, "basics");
+    await page.locator("#ssk-duty-endsOn").fill("2027-02-13");
+    await forceBody(
+      page,
+      "PATCH",
+      ORDER_PATH,
+      200,
+      ok(order({ endsOn: "2027-02-13", rowVersion: 3 }))
+    );
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-flash")).toBeVisible();
+    let release = await hold(page, CONFLICTS);
+
+    await step(page, "review");
+    await expect(box).toContainText("Memuat");
+    await expect(none).toHaveCount(0);
+    await forceError(page, "POST", CONFLICTS, 500, "INTERNAL_ERROR");
+    release();
+    await expect(page.locator("#ssk-duty-conflicts-error")).toBeVisible();
+
+    // A check that failed is not told either once it is made again.
+    await step(page, "costs");
+    release = await hold(page, CONFLICTS);
+    await step(page, "review");
+    await expect(box).toContainText("Memuat");
+    await expect(page.locator("#ssk-duty-conflicts-error")).toHaveCount(0);
+    await forceBody(page, "POST", CONFLICTS, 200, ok({ conflicts: [] }));
+    release();
+    await expect(none).toBeVisible();
+  });
+
   test("the refusals of a submit are worded: no published flow, no approver, stale version", async ({
     page
   }) => {
@@ -2445,6 +2552,9 @@ test.describe("UI-06: the detail", () => {
     await expect(page.locator("#ssk-duty-cost-table")).toContainText(
       "Uang harian"
     );
+    await expect(
+      page.locator("#ssk-duty-cost-table tbody tr").first()
+    ).toContainText("3 hari");
     await expect(page.locator("#ssk-duty-total")).toHaveText("Rp 550.000,00");
     await expect(page.locator("#ssk-duty-depart")).toHaveText(
       "Kantor Dinas Contoh"

@@ -19,8 +19,9 @@
  *   remembers things is not the order of the form.
  * - **Costs are the server's arithmetic (REQ-009).** A cost line is typed as a
  *   quantity and a unit price; the amount of a line and the total are what the
- *   server returned, shown as text. The screen never multiplies and never sends an
- *   amount (TST-009-1, TST-009-2).
+ *   server returned, shown as text, the amount only while its line says what was
+ *   saved. The screen never multiplies and never sends an amount (TST-009-1,
+ *   TST-009-2).
  * - **Costs are for those who work with them (REQ-034).** A reader without the
  *   permission to read costs sees only that the order has cost or has none
  *   (TST-034-1); a refusal of the cost read is worded, not hidden (TST-034-2).
@@ -75,6 +76,7 @@ import {
   serverMissingItem,
   splitConflicts,
   stepOfMissing,
+  storedAmount,
   type BasicsError,
   type BudgetCodeField,
   type CostRow,
@@ -333,8 +335,6 @@ export async function mountSskDutyOrder(
       loadCosts(result.data),
       loadBudgetCodes()
     ]);
-    state.conflicts = null;
-    state.conflictsFailed = false;
     previewHost.dataset.loaded = "";
     renderAll();
   }
@@ -499,8 +499,13 @@ export async function mountSskDutyOrder(
     markUnlistedCodes();
   }
 
-  /** The whole wizard. The last step asks again who is on another duty order. */
+  /**
+   * The whole wizard. The last step asks again who is on another duty order; what an
+   * earlier check found may be about other days or people, so it is not told meanwhile.
+   */
   function draw(errors?: FieldErrors): void {
+    state.conflicts = null;
+    state.conflictsFailed = false;
     renderNav();
     renderStep(errors);
     if (state.step === "review") void runConflicts();
@@ -1380,16 +1385,19 @@ export async function mountSskDutyOrder(
   ): HTMLElement {
     const id = (name: string): string => `ssk-duty-line-${index}-${name}`;
     const order = state.order!;
-    const line = saved?.lines[index];
-    const unchanged =
-      line !== undefined &&
-      line.component === row.component &&
-      (line.memberId ?? "") === row.memberId &&
-      line.fundingSource === row.fundingSource.trim() &&
-      (line.accountCode ?? "") === row.accountCode.trim() &&
-      line.quantity === row.quantity &&
-      line.unitLabel === row.unitLabel.trim() &&
-      line.unitPrice === row.unitPrice;
+    const amount = el("strong", { id: id("amount") });
+    const source = el("span", { class: "cell-muted" });
+    /** The amount of the server belongs to the line as it was saved. */
+    const tellAmount = (): void => {
+      const stored = storedAmount(
+        draft.costs.rows[index]!,
+        saved?.lines[index]
+      );
+
+      amount.textContent =
+        stored === null ? say("amountPending") : formatMoney(stored);
+      source.textContent = stored === null ? "" : say("amountFromServer");
+    };
     const component = el(
       "select",
       { disabled: !editableCosts },
@@ -1418,7 +1426,7 @@ export async function mountSskDutyOrder(
       )
     );
 
-    return fieldGroup(
+    const group = fieldGroup(
       `ssk-duty-line-${index}`,
       say("costLine", { n: String(index + 1) }),
       fieldRow(
@@ -1464,21 +1472,7 @@ export async function mountSskDutyOrder(
           disabled: !editableCosts
         })
       ),
-      formNote(
-        {},
-        `${say("colAmount")}: `,
-        el(
-          "strong",
-          { id: id("amount") },
-          unchanged && line ? formatMoney(line.amount) : say("amountPending")
-        ),
-        " ",
-        el(
-          "span",
-          { class: "cell-muted" },
-          unchanged ? say("amountFromServer") : ""
-        )
-      ),
+      formNote({}, `${say("colAmount")}: `, amount, " ", source),
       editableCosts
         ? toolRow(
             toolButton(say("removeMember"), {
@@ -1489,6 +1483,14 @@ export async function mountSskDutyOrder(
           )
         : null
     );
+
+    tellAmount();
+    group.addEventListener("input", () => {
+      harvest();
+      tellAmount();
+    });
+
+    return group;
   }
 
   async function submitCosts(): Promise<void> {
