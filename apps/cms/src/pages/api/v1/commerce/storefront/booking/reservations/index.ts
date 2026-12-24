@@ -7,10 +7,7 @@ import {
   resolveClientIp
 } from "../../../../../../../lib/security/rate-limit";
 import { parsePositiveIntSetting } from "../../../../../../../lib/security/env-thresholds";
-import {
-  bodyTooLargeResponse,
-  readJsonBody
-} from "../../../../../../../lib/security/request-body-limit";
+import { readJsonBody } from "../../../../../../../lib/security/request-body-limit";
 import {
   fail,
   jsonResponse
@@ -26,9 +23,9 @@ import {
 import { requireCommerceFeatureForPublicRoute } from "../../../../../../../modules/commerce/application/commerce-feature-gate";
 import { requireCustomerSession } from "../../../../../../../modules/commerce/application/customer-session-auth";
 import { commercePreflightResponse } from "../../../../../../../modules/commerce/application/public-commerce-preflight";
-import { commerceCorsHeaders } from "../../../../../../../modules/commerce/domain/commerce-cors";
 import {
-  resolvePublicCommerceOrigin,
+  earlyRefusalHeaders,
+  refuseLargeBody,
   withPublicCommerceTenant
 } from "../../../../../../../modules/commerce/application/public-commerce-tenant";
 import {
@@ -37,7 +34,6 @@ import {
 } from "../../../../../../../modules/commerce/domain/booking-hold-to-order";
 import { normalizePhoneNumber } from "../../../../../../../modules/commerce/domain/phone-normalisation";
 import { mediaLibraryPortAdapter } from "../../../../../../../modules/media-library/application/media-library-port-adapter";
-import { IdempotencyRaceLostError } from "../../../../../../../modules/_shared/idempotency";
 import { listOwnReservations } from "../../../../../../../modules/commerce/application/booking-storefront-reads";
 import {
   decodeKeysetCursor,
@@ -112,7 +108,10 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
       "Too many booking requests from this source. Try again later.",
       {},
       undefined,
-      { "retry-after": String(ipLimit.retryAfterSec), vary: "Origin" }
+      {
+        "retry-after": String(ipLimit.retryAfterSec),
+        ...earlyRefusalHeaders(request)
+      }
     );
   }
 
@@ -124,12 +123,12 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
       "Idempotency-Key header is required (1 to 255 characters).",
       {},
       undefined,
-      { vary: "Origin" }
+      earlyRefusalHeaders(request)
     );
   }
 
   const bodyRead = await readJsonBody(request);
-  if (bodyRead.tooLarge) return bodyTooLargeResponse(bodyRead.limitBytes);
+  if (bodyRead.tooLarge) return refuseLargeBody(request, bodyRead.limitBytes);
   const validation = validateBookingReservationRequest(bodyRead.value);
   if (!validation.valid) {
     return fail(
@@ -138,7 +137,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
       "Invalid booking request.",
       {},
       validation.errors,
-      { vary: "Origin" }
+      earlyRefusalHeaders(request)
     );
   }
   const body = validation.value;
@@ -156,7 +155,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
         "Invalid booking request.",
         {},
         [{ field: "guest", message: "guest is required without a session." }],
-        { vary: "Origin" }
+        earlyRefusalHeaders(request)
       );
     }
     const phone = normalizePhoneNumber(body.guest.phone);
@@ -172,7 +171,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
             message: "guest.phone is not a valid Indonesian phone number."
           }
         ],
-        { vary: "Origin" }
+        earlyRefusalHeaders(request)
       );
     }
     guestPhone = phone.value;
@@ -190,120 +189,94 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
         "Too many booking requests for this phone number. Try again later.",
         {},
         undefined,
-        { "retry-after": String(phoneLimit.retryAfterSec), vary: "Origin" }
+        {
+          "retry-after": String(phoneLimit.retryAfterSec),
+          ...earlyRefusalHeaders(request)
+        }
       );
     }
   }
 
   const sql = getDatabaseClient();
 
-  try {
-    const { result, corsHeaders } = await withPublicCommerceTenant(
-      sql,
-      request,
-      async (tx, tenant): Promise<Outcome> => {
-        const gate = await requireCommerceFeatureForPublicRoute(
+  const { result, corsHeaders } = await withPublicCommerceTenant(
+    sql,
+    request,
+    async (tx, tenant): Promise<Outcome> => {
+      const gate = await requireCommerceFeatureForPublicRoute(
+        tx,
+        tenant.tenantId,
+        "booking",
+        () => notFound({})
+      );
+      if (gate) return { kind: "feature_off" };
+
+      let actor: BookingRequestActor;
+      let accountCustomerId: string | undefined;
+      if (hasAuthorizationHeader) {
+        const auth = await requireCustomerSession(request, tx, tenant.tenantId);
+        if (!auth.ok) return { kind: "unauthenticated" };
+        if (auth.account.status === "blocked") return { kind: "blocked" };
+        accountCustomerId = auth.account.customerId;
+        actor = { kind: "customer", customerId: accountCustomerId };
+      } else {
+        actor = { kind: "guest", phoneKey: guestPhoneKey(guestPhone!) };
+      }
+
+      return {
+        kind: "result",
+        result: await createBookingReservation(
           tx,
-          tenant.tenantId,
-          "booking",
-          () => notFound({})
-        );
-        if (gate) return { kind: "feature_off" };
+          {
+            tenantId: tenant.tenantId,
+            actor,
+            accountCustomerId,
+            correlationId: locals.correlationId ?? crypto.randomUUID(),
+            port: await composedBookingPort(),
+            mediaPort: mediaLibraryPortAdapter
+          },
+          body,
+          idempotencyKey
+        )
+      };
+    }
+  );
 
-        let actor: BookingRequestActor;
-        let accountCustomerId: string | undefined;
-        if (hasAuthorizationHeader) {
-          const auth = await requireCustomerSession(
-            request,
-            tx,
-            tenant.tenantId
-          );
-          if (!auth.ok) return { kind: "unauthenticated" };
-          if (auth.account.status === "blocked") return { kind: "blocked" };
-          accountCustomerId = auth.account.customerId;
-          actor = { kind: "customer", customerId: accountCustomerId };
-        } else {
-          actor = { kind: "guest", phoneKey: guestPhoneKey(guestPhone!) };
-        }
-
-        return {
-          kind: "result",
-          result: await createBookingReservation(
-            tx,
-            {
-              tenantId: tenant.tenantId,
-              actor,
-              accountCustomerId,
-              correlationId: locals.correlationId ?? crypto.randomUUID(),
-              port: await composedBookingPort(),
-              mediaPort: mediaLibraryPortAdapter
-            },
-            body,
-            idempotencyKey
-          )
-        };
-      }
-    );
-
-    if (!result || result.kind === "feature_off") {
-      return notFound(corsHeaders);
-    }
-    if (result.kind === "unauthenticated") {
-      return fail(
-        401,
-        "UNAUTHENTICATED",
-        "Missing, invalid, or expired session.",
-        {},
-        undefined,
-        corsHeaders
-      );
-    }
-    if (result.kind === "blocked") {
-      return fail(
-        403,
-        "ACCOUNT_BLOCKED",
-        "This account is blocked.",
-        {},
-        undefined,
-        corsHeaders
-      );
-    }
-    if (result.result.kind === "refused") {
-      return holdRefusalResponse(result.result.refusal, corsHeaders);
-    }
-    const replayed = result.result.kind === "replayed";
-    return jsonResponse(
-      {
-        success: true,
-        data: createdReservationBody(result.result.view, replayed),
-        meta: {}
-      },
-      { status: replayed ? 200 : 201, headers: corsHeaders }
-    );
-  } catch (error) {
-    if (error instanceof IdempotencyRaceLostError) {
-      // The race error is thrown out of `withPublicCommerceTenant`, so its
-      // `corsHeaders` never reached this scope: classify the origin again
-      // (the same decision, a pure function of the request's Origin).
-      const { decision } = await resolvePublicCommerceOrigin(sql, request);
-      const raceCorsHeaders = commerceCorsHeaders(decision);
-      if (error.replay) {
-        return jsonResponse(error.replay.responseBody, {
-          status: error.replay.responseStatus,
-          headers: raceCorsHeaders
-        });
-      }
-      return fail(
-        409,
-        "IDEMPOTENCY_CONFLICT",
-        "Idempotency-Key was already used with a different request.",
-        {},
-        undefined,
-        raceCorsHeaders
-      );
-    }
-    throw error;
+  if (!result || result.kind === "feature_off") {
+    return notFound(corsHeaders);
   }
+  if (result.kind === "unauthenticated") {
+    return fail(
+      401,
+      "UNAUTHENTICATED",
+      "Missing, invalid, or expired session.",
+      {},
+      undefined,
+      corsHeaders
+    );
+  }
+  if (result.kind === "blocked") {
+    return fail(
+      403,
+      "ACCOUNT_BLOCKED",
+      "This account is blocked.",
+      {},
+      undefined,
+      corsHeaders
+    );
+  }
+  if (result.result.kind === "refused") {
+    return holdRefusalResponse(result.result.refusal, corsHeaders);
+  }
+  const replayed = result.result.kind === "replayed";
+  return jsonResponse(
+    {
+      success: true,
+      data: createdReservationBody(result.result.view, replayed),
+      meta: {}
+    },
+    { status: replayed ? 200 : 201, headers: corsHeaders }
+  );
 };
 
 /** The anonymous namespace tag: a digest of the normalised phone (the raw number is not written into a key). */
@@ -375,7 +348,10 @@ export const GET: APIRoute = async ({ request, url, clientAddress }) => {
       "Too many requests. Try again later.",
       {},
       undefined,
-      { "retry-after": String(rateLimit.retryAfterSec), vary: "Origin" }
+      {
+        "retry-after": String(rateLimit.retryAfterSec),
+        ...earlyRefusalHeaders(request)
+      }
     );
   }
 

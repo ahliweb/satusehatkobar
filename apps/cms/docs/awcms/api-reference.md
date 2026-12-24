@@ -11314,7 +11314,7 @@ A pure function of the STORED snapshot: reprinting never mutates the document, a
 | 404    | Resource not found.                                                                                             | [`ApiError`](#standard-error-envelope) |
 | 409    | `DOCUMENT_INTEGRITY_FAILURE` or `FEATURE_DISABLED` - the tenant's `documents` feature is off (it defaults OFF). | [`ApiError`](#standard-error-envelope) |
 
-### `GET /api/v1/commerce/entitlements` — Issue #267 (IRMbyDUS). Admin list of commerce entitlement grants, optional ownerCustomerId/productId/status filters. Gated on entitlements.read.
+### `GET /api/v1/commerce/entitlements` — Issue #267 (IRMbyDUS). Admin list of commerce entitlement grants, optional ownerCustomerId/productId/status filters. The status is the one in force now, so `revoked` also finds canceled and fully refunded orders. An entitlement whose order still owes money is left out (ADR-0069). Gated on entitlements.read.
 
 - **operationId**: `listCommerceEntitlements`
 - **Security**: bearerAuth + tenantHeader
@@ -11338,7 +11338,7 @@ A pure function of the STORED snapshot: reprinting never mutates the document, a
 | 401    | Missing or invalid session.      | [`ApiError`](#standard-error-envelope) |
 | 403    | Access denied by RBAC/ABAC.      | [`ApiError`](#standard-error-envelope) |
 
-### `POST /api/v1/commerce/entitlements/{id}/revoke` — Issue #267 (IRMbyDUS). Admin-only revocation — the only revocation path this module has (no refunded order status/event exists yet to auto-revoke from). Gated on entitlements.update.
+### `POST /api/v1/commerce/entitlements/{id}/revoke` — Issue #267 (IRMbyDUS). An administrator ends one entitlement for good, for example after a partial refund or a return; a later payment does not open it again. A cancellation and a full refund end access without this call (ADR-0069). Gated on entitlements.update.
 
 - **operationId**: `revokeCommerceEntitlement`
 - **Security**: bearerAuth + tenantHeader
@@ -11351,13 +11351,13 @@ A pure function of the STORED snapshot: reprinting never mutates the document, a
 
 **Responses**
 
-| Status | Description                                | Schema                                 |
-| ------ | ------------------------------------------ | -------------------------------------- |
-| 200    | Entitlement revoked.                       | object                                 |
-| 401    | Missing or invalid session.                | [`ApiError`](#standard-error-envelope) |
-| 403    | Access denied by RBAC/ABAC.                | [`ApiError`](#standard-error-envelope) |
-| 404    | Resource not found.                        | [`ApiError`](#standard-error-envelope) |
-| 409    | This entitlement has already been revoked. | [`ApiError`](#standard-error-envelope) |
+| Status | Description                                                                                                 | Schema                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200    | Entitlement revoked.                                                                                        | object                                 |
+| 401    | Missing or invalid session.                                                                                 | [`ApiError`](#standard-error-envelope) |
+| 403    | Access denied by RBAC/ABAC.                                                                                 | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                         | [`ApiError`](#standard-error-envelope) |
+| 409    | An administrator has already revoked this entitlement. One that only its order closed can still be revoked. | [`ApiError`](#standard-error-envelope) |
 
 ### `GET /api/v1/commerce/expense-categories` — Issue #294 (ADR-0031). The tenant's expense categories, active first then by code (limit 200). Gated on `commerce.expense_categories.read` and the tenant's `expenses` feature (default OFF).
 
@@ -15162,12 +15162,12 @@ Naturally idempotent: cancelling an order that is already `cancelled` answers `2
 
 **Responses**
 
-| Status | Description                                                                                                                                                                                                        | Schema                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| 200    | Order cancelled, or already cancelled (the same answer). `data.replayed` is `true` when the answer replays an earlier success for the same `Idempotency-Key`.                                                      | object                                 |
-| 404    | Resource not found.                                                                                                                                                                                                | [`ApiError`](#standard-error-envelope) |
-| 409    | ORDER_NOT_CANCELLABLE, IDEMPOTENCY_CONFLICT (the `Idempotency-Key` was already used with a different request), or INVENTORY_UNAVAILABLE (ADR-0038) when the inventory ledger refuses the restock; nothing changed. | [`ApiError`](#standard-error-envelope) |
-| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`.                                                                                                     | [`ApiError`](#standard-error-envelope) |
+| Status | Description                                                                                                                                                                                                                                                                                                        | Schema                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| 200    | Order cancelled, or already cancelled (the same answer). `data.replayed` is `true` when the answer replays an earlier success for the same `Idempotency-Key`.                                                                                                                                                      | object                                 |
+| 404    | Resource not found.                                                                                                                                                                                                                                                                                                | [`ApiError`](#standard-error-envelope) |
+| 409    | ORDER_NOT_CANCELLABLE, BOOKING_ORDER_USE_ADAPTER (a reservation that holds money is canceled through its reservation), IDEMPOTENCY_CONFLICT (the `Idempotency-Key` was already used with a different request), or INVENTORY_UNAVAILABLE (ADR-0038) when the inventory ledger refuses the restock; nothing changed. | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`.                                                                                                                                                                                                     | [`ApiError`](#standard-error-envelope) |
 
 ### `POST /api/v1/commerce/storefront/orders/{orderCode}/payment-confirmations` — Anonymous payment confirmation submission (Issue 29). Accepted without a proof image — see payment.proofUpload on the public store-settings read model.
 
@@ -16456,7 +16456,7 @@ Issue #86 (ADR-0016, epic #32 wave 0) — CONTRACT ONLY, no route file yet (hand
 | 409    | CONVERSATION_CLOSED, or IDEMPOTENCY_CONFLICT (the `Idempotency-Key` was already used with a different request).                                   | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED — either the IP-scoped preflight limiter, or COMMERCE_CONVERSATION_POST_RATE_LIMIT_MAX (default 10) posts per hour for this account. | [`ApiError`](#standard-error-envelope) |
 
-### `GET /api/v1/commerce/storefront/account/entitlements` — Issue #267 (IRMbyDUS). "My entitlements" — keyset-paginated, bearer session. ownerCustomerId always comes from the verified session, never from request input.
+### `GET /api/v1/commerce/storefront/account/entitlements` — Issue #267 (IRMbyDUS). "My entitlements" — keyset-paginated, bearer session. ownerCustomerId always comes from the verified session, never from request input. An entitlement whose order still owes money is left out (ADR-0069).
 
 - **operationId**: `listCommerceStorefrontAccountEntitlements`
 - **Security**: customerBearer
@@ -16476,7 +16476,7 @@ Issue #86 (ADR-0016, epic #32 wave 0) — CONTRACT ONLY, no route file yet (hand
 | 401    | UNAUTHENTICATED.                                                                                               | [`ApiError`](#standard-error-envelope) |
 | 429    | RATE_LIMITED. The caller exceeded this operation's budget; retry after the number of seconds in `Retry-After`. | [`ApiError`](#standard-error-envelope) |
 
-### `GET /api/v1/commerce/storefront/account/entitlements/check` — Issue #267 (IRMbyDUS). Entitlement-check for the calling customer + a given productId. Read live on every call — no cache — so a revoke is reflected on the very next check.
+### `GET /api/v1/commerce/storefront/account/entitlements/check` — Issue #267 (IRMbyDUS). Entitlement-check for the calling customer + a given productId. Read live on every call — no cache — so a revoke, a cancellation or a full refund is reflected on the very next check (ADR-0069).
 
 - **operationId**: `checkCommerceStorefrontAccountEntitlement`
 - **Security**: customerBearer
@@ -16723,6 +16723,8 @@ Authentication (customer bearer session) → Authorization (the blocked-account 
 
 The gated media object is resolved SERVER-SIDE from the product's own protected-media link (`PUT .../products/{id}/protected-media`) — `productId` is the only accepted input, never a media object id, so an entitled customer for one product cannot request another product's file by id.
 
+An entitlement counts while its order is paid in full and is neither canceled nor refunded in full (ADR-0069). A deposit is not enough. A URL that was issued earlier works until its `expiresAt`.
+
 Missing entitlement → `403 ENTITLEMENT_REQUIRED`, with NO `url` field anywhere in the body — never a broken link, never a URL of any kind.
 
 **Parameters**
@@ -16916,30 +16918,30 @@ Counts only. The answer never carries an endpoint (masked or not), a device id, 
 - **operationId**: `updateCommerceStorefrontAccountPushPreferences`
 - **Security**: customerBearer
 
-Turning a purpose ON needs the current consent wording version (`capability.consentTextVersion`) and is recorded with it; turning one OFF never needs it (a withdrawal is always possible) and keeps its row as evidence. `marketing` is reserved and refused. Transactional consent never implies marketing consent. Body cap 8 KiB.
+Turning a purpose ON needs the current consent wording version of the stated language (`textLocale`, `id` when omitted; see `capability.consentTextVersions`) and is recorded with both; the same purpose under another language or version is a new grant. Turning one OFF never needs a version (a withdrawal is always possible) and keeps its row as evidence. `marketing` is reserved and refused. Transactional consent never implies marketing consent. Body cap 8 KiB.
 
 **Request body** (required): [`CommerceCustomerPushPreferencesRequest`](#schema-commercecustomerpushpreferencesrequest)
 
 **Responses**
 
-| Status | Description                                                                           | Schema                                 |
-| ------ | ------------------------------------------------------------------------------------- | -------------------------------------- |
-| 200    | The updated preferences.                                                              | object                                 |
-| 400    | Validation error.                                                                     | [`ApiError`](#standard-error-envelope) |
-| 401    | UNAUTHENTICATED.                                                                      | [`ApiError`](#standard-error-envelope) |
-| 403    | ACCOUNT_BLOCKED or ACCOUNT_NOT_VERIFIED.                                              | [`ApiError`](#standard-error-envelope) |
-| 404    | Resource not found.                                                                   | [`ApiError`](#standard-error-envelope) |
-| 413    | PAYLOAD_TOO_LARGE (over 8 KiB).                                                       | [`ApiError`](#standard-error-envelope) |
-| 415    | UNSUPPORTED_MEDIA_TYPE.                                                               | [`ApiError`](#standard-error-envelope) |
-| 422    | VALIDATION_ERROR (a missing or stale `textVersion`, an unknown purpose, `marketing`). | [`ApiError`](#standard-error-envelope) |
-| 429    | RATE_LIMITED, with `Retry-After`.                                                     | [`ApiError`](#standard-error-envelope) |
+| Status | Description                                                                                                        | Schema                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| 200    | The updated preferences.                                                                                           | object                                 |
+| 400    | Validation error.                                                                                                  | [`ApiError`](#standard-error-envelope) |
+| 401    | UNAUTHENTICATED.                                                                                                   | [`ApiError`](#standard-error-envelope) |
+| 403    | ACCOUNT_BLOCKED or ACCOUNT_NOT_VERIFIED.                                                                           | [`ApiError`](#standard-error-envelope) |
+| 404    | Resource not found.                                                                                                | [`ApiError`](#standard-error-envelope) |
+| 413    | PAYLOAD_TOO_LARGE (over 8 KiB).                                                                                    | [`ApiError`](#standard-error-envelope) |
+| 415    | UNSUPPORTED_MEDIA_TYPE.                                                                                            | [`ApiError`](#standard-error-envelope) |
+| 422    | VALIDATION_ERROR (a missing or stale `textVersion`, an unsupported `textLocale`, an unknown purpose, `marketing`). | [`ApiError`](#standard-error-envelope) |
+| 429    | RATE_LIMITED, with `Retry-After`.                                                                                  | [`ApiError`](#standard-error-envelope) |
 
 ### `GET /api/v1/commerce/storefront/account/push/subscriptions` — Issue #430 (ADR-0048 section 6.1). Customer Web Push state: what the server knows (capability), the account's consent preferences and its active devices.
 
 - **operationId**: `getCommerceStorefrontAccountPushState`
 - **Security**: customerBearer
 
-Bearer only (`customerBearer`): no cookie, no staff credential. Behind the per-tenant `customerPush` feature (default OFF = the neutral `404`, the same body as an unresolvable tenant). `capability.enabled: false` is a first-class `200` (no VAPID key pair or key ring, or a storefront served from the CMS origin) and carries a `reason`; everything the BROWSER knows (Push API, installed iOS app, permission state) is detected by the storefront. Devices are listed masked (`endpointMasked`); the raw endpoint, the keys and the ciphertexts are never returned. Every answer carries `Cache-Control: private, no-store` and `Vary: Origin`; the CORS grant echoes only a tenant-resolved origin and never allows credentials.
+Bearer only (`customerBearer`): no cookie, no staff credential. Behind the per-tenant `customerPush` feature (default OFF = the neutral `404`, the same body as an unresolvable tenant). `capability.enabled: false` is a first-class `200` (no VAPID key pair or key ring, or a storefront served from the CMS origin) and carries a `reason`; everything the BROWSER knows (Push API, installed iOS app, permission state) is detected by the storefront. Devices are listed masked (`endpointMasked`); the raw endpoint, the keys and the ciphertexts are never returned. Every answer carries `Cache-Control: private, no-store` and `Vary: Origin`; the CORS grant echoes a tenant-resolved origin, or the caller's own on a refusal sent before the tenant is looked up, and never allows credentials.
 
 **Responses**
 
@@ -28403,13 +28405,14 @@ Issue #430 (ADR-0048 section 6.1). One active push device of the authenticated a
 
 Issue #430 (ADR-0048 section 2.3). Consent for one purpose, with its evidence. A withdrawal keeps its row.
 
-| Field                | Type                                                                 | Required | Nullable | Description |
-| -------------------- | -------------------------------------------------------------------- | -------- | -------- | ----------- |
-| `purpose`            | [`CommerceCustomerPushPurpose`](#schema-commercecustomerpushpurpose) | yes      | no       |             |
-| `enabled`            | boolean                                                              | yes      | no       |             |
-| `consentTextVersion` | string                                                               | yes      | yes      |             |
-| `grantedAt`          | string (date-time)                                                   | yes      | yes      |             |
-| `revokedAt`          | string (date-time)                                                   | yes      | yes      |             |
+| Field                | Type                                                                 | Required | Nullable | Description                                                                                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `purpose`            | [`CommerceCustomerPushPurpose`](#schema-commercecustomerpushpurpose) | yes      | no       |                                                                                                                                                                                                   |
+| `enabled`            | boolean                                                              | yes      | no       |                                                                                                                                                                                                   |
+| `consentTextVersion` | string                                                               | yes      | yes      |                                                                                                                                                                                                   |
+| `consentTextLocale`  | enum(`id`, `en`, `null`)                                             | yes      | yes      | Issue #634 (ADR-0064 D6). The language of the wording `consentTextVersion` names; `null` when there is no consent record. A grant is valid while its version is the current one of this language. |
+| `grantedAt`          | string (date-time)                                                   | yes      | yes      |                                                                                                                                                                                                   |
+| `revokedAt`          | string (date-time)                                                   | yes      | yes      |                                                                                                                                                                                                   |
 
 **Example**
 
@@ -28418,6 +28421,7 @@ Issue #430 (ADR-0048 section 2.3). Consent for one purpose, with its evidence. A
   "purpose": "order_updates",
   "enabled": false,
   "consentTextVersion": "string",
+  "consentTextLocale": "id",
   "grantedAt": "2026-01-01T00:00:00.000Z",
   "revokedAt": "2026-01-01T00:00:00.000Z"
 }
@@ -28425,12 +28429,13 @@ Issue #430 (ADR-0048 section 2.3). Consent for one purpose, with its evidence. A
 
 ### Schema: CommerceCustomerPushPreferencesRequest
 
-Issue #430. Only the purposes named change. `textVersion` is required when any purpose is set to true.
+Issue #430. Only the purposes named change. `textVersion` is required when any purpose is set to true, and must be the current version of the stated `textLocale`.
 
-| Field         | Type   | Required | Nullable | Description |
-| ------------- | ------ | -------- | -------- | ----------- |
-| `purposes`    | object | yes      | no       |             |
-| `textVersion` | string | no       | no       |             |
+| Field         | Type             | Required | Nullable | Description                                                                      |
+| ------------- | ---------------- | -------- | -------- | -------------------------------------------------------------------------------- |
+| `purposes`    | object           | yes      | no       |                                                                                  |
+| `textVersion` | string           | no       | no       |                                                                                  |
+| `textLocale`  | enum(`id`, `en`) | no       | no       | Issue #634 (ADR-0064 D6). The language of the wording shown. Omitted means `id`. |
 
 **Example**
 
@@ -28441,7 +28446,8 @@ Issue #430. Only the purposes named change. `textVersion` is required when any p
     "payment_updates": false,
     "support_replies": false
   },
-  "textVersion": "string"
+  "textVersion": "string",
+  "textLocale": "id"
 }
 ```
 
@@ -28480,7 +28486,8 @@ Issue #430 (ADR-0048 sections 6.1, 6.7). The browser's `PushSubscription.toJSON(
   "expirationTime": 0,
   "consent": {
     "purposes": ["order_updates"],
-    "textVersion": "string"
+    "textVersion": "string",
+    "textLocale": "id"
   }
 }
 ```
@@ -28512,6 +28519,7 @@ Issue #430 (ADR-0048 sections 6.1, 6.7). The browser's `PushSubscription.toJSON(
         "purpose": "order_updates",
         "enabled": false,
         "consentTextVersion": "string",
+        "consentTextLocale": "id",
         "grantedAt": "2026-01-01T00:00:00.000Z",
         "revokedAt": "2026-01-01T00:00:00.000Z"
       }
@@ -35060,7 +35068,7 @@ consumer/subscriber contract in this file).
 - `awcms.commerce.order.created` — An order was created via the anonymous storefront checkout path. Producer: `commerce/application/order-directory.ts`'s `createOrderFromCart`, in the same transaction as the order/order-items insert, the stock/flash-sale-quota decrement, and (when a voucher was used) its redemption.
 - `awcms.commerce.order.expired` — A `pending_payment` order's payment window elapsed. Producer: `commerce/application/order-directory.ts`'s `transitionOrderStatus`, run by the scheduled `commerce:orders:expire` job; its line items are restocked and any redeemed voucher un-redeemed in the same transaction.
 - `awcms.commerce.order.paid` — An order's status transitioned to `paid` — normally an admin accepting a payment confirmation. Producer: `commerce/application/order-directory.ts`'s `transitionOrderStatus`, published alongside `commerce.order.status_changed`.
-- `awcms.commerce.order.settled` — Settlement of a deposit order (`payment_method = 'dp'`, `dp_amount` below the total) reached the total (Issue #379, ADR-0041 D7). Producer: `commerce/application/payment-allocation-directory.ts`'s `finalizeSettlement`, in the same transaction as the ledger write that made the outstanding amount zero. Fires for a deposit order only: `order.paid` fires for it at the deposit (the release threshold), so this is the fact that says it is fully paid, and the loyalty earner reacts to it. A whole-total order fires none. Payload: `orderId`, `orderCode`, `total`, `deposit`, `settledAt` - never a customer name/phone or a payment reference.
+- `awcms.commerce.order.settled` — Settlement of a deposit order (`payment_method = 'dp'`, `dp_amount` below the total) reached the total (Issue #379, ADR-0041 D7). Producer: `commerce/application/payment-allocation-directory.ts`'s `finalizeSettlement`, in the same transaction as the ledger write that made the outstanding amount zero. Fires for a deposit order only: `order.paid` fires for it at the deposit (the release threshold), so this is the fact that says it is fully paid. The loyalty earner reacts to it, and so does the entitlement grantor: the downloads of a deposit order open here, not at the deposit (ADR-0069). A whole-total order fires none. Payload: `orderId`, `orderCode`, `total`, `deposit`, `settledAt` - never a customer name/phone or a payment reference.
 - `awcms.commerce.order.status_changed` — An order's status transitioned (`commerce/domain/order-status.ts`'s `LEGAL_ORDER_STATUS_TRANSITIONS`). Producer: `commerce/application/order-directory.ts`'s `transitionOrderStatus`. Carries `from`/`to` status; a consumer that only cares an order moved can key off this without diffing the row.
 - `awcms.commerce.payment.recorded` — A payment-allocation ledger leg became a `succeeded` payment against an order (an operator-recorded tender, a POS tender, an accepted manual-transfer confirmation, or a confirmed gateway leg). Producer: `commerce/application/payment-allocation-directory.ts`'s `recordPaymentAllocation` / `resolveGatewayAllocation`, in the same transaction as the ledger write. The order aggregate carries the stream, so `payment.recorded` is ordered against `order.paid`. Payload: `orderId`, `orderCode`, `allocationId`, `tenderType`, `amount`, `source`, and the order's resulting `paid`/`outstanding`/ `paymentStatus` — never a customer name/phone or a payment reference. A pending gateway leg and the `sql/943` backfill do not fire it.
 - `awcms.commerce.payment.reversed` — A compensating reversal was recorded against an earlier payment-allocation (a refund or a corrected entry). Producer: `commerce/application/payment-allocation-directory.ts`'s `recordPaymentReversal`, in the same transaction as the ledger insert. Payload: `orderId`, `orderCode`, `allocationId`, `reversesAllocationId`, `tenderType`, `amount`, and the order's resulting `paid`/`outstanding`/`paymentStatus`. Never moves the order lifecycle (`status`).

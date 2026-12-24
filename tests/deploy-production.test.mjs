@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
  * never at this real repository checkout.
  */
 
-// Each test runs a real bash script that starts dozens of short processes. On a loaded CI
-// host that takes longer than the five seconds bun allows by default.
+// Each test runs a whole deployment against the stubs, a few dozen processes.
+// That alone takes up to 5 s, bun's default limit, on a machine with other work.
 setDefaultTimeout(60_000);
 
 const REPO_ROOT = join(fileURLToPath(import.meta.url), "..", "..");

@@ -3090,7 +3090,7 @@ paths:
       operationId: listCommerceEntitlements
       tags:
         - Commerce
-      summary: "Issue #267 (IRMbyDUS). Admin list of commerce entitlement grants, optional ownerCustomerId/productId/status filters. Gated on entitlements.read."
+      summary: "Issue #267 (IRMbyDUS). Admin list of commerce entitlement grants, optional ownerCustomerId/productId/status filters. The status is the one in force now, so `revoked` also finds canceled and fully refunded orders. An entitlement whose order still owes money is left out (ADR-0069). Gated on entitlements.read."
       parameters:
         - name: cursor
           in: query
@@ -3156,7 +3156,7 @@ paths:
       operationId: revokeCommerceEntitlement
       tags:
         - Commerce
-      summary: "Issue #267 (IRMbyDUS). Admin-only revocation — the only revocation path this module has (no refunded order status/event exists yet to auto-revoke from). Gated on entitlements.update."
+      summary: "Issue #267 (IRMbyDUS). An administrator ends one entitlement for good, for example after a partial refund or a return; a later payment does not open it again. A cancellation and a full refund end access without this call (ADR-0069). Gated on entitlements.update."
       parameters:
         - name: id
           in: path
@@ -3185,7 +3185,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: This entitlement has already been revoked.
+          description: An administrator has already revoked this entitlement. One that only its order closed can still be revoked.
           content:
             application/json:
               schema:
@@ -6281,7 +6281,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: ORDER_NOT_CANCELLABLE, IDEMPOTENCY_CONFLICT (the `Idempotency-Key` was already used with a different request), or INVENTORY_UNAVAILABLE (ADR-0038) when the inventory ledger refuses the restock; nothing changed.
+          description: ORDER_NOT_CANCELLABLE, BOOKING_ORDER_USE_ADAPTER (a reservation that holds money is canceled through its reservation), IDEMPOTENCY_CONFLICT (the `Idempotency-Key` was already used with a different request), or INVENTORY_UNAVAILABLE (ADR-0038) when the inventory ledger refuses the restock; nothing changed.
           content:
             application/json:
               schema:
@@ -6801,8 +6801,9 @@ paths:
         installed iOS app, permission state) is detected by the storefront. Devices
         are listed masked (`endpointMasked`); the raw endpoint, the keys and the
         ciphertexts are never returned. Every answer carries `Cache-Control: private,
-        no-store` and `Vary: Origin`; the CORS grant echoes only a tenant-resolved
-        origin and never allows credentials.
+        no-store` and `Vary: Origin`; the CORS grant echoes a tenant-resolved
+        origin, or the caller's own on a refusal sent before the tenant is looked
+        up, and never allows credentials.
       security:
         - customerBearer: []
       responses:
@@ -7059,10 +7060,12 @@ paths:
         - Commerce Customer Push
       summary: "Issue #430 (ADR-0048 sections 2.3, 6.1). Set consent per purpose. Only the named purposes change; every change is audited."
       description: >-
-        Turning a purpose ON needs the current consent wording version
-        (`capability.consentTextVersion`) and is recorded with it; turning one OFF
-        never needs it (a withdrawal is always possible) and keeps its row as
-        evidence. `marketing` is reserved and refused. Transactional consent never
+        Turning a purpose ON needs the current consent wording version of the
+        stated language (`textLocale`, `id` when omitted; see
+        `capability.consentTextVersions`) and is recorded with both; the same
+        purpose under another language or version is a new grant. Turning one OFF
+        never needs a version (a withdrawal is always possible) and keeps its row
+        as evidence. `marketing` is reserved and refused. Transactional consent never
         implies marketing consent. Body cap 8 KiB.
       security:
         - customerBearer: []
@@ -7120,7 +7123,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "422":
-          description: VALIDATION_ERROR (a missing or stale `textVersion`, an unknown purpose, `marketing`).
+          description: VALIDATION_ERROR (a missing or stale `textVersion`, an unsupported `textLocale`, an unknown purpose, `marketing`).
           content:
             application/json:
               schema:
@@ -7528,7 +7531,7 @@ paths:
       operationId: listCommerceStorefrontAccountEntitlements
       tags:
         - Commerce Accounts
-      summary: 'Issue #267 (IRMbyDUS). "My entitlements" — keyset-paginated, bearer session. ownerCustomerId always comes from the verified session, never from request input.'
+      summary: 'Issue #267 (IRMbyDUS). "My entitlements" — keyset-paginated, bearer session. ownerCustomerId always comes from the verified session, never from request input. An entitlement whose order still owes money is left out (ADR-0069).'
       security:
         - customerBearer: []
       parameters:
@@ -7578,7 +7581,7 @@ paths:
       operationId: checkCommerceStorefrontAccountEntitlement
       tags:
         - Commerce Accounts
-      summary: "Issue #267 (IRMbyDUS). Entitlement-check for the calling customer + a given productId. Read live on every call — no cache — so a revoke is reflected on the very next check."
+      summary: "Issue #267 (IRMbyDUS). Entitlement-check for the calling customer + a given productId. Read live on every call — no cache — so a revoke, a cancellation or a full refund is reflected on the very next check (ADR-0069)."
       security:
         - customerBearer: []
       parameters:
@@ -7735,6 +7738,8 @@ paths:
         Authentication (customer bearer session) → Authorization (the blocked-account gate every bearer-secured storefront route already applies) → Entitlement Verification (`verifyEntitlement` against the product's linked private media object) → short-lived presigned GET URL.
 
         The gated media object is resolved SERVER-SIDE from the product's own protected-media link (`PUT .../products/{id}/protected-media`) — `productId` is the only accepted input, never a media object id, so an entitled customer for one product cannot request another product's file by id.
+
+        An entitlement counts while its order is paid in full and is neither canceled nor refunded in full (ADR-0069). A deposit is not enough. A URL that was issued earlier works until its `expiresAt`.
 
         Missing entitlement → `403 ENTITLEMENT_REQUIRED`, with NO `url` field anywhere in the body — never a broken link, never a URL of any kind.
       security:
@@ -20707,7 +20712,7 @@ components:
           description: Whole points to spend.
     CommerceEntitlement:
       type: object
-      description: "Issue #267 (IRMbyDUS entitlement module) — NOT identity-access's ADR-0084 tenant/plan entitlement concept; see sql/936's header. Granted once per (order, product) when the sourcing order reaches paid; revoked only by an admin (no refunded order status/event exists yet to auto-revoke from)."
+      description: "Issue #267 (IRMbyDUS entitlement module) — NOT identity-access's ADR-0084 tenant/plan entitlement concept; see sql/936's header. Granted once per (order, product) when the sourcing order is paid in full. `status` is what the customer has now (ADR-0069): `revoked` when an administrator revoked it, or when the order was canceled, deleted or refunded in full. After a full refund it is `active` again once the order is paid in full again. What counts is the payment ledger of this system: a refund made at the payment provider changes nothing until staff cancel the order or book the reversal."
       properties:
         id:
           type: string
@@ -20733,6 +20738,7 @@ components:
           type: string
           format: date-time
           nullable: true
+          description: When access ended. Null while `status` is `active`.
         createdAt:
           type: string
           format: date-time
@@ -22964,6 +22970,7 @@ components:
         - transports
         - purposes
         - consentTextVersion
+        - consentTextVersions
         - maxDevices
       properties:
         enabled:
@@ -22992,7 +22999,21 @@ components:
             $ref: "#/components/schemas/CommerceCustomerPushPurpose"
         consentTextVersion:
           type: string
-          description: The version of the consent wording the page must show and echo back as `textVersion`.
+          description: The current version of the INDONESIAN consent wording. Kept for storefront builds that predate `consentTextVersions`; it always equals `consentTextVersions.id`.
+        consentTextVersions:
+          type: object
+          additionalProperties: false
+          description: "Issue #634 (ADR-0064 D6). The current consent wording version of each language. The page shows the wording of its own language and echoes back that language as `textLocale` and its version as `textVersion`."
+          required:
+            - id
+            - en
+          properties:
+            id:
+              type: string
+              description: The Indonesian wording.
+            en:
+              type: string
+              description: The English wording.
         maxDevices:
           type: integer
           description: Active devices allowed per account.
@@ -23047,6 +23068,7 @@ components:
         - purpose
         - enabled
         - consentTextVersion
+        - consentTextLocale
         - grantedAt
         - revokedAt
       properties:
@@ -23057,6 +23079,14 @@ components:
         consentTextVersion:
           type: string
           nullable: true
+        consentTextLocale:
+          type: string
+          nullable: true
+          enum:
+            - id
+            - en
+            - null
+          description: "Issue #634 (ADR-0064 D6). The language of the wording `consentTextVersion` names; `null` when there is no consent record. A grant is valid while its version is the current one of this language."
         grantedAt:
           type: string
           format: date-time
@@ -23128,7 +23158,13 @@ components:
             textVersion:
               type: string
               maxLength: 32
-              description: Must equal `capability.consentTextVersion`.
+              description: Must equal the current version of the stated `textLocale` in `capability.consentTextVersions`.
+            textLocale:
+              type: string
+              enum:
+                - id
+                - en
+              description: "Issue #634 (ADR-0064 D6). The language of the wording shown. Omitted means `id`."
     CommerceCustomerPushSubscribeResult:
       type: object
       properties:
@@ -23148,7 +23184,7 @@ components:
     CommerceCustomerPushPreferencesRequest:
       type: object
       additionalProperties: false
-      description: "Issue #430. Only the purposes named change. `textVersion` is required when any purpose is set to true."
+      description: "Issue #430. Only the purposes named change. `textVersion` is required when any purpose is set to true, and must be the current version of the stated `textLocale`."
       required:
         - purposes
       properties:
@@ -23166,6 +23202,12 @@ components:
         textVersion:
           type: string
           maxLength: 32
+        textLocale:
+          type: string
+          enum:
+            - id
+            - en
+          description: "Issue #634 (ADR-0064 D6). The language of the wording shown. Omitted means `id`."
     CommerceCustomerPushDiagnostics:
       type: object
       description: "Issue #430 (ADR-0048 Q10). Aggregate counts only; no device, account or customer identifier, no endpoint, no message text."
