@@ -12,7 +12,9 @@
  *     role and each state of an order.
  *
  * A list still goes through every order, up to `MAX_PROBE_IDS`. What waits for the official
- * comes first there and then the newest, so that only the oldest are ever left out.
+ * comes first there and then the newest, so that only the oldest are ever left out. An
+ * office that the official holds today opens every step it was ever asked to decide; one
+ * that they have left, only what they decided in it.
  *
  * What it saves is measured by `ssk-read-volume-db.integration.test.ts` (rows read) and
  * `bun run ssk:load` (time). Synthetic data only. Gated on `DATABASE_URL` (harness section
@@ -84,6 +86,42 @@ const DECIDE = "ssk.duty_decisions.approve";
 const REASON = "Alasan contoh yang cukup panjang.";
 
 let world: ApprovalWorld;
+
+/** A superuser transaction that leaves nothing behind, for the test that changes the offices. */
+async function adminRolledBack(
+  fn: (tx: Bun.TransactionSQL) => Promise<void>
+): Promise<void> {
+  try {
+    await getAdminSql().begin(async (tx) => {
+      await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+      await fn(tx);
+      throw new Rollback("rollback");
+    });
+  } catch (error) {
+    if (!(error instanceof Rollback)) {
+      throw error;
+    }
+  }
+}
+
+/** Makes somebody stand in for the head of a unit. Returns their row in the register. */
+async function standIn(
+  tx: Bun.SQL,
+  unitId: string,
+  userId: string
+): Promise<string> {
+  const rows = (await tx`
+    INSERT INTO awcms_ssk_office_holders
+      (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+       effective_from, effective_to, created_by)
+    VALUES (${TENANT}, ${unitId}::uuid, 'unit_head', ${userId}::uuid, 'acting_absent',
+            'SK Contoh 02', '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z',
+            ${world.users.auditor}::uuid)
+    RETURNING id
+  `) as { id: string }[];
+
+  return rows[0]!.id;
+}
 
 /** Opens the context of a request of `userId`: about some of the orders, or about all of them. */
 function open(
@@ -323,6 +361,63 @@ suite("ssk requests about some of the orders (issue #308)", () => {
       );
       expect((await approveAs(tx, world.users.kapus, next)).outcome).toBe(
         "not_found"
+      );
+    });
+  });
+
+  test("REQ-013: who has left an office still finds what they decided in it, and nothing else of that office", async () => {
+    await adminRolledBack(async (tx) => {
+      const { users, units } = world;
+      const official = users.plhBidang;
+      /** By the query alone, and with the policies on top of it. */
+      const ordersOfOfficial = async () => {
+        const byQuery = ordersOf(await open(tx, official, READ));
+
+        await tx`SET LOCAL ROLE awcms_app`;
+        expect(ordersOf(await open(tx, official, READ))).toEqual(byQuery);
+        await tx`RESET ROLE`;
+
+        return byQuery;
+      };
+      const leave = async (holderId: string) => {
+        await tx`
+          UPDATE awcms_ssk_office_holders
+          SET revoked_at = now(), revoke_reason = 'Kepala bidang masuk kembali.'
+          WHERE id = ${holderId}::uuid
+        `;
+      };
+
+      const firstTerm = await standIn(tx, units.bidang, official);
+      const decided = await waitingOrder(tx);
+      const decidedByHead = await waitingOrder(tx);
+
+      await decideAs(tx, official, decided, "approve");
+      await decideAs(tx, users.headBidang, decidedByHead, "approve");
+      expect(await ordersOfOfficial()).toEqual([decided, decidedByHead].sort());
+
+      await leave(firstTerm);
+      const laterOrder = await waitingOrder(tx);
+
+      expect(await ordersOfOfficial()).toEqual([decided]);
+
+      // Another office opens its own orders beside what is left of the former one.
+      const elsewhere = await standIn(tx, units.bidang2, official);
+      const other = await readyOrder(
+        tx,
+        users.creatorBidang2,
+        units.bidang2,
+        [world.employments.headBidang2],
+        false
+      );
+
+      await submit(tx, users.creatorBidang2, other.id, other.rowVersion);
+      expect(await ordersOfOfficial()).toEqual([decided, other.id].sort());
+
+      // A second term of the first office opens all of its orders again.
+      await leave(elsewhere);
+      await standIn(tx, units.bidang, official);
+      expect(await ordersOfOfficial()).toEqual(
+        [decided, decidedByHead, laterOrder].sort()
       );
     });
   });
