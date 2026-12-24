@@ -95,7 +95,11 @@ const title = isNew ? text.newTitle : text.detailTitle;
 const description = isNew ? text.newDescription : text.detailDescription;
 ---
 
-<AdminLayout title={title} description={description}>
+<AdminLayout
+  title={title}
+  description={description}
+  breadcrumb={text.listTitle}
+>
   {screen.state === "denied" && (
     <p class="state-notice fade-in-up" id="ssk-duty-denied">
       {isNew ? text.newDenied : text.detailDenied}

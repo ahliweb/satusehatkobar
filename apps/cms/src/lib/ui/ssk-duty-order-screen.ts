@@ -72,6 +72,7 @@ import {
   formatMoney,
   isEditable,
   missingItems,
+  normalizeDecimal,
   serverMissingItem,
   splitConflicts,
   stepOfMissing,
@@ -1387,9 +1388,9 @@ export async function mountSskDutyOrder(
       (line.memberId ?? "") === row.memberId &&
       line.fundingSource === row.fundingSource.trim() &&
       (line.accountCode ?? "") === row.accountCode.trim() &&
-      line.quantity === row.quantity &&
+      line.quantity === normalizeDecimal(row.quantity) &&
       line.unitLabel === row.unitLabel.trim() &&
-      line.unitPrice === row.unitPrice;
+      line.unitPrice === normalizeDecimal(row.unitPrice);
     const component = el(
       "select",
       { disabled: !editableCosts },

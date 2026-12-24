@@ -1186,6 +1186,41 @@ test.describe("step 4: costs", () => {
     );
   });
 
+  test("saved numbers come back as a person writes them, and are sent as they were stored", async ({
+    page
+  }) => {
+    const [allowance, transport] = costs().lines;
+
+    await openOrder(page, { hasCost: true }, "", {
+      lines: [
+        allowance,
+        { ...transport, quantity: "1.50", unitPrice: "250000.25" }
+      ]
+    });
+    await step(page, "costs");
+    const line = (index: number, name: string) =>
+      page.locator(`#ssk-duty-line-${index}-${name}`);
+
+    await expect(line(0, "quantity")).toHaveValue("3");
+    await expect(line(0, "unitPrice")).toHaveValue("100000");
+    await expect(line(1, "quantity")).toHaveValue("1,50");
+    await expect(line(1, "unitPrice")).toHaveValue("250000,25");
+    // Written differently is not changed: the amounts are still those of the server.
+    await expect(line(0, "amount")).toHaveText("Rp 300.000,00");
+    await expect(line(1, "amount")).toHaveText("Rp 250.000,00");
+
+    await page.locator("#ssk-duty-save").click();
+    await expect(page.locator("#ssk-duty-review")).toBeVisible();
+    const [put] = only(await requests(page), "PUT", COSTS_PATH);
+
+    expect(put?.body).toMatchObject({
+      lines: [
+        { quantity: "3.00", unitPrice: "100000.00" },
+        { quantity: "1.50", unitPrice: "250000.25" }
+      ]
+    });
+  });
+
   test("a bad number marks its field and sends nothing", async ({ page }) => {
     await openOrder(page, { hasCost: true });
     await step(page, "costs");
@@ -2445,6 +2480,9 @@ test.describe("UI-06: the detail", () => {
     await expect(page.locator("#ssk-duty-cost-table")).toContainText(
       "Uang harian"
     );
+    await expect(
+      page.locator("#ssk-duty-cost-table tbody tr").first()
+    ).toContainText("3 hari");
     await expect(page.locator("#ssk-duty-total")).toHaveText("Rp 550.000,00");
     await expect(page.locator("#ssk-duty-depart")).toHaveText(
       "Kantor Dinas Contoh"

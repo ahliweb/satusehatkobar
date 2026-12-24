@@ -19,6 +19,7 @@
  */
 import type { SskApi, SskDocument } from "./ssk-api-client";
 import {
+  letterName,
   sayDocument,
   type SayDocument,
   type SskDocumentText
@@ -51,10 +52,6 @@ export function mountSskDocumentPrint(
 ): void {
   const { text, api, documentId } = options;
   const say: SayDocument = sayDocument(text);
-
-  function kindWord(document: SskDocument): string {
-    return document.documentType === "st" ? say("typeSt") : say("typeSpd");
-  }
 
   function checklist(document: SskDocument): HTMLElement {
     return el(
@@ -104,10 +101,16 @@ export function mountSskDocumentPrint(
       return;
     }
     const document = result.data;
-    const siblings = await api.listDocuments(document.dutyOrderId);
+    const [siblings, order] = await Promise.all([
+      api.listDocuments(document.dutyOrderId),
+      api.getDutyOrder(document.dutyOrderId)
+    ]);
     const others = siblings.ok
       ? siblings.data.documents.filter((entry) => entry.id !== document.id)
       : [];
+    // Without the duty order the letter still prints; an SPD is then only called that.
+    const nameOf = (letter: SskDocument): string =>
+      letterName(say, letter, order.ok ? order.data.members : []);
 
     fill(
       root,
@@ -141,7 +144,7 @@ export function mountSskDocumentPrint(
           "dl",
           {},
           ...fact(say("colNumber"), document.number, "ssk-print-number"),
-          ...fact(say("colType"), kindWord(document), "ssk-print-kind"),
+          ...fact(say("colType"), nameOf(document), "ssk-print-kind"),
           ...fact(
             say("colDate"),
             formatCalendarDay(document.datedOn),
@@ -209,7 +212,7 @@ export function mountSskDocumentPrint(
                       href: options.printHref(entry.id),
                       "data-ssk-sibling": entry.id
                     },
-                    `${entry.number} - ${kindWord(entry)}`
+                    `${entry.number} - ${nameOf(entry)}`
                   )
                 )
               )
