@@ -33,7 +33,7 @@
 | `sskSignedFileDownload` | GET /api/v1/ssk/documents/{documentId}/signed-files/{fileId} | `ssk.documents.read` | REQ-027 |
 | `sskDocumentRevoke` | POST /api/v1/ssk/documents/{documentId}/revoke | `ssk.documents.revoke` | REQ-024, REQ-028, REQ-081 |
 | `sskNumberLedger` | GET /api/v1/ssk/document-numbers | `ssk.documents.read` | REQ-024 |
-| `sskUnitList` | GET /api/v1/ssk/units | `ssk.units.read` | REQ-030 |
+| `sskUnitList` | GET /api/v1/ssk/units | `ssk.units.read` | REQ-001, REQ-006, REQ-030 |
 | `sskUnitCreate` | POST /api/v1/ssk/units | `ssk.units.manage` | REQ-030, REQ-038, REQ-077, REQ-081 |
 | `sskUnitUpdate` | PATCH /api/v1/ssk/units/{unitId} | `ssk.units.manage` | REQ-030, REQ-038, REQ-081 |
 | `sskOfficeSearch` | GET /api/v1/ssk/offices | `ssk.units.manage` | REQ-030, REQ-038 |

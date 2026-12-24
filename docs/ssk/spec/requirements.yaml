@@ -32,10 +32,13 @@ requirements:
     scenarios:
       - Given pegawai unit A mengisi judul, waktu mulai, waktu selesai, dan unit penyelenggara, When ia menyimpan, Then agenda berstatus draf tampil di daftarnya.
       - Given waktu selesai mendahului waktu mulai, When ia menyimpan, Then penyimpanan ditolak dan isian waktu selesai ditandai.
+      - Given pegawai unit A di lembaga yang juga punya unit B, When ia membuka formulir agenda, Then pilihan unitnya hanya unit aktif tempat ia bekerja dan yang di bawahnya, dan pilihan satu-satunya sudah terpilih.
+      - Given akun pegawai yang hari ini tidak tercatat bekerja di unit yang aktif, When ia membuka halaman agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
+      - Given draf agenda milik unit A yang sejak itu sudah tidak aktif, When pembuatnya membuka formulir ubahnya, Then unit A tetap terpilih dan isian lain dapat disimpan.
     ui: [UI-02, UI-03]
-    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events]
-    perm: [ssk.agendas.create, ssk.agendas.update]
-    api: [sskAgendaCreate, sskAgendaUpdate]
+    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_units]
+    perm: [ssk.agendas.create, ssk.agendas.update, ssk.units.read]
+    api: [sskAgendaCreate, sskAgendaUpdate, sskUnitList]
     thr: []
     alg: [ALG-001]
   - id: REQ-002
@@ -109,6 +112,7 @@ requirements:
       - Given ST yang dibuat dari agenda, When rinciannya atau tinjauan persetujuannya dibuka, Then tanggal agenda asalnya tampil, juga bagi pejabat yang tidak boleh membuka agenda itu.
       - Given ST yang berlangsung lebih lama daripada agenda asalnya, When pembuatnya membuka langkah Periksa atau pejabat membuka tinjauannya, Then peringatan menyebut tanggal dan jumlah hari keduanya, dan ST tetap dapat diajukan serta diputuskan.
       - Given agenda dikonfirmasi milik unit A dan pembaca yang tidak boleh membuat ST untuk unit A, When ia membuka agenda itu atau tautan formulir ST-nya, Then tombol dan formulirnya tidak ada, dan layar menyebut bahwa pegawai unit A yang membuatnya.
+      - Given agenda dikonfirmasi milik unit yang sudah tidak aktif, When pegawainya membuka agenda itu atau tautan formulir ST-nya, Then tombol dan formulirnya tidak ada, dan layar menyebut bahwa unit itu sudah tidak aktif.
     ui: [UI-03, UI-05, UI-06, UI-07]
     tbl: [awcms_ssk_duty_orders, awcms_ssk_agendas]
     perm: [ssk.agendas.read, ssk.duty_orders.read, ssk.duty_orders.create]
@@ -125,10 +129,12 @@ requirements:
     scenarios:
       - Given pegawai membuat ST tanpa agenda dan mengisi dasar penugasan, When ia menyimpan, Then draf ST tersimpan.
       - Given dasar penugasan kosong, When ia mengajukan ST tanpa agenda, Then pengajuan ditolak dan isian dasar ditandai.
+      - Given pegawai unit A di lembaga yang juga punya unit B, When ia membuka formulir ST tanpa agenda, Then pilihan unitnya hanya unit aktif tempat ia bekerja dan yang di bawahnya, dan pilihan satu-satunya sudah terpilih.
+      - Given akun pegawai yang hari ini tidak tercatat bekerja di unit yang aktif, When ia membuka formulir ST tanpa agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
     ui: [UI-05]
-    tbl: [awcms_ssk_duty_orders]
-    perm: [ssk.duty_orders.create, ssk.duty_orders.update]
-    api: [sskDutyOrderCreate, sskDutyOrderUpdate]
+    tbl: [awcms_ssk_duty_orders, awcms_ssk_units]
+    perm: [ssk.duty_orders.create, ssk.duty_orders.update, ssk.units.read]
+    api: [sskDutyOrderCreate, sskDutyOrderUpdate, sskUnitList]
     thr: []
     alg: [ALG-002]
   - id: REQ-007

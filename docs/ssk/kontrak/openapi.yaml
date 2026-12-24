@@ -143,6 +143,7 @@ paths:
                       createdByMe: false
                       mayDecide: false
                       mayCreateDutyOrder: true
+                      unitActive: true
                       rowVersion: 3
                   nextCursor: null
                 meta:
@@ -261,6 +262,7 @@ paths:
                   createdByMe: true
                   mayDecide: false
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 1
                 meta:
                   correlationId: corr-contoh-0001
@@ -409,6 +411,7 @@ paths:
                   createdByMe: false
                   mayDecide: false
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -544,6 +547,7 @@ paths:
                   createdByMe: true
                   mayDecide: false
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 2
                 meta:
                   correlationId: corr-contoh-0001
@@ -729,6 +733,7 @@ paths:
                   createdByMe: true
                   mayDecide: false
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -914,6 +919,7 @@ paths:
                   createdByMe: false
                   mayDecide: true
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -1120,6 +1126,7 @@ paths:
                   createdByMe: false
                   mayDecide: true
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -1311,6 +1318,7 @@ paths:
                   createdByMe: true
                   mayDecide: false
                   mayCreateDutyOrder: true
+                  unitActive: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -4782,9 +4790,11 @@ paths:
         - Data induk
       operationId: sskUnitList
       summary: Daftar unit
-      description: "Unit dalam cakupan ssk.units.read pemanggil (pengguna lembaga hanya melihat unit lembaganya; puskesmas adalah lembaga tersendiri), terbaru lebih dulu. Cakupan diterapkan oleh kueri dan sekali lagi oleh kebijakan baris basis data."
+      description: "Unit dalam cakupan ssk.units.read pemanggil (pengguna lembaga hanya melihat unit lembaganya; puskesmas adalah lembaga tersendiri), terbaru lebih dulu. Dengan mayCreate, hanya unit aktif yang boleh ia pakai untuk membuat agenda atau ST (ALG-007 butir 8). Cakupan diterapkan oleh kueri dan sekali lagi oleh kebijakan baris basis data."
       x-permission: ssk.units.read
       x-requirements:
+        - REQ-001
+        - REQ-006
         - REQ-030
       parameters:
         - name: search
@@ -4811,6 +4821,15 @@ paths:
               - 50
             default: 25
           description: Baris per halaman.
+        - name: mayCreate
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - agenda
+              - duty_order
+          description: "agenda: hanya unit aktif yang boleh dipakai pemanggil untuk membuat agenda (ssk.agendas.create). duty_order: hanya unit aktif yang boleh ia pakai untuk membuat ST (ssk.duty_orders.create). Daftarnya kosong bila tidak ada. Tanpa parameter ini: semua unit yang boleh ia baca."
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200":
@@ -4873,6 +4892,25 @@ paths:
                   nextCursor: null
                 meta:
                   correlationId: corr-contoh-0001
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                VALIDATION_ERROR:
+                  value:
+                    success: false
+                    error:
+                      code: VALIDATION_ERROR
+                      message: Permintaan tidak valid.
+                      details:
+                        fields:
+                          - field: mayCreate
+                            message: "Isi agenda atau duty_order."
+                    meta:
+                      correlationId: corr-contoh-0001
         "401":
           description: AUTH_REQUIRED
           content:
@@ -15500,6 +15538,7 @@ components:
         - createdByMe
         - mayDecide
         - mayCreateDutyOrder
+        - unitActive
         - rowVersion
       properties:
         id:
@@ -15553,6 +15592,9 @@ components:
         mayCreateDutyOrder:
           type: boolean
           description: "true bila izin pembaca untuk membuat ST menjangkau unit agenda ini. ST tetap hanya dibuat dari agenda yang dikonfirmasi."
+        unitActive:
+          type: boolean
+          description: "false bila unit agenda ini sudah tidak aktif. ST baru untuk unit itu ditolak, siapa pun pembuatnya."
         rowVersion:
           type: integer
     AgendaReason:
