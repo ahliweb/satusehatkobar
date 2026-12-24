@@ -38,6 +38,7 @@ import {
 import {
   enter,
   Rollback,
+  rolledBack,
   seedApprovalWorld,
   seedPerson,
   TENANT,
@@ -86,11 +87,12 @@ async function neverAnalysed(
 }
 
 /**
- * The dinas grown to forty more units with ten employees each, and four hundred duty
- * orders; the state of a server after the first weeks of use. The large tables have been
- * analysed, the small ones never are. From here on the transaction is the runtime role.
+ * The dinas grown to forty more units with ten employees each, and four hundred approved
+ * duty orders; the state of a server after the first weeks of use. The large tables have
+ * been analysed, the small ones never are. From here on the transaction is the runtime
+ * role. Returns the employments in the order both lists promise: by name, then by id.
  */
-async function growTheDinas(tx: Bun.TransactionSQL): Promise<void> {
+async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
   const by = world.users.creatorBidang;
 
   // The rows are finished ones; the guards of the write path have nothing to judge here.
@@ -111,13 +113,15 @@ async function growTheDinas(tx: Bun.TransactionSQL): Promise<void> {
   await tx`
     CREATE TEMP TABLE volume_people ON COMMIT DROP AS
     SELECT n, gen_random_uuid() AS profile_id, gen_random_uuid() AS employment_id,
-           'vol-' || (1 + n % ${OFFICES}::int) AS office_code
+           'vol-' || (1 + n % ${OFFICES}::int) AS office_code,
+           -- Ten people share a name, across the end of the first page of a hundred.
+           'Pegawai Volume ' || lpad((CASE WHEN n BETWEEN 96 AND 105 THEN 96 ELSE n END)::text, 3, '0')
+             AS name
     FROM generate_series(1, ${PEOPLE}::int) n
   `;
   await tx`
     INSERT INTO awcms_profiles (tenant_id, id, profile_type, display_name)
-    SELECT ${TENANT}, profile_id, 'person', 'Pegawai Volume ' || lpad(n::text, 3, '0')
-    FROM volume_people
+    SELECT ${TENANT}, profile_id, 'person', name FROM volume_people
   `;
   await tx`
     INSERT INTO awcms_hr_employments (tenant_id, id, profile_id, employee_no, hired_on)
@@ -130,6 +134,25 @@ async function growTheDinas(tx: Bun.TransactionSQL): Promise<void> {
     SELECT ${TENANT}, v.employment_id, o.id, 'permanent', 'active', '2026-01-01', 'Pengelola Contoh'
     FROM volume_people v
     JOIN awcms_offices o ON o.tenant_id = ${TENANT} AND o.office_code = v.office_code
+  `;
+  // The first four people: a position in force, one of a former unit, one that begins
+  // later, and one that was voided. Nobody else has one.
+  await tx`
+    INSERT INTO awcms_ssk_staff_positions
+      (tenant_id, employment_id, unit_id, position_title, travel_class, effective_from,
+       voided_at, voided_by, created_by)
+    SELECT ${TENANT}, v.employment_id,
+           CASE WHEN p.former THEN ${world.units.bidang}::uuid ELSE u.id END,
+           p.title, 'C', p.since::date,
+           CASE WHEN p.voided THEN now() END, CASE WHEN p.voided THEN ${by}::uuid END, ${by}::uuid
+    FROM (VALUES (1, 'Jabatan Berlaku', '2026-01-01', false, false),
+                 (2, 'Jabatan Unit Lama', '2026-01-01', true, false),
+                 (3, 'Jabatan Berikutnya', '2100-01-01', false, false),
+                 (4, 'Jabatan Dibatalkan', '2026-01-01', false, true)
+         ) AS p (n, title, since, former, voided)
+    JOIN volume_people v ON v.n = p.n
+    JOIN awcms_offices o ON o.tenant_id = ${TENANT} AND o.office_code = v.office_code
+    JOIN awcms_ssk_units u ON u.tenant_id = o.tenant_id AND u.office_id = o.id
   `;
   await tx`
     WITH duty_order AS (
@@ -171,17 +194,52 @@ async function growTheDinas(tx: Bun.TransactionSQL): Promise<void> {
   `;
   await neverAnalysed(tx, "awcms_offices");
   await neverAnalysed(tx, "awcms_ssk_units");
+  const everybody = (await tx`
+    SELECT employment_id AS id FROM volume_people ORDER BY name, employment_id
+  `) as { id: string }[];
+
   await tx`SET LOCAL session_replication_role = origin`;
   await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
   await tx`SET LOCAL ROLE awcms_app`;
+
+  return everybody.map((person) => person.id);
 }
 
-/** How many employments and terms this transaction has read so far. */
-async function staffRowsRead(tx: Bun.TransactionSQL): Promise<number> {
+/** Every page of a list, one after the other. */
+async function allPages<T>(
+  read: (
+    cursor: string | null
+  ) => Promise<
+    | { outcome: "ok"; items: T[]; nextCursor: string | null }
+    | { outcome: "bad_cursor" }
+  >
+): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+
+  do {
+    const page = await read(cursor);
+
+    if (page.outcome !== "ok") {
+      throw new Error("a cursor of the list itself was refused");
+    }
+
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+
+  return items;
+}
+
+/** How many rows of the staff and of the units this transaction has read so far. */
+async function rowsRead(tx: Bun.TransactionSQL): Promise<number> {
   const rows = (await tx`
     SELECT sum(seq_tup_read + coalesce(idx_tup_fetch, 0))::int AS n
     FROM pg_stat_xact_user_tables
-    WHERE relname IN ('awcms_hr_employments', 'awcms_hr_employment_terms')
+    WHERE relname IN (
+      'awcms_profiles', 'awcms_hr_employments', 'awcms_hr_employment_terms',
+      'awcms_offices', 'awcms_ssk_units', 'awcms_ssk_staff_positions'
+    )
   `) as { n: number }[];
 
   return rows[0]!.n;
@@ -237,13 +295,13 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
       await growTheDinas(tx);
 
       const ctx = await enter(tx, adminDinas, "ssk.units.read");
-      const before = await staffRowsRead(tx);
+      const before = await rowsRead(tx);
       const found = await searchStaff(tx, ctx, {
         search: "Pegawai Volume",
         cursor: null,
         limit: 25
       });
-      const read = (await staffRowsRead(tx)) - before;
+      const read = (await rowsRead(tx)) - before;
 
       expect(found.outcome === "ok" ? found.items.length : 0).toBe(25);
       expect(read).toBeGreaterThan(0);
@@ -257,14 +315,14 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
         await growTheDinas(tx);
 
         const ctx = await enter(tx, adminDinas, "ssk.units.manage");
-        const before = await staffRowsRead(tx);
+        const before = await rowsRead(tx);
         const found = await listStaffPositions(tx, ctx, {
           search: "Pegawai Volume",
           missing,
           cursor: null,
           limit: 25
         });
-        const read = (await staffRowsRead(tx)) - before;
+        const read = (await rowsRead(tx)) - before;
 
         expect(found.outcome === "ok" ? found.items.length : 0).toBe(25);
         expect(read).toBeGreaterThan(0);
@@ -272,4 +330,96 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
       });
     });
   }
+
+  test("REQ-007: the pages of the executor picker hold everybody once, with the unit and the position of today", async () => {
+    await adminRolledBack(async (tx) => {
+      const everybody = await growTheDinas(tx);
+      const ctx = await enter(tx, adminDinas, "ssk.units.read");
+      const items = await allPages((cursor) =>
+        searchStaff(tx, ctx, { search: "pegawai volume", cursor, limit: 100 })
+      );
+
+      expect(items.map((item) => item.employmentId)).toEqual(everybody);
+      expect(
+        items
+          .slice(0, 5)
+          .map((item) => [item.name, item.positionTitle, item.unitName])
+      ).toEqual([
+        ["Pegawai Volume 001", "Jabatan Berlaku", "Kantor Volume 2"],
+        ["Pegawai Volume 002", "Pengelola Contoh", "Kantor Volume 3"],
+        ["Pegawai Volume 003", "Pengelola Contoh", "Kantor Volume 4"],
+        ["Pegawai Volume 004", "Pengelola Contoh", "Kantor Volume 5"],
+        ["Pegawai Volume 005", "Pengelola Contoh", "Kantor Volume 6"]
+      ]);
+    });
+  });
+
+  test("REQ-078: the pages of the list of positions hold everybody once, and those not filled in are the ones without a position of today", async () => {
+    await adminRolledBack(async (tx) => {
+      const everybody = await growTheDinas(tx);
+      const ctx = await enter(tx, adminDinas, "ssk.units.manage");
+      const pages = (missing: boolean) =>
+        allPages((cursor) =>
+          listStaffPositions(tx, ctx, {
+            search: "pegawai volume",
+            missing,
+            cursor,
+            limit: 100
+          })
+        );
+      const items = await pages(false);
+
+      expect(items.map((item) => item.employmentId)).toEqual(everybody);
+      expect(
+        items
+          .slice(0, 5)
+          .map((item) => [
+            item.unitName,
+            item.current?.positionTitle ?? null,
+            item.current?.unitName ?? null,
+            item.upcoming?.positionTitle ?? null
+          ])
+      ).toEqual([
+        ["Kantor Volume 2", "Jabatan Berlaku", "Kantor Volume 2", null],
+        ["Kantor Volume 3", "Jabatan Unit Lama", "Kantor bidang", null],
+        ["Kantor Volume 4", null, null, "Jabatan Berikutnya"],
+        ["Kantor Volume 5", null, null, null],
+        ["Kantor Volume 6", null, null, null]
+      ]);
+      expect(await pages(true)).toEqual(items.slice(1));
+    });
+  });
+
+  test("REQ-007: somebody who reads every institution finds the staff of all of them, anybody else those of their own", async () => {
+    const found = async (by: string) => {
+      let names: string[] = [];
+
+      await rolledBack(async (tx) => {
+        const ctx = await enter(tx, by, "ssk.units.read");
+        const result = await searchStaff(tx, ctx, {
+          search: "Pelaksana Contoh",
+          cursor: null,
+          limit: 10
+        });
+
+        names =
+          result.outcome === "ok" ? result.items.map((item) => item.name) : [];
+      });
+
+      return names;
+    };
+
+    expect(await found(world.users.auditor)).toEqual([
+      "Pelaksana Contoh 01",
+      "Pelaksana Contoh 02",
+      "Pelaksana Contoh 03",
+      "Pelaksana Contoh 04",
+      "Pelaksana Contoh 05"
+    ]);
+    expect(await found(world.users.creatorPkm)).toEqual([
+      "Pelaksana Contoh 02",
+      "Pelaksana Contoh 03",
+      "Pelaksana Contoh 04"
+    ]);
+  });
 });

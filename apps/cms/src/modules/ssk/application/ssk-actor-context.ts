@@ -18,6 +18,12 @@
  *
  * Nothing is left behind when the transaction ends, and a connection that never
  * called this function carries no actor, so every policy answers with zero rows.
+ *
+ * It also turns just-in-time compilation off for the transaction. The policies of the
+ * SSK tables read other SSK tables, each with a policy of its own, and all of it counts
+ * in the estimated cost of a statement. Above a limit PostgreSQL compiles the statement
+ * before it runs, which took seconds for reads that then ran in milliseconds
+ * (issue #307).
  */
 import { activeRoleGrants } from "../../identity-access/application/grant-source";
 import {
@@ -142,6 +148,8 @@ export async function enterSskActorContext(
   input: { tenantId: string; tenantUserId: string; permissionKey: string }
 ): Promise<SskActorContext> {
   const { tenantId, tenantUserId, permissionKey } = input;
+
+  await setSetting(tx, "jit", "off");
 
   // The actor first: the unit and organisation reads below are behind policies
   // that require one. An id that is not a uuid never reaches this point.
