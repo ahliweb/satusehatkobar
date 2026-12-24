@@ -2435,8 +2435,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * else changed and keeps the codes typed for another unit. The other fourteen chunks are
  * 191 B smaller together, because focus code of their own is gone. Same rounding rule as
  * the raises above.
+ *
+ * **The pasted texts of Satu Sehat Kobar S1/37 (derived product) then raise it to
+ * 763,600 B**, MEASURED 763,446 B on a local build of the S1/37 head (+1,479 B over the
+ * 761,967 B of S1/36). 1,228 B of it is the shared kit: it cleans a pasted text of the
+ * characters nobody can see and names their number, with the rule for texts that it
+ * shares with the API. The rest shows the server's words about a refused reason or
+ * search. Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 762_100;
+export const APP_BUDGET_BYTES = 763_600;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

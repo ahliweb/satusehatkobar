@@ -25,7 +25,14 @@ import {
   type SskUnitKindId
 } from "./organization";
 
-export type FieldError = { field: string; message: string };
+export type FieldError = {
+  field: string;
+  message: string;
+  /** What is wrong, for a reader that is a program; only where `position` says where. */
+  code?: string;
+  /** The place in the text, in code points from 0; a line break counts as one. */
+  position?: number;
+};
 
 export type Validated<T> =
   { valid: true; value: T } | { valid: false; errors: FieldError[] };

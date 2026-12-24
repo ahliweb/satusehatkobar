@@ -3,7 +3,8 @@
  * codes (`/admin/ssk-budget-codes`, UI-25) against the REAL server and database, for
  * REQ-079 (TST-079-1, TST-079-2, TST-079-7). That an entry reaches the cost step of the
  * wizard, and what a code that is switched off does to a draft, is proved in
- * `admin-ssk-duty-orders.e2e.ts`.
+ * `admin-ssk-duty-orders.e2e.ts`. Its short form also carries the rule for texts
+ * (REQ-081, issue #276) through the page, the server and the database.
  *
  * Every scenario drives the page the way an administrator does and then reads the
  * database to prove what the screen claims. The mock suite
@@ -153,6 +154,39 @@ test.describe("admin ssk shared budget codes against the real server (issue #260
         row_version: 2,
         created_by: world.admin.tenantUserId
       }
+    ]);
+  });
+
+  test("REQ-081 TST-081-1, TST-081-6, TST-081-9: a hidden character is refused at its field, a paste is cleaned on the page, and one form is stored", async ({
+    context,
+    page
+  }) => {
+    const code = `DANA TEMPEL ${world.run}`;
+    const name = page.locator("#ssk-budget-name");
+
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openScreen(page, world.admin);
+    // Not a paste, so nothing on the page takes the character out.
+    await addEntry(page, { kind: "funding", code, name: "Dana\u200b contoh" });
+    await expect(page.locator("#ssk-budget-name-error")).toHaveText(
+      "Ada karakter yang tidak terlihat pada posisi ke-5. Ketik ulang bagian itu."
+    );
+    expect(await stored(code)).toEqual([]);
+
+    await page.evaluate(() =>
+      navigator.clipboard.writeText("Dana\u200b Cafe\u0301 \u202econtoh")
+    );
+    await name.selectText();
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(name.locator("xpath=..").getByRole("status")).toHaveText(
+      "2 karakter tak terlihat di teks tempelan sudah dibersihkan."
+    );
+    await page.locator("#ssk-budget-add-submit").click();
+    await expect(page.locator("#ssk-budget-flash")).toHaveText(
+      `Butir ${code} tersimpan.`
+    );
+    expect((await stored(code)).map((row) => row.name)).toEqual([
+      "Dana Caf\u00e9 contoh"
     ]);
   });
 

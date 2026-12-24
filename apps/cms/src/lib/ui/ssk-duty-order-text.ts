@@ -16,6 +16,7 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     // ---- shared
     loading: t("Loading…"),
     retry: t("Try again"),
+    pasteCleaned: t("Invisible characters cleaned from the pasted text: {n}."),
     colStatus: t("Status"),
     colName: t("Name"),
     colNip: t("NIP"),

@@ -12,11 +12,7 @@
  * can lie years back. A day before a transfer or before a later position needs the
  * recorded data, so the directory refuses it, with the messages below.
  */
-import {
-  DUTY_MESSAGES,
-  DUTY_STAFF_SEARCH_MAX,
-  DUTY_STAFF_SEARCH_MIN
-} from "./duty-order-validation";
+import { DUTY_MESSAGES, readStaffSearch } from "./duty-order-validation";
 import {
   MASTER_DATA_MESSAGES,
   isUuid,
@@ -79,16 +75,8 @@ function finish<T>(errors: FieldError[], value: T): Validated<T> {
 export function validateStaffPositionQuery(
   url: URL
 ): Validated<StaffPositionQuery> {
-  const errors: FieldError[] = [];
   const params = url.searchParams;
-  const search = (params.get("search") ?? "").trim();
-
-  if (search.length > DUTY_STAFF_SEARCH_MAX) {
-    errors.push({ field: "search", message: DUTY_MESSAGES.searchTooLong });
-  } else if (search !== "" && search.length < DUTY_STAFF_SEARCH_MIN) {
-    errors.push({ field: "search", message: DUTY_MESSAGES.search });
-  }
-
+  const { search, errors } = readStaffSearch(params);
   const missing = params.get("missing") ?? "false";
 
   if (missing !== "true" && missing !== "false") {
@@ -108,7 +96,7 @@ export function validateStaffPositionQuery(
   }
 
   return finish(errors, {
-    search: search === "" ? null : search,
+    search,
     missing: missing === "true",
     cursor: cursor === "" ? null : cursor,
     limit

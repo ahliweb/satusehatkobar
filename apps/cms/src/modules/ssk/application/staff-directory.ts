@@ -11,6 +11,7 @@
  */
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
 import type { StaffQuery } from "../domain/duty-order-validation";
+import { isUuid } from "../domain/master-data-validation";
 import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
 import { likePattern } from "./master-data-support";
 import type { SskActorContext } from "./ssk-actor-context";
@@ -49,10 +50,11 @@ export function decodeStaffCursor(
       Buffer.from(cursor, "base64url").toString("utf8")
     ) as { n?: unknown; i?: unknown };
 
+    // Anybody can write a cursor. No name in the database holds a NUL, which it cannot store.
     return typeof parsed.n === "string" &&
       parsed.n.length <= 300 &&
-      typeof parsed.i === "string" &&
-      /^[0-9a-f-]{36}$/i.test(parsed.i)
+      !parsed.n.includes("\u0000") &&
+      isUuid(parsed.i)
       ? { name: parsed.n, id: parsed.i }
       : null;
   } catch {

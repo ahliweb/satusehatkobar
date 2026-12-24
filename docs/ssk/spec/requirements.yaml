@@ -1363,6 +1363,30 @@ requirements:
     api: [sskLogoList, sskLogoImage, sskLogoUpload, sskLogoRetire, sskDocumentIssue, sskDocumentPrint]
     thr: [THR-011]
     alg: [ALG-009]
+  - id: REQ-081
+    cap: CAP-06
+    title: Teks isian tanpa karakter tak terlihat
+    persona: PSN-01
+    moscow: Must
+    statement: Sistem HARUS menolak teks isian yang memuat karakter kendali, pengatur arah tulisan, atau karakter lebar nol, dan menyimpan setiap teks dalam satu bentuk baku.
+    measure: jumlah teks tersimpan yang memuat karakter dari daftar ALG-013 (nol)
+    scenarios:
+      - Given judul agenda dengan pengatur arah tulisan, When agenda disimpan lewat API, Then sistem menolaknya dengan VALIDATION_ERROR yang menyebut isian, kode HIDDEN_CHARACTER, dan posisinya, tanpa mengulang isinya.
+      - Given teks dengan karakter NUL di isian mana pun, When teks itu dikirim, Then jawabannya 400 dan tidak ada yang tersimpan.
+      - Given uraian tugas dengan baris baru dan tab, When draf ST disimpan, Then baris baru dan tabnya ikut tersimpan.
+      - Given judul agenda dengan baris baru, When agenda disimpan lewat API, Then sistem menolaknya, sebab judul hanya satu baris.
+      - Given keterangan agenda dengan emoji gabungan, When agenda disimpan, Then teksnya diterima.
+      - Given keterangan sumber dana yang hurufnya disusun dari dua karakter, When butir itu disimpan, Then yang tersimpan adalah bentuk satu karakternya.
+      - Given kode sumber dana yang aktif, When kode yang sama ditambahkan dengan huruf yang disusun dari dua karakter, Then sistem menolaknya dengan DUPLICATE_CODE.
+      - Given kata kunci pencarian dengan karakter tak terlihat, When daftar dicari, Then sistem menolaknya dengan VALIDATION_ERROR pada isian search.
+      - Given teks dari dokumen lain yang memuat karakter tak terlihat, When pengguna menempelkannya di sebuah isian, Then karakter itu dibersihkan di depannya dan jumlahnya disebut di bawah isian itu.
+      - Given teks biasa, When pengguna menempelkannya di sebuah isian, Then teksnya masuk apa adanya tanpa pemberitahuan.
+    ui: [UI-03, UI-05, UI-06, UI-07, UI-08, UI-10, UI-12, UI-25]
+    tbl: [awcms_ssk_agendas, awcms_ssk_agenda_events, awcms_ssk_duty_orders, awcms_ssk_duty_order_destinations, awcms_ssk_duty_order_cost_lines, awcms_ssk_approval_decisions, awcms_ssk_documents, awcms_ssk_units, awcms_ssk_office_holders, awcms_ssk_staff_positions, awcms_ssk_budget_codes, awcms_ssk_document_templates]
+    perm: [ssk.agendas.create, ssk.agendas.update, ssk.agendas.approve, ssk.agendas.cancel, ssk.duty_orders.create, ssk.duty_orders.update, ssk.duty_orders.cancel, ssk.duty_costs.update, ssk.duty_decisions.approve, ssk.documents.revoke, ssk.units.manage, ssk.office_holders.assign, ssk.office_holders.revoke, ssk.budget_codes.manage, ssk.document_templates.configure]
+    api: [sskAgendaCreate, sskAgendaUpdate, sskAgendaReturn, sskAgendaCancel, sskDutyOrderCreate, sskDutyOrderUpdate, sskDutyCostsReplace, sskDutyOrderCancel, sskApprovalDecide, sskDocumentRevoke, sskUnitCreate, sskUnitUpdate, sskOfficeHolderAssign, sskOfficeHolderRevoke, sskStaffPositionRecord, sskBudgetCodeCreate, sskBudgetCodeUpdate, sskTemplateCreate]
+    thr: [THR-029]
+    alg: [ALG-013]
 
 personas:
   - { id: PSN-01, name: Pegawai pemohon dan pelaksana, goal: Mendapat ST tepat waktu tanpa mengetik ulang dan tahu posisi berkasnya }

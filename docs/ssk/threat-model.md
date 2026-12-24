@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.15`
-- Last updated: `2026-12-23`
-- Changeset: `THR-011: unggahan logo kop surat (REQ-080, #251). Sebelumnya: THR-006: sumber dana dan kode rekening hanya dari daftar bersama (REQ-079, #260); THR-002: sisa risikonya mengikuti. Sebelumnya: THR-003: sisa risikonya menunjuk OD-29. Sebelumnya: THR-001: cakupan unit dan lembaga mengikuti masa kerja yang mencakup hari ini, dan sisa risikonya; THR-002: admin lembaga mengetahui hari pegawainya pindah atau berhenti (REQ-033, #254). Sebelumnya: THR-002 dan THR-006: jabatan pegawai dan tingkat biayanya dicatat admin lembaga (REQ-078, #249). Sebelumnya: THR-002: akun yang dibebani tercetak pada SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: THR-008: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077); sisa risikonya ditulis ulang. Sebelumnya: THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
+- Version: `v0.3.16`
+- Last updated: `2026-12-24`
+- Changeset: `THR-029 baru: teks yang tampil lain dari isinya (REQ-081, #276). Sebelumnya: THR-011: unggahan logo kop surat (REQ-080, #251). Sebelumnya: THR-006: sumber dana dan kode rekening hanya dari daftar bersama (REQ-079, #260); THR-002: sisa risikonya mengikuti. Sebelumnya: THR-003: sisa risikonya menunjuk OD-29. Sebelumnya: THR-001: cakupan unit dan lembaga mengikuti masa kerja yang mencakup hari ini, dan sisa risikonya; THR-002: admin lembaga mengetahui hari pegawainya pindah atau berhenti (REQ-033, #254). Sebelumnya: THR-002 dan THR-006: jabatan pegawai dan tingkat biayanya dicatat admin lembaga (REQ-078, #249). Sebelumnya: THR-002: akun yang dibebani tercetak pada SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: THR-008: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077); sisa risikonya ditulis ulang. Sebelumnya: THR-008: risiko akun operator diterima pemilik, dan cara menegakkan MFA diputuskan (OD-11). THR-011: batas umur tanda tangan 7 hari (OD-26). Sebelumnya: THR-008: MFA wajib (OD-11) belum ditegakkan kode, dan akun operator tidak punya verifikasi ulang. Sebelumnya: THR-012: mitigasi menurut adaptor bucket, celah, dan sisa risikonya (ADR-SSK-0015). Sebelumnya: THR-011: adaptor clamd ada, celah tinggal pemasangan dan batas umur tanda tangan (ADR-SSK-0008). Sebelumnya: THR-002: ekspor keluar memuat biaya dan NIP lengkap, mitigasi dan sisa risikonya (ADR-SSK-0016). Sebelumnya: THR-011: port pemindai ada, produk belum dipilih. Sebelumnya: Mitigasi THR-003, THR-004, THR-005, THR-007, dan THR-008 untuk keputusan di server (S1/16): wewenang dibaca ulang pada saat keputusan, tiga larangan oleh trigger, sidik jari isi yang dilihat, dokumen hanya untuk ST yang disetujui. Sebelumnya: Mitigasi THR-002 mencakup cuplikan putaran (S1/15): tersamar, NIP lengkap dan biaya di bagian terpisah dengan izin sendiri. Sebelumnya: Menambah THR-028 untuk foto tamu (keputusan pemilik 17 Desember 2026, OD-23 bagian foto): foto wajib di kedua saluran, dilihat petugas, auditor, dan pegawai yang dituju. Sebelumnya: aliran 12 dan 13 serta THR-024 sampai THR-027 untuk buku tamu (slice T1).`
 
 Metode: STRIDE atas aliran data di [blueprint.md](blueprint.md) §4. Pemeriksaan kedua dilakukan setelah kontrak API dan prototipe ada; hasilnya di bagian akhir.
 
@@ -234,6 +234,14 @@ Nilai risiko adalah penilaian perancang (kemungkinan x dampak), bukan hasil peng
 - **Sisa risiko:** pegawai yang berhak dapat memotret layarnya sendiri, dan tidak ada kontrol teknis yang menghentikannya; yang ada hanya pencatatan siapa membuka. Foto tamu QR tidak dapat dipastikan foto tamu itu sendiri tanpa petugas. Jumlah hari penyimpanan belum ditetapkan, sehingga selama itu foto belum terhapus otomatis.
 - **Bukti yang dituntut:** TST-074-3, TST-075-1, TST-075-2, TST-075-3, TST-076-1, uji bucket tidak dapat dibaca tanpa alamat bertanda tangan, dan pencarian di log, audit, outbox, dan cadangan bahwa tidak ada isi foto.
 
+### THR-029 Teks yang tampil lain dari isinya
+
+- **Aliran:** 1, 2, 3, 4. **Jenis:** pengubahan data. **Risiko:** sedang.
+- **Cara:** (a) pengatur arah tulisan membuat judul atau uraian ST terbaca lain di layar pejabat daripada yang tersimpan; (b) karakter lebar nol atau huruf dalam dua bentuk membuat dua kode atau dua nama tampak sama padahal berbeda, sehingga pemeriksaan kembar dan pencarian meleset; (c) karakter yang tidak dapat disimpan database menggagalkan permintaan dengan galat server, bukan dengan penolakan yang dapat diperbaiki.
+- **Mitigasi:** ALG-013 di satu tempat untuk semua tulis, semua kata kunci, dan rencana bootstrap; pengujian membaca kontrak, jadi rute atau isian baru ikut diperiksa. Teks yang ditempel dibersihkan di depan penulisnya, dan server tetap menolak karakter yang sama.
+- **Sisa risiko:** huruf aksara lain yang bentuknya mirip huruf Latin diterima, karena nama dan istilah asing sah. Karakter tak terlihat di luar daftar standar, misalnya U+00AD, U+2060, dan U+200E, juga masih diterima. Penyambung U+200D diterima di antara dua emoji mana pun; bila keduanya tidak punya gabungan, teksnya tampak sama dengan yang tanpa penyambung. Nama pegawai dan nama kantor berasal dari layar platform dan tidak melewati pemeriksaan ini.
+- **Bukti yang dituntut:** TST-081-1, TST-081-2, TST-081-7, TST-081-8, TST-081-9.
+
 ## Ditangani fondasi
 
 Pencurian sesi, percobaan kata sandi, CSRF, pembatasan laju, dan rahasia di log ditangani modul `identity_access` dan `logging`. SSK wajib memakai lapisan itu dan tidak membuat sendiri. Buktinya mengikuti gerbang `apps/cms`.
@@ -257,6 +265,10 @@ Dilakukan 15 Desember 2026 oleh penyusun yang sama, jadi **bukan tinjauan indepe
 Tinjauan oleh orang lain adalah syarat Gerbang 9.
 
 ## Changelog
+
+### 2026-12-24 - v0.3.16
+
+- THR-029 baru: karakter tak terlihat dan huruf dalam dua bentuk pada teks isian, dengan mitigasi ALG-013 dan sisa risikonya (REQ-081, #276).
 
 ### 2026-12-23 - v0.3.15
 

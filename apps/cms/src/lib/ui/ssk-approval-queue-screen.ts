@@ -71,6 +71,7 @@ import {
   summaryBox,
   table,
   toolLink,
+  wordsAbout,
   type FieldSpec,
   type SubmitContext
 } from "./ssk-ui-kit";
@@ -392,12 +393,14 @@ export function mountSskApprovals(
 
         return;
       }
-      if (result.code === "VALIDATION_ERROR") {
+      const wrongReason = wordsAbout(result, "reason");
+
+      if (wrongReason) {
         showErrors(
           summary,
           form,
           [reasonSpec],
-          { [reasonSpec.id]: say("errDecisionReason") },
+          { [reasonSpec.id]: wrongReason },
           say("errSummary")
         );
 

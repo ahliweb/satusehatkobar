@@ -12,6 +12,7 @@ import {
 import {
   accessDenied,
   prepareWrite,
+  readSearch,
   replayJson,
   runIdempotent,
   validationFailed,
@@ -44,14 +45,14 @@ type ListPrepared = {
 export const GET = defineTenantRoute<ListPrepared>({
   workClass: "interactive",
   prepare: ({ url }) => {
-    const search = url.searchParams.get("search");
+    const search = readSearch(url);
     const status = url.searchParams.get("status");
     const mine = url.searchParams.get("mine");
     const limitText = url.searchParams.get("limit");
     const cursorText = url.searchParams.get("cursor");
 
-    if (search && search.length > 100) {
-      return fail(400, "VALIDATION_ERROR", "search is too long.");
+    if (search instanceof Response) {
+      return search;
     }
 
     if (
