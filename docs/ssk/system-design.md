@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.12`
+- Version: `v0.1.13`
 - Last updated: `2026-12-24`
-- Changeset: `Bagian 9: berkas surat yang dicabut tidak dihitung menunggu (REQ-027, #290). Sebelumnya: Bagian 4.4: pindaian ST yang bersih juga menandatangani ST-nya (REQ-027, #288). Sebelumnya: Bagian 4.5: isi Beranda (REQ-082, #283). Sebelumnya: Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Lapis API: cakupan agenda seorang pejabat juga mengikuti register pejabat (OD-31, #292). Sebelumnya: Bagian 9: berkas surat yang dicabut tidak dihitung menunggu (REQ-027, #290). Sebelumnya: Bagian 4.4: pindaian ST yang bersih juga menandatangani ST-nya (REQ-027, #288). Sebelumnya: Bagian 4.5: isi Beranda (REQ-082, #283). Sebelumnya: Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -90,7 +90,7 @@ Kerangka modul ada di `apps/cms/src/modules/ssk/` (peta kodenya di README modul)
 
 Otorisasi bekerja di dua lapis yang memutuskan pertanyaan yang sama, "ST mana yang boleh dibaca aktor ini":
 
-- **API.** Peran tenant bernama `ssk_<id peran>` diubah menjadi cakupan (`all`, `unit` beserta turunannya dalam satu lembaga, `own`, `step`, `duty_order`) menurut `access.yaml`. Setiap kueri dipersempit ke cakupan itu. Id di luar cakupan dijawab 404 yang sama dengan id yang tidak ada, dan dicatat di audit tanpa nama atau NIP.
+- **API.** Peran tenant bernama `ssk_<id peran>` diubah menjadi cakupan (`all`, `unit` beserta turunannya dalam satu lembaga, `own`, `step`, `duty_order`) menurut `access.yaml`. Pada agenda, peran `pejabat` juga menjangkau unit yang sedang ia pimpin menurut register pejabat (ALG-007 butir 7). Setiap kueri dipersempit ke cakupan itu. Id di luar cakupan dijawab 404 yang sama dengan id yang tidak ada, dan dicatat di audit tanpa nama atau NIP.
 - **Basis data.** Cakupan yang sama ditulis sebagai pengaturan lokal-transaksi dan dibaca kebijakan RLS (`FORCE`). Tanpa aktor, tabel mengembalikan nol baris. Pemicu menegakkan hal yang tidak bisa dilakukan kebijakan: peristiwa, putaran, dan keputusan hanya-tambah; pemisahan tugas SOD-01 sampai SOD-04; hash isi putaran; pengangkatan pejabat yang aktif.
 
 Uji TST-033-1, TST-033-2, TST-036-1, dan TST-036-2 menjalankan keduanya terhadap PostgreSQL nyata. Penyimpangan dari rancangan: tabel `awcms_ssk_approval_steps` memuat salinan `duty_order_id` supaya kebijakan memeriksa langkah tanpa memutar lewat tabel putaran (dicatat di [katalog model data](katalog/model-data.md), dari `spec/data-model.yaml`). Aturan retensi belum ditetapkan (OD-09), jadi tidak ada yang menghapus tabel itu.
@@ -363,6 +363,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-24 - v0.1.13
+
+- Lapis API: pada agenda, peran `pejabat` juga menjangkau unit yang sedang ia pimpin (OD-31, #292).
 
 ### 2026-12-24 - v0.1.12
 
