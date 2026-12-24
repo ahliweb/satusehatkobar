@@ -1139,16 +1139,18 @@ export function mountSskDocumentIssue(
     if (state.order && state.order !== order) renderHead(state.order);
     if (state.documents !== documents) renderDocuments();
     if (reading) resume(true);
-    // The scanner answers, so the other results are not far either.
-    if (tellResults()) keepLooking();
-    else lookLater();
+    lookLater(tellResults());
   }
 
-  /** Until every result is told and the order says what its ST says, or the time is over. */
-  function lookLater(): void {
+  /**
+   * Until every result is told and the order says what its ST says, or the time is over.
+   * After a result it looks once more in any case: the others are not far, and the word
+   * that the page stops would take the place of that result.
+   */
+  function lookLater(told = false): void {
     clearTimeout(state.timer);
     if (state.awaited.size === 0 && !behind()) return;
-    if (performance.now() < state.lookUntil) {
+    if (told || performance.now() < state.lookUntil) {
       state.timer = setTimeout(look, lookMs);
     } else if (state.awaited.size > 0) {
       notices.note(say("checkStopped"));

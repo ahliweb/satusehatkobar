@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "a28e71780a5fec3db0a5e3dff97d11be159833dfecab0c31a59075ec25681cbf",
+  "contractSha256": "1622835b9dd48afa6b999515568c2d131140fa30c4a23c9ef201958b3bfae0cb",
   "summary": {
     "operations": 1129,
     "fixtures": 2737,
@@ -59141,6 +59141,15 @@
                 "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
                 "byteSize": 1,
                 "scanStatus": "pending",
+                "rejectionReason": "encrypted",
+                "uploadedAt": "2026-01-01T00:00:00Z"
+              },
+              "replacement": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "byteSize": 1,
+                "scanStatus": "pending",
+                "rejectionReason": "encrypted",
                 "uploadedAt": "2026-01-01T00:00:00Z"
               },
               "revokeReason": "example"
@@ -59202,6 +59211,15 @@
                 "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
                 "byteSize": 1,
                 "scanStatus": "pending",
+                "rejectionReason": "encrypted",
+                "uploadedAt": "2026-01-01T00:00:00Z"
+              },
+              "replacement": {
+                "id": "00000000-0000-4000-8000-000000000000",
+                "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "byteSize": 1,
+                "scanStatus": "pending",
+                "rejectionReason": "encrypted",
                 "uploadedAt": "2026-01-01T00:00:00Z"
               },
               "revokeReason": "example"
@@ -59261,6 +59279,7 @@
               "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
               "byteSize": 1,
               "scanStatus": "pending",
+              "rejectionReason": "encrypted",
               "uploadedAt": "2026-01-01T00:00:00Z"
             },
             "meta": {}
@@ -60053,6 +60072,15 @@
                     "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
                     "byteSize": 1,
                     "scanStatus": "pending",
+                    "rejectionReason": "encrypted",
+                    "uploadedAt": "2026-01-01T00:00:00Z"
+                  },
+                  "replacement": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                    "byteSize": 1,
+                    "scanStatus": "pending",
+                    "rejectionReason": "encrypted",
                     "uploadedAt": "2026-01-01T00:00:00Z"
                   },
                   "revokeReason": "example"
@@ -60101,6 +60129,15 @@
                     "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
                     "byteSize": 1,
                     "scanStatus": "pending",
+                    "rejectionReason": "encrypted",
+                    "uploadedAt": "2026-01-01T00:00:00Z"
+                  },
+                  "replacement": {
+                    "id": "00000000-0000-4000-8000-000000000000",
+                    "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                    "byteSize": 1,
+                    "scanStatus": "pending",
+                    "rejectionReason": "encrypted",
                     "uploadedAt": "2026-01-01T00:00:00Z"
                   },
                   "revokeReason": "example"

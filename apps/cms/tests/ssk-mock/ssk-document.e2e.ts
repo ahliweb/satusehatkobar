@@ -1314,7 +1314,7 @@ test.describe("UI-08: the signed file", () => {
     await expect(page.locator(FLASH)).toContainText("lolos pemeriksaan");
   });
 
-  test("TST-027-4: a result that comes with the last look is told, and the page waits on for the others", async ({
+  test("TST-027-4: a result that comes with the last look is told, and the page looks once more for the others", async ({
     page
   }) => {
     await page.clock.install();
