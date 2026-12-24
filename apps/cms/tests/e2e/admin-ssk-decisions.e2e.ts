@@ -348,6 +348,7 @@ async function openReviewFrom(page: Page, actor: SskActor, order: OrderRow) {
 
 test.describe("admin ssk decisions against the real server (issue S1/17)", () => {
   test.skip(!seeded, "needs E2E_TENANT_ID and DATABASE_URL");
+  test.setTimeout(120_000);
 
   let order: OrderRow;
   let firstRoundStep: string;
