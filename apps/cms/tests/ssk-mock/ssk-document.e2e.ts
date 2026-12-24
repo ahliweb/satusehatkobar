@@ -1153,6 +1153,21 @@ test.describe("UI-08: the signed file", () => {
     await expect(page.locator("main")).not.toContainText(/sedang diperiksa/i);
   });
 
+  test("TST-027-4: the page asks no more once every result is told", async ({
+    page
+  }) => {
+    const letters = await openLetters(page, [
+      doc({ signedFile: signedFile() })
+    ]);
+
+    letters.show(doc({ status: "signed", signedFile: clean() }));
+    await expect(page.locator(FLASH)).toContainText("lolos pemeriksaan");
+    const looked = letters.reads();
+
+    await page.waitForTimeout(600);
+    expect(letters.reads()).toBe(looked);
+  });
+
   test("TST-027-4: a rejection is told with the number, the reason and what to do, and nothing says that the file is being checked", async ({
     page
   }) => {
