@@ -3,9 +3,10 @@
  * UI-08, `/admin/ssk-documents`, UI-08 and the number book, `/admin/ssk-documents/[id]`,
  * UI-09) against the REAL server and database, for REQ-023 to REQ-028, REQ-049 and
  * REQ-027 (TST-023-1, TST-023-2, TST-024-1, TST-024-2, TST-025-1, TST-026-2,
- * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1), for REQ-078 the whole way
- * from the units screen to the printed letter (TST-078-1), and for REQ-082 the home
- * screen of the letter office (`/admin/ssk-home`, UI-01: TST-082-4).
+ * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1), for REQ-013 why an order was
+ * revoked, on its own screen (UI-06: TST-013-3), for REQ-078 the whole way from the
+ * units screen to the printed letter (TST-078-1), and for REQ-082 the home screen of
+ * the letter office (`/admin/ssk-home`, UI-01: TST-082-4).
  *
  * Every scenario drives the pages the way a letter office and a final approver do and
  * then reads the database to prove what the screen claims: which numbers exist and
@@ -837,7 +838,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     ).toHaveCount(0);
   });
 
-  test("REQ-028, REQ-024 TST-028-1, TST-024-1, TST-024-2: the final approver revokes with a reason, the number stays in the book as void, the print is marked, and the next letter takes the next number", async ({
+  test("REQ-028, REQ-024, REQ-013 TST-028-1, TST-024-1, TST-024-2, TST-013-3: the final approver revokes with a reason that the order's own screen shows too, the number stays in the book as void, the print is marked, and the next letter takes the next number", async ({
     page
   }) => {
     const before = await numberRow(firstDocument.number);
@@ -857,6 +858,16 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
       status: "void",
       void_reason: REASON
     });
+
+    // TST-013-3: the order's own screen says who revoked it, when and why.
+    await signIn(page, creator);
+    await page.goto(`/admin/ssk-duty-orders/${first.id}`);
+    await expect(page.locator("#ssk-duty-reason")).toContainText(
+      "Dicabut Penyetuju akhir pada "
+    );
+    await expect(page.locator("#ssk-duty-reason")).toContainText(
+      `Alasan: ${REASON}`
+    );
 
     // TST-028-1: the print of the revoked letter says so.
     const printed = await fetch(

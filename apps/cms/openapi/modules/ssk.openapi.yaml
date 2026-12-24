@@ -3051,7 +3051,7 @@ components:
         name:
           type: string
         orgLevel:
-          type: string
+          $ref: "#/components/schemas/SskOrgLevel"
         letterCode:
           type: string
     SskActiveStep:
@@ -3087,6 +3087,7 @@ components:
         - status
         - currentRound
         - activeStep
+        - createdByMe
         - rowVersion
       properties:
         id:
@@ -3137,6 +3138,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SskActiveStep"
             - type: "null"
+        createdByMe:
+          type: boolean
+          description: Whether the caller made this duty order. Only its creator changes, submits and cancels it, although the permission `ssk.duty_orders.update` of an executor covers the duty orders that name them too.
         rowVersion:
           type: integer
     SskAgendaPeriod:
@@ -3167,7 +3171,7 @@ components:
         stepNo:
           type: integer
         roleKey:
-          type: string
+          $ref: "#/components/schemas/SskOfficeHolderRoleKey"
         roleLabel:
           type: string
         unitName:
@@ -3175,10 +3179,11 @@ components:
         holderName:
           type: string
           nullable: true
-          description: The name of the official who decided the step, else the one planned when the round was formed; null for a skipped step.
+          description: The name of the official of this step. A decided step names who decided it. An open or waiting step names who may decide it today, or null when nobody holds the office. A closed step names who was planned at the submission. null for a skipped step.
         capacity:
-          type: string
-          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/SskCapacity"
+            - type: "null"
         state:
           type: string
           enum:
@@ -3192,6 +3197,11 @@ components:
         skipReason:
           type: string
           nullable: true
+          enum:
+            - no_cost
+            - not_subunit
+            - same_officer
+            - null
         isFinal:
           type: boolean
     SskTimelineEvent:
@@ -3214,6 +3224,8 @@ components:
             - submitted
             - decision
             - issued
+            - signed
+            - revoked
             - cancelled
         round:
           type: integer

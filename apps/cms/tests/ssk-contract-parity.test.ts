@@ -11,9 +11,12 @@ import { YAML } from "bun";
 import { describe, expect, test } from "bun:test";
 
 type Schema = {
+  $ref?: string;
   properties?: Record<string, Schema>;
   required?: string[];
-  enum?: string[];
+  enum?: (string | null)[];
+  items?: Schema;
+  oneOf?: Schema[];
 };
 type Parameter = {
   $ref?: string;
@@ -53,9 +56,30 @@ const OTHER_NAMES: Record<string, Schema | undefined> = {
   SskVersionStatus: product.components.schemas.Policy!.properties!.status
 };
 
-/** What a client has to know of a schema: its fields, those that are always there, its words. */
-const shape = (schema: Schema | undefined) => ({
-  properties: Object.keys(schema?.properties ?? {}).sort(),
+/** The words a value may be, listed in place, in a schema of its own, per item or beside `null`. */
+function wordsOf(contract: Contract, schema: Schema): string[] | null {
+  if (schema.$ref) {
+    const named = contract.components.schemas[schema.$ref.split("/").pop()!]!;
+
+    return named.enum ? wordsOf(contract, named) : null;
+  }
+  if (schema.enum) return schema.enum.filter((word) => word !== null).sort();
+  if (schema.items) return wordsOf(contract, schema.items);
+
+  return (
+    (schema.oneOf ?? []).map((one) => wordsOf(contract, one)).find(Boolean) ??
+    null
+  );
+}
+
+/** What a client has to know of a schema: its fields with their words, and those always there. */
+const shape = (contract: Contract, schema: Schema | undefined) => ({
+  properties: Object.fromEntries(
+    Object.entries(schema?.properties ?? {}).map(([name, property]) => [
+      name,
+      wordsOf(contract, property)
+    ])
+  ),
   required: [...(schema?.required ?? [])].sort(),
   enum: schema?.enum ?? null
 });
@@ -120,8 +144,8 @@ describe("the served contract of the ssk module says what the product contract s
           : product.components.schemas[name.replace(/^Ssk/, "")];
 
       expect(counterpart).toBeDefined();
-      expect(shape(served.components.schemas[name])).toEqual(
-        shape(counterpart)
+      expect(shape(served, served.components.schemas[name])).toEqual(
+        shape(product, counterpart)
       );
     });
   }

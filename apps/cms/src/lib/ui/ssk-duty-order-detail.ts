@@ -5,7 +5,15 @@
  * budget of the client bundle, and they hold no state of their own: what they show
  * is what the controller passes in.
  */
-import type { SskCosts, SskDutyOrder, SskMember } from "./ssk-api-client";
+import { formatWibInstant } from "./ssk-agenda-logic";
+import type {
+  SskCosts,
+  SskDutyOrder,
+  SskDutyOrderStatus,
+  SskMember,
+  SskTimeline
+} from "./ssk-api-client";
+import { endingEvent, heldSince, holderOf } from "./ssk-approval-logic";
 import {
   COMPONENT_KEY,
   DUTY_ORDER_STATUS_KEY,
@@ -17,15 +25,18 @@ import {
   isEditable,
   longerThanAgenda
 } from "./ssk-duty-order-logic";
-import type { SayDutyOrder } from "./ssk-duty-order-text";
+import type { SayDutyOrder, SskDutyOrderTextKey } from "./ssk-duty-order-text";
 import {
+  asWritten,
   el,
   emptyState,
   fact,
   formatCalendarDay,
   pill,
   section,
-  table
+  styled,
+  table,
+  toolLink
 } from "./ssk-ui-kit";
 
 /** What the screen knows about the costs of the order it shows. */
@@ -34,8 +45,114 @@ export type CostsView = {
   costs: SskCosts | null;
 };
 
-export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
-  function header(order: SskDutyOrder): Node {
+/** The statuses an order came back or ended with; each has a reason (REQ-013). */
+const ENDING_KEY: Partial<Record<SskDutyOrderStatus, SskDutyOrderTextKey>> = {
+  returned: "returnedBy",
+  rejected: "rejectedBy",
+  cancelled: "cancelledBy",
+  revoked: "revokedBy"
+};
+
+/** The statuses from which an order has letters, or is waiting for them (ALG-002). */
+const LETTER_STATUSES: readonly SskDutyOrderStatus[] = [
+  "approved",
+  "issued",
+  "signed",
+  "revoked"
+];
+
+export function createDutyOrderDetail(
+  say: SayDutyOrder,
+  costsRead: boolean,
+  /** Where the letters of an order open (UI-08); left out, no link is drawn. */
+  documentsHref?: (dutyOrderId: string) => string
+) {
+  /** Who has to act on the order now and since when; its author knows it is theirs. */
+  function holderLines(
+    order: SskDutyOrder,
+    timeline: SskTimeline | null
+  ): HTMLElement[] {
+    const holder = holderOf(order.status);
+    const line = (text: string) => el("p", { id: "ssk-duty-holder" }, text);
+
+    if (holder === "author") {
+      return order.createdByMe
+        ? []
+        : [line(say("withRole", { role: say("holderAuthor") }))];
+    }
+    const role =
+      holder === "operator"
+        ? say("holderOperator")
+        : holder === "official"
+          ? order.activeStep?.roleLabel
+          : undefined;
+
+    if (role === undefined) return [];
+    const since = heldSince(order, timeline?.events ?? []);
+
+    if (since === null) return [line(say("withRole", { role }))];
+    const when = formatWibInstant(since);
+    const step = timeline?.steps.find((entry) => entry.state === "open");
+
+    if (step?.holderName) {
+      return [
+        line(say("withNameSince", { role, name: step.holderName, when }))
+      ];
+    }
+
+    return [
+      line(say("withRoleSince", { role, when })),
+      ...(step
+        ? [
+            el(
+              "p",
+              {
+                id: "ssk-duty-holder-missing",
+                class: "state-notice state-notice--denied"
+              },
+              say("previewNoApprover", { n: String(step.stepNo), role })
+            )
+          ]
+        : [])
+    ];
+  }
+
+  /** Why the order came back or ended here, above everything that can be filled in. */
+  function reasonNotice(
+    order: SskDutyOrder,
+    timeline: SskTimeline | null
+  ): HTMLElement | null {
+    const key = ENDING_KEY[order.status];
+
+    if (!key) return null;
+    const event = endingEvent(order.status, timeline?.events ?? []);
+
+    return el(
+      "div",
+      { id: "ssk-duty-reason", class: "state-notice" },
+      ...(event
+        ? [
+            say(key, {
+              role: event.actorLabel,
+              when: formatWibInstant(event.at)
+            }),
+            styled(
+              asWritten(
+                el(
+                  "div",
+                  {},
+                  say("reasonGiven", { reason: event.reason ?? "-" })
+                )
+              ),
+              { color: "var(--color-text)" }
+            )
+          ]
+        : [say("reasonUnknown")])
+    );
+  }
+
+  /** The top of UI-05, UI-06 and UI-07. Without a timeline it names no person. */
+  function header(order: SskDutyOrder, timeline: SskTimeline | null): Node {
     return el(
       "div",
       { id: "ssk-duty-header" },
@@ -58,11 +175,16 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
             )
           : null
       ),
-      order.activeStep
+      ...holderLines(order, timeline),
+      reasonNotice(order, timeline),
+      documentsHref && LETTER_STATUSES.includes(order.status)
         ? el(
             "p",
-            { id: "ssk-duty-holder" },
-            say("withRole", { role: order.activeStep.roleLabel })
+            { id: "ssk-duty-documents" },
+            toolLink(say("openLetters"), {
+              id: "ssk-duty-documents-link",
+              href: documentsHref(order.id)
+            })
           )
         : null
     );
@@ -210,18 +332,22 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
     );
   }
 
-  function readOnlyChildren(order: SskDutyOrder, view: CostsView): Node[] {
-    const note = isEditable(order.status)
-      ? say("noteNoUpdate")
-      : say("noteReadOnly", {
+  function readOnlyChildren(
+    order: SskDutyOrder,
+    view: CostsView,
+    timeline: SskTimeline | null
+  ): Node[] {
+    const note = !isEditable(order.status)
+      ? say("noteReadOnly", {
           status: say(DUTY_ORDER_STATUS_KEY[order.status])
-        });
+        })
+      : say(order.createdByMe ? "noteNoUpdate" : "noteNotAuthor");
 
     return [
       el(
         "section",
         { id: "ssk-duty-summary", class: "admin-section" },
-        header(order),
+        header(order, timeline),
         el("p", { id: "ssk-duty-note", class: "cell-muted" }, note),
         el(
           "dl",
@@ -263,7 +389,7 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
         "ssk-duty-members",
         say("membersLegend"),
         order.members.length === 0
-          ? emptyState(say("noMembers"))
+          ? emptyState(say("noMembersYet"))
           : membersTable(
               "ssk-duty-members-table",
               say("membersCaption"),
@@ -274,7 +400,7 @@ export function createDutyOrderDetail(say: SayDutyOrder, costsRead: boolean) {
         "ssk-duty-destinations",
         say("destinationsLegend"),
         order.destinations.length === 0
-          ? emptyState(say("errDestinationsRequired"))
+          ? emptyState(say("noDestinationsYet"))
           : table(
               "ssk-duty-destinations-table",
               say("destinationsLegend"),

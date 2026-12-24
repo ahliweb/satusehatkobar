@@ -47,8 +47,11 @@ function viewOf(row: StepRow): ApprovalStepView {
 
 /**
  * The steps of the round now under review (or the last round of a returned,
- * rejected or cancelled order), in step order. The holder is the one who decided the
- * step, else the one planned when the round was formed.
+ * rejected or cancelled order), in step order. A decided step names who decided it and
+ * a closed one who was planned when the round was formed. A step that is still to be
+ * decided names who may decide it today: officials change after a submission, and the
+ * decision reads the office again too (ALG-003; `sql/9018`). Nobody means that the
+ * administrator has to appoint somebody.
  */
 export async function readRoundSteps(
   tx: Bun.SQL,
@@ -59,11 +62,13 @@ export async function readRoundSteps(
   const rows = (await tx`
     SELECT s.step_no::int AS step_no, s.role_key, o.office_name AS unit_name,
            s.state, s.skip_reason, ps.is_final,
-           coalesce(dh.capacity, ph.capacity) AS capacity,
+           coalesce(dh.capacity, nh.capacity, ph.capacity) AS capacity,
            hp.display_name AS holder_name, NULL::boolean AS eligible
     FROM awcms_ssk_approval_steps s
     JOIN awcms_ssk_duty_order_rounds r
       ON r.tenant_id = s.tenant_id AND r.id = s.round_id
+    JOIN awcms_ssk_duty_orders d
+      ON d.tenant_id = s.tenant_id AND d.id = s.duty_order_id
     JOIN awcms_ssk_units u ON u.tenant_id = s.tenant_id AND u.id = s.unit_id
     JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
     LEFT JOIN awcms_ssk_approval_policy_steps ps
@@ -75,9 +80,35 @@ export async function readRoundSteps(
       ON dh.tenant_id = dd.tenant_id AND dh.id = dd.office_holder_id
     LEFT JOIN awcms_ssk_office_holders ph
       ON ph.tenant_id = s.tenant_id AND ph.id = s.planned_holder_id
+     AND s.state = 'closed'
+    LEFT JOIN LATERAL (
+      SELECT h.tenant_user_id, h.capacity
+      FROM awcms_ssk_office_holders h
+      WHERE s.state IN ('open', 'waiting')
+        AND h.tenant_id = s.tenant_id
+        AND h.unit_id = s.unit_id AND h.role_key = s.role_key
+        AND h.revoked_at IS NULL AND h.effective_from <= now()
+        AND (h.effective_to IS NULL OR h.effective_to > now())
+        AND h.tenant_user_id NOT IN (d.created_by, r.created_by)
+        AND NOT EXISTS (
+          SELECT 1 FROM awcms_ssk_duty_order_members m
+          JOIN awcms_hr_employments e
+            ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
+          WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id
+            AND e.tenant_user_id = h.tenant_user_id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM awcms_ssk_approval_decisions od
+          WHERE od.tenant_id = s.tenant_id AND od.round_id = s.round_id
+            AND od.decided_by = h.tenant_user_id
+        )
+      ORDER BY (h.capacity = 'definitive'), h.effective_from, h.id
+      LIMIT 1
+    ) nh ON true
     LEFT JOIN awcms_tenant_users htu
       ON htu.tenant_id = s.tenant_id
-     AND htu.id = coalesce(dh.tenant_user_id, ph.tenant_user_id)
+     AND htu.id = coalesce(dh.tenant_user_id, nh.tenant_user_id,
+                           ph.tenant_user_id)
     LEFT JOIN awcms_identities hi
       ON hi.tenant_id = htu.tenant_id AND hi.id = htu.identity_id
     LEFT JOIN awcms_profiles hp

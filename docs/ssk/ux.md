@@ -69,7 +69,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 
 Beranda (UI-01) memuat langkah persetujuan, agenda usulan yang menunggu konfirmasi pembacanya, ST dan agenda buatannya yang dikembalikan, dan ST yang boleh ia terbitkan (REQ-022, REQ-082). Yang paling lama menunggu berada paling atas, dan hanya tautannya yang menjadi tombol utama. Selama ada bagian yang gagal dimuat atau tidak ditampilkan, Beranda menyebut bagian itu dan tidak berkata bahwa tidak ada yang menunggu.
 
-Layar ST (UI-05, UI-06) dan tinjauannya (UI-07) menyebut pemegangnya di bawah status: pejabat langkah yang terbuka beserta kapasitasnya, operator surat sesudah ST disetujui, atau pembuatnya selama ST masih draf atau dikembalikan. ST yang dikembalikan, ditolak, dibatalkan, atau dicabut menyebut siapa yang melakukannya, kapan, dan alasannya di tempat yang sama, di atas formulir dan isinya (REQ-013). Hanya pembuatnya yang mendapat wizard, tombol ajukan, dan tombol batal; pembaca lain mendapat isi yang sama tanpa formulir.
+Layar ST (UI-05, UI-06) dan tinjauannya (UI-07) menyebut pemegangnya di bawah status: pejabat langkah yang terbuka beserta namanya, operator surat sesudah ST disetujui, atau, kepada pembaca lain, pembuatnya selama ST masih draf atau dikembalikan. ST yang dikembalikan, ditolak, dibatalkan, atau dicabut menyebut siapa yang melakukannya, kapan, dan alasannya di tempat yang sama, di atas formulir dan isinya (REQ-013). Hanya pembuatnya yang mendapat wizard, tombol ajukan, dan tombol batal; pembaca lain mendapat isi yang sama tanpa formulir.
 
 ## 3. Aturan layar
 

@@ -32,9 +32,11 @@
  *   returned and holds no other form of it.
  * - **Only what is saved is submitted (TST-011-3).** The last step names each step
  *   that holds a change nobody saved, and submits only once there is none.
- * - **A submitted order is read-only (ALG-002).** Content changes only in a draft
- *   or a returned order; the controls disappear instead of failing, and the note
- *   says why.
+ * - **A submitted order is read-only (ALG-002), and so is somebody else's.** Content
+ *   changes only in a draft or a returned order, and only by its author (TST-013-5);
+ *   the controls disappear instead of failing, and the note says why.
+ * - **Who has it and why it came back stand at the top (REQ-013).** Both come from
+ *   the timeline, which is read once together with the order and drawn below too.
  *
  * Text nodes are built with DOM calls, never `innerHTML`, so data from the API
  * cannot become markup.
@@ -43,13 +45,15 @@ import {
   SSK_COST_COMPONENTS,
   type SskApi,
   type SskApiFailure,
+  type SskApiResult,
   type SskBudgetCode,
   type SskConflict,
   type SskCostComponent,
   type SskCosts,
   type SskDutyOrder,
   type SskDutyOrderUpdate,
-  type SskStaff
+  type SskStaff,
+  type SskTimeline
 } from "./ssk-api-client";
 import { dutyOrderFailureText } from "./ssk-duty-order-failure";
 import { COMPONENT_KEY, formatPeriod } from "./ssk-duty-order-display";
@@ -204,6 +208,8 @@ export async function mountSskDutyOrder(
 
   const state = {
     order: null as SskDutyOrder | null,
+    /** Read with the order; a refusal is worded where the timeline stands. */
+    timeline: null as SskApiResult<SskTimeline> | null,
     costs: null as SskCosts | null,
     costsState: "none" as CostsState,
     budgetCodes: [] as SskBudgetCode[],
@@ -322,7 +328,11 @@ export async function mountSskDutyOrder(
       return;
     }
     adopt(result.data, DRAFT_STEPS, null);
-    await Promise.all([loadCosts(result.data), loadBudgetCodes()]);
+    [state.timeline] = await Promise.all([
+      api.getDutyOrderTimeline(orderId),
+      loadCosts(result.data),
+      loadBudgetCodes()
+    ]);
     state.conflicts = null;
     state.conflictsFailed = false;
     previewHost.dataset.loaded = "";
@@ -344,21 +354,31 @@ export async function mountSskDutyOrder(
   // ---- shared pieces ----------------------------------------------------------------
 
   const editable = (): boolean =>
-    state.order !== null && caps.update && isEditable(state.order.status);
+    state.order !== null &&
+    caps.update &&
+    state.order.createdByMe &&
+    isEditable(state.order.status);
+  const timeline = (): SskTimeline | null =>
+    state.timeline?.ok ? state.timeline.data : null;
 
   // ---- UI-06: the read-only detail (drawn by ssk-duty-order-detail.ts) ----------------
 
-  const detail = createDutyOrderDetail(say, caps.costsRead);
+  const detail = createDutyOrderDetail(
+    say,
+    caps.costsRead,
+    options.documentsHref
+  );
   const { header, longerNotice, membersTable } = detail;
 
   function renderReadOnly(order: SskDutyOrder): void {
     fill(nav);
     fill(
       panel,
-      ...detail.readOnlyChildren(order, {
-        state: state.costsState,
-        costs: state.costs
-      })
+      ...detail.readOnlyChildren(
+        order,
+        { state: state.costsState, costs: state.costs },
+        timeline()
+      )
     );
   }
 
@@ -369,20 +389,20 @@ export async function mountSskDutyOrder(
 
     if (!order) return;
     fill(body, nav, panel, approvalHost);
-    void mountApproval();
+    void mountApproval(order);
     if (editable()) draw();
     else renderReadOnly(order);
   }
 
-  async function mountApproval(): Promise<void> {
+  async function mountApproval(order: SskDutyOrder): Promise<void> {
     const chunk = await import("./ssk-duty-order-approval");
 
-    await chunk.mountApprovalPanel(approvalHost, {
+    chunk.mountApprovalPanel(approvalHost, {
       say,
       api,
       order: () => state.order!,
-      canCancel: caps.cancel,
-      documentsHref: options.documentsHref,
+      timeline: state.timeline!,
+      canCancel: caps.cancel && order.createdByMe,
       reload,
       notices
     });
@@ -471,7 +491,7 @@ export async function mountSskDutyOrder(
               ? costsPanel()
               : reviewPanel();
 
-    fill(panel, header(order), intro, content);
+    fill(panel, header(order, timeline()), intro, content);
     heading()!.tabIndex = -1;
     if (state.step === "review" && previewHost.dataset.loaded !== "1")
       void showPreview();
