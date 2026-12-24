@@ -1,6 +1,7 @@
 /**
  * Browser entry of the harness page of UI-01 (the home screen):
- * `?without=tasks` mounts the screen as a caller who decides on nothing, and
+ * `?without=tasks` mounts the screen as a caller who decides on nothing,
+ * `?without=agendas` as one who may not read agendas, and
  * `?without=tasks&with=secondFactorMissing` as an official whose tasks are
  * withheld for want of a second factor (OD-11).
  */
@@ -22,6 +23,10 @@ if (root) {
       ...having.map((name) => [name, true])
     ]),
     reviewHref: (taskId) => `/approvals?task=${encodeURIComponent(taskId)}`,
+    agendaHref: (agendaId) => `/agenda?id=${encodeURIComponent(agendaId)}`,
+    orderHref: (orderId) => `/duty-order?id=${encodeURIComponent(orderId)}`,
+    lettersHref: (orderId) =>
+      `/document-order?id=${encodeURIComponent(orderId)}`,
     queueHref: "/approvals",
     api: createSskApi()
   });

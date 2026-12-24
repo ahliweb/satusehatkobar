@@ -1,13 +1,14 @@
 /**
  * Stage 11.3 evidence of issue S1/17: the approval queue and review
- * (`/admin/ssk-approvals`, UI-07), the home screen's task panel (`/admin/ssk-home`,
+ * (`/admin/ssk-approvals`, UI-07), the home screen (`/admin/ssk-home`,
  * UI-01) and the order detail's timeline and cancel control (`/admin/ssk-duty-orders/[id]`,
  * UI-06) against the REAL server and database, for REQ-011 to REQ-013, REQ-016 to
  * REQ-022 (TST-011-2 is proved by the integration tests, see below; TST-012-1,
  * TST-013-1, TST-016-1, TST-017-1, TST-018-1, TST-018-2, TST-019-1, TST-019-2,
  * TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2), for REQ-005 the warning about
- * an order that lasts longer than its agenda (TST-005-3, TST-005-4), and for REQ-077 the
- * screens of an official without a second factor (TST-077-1; the API side is
+ * an order that lasts longer than its agenda (TST-005-3, TST-005-4), for REQ-082 a
+ * returned order on the home screen (TST-082-1), and for REQ-077 the screens of an
+ * official without a second factor (TST-077-1; the API side is
  * `tests/integration/ssk-second-factor.integration.test.ts`).
  *
  * Every scenario drives the pages the way an employee and two officials do and then
@@ -392,7 +393,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     await page.goto("/admin/ssk-home");
     await expect(page.locator("#ssk-home-count")).toContainText("1 menunggu");
     await expect(page.locator("#ssk-home-task-list a")).toHaveCount(1);
-    await expect(page.locator("#ssk-home-task-list a")).toContainText(
+    await expect(page.locator("#ssk-home-task-list")).toContainText(
       order.tracking_code
     );
     await expect(page.locator("#ssk-home-task-list a")).toHaveAttribute(
@@ -434,7 +435,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     );
   });
 
-  test("REQ-019 TST-019-1, REQ-013 TST-013-1: returning without a reason is refused and writes nothing, returning with one ends the round, and the creator reads who returned it and why", async ({
+  test("REQ-019 TST-019-1, REQ-013 TST-013-1, REQ-082 TST-082-1: returning without a reason is refused and writes nothing, returning with one ends the round, and the creator finds it on the home screen and reads who returned it and why", async ({
     page
   }) => {
     await openReviewFrom(page, head, order);
@@ -482,9 +483,16 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
       "closed"
     ]);
 
-    // The creator reads the office, the reason and the time on the timeline.
+    // It waits for its creator now, who reads the office, the reason and the time on the
+    // timeline.
     await signIn(page, creator);
-    await page.goto(`/admin/ssk-duty-orders/${order.id}`);
+    await page.goto("/admin/ssk-home");
+    await page
+      .getByRole("link", { name: `Perbaiki ${order.title}`, exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/admin/ssk-duty-orders/${order.id}$`)
+    );
     await expect(page.locator("#ssk-duty-panel")).toBeVisible();
     await page.locator("#ssk-duty-step-review").click();
     await expect(page.locator("#ssk-duty-events-table")).toContainText(

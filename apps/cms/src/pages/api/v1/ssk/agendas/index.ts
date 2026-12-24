@@ -32,10 +32,11 @@ type ListPrepared = { list: ListParams; filters: AgendaListFilters };
  * `GET /api/v1/ssk/agendas` (`sskAgendaList`) - the agendas in the caller's
  * `ssk.agendas.read` scope whose time overlaps the period `from` to `to` (WIB
  * calendar days, both included), in start order, keyset paginated (REQ-003). `status`
- * narrows by status and `search` matches the title and the place. Each row says
- * whether the caller created it (`createdByMe`) and how many duty orders are active
- * on it. The scope is applied by the query and again by row level security, so an
- * employee of one unit never sees another unit's agendas (TST-003-1).
+ * narrows by status and `search` matches the title and the place. `awaitingMe=true`
+ * leaves only the agendas on which the caller has the next move, the longest wait first
+ * (REQ-082). Each row says whether the caller created it (`createdByMe`) and how many
+ * duty orders are active on it. The scope is applied by the query and again by row level
+ * security, so an employee of one unit never sees another unit's agendas (TST-003-1).
  */
 export const GET = defineTenantRoute<ListPrepared>({
   workClass: "interactive",

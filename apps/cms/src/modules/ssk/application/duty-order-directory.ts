@@ -20,9 +20,10 @@
 import {
   decodeKeysetCursor,
   encodeKeysetCursor,
-  keysetCursorCreatedAtSql,
+  utcMicrosecondTextSql,
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
+import type { SskVisibility } from "../domain/scope";
 import { roleLabel, SSK_TIMELINE_TEXT } from "../domain/ssk-labels";
 import { readRoundSteps } from "./duty-order-approval";
 import {
@@ -31,7 +32,7 @@ import {
   type DestinationView,
   type MemberView
 } from "./duty-order-parts";
-import type { SskActorContext } from "./ssk-actor-context";
+import { reachOf, type SskActorContext } from "./ssk-actor-context";
 
 export const DUTY_ORDER_STATUSES = [
   "draft",
@@ -65,6 +66,8 @@ export type DutyOrderItem = {
   hasCost: boolean;
   status: DutyOrderStatus;
   activeRoleLabel: string | null;
+  /** The last decision of the present round: when `returned` or `approved` began. */
+  lastDecisionAt: string | null;
 };
 
 export type DutyOrder = {
@@ -113,6 +116,8 @@ export type DutyOrderFilters = {
   search?: string;
   status?: DutyOrderStatus;
   mine: boolean;
+  /** Only the orders that wait for the caller (REQ-082). */
+  awaitingMe?: boolean;
   limit: number;
 };
 
@@ -132,12 +137,44 @@ export function scopePredicate(tx: Bun.SQL, ctx: SskActorContext) {
   )`;
 }
 
+/** The orders that another permission of the caller reaches by its unit or its creator. */
+function withinReach(tx: Bun.SQL, ctx: SskActorContext, reach: SskVisibility) {
+  return tx`(
+    ${reach.all}::boolean
+    OR d.unit_id = ANY (${reach.unitIds as string[]}::uuid[])
+    OR (${reach.own}::boolean AND d.created_by = ${ctx.actorId}::uuid)
+  )`;
+}
+
+/**
+ * The orders on which the caller has the next move (REQ-082): one that was sent back, for
+ * its creator, and an approved one, for whoever may issue its letters. An operator who
+ * decided on it, in whichever round, may not (SOD-04). The step that waits for an official
+ * has its own list (`approval-tasks.ts`).
+ */
+function awaitsCaller(tx: Bun.SQL, ctx: SskActorContext) {
+  return tx`(
+    (d.status = 'returned'
+      AND d.created_by = ${ctx.actorId}::uuid
+      AND ${withinReach(tx, ctx, reachOf(ctx, "ssk.duty_orders.update"))})
+    OR (d.status = 'approved'
+      AND ${withinReach(tx, ctx, reachOf(ctx, "ssk.documents.publish"))}
+      AND NOT EXISTS (
+        SELECT 1
+        FROM awcms_ssk_duty_order_rounds r
+        JOIN awcms_ssk_approval_decisions dd
+          ON dd.tenant_id = r.tenant_id AND dd.round_id = r.id
+        WHERE r.tenant_id = d.tenant_id AND r.duty_order_id = d.id
+          AND dd.decided_by = ${ctx.actorId}::uuid))
+  )`;
+}
+
 /** `%` and `_` in a search term are literal characters. */
 function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
-function isoOrNull(value: unknown): string | null {
+export function isoOrNull(value: unknown): string | null {
   if (value instanceof Date) {
     return value.toISOString();
   }
@@ -156,9 +193,14 @@ type ItemRow = {
   has_cost: boolean;
   status: DutyOrderStatus;
   active_role_key: string | null;
-  created_at_cursor: string;
+  last_decision_at: unknown;
+  page_cursor: string;
 };
 
+/**
+ * The orders in the caller's scope, newest first. With `awaitingMe` only those that wait
+ * for the caller, the longest wait first.
+ */
 export async function listDutyOrders(
   tx: Bun.SQL,
   ctx: SskActorContext,
@@ -168,9 +210,21 @@ export async function listDutyOrders(
   const search = filters.search?.trim() ? filters.search.trim() : null;
   const searchLike = search ? likePattern(search) : null;
   const status = filters.status ?? null;
-  const cursorCreatedAt = cursor ? cursor.createdAt : null;
+  const awaitingMe = filters.awaitingMe ?? false;
+  const cursorAt = cursor ? cursor.createdAt : null;
   const cursorId = cursor ? cursor.id : null;
   const fetchCount = filters.limit + 1;
+  const order = awaitingMe
+    ? {
+        by: tx`ld.last_decision_at ASC, d.id ASC`,
+        cursor: "ld.last_decision_at",
+        after: tx`(ld.last_decision_at, d.id) > (${cursorAt}::timestamptz, ${cursorId}::uuid)`
+      }
+    : {
+        by: tx`d.created_at DESC, d.id DESC`,
+        cursor: "d.created_at",
+        after: tx`(d.created_at, d.id) < (${cursorAt}::timestamptz, ${cursorId}::uuid)`
+      };
 
   const rows = (await tx`
     SELECT d.id, d.tracking_code, d.title, o.office_name AS unit_name,
@@ -184,10 +238,19 @@ export async function listDutyOrders(
              WHERE s.tenant_id = d.tenant_id AND s.duty_order_id = d.id
                AND s.state = 'open'
              ORDER BY s.created_at DESC LIMIT 1) AS active_role_key,
-           ${tx.unsafe(keysetCursorCreatedAtSql("d"))} AS created_at_cursor
+           ld.last_decision_at,
+           ${tx.unsafe(utcMicrosecondTextSql(order.cursor))} AS page_cursor
     FROM awcms_ssk_duty_orders d
     JOIN awcms_ssk_units u ON u.tenant_id = d.tenant_id AND u.id = d.unit_id
     JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    CROSS JOIN LATERAL (
+      SELECT max(dd.created_at) AS last_decision_at
+      FROM awcms_ssk_duty_order_rounds r
+      JOIN awcms_ssk_approval_decisions dd
+        ON dd.tenant_id = r.tenant_id AND dd.round_id = r.id
+      WHERE r.tenant_id = d.tenant_id AND r.duty_order_id = d.id
+        AND r.round_no = d.current_round
+    ) ld
     WHERE d.tenant_id = ${ctx.tenantId}
       AND ${scopePredicate(tx, ctx)}
       AND (${status}::text IS NULL OR d.status = ${status}::text)
@@ -202,9 +265,9 @@ export async function listDutyOrders(
                ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
              WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id
                AND e.tenant_user_id = ${ctx.actorId}::uuid))
-      AND (${cursorCreatedAt}::timestamptz IS NULL
-           OR (d.created_at, d.id) < (${cursorCreatedAt}::timestamptz, ${cursorId}::uuid))
-    ORDER BY d.created_at DESC, d.id DESC
+      AND (NOT ${awaitingMe}::boolean OR ${awaitsCaller(tx, ctx)})
+      AND (${cursorAt}::timestamptz IS NULL OR ${order.after})
+    ORDER BY ${order.by}
     LIMIT ${fetchCount}
   `) as ItemRow[];
 
@@ -224,11 +287,12 @@ export async function listDutyOrders(
       status: row.status,
       activeRoleLabel: row.active_role_key
         ? roleLabel(row.active_role_key)
-        : null
+        : null,
+      lastDecisionAt: isoOrNull(row.last_decision_at)
     })),
     nextCursor:
       rows.length > filters.limit && last
-        ? encodeKeysetCursor(last.created_at_cursor, last.id)
+        ? encodeKeysetCursor(last.page_cursor, last.id)
         : null
   };
 }

@@ -867,24 +867,24 @@ suite("ssk duty order draft, database layer (issue S1/12)", () => {
       });
     });
 
-    test("an executor outside the staff reach is refused on its row; one unit is a different case", async () => {
+    test("an executor outside the staff reach is refused on its row, like an employment that does not exist", async () => {
       await rolledBack(async (tx) => {
         const draft = await makeDraft(tx);
-        // `pegawai` reaches the whole institution (lembaga) for the staff search, so
-        // an executor of unit B is selectable; an unknown employment is not.
-        const unknown = await edit(tx, A(), draft.id, 1, {
-          members: [
-            {
-              employmentId: "00000000-0000-4000-8000-0000000000ff",
-              isLead: true
-            }
-          ]
-        });
 
-        expect(unknown.outcome).toBe("invalid");
-        expect(
-          unknown.outcome === "invalid" ? unknown.fields[0]!.field : ""
-        ).toBe("members.0.employmentId");
+        // Unit B is an institution of its own, and the staff search ends at one's own.
+        for (const employmentId of [
+          world.employments.execB1,
+          "00000000-0000-4000-8000-0000000000ff"
+        ]) {
+          const refused = await edit(tx, A(), draft.id, 1, {
+            members: [{ employmentId, isLead: true }]
+          });
+
+          expect(refused.outcome).toBe("invalid");
+          expect(
+            refused.outcome === "invalid" ? refused.fields[0]!.field : ""
+          ).toBe("members.0.employmentId");
+        }
       });
     });
 

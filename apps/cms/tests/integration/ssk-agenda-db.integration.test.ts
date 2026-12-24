@@ -16,6 +16,8 @@
  *   TST-003-1  three agendas of unit A and two of unit B in one month: an employee
  *              of unit A sees three, of unit B two, the auditor all five.
  *   TST-003-2  a keyword that matches nothing returns an empty page.
+ *   TST-082-6  the agendas that wait for the reader come in the order in which they
+ *              began to wait.
  *   TST-004-1  a confirmed agenda with no duty order is cancelled with a reason, and
  *              the reason is kept on the history.
  *   TST-004-2  an agenda with an active duty order is not cancelled, and the answer
@@ -1102,6 +1104,94 @@ suite("ssk agendas: the database layer", () => {
         ]);
         expect(second.nextCursor).toBeNull();
       });
+    });
+
+    test("TST-082-6: what waits comes in the order in which it began to wait, page by page", async () => {
+      // As the superuser, so that the history can be given times of its own; the reading
+      // is done as the runtime role.
+      const attempt = getAdminSql().begin(async (tx) => {
+        const { empA1, headA, headSelfA } = world.users;
+        const waits: [title: string, writtenBy: string, hours: number][] = [
+          ["Usulan kedua", empA1, 1],
+          ["Usulan pertama", empA1, 3],
+          ["Dikembalikan", headSelfA, 2],
+          ["Usulan ketiga", empA1, 1]
+        ];
+
+        await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+        await tx`ALTER TABLE awcms_ssk_agenda_events DISABLE TRIGGER USER`;
+
+        for (const [index, [title, writtenBy, hours]] of waits.entries()) {
+          const created = await draft(tx, writtenBy, world.units.a, {
+            title,
+            startsAt: `2028-03-0${index + 1}T01:00:00.000Z`,
+            endsAt: `2028-03-0${index + 1}T05:00:00.000Z`
+          });
+          const sent = await move(
+            tx,
+            writtenBy,
+            "ssk.agendas.update",
+            created,
+            "propose"
+          );
+
+          if (sent.outcome === "ok" && writtenBy === headSelfA) {
+            await move(
+              tx,
+              headA,
+              "ssk.agendas.approve",
+              sent.agenda,
+              "return",
+              REASON
+            );
+          }
+
+          await tx`
+            UPDATE awcms_ssk_agenda_events
+            SET created_at = now() - make_interval(hours => ${hours})
+            WHERE agenda_id = ${created.id}::uuid
+          `;
+        }
+
+        await tx`ALTER TABLE awcms_ssk_agenda_events ENABLE TRIGGER USER`;
+        await tx`SET LOCAL ROLE awcms_app`;
+
+        const { decodeKeysetCursor } =
+          await import("../../src/modules/_shared/keyset-pagination");
+        const ctx = await enter(tx, headSelfA, "ssk.agendas.read");
+        const pageAfter = (cursor: string | null) =>
+          listAgendas(
+            tx,
+            ctx,
+            {
+              status: null,
+              from: "2028-03-01",
+              to: "2028-03-31",
+              awaitingMe: true,
+              search: null,
+              limit: 3
+            },
+            cursor ? decodeKeysetCursor(cursor) : null
+          );
+        const first = await pageAfter(null);
+        const second = await pageAfter(first.nextCursor);
+        const titles = [...first.items, ...second.items].map(
+          (item) => item.title
+        );
+
+        expect(first.items).toHaveLength(3);
+        expect(titles.slice(0, 2)).toEqual(["Usulan pertama", "Dikembalikan"]);
+        // Two that began to wait at the same instant, one on each page.
+        expect(titles.slice(2).sort()).toEqual([
+          "Usulan kedua",
+          "Usulan ketiga"
+        ]);
+        expect(second.nextCursor).toBeNull();
+
+        throw new Rollback("rollback");
+      });
+
+      await expect(attempt).rejects.toBeInstanceOf(Rollback);
     });
 
     test("another tenant reads nothing, and a connection with no actor reads and writes nothing", async () => {

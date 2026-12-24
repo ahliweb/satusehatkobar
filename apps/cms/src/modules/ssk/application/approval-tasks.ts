@@ -30,6 +30,7 @@ import { isStepLate } from "../domain/approval-wait";
 import type { DecisionWriteInput } from "../domain/approval-decision-validation";
 import { roleLabel } from "../domain/ssk-labels";
 import {
+  isoOrNull,
   scopePredicate,
   type DutyOrderItem,
   type DutyOrderStatus
@@ -71,6 +72,7 @@ type TaskRow = {
   member_count: number;
   has_cost: boolean;
   status: DutyOrderStatus;
+  last_decision_at: unknown;
 };
 
 function likePattern(term: string): string {
@@ -112,7 +114,10 @@ export async function listApprovalTasks(
            (SELECT count(*)::int FROM awcms_ssk_duty_order_members m
              WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id)
              AS member_count,
-           d.has_cost, d.status
+           d.has_cost, d.status,
+           (SELECT max(dd.created_at) FROM awcms_ssk_approval_decisions dd
+             WHERE dd.tenant_id = s.tenant_id AND dd.round_id = s.round_id)
+             AS last_decision_at
     FROM awcms_ssk_approval_steps s
     JOIN awcms_ssk_duty_orders d
       ON d.tenant_id = s.tenant_id AND d.id = s.duty_order_id
@@ -176,7 +181,8 @@ export async function listApprovalTasks(
         memberCount: row.member_count,
         hasCost: row.has_cost,
         status: row.status,
-        activeRoleLabel: roleLabel(row.role_key)
+        activeRoleLabel: roleLabel(row.role_key),
+        lastDecisionAt: isoOrNull(row.last_decision_at)
       },
       stepNo: row.step_no,
       roleLabel: roleLabel(row.role_key),

@@ -11,8 +11,8 @@
  * `/duty-orders` the duty order list (UI-04), `/duty-order?id=...` one duty order
  * (the wizard UI-05 and the detail UI-06) and `/duty-order-new?agendaId=...` the
  * form that starts a draft (all in `ssk-duty-order.e2e.ts`), `/approvals?task=...`
- * the approvals queue and review (UI-07) and `/home` the home screen (UI-01, both in
- * `ssk-approval-decision.e2e.ts`), `/documents` the letters list and number book
+ * the approvals queue and review (UI-07, `ssk-approval-decision.e2e.ts`), `/home` the
+ * home screen (UI-01, `ssk-home.e2e.ts`), `/documents` the letters list and number book
  * (UI-08), `/document-order?id=...` the letters of one duty order (UI-08) and
  * `/document-print?id=...` the print preview (UI-09), all three in
  * `ssk-document.e2e.ts`.

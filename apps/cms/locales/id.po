@@ -19381,3 +19381,33 @@ msgstr "Lebih lama dari agendanya"
 
 msgid "Agenda: {agenda}, days: {agendaDays}. This duty order: {order}, days: {orderDays}."
 msgstr "Agenda {agenda} ({agendaDays} hari), ST ini {order} ({orderDays} hari)."
+
+msgid "More than {n} waiting"
+msgstr "Lebih dari {n} menunggu"
+
+msgid "The duty orders that wait for your decision could not be loaded."
+msgstr "ST yang menunggu keputusan Anda tidak dapat dimuat."
+
+msgid "The agendas that wait for you could not be loaded."
+msgstr "Agenda yang menunggu Anda tidak dapat dimuat."
+
+msgid "The duty orders to fix or to issue could not be loaded."
+msgstr "ST yang perlu diperbaiki atau diterbitkan tidak dapat dimuat."
+
+msgid "{code}, waits for your decision as {role} since {since}"
+msgstr "{code}, menunggu keputusan Anda sebagai {role} sejak {since}"
+
+msgid "Agenda, waits for your confirmation since {since}"
+msgstr "Agenda, menunggu konfirmasi Anda sejak {since}"
+
+msgid "Agenda, sent back to you on {since}"
+msgstr "Agenda, dikembalikan kepada Anda pada {since}"
+
+msgid "{code}, sent back to you on {since}"
+msgstr "{code}, dikembalikan kepada Anda pada {since}"
+
+msgid "{code}, approved on {since}, ready to issue"
+msgstr "{code}, disetujui pada {since}, siap diterbitkan"
+
+msgid "Fix"
+msgstr "Perbaiki"

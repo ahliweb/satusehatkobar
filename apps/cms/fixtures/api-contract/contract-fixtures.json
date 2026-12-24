@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "a830f92fd459fc778f0850f40e11fe453054e77cb9bbf990a7b0c7fc42f54ce3",
+  "contractSha256": "3e09b9c3ecdaa2b9aa916f938d26d44d1e37a302a6e9f168e43708407e1b3df2",
   "summary": {
     "operations": 1129,
     "fixtures": 2737,
@@ -57904,6 +57904,7 @@
                   "locationText": "example",
                   "regionCode": "example",
                   "status": "draft",
+                  "statusSince": "2026-01-01T00:00:00Z",
                   "lastReason": {
                     "reason": "example",
                     "givenBy": "creator",
@@ -57953,6 +57954,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58031,6 +58033,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58080,6 +58083,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58161,6 +58165,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58236,6 +58241,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58310,6 +58316,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58384,6 +58391,7 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "statusSince": "2026-01-01T00:00:00Z",
               "lastReason": {
                 "reason": "example",
                 "givenBy": "creator",
@@ -58646,7 +58654,8 @@
                     "memberCount": 1,
                     "hasCost": true,
                     "status": "draft",
-                    "activeRoleLabel": "example"
+                    "activeRoleLabel": "example",
+                    "lastDecisionAt": "2026-01-01T00:00:00Z"
                   },
                   "stepNo": 1,
                   "roleLabel": "example",
@@ -59466,7 +59475,8 @@
                   "memberCount": 1,
                   "hasCost": true,
                   "status": "draft",
-                  "activeRoleLabel": "example"
+                  "activeRoleLabel": "example",
+                  "lastDecisionAt": "2026-01-01T00:00:00Z"
                 }
               ],
               "nextCursor": "example"
