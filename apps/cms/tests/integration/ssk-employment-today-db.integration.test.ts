@@ -56,6 +56,8 @@ import {
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { softDeleteEmployment } from "../../src/modules/hr-workforce/application/hr-workforce-directory";
+import { softDeleteParty } from "../../src/modules/profile-identity/application/party-directory";
 import { readMembersWithoutPosition } from "../../src/modules/ssk/application/duty-order-parts";
 import { searchStaff } from "../../src/modules/ssk/application/staff-directory";
 import { DUTY_MESSAGES } from "../../src/modules/ssk/domain/duty-order-validation";
@@ -435,6 +437,42 @@ suite("ssk: the employment of today (issue #254)", () => {
           })
         ).toEqual({ outcome: "after_departure", leaves });
       });
+    });
+
+    test("a person whose employment or profile was deleted is offered no more, although the term still runs", async () => {
+      const by = world.users.headBidang;
+      const name = "Pegawai Contoh 01";
+
+      for (const deleted of ["employment", "profile"] as const) {
+        await rolledBack(async (tx) => {
+          const person = await employmentOf(tx, world.users.creatorBidang);
+
+          expect(await offeredTo(tx, by, name)).toBe("Kantor bidang");
+
+          if (deleted === "employment") {
+            await softDeleteEmployment(
+              tx,
+              TENANT,
+              person.id,
+              { actorTenantUserId: adminDinas, correlationId: undefined },
+              "Salah catat."
+            );
+          } else {
+            await softDeleteParty(
+              tx,
+              TENANT,
+              adminDinas,
+              person.profileId,
+              "Salah catat."
+            );
+          }
+
+          expect([deleted, await offeredTo(tx, by, name)]).toEqual([
+            deleted,
+            null
+          ]);
+        });
+      }
     });
   });
 

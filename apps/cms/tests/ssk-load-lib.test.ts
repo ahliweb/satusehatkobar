@@ -15,7 +15,9 @@ import {
   parseStage,
   percentile,
   pickWeighted,
+  renderOneByOne,
   renderReport,
+  splitHistory,
   summarize,
   summarizeStage,
   type Sample
@@ -141,6 +143,62 @@ describe("the statistics", () => {
     expect(pickWeighted([1, 1], 0.49)).toBe(0);
     expect(pickWeighted([1, 1], 0.5)).toBe(1);
     expect(pickWeighted([1, 1], 0.9999999)).toBe(1);
+  });
+});
+
+describe("the history of finished orders", () => {
+  test("half of it goes to the first institution, the rest is spread evenly", () => {
+    const shares = splitHistory(4000, 20);
+    const others = shares.slice(1);
+
+    expect(shares[0]).toBe(2000);
+    expect(others).toHaveLength(19);
+    expect(shares.reduce((sum, share) => sum + share, 0)).toBe(4000);
+    expect(Math.max(...others) - Math.min(...others)).toBeLessThanOrEqual(1);
+  });
+
+  test.each([
+    [0, 3, [0, 0, 0]],
+    [5, 2, [3, 2]],
+    [10, 1, [10]]
+  ])("%d orders over %d institutions", (total, institutions, shares) => {
+    expect(splitHistory(total, institutions)).toEqual(shares);
+  });
+});
+
+describe("the reads one at a time", () => {
+  const row = (reader: string, ms: number, status = 200) => ({
+    reader,
+    summary: summarize("list", [{ operation: "list", status, ms }])
+  });
+
+  test("a table with the reader of each, and a sentence when none is above the target", () => {
+    const text = renderOneByOne([row("head", 20), row("employee", 500)], 20);
+
+    expect(text).toContain("20 times");
+    expect(text).toContain("| head | list | 20 | 20 | 20 | 0 |");
+    expect(text).toContain("| employee | list | 500 | 500 | 500 | 0 |");
+    expect(text).toContain(
+      "None of the 2 reads has a p95 above 500 ms (NFR-01, OD-12) in this local measurement."
+    );
+  });
+
+  test("those above the target are named", () => {
+    expect(
+      renderOneByOne([row("head", 20), row("employee", 500.1)], 20)
+    ).toContain("1 of the 2 reads has a p95 above 500 ms: employee list.");
+    expect(
+      renderOneByOne([row("head", 900), row("employee", 800)], 20)
+    ).toContain(
+      "2 of the 2 reads have a p95 above 500 ms: head list, employee list."
+    );
+  });
+
+  test("a read that was refused is said to be one, whatever its time", () => {
+    const text = renderOneByOne([row("head", 3, 503), row("employee", 4)], 20);
+
+    expect(text).toContain("| head | list | 3 | 3 | 3 | 1 |");
+    expect(text).toContain("Not every request answered 2xx: head list.");
   });
 });
 

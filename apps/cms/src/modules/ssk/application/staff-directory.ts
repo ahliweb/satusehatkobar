@@ -4,7 +4,7 @@
  * `ssk.units.read` reaches, with the employee number ALREADY MASKED.
  *
  * Only a person who works in a unit of the scope today is listed
- * (`employment-today.ts`). The rank and the position are the recorded position in force
+ * (`staff-page.ts`). The rank and the position are the recorded position in force
  * today (`staff-position-rule.ts`), else the job title of the term. Nothing here
  * returns an e-mail, a phone number or the full employee number; a search matches the
  * name only, so the endpoint cannot be used to look a person up by number.
@@ -12,9 +12,8 @@
 import { maskEmployeeNumber } from "../domain/duty-order-snapshot";
 import type { StaffQuery } from "../domain/duty-order-validation";
 import { isUuid } from "../domain/master-data-validation";
-import { EMPLOYED_TODAY, TERM_TODAY } from "./employment-today";
-import { likePattern } from "./master-data-support";
 import type { SskActorContext } from "./ssk-actor-context";
+import { staffPage } from "./staff-page";
 import { POSITION_IN_FORCE } from "./staff-position-rule";
 
 export type StaffView = {
@@ -77,39 +76,26 @@ export async function searchStaff(
     return { outcome: "bad_cursor" };
   }
 
-  const searchLike = query.search ? likePattern(query.search) : null;
-  const cursorName = cursor ? cursor.name : null;
-  const cursorId = cursor ? cursor.id : null;
-
+  const staff = staffPage(tx, ctx, {
+    employmentId: null,
+    search: query.search,
+    missingPosition: false,
+    after: cursor,
+    limit: query.limit + 1
+  });
   const rows = (await tx`
-    SELECT e.id AS employment_id, p.display_name AS name, e.employee_no,
-           sp.rank_grade,
-           coalesce(sp.position_title, t.job_title) AS position_title,
+    SELECT s.employment_id, s.name, s.employee_no, sp.rank_grade,
+           coalesce(sp.position_title, s.job_title) AS position_title,
            o.office_name AS unit_name
-    FROM awcms_hr_employments e
-    JOIN awcms_profiles p
-      ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
-    JOIN awcms_hr_employment_terms t
-      ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND ${tx.unsafe(TERM_TODAY)}
+    FROM (${staff}) s
     JOIN awcms_ssk_units pu
-      ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
+      ON pu.tenant_id = ${ctx.tenantId} AND pu.id = s.unit_id
     JOIN awcms_offices o
       ON o.tenant_id = pu.tenant_id AND o.id = pu.office_id
     LEFT JOIN awcms_ssk_staff_positions sp
-      ON sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
+      ON sp.tenant_id = pu.tenant_id AND sp.employment_id = s.employment_id
      AND ${tx.unsafe(POSITION_IN_FORCE)}
-    WHERE e.tenant_id = ${ctx.tenantId}
-      AND ${tx.unsafe(EMPLOYED_TODAY)}
-      AND p.deleted_at IS NULL
-      AND (${ctx.settings.scopeAll}::boolean
-           OR pu.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
-      AND (${searchLike}::text IS NULL
-           OR p.display_name ILIKE ${searchLike}::text ESCAPE '\\')
-      AND (${cursorName}::text IS NULL
-           OR (p.display_name, e.id) > (${cursorName}::text, ${cursorId}::uuid))
-    ORDER BY p.display_name ASC, e.id ASC
-    LIMIT ${query.limit + 1}
+    ORDER BY s.name ASC, s.employment_id ASC
   `) as StaffRow[];
 
   const page = rows.slice(0, query.limit);

@@ -16,10 +16,10 @@ import type {
   StaffPositionWriteInput,
   TravelClass
 } from "../domain/staff-position-validation";
-import { EMPLOYED_TODAY, TERM_TODAY, TODAY_WIB } from "./employment-today";
-import { likePattern } from "./master-data-support";
+import { TODAY_WIB } from "./employment-today";
 import type { SskActorContext } from "./ssk-actor-context";
 import { decodeStaffCursor, encodeStaffCursor } from "./staff-directory";
+import { staffPage, type StaffPageQuery } from "./staff-page";
 import { POSITION_COVERS_TODAY } from "./staff-position-rule";
 
 export type StaffPositionView = {
@@ -56,82 +56,56 @@ type EntryRow = {
   upcoming_position: StaffPositionView | null;
 };
 
-/** The position `sp` as one JSON object, so a row can carry two of them. */
-const POSITION_JSON = `
-  jsonb_build_object(
-    'id', sp.id, 'unitId', sp.unit_id, 'unitName', so.office_name,
-    'rankGrade', sp.rank_grade, 'positionTitle', sp.position_title,
-    'travelClass', sp.travel_class,
-    'effectiveFrom', to_char(sp.effective_from, 'YYYY-MM-DD')
-  ) AS position
+const POSITION_COLUMNS =
+  "sp.tenant_id, sp.id, sp.unit_id, sp.rank_grade, sp.position_title, sp.travel_class, sp.effective_from";
+
+/** A position as one JSON object, so a row can carry two of them; NULL when there is none. */
+const positionJson = (position: string, unitName: string) => `
+  CASE WHEN ${position}.id IS NOT NULL THEN jsonb_build_object(
+    'id', ${position}.id, 'unitId', ${position}.unit_id, 'unitName', ${unitName},
+    'rankGrade', ${position}.rank_grade, 'positionTitle', ${position}.position_title,
+    'travelClass', ${position}.travel_class,
+    'effectiveFrom', to_char(${position}.effective_from, 'YYYY-MM-DD')
+  ) END
 `;
 
-/**
- * The active employees of the units in scope, each with the position in force and the
- * next one. `employmentId` narrows it to one person.
- */
+/** One page of the employees in scope, each with the position in force and the next one. */
 async function selectEntries(
   tx: Bun.SQL,
   ctx: SskActorContext,
-  filter: {
-    employmentId: string | null;
-    search: string | null;
-    missing: boolean;
-    after: { name: string; id: string } | null;
-    limit: number;
-  }
+  query: StaffPageQuery
 ): Promise<EntryRow[]> {
-  const searchLike = filter.search ? likePattern(filter.search) : null;
-  const afterName = filter.after?.name ?? null;
-  const afterId = filter.after?.id ?? null;
-
   return (await tx`
-    SELECT e.id AS employment_id, p.display_name AS name, e.employee_no,
-           pu.id AS unit_id, o.office_name AS unit_name, t.job_title,
-           cur.position AS current_position, upc.position AS upcoming_position
-    FROM awcms_hr_employments e
-    JOIN awcms_profiles p
-      ON p.tenant_id = e.tenant_id AND p.id = e.profile_id
-    JOIN awcms_hr_employment_terms t
-      ON t.tenant_id = e.tenant_id AND t.employment_id = e.id
-     AND ${tx.unsafe(TERM_TODAY)}
+    SELECT s.employment_id, s.name, s.employee_no, pu.id AS unit_id,
+           o.office_name AS unit_name, s.job_title,
+           ${tx.unsafe(positionJson("cur", "co.office_name"))} AS current_position,
+           ${tx.unsafe(positionJson("upc", "o.office_name"))} AS upcoming_position
+    FROM (${staffPage(tx, ctx, query)}) s
     JOIN awcms_ssk_units pu
-      ON pu.tenant_id = t.tenant_id AND pu.office_id = t.office_id
+      ON pu.tenant_id = ${ctx.tenantId} AND pu.id = s.unit_id
     JOIN awcms_offices o
       ON o.tenant_id = pu.tenant_id AND o.id = pu.office_id
     LEFT JOIN LATERAL (
-      SELECT sp.unit_id, ${tx.unsafe(POSITION_JSON)}
+      SELECT ${tx.unsafe(POSITION_COLUMNS)}
       FROM awcms_ssk_staff_positions sp
-      JOIN awcms_ssk_units su ON su.tenant_id = sp.tenant_id AND su.id = sp.unit_id
-      JOIN awcms_offices so ON so.tenant_id = su.tenant_id AND so.id = su.office_id
-      WHERE sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
+      WHERE sp.tenant_id = pu.tenant_id AND sp.employment_id = s.employment_id
         AND ${tx.unsafe(POSITION_COVERS_TODAY)}
       LIMIT 1
     ) cur ON true
+    LEFT JOIN awcms_ssk_units cu
+      ON cu.tenant_id = cur.tenant_id AND cu.id = cur.unit_id
+    LEFT JOIN awcms_offices co
+      ON co.tenant_id = cu.tenant_id AND co.id = cu.office_id
     LEFT JOIN LATERAL (
-      SELECT ${tx.unsafe(POSITION_JSON)}
+      SELECT ${tx.unsafe(POSITION_COLUMNS)}
       FROM awcms_ssk_staff_positions sp
-      JOIN awcms_ssk_units su ON su.tenant_id = sp.tenant_id AND su.id = sp.unit_id
-      JOIN awcms_offices so ON so.tenant_id = su.tenant_id AND so.id = su.office_id
-      WHERE sp.tenant_id = e.tenant_id AND sp.employment_id = e.id
+      WHERE sp.tenant_id = pu.tenant_id AND sp.employment_id = s.employment_id
         AND sp.voided_at IS NULL AND sp.unit_id = pu.id
         AND sp.effective_from > ${tx.unsafe(TODAY_WIB)}
       ORDER BY sp.effective_from
       LIMIT 1
     ) upc ON true
-    WHERE e.tenant_id = ${ctx.tenantId}
-      AND ${tx.unsafe(EMPLOYED_TODAY)}
-      AND p.deleted_at IS NULL
-      AND (${ctx.settings.scopeAll}::boolean
-           OR pu.id = ANY (${ctx.visibility.unitIds as string[]}::uuid[]))
-      AND (${filter.employmentId}::uuid IS NULL OR e.id = ${filter.employmentId}::uuid)
-      AND (${searchLike}::text IS NULL
-           OR p.display_name ILIKE ${searchLike}::text ESCAPE '\\')
-      AND (NOT ${filter.missing}::boolean OR cur.unit_id IS DISTINCT FROM pu.id)
-      AND (${afterName}::text IS NULL
-           OR (p.display_name, e.id) > (${afterName}::text, ${afterId}::uuid))
-    ORDER BY p.display_name ASC, e.id ASC
-    LIMIT ${filter.limit}
+    ORDER BY s.name ASC, s.employment_id ASC
   `) as EntryRow[];
 }
 
@@ -166,7 +140,7 @@ export async function listStaffPositions(
   const rows = await selectEntries(tx, ctx, {
     employmentId: null,
     search: query.search,
-    missing: query.missing,
+    missingPosition: query.missing,
     after,
     limit: query.limit + 1
   });
@@ -192,7 +166,7 @@ export async function readStaffPositionEntry(
   const rows = await selectEntries(tx, ctx, {
     employmentId,
     search: null,
-    missing: false,
+    missingPosition: false,
     after: null,
     limit: 1
   });

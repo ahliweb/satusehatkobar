@@ -48,15 +48,23 @@ describe("where somebody works is asked for today", () => {
   });
 
   test("a query that reads the terms takes the one of today", () => {
-    const readers = filesWith(/\bawcms_hr_employment_terms\b/);
+    // One entry for each query: what follows the table, up to the next that reads it.
+    const queries = sources().flatMap(({ file, text }) =>
+      text
+        .split(/\bawcms_hr_employment_terms\b/)
+        .slice(1)
+        .map((rest) => ({ file, rest }))
+    );
 
-    expect(readers.length).toBeGreaterThan(4);
+    expect(queries.length).toBeGreaterThan(4);
     expect(
-      sources()
-        .filter(({ file }) => readers.includes(file))
-        .filter(({ text }) => !text.includes("tx.unsafe(TERM_TODAY)"))
+      queries
+        .filter(({ rest }) => !rest.includes("tx.unsafe(TERM_TODAY)"))
         .map(({ file }) => file)
-    ).toEqual([]);
+    ).toEqual([
+      // Reads every term of one person: the day they came and the day they leave.
+      "src/modules/ssk/application/staff-position-directory.ts"
+    ]);
     expect(filesWith(/\bt\.effective_to\s+IS\s+NULL\b/i)).toEqual([]);
   });
 });
