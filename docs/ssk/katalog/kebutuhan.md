@@ -385,6 +385,9 @@ Sistem HARUS menyimpan pindaian dokumen bertanda tangan sebagai berkas privat be
 - **TST-027-1:** Given dokumen terbit, When operator mengunggah PDF 2 MB dan pemindaian menyatakannya bersih, Then status menjadi ditandatangani dan sidik jarinya tampil.
 - **TST-027-2:** Given berkas bukan PDF walaupun namanya berakhiran pdf, When diunggah, Then sistem menolak dan tidak menyimpan berkas.
 - **TST-027-3:** Given ST terbit beserta SPD, When pindaian ST dinyatakan bersih, Then ST itu berstatus ditandatangani, ditemukan lewat saringan statusnya, dan garis waktunya menyebut kapan; pindaian SPD yang bersih tidak mengubah status ST.
+- **TST-027-4:** Given pindaian yang menunggu pemeriksaan dan layar surat masih terbuka, When pemeriksaannya selesai, Then layar itu menyebut hasilnya beserta nomor suratnya tanpa dimuat ulang; pindaian yang ditolak menyebut alasannya dan apa yang perlu dilakukan.
+- **TST-027-5:** Given surat yang sudah ditandatangani, When pindaian penggantinya menunggu atau ditolak, Then layar menyebut keadaan penggantinya, dan pindaian yang lama tetap berlaku dan dapat diunduh.
+- **TST-027-6:** Given surat yang dicabut selama pindaiannya menunggu, When layar suratnya dibuka, pemantauan berjalan, atau ekspor keluar dijalankan, Then tidak satu pun menunggu pindaian itu.
 
 ### REQ-028 Mencabut dokumen terbit
 

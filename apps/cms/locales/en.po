@@ -18959,10 +18959,37 @@ msgstr ""
 msgid "Fingerprint (SHA-256)"
 msgstr ""
 
-msgid "The file is being checked. It cannot be opened until the check is clean; this page looks again by itself."
+msgid "Not checked"
 msgstr ""
 
-msgid "The check rejected this file. The letter is not signed yet; upload another file."
+msgid "The file is being checked and cannot be opened yet. If it is clean, the letter is signed at once; if it is rejected, the reason appears here."
+msgstr ""
+
+msgid "The letter was revoked before the check of this file ended."
+msgstr ""
+
+msgid "This PDF is locked. Save it again without a password, then upload it."
+msgstr ""
+
+msgid "This PDF carries a script, a form or an attachment. Scan the letter straight to PDF, then upload it."
+msgstr ""
+
+msgid "This file is damaged or not a complete PDF. Scan the letter again, then upload it."
+msgstr ""
+
+msgid "The scanner found a threat in this file. Do not open it; scan the letter again from paper, and tell the system administrator."
+msgstr ""
+
+msgid "The letter is not signed yet."
+msgstr ""
+
+msgid "Replacement file"
+msgstr ""
+
+msgid "The file above stays in force until this replacement is clean."
+msgstr ""
+
+msgid "The old file stays in force."
 msgstr ""
 
 msgid "Upload the signed scan of {number}"
@@ -18992,7 +19019,16 @@ msgstr ""
 msgid "This letter cannot take a signed file now, for example because it was revoked."
 msgstr ""
 
-msgid "The file was uploaded and is being checked. The letter is signed once the check is clean."
+msgid "The file for {number} was uploaded and is being checked. The result appears here."
+msgstr ""
+
+msgid "The file for {numbers} passed the check. The letter is signed now."
+msgstr ""
+
+msgid "The check rejected the file for {number}. {reason}"
+msgstr ""
+
+msgid "This page stopped waiting for the result of the check. Reload it later to see the result."
 msgstr ""
 
 msgid "Revoke {number}"

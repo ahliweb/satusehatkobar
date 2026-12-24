@@ -18875,11 +18875,38 @@ msgstr "Ditolak oleh pemeriksaan"
 msgid "Fingerprint (SHA-256)"
 msgstr "Sidik berkas (SHA-256)"
 
-msgid "The file is being checked. It cannot be opened until the check is clean; this page looks again by itself."
-msgstr "Berkas sedang diperiksa. Berkas belum dapat dibuka sampai pemeriksaan bersih; halaman ini memeriksa lagi dengan sendirinya."
+msgid "Not checked"
+msgstr "Tidak diperiksa"
 
-msgid "The check rejected this file. The letter is not signed yet; upload another file."
-msgstr "Pemeriksaan menolak berkas ini. Surat belum bertanda tangan; unggah berkas lain."
+msgid "The file is being checked and cannot be opened yet. If it is clean, the letter is signed at once; if it is rejected, the reason appears here."
+msgstr "Berkas sedang diperiksa dan belum dapat dibuka. Bila bersih, surat langsung bertanda tangan; bila ditolak, keterangannya tampil di sini."
+
+msgid "The letter was revoked before the check of this file ended."
+msgstr "Surat dicabut sebelum berkas ini selesai diperiksa."
+
+msgid "This PDF is locked. Save it again without a password, then upload it."
+msgstr "PDF ini terkunci. Simpan ulang tanpa kata sandi, lalu unggah."
+
+msgid "This PDF carries a script, a form or an attachment. Scan the letter straight to PDF, then upload it."
+msgstr "PDF ini memuat skrip, formulir, atau lampiran. Pindai suratnya langsung ke PDF, lalu unggah."
+
+msgid "This file is damaged or not a complete PDF. Scan the letter again, then upload it."
+msgstr "Berkas ini rusak atau bukan PDF yang utuh. Pindai ulang suratnya, lalu unggah."
+
+msgid "The scanner found a threat in this file. Do not open it; scan the letter again from paper, and tell the system administrator."
+msgstr "Pemindai menemukan ancaman di berkas ini. Jangan membukanya; pindai ulang suratnya dari kertas, dan beri tahu admin sistem."
+
+msgid "The letter is not signed yet."
+msgstr "Surat belum bertanda tangan."
+
+msgid "Replacement file"
+msgstr "Berkas pengganti"
+
+msgid "The file above stays in force until this replacement is clean."
+msgstr "Berkas di atas tetap berlaku sampai berkas pengganti ini bersih."
+
+msgid "The old file stays in force."
+msgstr "Berkas yang lama tetap berlaku."
 
 msgid "Upload the signed scan of {number}"
 msgstr "Unggah pindaian bertanda tangan {number}"
@@ -18908,8 +18935,17 @@ msgstr "Ini bukan berkas PDF, sehingga tidak ada yang diunggah."
 msgid "This letter cannot take a signed file now, for example because it was revoked."
 msgstr "Surat ini tidak dapat menerima berkas bertanda tangan sekarang, misalnya karena sudah dicabut."
 
-msgid "The file was uploaded and is being checked. The letter is signed once the check is clean."
-msgstr "Berkas diunggah dan sedang diperiksa. Surat menjadi bertanda tangan setelah pemeriksaan bersih."
+msgid "The file for {number} was uploaded and is being checked. The result appears here."
+msgstr "Berkas untuk {number} diunggah dan sedang diperiksa. Hasilnya tampil di sini."
+
+msgid "The file for {numbers} passed the check. The letter is signed now."
+msgstr "Berkas untuk {numbers} lolos pemeriksaan. Surat sudah bertanda tangan."
+
+msgid "The check rejected the file for {number}. {reason}"
+msgstr "Pemeriksaan menolak berkas untuk {number}. {reason}"
+
+msgid "This page stopped waiting for the result of the check. Reload it later to see the result."
+msgstr "Halaman ini berhenti menunggu hasil pemeriksaan. Muat ulang halaman ini nanti untuk melihat hasilnya."
 
 msgid "Revoke {number}"
 msgstr "Cabut {number}"

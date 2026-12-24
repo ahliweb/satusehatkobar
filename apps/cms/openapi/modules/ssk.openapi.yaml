@@ -4605,6 +4605,7 @@ components:
         - status
         - contentSha256
         - signedFile
+        - replacement
         - revokeReason
       properties:
         id:
@@ -4639,6 +4640,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SskSignedFile"
             - type: "null"
+        replacement:
+          description: "The replacement that is not in force yet: it waits for its check or was rejected. null when there is none, and as long as signedFile itself is not clean."
+          oneOf:
+            - $ref: "#/components/schemas/SskSignedFile"
+            - type: "null"
         revokeReason:
           type: string
           nullable: true
@@ -4650,6 +4656,7 @@ components:
         - fileSha256
         - byteSize
         - scanStatus
+        - rejectionReason
         - uploadedAt
       properties:
         id:
@@ -4668,6 +4675,16 @@ components:
             - pending
             - clean
             - rejected
+        rejectionReason:
+          type: string
+          nullable: true
+          enum:
+            - encrypted
+            - active_content
+            - damaged
+            - infected
+            - null
+          description: "Why the check rejected the file; null unless it did. encrypted: it is locked. active_content: it carries a script, a form or an attachment. damaged: it is not a complete PDF, or its content changed after the upload. infected: the scanner found a threat, whose name is not sent."
         uploadedAt:
           type: string
           format: date-time
