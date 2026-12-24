@@ -2483,8 +2483,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * shared kit: the screen waits for the check of a scan, tells its result with the number of
  * the letter, and shows a replacement below the scan in force. Same rounding rule as the
  * raises above.
+ *
+ * **The agenda screens of Satu Sehat Kobar S1/46 (derived product) then raise it to
+ * 771,400 B**, MEASURED 771,289 B on a local build of the S1/46 head (+452 B over the
+ * 770,837 B of S1/44; S1/45 left the assets alone). The delta is the detail of an agenda
+ * (+187 B: it says who takes the next step where the reader does not), its rules (+151 B)
+ * and the form of a new duty order (+114 B, the same for its agenda). Same rounding rule
+ * as the raises above.
  */
-export const APP_BUDGET_BYTES = 771_000;
+export const APP_BUDGET_BYTES = 771_400;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
