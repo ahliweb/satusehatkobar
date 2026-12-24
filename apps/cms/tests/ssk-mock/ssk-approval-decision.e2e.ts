@@ -1395,6 +1395,30 @@ test.describe("UI-05: the approval steps that will apply", () => {
     expect(read?.body ?? null).toBeNull();
   });
 
+  test("before the order is submitted no step is said to wait for a decision", async ({
+    page
+  }) => {
+    // As the server answers it: what the first step will be once the order is submitted.
+    await openPreview(
+      page,
+      steps([
+        step(1, { state: "open" }),
+        step(2, { state: "skipped", skipReason: "no_cost" }),
+        step(3, { roleKey: "final_approver", isFinal: true })
+      ])
+    );
+    const states = page.locator("#ssk-duty-preview-table tbody td .status-badge");
+
+    await expect(states).toContainText([
+      "Menunggu giliran",
+      "Dilewati",
+      "Menunggu giliran"
+    ]);
+    await expect(page.locator("#ssk-duty-preview-table")).not.toContainText(
+      "Menunggu keputusan"
+    );
+  });
+
   test("TST-014-2: with no published flow for the level the preview says so before the order is submitted", async ({
     page
   }) => {
