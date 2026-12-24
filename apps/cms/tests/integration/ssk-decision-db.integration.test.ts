@@ -890,6 +890,14 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
         const approved = await submitFlow(tx, { title: "Disetujui" });
 
         await submitFlow(tx, { title: "Masih ditinjau" });
+        await readyOrder(
+          tx,
+          users.creatorBidang,
+          world.units.bidang,
+          [world.employments.execBidang],
+          false,
+          "Belum diajukan"
+        );
         await decideAs(tx, users.headBidang, returned.id, "return", REASON);
         await approveAllAs(tx, approved.id, [
           users.headBidang,
@@ -935,9 +943,37 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
           ).toEqual({
             Dikembalikan: now!.at.toISOString(),
             Disetujui: now!.at.toISOString(),
-            "Masih ditinjau": null
+            "Masih ditinjau": null,
+            "Belum diajukan": null
           });
         }
+      });
+    });
+
+    test("TST-082-5: an order sent back does not wait for a creator who may no longer change it", async () => {
+      await adminRolledBack(async (tx) => {
+        const { creatorBidang, headBidang } = world.users;
+        const order = await submitFlow(tx, { title: "Dikembalikan" });
+
+        await decideAs(tx, headBidang, order.id, "return", REASON);
+        // The creator has left the employee role and still reads every order.
+        await tx`
+          UPDATE awcms_access_policies p SET role_id = r.id
+          FROM awcms_roles r
+          WHERE r.tenant_id = p.tenant_id AND r.role_code = 'ssk_auditor'
+            AND p.tenant_id = ${TENANT} AND p.tenant_user_id = ${creatorBidang}::uuid
+        `;
+        await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+        await tx`SET LOCAL ROLE awcms_app`;
+
+        const all = await listDutyOrders(
+          tx,
+          await enter(tx, creatorBidang, "ssk.duty_orders.read"),
+          { mine: true, limit: 50 }
+        );
+
+        expect(all.items.map((item) => item.title)).toEqual(["Dikembalikan"]);
+        expect(await titlesFor(tx, creatorBidang)).toEqual([]);
       });
     });
 
@@ -1003,10 +1039,15 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
             ]);
           }
 
+          // The wait begins at the last decision; the steps before it came two hours earlier.
+          const last =
+            title === "Dikembalikan" ? users.headBidang : users.kadis;
+
           await tx`ALTER TABLE awcms_ssk_approval_decisions DISABLE TRIGGER USER`;
           await tx`
             UPDATE awcms_ssk_approval_decisions
-            SET created_at = now() - make_interval(hours => ${hours})
+            SET created_at = now() - make_interval(
+              hours => ${hours} + CASE WHEN decided_by = ${last}::uuid THEN 0 ELSE 2 END)
             WHERE round_id IN (
               SELECT r.id FROM awcms_ssk_duty_order_rounds r
               WHERE r.duty_order_id = ${id}::uuid
