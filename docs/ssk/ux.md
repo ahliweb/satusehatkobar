@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.12`
+- Version: `v0.3.13`
 - Last updated: `2026-12-24`
-- Changeset: `Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Bagian 2 dan aturan layar 5: pemegang ST, alasan di atas isinya, dan wizard yang hanya untuk pembuatnya (REQ-013, #287); belum diuji pengguna. Sebelumnya: Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -46,7 +46,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | UI-03 | Detail agenda | Sudah boleh dibuatkan ST? Bila dikembalikan atau dibatalkan, mengapa? | Buat ST |
 | UI-04 | Daftar Surat Tugas | Di mana ST saya? | Buat ST |
 | UI-05 | Wizard Surat Tugas | Apa yang masih kurang? | Ajukan |
-| UI-06 | Detail dan garis waktu | Siapa memegangnya sekarang? | Menurut status |
+| UI-06 | Detail dan garis waktu | Siapa memegangnya sekarang? Bila dikembalikan atau berakhir, oleh siapa dan mengapa? | Menurut status |
 | UI-07 | Antrean dan tinjauan | Layak disetujui? | Setujui |
 | UI-08 | Penerbitan dokumen | Nomor dan berkas apa yang keluar? | Terbitkan |
 | UI-09 | Pratinjau cetak ([bentuknya](naskah-cetak.md)) | Suratnya benar? | Cetak |
@@ -69,13 +69,15 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 
 Beranda (UI-01) memuat langkah persetujuan, agenda usulan yang menunggu konfirmasi pembacanya, ST dan agenda buatannya yang dikembalikan, dan ST yang boleh ia terbitkan (REQ-022, REQ-082). Yang paling lama menunggu berada paling atas, dan hanya tautannya yang menjadi tombol utama. Selama ada bagian yang gagal dimuat atau tidak ditampilkan, Beranda menyebut bagian itu dan tidak berkata bahwa tidak ada yang menunggu.
 
+Layar ST (UI-05, UI-06) dan tinjauannya (UI-07) menyebut pemegangnya di bawah status: pejabat langkah yang terbuka beserta namanya, operator surat sesudah ST disetujui, atau, kepada pembaca lain, pembuatnya selama ST masih draf atau dikembalikan. ST yang dikembalikan, ditolak, dibatalkan, atau dicabut menyebut siapa yang melakukannya, kapan, dan alasannya di tempat yang sama, di atas formulir dan isinya (REQ-013). Hanya pembuatnya yang mendapat wizard, tombol ajukan, dan tombol batal; pembaca lain mendapat isi yang sama tanpa formulir.
+
 ## 3. Aturan layar
 
 1. Satu tindakan utama per layar.
 2. Status selalu berupa teks dan ikon, tidak hanya warna.
 3. Setiap daftar punya empat keadaan: memuat, kosong, tanpa hasil, gagal.
 4. Tindakan yang tidak boleh dilakukan menjelaskan alasannya, misalnya "Anda pelaksana ST ini".
-5. Mengembalikan, menolak, membatalkan, mencabut, dan mengakhiri masa jabatan lebih awal selalu meminta alasan. Alasan itu terbaca lagi di layar objek yang ditindak.
+5. Mengembalikan, menolak, membatalkan, mencabut, dan mengakhiri masa jabatan lebih awal selalu meminta alasan. Alasan itu terbaca lagi di layar objek yang ditindak; di layar ST dan agenda, di atas isinya.
 6. Ringkasan galat berada di atas formulir dan menautkan ke isiannya.
 7. Daftar berubah menjadi kartu pada layar sempit, bukan tabel yang digulir.
 8. Waktu ditampilkan dalam WIB dengan bulan ditulis kata.
@@ -184,6 +186,11 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-24 - v0.3.13
+
+- Bagian 2: layar ST menjawab pertanyaannya di bagian atas, yaitu siapa yang memegangnya sekarang dan, bila dikembalikan atau berakhir, oleh siapa dan mengapa (REQ-013, #287). Sebelumnya alasannya hanya ada di baris terakhir linimasa. Pengguna belum mengujinya.
+- Aturan layar 5: di layar ST dan agenda alasannya berada di atas isinya.
 
 ### 2026-12-24 - v0.3.12
 

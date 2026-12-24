@@ -25,6 +25,7 @@ export const SSK_TIMELINE_TEXT = {
   submitted: { actor: "Pengaju", summary: "ST diajukan" },
   cancelled: { actor: "Pembuat", summary: "ST dibatalkan" },
   issued: { actor: "Operator surat", summary: "Dokumen diterbitkan" },
+  revoked: { summary: "ST dicabut" },
   decision: {
     approve: "Disetujui",
     return: "Dikembalikan",

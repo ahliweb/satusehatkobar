@@ -4,12 +4,12 @@
  * UI-01) and the order detail's timeline and cancel control (`/admin/ssk-duty-orders/[id]`,
  * UI-06) against the REAL server and database, for REQ-011 to REQ-013, REQ-016 to
  * REQ-022 (TST-011-2 is proved by the integration tests, see below; TST-012-1,
- * TST-013-1, TST-016-1, TST-017-1, TST-018-1, TST-018-2, TST-019-1, TST-019-2,
- * TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2), for REQ-005 the warning about
- * an order that lasts longer than its agenda (TST-005-3, TST-005-4), for REQ-082 a
- * returned order on the home screen (TST-082-1), and for REQ-077 the screens of an
- * official without a second factor (TST-077-1; the API side is
- * `tests/integration/ssk-second-factor.integration.test.ts`).
+ * TST-013-1, TST-013-3 to TST-013-5, TST-016-1, TST-017-1, TST-018-1, TST-018-2,
+ * TST-019-1, TST-019-2, TST-020-1, TST-021-1, TST-021-2, TST-022-1, TST-022-2), for
+ * REQ-005 the warning about an order that lasts longer than its agenda (TST-005-3,
+ * TST-005-4), for REQ-082 a returned order on the home screen (TST-082-1), and for
+ * REQ-077 the screens of an official without a second factor (TST-077-1; the API side
+ * is `tests/integration/ssk-second-factor.integration.test.ts`).
  *
  * Every scenario drives the pages the way an employee and two officials do and then
  * reads the database to prove what the screen claims: which decision rows exist,
@@ -100,7 +100,8 @@ let head: SskActor;
 let finalApprover: SskActor;
 /** Holds the approve key but not the reject key, and holds no office. */
 let bystander: SskActor;
-let executor: { name: string };
+/** Carries out every order here, and holds the permissions of an employee too. */
+let executor: SskActor;
 
 test.beforeAll(async () => {
   if (!seeded) return;
@@ -132,14 +133,12 @@ test.beforeAll(async () => {
     roles: [{ roleCode: "ssk_pejabat", keys: NO_REJECT_KEYS }],
     officeId: lab
   });
-  const person = await world.addActor({
+  executor = await world.addActor({
     label: "dec-exec",
     displayName: `Pelaksana Keputusan ${world.run}`,
-    roles: [],
+    roles: [{ roleCode: "ssk_pegawai", keys: EMPLOYEE_KEYS }],
     officeId: lab
   });
-
-  executor = { name: person.displayName };
 
   // The head of the laboratory is a definitive holder. The final approver holds the
   // office as Plt (the post is vacant), which the timeline must say (TST-017-1).
@@ -289,10 +288,10 @@ async function prepareOrder(
   await page.locator("#ssk-duty-save").click();
   await expect(page.locator("#ssk-duty-members-form")).toBeVisible();
 
-  await page.locator("#ssk-duty-staff-search").fill(executor.name);
+  await page.locator("#ssk-duty-staff-search").fill(executor.displayName);
   await page.locator("#ssk-duty-staff-submit").click();
   await expect(page.locator("#ssk-duty-staff-table")).toContainText(
-    executor.name
+    executor.displayName
   );
   await page.locator("[data-ssk-add-member]").first().click();
   await page.locator("[data-ssk-lead]").first().click();
@@ -354,7 +353,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
   let order: OrderRow;
   let firstRoundStep: string;
 
-  test("REQ-011 TST-018-1 at the screen: the creator submits, the flow of the level is fixed and only the head's step opens, and the creator is not offered the queue", async ({
+  test("REQ-011, REQ-013 TST-018-1, TST-013-4 at the screen: the creator submits, the flow of the level is fixed and only the head's step opens, the creator reads who has the order now and is not offered the queue", async ({
     page
   }) => {
     const title = titleOf("Pengambilan Contoh Uji Keputusan");
@@ -366,6 +365,10 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
 
     expect(order.status).toBe("in_review");
     expect(order.current_round).toBe(1);
+    // TST-013-4: the creator reads at the top who has it now, and since when.
+    await expect(page.locator("#ssk-duty-holder")).toContainText(
+      `Sekarang di meja: Atasan unit (${head.displayName}), sejak `
+    );
     const steps = await stepsOf(order.id, 1);
 
     expect(
@@ -435,7 +438,7 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     );
   });
 
-  test("REQ-019 TST-019-1, REQ-013 TST-013-1, REQ-082 TST-082-1: returning without a reason is refused and writes nothing, returning with one ends the round, and the creator finds it on the home screen and reads who returned it and why", async ({
+  test("REQ-019 TST-019-1, REQ-013 TST-013-1, TST-013-3, TST-013-5, REQ-082 TST-082-1: returning without a reason is refused and writes nothing, returning with one ends the round, the creator finds it on the home screen and reads who returned it and why, and the executor reads the same without a form", async ({
     page
   }) => {
     await openReviewFrom(page, head, order);
@@ -494,6 +497,13 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
       new RegExp(`/admin/ssk-duty-orders/${order.id}$`)
     );
     await expect(page.locator("#ssk-duty-panel")).toBeVisible();
+    // TST-013-3: the reason stands above the form, before anything is clicked.
+    const why = page.locator("#ssk-duty-reason");
+
+    await expect(why).toContainText("Dikembalikan Atasan unit pada ");
+    await expect(why).toContainText(`Alasan: ${REASON_RETURN}`);
+    await expect(why).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#ssk-duty-basics-form")).toBeVisible();
     await page.locator("#ssk-duty-step-review").click();
     await expect(page.locator("#ssk-duty-events-table")).toContainText(
       REASON_RETURN
@@ -501,6 +511,21 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     await expect(page.locator("#ssk-duty-events-table")).toContainText(
       "Atasan unit"
     );
+
+    // TST-013-5: an executor may do what every employee may, but this order is not
+    // theirs: they read the same reason and get no form and no way to cancel it.
+    await signIn(page, executor);
+    await page.goto(`/admin/ssk-duty-orders/${order.id}`);
+    await expect(page.locator("#ssk-duty-note")).toHaveText(
+      "Hanya pembuatnya yang dapat mengubah ST ini."
+    );
+    await expect(page.locator("#ssk-duty-holder")).toHaveText(
+      "Sekarang di meja: Pembuatnya"
+    );
+    await expect(why).toContainText(`Alasan: ${REASON_RETURN}`);
+    await expect(page.locator("#ssk-duty-events-table")).toBeVisible();
+    await expect(page.locator("form[data-ssk-step]")).toHaveCount(0);
+    await expect(page.locator("#ssk-duty-cancel-open")).toHaveCount(0);
   });
 
   test("REQ-018 TST-018-2, REQ-020 TST-020-1, REQ-017 TST-017-1, REQ-016 TST-016-1: after the return the creator submits again, a step that was decided cannot be decided again, the two officials approve in order, the Plt is named, and the first round stays readable beside the second", async ({
@@ -575,6 +600,11 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
       REASON_RETURN
     );
     await expect(page.locator("#ssk-duty-steps-table")).toContainText("Plt");
+    // The reason of the first round is history now; the letter office has the order.
+    await expect(page.locator("#ssk-duty-reason")).toHaveCount(0);
+    await expect(page.locator("#ssk-duty-holder")).toContainText(
+      "Sekarang di meja: Operator surat, sejak "
+    );
   });
 
   test("REQ-019 TST-019-2: an official who may reject ends the order with a reason, and the creator reads it", async ({
@@ -615,6 +645,10 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     await expect(page.locator("#ssk-duty-events-table")).toContainText(
       REASON_REJECT
     );
+    await expect(page.locator("#ssk-duty-reason")).toContainText(
+      "Ditolak Atasan unit pada "
+    );
+    await expect(page.locator("#ssk-duty-reason")).toContainText(REASON_REJECT);
   });
 
   test("REQ-012 TST-012-1: the creator cancels an order that is in review, the steps close and the order leaves the officials' queue", async ({
@@ -649,6 +683,10 @@ test.describe("admin ssk decisions against the real server (issue S1/17)", () =>
     await page.locator("#ssk-cancel-reason").fill(REASON_CANCEL);
     await page.locator("#ssk-cancel-submit").click();
     await expect(page.locator("#ssk-flash")).toContainText("ST dibatalkan");
+    await expect(page.locator("#ssk-duty-reason")).toContainText(
+      "Dibatalkan pembuatnya pada "
+    );
+    await expect(page.locator("#ssk-duty-reason")).toContainText(REASON_CANCEL);
 
     expect((await orderByTitle(title)).status).toBe("cancelled");
     expect((await stepsOf(third.id, 1)).map((step) => step.state)).toEqual([

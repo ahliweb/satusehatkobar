@@ -95,7 +95,7 @@ Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Satu pemegang definitif per (unit_id, role_key) pada satu waktu (EXCLUDE). Plt dan Plh mendahului definitif selama masa berlakunya.
-- **Kebutuhan:** REQ-002, REQ-017, REQ-050, REQ-031, REQ-054, REQ-081
+- **Kebutuhan:** REQ-002, REQ-013, REQ-017, REQ-050, REQ-031, REQ-054, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -328,7 +328,7 @@ Langkah nyata satu putaran.
 - **Kelas:** S1
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (round_id, step_no). Paling banyak satu langkah open per putaran (indeks unik parsial). Pasangan (round_id, duty_order_id) harus cocok dengan putarannya (kunci asing gabungan).
-- **Kebutuhan:** REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-040, REQ-037, REQ-082
+- **Kebutuhan:** REQ-013, REQ-014, REQ-015, REQ-016, REQ-017, REQ-020, REQ-021, REQ-022, REQ-040, REQ-037, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -427,7 +427,7 @@ Naskah terbit; satu ST dan satu SPD per pelaksana.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** UNIQUE (duty_order_id, document_type, member_id) untuk dokumen yang tidak dicabut. Kolom isi tidak dapat diubah (trigger).
-- **Kebutuhan:** REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059, REQ-080, REQ-081
+- **Kebutuhan:** REQ-013, REQ-023, REQ-025, REQ-026, REQ-027, REQ-028, REQ-049, REQ-050, REQ-033, REQ-035, REQ-052, REQ-053, REQ-058, REQ-059, REQ-080, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

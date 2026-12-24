@@ -96,6 +96,7 @@ function order(over: Record<string, unknown> = {}) {
     status: "approved",
     currentRound: 1,
     activeStep: null,
+    createdByMe: true,
     rowVersion: 7,
     ...over
   };

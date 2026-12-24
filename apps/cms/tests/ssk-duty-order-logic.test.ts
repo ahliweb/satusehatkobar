@@ -383,6 +383,7 @@ const saved: { order: SskDutyOrder; costs: SskCosts } = {
     status: "draft",
     currentRound: 0,
     activeStep: null,
+    createdByMe: true,
     rowVersion: 2
   },
   costs: {

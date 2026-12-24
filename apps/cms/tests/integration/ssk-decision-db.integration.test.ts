@@ -11,6 +11,8 @@
  * Tests, by catalogue id (docs/ssk/katalog/kebutuhan.md):
  *   TST-005-3  an official who may not open the agenda reads its days on the order.
  *   TST-005-4  an order that lasts longer than its agenda is submitted and approved.
+ *   TST-013-4  a step that waits names who holds the office today and may decide it.
+ *   TST-013-5  the order tells each reader whether they made it.
  *   TST-016-1  a flow whose final step has a condition is refused at publication.
  *              Proved by `ssk-approval-template-db.integration.test.ts` ("the final
  *              step"), where the flow lives; the check below only names the guard.
@@ -138,16 +140,16 @@ async function appoint(
   unitId: string,
   userId: string,
   roleKey: string,
-  capacity: "definitive" | "acting_vacant" | "acting_absent"
+  capacity: "definitive" | "acting_vacant" | "acting_absent",
+  from = "2026-01-01T00:00:00Z",
+  to = capacity === "definitive" ? null : "2099-01-01T00:00:00Z"
 ): Promise<string> {
   const rows = (await tx`
     INSERT INTO awcms_ssk_office_holders
       (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
        effective_from, effective_to, created_by)
     VALUES (${TENANT}, ${unitId}::uuid, ${roleKey}, ${userId}::uuid, ${capacity},
-            'SK Contoh 02', '2026-01-01T00:00:00Z',
-            ${capacity === "definitive" ? null : "2099-01-01T00:00:00Z"},
-            ${world.users.auditor}::uuid)
+            'SK Contoh 02', ${from}, ${to}, ${world.users.auditor}::uuid)
     RETURNING id
   `) as { id: string }[];
 
@@ -1076,6 +1078,218 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
           "Disetujui ketiga"
         ]);
         expect(second.nextCursor).toBeNull();
+      });
+    });
+  });
+
+  // --- who holds the order now ----------------------------------------------------------------
+
+  describe("who holds an order now, and whose order it is (REQ-013)", () => {
+    /** Each step as an executor reads it on the timeline, under row level security. */
+    async function holdersOf(tx: Bun.TransactionSQL, orderId: string) {
+      const reader = await enter(
+        tx,
+        world.users.headBidang2,
+        "ssk.duty_orders.read"
+      );
+
+      await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
+      await tx`SET LOCAL ROLE awcms_app`;
+      const { steps } = await getDutyOrderTimeline(tx, reader, orderId);
+      await tx`RESET ROLE`;
+
+      return steps.map((step) => [step.state, step.holderName, step.capacity]);
+    }
+
+    test("TST-013-4: a step that still waits names who holds the office today, not who held it at the submission", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          executors: [world.employments.headBidang2]
+        });
+
+        expect(await holdersOf(tx, order.id)).toEqual([
+          ["open", "Pejabat Contoh 01", "definitive"],
+          ["waiting", "Pejabat Contoh 02", "definitive"],
+          ["skipped", null, null],
+          ["waiting", "Pejabat Contoh 04", "definitive"]
+        ]);
+
+        // The head of the unit goes on leave and the secretary moves to another office.
+        await appoint(
+          tx,
+          world.units.bidang,
+          world.users.plhBidang,
+          "unit_head",
+          "acting_absent"
+        );
+        const secretary = await holderRow(
+          tx,
+          world.users.sekretaris,
+          "secretary"
+        );
+
+        await tx`
+          UPDATE awcms_ssk_office_holders
+          SET revoked_at = now(), revoke_reason = 'Pindah ke jabatan lain.'
+          WHERE id = ${secretary.id}::uuid
+        `;
+
+        expect(await holdersOf(tx, order.id)).toEqual([
+          ["open", "Pejabat Contoh 09", "acting_absent"],
+          ["waiting", null, null],
+          ["skipped", null, null],
+          ["waiting", "Pejabat Contoh 04", "definitive"]
+        ]);
+
+        // A step that was decided keeps the name of who decided it.
+        await decideAs(tx, world.users.plhBidang, order.id, "approve");
+        await tx`
+          UPDATE awcms_ssk_office_holders
+          SET revoked_at = now(), revoke_reason = 'Kepala bidang masuk kembali.'
+          WHERE tenant_user_id = ${world.users.plhBidang}::uuid
+        `;
+
+        expect((await holdersOf(tx, order.id)).slice(0, 2)).toEqual([
+          ["approved", "Pejabat Contoh 09", "acting_absent"],
+          ["open", null, null]
+        ]);
+      });
+    });
+
+    test("TST-013-4: nobody is named whose term is over or has not begun", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          executors: [world.employments.headBidang2]
+        });
+
+        // Whoever stands in for the head of the unit comes before them, but only then.
+        for (const [user, from, to] of [
+          [
+            world.users.plhBidang,
+            "2026-01-01T00:00:00Z",
+            "2026-02-01T00:00:00Z"
+          ],
+          [world.users.pltKadis, "2098-01-01T00:00:00Z", "2099-01-01T00:00:00Z"]
+        ] as const) {
+          await appoint(
+            tx,
+            world.units.bidang,
+            user,
+            "unit_head",
+            "acting_absent",
+            from,
+            to
+          );
+        }
+
+        expect((await holdersOf(tx, order.id))[0]).toEqual([
+          "open",
+          "Pejabat Contoh 01",
+          "definitive"
+        ]);
+      });
+    });
+
+    test("a step that was never reached keeps the name of who was to decide it", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          executors: [world.employments.headBidang2]
+        });
+
+        await decideAs(tx, world.users.headBidang, order.id, "return", REASON);
+        await tx`
+          UPDATE awcms_ssk_office_holders
+          SET revoked_at = now(), revoke_reason = 'Pindah ke jabatan lain.'
+          WHERE tenant_user_id = ${world.users.sekretaris}::uuid
+        `;
+
+        expect(await holdersOf(tx, order.id)).toEqual([
+          ["returned", "Pejabat Contoh 01", "definitive"],
+          ["closed", "Pejabat Contoh 02", "definitive"],
+          ["skipped", null, null],
+          ["closed", "Pejabat Contoh 04", "definitive"]
+        ]);
+      });
+    });
+
+    test("TST-013-4: nobody is named who may not decide the step: its creator, an executor, or who decided an earlier one", async () => {
+      await adminRolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          withCost: true,
+          executors: [
+            world.employments.execBidang,
+            world.employments.headBidang2
+          ]
+        });
+
+        // Both are appointed over the head of the unit, and neither may decide this order.
+        for (const user of [
+          world.users.creatorBidang,
+          world.users.headBidang2
+        ]) {
+          await appoint(
+            tx,
+            world.units.bidang,
+            user,
+            "unit_head",
+            "acting_absent"
+          );
+        }
+        // The finance verifier stands in for the secretary.
+        await appoint(
+          tx,
+          world.units.d0,
+          world.users.keuanganDinas,
+          "secretary",
+          "acting_absent"
+        );
+
+        expect((await holdersOf(tx, order.id)).slice(0, 3)).toEqual([
+          ["open", "Pejabat Contoh 01", "definitive"],
+          ["waiting", "Pejabat Contoh 03", "acting_absent"],
+          ["waiting", "Pejabat Contoh 03", "definitive"]
+        ]);
+
+        await decideAs(tx, world.users.headBidang, order.id, "approve");
+        await decideAs(tx, world.users.keuanganDinas, order.id, "approve");
+
+        // One person decides once per round (SOD-03), so the finance step waits for
+        // somebody who has not been appointed yet.
+        expect((await holdersOf(tx, order.id)).slice(1, 3)).toEqual([
+          ["approved", "Pejabat Contoh 03", "acting_absent"],
+          ["open", null, null]
+        ]);
+      });
+    });
+
+    test("TST-013-5: the order tells each reader whether they made it", async () => {
+      await rolledBack(async (tx) => {
+        const order = await submitFlow(tx, {
+          executors: [world.employments.headBidang2]
+        });
+        const mine: Record<string, boolean | undefined> = {};
+
+        for (const name of [
+          "creatorBidang",
+          "headBidang2",
+          "headBidang",
+          "auditor"
+        ] as const) {
+          const reader = await enter(
+            tx,
+            world.users[name],
+            "ssk.duty_orders.read"
+          );
+
+          mine[name] = (await getDutyOrder(tx, reader, order.id))?.createdByMe;
+        }
+
+        expect(mine).toEqual({
+          creatorBidang: true,
+          headBidang2: false,
+          headBidang: false,
+          auditor: false
+        });
       });
     });
   });

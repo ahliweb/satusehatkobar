@@ -551,6 +551,8 @@ export type SskDutyOrder = {
     roleLabel: string;
     openedAt: string;
   } | null;
+  /** Only its author changes, submits or cancels it, whatever else a reader may do. */
+  createdByMe: boolean;
   rowVersion: number;
 };
 

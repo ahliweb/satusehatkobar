@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "3e09b9c3ecdaa2b9aa916f938d26d44d1e37a302a6e9f168e43708407e1b3df2",
+  "contractSha256": "a28e71780a5fec3db0a5e3dff97d11be159833dfecab0c31a59075ec25681cbf",
   "summary": {
     "operations": 1129,
     "fixtures": 2737,
@@ -57894,7 +57894,7 @@
                   "unit": {
                     "id": "00000000-0000-4000-8000-000000000000",
                     "name": "example",
-                    "orgLevel": "example",
+                    "orgLevel": "dinas",
                     "letterCode": "example"
                   },
                   "title": "example",
@@ -57944,7 +57944,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -58023,7 +58023,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -58073,7 +58073,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -58155,7 +58155,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -58231,7 +58231,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -58306,7 +58306,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -58381,7 +58381,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "title": "example",
@@ -59509,7 +59509,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
@@ -59550,6 +59550,7 @@
                 "roleLabel": "example",
                 "openedAt": "2026-01-01T00:00:00Z"
               },
+              "createdByMe": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -59607,7 +59608,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
@@ -59648,6 +59649,7 @@
                 "roleLabel": "example",
                 "openedAt": "2026-01-01T00:00:00Z"
               },
+              "createdByMe": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -59681,7 +59683,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
@@ -59722,6 +59724,7 @@
                 "roleLabel": "example",
                 "openedAt": "2026-01-01T00:00:00Z"
               },
+              "createdByMe": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -59797,13 +59800,13 @@
               "steps": [
                 {
                   "stepNo": 1,
-                  "roleKey": "example",
+                  "roleKey": "unit_head",
                   "roleLabel": "example",
                   "unitName": "example",
                   "holderName": "example",
-                  "capacity": "example",
+                  "capacity": "definitive",
                   "state": "waiting",
-                  "skipReason": "example",
+                  "skipReason": "no_cost",
                   "isFinal": true
                 }
               ],
@@ -59860,7 +59863,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
@@ -59901,6 +59904,7 @@
                 "roleLabel": "example",
                 "openedAt": "2026-01-01T00:00:00Z"
               },
+              "createdByMe": true,
               "rowVersion": 1
             },
             "meta": {}
@@ -60161,13 +60165,13 @@
               "steps": [
                 {
                   "stepNo": 1,
-                  "roleKey": "example",
+                  "roleKey": "unit_head",
                   "roleLabel": "example",
                   "unitName": "example",
                   "holderName": "example",
-                  "capacity": "example",
+                  "capacity": "definitive",
                   "state": "waiting",
-                  "skipReason": "example",
+                  "skipReason": "no_cost",
                   "isFinal": true
                 }
               ],
@@ -60236,13 +60240,13 @@
               "steps": [
                 {
                   "stepNo": 1,
-                  "roleKey": "example",
+                  "roleKey": "unit_head",
                   "roleLabel": "example",
                   "unitName": "example",
                   "holderName": "example",
-                  "capacity": "example",
+                  "capacity": "definitive",
                   "state": "waiting",
-                  "skipReason": "example",
+                  "skipReason": "no_cost",
                   "isFinal": true
                 }
               ],
@@ -60291,7 +60295,7 @@
                   "unit": {
                     "id": "00000000-0000-4000-8000-000000000000",
                     "name": "example",
-                    "orgLevel": "example",
+                    "orgLevel": "dinas",
                     "letterCode": "example"
                   },
                   "canManage": true,
@@ -60329,7 +60333,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "canManage": true,
@@ -60436,7 +60440,7 @@
               "unit": {
                 "id": "00000000-0000-4000-8000-000000000000",
                 "name": "example",
-                "orgLevel": "example",
+                "orgLevel": "dinas",
                 "letterCode": "example"
               },
               "canManage": true,

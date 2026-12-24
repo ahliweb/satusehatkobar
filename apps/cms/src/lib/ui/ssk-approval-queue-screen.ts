@@ -519,7 +519,7 @@ export function mountSskApprovals(
     const content = el(
       "div",
       { id: "ssk-approval-content" },
-      ...detail.readOnlyChildren(order, view)
+      ...detail.readOnlyChildren(order, view, timeline)
     );
     const changed = timeline?.changedSections ?? [];
 
