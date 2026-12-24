@@ -18,7 +18,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-010 | UI-05, UI-07 | THR-006 | ALG-005 | TST-010-1, TST-010-2 | `sskDutyConflictCheck`, `sskDutyOrderSubmit` |
 | REQ-011 | UI-05, UI-06 | THR-005 | ALG-002 | TST-011-1, TST-011-2, TST-011-3 | `sskDutyOrderSubmit` |
 | REQ-012 | UI-06 | tidak ada | ALG-002 | TST-012-1, TST-012-2 | `sskDutyOrderCancel` |
-| REQ-013 | UI-04, UI-06 | THR-001 | tidak ada | TST-013-1, TST-013-2 | `sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline` |
+| REQ-013 | UI-04, UI-05, UI-06 | THR-001 | tidak ada | TST-013-1, TST-013-2, TST-013-3, TST-013-4, TST-013-5 | `sskDutyOrderList`, `sskDutyOrderGet`, `sskDutyOrderTimeline` |
 | REQ-014 | UI-05, UI-11 | THR-007 | ALG-003 | TST-014-1, TST-014-2 | `sskApprovalPreview`, `sskDutyOrderSubmit` |
 | REQ-015 | UI-06, UI-07 | THR-007 | ALG-003 | TST-015-1, TST-015-2 | `sskDutyOrderSubmit`, `sskApprovalPreview` |
 | REQ-016 | UI-07, UI-11 | THR-007 | ALG-003 | TST-016-1, TST-016-2 | `sskApprovalPolicyPublish`, `sskApprovalDecide` |
@@ -97,7 +97,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-002, REQ-003 |
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048, REQ-077, REQ-081 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
-| UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035, REQ-078, REQ-079, REQ-081 |
+| UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-013, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035, REQ-078, REQ-079, REQ-081 |
 | UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-005, REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036, REQ-081 |
 | UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-005, REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037, REQ-077, REQ-081 |
 | UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050, REQ-057, REQ-059, REQ-077, REQ-081 |

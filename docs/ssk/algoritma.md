@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.8`
+- Version: `v0.3.9`
 - Last updated: `2026-12-24`
-- Changeset: `ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -55,6 +55,8 @@ Diagram menunjukkan bahwa ST yang sudah terbit tidak dapat dibatalkan, hanya dic
 
 **Transaksi:** baris ST dikunci `FOR UPDATE`, versi dibandingkan, lalu putaran, langkah, peristiwa, dan audit ditulis bersama. Salah satu gagal berarti semua batal.
 
+**Garis waktu (REQ-013):** satu baris per perubahan status, dengan waktu, jabatan pelakunya, dan alasannya. Penerbitan satu baris, berapa pun SPD-nya. Mencabut ST tercatat beserta alasannya; mencabut satu SPD tidak mengubah status ST, jadi tidak ada di garis waktunya.
+
 ### ALG-003 Menyusun dan menjalankan langkah
 
 Masukan: kebijakan terbit untuk tingkat organisasi dengan `effective_from` terbesar yang tidak melewati hari ini, unit pembuat, dan ada tidaknya biaya.
@@ -67,6 +69,8 @@ Masukan: kebijakan terbit untuk tingkat organisasi dengan `effective_from` terbe
 6. Buka langkah pertama yang tidak dilewati.
 
 Pada setiap keputusan, pemegang jabatan diperiksa **lagi**, karena pejabat dapat berganti di antara pengajuan dan keputusan.
+
+**Nama pejabat di garis waktu.** Langkah yang sudah diputuskan menyebut yang memutuskannya. Langkah yang terbuka atau menunggu menyebut pemegang jabatannya hari ini menurut aturan yang sama dengan keputusannya: masa jabatan yang berlaku, Plt dan Plh lebih dulu, bukan pembuat, bukan pelaksana, dan belum memutuskan langkah lain di putaran itu. Bila tidak ada, namanya kosong dan layar meminta administrator menunjuk pengganti. Langkah yang ditutup tetap menyebut pejabat yang direncanakan saat pengajuan.
 
 **Menjalankan keputusan (S1/16).** Satu transaksi mengunci baris ST lalu baris langkah (urutan yang sama dengan pembatalan, supaya tidak saling menunggu), membaca ulang pemegang jabatan yang berlaku untuk jabatan dan unit langkah itu (Plt dan Plh didahulukan bila orangnya memegang lebih dari satu baris), menulis keputusan dengan baris pejabat itu sebagai bukti kapasitas, memindahkan langkah, lalu membuka langkah berikutnya yang masih menunggu atau, bila tidak ada, menyetujui ST. Pengembalian dan penolakan mengakhiri peninjauan dan menutup langkah yang tersisa. Keputusan yang menyebut sidik jari selain milik putaran berjalan ditolak sebagai `STALE_ROUND`, begitu pula langkah yang tidak lagi terbuka; langkah yang sudah diputuskan dijawab `ALREADY_DECIDED`. Pengajuan ulang menyusun putaran baru dari langkah 1; keputusan putaran lama tetap terbaca di garis waktu.
 
@@ -322,6 +326,11 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 6. **Badan permintaan** wajib UTF-8 yang utuh dan paling dalam delapan tingkat. Urutan bita yang rusak ditolak seperti JSON yang rusak.
 
 ## Changelog
+
+### 2026-12-24 - v0.3.9
+
+- ALG-002: garis waktu memuat satu baris per perubahan status, termasuk pencabutan ST beserta alasannya, dan satu baris untuk penerbitan (REQ-013, #287).
+- ALG-003: langkah yang belum diputuskan menyebut pemegang jabatan hari ini, bukan pejabat yang direncanakan saat pengajuan (#287).
 
 ### 2026-12-24 - v0.3.8
 
