@@ -47,6 +47,7 @@ import {
   rolledBack,
   seedApprovalWorld,
   seedOfficeHolder,
+  seedPerson,
   submit,
   TENANT,
   type ApprovalWorld
@@ -65,7 +66,8 @@ import {
 import { previewApprovalSteps } from "../../src/modules/ssk/application/duty-order-approval";
 import {
   getDutyOrder,
-  getDutyOrderTimeline
+  getDutyOrderTimeline,
+  type DutyOrderStatus
 } from "../../src/modules/ssk/application/duty-order-directory";
 import {
   cancelDutyOrder,
@@ -88,6 +90,7 @@ const DECIDE = "ssk.duty_decisions.approve";
 const REASON = "Alasan contoh yang cukup panjang.";
 
 let world: ApprovalWorld;
+let adminDinas: string;
 
 /** A superuser transaction that leaves nothing behind: no policy narrows what a query finds. */
 async function adminRolledBack(
@@ -106,19 +109,22 @@ async function adminRolledBack(
   }
 }
 
-/** Makes somebody stand in for the head of a unit. Returns their row in the register. */
+/** Makes somebody stand in for an official, the head of the unit by default. Returns the row of the register. */
 async function standIn(
   tx: Bun.SQL,
   unitId: string,
   userId: string,
-  from = "2026-03-01T00:00:00Z",
-  to = "2097-01-01T00:00:00Z"
+  {
+    roleKey = "unit_head",
+    from = "2026-03-01T00:00:00Z",
+    to = "2097-01-01T00:00:00Z"
+  }: { roleKey?: string; from?: string; to?: string } = {}
 ): Promise<string> {
   const rows = (await tx`
     INSERT INTO awcms_ssk_office_holders
       (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
        effective_from, effective_to, created_by)
-    VALUES (${TENANT}, ${unitId}::uuid, 'unit_head', ${userId}::uuid, 'acting_absent',
+    VALUES (${TENANT}, ${unitId}::uuid, ${roleKey}, ${userId}::uuid, 'acting_absent',
             'SK Contoh 02', ${from}, ${to}, ${world.users.auditor}::uuid)
     RETURNING id
   `) as { id: string }[];
@@ -144,6 +150,20 @@ function open(
 /** The orders that the request goes through because of its reader. */
 function ordersOf(ctx: SskActorContext): string[] {
   return ctx.settings.scopeDutyOrders.split(",").filter(Boolean).sort();
+}
+
+/** The orders of an official's request: by the query alone, and with the policies on top of it. */
+async function ordersOfOfficial(
+  tx: Bun.SQL,
+  userId: string
+): Promise<string[]> {
+  const byQuery = ordersOf(await open(tx, userId, READ));
+
+  await tx`SET LOCAL ROLE awcms_app`;
+  expect(ordersOf(await open(tx, userId, READ))).toEqual(byQuery);
+  await tx`RESET ROLE`;
+
+  return byQuery;
 }
 
 /** The orders that the policies open to the request. */
@@ -244,6 +264,14 @@ suite("ssk requests about some of the orders (issue #308)", () => {
       world.users.auditor,
       "commitment_officer"
     );
+    adminDinas = (
+      await seedPerson({
+        name: "Admin Contoh 01",
+        officeCode: "d0",
+        roles: ["ssk_admin_lembaga"],
+        employeeNo: "99700031"
+      })
+    ).userId;
   });
 
   afterEach(() => {
@@ -421,16 +449,6 @@ suite("ssk requests about some of the orders (issue #308)", () => {
     await adminRolledBack(async (tx) => {
       const { users, units } = world;
       const official = users.plhBidang;
-      /** By the query alone, and with the policies on top of it. */
-      const ordersOfOfficial = async () => {
-        const byQuery = ordersOf(await open(tx, official, READ));
-
-        await tx`SET LOCAL ROLE awcms_app`;
-        expect(ordersOf(await open(tx, official, READ))).toEqual(byQuery);
-        await tx`RESET ROLE`;
-
-        return byQuery;
-      };
       const leave = async (holderId: string) => {
         await tx`
           UPDATE awcms_ssk_office_holders
@@ -445,40 +463,77 @@ suite("ssk requests about some of the orders (issue #308)", () => {
 
       await decideAs(tx, official, decided, "approve");
       await decideAs(tx, users.headBidang, decidedByHead, "approve");
-      expect(await ordersOfOfficial()).toEqual([decided, decidedByHead].sort());
+      expect(await ordersOfOfficial(tx, official)).toEqual(
+        [decided, decidedByHead].sort()
+      );
 
       await leave(firstTerm);
       const laterOrder = await waitingOrder(tx);
       const elsewhere = await orderElsewhere(tx);
 
       // A term that has run out and one that is still to come open nothing.
-      await standIn(
-        tx,
-        units.bidang2,
-        official,
-        "2026-01-01T00:00:00Z",
-        "2026-02-01T00:00:00Z"
-      );
-      await standIn(
-        tx,
-        units.bidang2,
-        official,
-        "2098-01-01T00:00:00Z",
-        "2099-01-01T00:00:00Z"
-      );
-      expect(await ordersOfOfficial()).toEqual([decided]);
+      await standIn(tx, units.bidang2, official, {
+        from: "2026-01-01T00:00:00Z",
+        to: "2026-02-01T00:00:00Z"
+      });
+      await standIn(tx, units.bidang2, official, {
+        from: "2098-01-01T00:00:00Z",
+        to: "2099-01-01T00:00:00Z"
+      });
+      expect(await ordersOfOfficial(tx, official)).toEqual([decided]);
 
       // Another office opens its own orders beside what is left of the former one.
       const present = await standIn(tx, units.bidang2, official);
 
-      expect(await ordersOfOfficial()).toEqual([decided, elsewhere].sort());
+      expect(await ordersOfOfficial(tx, official)).toEqual(
+        [decided, elsewhere].sort()
+      );
 
       // A second term of the first office opens all of its orders again.
       await leave(present);
       await standIn(tx, units.bidang, official);
-      expect(await ordersOfOfficial()).toEqual(
+      expect(await ordersOfOfficial(tx, official)).toEqual(
         [decided, decidedByHead, laterOrder].sort()
       );
+    });
+  });
+
+  test("REQ-013: so does who held an office whose term ran out, also while they hold another one of the same unit", async () => {
+    await adminRolledBack(async (tx) => {
+      const { users, units } = world;
+      // Signs the travel orders of the dinas before, during and after this.
+      const official = users.plhBidang;
+      const term = await standIn(tx, units.d0, official, {
+        roleKey: "secretary"
+      });
+      const decided = await waitingOrder(tx);
+      const decidedBySecretary = await waitingOrder(tx);
+
+      for (const [order, secretary] of [
+        [decided, official],
+        [decidedBySecretary, users.sekretaris]
+      ] as const) {
+        for (const decider of [users.headBidang, secretary]) {
+          await decideAs(tx, decider, order, "approve");
+          await endRequest(tx);
+        }
+      }
+
+      expect(await ordersOfOfficial(tx, official)).toEqual(
+        [decided, decidedBySecretary].sort()
+      );
+
+      // No time passes in a transaction, so the end of the term moves. The guard of the
+      // register refuses that to everybody else.
+      await tx`SET LOCAL session_replication_role = replica`;
+      await tx`
+        UPDATE awcms_ssk_office_holders
+        SET effective_to = now() - interval '1 second'
+        WHERE id = ${term}::uuid
+      `;
+      await tx`SET LOCAL session_replication_role = origin`;
+
+      expect(await ordersOfOfficial(tx, official)).toEqual([decided]);
     });
   });
 
@@ -537,10 +592,10 @@ suite("ssk requests about some of the orders (issue #308)", () => {
   test("REQ-033: every role reads the same of an order in every state, whether the request names it or goes through all of its orders", async () => {
     const { users, units, employments } = world;
 
-    /** One order in each state an order can be in. The three with letters have a cost. */
+    /** One order in each state an order can be in. Those with letters have a cost. */
     async function ordersInEveryState(
       tx: Bun.TransactionSQL
-    ): Promise<Record<string, string>> {
+    ): Promise<Record<DutyOrderStatus, string>> {
       const draft = await makeDraft(tx, users.creatorBidang, units.bidang);
       const waiting = await waitingOrder(tx);
       const returned = await waitingOrder(tx);
@@ -583,6 +638,7 @@ suite("ssk requests about some of the orders (issue #308)", () => {
 
       for (const executor of [
         employments.execBidang,
+        (await employmentOf(tx, users.creatorBidang)).id,
         employments.headBidang2
       ]) {
         const order = await waitingOrder(tx, { executor, withCost: true });
@@ -614,7 +670,7 @@ suite("ssk requests about some of the orders (issue #308)", () => {
         withLetters.push(order);
       }
 
-      const [issued, revoked] = withLetters as [string, string];
+      const [issued, signed, revoked] = withLetters as [string, string, string];
       const final = await open(tx, users.kadis, "ssk.documents.revoke");
       const letter = (await listDocumentsOfOrder(tx, final, revoked))![0]!;
       const revocation = await revokeDocument(tx, final, letter.id, REASON);
@@ -625,14 +681,37 @@ suite("ssk requests about some of the orders (issue #308)", () => {
 
       await endRequest(tx);
 
+      // What the scan of the signed letters leaves behind. It works in a transaction of
+      // its own, with a file store, so only its result is written here.
+      await tx`SET LOCAL session_replication_role = replica`;
+      await tx`
+        INSERT INTO awcms_ssk_document_files
+          (tenant_id, document_id, document_content_sha256, storage_key, file_sha256,
+           byte_size, scan_status, scanned_at, created_by)
+        SELECT tenant_id, id, content_sha256, 'contoh/' || id, repeat('a', 64), 1000,
+               'clean', now(), ${users.operatorDinas}::uuid
+        FROM awcms_ssk_documents
+        WHERE duty_order_id = ${signed}::uuid
+      `;
+      await tx`
+        UPDATE awcms_ssk_documents SET status = 'signed'
+        WHERE duty_order_id = ${signed}::uuid
+      `;
+      await tx`
+        UPDATE awcms_ssk_duty_orders SET status = 'signed'
+        WHERE id = ${signed}::uuid
+      `;
+      await tx`SET LOCAL session_replication_role = origin`;
+
       return {
         draft: draft.id,
-        waiting,
+        in_review: waiting,
         returned,
         rejected,
         approved,
         cancelled: cancelled.id,
         issued,
+        signed,
         revoked
       };
     }
@@ -668,24 +747,28 @@ suite("ssk requests about some of the orders (issue #308)", () => {
       };
     }
 
-    await rolledBack(async (tx) => {
+    await adminRolledBack(async (tx) => {
       const orders = await ordersInEveryState(tx);
+      const readers = {
+        creatorBidang: users.creatorBidang,
+        headBidang: users.headBidang,
+        sekretaris: users.sekretaris,
+        keuanganDinas: users.keuanganDinas,
+        kadis: users.kadis,
+        headBidang2: users.headBidang2,
+        operatorDinas: users.operatorDinas,
+        adminDinas,
+        auditor: users.auditor,
+        kapus: users.kapus
+      };
       const seen: Record<string, string[]> = {};
 
-      for (const reader of [
-        "creatorBidang",
-        "headBidang",
-        "sekretaris",
-        "keuanganDinas",
-        "kadis",
-        "headBidang2",
-        "operatorDinas",
-        "auditor",
-        "kapus"
-      ] as const) {
+      await tx`SET LOCAL ROLE awcms_app`;
+
+      for (const [reader, userId] of Object.entries(readers)) {
         for (const [state, id] of Object.entries(orders)) {
-          const before = await read(tx, users[reader], id);
-          const named = await read(tx, users[reader], id, { dutyOrderId: id });
+          const before = await read(tx, userId, id);
+          const named = await read(tx, userId, id, { dutyOrderId: id });
 
           expect({ reader, state, ...named }).toEqual({
             reader,
@@ -694,33 +777,29 @@ suite("ssk requests about some of the orders (issue #308)", () => {
           });
 
           if (named.order) {
+            expect(named.order.status).toBe(state as DutyOrderStatus);
             (seen[reader] ??= []).push(state);
           }
         }
       }
 
-      const everyState = Object.keys(orders);
-
       // Who reads which order at all, so that the comparison is not one of empty answers.
       // The steps after the one that sent an order back or refused it are closed with it.
-      const afterTheHead = [
-        "returned",
-        "rejected",
-        "approved",
-        "issued",
-        "revoked"
-      ];
+      const everyState = Object.keys(orders);
+      const handedIn = everyState.filter(
+        (state) => state !== "draft" && state !== "cancelled"
+      );
+      const pastTheHead = handedIn.filter((state) => state !== "in_review");
 
       expect(seen).toEqual({
         creatorBidang: everyState,
-        headBidang: everyState.filter(
-          (state) => state !== "draft" && state !== "cancelled"
-        ),
-        sekretaris: afterTheHead,
+        headBidang: handedIn,
+        sekretaris: pastTheHead,
         keuanganDinas: everyState,
-        kadis: afterTheHead,
+        kadis: pastTheHead,
         headBidang2: ["revoked"],
         operatorDinas: everyState,
+        adminDinas: everyState,
         auditor: everyState
       });
     });

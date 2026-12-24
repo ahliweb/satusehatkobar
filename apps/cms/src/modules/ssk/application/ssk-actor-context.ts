@@ -267,7 +267,9 @@ async function handledOrders(
  * one. PostgreSQL goes through the ids that a request carries again for each policy in a
  * statement, and while it only plans it; for an official of some years that takes longer than
  * to run it (issue #308). Until the read is done the request carries the ids of these orders
- * alone. They are put back only then: a failed statement ends the transaction anyway.
+ * alone. All of them come back only after a read that succeeded: a statement that failed has
+ * ended the transaction, and a request that went on after another failure would see fewer
+ * orders, never more.
  */
 export async function withinOrders<T>(
   tx: Bun.SQL,

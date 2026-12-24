@@ -66,6 +66,30 @@ describe("a request says which duty orders it is about", () => {
     ]);
   });
 
+  test("and what it names is what its address names", () => {
+    expect(
+      callsOf("enterSskActorContext").flatMap(({ file, args }) => {
+        const about = args.match(/\babout: (.+)/)?.[1];
+
+        return about ? [[file, about]] : [];
+      })
+    ).toEqual([
+      [
+        "approval-tasks/[taskId]/decisions.ts",
+        "{ approvalStepId: prepared.taskId }"
+      ],
+      ["approval-tasks/index.ts", "{ openSteps: true }"],
+      [
+        "duty-orders/[dutyOrderId]/costs.ts",
+        "{ dutyOrderId: prepared.dutyOrderId }"
+      ],
+      [
+        "duty-orders/[dutyOrderId]/documents.ts",
+        "{ dutyOrderId: prepared.dutyOrderId }"
+      ]
+    ]);
+  });
+
   test("of the reads of duty orders, only the list asks for all of them", () => {
     const calls = callsOf("openDutyOrderReadContext");
 
