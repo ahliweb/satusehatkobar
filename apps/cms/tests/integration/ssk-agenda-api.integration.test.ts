@@ -418,6 +418,14 @@ const fieldsOf = (body: Envelope): string[] =>
 
 const REASON = "Kegiatan ditunda ke triwulan berikutnya.";
 
+async function officeOf(unitId: string): Promise<string> {
+  const rows = (await admin()`
+    SELECT office_id FROM awcms_ssk_units WHERE id = ${unitId}::uuid
+  `) as { office_id: string }[];
+
+  return rows[0]!.office_id;
+}
+
 /** When the history says that the agenda came into its present status. */
 async function lastMoveAt(agendaId: string) {
   const rows = (await admin()`
@@ -807,6 +815,25 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
         fx.units.a
       );
     });
+
+    test("a draft moves to another unit that the creator reaches", async () => {
+      if (!handlerReady) return;
+      const below = await seedUnit(
+        await seedOffice("pustu-a", await officeOf(fx.units.a)),
+        "pustu",
+        "PST-A",
+        fx.auditor.userId
+      );
+      const created = (await create(fx.empA1, body())).body.data!;
+      const moved = await patch(
+        fx.empA1,
+        created.id,
+        body({ unitId: below, rowVersion: 1 })
+      );
+
+      expect(moved.status).toBe(200);
+      expect(moved.body.data!.unit.id).toBe(below);
+    });
   });
 
   // --- REQ-002 ------------------------------------------------------------------------------
@@ -1195,14 +1222,11 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
 
     test("TST-082-5: an office alone is not enough: without the permission to confirm, a proposal does not wait for its holder", async () => {
       if (!handlerReady) return;
-      const [unit] = (await admin()`
-        SELECT office_id FROM awcms_ssk_units WHERE id = ${fx.units.a}::uuid
-      `) as { office_id: string }[];
       const holder = await seedActor(
         "holdernokey",
         [{ roleCode: "ssk_pegawai", keys: PEGAWAI_KEYS }],
         "Pejabat Contoh 05",
-        unit!.office_id
+        await officeOf(fx.units.a)
       );
 
       await seedOfficeHolder(
@@ -1221,6 +1245,33 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
       expect(await waiting(fx.headA, "TST-082-5")).toEqual([
         "TST-082-5 tanpa izin"
       ]);
+    });
+
+    test("TST-082-5: an agenda sent back does not wait for a creator who may no longer change it", async () => {
+      if (!handlerReady) return;
+      const title = "Pembuat pindah peran";
+      const creator = await seedActor(
+        "movedon",
+        [{ roleCode: "ssk_pegawai", keys: PEGAWAI_KEYS }],
+        "Pegawai Contoh 05",
+        await officeOf(fx.units.a)
+      );
+
+      await sendBack(fx.headA, await makeProposed(creator, { title }));
+      expect(await waiting(creator, title)).toEqual([title]);
+
+      // The creator has left the employee role and still reads every agenda.
+      await admin()`
+        UPDATE awcms_access_policies p SET role_id = r.id
+        FROM awcms_roles r
+        WHERE r.tenant_id = p.tenant_id AND r.role_code = 'ssk_auditor'
+          AND p.tenant_user_id = ${creator.userId}::uuid
+      `;
+      expect(
+        (await list(creator, `search=${encodeURIComponent(title)}`)).body.data!
+          .items
+      ).toHaveLength(1);
+      expect(await waiting(creator, title)).toEqual([]);
     });
 
     test("TST-082-2: an agenda sent back waits for its creator since that moment, until it is proposed again", async () => {
