@@ -42,9 +42,10 @@
  *   `ssk-document-api.integration.test.ts`, `ssk-signed-file-db.integration.test.ts`
  *   and `ssk-file-scan.integration.test.ts` (TST-025-2 and the attacks that must
  *   fail).
- * - Who signs a travel order (TST-050-1, TST-050-2) and the cost step of the form are
- *   proved by `ssk-document-api.integration.test.ts` and the mock suite. The costs of
- *   the one costed order here (TST-026-1) are written through the API.
+ * - Who signs a travel order (TST-050-1, TST-050-2) is proved by
+ *   `ssk-issuance-db.integration.test.ts` and the mock suite, and the cost step of the
+ *   form by `admin-ssk-duty-orders.e2e.ts`. The costs of the one costed order here
+ *   (TST-026-1) are written through the API.
  * - The print form is the API's page, opened in its own tab; here it is fetched with
  *   the reader's session and its text is read (TST-049-1, TST-028-1).
  *
@@ -765,7 +766,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(rows[1]!.value - rows[0]!.value).toBe(1);
   });
 
-  test("REQ-023, REQ-026, REQ-028 TST-026-1: the letter office issues an order with a cost and three executors: one ST and an SPD for each, in the order of the executors, and revoking the ST ends them all", async ({
+  test("REQ-023, REQ-026, REQ-028 TST-026-1: the letter office issues an order with a cost and three executors: one ST and an SPD for each, in the order of the executors, and revoking the signed ST ends them all", async ({
     page
   }) => {
     const names = ["Satu", "Dua", "Tiga"].map(
@@ -818,6 +819,23 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
       ).toContainText(
         `Surat Perintah Perjalanan Dinas (SPD) untuk ${names[index]} ${world.run}`
       );
+    }
+
+    // The scan of the ST signs the ST alone: a travel order waits for its own.
+    const uploaded = await api(
+      operator,
+      "POST",
+      `/api/v1/ssk/documents/${st!.id}/signed-files`,
+      undefined,
+      { raw: new Uint8Array(pdfOf("tst-026-1", 4096)) }
+    );
+
+    expect(uploaded.status).toBe(201);
+    await scan(fakeCleanScanner());
+    expect(await statusOfDocument(st!.id)).toBe("signed");
+
+    for (const row of travel) {
+      expect(await statusOfDocument(row.id)).toBe("issued");
     }
 
     await signIn(page, finalApprover);
