@@ -19,11 +19,15 @@
  *    institution (create, fill, submit, decide, issue), so the read stages meet rows
  *    in every state: waiting for the head, waiting for the final approver, approved,
  *    issued. The latencies of these writes made while the laboratories are seeded in parallel are reported too.
- * 4. Runs the stages (`--stage name:rate:seconds`, default: peak hour, a burst of ten
+ * 4. With `--history <n>`, copies the issued ones into `n` finished orders of the past
+ *    year (`ssk-load-history.ts`), half of them in the first institution.
+ * 5. Times each read of that institution on its own, `--each` times (default 20): the
+ *    employee, the two officials, the letter office, and an auditor who reads everything.
+ * 6. Runs the stages (`--stage name:rate:seconds`, default: peak hour, a burst of ten
  *    times and the ten-times-burst limit of `docs/ssk/system-design.md` section 6).
  *    Arrivals are open-loop at a fixed rate; each arrival picks one of the 200 users
  *    and one read that user's role makes, with the weights below.
- * 5. Prints a Markdown report and, with `--json`, the raw result.
+ * 7. Prints a Markdown report and, with `--json`, the raw result.
  *
  * ## What the numbers are
  *
@@ -34,7 +38,7 @@
  *
  * Usage:
  *   DATABASE_URL=postgres://... bun run ssk:load -- --base-url http://127.0.0.1:4321
- *     [--tenant-id <uuid>] [--labs 20] [--orders-per-lab 15]
+ *     [--tenant-id <uuid>] [--labs 20] [--orders-per-lab 15] [--history 4000] [--each 20]
  *     [--stage peak:1.5:60 --stage burst:15:30 ...] [--warmup 10] [--json <file>]
  *     [--note "free text about the host"]
  */
@@ -42,6 +46,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import os from "node:os";
 
+import { growHistory } from "./ssk-load-history";
 import {
   DEFAULT_STAGES,
   NFR_01_ACTIVE_USERS,
@@ -49,10 +54,13 @@ import {
   assertLoopbackDatabaseUrl,
   parseStage,
   pickWeighted,
+  renderOneByOne,
   renderReport,
+  splitHistory,
   summarize,
   summarizeStage,
   type LoadReport,
+  type OneByOneRow,
   type Sample,
   type StageSpec
 } from "./ssk-load-lib";
@@ -89,7 +97,15 @@ const OPERATOR_KEYS = [
   "ssk.office_holders.read"
 ] as const;
 
-type Role = "employee" | "official" | "operator";
+const AUDITOR_KEYS = [
+  "ssk.units.read",
+  "ssk.agendas.read",
+  "ssk.duty_orders.read",
+  "ssk.duty_costs.read",
+  "ssk.documents.read"
+] as const;
+
+type Role = "employee" | "official" | "operator" | "auditor";
 
 type User = SskActor & {
   role: Role;
@@ -121,6 +137,8 @@ type Options = {
   tenantId: string | null;
   labs: number;
   ordersPerLab: number;
+  history: number;
+  each: number;
   stages: StageSpec[];
   warmupSeconds: number;
   jsonPath: string | null;
@@ -188,6 +206,8 @@ function parseArgs(argv: string[]): Options {
     tenantId: values.get("--tenant-id") ?? process.env.E2E_TENANT_ID ?? null,
     labs: number("--labs", 20, 1, 100),
     ordersPerLab: number("--orders-per-lab", 15, 1, 500),
+    history: number("--history", 0, 0, 100_000),
+    each: number("--each", 20, 0, 1000),
     stages: stages.length > 0 ? stages : [...DEFAULT_STAGES],
     warmupSeconds: number("--warmup", 10, 0, 600),
     jsonPath: values.get("--json") ?? null,
@@ -264,11 +284,7 @@ function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-async function seedWorld(
-  options: Options,
-  tenantId: string,
-  seedSamples: Sample[]
-) {
+async function seedWorld(options: Options, tenantId: string) {
   const world = await seedSskWorld(options.databaseUrl, tenantId);
   const sql = world.sql;
   const labs: Lab[] = [];
@@ -383,6 +399,18 @@ async function seedWorld(
     });
   }
 
+  // Not one of the active users of the stages: nobody reads more than an auditor.
+  const auditor: User = {
+    ...(await world.addActor({
+      label: "auditor",
+      displayName: `Auditor Contoh ${world.run}`,
+      roles: [{ roleCode: "ssk_auditor", keys: AUDITOR_KEYS }],
+      officeId: world.offices.dinas
+    })),
+    role: "auditor",
+    lab: 0
+  };
+
   // One flow for the level of the laboratories and one letter template for the tenant.
   await seedPublishedPolicy(sql, {
     tenantId,
@@ -411,7 +439,7 @@ async function seedWorld(
     ]
   });
 
-  return { world, labs, seedSamples };
+  return { world, labs, auditor };
 }
 
 /** Writes the duty orders of one laboratory through the real API, in the order a person would. */
@@ -610,8 +638,9 @@ type Who = { lab: Lab; user: User; random: () => number };
 /**
  * The reads of each role, with the weight of each in that role's traffic. They are the
  * list and detail reads of the screens in S1 (`docs/ssk/ux.md`): the home and the queue
- * of an official, the list and the detail of an employee, the letters of the letter
- * office. Weights are a judgement, stated here and in the report, not a measured mix.
+ * of an official, the lists, the detail and the executor picker of an employee, the
+ * letters of the letter office. Weights are a judgement, stated here and in the report,
+ * not a measured mix. An auditor is no part of the mix and only timed one read at a time.
  */
 const READS: Record<Role, Read[]> = {
   employee: [
@@ -619,6 +648,21 @@ const READS: Record<Role, Read[]> = {
       operation: "duty-orders:list",
       weight: 4,
       path: () => "/api/v1/ssk/duty-orders?mine=true&limit=25"
+    },
+    {
+      operation: "duty-orders:search",
+      weight: 1,
+      path: () => "/api/v1/ssk/duty-orders?mine=true&limit=25&search=Contoh"
+    },
+    {
+      operation: "duty-orders:waiting",
+      weight: 1,
+      path: () => "/api/v1/ssk/duty-orders?awaitingMe=true&limit=50"
+    },
+    {
+      operation: "staff:search",
+      weight: 1,
+      path: () => "/api/v1/ssk/staff?search=Contoh&limit=25"
     },
     {
       operation: "duty-orders:get",
@@ -640,6 +684,11 @@ const READS: Record<Role, Read[]> = {
       path: () => "/api/v1/ssk/approval-tasks?limit=25"
     },
     {
+      operation: "duty-orders:list",
+      weight: 2,
+      path: () => "/api/v1/ssk/duty-orders?limit=25"
+    },
+    {
       operation: "duty-orders:get",
       weight: 3,
       path: (who) => orderPath(who, "")
@@ -657,6 +706,11 @@ const READS: Record<Role, Read[]> = {
       path: () => "/api/v1/ssk/document-numbers?limit=25"
     },
     {
+      operation: "duty-orders:waiting",
+      weight: 2,
+      path: () => "/api/v1/ssk/duty-orders?awaitingMe=true&limit=50"
+    },
+    {
       operation: "duty-orders:documents",
       weight: 4,
       path: (who) => orderPath(who, "/documents")
@@ -672,6 +726,29 @@ const READS: Record<Role, Read[]> = {
           : `/api/v1/ssk/documents/${issued[Math.floor(random() * issued.length)]!.documentId}`;
       }
     }
+  ],
+  auditor: [
+    {
+      operation: "duty-orders:list",
+      weight: 1,
+      path: () => "/api/v1/ssk/duty-orders?limit=25"
+    },
+    {
+      operation: "duty-orders:search",
+      weight: 1,
+      path: () => "/api/v1/ssk/duty-orders?limit=25&search=Contoh"
+    },
+    {
+      operation: "duty-orders:get",
+      weight: 1,
+      path: (who) => orderPath(who, "")
+    },
+    {
+      operation: "duty-orders:timeline",
+      weight: 1,
+      path: (who) => orderPath(who, "/timeline")
+    },
+    { operation: "agendas:list", weight: 1, path: () => "/api/v1/ssk/agendas" }
   ]
 };
 
@@ -704,6 +781,56 @@ function orderPath({ lab, user, random }: Who, suffix: string): string | null {
   const order = readable[Math.floor(random() * readable.length)]!;
 
   return `/api/v1/ssk/duty-orders/${order.id}${suffix}`;
+}
+
+/** Times every read of the first institution, where half of the history is. */
+async function timeOneByOne(
+  options: Options,
+  tenantId: string,
+  lab: Lab,
+  auditor: User
+): Promise<OneByOneRow[]> {
+  const readers: [string, User][] = [
+    ["employee", lab.employees[0]!],
+    ["head", lab.head],
+    ["final approver", lab.chief],
+    ["letter office", lab.operator],
+    ["auditor", auditor]
+  ];
+  const rows: OneByOneRow[] = [];
+
+  for (const [reader, user] of readers) {
+    for (const { operation, path } of READS[user.role]) {
+      const samples: Sample[] = [];
+
+      // The first two requests warm the connection up and are not counted.
+      for (let n = -2; n < options.each; n += 1) {
+        const target = path({ lab, user, random: Math.random });
+
+        if (target === null) {
+          break;
+        }
+
+        const { status, ms } = await http(
+          options,
+          tenantId,
+          user,
+          "GET",
+          target
+        );
+
+        if (n >= 0) {
+          samples.push({ operation, status, ms });
+        }
+      }
+
+      if (samples.length > 0) {
+        rows.push({ reader, summary: summarize(operation, samples) });
+      }
+    }
+  }
+
+  return rows;
 }
 
 async function runStage(
@@ -819,12 +946,25 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
   const tenantId = options.tenantId ?? (await createTenant(options));
   const seedSamples: Sample[] = [];
-  const { world, labs } = await seedWorld(options, tenantId, seedSamples);
+  const { world, labs, auditor } = await seedWorld(options, tenantId);
 
   try {
     await Promise.all(
       labs.map((lab) => seedOrders(options, tenantId, lab, seedSamples))
     );
+
+    if (options.history > 0) {
+      const copies = splitHistory(options.history, labs.length);
+
+      await growHistory(
+        world.sql,
+        labs.map((lab, index) => ({
+          unitId: lab.unitId,
+          copies: copies[index]!,
+          writers: lab.employees.map((employee) => employee.tenantUserId)
+        }))
+      );
+    }
 
     const users: User[] = labs.flatMap((lab) => [
       lab.head,
@@ -869,6 +1009,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       );
     }
 
+    const oneByOne =
+      options.each > 0
+        ? await timeOneByOne(options, tenantId, labs[0]!, auditor)
+        : [];
     const stages = [];
 
     for (const stage of options.stages) {
@@ -900,6 +1044,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         laboratories: labs.length,
         "duty orders seeded by this run": orders,
         "issued ST seeded by this run": documents,
+        "finished orders copied by this run": options.history,
         "duty orders in the tenant": totals.orders,
         "approval steps in the tenant": totals.steps,
         "decisions in the tenant": totals.decisions,
@@ -911,6 +1056,11 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     };
 
     console.log(renderReport(report));
+
+    if (oneByOne.length > 0) {
+      console.log(renderOneByOne(oneByOne, options.each));
+    }
+
     console.log(
       "### Seeding writes (the laboratories in parallel, one request at a time within each)\n"
     );
@@ -930,7 +1080,11 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     if (options.jsonPath) {
       writeFileSync(
         options.jsonPath,
-        JSON.stringify({ report, seedSamples: seedSamples.length }, null, 2)
+        JSON.stringify(
+          { report, oneByOne, seedSamples: seedSamples.length },
+          null,
+          2
+        )
       );
     }
 

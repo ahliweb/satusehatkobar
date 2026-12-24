@@ -267,6 +267,54 @@ export function pickWeighted(weights: readonly number[], unit: number): number {
   return weights.length - 1;
 }
 
+/**
+ * How many of the copied orders each institution gets. Half go to the first one: the
+ * reads are slowest where the most orders are, so there is where they are timed.
+ */
+export function splitHistory(total: number, institutions: number): number[] {
+  const others = institutions - 1;
+  const spread = others === 0 ? 0 : Math.floor(total / 2);
+
+  return Array.from({ length: institutions }, (_, index) =>
+    index === 0
+      ? total - spread
+      : Math.floor(spread / others) + (index <= spread % others ? 1 : 0)
+  );
+}
+
+export type OneByOneRow = { reader: string; summary: OperationSummary };
+
+/** The reads of the busiest institution, each timed on its own while nothing else runs. */
+export function renderOneByOne(
+  rows: readonly OneByOneRow[],
+  times: number
+): string {
+  const named = (chosen: readonly OneByOneRow[]) =>
+    chosen.map((row) => `${row.reader} ${row.summary.operation}`).join(", ");
+  const slow = rows.filter((row) => row.summary.p95 > NFR_01_P95_MS);
+  const refused = rows.filter((row) => row.summary.failed > 0);
+  const lines = [
+    `### Each read of the busiest institution, one request at a time (${times} times)`,
+    "",
+    "| Reader | Read | p50 ms | p95 ms | Max ms | Failed |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...rows.map(
+      ({ reader, summary }) =>
+        `| ${reader} | ${summary.operation} | ${summary.p50} | ${summary.p95} | ${summary.max} | ${summary.failed} |`
+    ),
+    "",
+    slow.length === 0
+      ? `None of the ${rows.length} reads has a p95 above ${NFR_01_P95_MS} ms (NFR-01, OD-12) in this local measurement.`
+      : `${slow.length} of the ${rows.length} reads ${slow.length === 1 ? "has" : "have"} a p95 above ${NFR_01_P95_MS} ms: ${named(slow)}.`,
+    ...(refused.length > 0
+      ? [`Not every request answered 2xx: ${named(refused)}.`]
+      : []),
+    ""
+  ];
+
+  return lines.join("\n");
+}
+
 export type LoadReport = {
   startedAt: string;
   build: string;
