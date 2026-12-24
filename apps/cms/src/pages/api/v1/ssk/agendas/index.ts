@@ -35,7 +35,8 @@ type ListPrepared = { list: ListParams; filters: AgendaListFilters };
  * narrows by status and `search` matches the title and the place. `awaitingMe=true`
  * leaves only the agendas on which the caller has the next move, the longest wait first
  * (REQ-082). Each row says whether the caller created it (`createdByMe`), what they may do
- * with it (`mayDecide`, `mayCreateDutyOrder`) and how many duty orders are active on it.
+ * with it (`mayDecide`, `mayCreateDutyOrder`), whether its unit is still active
+ * (`unitActive`) and how many duty orders are active on it.
  * The scope is applied by the query and again by row level security, so an employee of one
  * unit never sees another unit's agendas (TST-003-1).
  */

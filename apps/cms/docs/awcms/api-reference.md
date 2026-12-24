@@ -23047,16 +23047,17 @@ Gated by `ssk.units.manage`. Records a position from `effectiveFrom`, a calendar
 - **operationId**: `sskUnitList`
 - **Security**: bearerAuth + tenantHeader
 
-Gated by `ssk.units.read`. The units inside the caller's scope (own institution; a puskesmas is an institution of its own), newest first, keyset paginated, applied by the query and by the row level security policy of sql/9005. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml.
+Gated by `ssk.units.read`. The units inside the caller's scope (own institution; a puskesmas is an institution of its own), newest first, keyset paginated. With `mayCreate` only the active units for which the caller may create an agenda or a duty order. The scope is applied by the query and by the row level security policy of sql/9005. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml.
 
 **Parameters**
 
-| Name               | In     | Required | Type                   | Description |
-| ------------------ | ------ | -------- | ---------------------- | ----------- |
-| `search`           | query  | no       | string                 |             |
-| `cursor`           | query  | no       | string                 |             |
-| `limit`            | query  | no       | enum(`10`, `25`, `50`) |             |
-| `X-Correlation-ID` | header | no       | string                 |             |
+| Name               | In     | Required | Type                         | Description                                                                                                                                                                                                                |
+| ------------------ | ------ | -------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search`           | query  | no       | string                       |                                                                                                                                                                                                                            |
+| `cursor`           | query  | no       | string                       |                                                                                                                                                                                                                            |
+| `limit`            | query  | no       | enum(`10`, `25`, `50`)       |                                                                                                                                                                                                                            |
+| `mayCreate`        | query  | no       | enum(`agenda`, `duty_order`) | `agenda`: only the active units within the reach of the caller's `ssk.agendas.create`. `duty_order`: the same for `ssk.duty_orders.create`. The list is empty when there is none. Without it, every unit the caller reads. |
+| `X-Correlation-ID` | header | no       | string                       |                                                                                                                                                                                                                            |
 
 **Responses**
 

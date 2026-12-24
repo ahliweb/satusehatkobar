@@ -625,6 +625,51 @@ suite("ssk master data HTTP surface (issue S1/03)", () => {
     }
   });
 
+  test("TST-001-3, TST-006-3: with `mayCreate` an employee reads only the units they may write for", async () => {
+    if (!handlerReady) return;
+    const read = async (token: string, query?: string) => {
+      const list = await call<{ items: Unit[] }>(
+        listUnits,
+        "GET",
+        "/api/v1/ssk/units",
+        token,
+        { query }
+      );
+
+      expect(list.status).toBe(200);
+
+      return list.body.data!.items.map(({ id }) => id).sort();
+    };
+    const { d0, sek, bid } = fx.units;
+
+    expect(await read(fx.pegawai.token)).toEqual([d0, sek, bid].sort());
+    for (const what of ["agenda", "duty_order"]) {
+      expect(await read(fx.pegawai.token, `mayCreate=${what}`)).toEqual([bid]);
+      // The search narrows it further, and an administrator writes neither.
+      expect(
+        await read(fx.pegawai.token, `mayCreate=${what}&search=sek`)
+      ).toEqual([]);
+      expect(await read(fx.dinasAdmin.token, `mayCreate=${what}`)).toEqual([]);
+    }
+  });
+
+  test("any other `mayCreate` is 400 on the field", async () => {
+    if (!handlerReady) return;
+    const list = await call(
+      listUnits,
+      "GET",
+      "/api/v1/ssk/units",
+      fx.pegawai.token,
+      { query: "mayCreate=surat" }
+    );
+
+    expect(list.status).toBe(400);
+    expect(list.body.error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      details: { fields: [{ field: "mayCreate" }] }
+    });
+  });
+
   test("a pegawai holds only units.read: the writes and the holder register are 403", async () => {
     if (!handlerReady) return;
     const list = await call<{ items: Unit[] }>(

@@ -6,6 +6,7 @@ import {
   prepareWrite,
   replayJson,
   runIdempotent,
+  validationFailed,
   writeRateLimitRefusal,
   type ListParams
 } from "../../../../../modules/ssk/application/master-data-support";
@@ -18,19 +19,37 @@ import {
 } from "../../../../../modules/ssk/application/unit-directory";
 import {
   MASTER_DATA_MESSAGES,
+  validateUnitListQuery,
   validateUnitWrite,
+  type UnitPurpose,
   type UnitWriteInput
 } from "../../../../../modules/ssk/domain/master-data-validation";
 import { SSK_GUARDS } from "../../../../../modules/ssk/domain/ssk-permissions";
 
+type ListPrepared = ListParams & { mayCreate: UnitPurpose | null };
+
 /**
  * `GET /api/v1/ssk/units` (`sskUnitList`) - the units in the caller's
  * `ssk.units.read` scope, newest first, keyset paginated. The scope is applied by
- * the query and again by the database policy.
+ * the query and again by the database policy. `mayCreate=agenda` or
+ * `mayCreate=duty_order` leaves only the active units for which the caller may create
+ * one, the units a form offers (REQ-001, REQ-006, ALG-007 step 8).
  */
-export const GET = defineTenantRoute<ListParams>({
+export const GET = defineTenantRoute<ListPrepared>({
   workClass: "interactive",
-  prepare: ({ url }) => parseListParams(url),
+  prepare: ({ url }) => {
+    const list = parseListParams(url);
+
+    if (list instanceof Response) {
+      return list;
+    }
+
+    const filters = validateUnitListQuery(url);
+
+    return filters.valid
+      ? { ...list, ...filters.value }
+      : validationFailed(filters.errors);
+  },
   authorize: SSK_GUARDS.units.read,
   handler: async ({ tx, tenantId, auth, prepared }) => {
     const ctx = await enterSskActorContext(tx, {
@@ -43,7 +62,11 @@ export const GET = defineTenantRoute<ListParams>({
       await listUnits(
         tx,
         ctx,
-        { search: prepared.search, limit: prepared.limit },
+        {
+          search: prepared.search,
+          limit: prepared.limit,
+          mayCreate: prepared.mayCreate
+        },
         prepared.cursor
       )
     );

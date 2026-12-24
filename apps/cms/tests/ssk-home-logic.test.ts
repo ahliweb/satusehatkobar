@@ -61,6 +61,7 @@ const agenda = (over: Partial<SskAgenda> = {}): SskAgenda => ({
   createdByMe: false,
   mayDecide: true,
   mayCreateDutyOrder: true,
+  unitActive: true,
   rowVersion: 1,
   ...over
 });

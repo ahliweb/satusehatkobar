@@ -51,6 +51,7 @@ const AGENDA = {
   createdByMe: false,
   mayDecide: true,
   mayCreateDutyOrder: true,
+  unitActive: true,
   rowVersion: 3
 };
 const ORDER = {

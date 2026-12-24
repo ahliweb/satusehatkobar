@@ -12,10 +12,13 @@ import {
   keysetCursorCreatedAtSql,
   type KeysetCursor
 } from "../../_shared/keyset-pagination";
-import type { SskActorContext } from "./ssk-actor-context";
+import { reachOf, type SskActorContext } from "./ssk-actor-context";
 import { likePattern, classifyMasterDataError } from "./master-data-support";
 import { checkParentKind } from "../domain/unit-hierarchy";
-import type { UnitWriteInput } from "../domain/master-data-validation";
+import type {
+  UnitPurpose,
+  UnitWriteInput
+} from "../domain/master-data-validation";
 
 export type UnitView = {
   id: string;
@@ -92,15 +95,42 @@ function unitFrom(tx: Bun.SQL) {
   `;
 }
 
+/** The permission that creates each thing a unit can be offered for. */
+const CREATE_PERMISSION: Record<UnitPurpose, string> = {
+  agenda: "ssk.agendas.create",
+  duty_order: "ssk.duty_orders.create"
+};
+
+/**
+ * The units a form offers for a new agenda or duty order (ALG-007 step 8): active, and
+ * within the reach of the permission that creates it. The server refuses every other one
+ * when the form is sent.
+ */
+function offeredFor(tx: Bun.SQL, ctx: SskActorContext, purpose: UnitPurpose) {
+  const reach = reachOf(ctx, CREATE_PERMISSION[purpose]);
+
+  return tx`(
+    u.status = 'active'
+    AND (${reach.all}::boolean
+         OR u.id = ANY (${reach.unitIds as string[]}::uuid[]))
+  )`;
+}
+
+/** The units in the caller's scope, newest first; with `mayCreate` only those a form offers. */
 export async function listUnits(
   tx: Bun.SQL,
   ctx: SskActorContext,
-  filters: { search: string | null; limit: number },
+  filters: {
+    search: string | null;
+    limit: number;
+    mayCreate: UnitPurpose | null;
+  },
   cursor: KeysetCursor | null
 ): Promise<{ items: UnitView[]; nextCursor: string | null }> {
   const searchLike = filters.search ? likePattern(filters.search) : null;
   const cursorCreatedAt = cursor ? cursor.createdAt : null;
   const cursorId = cursor ? cursor.id : null;
+  const { mayCreate } = filters;
 
   const rows = (await tx`
     SELECT ${unitColumns(tx)},
@@ -108,6 +138,7 @@ export async function listUnits(
     FROM ${unitFrom(tx)}
     WHERE u.tenant_id = ${ctx.tenantId}
       AND ${unitScopePredicate(tx, ctx)}
+      AND ${mayCreate ? offeredFor(tx, ctx, mayCreate) : tx`true`}
       AND (${searchLike}::text IS NULL
            OR o.office_name ILIKE ${searchLike}::text ESCAPE '\\'
            OR u.letter_code ILIKE ${searchLike}::text ESCAPE '\\')

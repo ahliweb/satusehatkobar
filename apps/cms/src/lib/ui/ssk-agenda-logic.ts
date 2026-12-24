@@ -218,7 +218,7 @@ export type AgendaActionPlan = {
    */
   refused: {
     action: AgendaAction;
-    reason: "selfConfirm" | "notOfficer" | "otherUnit";
+    reason: "selfConfirm" | "notOfficer" | "otherUnit" | "unitInactive";
   }[];
 };
 
@@ -227,8 +227,8 @@ export type AgendaActionPlan = {
  * creator; a proposal is confirmed or returned by an officer of the unit, never
  * confirmed by its creator (SOD-07); a draft, a proposal or a confirmed agenda is
  * cancelled by its creator or an officer; only a confirmed agenda opens a duty
- * order, and only for a reader who may create one for its unit. A cancelled or
- * completed agenda no longer changes.
+ * order, and only for a reader who may create one for its unit while that unit is
+ * active. A cancelled or completed agenda no longer changes.
  *
  * `caps` says what the reader's roles allow at all, the agenda itself whether that
  * reaches its unit: the server decides both the same way.
@@ -236,7 +236,7 @@ export type AgendaActionPlan = {
 export function planAgendaActions(
   agenda: Pick<
     SskAgenda,
-    "status" | "createdByMe" | "mayDecide" | "mayCreateDutyOrder"
+    "status" | "createdByMe" | "mayDecide" | "mayCreateDutyOrder" | "unitActive"
   >,
   caps: SskAgendaCapabilities
 ): AgendaActionPlan {
@@ -256,8 +256,11 @@ export function planAgendaActions(
     if (agenda.mayDecide) offered.push("return");
   }
   if (status === "confirmed" && caps.createDutyOrder) {
-    if (agenda.mayCreateDutyOrder) offered.push("createDutyOrder");
-    else refused.push({ action: "createDutyOrder", reason: "otherUnit" });
+    if (!agenda.unitActive)
+      refused.push({ action: "createDutyOrder", reason: "unitInactive" });
+    else if (!agenda.mayCreateDutyOrder)
+      refused.push({ action: "createDutyOrder", reason: "otherUnit" });
+    else offered.push("createDutyOrder");
   }
   if (
     (status === "draft" || status === "proposed" || status === "confirmed") &&

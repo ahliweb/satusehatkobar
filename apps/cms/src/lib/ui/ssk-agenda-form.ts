@@ -30,6 +30,7 @@ import {
   type FieldErrors,
   type FieldSpec
 } from "./ssk-ui-kit";
+import { firstChoice } from "./ssk-unit-choice";
 
 /** Replaces `{name}` in a dictionary string. */
 export function sayWith(text: SskAgendaText) {
@@ -89,7 +90,10 @@ export function agendaFailureText(failure: SskApiFailure, say: Say): string {
 
 export type AgendaFormHandle = {
   form: HTMLFormElement;
-  /** The units the person can organise an agenda for; `selected` is kept if it is in the list. */
+  /**
+   * The units the person can organise an agenda for. `selected`, or what was chosen before,
+   * stays if it is in the list; otherwise the only unit there is becomes the choice.
+   */
   setUnits(
     units: readonly Pick<SskUnit, "id" | "name">[],
     selected?: string
@@ -201,7 +205,9 @@ export function createAgendaForm(options: AgendaFormOptions): AgendaFormHandle {
         el("option", { value: "" }, say("unitPlaceholder")),
         ...units.map((unit) => el("option", { value: unit.id }, unit.name))
       );
-      unitSelect.value = units.some((unit) => unit.id === keep) ? keep : "";
+      unitSelect.value = units.some((unit) => unit.id === keep)
+        ? keep
+        : firstChoice(units);
     },
     unitsFailed() {
       show({ [id("unitId")]: say("unitsError") });

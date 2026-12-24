@@ -16,7 +16,8 @@
  * Reads are narrowed to the scope of the caller's permission with an explicit
  * predicate (the API's own copy of the rule); row level security is the second.
  * Every agenda says what its reader may do with it (`mayDecide`,
- * `mayCreateDutyOrder`), so that a screen offers what the server accepts.
+ * `mayCreateDutyOrder`) and whether its unit is still active (`unitActive`), so that a
+ * screen offers what the server accepts.
  */
 import {
   encodeKeysetCursor,
@@ -57,6 +58,8 @@ export type AgendaView = {
   mayDecide: boolean;
   /** The caller creates duty orders for this unit; the agenda still has to be confirmed. */
   mayCreateDutyOrder: boolean;
+  /** `false`: the unit was closed since, and takes no new duty order from anybody. */
+  unitActive: boolean;
   rowVersion: number;
 };
 
@@ -78,6 +81,7 @@ type AgendaRow = {
   created_by: string;
   may_decide: boolean;
   may_create_duty_order: boolean;
+  unit_active: boolean;
   active_orders: number | string;
   last_reason: string | null;
   last_reason_at: Date | string | null;
@@ -122,6 +126,7 @@ function toView(row: AgendaRow, actorId: string): AgendaView {
     createdByMe: row.created_by === actorId,
     mayDecide: row.may_decide,
     mayCreateDutyOrder: row.may_create_duty_order,
+    unitActive: row.unit_active,
     rowVersion: Number(row.row_version)
   };
 }
@@ -133,6 +138,7 @@ function agendaColumns(tx: Bun.SQL, ctx: SskActorContext) {
     a.region_code, a.status, ev.status_since, a.row_version, a.created_by,
     ${decidedByCaller(tx, ctx)} AS may_decide,
     ${agendaScope(tx, ctx, reachOf(ctx, "ssk.duty_orders.create"))} AS may_create_duty_order,
+    (u.status = 'active') AS unit_active,
     cardinality(awcms_ssk_agenda_active_order_codes(a.id)) AS active_orders,
     r.reason AS last_reason, r.created_at AS last_reason_at,
     r.created_by AS last_reason_by
