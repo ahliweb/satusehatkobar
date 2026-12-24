@@ -310,7 +310,9 @@ test.describe("REQ-001 Merencanakan agenda", () => {
     page
   }) => {
     await forceUnits(page, [UNIT_C], "more");
-    await forceUnits(page, [{ ...UNIT_C, id: ID(104), name: "Pustu Contoh D" }]);
+    await forceUnits(page, [
+      { ...UNIT_C, id: ID(104), name: "Pustu Contoh D" }
+    ]);
     await openList(page);
 
     await expect(page.locator("#ssk-agenda-unitId option")).toHaveText([
