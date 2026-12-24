@@ -36,6 +36,7 @@ export type SskRoleId =
 export type SskScopeId =
   | "milik"
   | "unit"
+  | "unit_and_headed"
   | "langkah"
   | "lembaga"
   | "semua"
@@ -70,7 +71,7 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     purpose: "Membaca agenda",
     grants: {
       pegawai: "unit",
-      pejabat: "unit",
+      pejabat: "unit_and_headed",
       keuangan: "unit",
       operator_surat: "lembaga",
       admin_lembaga: "lembaga",
@@ -96,7 +97,7 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "agendas",
     action: "approve",
     purpose: "Mengonfirmasi atau mengembalikan agenda",
-    grants: { pejabat: "unit" },
+    grants: { pejabat: "unit_and_headed" },
     requiresMfaEnrolment: true
   },
   {
@@ -104,7 +105,7 @@ export const SSK_PERMISSIONS: readonly SskPermission[] = [
     activityCode: "agendas",
     action: "cancel",
     purpose: "Membatalkan agenda",
-    grants: { pegawai: "milik", pejabat: "unit" }
+    grants: { pegawai: "milik", pejabat: "unit_and_headed" }
   },
   {
     key: "ssk.duty_orders.read",

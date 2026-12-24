@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.2.9`
-- Last updated: `2026-12-23`
-- Changeset: `Bagian 2: siapa mengunggah, melepas, dan melihat logo kop surat (REQ-080, #251). Sebelumnya: Bagian 2: siapa mengisi, membaca, dan memakai daftar sumber dana dan kode rekening (REQ-079, #260). Bagian 4 dan 5 mengikutinya. Sebelumnya: Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
+- Version: `v0.2.10`
+- Last updated: `2026-12-24`
+- Changeset: `Bagian 7: kepala unit, termasuk Plt dan Plh, membaca dan memutuskan agenda unit yang ia pimpin (OD-31, #292). Sebelumnya: Bagian 2: siapa mengunggah, melepas, dan melihat logo kop surat (REQ-080, #251). Sebelumnya: Bagian 2: siapa mengisi, membaca, dan memakai daftar sumber dana dan kode rekening (REQ-079, #260). Bagian 4 dan 5 mengikutinya. Sebelumnya: Bagian 7: unit pengguna adalah tempat ia bekerja hari ini (REQ-033, #254). Sebelumnya: Bagian 2: siapa mencatat dan membaca pangkat, jabatan, dan tingkat biaya pegawai (REQ-078, #249). Sebelumnya: Bagian 5: akun yang dibebani terbaca pada cetakan SPD tanpa jumlah uang (REQ-034, #250). Sebelumnya: Bagian 4: kewajiban faktor kedua bagi pejabat dan admin lembaga ditegakkan kode (OD-11, REQ-077), dengan empat batasnya. Sebelumnya: Bagian 4: keputusan pemilik 22 Desember 2026 atas cara menegakkan MFA dan atas akun operator (OD-11). Sebelumnya: Bagian 4: verifikasi ulang memakai kode autentikator, bukan kata sandi; kewajiban MFA OD-11 belum ditegakkan kode; operator tidak punya tindakan berverifikasi ulang. Sebelumnya: Bagian 4: MFA wajib bagi pejabat dan admin lembaga, tidak bagi operator surat (OD-11). Bagian 10: siapa melihat foto tamu (OD-23) dan penunjukan petugas buku tamu (OD-24). Sebelumnya: bagian 10 buku tamu.`
 
 Matriks izin per peran ada di [katalog akses](katalog/akses.md), dihasilkan dari `spec/access.yaml`. Izin yang tidak tercantum berarti ditolak.
 
@@ -28,7 +28,7 @@ Layar hanya mencerminkan jawaban lapisan ini. Menyembunyikan tombol bukan pengam
 ## 2. Peran dan jabatan dibedakan
 
 - **Peran** memberi akses ke layar dan operasi. Peran `pejabat` membuka antrean.
-- **Jabatan** memberi wewenang memutuskan. Sumbernya register pejabat dengan tanggal berlaku.
+- **Jabatan** memberi wewenang memutuskan. Sumbernya register pejabat dengan tanggal berlaku. Jabatan kepala unit juga membuka agenda unit itu bagi pemegangnya (bagian 7).
 
 Seseorang dengan peran `pejabat` tetapi tanpa jabatan yang berlaku melihat antrean kosong dan tidak dapat memutuskan apa pun.
 
@@ -82,6 +82,12 @@ Administrator platform mengelola tenant dan akun. Peran itu tidak mendapat izin 
 
 Cakupan `unit` mencakup unit itu dan turunannya **di dalam lembaga yang sama**. Unit pengguna adalah tempat ia bekerja hari ini menurut data kepegawaian ([algoritma.md](algoritma.md) ALG-007 butir 6): mutasi yang dicatat lebih awal baru memindahkan aksesnya pada harinya. Kepala puskesmas melihat agenda pustu dan poskesdes di bawahnya, tetapi tidak agenda puskesmas lain. ST lebih sempit: pejabat membacanya saat langkahnya tiba, dan sesudahnya.
 
+**Agenda unit yang dipimpin** terbuka bagi peran `pejabat` di mana pun ia bekerja (OD-31, ALG-007 butir 7). Selama register pejabat mencatat seseorang sebagai kepala sebuah unit, baik definitif, Plt, maupun Plh, ia membaca, mengonfirmasi, mengembalikan, dan membatalkan agenda unit itu. Begitu masanya habis atau diakhiri, agenda itu dijawab tidak ditemukan. Siapa yang boleh memutuskan tidak berubah: setiap pemegang jabatan yang berlaku di unit itu, bukan hanya kepalanya. Yang baru hanya bahwa kepalanya melihat agenda itu juga bila ia bekerja di unit lain. Cakupan ini sempit:
+
+- Unit di bawahnya tidak ikut. Plt. Kepala Puskesmas dari dinas melihat agenda atas nama puskesmas itu, tetapi tidak agenda pustu dan poskesdes di bawahnya.
+- Jabatan lain di register, misalnya sekretaris, verifikator keuangan, atau penerbit SPD, tidak membukanya.
+- Ia tidak dapat membuat agenda atau ST untuk unit yang ia pimpin bila bukan di sana ia bekerja.
+
 Dinas tidak otomatis membaca agenda atau ST semua UPTD. Yang membaca lintas lembaga hanya auditor. Bila dinas menghendaki pengawasan rutin, dasbor S4 adalah tempatnya.
 
 ## 8. Mitra wilayah
@@ -132,6 +138,10 @@ Dua peran baru, keduanya untuk [buku tamu](buku-tamu.md):
 Pemeriksa spesifikasi menegakkan dua hal untuk peran tamu, sama seperti untuk mitra: izinnya tidak pernah dimiliki peran lain, dan hanya rute di bawah `/api/v1/ssk/guest/` yang memakainya. Cakupan baru `dituju` membuat pegawai hanya melihat kunjungan yang menyebut dirinya.
 
 ## Changelog
+
+### 2026-12-24 - v0.2.10
+
+- Bagian 2 dan 7: kepala unit membaca dan memutuskan agenda unit yang ia pimpin selama masa jabatannya, juga bila ia bekerja di unit lain (REQ-003, OD-31, #292). Tidak ada izin baru.
 
 ### 2026-12-23 - v0.2.9
 

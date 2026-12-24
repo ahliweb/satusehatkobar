@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.10`
+- Version: `v0.3.11`
 - Last updated: `2026-12-24`
-- Changeset: `ALG-002 butir 6 dan garis waktu: kapan dan oleh siapa ST menjadi ditandatangani (REQ-027, #288). Sebelumnya: ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-007 butir 7 baru: unit yang dipimpin menurut register pejabat (REQ-003, OD-31, #292). Sebelumnya: ALG-002 butir 6 dan garis waktu: kapan dan oleh siapa ST menjadi ditandatangani (REQ-027, #288). Sebelumnya: ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -146,6 +146,7 @@ Baris ketiga memastikan pembulatan: 33,0033 menjadi 33,00.
 4. Satu desa atau kelurahan hanya milik satu puskesmas (`AREA_TAKEN`).
 5. Wilayah pustu dan poskesdes harus bagian dari wilayah puskesmas induknya (`OUTSIDE_PARENT_AREA`). Menghapus desa dari puskesmas ditolak selama pustu di bawahnya masih memakainya.
 6. **Unit seorang pegawai** dibaca dari data kepegawaian: kantor pada masa kerja yang mencakup hari ini menurut WIB, yaitu yang sudah mulai dan belum berakhir. Mutasi dan akhir masa kerja boleh dicatat lebih awal; keduanya berlaku pada harinya tanpa tindakan siapa pun. Dari unit ini dihitung cakupan akses, pemilih pegawai, pelaksana ST, isian jabatan, dan isi surat. Pegawai yang masa kerjanya belum mulai atau sudah berakhir tidak punya unit dan tidak dapat menjadi pelaksana ST baru. Bila seseorang mulai bekerja lagi sebelum masa kerja lamanya berakhir, unitnya adalah yang baru; bila kantor barunya bukan unit SSK, yang lama sampai berakhir. Itu menentukan cakupan aksesnya, dan nomor pegawai serta pangkatnya sebagai penanda tangan.
+7. **Unit yang dipimpin seseorang** dibaca dari register pejabat, bukan dari data kepegawaian: unit tempat ia memegang jabatan `unit_head`, atau `final_approver` bila unit itu lembaga puncak, dengan kapasitas definitif, Plt, atau Plh, dan dengan masa jabatan yang mencakup saat permintaan diterima dan belum diakhiri. Unit itu menambah cakupan peran `pejabat` untuk membaca, mengonfirmasi, mengembalikan, dan membatalkan agenda, dan hanya untuk itu (OD-31). Unit di bawahnya tidak ikut, jabatan lain di register tidak membukanya, dan membuat agenda atau ST tetap mengikuti unit tempat ia bekerja (butir 6).
 
 | Unit      | Induk             | Hasil                       |
 | --------- | ----------------- | --------------------------- |
@@ -327,6 +328,10 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 6. **Badan permintaan** wajib UTF-8 yang utuh dan paling dalam delapan tingkat. Urutan bita yang rusak ditolak seperti JSON yang rusak.
 
 ## Changelog
+
+### 2026-12-24 - v0.3.11
+
+- ALG-007 butir 7 baru: unit yang dipimpin seseorang menurut register pejabat, dan apa yang dibukanya (REQ-002, REQ-003, REQ-004, OD-31, #292).
 
 ### 2026-12-24 - v0.3.10
 

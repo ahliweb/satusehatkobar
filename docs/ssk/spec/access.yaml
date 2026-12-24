@@ -7,6 +7,7 @@
 scopes:
   - { id: milik, name: Milik sendiri, rule: "pembuat atau pelaksana catatan itu" }
   - { id: unit, name: Unit, rule: "unit penugasan pengguna dan unit di bawahnya dalam lembaga yang sama" }
+  - { id: unit_and_headed, name: Unit dan unit yang dipimpin, rule: "cakupan Unit, ditambah setiap unit yang jabatan kepalanya sedang dipegang pengguna di register pejabat (definitif, Plt, atau Plh), selama masa jabatannya dan tanpa unit di bawahnya (ALG-007 butir 7, OD-31)" }
   - { id: langkah, name: Langkah aktif, rule: "pengguna memegang jabatan langkah yang sedang aktif atau pernah memutuskannya" }
   - { id: lembaga, name: Lembaga, rule: "seluruh unit dalam lembaga pengguna: dinas, atau satu UPTD/puskesmas" }
   - { id: semua, name: Semua unit, rule: "seluruh unit dalam tenant" }
@@ -26,11 +27,11 @@ roles:
   - { id: mitra, name: Mitra wilayah, note: "Pihak luar dari pusat sampai RT. Tidak pernah digabung dengan peran lain dan hanya mengenal layar mitra. Wajib bertanggal akhir." }
 
 permissions:
-  - { key: ssk.agendas.read, purpose: Membaca agenda, grants: { pegawai: unit, pejabat: unit, keuangan: unit, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
+  - { key: ssk.agendas.read, purpose: Membaca agenda, grants: { pegawai: unit, pejabat: unit_and_headed, keuangan: unit, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.agendas.create, purpose: Membuat agenda, grants: { pegawai: unit } }
   - { key: ssk.agendas.update, purpose: Mengubah draf agenda, grants: { pegawai: milik } }
-  - { key: ssk.agendas.approve, purpose: Mengonfirmasi atau mengembalikan agenda, grants: { pejabat: unit }, mfa_enrolment: true }
-  - { key: ssk.agendas.cancel, purpose: Membatalkan agenda, grants: { pegawai: milik, pejabat: unit } }
+  - { key: ssk.agendas.approve, purpose: Mengonfirmasi atau mengembalikan agenda, grants: { pejabat: unit_and_headed }, mfa_enrolment: true }
+  - { key: ssk.agendas.cancel, purpose: Membatalkan agenda, grants: { pegawai: milik, pejabat: unit_and_headed } }
   - { key: ssk.duty_orders.read, purpose: Membaca ST dan garis waktunya, grants: { pegawai: milik, pejabat: langkah, keuangan: lembaga, operator_surat: lembaga, admin_lembaga: lembaga, auditor: semua } }
   - { key: ssk.duty_orders.create, purpose: Membuat draf ST, grants: { pegawai: unit } }
   - { key: ssk.duty_orders.update, purpose: Mengubah draf ST, grants: { pegawai: milik } }

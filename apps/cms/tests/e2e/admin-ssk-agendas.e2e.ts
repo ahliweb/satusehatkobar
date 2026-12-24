@@ -2,9 +2,9 @@
  * Stage 11.3 evidence of issue S1/10: the agenda list and calendar
  * (`/admin/ssk-agendas`, UI-02) and the agenda detail (`/admin/ssk-agendas/[id]`,
  * UI-03) against the REAL server and database, for REQ-001 to REQ-004
- * (TST-001-1, TST-001-2, TST-002-1 to TST-002-4, TST-003-1, TST-003-2, TST-004-1 to
- * TST-004-3), and for REQ-082 the agendas on the home screen (`/admin/ssk-home`, UI-01:
- * TST-082-2, TST-082-3).
+ * (TST-001-1, TST-001-2, TST-002-1 to TST-002-5, TST-003-1, TST-003-2, TST-003-4,
+ * TST-004-1 to TST-004-3), and for REQ-082 the agendas on the home screen
+ * (`/admin/ssk-home`, UI-01: TST-082-2, TST-082-3).
  *
  * Every scenario drives the page the way an employee or an officer does (the form,
  * the search box, the action buttons, the reason dialog) and then reads the
@@ -637,6 +637,60 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     await page.locator("#ssk-agenda-confirm").click();
     await expect(page.locator("#ssk-flash")).toHaveText("Agenda dikonfirmasi.");
     await expect(notice).toHaveCount(0);
+  });
+
+  test("REQ-002, REQ-003 TST-002-5, TST-003-4: the acting head of unit A who works in unit B finds the proposal on the home screen and confirms it, and reads nothing of unit A once the term has ended early", async ({
+    page
+  }) => {
+    const title = `Rapat Plh Contoh ${world.run} 9`;
+    const id = await seedDraft({
+      unitId: world.units.pkm1,
+      creator: employeeA,
+      title,
+      day: 24
+    });
+    const acting = await world.addActor({
+      label: "agenda-acting",
+      displayName: `Pejabat Plh Contoh ${world.run}`,
+      roles: [{ roleCode: "ssk_pejabat", keys: OFFICER_KEYS }],
+      officeId: world.offices.pkm2
+    });
+    const [term] = (await world.sql`
+      INSERT INTO awcms_ssk_office_holders
+        (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+         effective_from, effective_to, created_by)
+      VALUES (${world.tenantId}, ${world.units.pkm1}, 'unit_head', ${acting.tenantUserId},
+              'acting_absent', 'SK Contoh E2E 03', now() - interval '1 day',
+              now() + interval '30 days', ${world.admin.tenantUserId})
+      RETURNING id
+    `) as { id: string }[];
+
+    await advance(id, "proposed");
+    await openFromHome(page, acting, "Periksa", { id, title });
+    await page.locator("#ssk-agenda-confirm").click();
+    await expect(page.locator("#ssk-flash")).toHaveText("Agenda dikonfirmasi.");
+    expect((await eventsOf(id)).at(-1)).toEqual({
+      from_status: "proposed",
+      to_status: "confirmed",
+      reason: null,
+      created_by: acting.tenantUserId
+    });
+
+    await openList(page, acting);
+    await searchFor(page, title);
+    await expect(
+      page.locator("#ssk-agenda-table tbody tr").filter({ hasText: title })
+    ).toContainText(world.names.pkm1);
+
+    await world.sql`
+      UPDATE awcms_ssk_office_holders
+      SET revoked_at = now(), revoke_reason = 'Pejabat definitif kembali bertugas.'
+      WHERE id = ${term!.id}
+    `;
+    await page.goto(`/admin/ssk-agendas/${id}`);
+    await expect(page.locator("#ssk-agenda-load-error")).toHaveText(
+      "Data tidak ditemukan."
+    );
   });
 
   test("REQ-003 TST-003-1: an employee of unit A sees the three agendas of unit A and none of the two of unit B", async ({

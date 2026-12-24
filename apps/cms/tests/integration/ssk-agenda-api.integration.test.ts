@@ -18,9 +18,12 @@
  *              back, in the list and in the detail (issue #279).
  *   TST-002-4  the reason stays readable for the reviewing officer when the draft is
  *              changed and proposed again; a second return replaces it.
+ *   TST-002-5  the acting head of unit A, who works in unit B, finds a proposal waiting
+ *              and confirms it, for as long as the term runs (OD-31).
  *   TST-003-1  three agendas of unit A and two of unit B in one month: an employee
  *              of unit A reads three.
  *   TST-003-2  a keyword that matches nothing returns an empty page.
+ *   TST-003-4  once the term has ended early, the same agenda is 404 to them.
  *   TST-004-1  a confirmed agenda with no duty order is cancelled with a reason, and
  *              the reason is stored on the history.
  *   TST-004-2  an agenda with an active duty order is 409 AGENDA_HAS_ACTIVE_ORDER and
@@ -257,14 +260,18 @@ async function seedOfficeHolder(
   unitId: string,
   userId: string,
   by: string,
-  roleKey = "unit_head"
+  roleKey = "unit_head",
+  term: { capacity: string; to: string | null } = {
+    capacity: "definitive",
+    to: null
+  }
 ): Promise<void> {
   await admin()`
     INSERT INTO awcms_ssk_office_holders
       (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
-       effective_from, created_by)
-    VALUES (${tenantId}, ${unitId}, ${roleKey}, ${userId}, 'definitive',
-            'SK Contoh 01', '2026-01-01T00:00:00Z', ${by})
+       effective_from, effective_to, created_by)
+    VALUES (${tenantId}, ${unitId}, ${roleKey}, ${userId}, ${term.capacity},
+            'SK Contoh 01', '2026-01-01T00:00:00Z', ${term.to}::timestamptz, ${by})
   `;
 }
 
@@ -1218,6 +1225,52 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
       expect(await waiting(fx.headA, "TST-082-3")).toEqual([
         "TST-082-3 dari pejabat"
       ]);
+    });
+
+    test("TST-002-5, TST-003-4: a proposal waits for the acting head who works in another unit, is confirmed by them, and is 404 once their term has ended early", async () => {
+      if (!handlerReady) return;
+      const acting = await seedActor(
+        "acting",
+        [{ roleCode: "ssk_pejabat", keys: PEJABAT_KEYS }],
+        "Pejabat Contoh 06",
+        await officeOf(fx.units.b)
+      );
+
+      await seedOfficeHolder(
+        fx.units.a,
+        acting.userId,
+        fx.auditor.userId,
+        "unit_head",
+        {
+          capacity: "acting_absent",
+          to: new Date(Date.now() + 30 * 86_400_000).toISOString()
+        }
+      );
+
+      const agenda = await makeProposed(fx.empA1, {
+        title: "TST-002-5 unit yang dipimpin"
+      });
+
+      expect(await waiting(acting, "TST-002-5")).toEqual([agenda.title]);
+
+      const confirmed = await confirm(acting, agenda);
+
+      expect(confirmed.status).toBe(200);
+      expect(confirmed.body.data!.status).toBe("confirmed");
+      expect(await auditRows("ssk.agenda.confirmed", agenda.id)).toHaveLength(
+        1
+      );
+
+      await admin()`
+        UPDATE awcms_ssk_office_holders
+        SET revoked_at = now(), revoke_reason = 'Pejabat definitif kembali bertugas.'
+        WHERE tenant_user_id = ${acting.userId}::uuid
+      `;
+
+      expect((await read(acting, agenda.id)).status).toBe(404);
+      expect((await list(acting, "search=TST-002-5")).body.data!.items).toEqual(
+        []
+      );
     });
 
     test("TST-082-5: an office alone is not enough: without the permission to confirm, a proposal does not wait for its holder", async () => {

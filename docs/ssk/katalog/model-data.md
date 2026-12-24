@@ -95,7 +95,7 @@ Siapa memegang jabatan penyetuju apa, dalam kapasitas apa, dan kapan.
 - **Kelas:** S2
 - **Retensi:** RET-MASTER
 - **Aturan:** Satu pemegang definitif per (unit_id, role_key) pada satu waktu (EXCLUDE). Plt dan Plh mendahului definitif selama masa berlakunya.
-- **Kebutuhan:** REQ-002, REQ-013, REQ-017, REQ-050, REQ-031, REQ-054, REQ-081
+- **Kebutuhan:** REQ-002, REQ-003, REQ-013, REQ-017, REQ-050, REQ-031, REQ-054, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

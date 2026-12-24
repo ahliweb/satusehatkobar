@@ -8,7 +8,8 @@
  *
  *   1. reads the user's SSK product roles (tenant role codes `ssk_<role id>`),
  *   2. reads where the user works today (employment -> term -> office -> SSK unit,
- *      `employment-today.ts`) and the organization tree,
+ *      `employment-today.ts`), the organization tree and which of its units the user
+ *      heads today,
  *   3. resolves the scope the permission reaches for those roles (`scope.ts`),
  *   4. writes the result as transaction-local settings (`set_config(..., true)`),
  *      and
@@ -70,6 +71,7 @@ type UnitRow = {
   office_id: string;
   parent_office_id: string | null;
   institution_office_id: string;
+  headed: boolean;
 };
 
 async function setSetting(
@@ -155,8 +157,26 @@ export async function enterSskActorContext(
   const roles = sskRolesFromRoleCodes(roleRows.map((row) => row.role_code));
   const scopes = scopesForPermission(permissionKey, roles);
 
+  // The head of an institution is its final approver, the head of any other unit the
+  // superior in charge of it. An acting head counts like a definitive one, for as long
+  // as the term runs.
   const unitRows = (await tx`
-    SELECT u.id, u.office_id, o.parent_office_id, u.institution_office_id
+    SELECT u.id, u.office_id, o.parent_office_id, u.institution_office_id,
+      EXISTS (
+        SELECT 1 FROM awcms_ssk_office_holders h
+        WHERE h.tenant_id = u.tenant_id AND h.unit_id = u.id
+          AND h.tenant_user_id = ${tenantUserId}
+          AND (
+            h.role_key = 'unit_head'
+            OR (
+              h.role_key = 'final_approver'
+              AND u.office_id = u.institution_office_id
+            )
+          )
+          AND h.revoked_at IS NULL
+          AND h.effective_from <= now()
+          AND (h.effective_to IS NULL OR h.effective_to > now())
+      ) AS headed
     FROM awcms_ssk_units u
     JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
     WHERE u.tenant_id = ${tenantId}
@@ -165,7 +185,8 @@ export async function enterSskActorContext(
     id: row.id,
     officeId: row.office_id,
     parentOfficeId: row.parent_office_id,
-    institutionOfficeId: row.institution_office_id
+    institutionOfficeId: row.institution_office_id,
+    headed: row.headed
   }));
 
   // The actor's unit: the office of the term that covers today. Someone who starts in a

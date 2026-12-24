@@ -127,6 +127,20 @@ describe("the SSK permission catalog has one source", () => {
     }
   });
 
+  test("heading a unit opens its agendas to an official, and nothing else to anybody (OD-31)", () => {
+    expect(
+      SSK_PERMISSIONS.flatMap(({ key, grants }) =>
+        Object.entries(grants)
+          .filter(([, scope]) => scope === "unit_and_headed")
+          .map(([role]) => `${role} ${key}`)
+      )
+    ).toEqual([
+      "pejabat ssk.agendas.read",
+      "pejabat ssk.agendas.approve",
+      "pejabat ssk.agendas.cancel"
+    ]);
+  });
+
   test("a key is ssk.<activity>.<action> and matches its parts", () => {
     for (const permission of SSK_PERMISSIONS) {
       expect(permission.key).toBe(

@@ -12,6 +12,10 @@
  * - `milik`: rows the user created, or executes ("milik" through membership is
  *   found by the probe read of the application layer).
  * - `unit`: the user's unit and its descendants, within the SAME institution.
+ * - `unit_and_headed`: the same, and every unit the user heads today by the register
+ *   of officials, wherever they work (OD-31). Only that unit: what is below it stays
+ *   closed. It is for agendas only: the policies of the other tables read the same list
+ *   of units, so a handler under it must not return their rows without a rule of its own.
  * - `lembaga`: every unit of the user's institution (a dinas, or one UPTD or
  *   puskesmas). Never another institution.
  * - `semua`: every unit of the tenant.
@@ -21,8 +25,9 @@
  * Scopes that belong to guest and partner flows (`dituju`, `titik`, `wilayah`)
  * open nothing here: those flows have their own tables and their own context.
  *
- * Everything fails closed. A user with no role that grants the permission, or
- * whose unit is unknown for a unit-based scope, sees no unit at all.
+ * Everything fails closed. A user with no role that grants the permission sees no
+ * unit at all. A scope by the user's own unit opens none when that unit is unknown;
+ * only the units the user heads are then left.
  */
 import {
   SSK_PERMISSIONS,
@@ -42,12 +47,14 @@ export type SskUnitNode = {
   parentOfficeId: string | null;
   /** `awcms_ssk_units.institution_office_id` */
   institutionOfficeId: string;
+  /** The actor is its head today, definitive or acting, by the register of officials. */
+  headed: boolean;
 };
 
 export type SskVisibility = {
   /** Every unit of the tenant. */
   all: boolean;
-  /** Unit ids opened by the unit or institution scope, already expanded. */
+  /** Unit ids opened by the scopes that reach units, already expanded. */
   unitIds: readonly string[];
   /** Rows created by the actor. */
   own: boolean;
@@ -191,8 +198,8 @@ export function institutionUnits(
  * subtract.
  *
  * `actorUnitId` is the SSK unit of the actor's current employment, or `null` when
- * the actor has none; a unit-based scope then opens nothing, and only `semua`,
- * `milik` and `langkah` still work.
+ * the actor has none; then only the units they head, `semua`, `milik` and `langkah`
+ * still open something.
  */
 export function resolveVisibility(input: {
   scopes: readonly SskScopeId[];
@@ -216,6 +223,13 @@ export function resolveVisibility(input: {
           }
         }
         break;
+      case "unit_and_headed":
+        for (const unit of input.units) {
+          if (unit.headed) {
+            unitIds.add(unit.id);
+          }
+        }
+      // falls through
       case "unit":
         if (input.actorUnitId) {
           for (const id of unitAndDescendants(input.units, input.actorUnitId)) {
