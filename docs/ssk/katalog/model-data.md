@@ -31,7 +31,7 @@ Lapisan SSK di atas awcms_offices; satu baris per unit organisasi.
 - **Kelas:** S1
 - **Retensi:** RET-MASTER
 - **Aturan:** UNIQUE (tenant_id, office_id); UNIQUE (tenant_id, letter_code) untuk unit aktif.
-- **Kebutuhan:** REQ-049, REQ-030, REQ-038, REQ-064, REQ-077, REQ-081
+- **Kebutuhan:** REQ-001, REQ-006, REQ-049, REQ-030, REQ-038, REQ-064, REQ-077, REQ-081
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

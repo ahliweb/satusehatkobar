@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.15`
+- Version: `v0.3.16`
 - Last updated: `2026-12-24`
-- Changeset: `Bagian 2 dan aturan layar 4: detail agenda hanya menawarkan tindakan yang akan diterima server (REQ-002, REQ-005, #294); belum diuji pengguna. Sebelumnya: Aturan layar 14: hasil yang datang kemudian (REQ-027, #290); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 5: pemegang ST, alasan di atas isinya, dan wizard yang hanya untuk pembuatnya (REQ-013, #287); belum diuji pengguna. Sebelumnya: Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Bagian 2: formulir agenda dan ST hanya memuat unit yang akan diterima server (REQ-001, REQ-005, REQ-006, #296); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 4: detail agenda hanya menawarkan tindakan yang akan diterima server (REQ-002, REQ-005, #294); belum diuji pengguna. Sebelumnya: Aturan layar 14: hasil yang datang kemudian (REQ-027, #290); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 5: pemegang ST, alasan di atas isinya, dan wizard yang hanya untuk pembuatnya (REQ-013, #287); belum diuji pengguna. Sebelumnya: Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -71,7 +71,9 @@ Beranda (UI-01) memuat langkah persetujuan, agenda usulan yang menunggu konfirma
 
 Layar ST (UI-05, UI-06) dan tinjauannya (UI-07) menyebut pemegangnya di bawah status: pejabat langkah yang terbuka beserta namanya, operator surat sesudah ST disetujui, atau, kepada pembaca lain, pembuatnya selama ST masih draf atau dikembalikan. ST yang dikembalikan, ditolak, dibatalkan, atau dicabut menyebut siapa yang melakukannya, kapan, dan alasannya di tempat yang sama, di atas formulir dan isinya (REQ-013). Hanya pembuatnya yang mendapat wizard, tombol ajukan, dan tombol batal; pembaca lain mendapat isi yang sama tanpa formulir.
 
-Detail agenda (UI-03) hanya menawarkan tindakan yang akan diterima server. Pejabat yang tidak menjabat di unit agenda itu tidak mendapat tombol Konfirmasi, Kembalikan, dan Batalkan, dan membaca bahwa pejabat unit itu yang memutuskannya (REQ-002). Pembaca yang tidak boleh membuat ST untuk unit itu membaca bahwa pegawai unit itu yang membuatnya, di detail agenda dan di formulir ST yang dibuka lewat tautannya (REQ-005).
+Detail agenda (UI-03) hanya menawarkan tindakan yang akan diterima server. Pejabat yang tidak menjabat di unit agenda itu tidak mendapat tombol Konfirmasi, Kembalikan, dan Batalkan, dan membaca bahwa pejabat unit itu yang memutuskannya (REQ-002). Pembaca yang tidak boleh membuat ST untuk unit itu membaca bahwa pegawai unit itu yang membuatnya, di detail agenda dan di formulir ST yang dibuka lewat tautannya (REQ-005). Agenda milik unit yang sudah tidak aktif menyebutnya di kedua tempat itu, juga kepada pegawainya.
+
+Formulir agenda (UI-02, UI-03) dan formulir ST tanpa agenda (UI-05) hanya memuat unit yang boleh dipakai pembuatnya, dan unit satu-satunya sudah terpilih. Akun yang hari ini tidak tercatat bekerja di unit mana pun membaca sebabnya dan siapa yang mengaturnya, sebagai ganti formulir (REQ-001, REQ-006).
 
 ## 3. Aturan layar
 
@@ -188,6 +190,11 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-24 - v0.3.16
+
+- Bagian 2: formulir agenda dan ST hanya memuat unit yang boleh dipakai pembuatnya, dan akun tanpa unit membaca sebabnya sebagai ganti formulir (REQ-001, REQ-006, #296). Pengguna belum mengujinya.
+- Bagian 2: agenda milik unit yang sudah tidak aktif menyebutnya di tempat tombol Buat ST (REQ-005, #296).
 
 ### 2026-12-24 - v0.3.15
 

@@ -1657,7 +1657,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: List units in the caller's scope
-      description: "Gated by `ssk.units.read`. The units inside the caller's scope (own institution; a puskesmas is an institution of its own), newest first, keyset paginated, applied by the query and by the row level security policy of sql/9005. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
+      description: "Gated by `ssk.units.read`. The units inside the caller's scope (own institution; a puskesmas is an institution of its own), newest first, keyset paginated. With `mayCreate` only the active units for which the caller may create an agenda or a duty order. The scope is applied by the query and by the row level security policy of sql/9005. Tenant-scoped (withTenant + RLS FORCE). Product contract: docs/ssk/kontrak/openapi.yaml."
       x-permission: ssk.units.read
       parameters:
         - name: search
@@ -1681,6 +1681,15 @@ paths:
               - 25
               - 50
             default: 25
+        - name: mayCreate
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - agenda
+              - duty_order
+          description: "`agenda`: only the active units within the reach of the caller's `ssk.agendas.create`. `duty_order`: the same for `ssk.duty_orders.create`. The list is empty when there is none. Without it, every unit the caller reads."
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "400":
@@ -3788,6 +3797,7 @@ components:
         - createdByMe
         - mayDecide
         - mayCreateDutyOrder
+        - unitActive
         - rowVersion
       properties:
         id:
@@ -3835,6 +3845,9 @@ components:
         mayCreateDutyOrder:
           type: boolean
           description: "True when the unit is within the reach of the caller's `ssk.duty_orders.create`. A duty order still needs a confirmed agenda."
+        unitActive:
+          type: boolean
+          description: False when the unit of the agenda is no longer active. Nobody can create a new duty order for it.
         rowVersion:
           type: integer
           minimum: 1

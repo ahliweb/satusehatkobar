@@ -32,6 +32,9 @@ Sistem HARUS menyimpan agenda kegiatan sebagai draf milik pembuatnya.
 
 - **TST-001-1:** Given pegawai unit A mengisi judul, waktu mulai, waktu selesai, dan unit penyelenggara, When ia menyimpan, Then agenda berstatus draf tampil di daftarnya.
 - **TST-001-2:** Given waktu selesai mendahului waktu mulai, When ia menyimpan, Then penyimpanan ditolak dan isian waktu selesai ditandai.
+- **TST-001-3:** Given pegawai unit A di lembaga yang juga punya unit B, When ia membuka formulir agenda, Then pilihan unitnya hanya unit aktif tempat ia bekerja dan yang di bawahnya, dan pilihan satu-satunya sudah terpilih.
+- **TST-001-4:** Given akun pegawai yang hari ini tidak tercatat bekerja di unit mana pun, When ia membuka halaman agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
+- **TST-001-5:** Given draf agenda unit A yang pembuatnya sudah pindah ke unit B, When ia membuka formulir ubahnya, Then unit A tetap terpilih dan isian lain dapat disimpan.
 
 ### REQ-002 Konfirmasi agenda oleh atasan
 
@@ -91,6 +94,7 @@ Sistem HARUS menyalin judul, waktu, dan lokasi agenda ke draf ST sehingga peruba
 - **TST-005-3:** Given ST yang dibuat dari agenda, When rinciannya atau tinjauan persetujuannya dibuka, Then tanggal agenda asalnya tampil, juga bagi pejabat yang tidak boleh membuka agenda itu.
 - **TST-005-4:** Given ST yang berlangsung lebih lama daripada agenda asalnya, When pembuatnya membuka langkah Periksa atau pejabat membuka tinjauannya, Then peringatan menyebut tanggal dan jumlah hari keduanya, dan ST tetap dapat diajukan serta diputuskan.
 - **TST-005-5:** Given agenda dikonfirmasi milik unit A dan pembaca yang tidak boleh membuat ST untuk unit A, When ia membuka agenda itu atau tautan formulir ST-nya, Then tombol dan formulirnya tidak ada, dan layar menyebut bahwa pegawai unit A yang membuatnya.
+- **TST-005-6:** Given agenda dikonfirmasi milik unit yang sudah tidak aktif, When pegawainya membuka agenda itu atau tautan formulir ST-nya, Then tombol dan formulirnya tidak ada, dan layar menyebut bahwa unit itu sudah tidak aktif.
 
 ### REQ-006 Membuat ST tanpa agenda
 
@@ -102,6 +106,8 @@ Sistem HARUS mewajibkan dasar penugasan pada ST yang dibuat tanpa agenda.
 
 - **TST-006-1:** Given pegawai membuat ST tanpa agenda dan mengisi dasar penugasan, When ia menyimpan, Then draf ST tersimpan.
 - **TST-006-2:** Given dasar penugasan kosong, When ia mengajukan ST tanpa agenda, Then pengajuan ditolak dan isian dasar ditandai.
+- **TST-006-3:** Given pegawai unit A di lembaga yang juga punya unit B, When ia membuka formulir ST tanpa agenda, Then pilihan unitnya hanya unit aktif tempat ia bekerja dan yang di bawahnya, dan pilihan satu-satunya sudah terpilih.
+- **TST-006-4:** Given akun pegawai yang hari ini tidak tercatat bekerja di unit mana pun, When ia membuka formulir ST tanpa agenda, Then layar menyebut sebabnya dan siapa yang mengaturnya sebagai ganti formulir.
 
 ### REQ-007 Pelaksana dari data pegawai
 
