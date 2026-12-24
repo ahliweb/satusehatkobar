@@ -149,7 +149,11 @@ async function issueLetter(title?: string): Promise<string> {
 }
 
 /** The operator uploads the signed scan of a letter; it waits for the scanner. */
-async function uploadScan(letter: string, label: string): Promise<void> {
+async function uploadScan(
+  letter: string,
+  label: string,
+  store = memoryStore()
+): Promise<void> {
   const bytes = pdf(label);
 
   await getAdminSql().begin(async (tx) => {
@@ -158,7 +162,7 @@ async function uploadScan(letter: string, label: string): Promise<void> {
       world.users.operatorDinas,
       "ssk.documents.update"
     );
-    const uploaded = await uploadSignedFile(tx, ctx, memoryStore(), letter, {
+    const uploaded = await uploadSignedFile(tx, ctx, store, letter, {
       bytes,
       fileSha256: await sha256Hex(bytes)
     });
@@ -577,12 +581,19 @@ suite("ssk operating signals (S1/25)", () => {
     expect(evaluateMetrics(snapshot).alerts).toContain("ledger_mismatch");
   });
 
-  test("TST-027-6: the scan of a letter that was revoked meanwhile is not waited for", async () => {
+  test("TST-027-6: a replacement for a signed letter is waited for as well, and no longer once the letter is revoked", async () => {
     const letter = await issueLetter("Supervisi dicabut Contoh");
-
-    await uploadScan(letter, "tst-metrics-revoked");
+    const store = memoryStore();
     const later = new Date(Date.now() + 16 * MINUTE);
 
+    await uploadScan(letter, "tst-metrics-signed", store);
+    await scanPendingFilesForTenant(getWorkerRoleSql(), TENANT, {
+      store,
+      scanner: cleanScanner
+    });
+    expect((await collect(TENANT, later)).pendingScans).toBe(0);
+
+    await uploadScan(letter, "tst-metrics-replacement", store);
     expect((await collect(TENANT, later)).pendingScans).toBe(1);
 
     await getAdminSql().begin(async (tx) => {
