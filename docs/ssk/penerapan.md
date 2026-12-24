@@ -448,7 +448,7 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 - Rahasia produksi berbeda dari staging. Data nyata tidak pernah masuk staging.
 - Langkah 1 untuk `ssk.dinkes.top` baru dikerjakan saat produksi akan dinyalakan.
 - `TRUSTED_PROXY_HOP_COUNT` produksi mengikuti bagian 11. Proxy bersama sudah memercayai Cloudflare, jadi nilai yang diharapkan juga `2`, tetapi tetap diukur ulang di stack produksi sebelum dinyalakan; jangan menyalin nilai staging tanpa ukur.
-- **Kompilasi JIT PostgreSQL.** Layar SSK mematikannya sendiri, per transaksi ([system-design.md](system-design.md) bagian 5), jadi tidak ada yang harus diatur untuk SSK. Layar platform di luar SSK tetap memakai setelan server. Bila salah satunya memerlukan beberapa detik pada data besar, mematikan `jit` di PostgreSQL adalah pilihan pemilik.
+- **Kompilasi JIT PostgreSQL.** Layar SSK mematikannya sendiri, per transaksi ([system-design.md](system-design.md) bagian 5), jadi tidak ada yang harus diatur untuk layar itu. Layar platform dan pekerjaan terjadwal, termasuk pekerjaan SSK, tetap memakai setelan server. Bila salah satunya memerlukan beberapa detik pada data besar, mematikan `jit` di PostgreSQL adalah pilihan pemilik.
 
 ## Langkah template yang tidak berlaku untuk SSK
 

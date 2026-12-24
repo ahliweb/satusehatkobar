@@ -5,8 +5,8 @@
  * It reads only what decides who is on the page. The name of the unit and the position a
  * caller joins to the page, which is short (issue #307). In one join with the offices,
  * PostgreSQL paired every person with every office and read all employees once for each
- * pair: behind a row policy it takes a name filter to match one person, and a table that
- * small, which is never analysed on its own, to hold one row.
+ * pair: behind a row policy it takes a name filter to match one person, and it expects
+ * one row of a tenant in a table too small to be analysed on its own, like the offices.
  *
  * The units come from the actor context, which has read them already.
  */

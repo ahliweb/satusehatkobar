@@ -63,7 +63,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-25 - v0.2.69
 
-- Kecepatan pada satu tahun data (NFR-01, REQ-007, REQ-021, REQ-078, #307): antrean persetujuan seorang kepala unit, detail ST-nya, dan pencarian pegawai di formulir ST dan di daftar jabatan kini selesai di bawah 500 ms pada pengukuran lokal. Sebelumnya antrean dan pencarian itu memerlukan lebih dari dua detik, dan pada lonjakan 15 permintaan per detik server menolak 21 dari 450. Cacat itu ada sejak layar-layar itu dibuat, jadi juga di v0.2.0 dan v0.3.0. `bun run ssk:load` dapat mengisi riwayat ST dan mengukur setiap bacaan satu per satu. Siapa yang melihat apa tidak berubah. Tanpa migrasi, izin, atau perubahan API. Belum dipasang di server.
+- Kecepatan pada satu tahun data (NFR-01, REQ-007, REQ-021, REQ-078, #307): antrean persetujuan seorang kepala unit, detail ST-nya, dan pencarian pegawai di formulir ST dan di daftar jabatan kini selesai di bawah 500 ms pada pengukuran lokal. Sebelumnya antrean dan pencarian itu memerlukan lebih dari dua detik, dan pada lonjakan 15 permintaan per detik server menolak 21 dari 450. Kuerinya sama di v0.2.0 dan v0.3.0, jadi cacat itu ada juga di sana. `bun run ssk:load` dapat mengisi riwayat ST dan mengukur setiap bacaan satu per satu. Siapa yang melihat apa tidak berubah. Tanpa migrasi, izin, atau perubahan API. Belum dipasang di server.
 
 ### 2026-12-24 - v0.2.68
 

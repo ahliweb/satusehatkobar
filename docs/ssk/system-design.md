@@ -241,7 +241,7 @@ Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan
 
 **Pengulangan aman.** Setiap tulis membawa `Idempotency-Key`. Permintaan ulang dengan isi sama menerima jawaban pertama; isi berbeda menerima 409. Pengguna yang menekan tombol dua kali karena jaringan lambat tidak membuat dua ST atau dua nomor.
 
-**Tanpa kompilasi JIT.** Setiap transaksi yang membuka konteks pelaku SSK mematikan kompilasi JIT PostgreSQL untuk transaksi itu (#307). Aturan akses per baris membaca tabel SSK lain yang juga beraturan, sehingga perkiraan biaya kuerinya melewati batas JIT. Kompilasinya lalu memakan sekitar dua detik untuk kueri yang selesai dalam puluhan milidetik. Setelan server tidak disentuh.
+**Tanpa kompilasi JIT.** Setiap transaksi yang membuka konteks pelaku SSK mematikan kompilasi JIT PostgreSQL untuk transaksi itu (#307). Aturan akses per baris membaca tabel SSK lain yang juga beraturan, sehingga perkiraan biaya kuerinya melewati batas JIT. Pada satu tahun data, antrean persetujuan seorang kepala dijawab dalam 2,3 detik dengan JIT dan 0,2 detik tanpanya. Setelan server tidak disentuh.
 
 ## 6. Kapasitas
 

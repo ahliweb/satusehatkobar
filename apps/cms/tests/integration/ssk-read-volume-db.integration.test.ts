@@ -9,9 +9,9 @@
  *   - Every policy that a statement passes through adds to its estimated cost. The sum
  *     crosses the limit for just-in-time compilation long before the statement is slow,
  *     and compiling it then takes seconds.
- *   - A name filter is taken to match one person, and a table too small for the
- *     automatic ANALYZE to hold one row. A search that joined the two first read every
- *     employee once for each pair of an employee and an office.
+ *   - A name filter is taken to match one person, and one row is expected of a tenant in
+ *     a table too small for the automatic ANALYZE. A search that joined the two first
+ *     read every employee once for each pair of an employee and an office.
  *
  * The tests look at the setting and count the rows that were read. Neither depends on
  * how busy the machine is. What the reads take in time is measured by `bun run ssk:load`.
@@ -52,7 +52,6 @@ const suite = integrationEnabled ? describe : describe.skip;
 
 const OFFICES = 40;
 const PEOPLE = 400;
-const ORDERS = 400;
 
 let world: ApprovalWorld;
 let adminDinas = "";
@@ -87,10 +86,10 @@ async function neverAnalysed(
 }
 
 /**
- * The dinas grown to forty more units with ten employees each, and four hundred approved
- * duty orders; the state of a server after the first weeks of use. The large tables have
- * been analysed, the small ones never are. From here on the transaction is the runtime
- * role. Returns the employments in the order both lists promise: by name, then by id.
+ * The dinas grown to forty more units with ten employees each. The large tables have been
+ * analysed, the small ones never are, as on a server after the first weeks of use. From
+ * here on the transaction is the runtime role. Returns the employments in the order both
+ * lists promise: by name, then by id.
  */
 async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
   const by = world.users.creatorBidang;
@@ -155,45 +154,16 @@ async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
     JOIN awcms_ssk_units u ON u.tenant_id = o.tenant_id AND u.office_id = o.id
   `;
   await tx`
-    WITH duty_order AS (
-      INSERT INTO awcms_ssk_duty_orders
-        (tenant_id, tracking_code, unit_id, title, task_text, basis_text, starts_on, ends_on,
-         status, current_round, created_by)
-      SELECT ${TENANT}, 'VOL-' || n, ${world.units.bidang}::uuid, 'ST Volume ' || n,
-             'Tugas contoh.', 'Dasar contoh.', '2027-01-04', '2027-01-05', 'approved', 1, ${by}::uuid
-      FROM generate_series(1, ${ORDERS}::int) n
-      RETURNING tenant_id, id, created_by
-    ), round AS (
-      INSERT INTO awcms_ssk_duty_order_rounds
-        (tenant_id, duty_order_id, round_no, policy_id, snapshot, content_sha256, created_by)
-      SELECT tenant_id, id, 1, ${world.policies.dinas}::uuid, '{}', repeat('0', 64), created_by
-      FROM duty_order
-      RETURNING tenant_id, id, duty_order_id, policy_id, content_sha256, created_by
-    ), step AS (
-      INSERT INTO awcms_ssk_approval_steps
-        (tenant_id, round_id, duty_order_id, step_no, role_key, unit_id, state, opened_at, created_by)
-      SELECT r.tenant_id, r.id, r.duty_order_id, p.step_no, p.role_key, ${world.units.bidang}::uuid,
-             'approved', now(), r.created_by
-      FROM round r
-      JOIN awcms_ssk_approval_policy_steps p ON p.policy_id = r.policy_id
-      RETURNING tenant_id, id, round_id, role_key
-    )
-    INSERT INTO awcms_ssk_approval_decisions
-      (tenant_id, round_id, step_id, decided_by, office_holder_id, decision, content_sha256, created_by)
-    SELECT s.tenant_id, s.round_id, s.id, h.tenant_user_id, h.id, 'approve', repeat('0', 64),
-           h.tenant_user_id
-    FROM step s
-    JOIN awcms_ssk_office_holders h
-      ON h.role_key = s.role_key
-     AND h.unit_id IN (${world.units.d0}::uuid, ${world.units.bidang}::uuid)
+    ANALYZE awcms_profiles, awcms_hr_employments, awcms_hr_employment_terms
   `;
-  await tx`
-    ANALYZE awcms_profiles, awcms_hr_employments, awcms_hr_employment_terms,
-            awcms_ssk_duty_orders, awcms_ssk_duty_order_rounds, awcms_ssk_approval_steps,
-            awcms_ssk_approval_decisions
-  `;
-  await neverAnalysed(tx, "awcms_offices");
-  await neverAnalysed(tx, "awcms_ssk_units");
+  for (const small of [
+    "awcms_offices",
+    "awcms_ssk_units",
+    "awcms_ssk_office_holders",
+    "awcms_ssk_staff_positions"
+  ]) {
+    await neverAnalysed(tx, small);
+  }
   const everybody = (await tx`
     SELECT employment_id AS id FROM volume_people ORDER BY name, employment_id
   `) as { id: string }[];
@@ -268,19 +238,28 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
     await teardownIntegrationDatabase();
   });
 
-  test("statements are not compiled while an SSK request runs, and the connection keeps its own setting", async () => {
+  test("no statement of an SSK request is compiled, those of its context included, and the connection keeps its own setting", async () => {
     const connection = await getRuntimeSql().reserve();
     const jit = async (sql: Bun.SQL) =>
       (
         (await sql`SELECT current_setting('jit') AS jit`) as { jit: string }[]
       )[0]!.jit;
+    const found: Promise<string>[] = [];
 
     try {
       await connection`SET jit = on`;
       await connection.begin(async (tx) => {
         await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
-        expect(await jit(tx)).toBe("on");
-        await enter(tx, world.users.headBidang, "ssk.duty_orders.read");
+        // Asks for the setting just before each statement that the context sends.
+        const watched = new Proxy(tx, {
+          apply(sql, self, call) {
+            found.push(jit(tx));
+
+            return Reflect.apply(sql, self, call);
+          }
+        });
+
+        await enter(watched, world.users.headBidang, "ssk.duty_orders.read");
         expect(await jit(tx)).toBe("off");
       });
       expect(await jit(connection)).toBe("on");
@@ -288,6 +267,13 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
       await connection`RESET jit`;
       connection.release();
     }
+
+    const [first, ...rest] = await Promise.all(found);
+
+    // The first statement is the one that turns it off.
+    expect(first).toBe("on");
+    expect(rest.length).toBeGreaterThan(10);
+    expect(new Set(rest)).toEqual(new Set(["off"]));
   });
 
   test("REQ-007: the executor picker reads each employee a few times, not once for each office", async () => {

@@ -23,7 +23,7 @@
  * SSK tables read other SSK tables, each with a policy of its own, and all of it counts
  * in the estimated cost of a statement. Above a limit PostgreSQL compiles the statement
  * before it runs, which took seconds for reads that then ran in milliseconds
- * (issue #307).
+ * (issue #307). It comes first, because the probe read was the slowest of them.
  */
 import { activeRoleGrants } from "../../identity-access/application/grant-source";
 import {
