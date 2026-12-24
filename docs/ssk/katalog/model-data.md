@@ -453,7 +453,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali empat kolom hasil pemindaian (scan_status, scanned_at, scan_reason, superseded_at); tanpa DELETE. Pemindai adalah peran worker tanpa pengguna; ia hanya dapat mengubah keempat kolom itu (sql/9025).
+- **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali empat kolom hasil pemindaian (scan_status, scanned_at, scan_reason, superseded_at); tanpa DELETE. Pemindai adalah peran worker tanpa pengguna; ia hanya dapat mengubah keempat kolom itu (sql/9025). Berkas yang menunggu adalah yang pending, belum superseded, dan dokumennya belum dicabut; hanya itu yang dinilai pemindai, dihitung pemantauan, dan ditunggu ekspor keluar (REQ-027).
 - **Kebutuhan:** REQ-013, REQ-027, REQ-053, REQ-057
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
