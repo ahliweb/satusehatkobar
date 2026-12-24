@@ -11,10 +11,10 @@
  *   - The answer is the one the same request got when it went through every order, for each
  *     role and each state of an order.
  *
- * A list still goes through every order, up to `MAX_PROBE_IDS`. What waits for the official
- * comes first there and then the newest, so that only the oldest are ever left out. An
- * office that the official holds today opens every step it was ever asked to decide; one
- * that they have left, only what they decided in it.
+ * A list still goes through every order, up to `MAX_PROBE_IDS`. Those the official travels on
+ * come first there, then what waits for them and then the newest, so that only the oldest are
+ * ever left out. An office that the official holds today opens every step it was ever asked to
+ * decide; one that they have left, only what they decided in it.
  *
  * What it saves is measured by `ssk-read-volume-db.integration.test.ts` (rows read) and
  * `bun run ssk:load` (time). Synthetic data only. Gated on `DATABASE_URL` (harness section
@@ -74,6 +74,7 @@ import { readMembersWithoutPosition } from "../../src/modules/ssk/application/du
 import {
   enterSskActorContext,
   MAX_PROBE_IDS,
+  withinOrders,
   type SskActorContext,
   type SskRequestFocus
 } from "../../src/modules/ssk/application/ssk-actor-context";
@@ -108,15 +109,16 @@ async function adminRolledBack(
 async function standIn(
   tx: Bun.SQL,
   unitId: string,
-  userId: string
+  userId: string,
+  from = "2026-03-01T00:00:00Z",
+  to = "2097-01-01T00:00:00Z"
 ): Promise<string> {
   const rows = (await tx`
     INSERT INTO awcms_ssk_office_holders
       (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
        effective_from, effective_to, created_by)
     VALUES (${TENANT}, ${unitId}::uuid, 'unit_head', ${userId}::uuid, 'acting_absent',
-            'SK Contoh 02', '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z',
-            ${world.users.auditor}::uuid)
+            'SK Contoh 02', ${from}, ${to}, ${world.users.auditor}::uuid)
     RETURNING id
   `) as { id: string }[];
 
@@ -152,22 +154,22 @@ async function openOrders(tx: Bun.SQL): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
-/** An order of the bidang that waits for its head. */
+/** An order that waits for the head of its unit: the bidang, unless said otherwise. */
 async function waitingOrder(
   tx: Bun.TransactionSQL,
   {
+    by = world.users.creatorBidang,
+    unit = world.units.bidang,
     executor = world.employments.execBidang,
     withCost = false
-  }: { executor?: string; withCost?: boolean } = {}
+  }: {
+    by?: string;
+    unit?: string;
+    executor?: string;
+    withCost?: boolean;
+  } = {}
 ): Promise<string> {
-  const by = world.users.creatorBidang;
-  const order = await readyOrder(
-    tx,
-    by,
-    world.units.bidang,
-    [executor],
-    withCost
-  );
+  const order = await readyOrder(tx, by, unit, [executor], withCost);
   const submitted = await submit(tx, by, order.id, order.rowVersion);
 
   if (submitted.outcome !== "ok") {
@@ -177,6 +179,15 @@ async function waitingOrder(
   await endRequest(tx);
 
   return order.id;
+}
+
+/** An order of the other bidang, which waits for the head of that one. */
+function orderElsewhere(tx: Bun.TransactionSQL): Promise<string> {
+  return waitingOrder(tx, {
+    by: world.users.creatorBidang2,
+    unit: world.units.bidang2,
+    executor: world.employments.headBidang2
+  });
 }
 
 /** The step of the order that waits for a decision, as the auditor reads it. */
@@ -259,6 +270,21 @@ suite("ssk requests about some of the orders (issue #308)", () => {
       expect(await openOrders(tx)).toEqual([first]);
       expect((await getDutyOrder(tx, ctx, first))?.id).toBe(first);
       expect(await getDutyOrder(tx, ctx, second)).toBeNull();
+    });
+  });
+
+  test("what a request shows of some of its orders is read with their ids alone, and one that is not among its own stays closed", async () => {
+    await rolledBack(async (tx) => {
+      const first = await waitingOrder(tx);
+      const second = await waitingOrder(tx);
+      const foreign = await orderElsewhere(tx);
+      const ctx = await open(tx, world.users.headBidang, READ);
+
+      expect(
+        await withinOrders(tx, ctx, [first, foreign], () => openOrders(tx))
+      ).toEqual([first]);
+      // The request then goes on with all of them.
+      expect(await openOrders(tx)).toEqual([first, second].sort());
     });
   });
 
@@ -397,24 +423,32 @@ suite("ssk requests about some of the orders (issue #308)", () => {
 
       await leave(firstTerm);
       const laterOrder = await waitingOrder(tx);
+      const elsewhere = await orderElsewhere(tx);
 
+      // A term that has run out and one that is still to come open nothing.
+      await standIn(
+        tx,
+        units.bidang2,
+        official,
+        "2026-01-01T00:00:00Z",
+        "2026-02-01T00:00:00Z"
+      );
+      await standIn(
+        tx,
+        units.bidang2,
+        official,
+        "2098-01-01T00:00:00Z",
+        "2099-01-01T00:00:00Z"
+      );
       expect(await ordersOfOfficial()).toEqual([decided]);
 
       // Another office opens its own orders beside what is left of the former one.
-      const elsewhere = await standIn(tx, units.bidang2, official);
-      const other = await readyOrder(
-        tx,
-        users.creatorBidang2,
-        units.bidang2,
-        [world.employments.headBidang2],
-        false
-      );
+      const present = await standIn(tx, units.bidang2, official);
 
-      await submit(tx, users.creatorBidang2, other.id, other.rowVersion);
-      expect(await ordersOfOfficial()).toEqual([decided, other.id].sort());
+      expect(await ordersOfOfficial()).toEqual([decided, elsewhere].sort());
 
       // A second term of the first office opens all of its orders again.
-      await leave(elsewhere);
+      await leave(present);
       await standIn(tx, units.bidang, official);
       expect(await ordersOfOfficial()).toEqual(
         [decided, decidedByHead, laterOrder].sort()
@@ -422,13 +456,13 @@ suite("ssk requests about some of the orders (issue #308)", () => {
     });
   });
 
-  test("of more orders than a request carries, what waits for the official stays, then the newest", async () => {
+  test("of more orders than a request carries, those the official travels on stay, then what waits for them, then the newest", async () => {
     const orderNo = (n: number) =>
       `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
     try {
       await getAdminSql().begin(async (tx) => {
-        // The search for the official's orders reads their steps and nothing else of them.
+        // The search for the official's orders reads steps and executors, nothing else of an order.
         await tx`SET LOCAL session_replication_role = replica`;
         await tx`
           INSERT INTO awcms_ssk_approval_steps
@@ -443,6 +477,13 @@ suite("ssk requests about some of the orders (issue #308)", () => {
           FROM generate_series(1, ${MAX_PROBE_IDS + 1}::int) n
           ORDER BY md5(n::text)
         `;
+        await tx`
+          INSERT INTO awcms_ssk_duty_order_members
+            (tenant_id, duty_order_id, employment_id, is_lead, sort_no, created_by)
+          VALUES (${TENANT}, ${orderNo(MAX_PROBE_IDS + 2)}::uuid,
+                  ${world.employments.headBidang}::uuid, true, 1,
+                  ${world.users.creatorBidang}::uuid)
+        `;
         await tx`SET LOCAL session_replication_role = origin`;
         await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
         await tx`SET LOCAL ROLE awcms_app`;
@@ -452,9 +493,11 @@ suite("ssk requests about some of the orders (issue #308)", () => {
         );
 
         expect(kept.size).toBe(MAX_PROBE_IDS);
-        // The oldest of all waits for a decision. The oldest that does not is left out.
+        expect(kept.has(orderNo(MAX_PROBE_IDS + 2))).toBe(true);
+        // The oldest of all waits for a decision. The two oldest that do not are left out.
         expect(kept.has(orderNo(MAX_PROBE_IDS + 1))).toBe(true);
         expect(kept.has(orderNo(MAX_PROBE_IDS))).toBe(false);
+        expect(kept.has(orderNo(MAX_PROBE_IDS - 1))).toBe(false);
 
         throw new Rollback("rollback");
       });

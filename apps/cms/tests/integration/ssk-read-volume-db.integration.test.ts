@@ -13,10 +13,12 @@
  *     than a bad one. The old searches then read every employee once for each pair of an
  *     employee and an office.
  *
- * And an official's requests go through the steps they ever decided, unless the request
- * says which orders it is about (`SskRequestFocus`).
+ * And an official's requests go through the orders of every step they were ever asked to
+ * decide, unless the request says which orders it is about (`SskRequestFocus`). A list
+ * cannot say so. It finds those orders without their decisions, and reads what it shows
+ * of a page with the ids of that page alone.
  *
- * The tests look at the setting and count the rows that were read. Neither depends on
+ * The tests look at the settings and count the rows that were read. Neither depends on
  * how busy the machine is. What the reads take in time is measured by `bun run ssk:load`.
  *
  * Synthetic data only. Gated on `DATABASE_URL` (harness section Gating).
@@ -57,7 +59,8 @@ import {
 } from "../../src/modules/ssk/application/approval-tasks";
 import {
   getDutyOrder,
-  getDutyOrderTimeline
+  getDutyOrderTimeline,
+  listDutyOrders
 } from "../../src/modules/ssk/application/duty-order-directory";
 import {
   enterSskActorContext,
@@ -66,6 +69,7 @@ import {
 } from "../../src/modules/ssk/application/ssk-actor-context";
 import { searchStaff } from "../../src/modules/ssk/application/staff-directory";
 import { listStaffPositions } from "../../src/modules/ssk/application/staff-position-directory";
+import { roleLabel } from "../../src/modules/ssk/domain/ssk-labels";
 
 const suite = integrationEnabled ? describe : describe.skip;
 
@@ -111,8 +115,9 @@ async function neverAnalysed(
  * been analysed, the small ones never are. From here on the transaction is the runtime
  * role. Returns the employments in the order both lists promise: by name, then by id.
  *
- * The head of the bidang decided a step of each order. For the searches of the staff the
- * orders only count: their number is what makes the policy of the positions look dear.
+ * The head of the bidang decided a step of each order, in an earlier term of the office
+ * they still hold. For the searches of the staff the orders only count: their number is
+ * what makes the policy of the positions look dear.
  */
 async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
   const by = world.users.creatorBidang;
@@ -177,6 +182,15 @@ async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
     JOIN awcms_ssk_units u ON u.tenant_id = o.tenant_id AND u.office_id = o.id
   `;
   await tx`
+    INSERT INTO awcms_ssk_office_holders
+      (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+       effective_from, effective_to, created_by)
+    SELECT tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+           effective_from - interval '1 year', effective_from, created_by
+    FROM awcms_ssk_office_holders
+    WHERE tenant_user_id = ${world.users.headBidang}::uuid
+  `;
+  await tx`
     WITH duty_order AS (
       INSERT INTO awcms_ssk_duty_orders
         (tenant_id, tracking_code, unit_id, title, task_text, basis_text, starts_on, ends_on,
@@ -194,20 +208,24 @@ async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
     ), step AS (
       INSERT INTO awcms_ssk_approval_steps
         (tenant_id, round_id, duty_order_id, step_no, role_key, unit_id, state, opened_at, created_by)
-      SELECT r.tenant_id, r.id, r.duty_order_id, p.step_no, p.role_key, ${world.units.bidang}::uuid,
+      SELECT r.tenant_id, r.id, r.duty_order_id, p.step_no, p.role_key,
+             CASE p.role_key WHEN 'unit_head' THEN ${world.units.bidang}::uuid
+                             ELSE ${world.units.d0}::uuid END,
              'approved', now(), r.created_by
       FROM round r
       JOIN awcms_ssk_approval_policy_steps p ON p.policy_id = r.policy_id
-      RETURNING tenant_id, id, round_id, role_key
+      RETURNING tenant_id, id, round_id, role_key, unit_id
     )
     INSERT INTO awcms_ssk_approval_decisions
       (tenant_id, round_id, step_id, decided_by, office_holder_id, decision, content_sha256, created_by)
     SELECT s.tenant_id, s.round_id, s.id, h.tenant_user_id, h.id, 'approve', repeat('0', 64),
            h.tenant_user_id
     FROM step s
-    JOIN awcms_ssk_office_holders h
-      ON h.role_key = s.role_key
-     AND h.unit_id IN (${world.units.d0}::uuid, ${world.units.bidang}::uuid)
+    CROSS JOIN LATERAL (
+      SELECT id, tenant_user_id FROM awcms_ssk_office_holders
+      WHERE unit_id = s.unit_id AND role_key = s.role_key
+      ORDER BY effective_from LIMIT 1
+    ) h
   `;
   await tx`
     ANALYZE awcms_profiles, awcms_hr_employments, awcms_hr_employment_terms,
@@ -287,6 +305,29 @@ async function rowsRead(
   return rows[0]!.n;
 }
 
+/** The transaction, which calls `before` with the text of each statement it is given. */
+function watched(
+  tx: Bun.TransactionSQL,
+  before: (text: string) => void
+): Bun.TransactionSQL {
+  return new Proxy(tx, {
+    apply(sql, self, call) {
+      before(String(call[0]));
+
+      return Reflect.apply(sql, self, call);
+    }
+  });
+}
+
+/** How many duty orders the policies are told to open at this moment, by their ids. */
+async function ordersNamed(tx: Bun.SQL): Promise<number> {
+  const rows = (await tx`
+    SELECT coalesce(cardinality(awcms_ssk_ctx_ids('ssk.scope_duty_orders')), 0) AS n
+  `) as { n: number }[];
+
+  return rows[0]!.n;
+}
+
 suite("ssk reads on grown data (issues #307 and #308, NFR-01)", () => {
   beforeAll(async () => {
     await setupIntegrationDatabase();
@@ -323,15 +364,11 @@ suite("ssk reads on grown data (issues #307 and #308, NFR-01)", () => {
       await connection.begin(async (tx) => {
         await tx`SELECT set_config('app.current_tenant_id', ${TENANT}, true)`;
         // Asks for the setting just before each statement that the context sends.
-        const watched = new Proxy(tx, {
-          apply(sql, self, call) {
-            found.push(jit(tx));
-
-            return Reflect.apply(sql, self, call);
-          }
-        });
-
-        await enter(watched, world.users.headBidang, "ssk.duty_orders.read");
+        await enter(
+          watched(tx, () => found.push(jit(tx))),
+          world.users.headBidang,
+          "ssk.duty_orders.read"
+        );
         expect(await jit(tx)).toBe("off");
       });
       expect(await jit(connection)).toBe("on");
@@ -468,6 +505,94 @@ suite("ssk reads on grown data (issues #307 and #308, NFR-01)", () => {
       expect(
         Object.entries(counts).filter(([, n]) => n === 0 || n >= ORDERS)
       ).toEqual([]);
+    });
+  });
+
+  test("REQ-013: the orders of an office that is still held are found without going through the decisions, also those of an earlier term", async () => {
+    await adminRolledBack(async (tx) => {
+      await growTheDinas(tx);
+
+      const decisions = ["awcms_ssk_approval_decisions"];
+      const before = await rowsRead(tx, decisions);
+      const ctx = await enter(
+        tx,
+        world.users.headBidang,
+        "ssk.duty_orders.read"
+      );
+
+      expect(ctx.probeDutyOrderIds).toHaveLength(ORDERS);
+      // To estimate a join the planner may look up the first and the last row of an index.
+      expect((await rowsRead(tx, decisions)) - before).toBeLessThan(10);
+    });
+  });
+
+  test("REQ-013: a list reads what it shows with the ids of its page alone, and the request then goes on with all of them", async () => {
+    await adminRolledBack(async (tx) => {
+      await growTheDinas(tx);
+
+      const by = world.users.creatorBidang;
+      const order = await readyOrder(
+        tx,
+        by,
+        world.units.bidang,
+        [world.employments.execBidang],
+        false,
+        "ST yang menunggu"
+      );
+
+      await submit(tx, by, order.id, order.rowVersion);
+      await endRequest(tx);
+
+      const ctx = await enter(
+        tx,
+        world.users.headBidang,
+        "ssk.duty_orders.read"
+      );
+      const sent: { text: string; named: Promise<number> }[] = [];
+      const page = await listDutyOrders(
+        watched(tx, (text) => sent.push({ text, named: ordersNamed(tx) })),
+        ctx,
+        { mine: false, limit: 25 }
+      );
+      const named = await Promise.all(
+        sent
+          .filter(({ text }) =>
+            /awcms_ssk_(duty_order_members|approval_steps|approval_decisions)/.test(
+              text
+            )
+          )
+          .map((statement) => statement.named)
+      );
+
+      expect(page.items).toHaveLength(25);
+      expect(named.length).toBeGreaterThan(0);
+      expect(Math.max(...named)).toBeLessThanOrEqual(25);
+      expect(await ordersNamed(tx)).toBe(ORDERS + 1);
+
+      // The members, the step and the decisions of the page are all there.
+      const decided = await listDutyOrders(tx, ctx, {
+        mine: false,
+        search: "ST Volume 7",
+        limit: 50
+      });
+      const waiting = await listDutyOrders(tx, ctx, {
+        mine: false,
+        search: "ST yang menunggu",
+        limit: 25
+      });
+
+      expect(decided.items.length).toBeGreaterThan(0);
+      expect(
+        decided.items.filter((item) => item.lastDecisionAt === null)
+      ).toEqual([]);
+      expect(waiting.items).toMatchObject([
+        {
+          id: order.id,
+          memberCount: 1,
+          activeRoleLabel: roleLabel("unit_head"),
+          lastDecisionAt: null
+        }
+      ]);
     });
   });
 

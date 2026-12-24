@@ -200,6 +200,11 @@ function stepsInFocus(tx: Bun.SQL, about?: SskRequestFocus) {
 /**
  * The duty orders of the steps the actor holds or decided: first those that wait for the
  * actor, then the newest.
+ *
+ * An office that the actor holds today opens every step of it that has arrived. A decision
+ * names the office it was taken in (`sql/9018`), so only what was decided in an office that
+ * the actor has left remains to be looked up. Each half has its index; to ask every step for
+ * a decision of the actor means the policy of the decisions for each of them (issue #308).
  */
 async function handledOrders(
   tx: Bun.SQL,
@@ -207,32 +212,42 @@ async function handledOrders(
   about?: SskRequestFocus
 ): Promise<string[]> {
   const { tenantId, tenantUserId } = actor;
+  const offices = (await tx`
+    SELECT h.id, h.unit_id, h.role_key,
+      bool_or(
+        h.revoked_at IS NULL
+        AND h.effective_from <= now()
+        AND (h.effective_to IS NULL OR h.effective_to > now())
+      ) OVER (PARTITION BY h.unit_id, h.role_key) AS held
+    FROM awcms_ssk_office_holders h
+    WHERE h.tenant_id = ${tenantId} AND h.tenant_user_id = ${tenantUserId}
+  `) as { id: string; unit_id: string; role_key: string; held: boolean }[];
+  const held = offices.filter((office) => office.held);
+  const left = offices.filter((office) => !office.held);
   const rows = (await tx`
     SELECT s.duty_order_id AS id
-    FROM awcms_ssk_approval_steps s
-    WHERE s.tenant_id = ${tenantId}
-      ${stepsInFocus(tx, about)}
-      AND (
-        (
-          s.state IN ('open', 'approved', 'returned', 'rejected', 'closed')
-          AND EXISTS (
-            SELECT 1 FROM awcms_ssk_office_holders h
-            WHERE h.tenant_id = s.tenant_id
-              AND h.unit_id = s.unit_id
-              AND h.role_key = s.role_key
-              AND h.tenant_user_id = ${tenantUserId}
-              AND h.revoked_at IS NULL
-              AND h.effective_from <= now()
-              AND (h.effective_to IS NULL OR h.effective_to > now())
+    FROM (
+      SELECT s.duty_order_id, s.state, s.created_at
+      FROM awcms_ssk_approval_steps s
+      WHERE s.tenant_id = ${tenantId}
+        AND s.state IN ('open', 'approved', 'returned', 'rejected', 'closed')
+        AND (s.unit_id, s.role_key) IN (
+          SELECT * FROM unnest(
+            ${held.map((office) => office.unit_id)}::uuid[],
+            ${held.map((office) => office.role_key)}::text[]
           )
         )
-        OR EXISTS (
-          SELECT 1 FROM awcms_ssk_approval_decisions dd
-          WHERE dd.tenant_id = s.tenant_id
-            AND dd.step_id = s.id
-            AND dd.decided_by = ${tenantUserId}
-        )
-      )
+        ${stepsInFocus(tx, about)}
+      UNION ALL
+      SELECT s.duty_order_id, s.state, s.created_at
+      FROM awcms_ssk_approval_decisions dd
+      JOIN awcms_ssk_approval_steps s
+        ON s.tenant_id = dd.tenant_id AND s.id = dd.step_id
+      WHERE dd.tenant_id = ${tenantId}
+        AND dd.decided_by = ${tenantUserId}
+        AND dd.office_holder_id = ANY (${left.map((office) => office.id)}::uuid[])
+        ${stepsInFocus(tx, about)}
+    ) s
     GROUP BY s.duty_order_id
     ORDER BY bool_or(s.state = 'open') DESC, max(s.created_at) DESC
     LIMIT ${MAX_PROBE_IDS}
@@ -245,6 +260,34 @@ async function handledOrders(
   }
 
   return rows.map((row) => row.id);
+}
+
+/**
+ * Reads what a request shows of a few orders that it has already found, a page of a list for
+ * one. PostgreSQL goes through the ids that a request carries again for each policy in a
+ * statement, and while it only plans it; for an official of some years that takes longer than
+ * to run it (issue #308). Until the read is done the request carries the ids of these orders
+ * alone. They are put back only then: a failed statement ends the transaction anyway.
+ */
+export async function withinOrders<T>(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  dutyOrderIds: readonly string[],
+  read: () => Promise<T>
+): Promise<T> {
+  const shown = new Set(dutyOrderIds);
+
+  await setSetting(
+    tx,
+    "ssk.scope_duty_orders",
+    ctx.probeDutyOrderIds.filter((id) => shown.has(id)).join(",")
+  );
+
+  const result = await read();
+
+  await setSetting(tx, "ssk.scope_duty_orders", ctx.settings.scopeDutyOrders);
+
+  return result;
 }
 
 export async function enterSskActorContext(
@@ -358,7 +401,8 @@ export async function enterSskActorContext(
   }
 
   // The set keeps the order in which the ids came, so the oldest are the ones cut off.
-  const scopeDutyOrders = [...probeIds].slice(0, MAX_PROBE_IDS).join(",");
+  const probeDutyOrderIds = [...probeIds].slice(0, MAX_PROBE_IDS);
+  const scopeDutyOrders = probeDutyOrderIds.join(",");
 
   await setSetting(tx, "ssk.scope_all", visibility.all ? "on" : "");
   await setSetting(tx, "ssk.scope_units", scopeUnits);
@@ -399,7 +443,7 @@ export async function enterSskActorContext(
     permissionKey,
     visibility,
     standing: { roles, actorUnitId, units },
-    probeDutyOrderIds: [...probeIds],
+    probeDutyOrderIds,
     settings: {
       scopeAll: visibility.all,
       scopeUnits,

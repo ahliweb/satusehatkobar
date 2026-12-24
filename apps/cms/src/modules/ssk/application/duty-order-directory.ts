@@ -32,7 +32,11 @@ import {
   type DestinationView,
   type MemberView
 } from "./duty-order-parts";
-import { reachOf, type SskActorContext } from "./ssk-actor-context";
+import {
+  reachOf,
+  withinOrders,
+  type SskActorContext
+} from "./ssk-actor-context";
 
 export const DUTY_ORDER_STATUSES = [
   "draft",
@@ -155,6 +159,19 @@ function withinReach(tx: Bun.SQL, ctx: SskActorContext, reach: SskVisibility) {
   )`;
 }
 
+/** The orders that the caller created or travels on. */
+function concernsCaller(tx: Bun.SQL, ctx: SskActorContext) {
+  return tx`(
+    d.created_by = ${ctx.actorId}::uuid
+    OR EXISTS (
+      SELECT 1 FROM awcms_ssk_duty_order_members m
+      JOIN awcms_hr_employments e
+        ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
+      WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id
+        AND e.tenant_user_id = ${ctx.actorId}::uuid)
+  )`;
+}
+
 /**
  * The orders on which the caller has the next move (REQ-082): one that was sent back, for
  * its creator, and an approved one, for whoever may issue its letters. An operator who
@@ -203,12 +220,70 @@ type ItemRow = {
   status: DutyOrderStatus;
   active_role_key: string | null;
   last_decision_at: unknown;
-  page_cursor: string;
 };
+
+/** When the last decision of the order's present round was taken. */
+function lastDecisionAt(tx: Bun.SQL) {
+  return tx`(
+    SELECT max(dd.created_at)
+    FROM awcms_ssk_duty_order_rounds r
+    JOIN awcms_ssk_approval_decisions dd
+      ON dd.tenant_id = r.tenant_id AND dd.round_id = r.id
+    WHERE r.tenant_id = d.tenant_id AND r.duty_order_id = d.id
+      AND r.round_no = d.current_round
+  )`;
+}
+
+/** What a list shows of these orders, in the order of the ids. */
+async function readItems(
+  tx: Bun.SQL,
+  ctx: SskActorContext,
+  ids: string[]
+): Promise<DutyOrderItem[]> {
+  const rows = (await tx`
+    SELECT d.id, d.tracking_code, d.title, o.office_name AS unit_name,
+           to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on,
+           to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on,
+           (SELECT count(*)::int FROM awcms_ssk_duty_order_members m
+             WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id)
+             AS member_count,
+           d.has_cost, d.status,
+           (SELECT s.role_key FROM awcms_ssk_approval_steps s
+             WHERE s.tenant_id = d.tenant_id AND s.duty_order_id = d.id
+               AND s.state = 'open'
+             ORDER BY s.created_at DESC LIMIT 1) AS active_role_key,
+           ${lastDecisionAt(tx)} AS last_decision_at
+    FROM unnest(${ids}::uuid[]) WITH ORDINALITY AS page (id, place)
+    JOIN awcms_ssk_duty_orders d
+      ON d.tenant_id = ${ctx.tenantId} AND d.id = page.id
+    JOIN awcms_ssk_units u ON u.tenant_id = d.tenant_id AND u.id = d.unit_id
+    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
+    ORDER BY page.place
+  `) as ItemRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    trackingCode: row.tracking_code,
+    title: row.title,
+    unitName: row.unit_name,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    memberCount: row.member_count,
+    hasCost: row.has_cost,
+    status: row.status,
+    activeRoleLabel: row.active_role_key
+      ? roleLabel(row.active_role_key)
+      : null,
+    lastDecisionAt: isoOrNull(row.last_decision_at)
+  }));
+}
 
 /**
  * The orders in the caller's scope, newest first. With `awaitingMe` only those that wait
  * for the caller, the longest wait first.
+ *
+ * It first finds which orders are on the page and then reads what it shows of them
+ * (`withinOrders` says why).
  */
 export async function listDutyOrders(
   tx: Bun.SQL,
@@ -222,85 +297,45 @@ export async function listDutyOrders(
   const awaitingMe = filters.awaitingMe ?? false;
   const cursorAt = cursor ? cursor.createdAt : null;
   const cursorId = cursor ? cursor.id : null;
-  const fetchCount = filters.limit + 1;
   const order = awaitingMe
     ? {
+        join: tx`CROSS JOIN LATERAL (SELECT ${lastDecisionAt(tx)} AS last_decision_at) ld`,
         by: tx`ld.last_decision_at ASC, d.id ASC`,
         cursor: "ld.last_decision_at",
         after: tx`(ld.last_decision_at, d.id) > (${cursorAt}::timestamptz, ${cursorId}::uuid)`
       }
     : {
+        join: tx``,
         by: tx`d.created_at DESC, d.id DESC`,
         cursor: "d.created_at",
         after: tx`(d.created_at, d.id) < (${cursorAt}::timestamptz, ${cursorId}::uuid)`
       };
 
-  const rows = (await tx`
-    SELECT d.id, d.tracking_code, d.title, o.office_name AS unit_name,
-           to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on,
-           to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on,
-           (SELECT count(*)::int FROM awcms_ssk_duty_order_members m
-             WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id)
-             AS member_count,
-           d.has_cost, d.status,
-           (SELECT s.role_key FROM awcms_ssk_approval_steps s
-             WHERE s.tenant_id = d.tenant_id AND s.duty_order_id = d.id
-               AND s.state = 'open'
-             ORDER BY s.created_at DESC LIMIT 1) AS active_role_key,
-           ld.last_decision_at,
+  const found = (await tx`
+    SELECT d.id,
            ${tx.unsafe(utcMicrosecondTextSql(order.cursor))} AS page_cursor
     FROM awcms_ssk_duty_orders d
-    JOIN awcms_ssk_units u ON u.tenant_id = d.tenant_id AND u.id = d.unit_id
-    JOIN awcms_offices o ON o.tenant_id = u.tenant_id AND o.id = u.office_id
-    CROSS JOIN LATERAL (
-      SELECT max(dd.created_at) AS last_decision_at
-      FROM awcms_ssk_duty_order_rounds r
-      JOIN awcms_ssk_approval_decisions dd
-        ON dd.tenant_id = r.tenant_id AND dd.round_id = r.id
-      WHERE r.tenant_id = d.tenant_id AND r.duty_order_id = d.id
-        AND r.round_no = d.current_round
-    ) ld
+    ${order.join}
     WHERE d.tenant_id = ${ctx.tenantId}
       AND ${scopePredicate(tx, ctx)}
       AND (${status}::text IS NULL OR d.status = ${status}::text)
       AND (${search}::text IS NULL
            OR lower(d.tracking_code) = lower(${search}::text)
            OR d.title ILIKE ${searchLike}::text ESCAPE '\\')
-      AND (NOT ${filters.mine}::boolean
-           OR d.created_by = ${ctx.actorId}::uuid
-           OR EXISTS (
-             SELECT 1 FROM awcms_ssk_duty_order_members m
-             JOIN awcms_hr_employments e
-               ON e.tenant_id = m.tenant_id AND e.id = m.employment_id
-             WHERE m.tenant_id = d.tenant_id AND m.duty_order_id = d.id
-               AND e.tenant_user_id = ${ctx.actorId}::uuid))
-      AND (NOT ${awaitingMe}::boolean OR ${awaitsCaller(tx, ctx)})
+      ${filters.mine ? tx`AND ${concernsCaller(tx, ctx)}` : tx``}
+      ${awaitingMe ? tx`AND ${awaitsCaller(tx, ctx)}` : tx``}
       AND (${cursorAt}::timestamptz IS NULL OR ${order.after})
     ORDER BY ${order.by}
-    LIMIT ${fetchCount}
-  `) as ItemRow[];
-
-  const page = rows.slice(0, filters.limit);
+    LIMIT ${filters.limit + 1}
+  `) as { id: string; page_cursor: string }[];
+  const page = found.slice(0, filters.limit);
   const last = page[page.length - 1];
+  const ids = page.map((row) => row.id);
 
   return {
-    items: page.map((row) => ({
-      id: row.id,
-      trackingCode: row.tracking_code,
-      title: row.title,
-      unitName: row.unit_name,
-      startsOn: row.starts_on,
-      endsOn: row.ends_on,
-      memberCount: row.member_count,
-      hasCost: row.has_cost,
-      status: row.status,
-      activeRoleLabel: row.active_role_key
-        ? roleLabel(row.active_role_key)
-        : null,
-      lastDecisionAt: isoOrNull(row.last_decision_at)
-    })),
+    items: await withinOrders(tx, ctx, ids, () => readItems(tx, ctx, ids)),
     nextCursor:
-      rows.length > filters.limit && last
+      found.length > filters.limit && last
         ? encodeKeysetCursor(last.page_cursor, last.id)
         : null
   };
