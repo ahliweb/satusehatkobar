@@ -42,6 +42,7 @@ import {
   countByType,
   formatBytes,
   hasPendingFile,
+  orderIsBehind,
   isCalendarDay
 } from "./ssk-document-logic";
 import {
@@ -1038,15 +1039,26 @@ export function mountSskDocumentIssue(
     renderAll();
   }
 
+  const behind = (): boolean =>
+    state.order !== null && orderIsBehind(state.order, state.documents);
+
+  /** Looks again while a file is being checked, and until the order says what its ST says. */
   function schedulePoll(): void {
     if (state.timer !== null) clearTimeout(state.timer);
     state.timer = null;
-    if (!hasPendingFile(state.documents) || state.polls >= MAX_POLLS) return;
+    if (!hasPendingFile(state.documents) && !behind()) return;
+    if (state.polls >= MAX_POLLS) return;
     state.timer = setTimeout(async () => {
+      const shown = state.order;
+
       state.polls += 1;
       await loadDocuments();
-      const reading = documentsHost.contains(document.activeElement);
+      if (behind()) await loadOrder();
+      const reading = [head, documentsHost].some((host) =>
+        host.contains(document.activeElement)
+      );
 
+      if (state.order && state.order !== shown) renderHead(state.order);
       renderDocuments();
       if (reading) resume(true);
       schedulePoll();

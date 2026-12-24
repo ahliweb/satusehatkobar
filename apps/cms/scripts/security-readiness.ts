@@ -2652,15 +2652,20 @@ export const WORKER_COLUMN_GRANTS: Record<
       { SELECT: [...columns] }
     ])
   ),
-  // `sql/9025` (issue S1/21): the scanner writes the four result columns of a file and
-  // the `status` of a document (`issued` to `signed`, guarded by a trigger that wants
-  // a clean file and no acting user). Nothing else of either row.
+  // `sql/9025` (issue S1/21) and `sql/9034` (issue #288): the scanner writes the four result
+  // columns of a file, the `status` of its document and the `status` of the duty order of
+  // an ST (`issued` to `signed`, each guarded by a trigger that wants no acting user, a
+  // clean file and a signed ST). Nothing else of these rows.
   awcms_ssk_document_files: {
     SELECT: [...SSK_WORKER_READ_COLUMNS.awcms_ssk_document_files!],
     UPDATE: ["scan_status", "scanned_at", "scan_reason", "superseded_at"]
   },
   awcms_ssk_documents: {
     SELECT: [...SSK_WORKER_READ_COLUMNS.awcms_ssk_documents!],
+    UPDATE: ["status"]
+  },
+  awcms_ssk_duty_orders: {
+    SELECT: [...SSK_WORKER_READ_COLUMNS.awcms_ssk_duty_orders!],
     UPDATE: ["status"]
   },
   awcms_hr_attendance_corrections: {

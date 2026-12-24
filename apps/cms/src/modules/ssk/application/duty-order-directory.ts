@@ -108,7 +108,13 @@ export type ApprovalStepView = {
 export type TimelineEventView = {
   at: string;
   kind:
-    "created" | "submitted" | "decision" | "issued" | "revoked" | "cancelled";
+    | "created"
+    | "submitted"
+    | "decision"
+    | "issued"
+    | "signed"
+    | "revoked"
+    | "cancelled";
   round: number | null;
   actorLabel: string;
   summary: string;
@@ -420,7 +426,9 @@ type EventRow = {
  * the events.
  *
  * An event is a change of the order's status, so its letters are read from the ST
- * alone: the SPDs are issued with it, and revoking one of them leaves the order as it is.
+ * alone: the SPDs are issued with it, and the scan or the revocation of one of them leaves
+ * the order as it is. It is signed once, by the first clean scan of the ST; a better scan
+ * that takes its place later is no event.
  */
 export async function getDutyOrderTimeline(
   tx: Bun.SQL,
@@ -447,7 +455,10 @@ export async function getDutyOrderTimeline(
       ? await readRoundSteps(tx, ctx, dutyOrderId, current[0].current_round)
       : [];
 
+  // A time here is the start of a transaction, so a revocation that waited for the scan
+  // can carry the earlier one. Nothing follows a cancellation or a revocation.
   const eventRows = (await tx`
+    SELECT e.* FROM (
     SELECT d.created_at AS at, 'created'::text AS kind, NULL::int AS round,
            NULL::text AS decision, NULL::text AS reason, NULL::text AS role_key
     FROM awcms_ssk_duty_orders d
@@ -478,13 +489,23 @@ export async function getDutyOrderTimeline(
       AND doc.duty_order_id = ${dutyOrderId}::uuid
       AND doc.document_type = 'st'
     UNION ALL
+    SELECT min(f.scanned_at), 'signed', NULL, NULL, NULL, NULL
+    FROM awcms_ssk_document_files f
+    JOIN awcms_ssk_documents doc
+      ON doc.tenant_id = f.tenant_id AND doc.id = f.document_id
+    WHERE f.tenant_id = ${ctx.tenantId}
+      AND doc.duty_order_id = ${dutyOrderId}::uuid
+      AND doc.document_type = 'st' AND f.scan_status = 'clean'
+    HAVING count(*) > 0
+    UNION ALL
     SELECT doc.revoked_at, 'revoked', NULL, NULL, doc.revoke_reason,
            'final_approver'
     FROM awcms_ssk_documents doc
     WHERE doc.tenant_id = ${ctx.tenantId}
       AND doc.duty_order_id = ${dutyOrderId}::uuid
       AND doc.document_type = 'st' AND doc.revoked_at IS NOT NULL
-    ORDER BY at, kind
+    ) e
+    ORDER BY e.kind IN ('cancelled', 'revoked'), e.at, e.kind
   `) as EventRow[];
 
   return {
@@ -535,6 +556,15 @@ export async function getDutyOrderTimeline(
             round: null,
             actorLabel: text.issued.actor,
             summary: text.issued.summary,
+            reason: null
+          };
+        case "signed":
+          return {
+            at,
+            kind: "signed" as const,
+            round: null,
+            actorLabel: text.signed.actor,
+            summary: text.signed.summary,
             reason: null
           };
         case "revoked":

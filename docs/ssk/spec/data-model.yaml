@@ -133,7 +133,7 @@ tables:
     purpose: Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
     class: S2
     retention: RET-ST
-    rules: "UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002."
+    rules: "UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002. Status signed ditolak dari permintaan pengguna mana pun; pemindai (peran worker tanpa pengguna) menulisnya sesudah dan dalam transaksi yang sama dengan dokumen ST-nya; worker tidak dapat mengubah kolom lain atau menulis status lain (sql/9034)."
     columns:
       - "tracking_code | text | wajib | S1 | kode pelacakan acak, bukan nomor surat"
       - "unit_id | uuid | wajib | S1 | FK awcms_ssk_units, unit pembuat"
@@ -149,7 +149,7 @@ tables:
       - "has_cost | boolean | wajib | S1 | diturunkan server dari baris biaya"
       - "status | text | wajib | S1 | draft, in_review, returned, approved, issued, signed, rejected, cancelled, revoked"
       - "current_round | smallint | wajib | S1 | 0 sebelum diajukan"
-      - "row_version | integer | wajib | S1 | kunci optimistis"
+      - "row_version | integer | wajib | S1 | kunci optimistis; naik pada setiap perubahan oleh pengguna, tidak saat pemindai menandatangani ST"
       - "cancel_reason | text | opsional | S1 | alasan pembatalan, 10 sampai 1000 karakter; terisi hanya bila status cancelled"
       - "cancelled_at | timestamptz | opsional | S1 | waktu pembatalan; terisi bersama alasan dan pembatal, tidak berubah lagi"
       - "cancelled_by | uuid | opsional | S1 | FK awcms_tenant_users; pembatal harus pembuat ST"

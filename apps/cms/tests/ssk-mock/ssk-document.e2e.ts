@@ -818,6 +818,72 @@ test.describe("UI-08: the signed file", () => {
     );
   });
 
+  /** The letters of an issued order whose file is being checked, answered as they are at that moment. */
+  async function openWaiting(page: Page) {
+    const now = { status: "issued", letter: doc({ signedFile: signedFile() }) };
+    const orderReads: string[] = [];
+    let refuse = 0;
+
+    await page.route(`**${ORDER_DOCS}`, (route) =>
+      route.fulfill({ json: ok({ documents: [now.letter] }) })
+    );
+    await page.route(`**${ORDER_PATH}`, (route) => {
+      orderReads.push(now.status);
+
+      return refuse-- > 0
+        ? route.fulfill({ status: 500, json: { success: false } })
+        : route.fulfill({ json: ok(order({ status: now.status })) });
+    });
+    await openOrder(page, { query: "&poll=300" });
+    await expect(page.locator("#ssk-doc-head")).toContainText("Diterbitkan");
+
+    return {
+      orderReads,
+      /** The scan is clean: the ST and its order are signed. */
+      sign: ({ refusedReads = 0 } = {}) => {
+        refuse = refusedReads;
+        now.status = "signed";
+        now.letter = doc({
+          status: "signed",
+          signedFile: signedFile({ scanStatus: "clean" })
+        });
+      }
+    };
+  }
+
+  test("TST-027-3: the order at the top of the screen is signed with its ST, without a reload", async ({
+    page
+  }) => {
+    const { orderReads, sign } = await openWaiting(page);
+    const code = await page.locator("#ssk-doc-order-code").elementHandle();
+
+    // A letter that still waits says nothing new about its order, whose text stays as it
+    // is under a reader who is copying from it.
+    await page.waitForResponse(`**${ORDER_DOCS}`);
+    await page.waitForResponse(`**${ORDER_DOCS}`);
+    expect(orderReads).toEqual(["issued"]);
+    expect(await code!.evaluate((node) => node.isConnected)).toBe(true);
+
+    sign();
+    await expect(page.locator("#ssk-doc-head")).toContainText("Ditandatangani");
+    await expect(page.locator("#ssk-doc-table")).toContainText(
+      "Ditandatangani"
+    );
+    expect(orderReads).toEqual(["issued", "signed"]);
+  });
+
+  test("TST-027-3: an order that cannot be read at that moment is asked for again", async ({
+    page
+  }) => {
+    const { sign } = await openWaiting(page);
+
+    sign({ refusedReads: 2 });
+    await expect(page.locator("#ssk-doc-table")).toContainText(
+      "Ditandatangani"
+    );
+    await expect(page.locator("#ssk-doc-head")).toContainText("Ditandatangani");
+  });
+
   test("TST-027-2: a file named .pdf that is not a PDF is refused on the screen and nothing is sent", async ({
     page
   }) => {

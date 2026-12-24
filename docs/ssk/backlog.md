@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.14`
+- Version: `v0.3.15`
 - Last updated: `2026-12-24`
-- Changeset: `Fase S1: pemegang, alasan, dan pembuat ST di layarnya (#287). Sebelumnya: Fase S1: Beranda yang hanya menampilkan langkah persetujuan (#283). Sebelumnya: Fase S1: ST yang lebih lama dari agendanya (#281). Sebelumnya: Fase S1: alasan yang tidak dapat dibaca lagi (#279). Sebelumnya: Fase S1: baris baru yang hilang di layar (#277). Sebelumnya: Fase S1: karakter tak terlihat di isian teks (#276). Sebelumnya: Fase S1: fokus papan ketik dan isian yang hilang (#272). Sebelumnya: Fase S1: S1/29 memenuhi REQ-080 (#251). Sebelumnya: Fase S1: pesan yang tidak sampai ke pengguna (#266). Sebelumnya: Fase S1: susunan formulir menurut rancangan (#265). Sebelumnya: Fase S1: dua isu dari keputusan pemilik 23 Desember 2026 (#260, #261). Sebelumnya: Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
+- Changeset: `Fase S1: ST yang tidak pernah berstatus Ditandatangani (#288). Sebelumnya: Fase S1: pemegang, alasan, dan pembuat ST di layarnya (#287). Sebelumnya: Fase S1: Beranda yang hanya menampilkan langkah persetujuan (#283). Sebelumnya: Fase S1: ST yang lebih lama dari agendanya (#281). Sebelumnya: Fase S1: alasan yang tidak dapat dibaca lagi (#279). Sebelumnya: Fase S1: baris baru yang hilang di layar (#277). Sebelumnya: Fase S1: karakter tak terlihat di isian teks (#276). Sebelumnya: Fase S1: fokus papan ketik dan isian yang hilang (#272). Sebelumnya: Fase S1: S1/29 memenuhi REQ-080 (#251). Sebelumnya: Fase S1: pesan yang tidak sampai ke pengguna (#266). Sebelumnya: Fase S1: susunan formulir menurut rancangan (#265). Sebelumnya: Fase S1: dua isu dari keputusan pemilik 23 Desember 2026 (#260, #261). Sebelumnya: Fase S1: dua isu susulan isian pegawai (#253, #254). Sebelumnya: Fase S1: tiga isu susulan dokumen (#249, #250, #251). Sebelumnya: Irisan I pada fase S1: faktor kedua pejabat dan admin lembaga (REQ-077, OD-11). Sebelumnya: Irisan U dan W memuat foto tamu (REQ-074 sampai REQ-076, keputusan pemilik 2026-12-17). Sebelumnya: fase T1 buku tamu sebagai usulan, ditambah tabel tarif bertanggal setelah S1 (OD-05, #152).`
 
 Judul mengikuti `[Fase/SEQ] jenis: ringkasan`. Ukuran hanya S atau M. Issue dibuat setelah pemilik menyetujui daftar ini. Pemilik menyetujui fase K pada 15 Desember 2026, dan issue-nya sudah dibuat. Fase K dapat dimulai sekarang; fase S1 menunggu [Gerbang 9](gerbang-9.md).
 
@@ -52,6 +52,7 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | Susulan layar baca | REQ-005 | S1/40 ST yang lebih lama dari agendanya tidak diperingatkan, dan tanggal agendanya tidak tampil (#281) | S | S1/39 |
 | Susulan Beranda | REQ-022, REQ-082 | S1/41 Beranda hanya menampilkan langkah persetujuan (#283) | M | S1/40 |
 | Susulan layar ST | REQ-013 | S1/42 layar ST belum menjawab siapa yang memegangnya, mengapa dikembalikan, dan siapa yang boleh mengubahnya (#287) | M | S1/41 |
+| Susulan pemindaian | REQ-027 | S1/43 ST tidak pernah berstatus Ditandatangani walaupun pindaiannya sudah lolos (#288) | M | S1/42 |
 
 ## Fase E1: setelah Gerbang 9 slice E1
 
@@ -100,6 +101,10 @@ Belum menjadi issue; dibuat setelah S1 berjalan dan bagian keuangan dinas member
 Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak dikerjakan, dan ketergantungan. Skenario TST diambil apa adanya dari [katalog kebutuhan](katalog/kebutuhan.md).
 
 ## Changelog
+
+### 2026-12-24 - v0.3.15
+
+- Fase S1: S1/43 ST tidak pernah berstatus Ditandatangani walaupun pindaiannya sudah lolos (REQ-027, #288).
 
 ### 2026-12-24 - v0.3.14
 

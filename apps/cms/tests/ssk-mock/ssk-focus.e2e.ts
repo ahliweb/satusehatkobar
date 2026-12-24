@@ -978,15 +978,18 @@ test.describe("a list that is drawn again under the reader", () => {
 
   /** The reader is on a letter whose page keeps asking whether its file was checked. */
   async function openPendingLetter(page: Page) {
-    const file = { ...SIGNED };
+    const now = { status: "issued", signedFile: { ...SIGNED } };
     const letter = page.locator(`[data-ssk-print="${LETTER.id}"]`);
+    const path = `**${ORDERS}/${ORDER.id}`;
 
-    await page.route(`**${ORDERS}/${ORDER.id}/documents`, (route) =>
+    await page.route(`${path}/documents`, (route) =>
       route.fulfill({
-        json: {
-          success: true,
-          data: { documents: [{ ...LETTER, signedFile: file }] }
-        }
+        json: { success: true, data: { documents: [{ ...LETTER, ...now }] } }
+      })
+    );
+    await page.route(path, (route) =>
+      route.fulfill({
+        json: { success: true, data: { ...ORDER, status: now.status } }
       })
     );
     await openLetters(page, [], "&poll=300");
@@ -995,7 +998,8 @@ test.describe("a list that is drawn again under the reader", () => {
     return {
       letter,
       endCheck: async () => {
-        file.scanStatus = "clean";
+        now.signedFile.scanStatus = "clean";
+        now.status = "signed";
         await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
       }
     };
@@ -1008,6 +1012,18 @@ test.describe("a list that is drawn again under the reader", () => {
 
     await endCheck();
     await expect(letter).toBeFocused();
+  });
+
+  test("keeps the keyboard above the letters when the check signs their order", async ({
+    page
+  }) => {
+    const { endCheck } = await openPendingLetter(page);
+    const above = page.locator("#ssk-doc-order-link");
+
+    await above.focus();
+    await endCheck();
+    await expect(page.locator("#ssk-doc-head")).toContainText("Ditandatangani");
+    await expect(above).toBeFocused();
   });
 
   test("does not scroll back to a letter while its file is being checked", async ({
