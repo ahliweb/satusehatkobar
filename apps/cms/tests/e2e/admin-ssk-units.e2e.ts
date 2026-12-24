@@ -433,7 +433,7 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
     expect(refused[0]!.n).toBeGreaterThanOrEqual(1);
   });
 
-  test("REQ-031: ending a term asks for a reason, stores it and shows the term as ended early", async ({
+  test("REQ-031 TST-031-3: ending a term asks for a reason, stores it and shows the term as ended early, on which day and why", async ({
     page
   }) => {
     await openScreen(page);
@@ -459,11 +459,14 @@ test.describe("admin ssk units against the real server (issue S1/04)", () => {
 
     expect(rows[0]!.revoked_at).not.toBeNull();
     expect(rows[0]!.revoke_reason).toBe("Pejabat dipindahkan ke unit lain.");
-    await expect(
-      page
-        .locator("#ssk-holders-table tbody tr")
-        .filter({ hasText: `CONTOH-SK-${world.run}-03` })
-    ).toContainText("Diakhiri lebih awal");
+    const ended = page
+      .locator("#ssk-holders-table tbody tr")
+      .filter({ hasText: `CONTOH-SK-${world.run}-03` });
+
+    await expect(ended).toContainText("Diakhiri lebih awal");
+    await expect(ended.locator("[data-ssk-ended]")).toHaveText(
+      /^Diakhiri pada \d{1,2} [A-Z][a-z]+ \d{4}\. Alasan: Pejabat dipindahkan ke unit lain\.$/
+    );
   });
 
   test("REQ-039 TST-039-1: three villages for a health center, then one of them for its pustu", async ({

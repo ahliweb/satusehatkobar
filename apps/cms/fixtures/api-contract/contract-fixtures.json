@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "b9abfaeca2c938a0b46dfa4065f0e77191586e8a3655d87b1eb1fee8d1ebeef3",
+  "contractSha256": "057341b93bda89fce55211bf8a07cb348239aa2b5a51d8d48f96896bcde1babb",
   "summary": {
     "operations": 1129,
     "fixtures": 2737,
@@ -57904,6 +57904,11 @@
                   "locationText": "example",
                   "regionCode": "example",
                   "status": "draft",
+                  "lastReason": {
+                    "reason": "example",
+                    "givenBy": "creator",
+                    "at": "2026-01-01T00:00:00Z"
+                  },
                   "activeDutyOrders": 1,
                   "createdByMe": true,
                   "rowVersion": 1
@@ -57948,6 +57953,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -58021,6 +58031,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -58065,6 +58080,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -58141,6 +58161,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -58211,6 +58236,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -58280,6 +58310,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -58349,6 +58384,11 @@
               "locationText": "example",
               "regionCode": "example",
               "status": "draft",
+              "lastReason": {
+                "reason": "example",
+                "givenBy": "creator",
+                "at": "2026-01-01T00:00:00Z"
+              },
               "activeDutyOrders": 1,
               "createdByMe": true,
               "rowVersion": 1
@@ -60440,7 +60480,8 @@
                   "decreeRef": "example",
                   "effectiveFrom": "2026-01-01T00:00:00Z",
                   "effectiveTo": "2026-01-01T00:00:00Z",
-                  "revokedAt": "2026-01-01T00:00:00Z"
+                  "revokedAt": "2026-01-01T00:00:00Z",
+                  "revokeReason": "example"
                 }
               ],
               "nextCursor": "example"
@@ -60479,7 +60520,8 @@
               "decreeRef": "example",
               "effectiveFrom": "2026-01-01T00:00:00Z",
               "effectiveTo": "2026-01-01T00:00:00Z",
-              "revokedAt": "2026-01-01T00:00:00Z"
+              "revokedAt": "2026-01-01T00:00:00Z",
+              "revokeReason": "example"
             },
             "meta": {}
           }
@@ -60546,7 +60588,8 @@
               "decreeRef": "example",
               "effectiveFrom": "2026-01-01T00:00:00Z",
               "effectiveTo": "2026-01-01T00:00:00Z",
-              "revokedAt": "2026-01-01T00:00:00Z"
+              "revokedAt": "2026-01-01T00:00:00Z",
+              "revokeReason": "example"
             },
             "meta": {}
           }

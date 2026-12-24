@@ -17225,6 +17225,9 @@ msgstr "Akhiri masa jabatan {holder}?"
 msgid "Reason (at least 10 characters)"
 msgstr "Alasan (sedikitnya 10 karakter)"
 
+msgid "The reason is shown in the table of office holders."
+msgstr "Alasan ini tampil di tabel pejabat."
+
 msgid "Definitive"
 msgstr "Definitif"
 
@@ -17239,6 +17242,9 @@ msgstr "Belum mulai"
 
 msgid "Ended early"
 msgstr "Diakhiri lebih awal"
+
+msgid "Ended on {day}. Reason: {reason}"
+msgstr "Diakhiri pada {day}. Alasan: {reason}"
 
 msgid "until further notice"
 msgstr "seterusnya"
@@ -17908,6 +17914,18 @@ msgstr "Selesai. Agenda yang selesai tidak berubah lagi."
 
 msgid "You created this agenda, so another officer of the unit confirms it."
 msgstr "Anda membuat agenda ini, jadi pejabat lain di unit ini yang mengonfirmasinya."
+
+msgid "Returned by an officer of the unit on {when}."
+msgstr "Dikembalikan pejabat unit pada {when}."
+
+msgid "Returned by its author on {when}."
+msgstr "Dikembalikan pembuatnya pada {when}."
+
+msgid "Cancelled by an officer of the unit on {when}."
+msgstr "Dibatalkan pejabat unit pada {when}."
+
+msgid "Cancelled by its author on {when}."
+msgstr "Dibatalkan pembuatnya pada {when}."
 
 msgid "Edit draft"
 msgstr "Ubah draf"

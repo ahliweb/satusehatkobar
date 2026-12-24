@@ -2021,7 +2021,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: List office holders
-      description: "Gated by `ssk.office_holders.read`. The register inside the caller's scope. `activeOn` is a calendar day in the tenant time zone (default Asia/Jakarta); a term holds from `effectiveFrom` up to, not including, `effectiveTo`, and ends early at `revokedAt`. The holder's name is read from the account directory, never copied into the register. Keyset paginated."
+      description: "Gated by `ssk.office_holders.read`. The register inside the caller's scope. `activeOn` is a calendar day in the tenant time zone (default Asia/Jakarta); a term holds from `effectiveFrom` up to, not including, `effectiveTo`, and ends early at `revokedAt`, for the reason in `revokeReason`. The holder's name is read from the account directory, never copied into the register. Keyset paginated."
       x-permission: ssk.office_holders.read
       parameters:
         - name: search
@@ -2144,7 +2144,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: End an office holder's term early
-      description: "Gated by `ssk.office_holders.revoke`. Sets `revokedAt` to now and keeps the reason in the register only. A term that has already ended is `409 STATE_CONFLICT`; an office holder outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
+      description: "Gated by `ssk.office_holders.revoke`. Sets `revokedAt` to now and keeps the reason in the register, where everyone who may read the register reads it (`revokeReason`); it is never written to the audit log. A term that has already ended is `409 STATE_CONFLICT`; an office holder outside the caller's scope answers `404 NOT_FOUND`, identical to one that does not exist. Needs a fresh step-up: without one the answer is `403 STEP_UP_REQUIRED`, nothing is written, and the refusal is audited. The client completes it with the platform's `POST /api/v1/auth/mfa/step-up` (an authenticator code or a recovery code, not a password), then repeats this request with the same Idempotency-Key; the window is the platform's `AUTH_MFA_STEPUP_TTL_SEC`. `Idempotency-Key` is required; a replay answers with the first result (stored minimal, never free text). A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
       x-permission: ssk.office_holders.revoke
       x-step-up: true
       parameters:
@@ -2532,7 +2532,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: List agendas in the caller's scope
-      description: "Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) and how many duty orders are active on it (`activeDutyOrders`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml."
+      description: "Gated by `ssk.agendas.read`. The agendas whose time overlaps the period `from` to `to` (calendar days in Asia/Jakarta, both included), in start order, keyset paginated. `status` narrows by status and `search` matches the title and the place. Each row says whether the caller created it (`createdByMe`) how many duty orders are active on it (`activeDutyOrders`), and why it was last returned or cancelled (`lastReason`). The scope is applied by the query and again by row level security, so an employee of one unit never sees another unit's agendas. Product contract: docs/ssk/kontrak/openapi.yaml."
       x-permission: ssk.agendas.read
       parameters:
         - name: search
@@ -2863,7 +2863,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: Return a proposed agenda to a draft
-      description: "Gated by `ssk.agendas.approve`. A current office holder of the unit sends a proposed agenda back to its creator as a draft, with a reason of 10 to 1000 characters stored on the agenda's event (`403 NOT_OFFICE_HOLDER` otherwise). Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
+      description: "Gated by `ssk.agendas.approve`. A current office holder of the unit sends a proposed agenda back to its creator as a draft, with a reason of 10 to 1000 characters stored on the agenda's event and read as `lastReason` by everyone who may read the agenda (`403 NOT_OFFICE_HOLDER` otherwise). Any status but proposed is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`. An account without an enrolled second factor is refused with `403 MFA_ENROLMENT_REQUIRED` (OD-11); it enrols under `/admin/account`."
       x-permission: ssk.agendas.approve
       parameters:
         - name: agendaId
@@ -2918,7 +2918,7 @@ paths:
       tags:
         - Satu Sehat Kobar
       summary: Cancel an agenda
-      description: "Gated by `ssk.agendas.cancel`. The creator or an office holder of the unit cancels a draft, proposed or confirmed agenda with a reason of 10 to 1000 characters, stored on the agenda's event. An agenda with an active duty order (one not rejected, cancelled or revoked) is not cancelled: `409 AGENDA_HAS_ACTIVE_ORDER` with the tracking codes in `details.trackingCodes`. A completed or already cancelled agenda is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
+      description: "Gated by `ssk.agendas.cancel`. The creator or an office holder of the unit cancels a draft, proposed or confirmed agenda with a reason of 10 to 1000 characters, stored on the agenda's event and read as `lastReason`. An agenda with an active duty order (one not rejected, cancelled or revoked) is not cancelled: `409 AGENDA_HAS_ACTIVE_ORDER` with the tracking codes in `details.trackingCodes`. A completed or already cancelled agenda is `409 STATE_CONFLICT`, a stale `rowVersion` is `409 STALE_VERSION`. An agenda outside the caller's scope answers `404 NOT_FOUND`. `Idempotency-Key` is required; a replay answers with the first result. A provisional per-actor write ceiling answers `429`."
       x-permission: ssk.agendas.cancel
       parameters:
         - name: agendaId
@@ -3425,6 +3425,7 @@ components:
         - effectiveFrom
         - effectiveTo
         - revokedAt
+        - revokeReason
       properties:
         id:
           type: string
@@ -3459,6 +3460,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        revokeReason:
+          type: string
+          nullable: true
+          description: Why the term was ended early; null while `revokedAt` is null.
     SskOfficeHolderWrite:
       type: object
       additionalProperties: false
@@ -3729,6 +3734,7 @@ components:
         - locationText
         - regionCode
         - status
+        - lastReason
         - activeDutyOrders
         - createdByMe
         - rowVersion
@@ -3756,6 +3762,11 @@ components:
           nullable: true
         status:
           $ref: "#/components/schemas/SskAgendaStatus"
+        lastReason:
+          description: The last return, or the cancellation of a cancelled agenda; null when the agenda was never returned or cancelled.
+          oneOf:
+            - $ref: "#/components/schemas/SskAgendaReason"
+            - type: "null"
         activeDutyOrders:
           type: integer
           minimum: 0
@@ -3766,6 +3777,24 @@ components:
         rowVersion:
           type: integer
           minimum: 1
+    SskAgendaReason:
+      type: object
+      required:
+        - reason
+        - givenBy
+        - at
+      properties:
+        reason:
+          type: string
+        givenBy:
+          type: string
+          enum:
+            - creator
+            - officer
+          description: The side that gave it, the creator of the agenda or an office holder of its unit. The person is not named.
+        at:
+          type: string
+          format: date-time
     SskAgendaWrite:
       type: object
       additionalProperties: false

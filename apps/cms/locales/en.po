@@ -17309,6 +17309,9 @@ msgstr ""
 msgid "Reason (at least 10 characters)"
 msgstr ""
 
+msgid "The reason is shown in the table of office holders."
+msgstr ""
+
 msgid "Definitive"
 msgstr ""
 
@@ -17322,6 +17325,9 @@ msgid "Not started"
 msgstr ""
 
 msgid "Ended early"
+msgstr ""
+
+msgid "Ended on {day}. Reason: {reason}"
 msgstr ""
 
 msgid "until further notice"
@@ -17991,6 +17997,18 @@ msgid "Completed. A completed agenda no longer changes."
 msgstr ""
 
 msgid "You created this agenda, so another officer of the unit confirms it."
+msgstr ""
+
+msgid "Returned by an officer of the unit on {when}."
+msgstr ""
+
+msgid "Returned by its author on {when}."
+msgstr ""
+
+msgid "Cancelled by an officer of the unit on {when}."
+msgstr ""
+
+msgid "Cancelled by its author on {when}."
 msgstr ""
 
 msgid "Edit draft"

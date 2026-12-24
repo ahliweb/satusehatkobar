@@ -53,6 +53,7 @@ import {
 } from "./ssk-api-client";
 import type { SskUiText, SskUiTextKey } from "./ssk-master-data-text";
 import {
+  asWritten,
   askDialog,
   askStepUpCodeIn,
   chooser,
@@ -938,10 +939,26 @@ export function mountSskMasterData(
             document.createTextNode(say(CAPACITY_KEY[holder.capacity])),
             el("span", { class: "cell-code" }, holder.decreeRef),
             document.createTextNode(period),
-            pill(
-              say(HOLDER_STATE_KEY[current]),
-              current === "inForce" ? "success" : "neutral",
-              HOLDER_STATE_GLYPH[current]
+            el(
+              "div",
+              {},
+              pill(
+                say(HOLDER_STATE_KEY[current]),
+                current === "inForce" ? "success" : "neutral",
+                HOLDER_STATE_GLYPH[current]
+              ),
+              holder.revokedAt
+                ? asWritten(
+                    el(
+                      "div",
+                      { class: "cell-muted", "data-ssk-ended": "" },
+                      say("holderRevokedOn", {
+                        day: formatDay(holder.revokedAt),
+                        reason: holder.revokeReason ?? ""
+                      })
+                    )
+                  )
+                : null
             ),
             holder.revokedAt || !caps.revokeHolders
               ? document.createTextNode("")
@@ -1059,7 +1076,11 @@ export function mountSskMasterData(
     "ssk-revoke",
     { id: "ssk-revoke-reason", label: say("revokeReason") },
     el("textarea", { rows: "3", maxlength: "1000" }),
-    { cancel: say("cancel"), errSummary: say("errSummary") },
+    {
+      hint: say("hintRevokeReason"),
+      cancel: say("cancel"),
+      errSummary: say("errSummary")
+    },
     "data-ssk-cancel-revoke",
     holderNotices
   );

@@ -7,9 +7,9 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ | Layar | Ancaman | Aturan | Tes | Operasi |
 | --- | --- | --- | --- | --- | --- |
 | REQ-001 | UI-02, UI-03 | tidak ada | ALG-001 | TST-001-1, TST-001-2 | `sskAgendaCreate`, `sskAgendaUpdate` |
-| REQ-002 | UI-03 | THR-004 | ALG-001 | TST-002-1, TST-002-2 | `sskAgendaPropose`, `sskAgendaConfirm`, `sskAgendaReturn` |
+| REQ-002 | UI-02, UI-03 | THR-004 | ALG-001 | TST-002-1, TST-002-2, TST-002-3, TST-002-4 | `sskAgendaList`, `sskAgendaGet`, `sskAgendaPropose`, `sskAgendaConfirm`, `sskAgendaReturn` |
 | REQ-003 | UI-02 | THR-001 | tidak ada | TST-003-1, TST-003-2 | `sskAgendaList`, `sskAgendaGet` |
-| REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2 | `sskAgendaCancel` |
+| REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2, TST-004-3 | `sskAgendaGet`, `sskAgendaCancel` |
 | REQ-005 | UI-03, UI-05 | tidak ada | ALG-002 | TST-005-1, TST-005-2 | `sskDutyOrderCreate` |
 | REQ-006 | UI-05 | tidak ada | ALG-002 | TST-006-1, TST-006-2 | `sskDutyOrderCreate`, `sskDutyOrderUpdate` |
 | REQ-007 | UI-05 | THR-002 | ALG-002, ALG-007 | TST-007-1, TST-007-2, TST-007-3, TST-007-4 | `sskDutyOrderUpdate`, `sskStaffSearch` |
@@ -39,7 +39,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-050 | UI-08, UI-10 | THR-003 | ALG-004, ALG-009 | TST-050-1, TST-050-2 | `sskDocumentIssue`, `sskOfficeHolderList` |
 | REQ-051 | UI-05 | tidak ada | ALG-009 | TST-051-1, TST-051-2 | `sskDutyCostsReplace` |
 | REQ-030 | UI-10 | tidak ada | tidak ada | TST-030-1, TST-030-2 | `sskUnitList`, `sskUnitCreate`, `sskUnitUpdate`, `sskOfficeSearch` |
-| REQ-031 | UI-10 | THR-003 | ALG-003 | TST-031-1, TST-031-2 | `sskOfficeHolderList`, `sskOfficeHolderAssign`, `sskOfficeHolderRevoke`, `sskAccountSearch` |
+| REQ-031 | UI-10 | THR-003 | ALG-003 | TST-031-1, TST-031-2, TST-031-3 | `sskOfficeHolderList`, `sskOfficeHolderAssign`, `sskOfficeHolderRevoke`, `sskAccountSearch` |
 | REQ-032 | UI-11 | THR-007 | ALG-003 | TST-032-1, TST-032-2 | `sskApprovalPolicyList`, `sskApprovalPolicyCreate`, `sskApprovalPolicyPublish` |
 | REQ-038 | UI-10 | tidak ada | ALG-007 | TST-038-1, TST-038-2 | `sskUnitCreate`, `sskUnitUpdate`, `sskOfficeSearch` |
 | REQ-039 | UI-10 | tidak ada | ALG-007 | TST-039-1, TST-039-2 | `sskServiceAreasGet`, `sskServiceAreasReplace` |
@@ -93,7 +93,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | Layar | Nama | Templat | Menu | Kebutuhan |
 | --- | --- | --- | --- | --- |
 | UI-01 | Beranda | T6 | Ringkasan | REQ-021, REQ-022, REQ-037, REQ-062, REQ-075, REQ-077 |
-| UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-003 |
+| UI-02 | Daftar dan kalender agenda | T1 | Agenda | REQ-001, REQ-002, REQ-003 |
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048, REQ-077, REQ-081 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
 | UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035, REQ-078, REQ-079, REQ-081 |

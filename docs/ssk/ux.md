@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.9`
+- Version: `v0.3.10`
 - Last updated: `2026-12-24`
-- Changeset: `Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -42,15 +42,15 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | ID | Layar | Pertanyaan yang dijawab | Tindakan utama |
 | --- | --- | --- | --- |
 | UI-01 | Beranda | Apa yang menunggu saya? | Buka yang paling lama menunggu |
-| UI-02 | Daftar dan kalender agenda | Kegiatan apa di unit saya? | Buat agenda |
-| UI-03 | Detail agenda | Sudah boleh dibuatkan ST? | Buat ST |
+| UI-02 | Daftar dan kalender agenda | Kegiatan apa di unit saya? Draf mana yang dikembalikan? | Buat agenda |
+| UI-03 | Detail agenda | Sudah boleh dibuatkan ST? Bila dikembalikan atau dibatalkan, mengapa? | Buat ST |
 | UI-04 | Daftar Surat Tugas | Di mana ST saya? | Buat ST |
 | UI-05 | Wizard Surat Tugas | Apa yang masih kurang? | Ajukan |
 | UI-06 | Detail dan garis waktu | Siapa memegangnya sekarang? | Menurut status |
 | UI-07 | Antrean dan tinjauan | Layak disetujui? | Setujui |
 | UI-08 | Penerbitan dokumen | Nomor dan berkas apa yang keluar? | Terbitkan |
 | UI-09 | Pratinjau cetak ([bentuknya](naskah-cetak.md)) | Suratnya benar? | Cetak |
-| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? Pegawai mana yang pangkatnya belum dicatat? Logo apa yang tercetak pada kop? | Tetapkan pejabat |
+| UI-10 | Unit dan pejabat | Siapa menjabat hari ini? Masa jabatan mana yang diakhiri lebih awal, dan mengapa? Pegawai mana yang pangkatnya belum dicatat? Logo apa yang tercetak pada kop? | Tetapkan pejabat |
 | UI-11 | Alur persetujuan | Langkah apa yang berlaku? | Susun versi baru |
 | UI-12 | Templat naskah | Bentuk surat yang berlaku? | Susun versi baru |
 | UI-13 | Jadwal wilayah | Kegiatan apa yang akan datang ke wilayah saya? | Sudah saya terima |
@@ -73,7 +73,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 2. Status selalu berupa teks dan ikon, tidak hanya warna.
 3. Setiap daftar punya empat keadaan: memuat, kosong, tanpa hasil, gagal.
 4. Tindakan yang tidak boleh dilakukan menjelaskan alasannya, misalnya "Anda pelaksana ST ini".
-5. Mengembalikan, menolak, membatalkan, dan mencabut selalu meminta alasan.
+5. Mengembalikan, menolak, membatalkan, mencabut, dan mengakhiri masa jabatan lebih awal selalu meminta alasan. Alasan itu terbaca lagi di layar objek yang ditindak.
 6. Ringkasan galat berada di atas formulir dan menautkan ke isiannya.
 7. Daftar berubah menjadi kartu pada layar sempit, bukan tabel yang digulir.
 8. Waktu ditampilkan dalam WIB dengan bulan ditulis kata.
@@ -86,7 +86,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 15. Sesudah sebuah tindakan, papan ketik melanjutkan di tempatnya: di tombol yang sama; bila tombol itu sudah tidak ada, di baris yang ditindak, lalu di judul bagiannya, lalu di pesannya. "Muat lebih banyak" melanjutkan di baris baru yang pertama, dan menghapus pencarian melanjutkan di kotak pencariannya. Halaman bergulir ke tempat itu bila belum terlihat, kecuali ada pesan yang harus terlihat (aturan 14). Pembaca yang sudah menggulir, pindah ke isian lain, atau menekan tombol lain tidak ditarik kembali. Hanya penolakan yang tetap diperlihatkan kepadanya, tanpa memindahkan papan ketiknya.
 16. Formulir di halaman tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Dialog boleh ditutup selama dikirim; jawabannya tetap sampai (aturan 13). Isian yang belum disimpan tetap ada saat bagiannya digambar ulang, dan baris daftar tetap ada bila lanjutannya gagal dimuat. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
 17. Teks yang ditempel dibersihkan dari karakter tak terlihat di depan penulisnya, dan jumlahnya disebut di bawah isian itu (ALG-013). Membatalkannya dengan papan ketik tetap berfungsi, dan teks biasa masuk apa adanya tanpa pemberitahuan. Karakter tak terlihat yang masuk dengan cara lain ditolak server, dan penolakannya menunjuk isian serta posisinya.
-18. Teks beberapa baris (keterangan agenda, uraian tugas, dasar penugasan, dan alasan) tampil dengan baris yang sama seperti saat ditulis, di layar maupun di surat cetak.
+18. Teks beberapa baris (keterangan agenda, uraian tugas, dasar penugasan, dan alasan) tampil dengan baris yang sama seperti saat ditulis, di layar maupun di surat cetak. Kata yang lebih lebar dari layar, misalnya tautan, dipatahkan, sehingga halaman tidak bergeser ke samping.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -182,6 +182,11 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-24 - v0.3.10
+
+- Aturan layar 5: alasan yang wajib diketik terbaca lagi di layar objeknya (REQ-002, REQ-004, REQ-031, #279). Alasan mengembalikan dan membatalkan agenda tampil di prototipe, tetapi tidak dimuat kontrak API, sehingga layar aplikasinya tidak menampilkannya. Alasan mengakhiri masa jabatan tidak tampil di keduanya. Pengguna belum mengujinya.
+- Aturan layar 18: kata yang lebih lebar dari layar dipatahkan (NFR-05, #279). Tautan panjang di keterangan agenda atau uraian tugas menggeser halaman ponsel ke samping.
 
 ### 2026-12-24 - v0.3.9
 

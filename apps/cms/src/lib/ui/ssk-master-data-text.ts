@@ -95,6 +95,7 @@ export type SskUiTextKey =
   | "revoke"
   | "revokeTitle"
   | "revokeReason"
+  | "hintRevokeReason"
   | "capDefinitive"
   | "capActingVacant"
   | "capActingAbsent"
@@ -102,6 +103,7 @@ export type SskUiTextKey =
   | "holderNotStarted"
   | "holderEnded"
   | "holderRevoked"
+  | "holderRevokedOn"
   | "untilFurtherNotice"
   | "periodRange"
   | "roleUnitHead"
@@ -271,6 +273,7 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     revoke: t("End term"),
     revokeTitle: t("End the term of {holder}?"),
     revokeReason: t("Reason (at least 10 characters)"),
+    hintRevokeReason: t("The reason is shown in the table of office holders."),
     capDefinitive: t("Definitive"),
     capActingVacant: t("Plt, post vacant"),
     capActingAbsent: t("Plh, holder absent"),
@@ -278,6 +281,7 @@ export function buildSskUiText(t: Translator["t"]): SskUiText {
     holderNotStarted: t("Not started"),
     holderEnded: t("Ended"),
     holderRevoked: t("Ended early"),
+    holderRevokedOn: t("Ended on {day}. Reason: {reason}"),
     untilFurtherNotice: t("until further notice"),
     periodRange: t("{from} to {to}"),
     roleUnitHead: t("Unit head"),

@@ -30,6 +30,7 @@ export function buildSskAgendaText(t: Translator["t"]) {
     statusConfirmed: t("Confirmed"),
     statusCancelled: t("Cancelled"),
     statusCompleted: t("Completed"),
+    returnedMark: t("Returned"),
     errSummary: t("Check the marked fields."),
     errRequired: t("Fill in this field."),
     errTitleLength: t("Enter 3 to 200 characters."),
@@ -139,6 +140,11 @@ export function buildSskAgendaText(t: Translator["t"]) {
     noteSelfConfirm: t(
       "You created this agenda, so another officer of the unit confirms it."
     ),
+    returnedByOfficer: t("Returned by an officer of the unit on {when}."),
+    returnedByCreator: t("Returned by its author on {when}."),
+    cancelledByOfficer: t("Cancelled by an officer of the unit on {when}."),
+    cancelledByCreator: t("Cancelled by its author on {when}."),
+    reasonGiven: t("Reason: {reason}"),
     actEdit: t("Edit draft"),
     actPropose: t("Propose to the unit head"),
     actConfirm: t("Confirm agenda"),
