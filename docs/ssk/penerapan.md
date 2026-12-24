@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.12.5`
-- Last updated: `2026-12-23`
-- Changeset: `Bagian 14: ekspor keluar format versi 4 memuat gambar logo kop surat (REQ-080). Sebelumnya: Bagian 14: ekspor keluar format versi 3 memuat daftar sumber dana dan kode rekening (REQ-079). Sebelumnya: Langkah 3: akibat MFA yang tidak menyala sejak REQ-077 (OD-11). Sebelumnya: Bagian 13 langkah 2: batas umur tanda tangan pemindai 7 hari (OD-26). Sebelumnya: Langkah 3: dua variabel MFA wajib diisi, dan kuncinya disimpan di luar cadangan basis data (OD-11). Sebelumnya: Bagian 12: pindaian di bucket privat Cloudflare R2 lewat override compose dengan dua pasang kunci, dan perintah pembuktiannya; belum dipasang (ADR-SSK-0015). Sebelumnya: Bagian 13: pemindai clamd punya adaptor, override compose, dan langkah pasang; belum dipasang (ADR-SSK-0008). Sebelumnya: Bagian 14: ekspor keluar dengan peran basis data sendiri, biaya dan NIP lengkap ikut, langkah operator baru (ADR-SSK-0016). Sebelumnya: Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
+- Version: `v0.12.6`
+- Last updated: `2026-12-24`
+- Changeset: `Bagian 13: pindaian ST yang bersih juga mengubah status surat tugasnya (REQ-027, #288). Sebelumnya: Bagian 14: ekspor keluar format versi 4 memuat gambar logo kop surat (REQ-080). Sebelumnya: Bagian 14: ekspor keluar format versi 3 memuat daftar sumber dana dan kode rekening (REQ-079). Sebelumnya: Langkah 3: akibat MFA yang tidak menyala sejak REQ-077 (OD-11). Sebelumnya: Bagian 13 langkah 2: batas umur tanda tangan pemindai 7 hari (OD-26). Sebelumnya: Langkah 3: dua variabel MFA wajib diisi, dan kuncinya disimpan di luar cadangan basis data (OD-11). Sebelumnya: Bagian 12: pindaian di bucket privat Cloudflare R2 lewat override compose dengan dua pasang kunci, dan perintah pembuktiannya; belum dipasang (ADR-SSK-0015). Sebelumnya: Bagian 13: pemindai clamd punya adaptor, override compose, dan langkah pasang; belum dipasang (ADR-SSK-0008). Sebelumnya: Bagian 14: ekspor keluar dengan peran basis data sendiri, biaya dan NIP lengkap ikut, langkah operator baru (ADR-SSK-0016). Sebelumnya: Bagian 8 dan Keadaan sekarang: bootstrap unit pertama (S1/26) dan rujukan ke runbook operasi. Sebelumnya: Bagian 15: metrik dan peringatan (S1/25), pekerjaan ssk:metrics:check, pemeriksa umur cadangan, langkah operator tanpa saluran peringatan. Sebelumnya: Bagian 14: ekspor keluar (S1/24), perintah manual, isi folder, langkah operator, OD-27. Sebelumnya: Bagian 13: pemindaian berkas unggahan (S1/21), port pemindai dengan adaptor yang gagal tertutup, pekerjaan manual, langkah pemilik untuk memilih dan memasang produk (OD-26); tanpa perubahan pada compose. Sebelumnya: Bagian 12: penyimpanan privat untuk pindaian bertanda tangan (S1/20), langkah pemilik dan operator; tanpa perubahan pada compose. Sebelumnya: Produksi dibuka untuk semua pengguna setelah S1 dan latihan pemulihan cadangan luar-host, tanpa menunggu Gerbang 15 (ADR-SSK-0014). Sebelumnya: Traefik bersama kini memercayai rentang IP Cloudflare; ukur ulang sesuai harapan dan staging memakai TRUSTED_PROXY_HOP_COUNT=2. Sebelumnya: IP klien diukur, hanya IP edge Cloudflare yang sampai (keputusan pemilik: Traefik memercayai Cloudflare).`
 
 Dokumen ini menjelaskan cara memasang SSK sebagai **stack docker compose mandiri** di sebuah server Docker bersama yang sudah menjalankan Traefik (dikelola Coolify). Dua lingkungan, masing-masing stack sendiri dan direktori sendiri:
 
@@ -292,7 +292,7 @@ unset SSK_FILE_STORE_S3_ACCESS_KEY_ID SSK_FILE_STORE_S3_SECRET_ACCESS_KEY
 
 ## 13. Pemindaian berkas unggahan (S1/21, ADR-SSK-0008)
 
-Pindaian yang diunggah tidak boleh dilayani sebelum diperiksa (THR-011), dan dokumen baru menjadi `signed` setelah pemindaian bersih, bukan saat unggah ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)). Pemeriksaannya dikerjakan satu pekerjaan latar, `bun run ssk:files:scan`, yang berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna). Pemindainya adalah daemon ClamAV (`clamd`) di server sendiri (OD-26). Adaptornya sudah ada di kode; daemonnya **belum dipasang di server mana pun**.
+Pindaian yang diunggah tidak boleh dilayani sebelum diperiksa (THR-011), dan dokumen baru menjadi `signed` setelah pemindaian bersih, bukan saat unggah ([ADR-SSK-0008](adr/0008-pemindaian-pindaian.md)). Pindaian ST yang bersih sekaligus mengubah status surat tugasnya menjadi Ditandatangani; pindaian SPD tidak (REQ-027). Pemeriksaannya dikerjakan satu pekerjaan latar, `bun run ssk:files:scan`, yang berjalan sebagai peran basis data `awcms_worker` (tanpa pengguna). Pemindainya adalah daemon ClamAV (`clamd`) di server sendiri (OD-26). Adaptornya sudah ada di kode; daemonnya **belum dipasang di server mana pun**.
 
 **Urutan pemeriksaan satu berkas.** Tidak ada langkah yang dapat meloloskan berkas sebelum langkah terakhir:
 
@@ -336,7 +336,7 @@ docker compose -p "$P" $F run --rm jobs bun run ssk:files:scan
 ```
 
 6. **Uji di staging dengan data sintetis**, dengan akun operator surat. Jalankan pekerjaannya setelah tiap unggahan:
-   - PDF sintetis biasa: berkas menjadi `clean`, dokumen menjadi `signed`, dan unduhannya berhasil.
+   - PDF sintetis biasa untuk dokumen ST: berkas menjadi `clean`, dokumen menjadi `signed`, unduhannya berhasil, dan surat tugasnya tampil berstatus Ditandatangani dengan waktunya di linimasa.
    - PDF sintetis yang memuat `/JavaScript`: berkas menjadi `rejected` dengan alasan `script`.
    - Daemon dihentikan (`docker compose -p "$P" $F stop clamav`), lalu satu PDF sintetis lagi: pekerjaan berakhir `partial` dengan alasan `scanner_not_reachable` dan berkasnya tetap `pending`. Nyalakan daemonnya lagi dan jalankan pekerjaannya sekali lagi: berkas itu menjadi `clean`.
    - PDF yang memuat berkas uji EICAR: berkas menjadi `rejected` dengan alasan `infected`. Ini membuktikan bahwa daemonnya mengenali ancaman. `eicar.com` adalah berkas uji 68 bita yang tidak berbahaya dari [eicar.org](https://www.eicar.org/download-anti-malware-testfile/); PDF-nya dibuat di mesin sendiri:
@@ -463,6 +463,10 @@ Sinyal operasi S1 ada sejak S1/25 ([system-design.md](system-design.md) bagian 9
 - Jadwal cadangan dan zona waktu server (jadwal pekerja platform mengikuti zona server).
 
 ## Changelog
+
+### 2026-12-24 - v0.12.6
+
+- Bagian 13: pindaian ST yang bersih mengubah dokumen dan surat tugasnya menjadi `signed`; langkah 6 memeriksa keduanya (REQ-027, #288).
 
 ### 2026-12-23 - v0.12.5
 

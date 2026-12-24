@@ -16203,7 +16203,7 @@ components:
           items:
             $ref: "#/components/schemas/ApprovalStep"
         events:
-          description: "Satu butir per perubahan status ST, yang terdahulu lebih dulu. Penerbitan satu butir berapa pun SPD-nya. Pencabutan ST memuat alasannya; mencabut satu SPD tidak mengubah status ST dan tidak dicatat di sini."
+          description: "Satu butir per perubahan status ST, yang terdahulu lebih dulu. Penerbitan satu butir berapa pun SPD-nya. Penandatanganan memakai waktu pindaian ST pertama kali dinyatakan bersih. Pencabutan ST memuat alasannya. Pindaian atau pencabutan satu SPD tidak mengubah status ST dan tidak dicatat di sini."
           type: array
           items:
             $ref: "#/components/schemas/TimelineEvent"

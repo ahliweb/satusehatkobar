@@ -190,8 +190,8 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002.
-- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033, REQ-081, REQ-082
+- **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002. Status signed ditolak dari permintaan pengguna mana pun; pemindai (peran worker tanpa pengguna) menulisnya sesudah dan dalam transaksi yang sama dengan dokumen ST-nya; worker tidak dapat mengubah kolom lain atau menulis status lain (sql/9034).
+- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-027, REQ-028, REQ-051, REQ-033, REQ-081, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -209,7 +209,7 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 | `has_cost` | boolean | wajib | S1 | diturunkan server dari baris biaya |
 | `status` | text | wajib | S1 | draft, in_review, returned, approved, issued, signed, rejected, cancelled, revoked |
 | `current_round` | smallint | wajib | S1 | 0 sebelum diajukan |
-| `row_version` | integer | wajib | S1 | kunci optimistis |
+| `row_version` | integer | wajib | S1 | kunci optimistis; naik pada setiap perubahan oleh pengguna, tidak saat pemindai menandatangani ST |
 | `cancel_reason` | text | opsional | S1 | alasan pembatalan, 10 sampai 1000 karakter; terisi hanya bila status cancelled |
 | `cancelled_at` | timestamptz | opsional | S1 | waktu pembatalan; terisi bersama alasan dan pembatal, tidak berubah lagi |
 | `cancelled_by` | uuid | opsional | S1 | FK awcms_tenant_users; pembatal harus pembuat ST |
@@ -454,7 +454,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali empat kolom hasil pemindaian (scan_status, scanned_at, scan_reason, superseded_at); tanpa DELETE. Pemindai adalah peran worker tanpa pengguna; ia hanya dapat mengubah keempat kolom itu (sql/9025).
-- **Kebutuhan:** REQ-027, REQ-053, REQ-057
+- **Kebutuhan:** REQ-013, REQ-027, REQ-053, REQ-057
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

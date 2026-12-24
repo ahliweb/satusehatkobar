@@ -3,7 +3,7 @@
  * UI-08, `/admin/ssk-documents`, UI-08 and the number book, `/admin/ssk-documents/[id]`,
  * UI-09) against the REAL server and database, for REQ-023 to REQ-028, REQ-049 and
  * REQ-027 (TST-023-1, TST-023-2, TST-024-1, TST-024-2, TST-025-1, TST-026-2,
- * TST-027-1, TST-027-2, TST-028-1, TST-028-2, TST-049-1), for REQ-013 why an order was
+ * TST-027-1 to TST-027-3, TST-028-1, TST-028-2, TST-049-1), for REQ-013 why an order was
  * revoked, on its own screen (UI-06: TST-013-3), for REQ-078 the whole way from the
  * units screen to the printed letter (TST-078-1), and for REQ-082 the home screen of
  * the letter office (`/admin/ssk-home`, UI-01: TST-082-4).
@@ -679,7 +679,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(rows[1]!.value - rows[0]!.value).toBe(1);
   });
 
-  test("REQ-027 TST-027-1: the signed PDF waits for the scan, is never served before it, and once the scan says clean the letter is signed and shows its fingerprint", async ({
+  test("REQ-027 TST-027-1, TST-027-3: the signed PDF waits for the scan, is never served before it, and once the scan says clean the letter and its duty order are signed and the letter shows its fingerprint", async ({
     page
   }) => {
     const bytes = pdfOf("tst-027-1");
@@ -744,7 +744,11 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect((await filesOf(firstDocument.id))[0]!.scan_status).toBe("clean");
     expect(await statusOfDocument(firstDocument.id)).toBe("signed");
 
-    await page.reload();
+    // The open screen follows by itself: the order above the letters, and the letter.
+    await expect(page.locator("#ssk-doc-head")).toContainText(
+      "Ditandatangani",
+      { timeout: 20_000 }
+    );
     await expect(page.locator(".ssk-doc-sha").first()).toContainText(
       fingerprint
     );
@@ -771,6 +775,16 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(served.headers.get("cache-control")).toBe("private, no-store");
     expect(sha256(new Uint8Array(await served.arrayBuffer()))).toBe(
       fingerprint
+    );
+
+    // TST-027-3: the order's own screen follows its ST, and its timeline says so.
+    await signIn(page, creator);
+    await page.goto(`/admin/ssk-duty-orders/${first.id}`);
+    await expect(page.locator("#ssk-duty-header")).toContainText(
+      "Ditandatangani"
+    );
+    await expect(page.locator("#ssk-duty-events-table")).toContainText(
+      "Pindaian bertanda tangan diterima"
     );
   });
 

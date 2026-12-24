@@ -1,6 +1,7 @@
 /**
  * Which columns of this module two database roles hold, and nothing else (ADR-SSK-0016,
- * `sql/9027`, `sql/9032` for the shared budget codes, and `sql/9033` for the logos):
+ * `sql/9027`, `sql/9032` for the shared budget codes, `sql/9033` for the logos, and
+ * `sql/9034` for the scan that signs a duty order):
  *
  *   - `awcms_ssk_export`, the role of `bun run ssk:export` only. It reads everything the
  *     exit export carries, costs and full employee numbers included, for one tenant at a
@@ -52,7 +53,7 @@ export const SSK_EXPORT_ROLE_INSERT_COLUMNS: ColumnGrants = {
   ]
 };
 
-/** `SELECT` columns `awcms_worker` holds on the tables of this module. Its `UPDATE` columns are in `sql/9025`. */
+/** `SELECT` columns `awcms_worker` holds on the tables of this module. Its `UPDATE` columns are in `sql/9025` and `sql/9034`. */
 export const SSK_WORKER_READ_COLUMNS: ColumnGrants = {
   // Metrics: the oldest open step and the waiting limit of its flow.
   awcms_ssk_duty_orders: ["id", "tenant_id", "status", "current_round"],
@@ -73,9 +74,16 @@ export const SSK_WORKER_READ_COLUMNS: ColumnGrants = {
   ],
   // Metrics: the number book against the documents.
   awcms_ssk_document_numbers: ["id", "tenant_id", "status"],
-  // Scanner and metrics. The guard triggers of `sql/9025` run as the caller and read
-  // the files of a document, its fingerprint included.
-  awcms_ssk_documents: ["id", "tenant_id", "number_id", "status"],
+  // Scanner and metrics. The guard triggers of `sql/9025` and `sql/9034` run as the caller:
+  // they read the files of a document, its fingerprint included, and the ST of an order.
+  awcms_ssk_documents: [
+    "id",
+    "tenant_id",
+    "number_id",
+    "status",
+    "duty_order_id",
+    "document_type"
+  ],
   awcms_ssk_document_files: [
     "id",
     "tenant_id",

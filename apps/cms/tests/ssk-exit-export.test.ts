@@ -337,29 +337,31 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
 describe("the grant lists against the migrations", () => {
   const read = (name: string) =>
     readFileSync(path.join(import.meta.dir, "../sql", name), "utf8");
-  // What the role was created with, then what a later table added to it.
+  // What the roles were given first, then what a later migration added to them.
   const migration =
     read("9027_awcms_ssk_export_role.sql") +
     read("9032_awcms_ssk_budget_codes.sql") +
-    read("9033_awcms_ssk_logos.sql");
+    read("9033_awcms_ssk_logos.sql") +
+    read("9034_awcms_ssk_signed_duty_order.sql");
 
   function granted(
     privilege: "SELECT" | "INSERT",
     grantee: string
   ): ColumnGrants {
-    return Object.fromEntries(
-      [
-        ...migration.matchAll(
-          new RegExp(
-            `GRANT ${privilege} \\(([^)]+)\\)\\s+ON ([a-z_]+) TO ${grantee};`,
-            "g"
-          )
-        )
-      ].map((match) => [
-        match[2]!,
-        match[1]!.split(",").map((name) => name.trim())
-      ])
-    );
+    const grants: Record<string, string[]> = {};
+
+    for (const [, columns, table] of migration.matchAll(
+      new RegExp(
+        `GRANT ${privilege} \\(([^)]+)\\)\\s+ON ([a-z_]+) TO ${grantee};`,
+        "g"
+      )
+    )) {
+      (grants[table!] ??= []).push(
+        ...columns!.split(",").map((name) => name.trim())
+      );
+    }
+
+    return grants;
   }
 
   test("the export role gets exactly its lists, and the worker exactly its own", () => {
@@ -371,7 +373,8 @@ describe("the grant lists against the migrations", () => {
     );
     expect(granted("SELECT", "awcms_worker")).toEqual(SSK_WORKER_READ_COLUMNS);
     // Nothing else is granted: one line opens the schema, two let the application write
-    // the budget codes and the logos, and every other GRANT is one of the three kinds above.
+    // the budget codes and the logos, one lets the worker sign a duty order, and every
+    // other GRANT is one of the three kinds above. The worker's letters have two of them.
     expect(migration).toContain(
       "GRANT USAGE ON SCHEMA public TO awcms_ssk_export;"
     );
@@ -381,8 +384,11 @@ describe("the grant lists against the migrations", () => {
     expect(migration).toContain(
       "GRANT SELECT, INSERT, UPDATE ON awcms_ssk_logos TO awcms_app;"
     );
+    expect(migration).toContain(
+      "GRANT UPDATE (status) ON awcms_ssk_duty_orders TO awcms_worker;"
+    );
     expect(migration.match(/^\s*GRANT /gm)!.length).toBe(
-      3 +
+      5 +
         Object.keys(SSK_EXPORT_ROLE_READ_COLUMNS).length +
         Object.keys(SSK_EXPORT_ROLE_INSERT_COLUMNS).length +
         Object.keys(SSK_WORKER_READ_COLUMNS).length

@@ -15,6 +15,7 @@ import {
   countByType,
   formatBytes,
   hasPendingFile,
+  orderIsBehind,
   isCalendarDay
 } from "../src/lib/ui/ssk-document-logic";
 
@@ -99,6 +100,25 @@ describe("what a letter takes", () => {
     expect(hasPendingFile([...all, doc({ signedFile: file("pending") })])).toBe(
       true
     );
+  });
+});
+
+describe("orderIsBehind", () => {
+  const travelOrder = doc({ documentType: "spd", status: "signed" });
+
+  test("an order that was read before its ST was signed or revoked is behind", () => {
+    const signed = [doc({ status: "signed" }), travelOrder];
+    const revoked = [doc({ status: "revoked" }), travelOrder];
+
+    expect(orderIsBehind({ status: "issued" }, signed)).toBe(true);
+    expect(orderIsBehind({ status: "signed" }, revoked)).toBe(true);
+  });
+
+  test("a signed travel order, or no letter yet, says nothing about the order", () => {
+    expect(orderIsBehind({ status: "issued" }, [doc(), travelOrder])).toBe(
+      false
+    );
+    expect(orderIsBehind({ status: "approved" }, [])).toBe(false);
   });
 });
 
