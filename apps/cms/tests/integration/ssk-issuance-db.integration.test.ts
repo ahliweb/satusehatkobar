@@ -2030,6 +2030,27 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       });
     });
 
+    test("a series that the session cannot read when the transaction closes is refused, not passed over", async () => {
+      await rolledBack(async (tx) => {
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await sequenceOf(tx, world.users.operatorDinas);
+
+        // The number book is out of reach of an employee: the check has nothing to compare.
+        await enter(tx, world.users.creatorBidang, "ssk.duty_orders.read");
+        await refusedInSavepoint(
+          tx,
+          async (sp) => {
+            await sp`SET CONSTRAINTS ALL IMMEDIATE`;
+          },
+          /NUMBER_GAP/
+        );
+
+        // The one who took the number closes the same series.
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await endRequest(tx);
+      });
+    });
+
     test("a number is never deleted, changed or reused, and a series is never deleted", async () => {
       await rolledBack(async (tx) => {
         await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
