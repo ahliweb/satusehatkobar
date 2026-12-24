@@ -40,7 +40,8 @@ export const GET = defineTenantRoute<Prepared>({
     const ctx = await openDutyOrderReadContext(
       tx,
       tenantId,
-      auth.context.tenantUserId
+      auth.context.tenantUserId,
+      prepared.dutyOrderId
     );
     const dutyOrder = await getDutyOrder(tx, ctx, prepared.dutyOrderId);
 
