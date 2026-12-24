@@ -1,5 +1,5 @@
 /**
- * What the reads of Satu Sehat Kobar cost once the data have grown (issue #307,
+ * What the reads of Satu Sehat Kobar cost once the data have grown (issues #307 and #308,
  * NFR-01), against a real PostgreSQL, as the least-privilege runtime role with FORCE
  * RLS in force.
  *
@@ -12,6 +12,9 @@
  *     grows with the orders, until a good plan for a search of the staff looks no cheaper
  *     than a bad one. The old searches then read every employee once for each pair of an
  *     employee and an office.
+ *
+ * And an official's requests go through the steps they ever decided, unless the request
+ * says which orders it is about (`SskRequestFocus`).
  *
  * The tests look at the setting and count the rows that were read. Neither depends on
  * how busy the machine is. What the reads take in time is measured by `bun run ssk:load`.
@@ -36,15 +39,31 @@ import {
   teardownIntegrationDatabase
 } from "./harness";
 import {
+  endRequest,
   enter,
+  readyOrder,
   Rollback,
   rolledBack,
   seedApprovalWorld,
   seedPerson,
+  submit,
   TENANT,
   type ApprovalWorld
 } from "./ssk-approval-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import {
+  decideApprovalStep,
+  listApprovalTasks
+} from "../../src/modules/ssk/application/approval-tasks";
+import {
+  getDutyOrder,
+  getDutyOrderTimeline
+} from "../../src/modules/ssk/application/duty-order-directory";
+import {
+  enterSskActorContext,
+  type SskActorContext,
+  type SskRequestFocus
+} from "../../src/modules/ssk/application/ssk-actor-context";
 import { searchStaff } from "../../src/modules/ssk/application/staff-directory";
 import { listStaffPositions } from "../../src/modules/ssk/application/staff-position-directory";
 
@@ -92,8 +111,8 @@ async function neverAnalysed(
  * been analysed, the small ones never are. From here on the transaction is the runtime
  * role. Returns the employments in the order both lists promise: by name, then by id.
  *
- * No test reads the orders. Their number is what makes the policy of the positions look
- * dear.
+ * The head of the bidang decided a step of each order. For the searches of the staff the
+ * orders only count: their number is what makes the policy of the positions look dear.
  */
 async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
   const by = world.users.creatorBidang;
@@ -240,21 +259,35 @@ async function allPages<T>(
   return items;
 }
 
-/** How many rows of the staff and of the units this transaction has read so far. */
-async function rowsRead(tx: Bun.TransactionSQL): Promise<number> {
+const STAFF_TABLES = [
+  "awcms_profiles",
+  "awcms_hr_employments",
+  "awcms_hr_employment_terms",
+  "awcms_offices",
+  "awcms_ssk_units",
+  "awcms_ssk_staff_positions"
+];
+
+const STEP_TABLES = [
+  "awcms_ssk_approval_steps",
+  "awcms_ssk_approval_decisions"
+];
+
+/** How many rows of these tables this transaction has read so far. */
+async function rowsRead(
+  tx: Bun.TransactionSQL,
+  tables: string[]
+): Promise<number> {
   const rows = (await tx`
-    SELECT sum(seq_tup_read + coalesce(idx_tup_fetch, 0))::int AS n
+    SELECT coalesce(sum(seq_tup_read + coalesce(idx_tup_fetch, 0)), 0)::int AS n
     FROM pg_stat_xact_user_tables
-    WHERE relname IN (
-      'awcms_profiles', 'awcms_hr_employments', 'awcms_hr_employment_terms',
-      'awcms_offices', 'awcms_ssk_units', 'awcms_ssk_staff_positions'
-    )
+    WHERE relname IN (SELECT unnest(string_to_array(${tables.join(",")}::text, ',')))
   `) as { n: number }[];
 
   return rows[0]!.n;
 }
 
-suite("ssk reads on grown data (issue #307, NFR-01)", () => {
+suite("ssk reads on grown data (issues #307 and #308, NFR-01)", () => {
   beforeAll(async () => {
     await setupIntegrationDatabase();
     await resetDatabase();
@@ -320,13 +353,13 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
       await growTheDinas(tx);
 
       const ctx = await enter(tx, adminDinas, "ssk.units.read");
-      const before = await rowsRead(tx);
+      const before = await rowsRead(tx, STAFF_TABLES);
       const found = await searchStaff(tx, ctx, {
         search: "Pegawai Volume",
         cursor: null,
         limit: 25
       });
-      const read = (await rowsRead(tx)) - before;
+      const read = (await rowsRead(tx, STAFF_TABLES)) - before;
 
       expect(found.outcome === "ok" ? found.items.length : 0).toBe(25);
       expect(read).toBeGreaterThan(0);
@@ -340,14 +373,14 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
         await growTheDinas(tx);
 
         const ctx = await enter(tx, adminDinas, "ssk.units.manage");
-        const before = await rowsRead(tx);
+        const before = await rowsRead(tx, STAFF_TABLES);
         const found = await listStaffPositions(tx, ctx, {
           search: "Pegawai Volume",
           missing,
           cursor: null,
           limit: 25
         });
-        const read = (await rowsRead(tx)) - before;
+        const read = (await rowsRead(tx, STAFF_TABLES)) - before;
 
         expect(found.outcome === "ok" ? found.items.length : 0).toBe(25);
         expect(read).toBeGreaterThan(0);
@@ -355,6 +388,88 @@ suite("ssk reads on grown data (issue #307, NFR-01)", () => {
       });
     });
   }
+
+  test("REQ-013, REQ-017, REQ-021: an order, the queue and a decision read a few steps, not every one the official ever decided", async () => {
+    await adminRolledBack(async (tx) => {
+      await growTheDinas(tx);
+
+      const by = world.users.creatorBidang;
+      const order = await readyOrder(
+        tx,
+        by,
+        world.units.bidang,
+        [world.employments.execBidang],
+        false
+      );
+
+      expect((await submit(tx, by, order.id, order.rowVersion)).outcome).toBe(
+        "ok"
+      );
+      await endRequest(tx);
+
+      /** How many rows one request of the head of the bidang reads, its context included. */
+      const readBy = async (
+        permissionKey: string,
+        about: SskRequestFocus,
+        request: (ctx: SskActorContext) => Promise<void>
+      ): Promise<number> => {
+        const before = await rowsRead(tx, STEP_TABLES);
+
+        await request(
+          await enterSskActorContext(tx, {
+            tenantId: TENANT,
+            tenantUserId: world.users.headBidang,
+            permissionKey,
+            about
+          })
+        );
+
+        return (await rowsRead(tx, STEP_TABLES)) - before;
+      };
+      let task = { id: "", contentSha256: "" };
+
+      const counts = {
+        order: await readBy(
+          "ssk.duty_orders.read",
+          { dutyOrderId: order.id },
+          async (ctx) => {
+            expect((await getDutyOrder(tx, ctx, order.id))?.id).toBe(order.id);
+            expect(
+              (await getDutyOrderTimeline(tx, ctx, order.id))?.steps.length
+            ).toBeGreaterThan(0);
+          }
+        ),
+        queue: await readBy(
+          "ssk.duty_decisions.approve",
+          { openSteps: true },
+          async (ctx) => {
+            const { items } = await listApprovalTasks(tx, ctx, { limit: 25 });
+
+            expect(items.map((item) => item.dutyOrder.id)).toEqual([order.id]);
+            task = items[0]!;
+          }
+        ),
+        decision: await readBy(
+          "ssk.duty_decisions.approve",
+          { approvalStepId: task.id },
+          async (ctx) => {
+            const { outcome } = await decideApprovalStep(tx, ctx, task.id, {
+              decision: "approve",
+              reason: null,
+              contentSha256: task.contentSha256
+            });
+
+            expect(outcome).toBe("ok");
+          }
+        )
+      };
+
+      // The head decided a step of each of the other orders.
+      expect(
+        Object.entries(counts).filter(([, n]) => n === 0 || n >= ORDERS)
+      ).toEqual([]);
+    });
+  });
 
   test("REQ-007: the pages of the executor picker hold everybody once, with the unit and the position of today", async () => {
     await adminRolledBack(async (tx) => {

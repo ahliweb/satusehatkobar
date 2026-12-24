@@ -75,6 +75,7 @@ import {
   type SskActorContext,
   type SskRequestFocus
 } from "../../src/modules/ssk/application/ssk-actor-context";
+import { openDutyOrderReadContext } from "../../src/modules/ssk/application/ssk-route-support";
 
 const suite = integrationEnabled ? describe : describe.skip;
 
@@ -210,11 +211,11 @@ suite("ssk requests about some of the orders (issue #308)", () => {
       const second = await waitingOrder(tx);
       const head = world.users.headBidang;
 
-      expect(ordersOf(await open(tx, head, READ))).toEqual(
-        [first, second].sort()
-      );
+      expect(
+        ordersOf(await openDutyOrderReadContext(tx, TENANT, head, null))
+      ).toEqual([first, second].sort());
 
-      const ctx = await open(tx, head, READ, { dutyOrderId: first });
+      const ctx = await openDutyOrderReadContext(tx, TENANT, head, first);
 
       expect(ordersOf(ctx)).toEqual([first]);
       expect(await openOrders(tx)).toEqual([first]);
