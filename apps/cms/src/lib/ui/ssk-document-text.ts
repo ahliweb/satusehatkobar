@@ -11,6 +11,7 @@
  * screens share one dictionary because they share most of their words.
  */
 import type { Translator } from "../i18n/catalog";
+import type { SskDocument, SskMember } from "./ssk-api-client";
 
 export function buildSskDocumentText(t: Translator["t"]) {
   return {

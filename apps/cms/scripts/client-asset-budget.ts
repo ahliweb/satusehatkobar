@@ -2497,8 +2497,17 @@ export const READER_BUDGET_BYTES = 39_000;
  * now instead of a copy per form, which takes 149 B off the two agenda screens), the form of
  * a new duty order (+114 B: it says that a unit is closed, or that its writer works in none)
  * and the rules of an agenda (+70 B). Same rounding rule as the raises above.
+ *
+ * **The true screens of Satu Sehat Kobar S1/49 (derived product) then raise it to
+ * 772,300 B**, MEASURED 772,104 B on a local build of the S1/49 head (+502 B over the
+ * 771,602 B of S1/47; S1/48 left the assets alone). The delta is the name of a letter, which
+ * the print preview now shares with the letters screen (+186 B), the letters screen (+133 B
+ * with its list: it reads the templates and the signers only for a reader who can issue, and
+ * says so while it reads), the duty order (+143 B: numbers as people write them, and no step
+ * that waits for a decision before the order is submitted) and the main button of an agenda
+ * (+40 B). Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 771_800;
+export const APP_BUDGET_BYTES = 772_300;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
