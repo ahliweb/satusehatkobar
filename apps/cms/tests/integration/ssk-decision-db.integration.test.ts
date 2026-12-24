@@ -9,6 +9,8 @@
  * is rolled back, with the same application code and the same guards.
  *
  * Tests, by catalogue id (docs/ssk/katalog/kebutuhan.md):
+ *   TST-005-3  an official who may not open the agenda reads its days on the order.
+ *   TST-005-4  an order that lasts longer than its agenda is submitted and approved.
  *   TST-016-1  a flow whose final step has a condition is refused at publication.
  *              Proved by `ssk-approval-template-db.integration.test.ts` ("the final
  *              step"), where the flow lives; the check below only names the guard.
@@ -52,6 +54,7 @@ import {
   decideAs,
   decideTask,
   enter,
+  fill,
   makeDraft,
   queueOf,
   readyOrder,
@@ -67,6 +70,11 @@ import { seedDocumentNumber } from "./ssk-issuance-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { decodeKeysetCursor } from "../../src/modules/_shared/keyset-pagination";
+import {
+  createAgenda,
+  getAgendaInScope,
+  moveAgenda
+} from "../../src/modules/ssk/application/agenda-directory";
 import { listApprovalTasks } from "../../src/modules/ssk/application/approval-tasks";
 import {
   getDutyOrder,
@@ -312,6 +320,91 @@ suite("ssk official decisions, database layer (issue S1/16)", () => {
           "skipped",
           "approved"
         ]);
+      });
+    });
+
+    test("TST-005-3, TST-005-4: an order that lasts longer than its agenda is submitted and approved; an official who may not open the agenda reads its days", async () => {
+      await rolledBack(async (tx) => {
+        const { creatorBidang, headBidang, sekretaris, kadis } = world.users;
+        const agenda = await createAgenda(
+          tx,
+          await enter(tx, creatorBidang, "ssk.agendas.create"),
+          {
+            unitId: world.units.bidang,
+            title: "Pembinaan Contoh",
+            description: null,
+            startsAt: "2027-02-12T01:00:00.000Z",
+            endsAt: "2027-02-14T09:00:00.000Z",
+            locationText: "Lokasi Contoh",
+            regionCode: null
+          }
+        );
+
+        if (agenda.outcome !== "ok") throw new Error("agenda refused");
+
+        const { id: agendaId } = agenda.agenda;
+        const proposed = await moveAgenda(
+          tx,
+          await enter(tx, creatorBidang, "ssk.agendas.update"),
+          agendaId,
+          "propose",
+          agenda.agenda.rowVersion,
+          null
+        );
+
+        if (proposed.outcome !== "ok") throw new Error("propose refused");
+
+        const confirmed = await moveAgenda(
+          tx,
+          await enter(tx, headBidang, "ssk.agendas.approve"),
+          agendaId,
+          "confirm",
+          proposed.agenda.rowVersion,
+          null
+        );
+
+        if (confirmed.outcome !== "ok") throw new Error("confirm refused");
+
+        const draft = await makeDraft(
+          tx,
+          creatorBidang,
+          world.units.bidang,
+          undefined,
+          agendaId
+        );
+        const order = await fill(
+          tx,
+          creatorBidang,
+          draft.id,
+          draft.rowVersion,
+          [world.employments.execBidang],
+          { endsOn: "2027-02-16" }
+        );
+        const submitted = await submit(
+          tx,
+          creatorBidang,
+          order.id,
+          order.rowVersion
+        );
+
+        expect(submitted.outcome).toBe("ok");
+        await approveAllAs(tx, order.id, [headBidang]);
+
+        // The secretary decides the order of a unit whose agendas are not his to read.
+        const agendas = await enter(tx, sekretaris, "ssk.agendas.read");
+
+        expect(await getAgendaInScope(tx, agendas, agendaId)).toBeNull();
+
+        const orders = await enter(tx, sekretaris, "ssk.duty_orders.read");
+
+        expect(await getDutyOrder(tx, orders, order.id)).toMatchObject({
+          startsOn: "2027-02-12",
+          endsOn: "2027-02-16",
+          agendaPeriod: { startsOn: "2027-02-12", endsOn: "2027-02-14" }
+        });
+        expect(
+          await approveAllAs(tx, order.id, [sekretaris, kadis])
+        ).toMatchObject({ outcome: "ok", dutyOrderStatus: "approved" });
       });
     });
 

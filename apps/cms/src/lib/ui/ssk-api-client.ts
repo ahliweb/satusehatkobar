@@ -530,6 +530,8 @@ export type SskDutyOrder = {
   trackingCode: string;
   unit: SskUnitRef;
   agendaId: string | null;
+  /** The first and the last day of that agenda, `null` without one (REQ-005). */
+  agendaPeriod: { startsOn: string; endsOn: string } | null;
   title: string;
   taskText: string;
   basisText: string | null;

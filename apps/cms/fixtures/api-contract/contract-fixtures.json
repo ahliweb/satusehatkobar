@@ -1,6 +1,6 @@
 {
   "packVersion": 1,
-  "contractSha256": "057341b93bda89fce55211bf8a07cb348239aa2b5a51d8d48f96896bcde1babb",
+  "contractSha256": "a830f92fd459fc778f0850f40e11fe453054e77cb9bbf990a7b0c7fc42f54ce3",
   "summary": {
     "operations": 1129,
     "fixtures": 2737,
@@ -59503,6 +59503,10 @@
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
+              "agendaPeriod": {
+                "startsOn": "2026-01-01",
+                "endsOn": "2026-01-01"
+              },
               "title": "example",
               "taskText": "example",
               "basisText": "example",
@@ -59597,6 +59601,10 @@
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
+              "agendaPeriod": {
+                "startsOn": "2026-01-01",
+                "endsOn": "2026-01-01"
+              },
               "title": "example",
               "taskText": "example",
               "basisText": "example",
@@ -59667,6 +59675,10 @@
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
+              "agendaPeriod": {
+                "startsOn": "2026-01-01",
+                "endsOn": "2026-01-01"
+              },
               "title": "example",
               "taskText": "example",
               "basisText": "example",
@@ -59842,6 +59854,10 @@
                 "letterCode": "example"
               },
               "agendaId": "00000000-0000-4000-8000-000000000000",
+              "agendaPeriod": {
+                "startsOn": "2026-01-01",
+                "endsOn": "2026-01-01"
+              },
               "title": "example",
               "taskText": "example",
               "basisText": "example",

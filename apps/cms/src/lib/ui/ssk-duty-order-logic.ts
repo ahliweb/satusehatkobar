@@ -10,6 +10,7 @@
  * cost amount or a total: the server returns them (REQ-009, TST-009-2), and this
  * module only checks that what a person typed is a well-formed decimal.
  */
+import { dayCount } from "../../modules/ssk/domain/letter-forms";
 import type {
   SskBudgetCode,
   SskBudgetCodeKind,
@@ -602,6 +603,25 @@ export function splitConflicts<T extends { severity: "block" | "warn" }>(
     blocking: conflicts.filter((entry) => entry.severity === "block"),
     warnings: conflicts.filter((entry) => entry.severity === "warn")
   };
+}
+
+/**
+ * The days of the agenda and of the order made from it, when the order lasts longer
+ * (TST-005-4). They are counted as the letter counts them. `null` for any other order,
+ * also one on other days: a creator may move an activity, and both periods are shown.
+ */
+export function longerThanAgenda(
+  order: Pick<SskDutyOrder, "agendaPeriod" | "startsOn" | "endsOn">
+): { agenda: number; order: number } | null {
+  if (!order.agendaPeriod) return null;
+
+  const agenda = dayCount(
+    order.agendaPeriod.startsOn,
+    order.agendaPeriod.endsOn
+  );
+  const own = dayCount(order.startsOn, order.endsOn);
+
+  return own > agenda ? { agenda, order: own } : null;
 }
 
 /** The WIB calendar day of an instant, for a period typed as days. */

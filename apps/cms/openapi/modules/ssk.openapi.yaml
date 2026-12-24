@@ -3057,6 +3057,7 @@ components:
         - trackingCode
         - unit
         - agendaId
+        - agendaPeriod
         - title
         - taskText
         - basisText
@@ -3081,6 +3082,11 @@ components:
           type: string
           format: uuid
           nullable: true
+        agendaPeriod:
+          description: The first and the last day of the agenda (Asia/Jakarta), from the copy the duty order keeps; null without an agenda. Every reader of the duty order sees them. The title of the agenda is left out, because that reader may not be allowed to read the agenda.
+          oneOf:
+            - $ref: "#/components/schemas/SskAgendaPeriod"
+            - type: "null"
         title:
           type: string
         taskText:
@@ -3115,6 +3121,18 @@ components:
             - type: "null"
         rowVersion:
           type: integer
+    SskAgendaPeriod:
+      type: object
+      required:
+        - startsOn
+        - endsOn
+      properties:
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
     SskApprovalStep:
       type: object
       required:

@@ -1579,6 +1579,9 @@ paths:
                     orgLevel: dinas
                     letterCode: BID-A
                   agendaId: 00000000-0000-4000-8000-000000000201
+                  agendaPeriod:
+                    startsOn: 2027-02-08
+                    endsOn: 2027-02-09
                   title: Supervisi imunisasi di Puskesmas Contoh 1
                   taskText: ""
                   basisText: null
@@ -1708,6 +1711,7 @@ paths:
       summary: Detail ST tanpa angka biaya
       x-permission: ssk.duty_orders.read
       x-requirements:
+        - REQ-005
         - REQ-013
         - REQ-033
       parameters:
@@ -1748,6 +1752,9 @@ paths:
                     orgLevel: dinas
                     letterCode: BID-A
                   agendaId: 00000000-0000-4000-8000-000000000201
+                  agendaPeriod:
+                    startsOn: 2027-02-08
+                    endsOn: 2027-02-09
                   title: Supervisi imunisasi di Puskesmas Contoh 1
                   taskText: Melaksanakan supervisi pencatatan imunisasi dan rantai dingin.
                   basisText: null
@@ -1898,6 +1905,9 @@ paths:
                     orgLevel: dinas
                     letterCode: BID-A
                   agendaId: 00000000-0000-4000-8000-000000000201
+                  agendaPeriod:
+                    startsOn: 2027-02-08
+                    endsOn: 2027-02-09
                   title: Supervisi imunisasi di Puskesmas Contoh 1
                   taskText: Melaksanakan supervisi pencatatan imunisasi dan rantai dingin.
                   basisText: null
@@ -2981,6 +2991,9 @@ paths:
                     orgLevel: dinas
                     letterCode: BID-A
                   agendaId: 00000000-0000-4000-8000-000000000201
+                  agendaPeriod:
+                    startsOn: 2027-02-08
+                    endsOn: 2027-02-09
                   title: Supervisi imunisasi di Puskesmas Contoh 1
                   taskText: Melaksanakan supervisi pencatatan imunisasi dan rantai dingin.
                   basisText: null
@@ -15642,6 +15655,7 @@ components:
         - trackingCode
         - unit
         - agendaId
+        - agendaPeriod
         - title
         - taskText
         - basisText
@@ -15667,6 +15681,11 @@ components:
             - string
             - "null"
           format: uuid
+        agendaPeriod:
+          description: "Hari mulai dan selesai agenda asalnya (Asia/Jakarta), dari salinan saat ST dibuat; null bila ST dibuat tanpa agenda. Terbaca oleh setiap pembaca ST. Judul agendanya tidak dimuat, karena pembaca ST belum tentu boleh membaca agenda itu."
+          oneOf:
+            - $ref: "#/components/schemas/AgendaPeriod"
+            - type: "null"
         title:
           type: string
         taskText:
@@ -15701,6 +15720,19 @@ components:
             - type: "null"
         rowVersion:
           type: integer
+    AgendaPeriod:
+      type: object
+      additionalProperties: false
+      required:
+        - startsOn
+        - endsOn
+      properties:
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
     ActiveStep:
       type: object
       additionalProperties: false

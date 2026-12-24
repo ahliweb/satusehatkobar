@@ -10,7 +10,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-002 | UI-02, UI-03 | THR-004 | ALG-001 | TST-002-1, TST-002-2, TST-002-3, TST-002-4 | `sskAgendaList`, `sskAgendaGet`, `sskAgendaPropose`, `sskAgendaConfirm`, `sskAgendaReturn` |
 | REQ-003 | UI-02 | THR-001 | tidak ada | TST-003-1, TST-003-2 | `sskAgendaList`, `sskAgendaGet` |
 | REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2, TST-004-3 | `sskAgendaGet`, `sskAgendaCancel` |
-| REQ-005 | UI-03, UI-05 | tidak ada | ALG-002 | TST-005-1, TST-005-2 | `sskDutyOrderCreate` |
+| REQ-005 | UI-03, UI-05, UI-06, UI-07 | tidak ada | ALG-002 | TST-005-1, TST-005-2, TST-005-3, TST-005-4 | `sskDutyOrderCreate`, `sskDutyOrderGet` |
 | REQ-006 | UI-05 | tidak ada | ALG-002 | TST-006-1, TST-006-2 | `sskDutyOrderCreate`, `sskDutyOrderUpdate` |
 | REQ-007 | UI-05 | THR-002 | ALG-002, ALG-007 | TST-007-1, TST-007-2, TST-007-3, TST-007-4 | `sskDutyOrderUpdate`, `sskStaffSearch` |
 | REQ-008 | UI-05 | tidak ada | ALG-005 | TST-008-1, TST-008-2 | `sskDutyOrderUpdate` |
@@ -97,8 +97,8 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | UI-03 | Detail agenda | T3 | Agenda | REQ-001, REQ-002, REQ-004, REQ-005, REQ-041, REQ-045, REQ-048, REQ-077, REQ-081 |
 | UI-04 | Daftar Surat Tugas | T1 | Surat Tugas | REQ-013, REQ-033 |
 | UI-05 | Wizard Surat Tugas | T4 | Surat Tugas | REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-014, REQ-018, REQ-051, REQ-040, REQ-035, REQ-078, REQ-079, REQ-081 |
-| UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036, REQ-081 |
-| UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037, REQ-077, REQ-081 |
+| UI-06 | Detail Surat Tugas dan garis waktu | T3 | Surat Tugas | REQ-005, REQ-011, REQ-012, REQ-013, REQ-015, REQ-020, REQ-034, REQ-036, REQ-081 |
+| UI-07 | Antrean dan tinjauan persetujuan | T5 | Persetujuan | REQ-005, REQ-010, REQ-015, REQ-016, REQ-017, REQ-018, REQ-019, REQ-020, REQ-021, REQ-034, REQ-037, REQ-077, REQ-081 |
 | UI-08 | Penerbitan dokumen | T5 | Dokumen | REQ-023, REQ-024, REQ-025, REQ-026, REQ-027, REQ-028, REQ-050, REQ-057, REQ-059, REQ-077, REQ-081 |
 | UI-09 | Pratinjau cetak | cetak | Dokumen | REQ-025, REQ-026, REQ-049, REQ-035, REQ-080 |
 | UI-10 | Unit dan pejabat | T5 | Data induk | REQ-017, REQ-050, REQ-030, REQ-031, REQ-038, REQ-039, REQ-077, REQ-078, REQ-080, REQ-081 |

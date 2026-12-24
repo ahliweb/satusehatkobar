@@ -561,6 +561,7 @@ export function mountSskApprovals(
             pill(say("overlapBadge"), "warning", "\u26A0")
           )
         : null,
+      detail.longerNotice(order),
       changed.length > 0
         ? el(
             "p",

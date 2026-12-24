@@ -83,6 +83,8 @@ Sistem HARUS menyalin judul, waktu, dan lokasi agenda ke draf ST sehingga peruba
 
 - **TST-005-1:** Given agenda dikonfirmasi berjudul Supervisi Imunisasi, When pegawai menekan Buat ST, Then draf ST berisi judul, waktu, dan lokasi yang sama.
 - **TST-005-2:** Given ST sudah dibuat dari agenda, When judul agenda diubah, Then judul ST tidak berubah.
+- **TST-005-3:** Given ST yang dibuat dari agenda, When rinciannya atau tinjauan persetujuannya dibuka, Then tanggal agenda asalnya tampil, juga bagi pejabat yang tidak boleh membuka agenda itu.
+- **TST-005-4:** Given ST yang berlangsung lebih lama daripada agenda asalnya, When pembuatnya membuka langkah Periksa atau pejabat membuka tinjauannya, Then peringatan menyebut tanggal dan jumlah hari keduanya, dan ST tetap dapat diajukan serta diputuskan.
 
 ### REQ-006 Membuat ST tanpa agenda
 
