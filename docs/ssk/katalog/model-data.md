@@ -190,8 +190,8 @@ Surat Tugas dan statusnya; isi yang diajukan berada di putaran.
 
 - **Kelas:** S2
 - **Retensi:** RET-ST
-- **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002.
-- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-028, REQ-051, REQ-033, REQ-081, REQ-082
+- **Aturan:** UNIQUE (tenant_id, tracking_code). CHECK (basis_text IS NOT NULL OR agenda_id IS NOT NULL) sejak in_review. Perubahan status hanya lewat fungsi transisi ALG-002. Status signed hanya ditulis pemindai (peran worker tanpa pengguna), sesudah dan dalam transaksi yang sama dengan dokumen ST-nya; worker tidak dapat mengubah kolom lain atau menulis status lain (sql/9034).
+- **Kebutuhan:** REQ-004, REQ-005, REQ-006, REQ-010, REQ-011, REQ-012, REQ-013, REQ-019, REQ-027, REQ-028, REQ-051, REQ-033, REQ-081, REQ-082
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |
@@ -454,7 +454,7 @@ Pindaian bertanda tangan; hanya metadata, isi berkas di penyimpanan privat.
 - **Kelas:** S2
 - **Retensi:** RET-ST
 - **Aturan:** Berkas pengganti menambah baris; yang lama ditandai superseded. Unduhan hanya lewat aplikasi setelah scan_status clean. Hanya INSERT dan UPDATE; seluruh kolom beku kecuali empat kolom hasil pemindaian (scan_status, scanned_at, scan_reason, superseded_at); tanpa DELETE. Pemindai adalah peran worker tanpa pengguna; ia hanya dapat mengubah keempat kolom itu (sql/9025).
-- **Kebutuhan:** REQ-027, REQ-053, REQ-057
+- **Kebutuhan:** REQ-013, REQ-027, REQ-053, REQ-057
 
 | Kolom | Tipe | Wajib | Kelas | Catatan |
 | --- | --- | --- | --- | --- |

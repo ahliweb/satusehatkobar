@@ -238,7 +238,7 @@ requirements:
       - Given ST menunggu keputusan atau penerbitan, When pembacanya membuka ST itu atau daftarnya, Then jabatan yang memegangnya sekarang tampil; layar ST-nya juga menyebut nama pejabatnya dan sejak kapan, juga sesudah pejabatnya berganti.
       - Given draf atau ST yang dikembalikan, When pelaksana yang bukan pembuatnya membukanya, Then isinya tampil tanpa formulir, tombol ajukan, dan tombol batal, dan layar menyebut bahwa hanya pembuatnya yang dapat mengubahnya.
     ui: [UI-04, UI-05, UI-06]
-    tbl: [awcms_ssk_approval_decisions, awcms_ssk_approval_steps, awcms_ssk_office_holders, awcms_ssk_duty_orders, awcms_ssk_duty_order_rounds, awcms_ssk_documents]
+    tbl: [awcms_ssk_approval_decisions, awcms_ssk_approval_steps, awcms_ssk_office_holders, awcms_ssk_duty_orders, awcms_ssk_duty_order_rounds, awcms_ssk_documents, awcms_ssk_document_files]
     perm: [ssk.duty_orders.read]
     api: [sskDutyOrderList, sskDutyOrderGet, sskDutyOrderTimeline]
     thr: [THR-001]
@@ -467,8 +467,9 @@ requirements:
     scenarios:
       - Given dokumen terbit, When operator mengunggah PDF 2 MB dan pemindaian menyatakannya bersih, Then status menjadi ditandatangani dan sidik jarinya tampil.
       - Given berkas bukan PDF walaupun namanya berakhiran pdf, When diunggah, Then sistem menolak dan tidak menyimpan berkas.
+      - Given ST terbit beserta SPD, When pindaian ST dinyatakan bersih, Then ST itu berstatus ditandatangani, ditemukan lewat saringan statusnya, dan garis waktunya menyebut kapan; pindaian SPD yang bersih tidak mengubah status ST.
     ui: [UI-08]
-    tbl: [awcms_ssk_document_files, awcms_ssk_documents]
+    tbl: [awcms_ssk_document_files, awcms_ssk_documents, awcms_ssk_duty_orders]
     perm: [ssk.documents.update, ssk.documents.read]
     api: [sskSignedFileUpload, sskSignedFileDownload]
     thr: [THR-011, THR-012]
