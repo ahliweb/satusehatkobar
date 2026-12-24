@@ -72,10 +72,10 @@ import {
   formatMoney,
   isEditable,
   missingItems,
-  normalizeDecimal,
   serverMissingItem,
   splitConflicts,
   stepOfMissing,
+  storedAmount,
   type BasicsError,
   type BudgetCodeField,
   type CostRow,
@@ -334,8 +334,6 @@ export async function mountSskDutyOrder(
       loadCosts(result.data),
       loadBudgetCodes()
     ]);
-    state.conflicts = null;
-    state.conflictsFailed = false;
     previewHost.dataset.loaded = "";
     renderAll();
   }
@@ -500,8 +498,13 @@ export async function mountSskDutyOrder(
     markUnlistedCodes();
   }
 
-  /** The whole wizard. The last step asks again who is on another duty order. */
+  /**
+   * The whole wizard. The last step asks again who is on another duty order; what an
+   * earlier check found may be about other days or people, so it is not told meanwhile.
+   */
   function draw(errors?: FieldErrors): void {
+    state.conflicts = null;
+    state.conflictsFailed = false;
     renderNav();
     renderStep(errors);
     if (state.step === "review") void runConflicts();
@@ -1381,16 +1384,19 @@ export async function mountSskDutyOrder(
   ): HTMLElement {
     const id = (name: string): string => `ssk-duty-line-${index}-${name}`;
     const order = state.order!;
-    const line = saved?.lines[index];
-    const unchanged =
-      line !== undefined &&
-      line.component === row.component &&
-      (line.memberId ?? "") === row.memberId &&
-      line.fundingSource === row.fundingSource.trim() &&
-      (line.accountCode ?? "") === row.accountCode.trim() &&
-      line.quantity === normalizeDecimal(row.quantity) &&
-      line.unitLabel === row.unitLabel.trim() &&
-      line.unitPrice === normalizeDecimal(row.unitPrice);
+    const amount = el("strong", { id: id("amount") });
+    const source = el("span", { class: "cell-muted" });
+    /** The amount of the server belongs to the line as it was saved. */
+    const tellAmount = (): void => {
+      const stored = storedAmount(
+        draft.costs.rows[index]!,
+        saved?.lines[index]
+      );
+
+      amount.textContent =
+        stored === null ? say("amountPending") : formatMoney(stored);
+      source.textContent = stored === null ? "" : say("amountFromServer");
+    };
     const component = el(
       "select",
       { disabled: !editableCosts },
@@ -1419,7 +1425,7 @@ export async function mountSskDutyOrder(
       )
     );
 
-    return fieldGroup(
+    const group = fieldGroup(
       `ssk-duty-line-${index}`,
       say("costLine", { n: String(index + 1) }),
       fieldRow(
@@ -1465,21 +1471,7 @@ export async function mountSskDutyOrder(
           disabled: !editableCosts
         })
       ),
-      formNote(
-        {},
-        `${say("colAmount")}: `,
-        el(
-          "strong",
-          { id: id("amount") },
-          unchanged && line ? formatMoney(line.amount) : say("amountPending")
-        ),
-        " ",
-        el(
-          "span",
-          { class: "cell-muted" },
-          unchanged ? say("amountFromServer") : ""
-        )
-      ),
+      formNote({}, `${say("colAmount")}: `, amount, " ", source),
       editableCosts
         ? toolRow(
             toolButton(say("removeMember"), {
@@ -1490,6 +1482,14 @@ export async function mountSskDutyOrder(
           )
         : null
     );
+
+    tellAmount();
+    group.addEventListener("input", () => {
+      harvest();
+      tellAmount();
+    });
+
+    return group;
   }
 
   async function submitCosts(): Promise<void> {
