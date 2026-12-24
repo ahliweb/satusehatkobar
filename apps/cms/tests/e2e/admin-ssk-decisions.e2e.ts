@@ -28,14 +28,13 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so the
- *   row level security policies and the guard triggers' actor-bound branches are not
- *   exercised: they are proved as the runtime role by
+ * - What each row level security policy and guard trigger allows. In the leg
+ *   `local-ci/e2e-ssk` the app connects as the runtime role, so they apply here;
  *   `tests/integration/ssk-decision-db.integration.test.ts` and
- *   `ssk-decision-api.integration.test.ts`, which also carry the attacks that must
- *   fail (the creator, an executor, a second decision of one person, a person who
- *   does not hold the office today, a stale round: TST-011-2, TST-017-2, TST-018-1
- *   and TST-018-2 at the table level).
+ *   `ssk-decision-api.integration.test.ts` prove them one by one, with the attacks
+ *   that must fail (the creator, an executor, a second decision of one person, a
+ *   person who does not hold the office today, a stale round: TST-011-2, TST-017-2,
+ *   TST-018-1 and TST-018-2 at the table level).
  * - A late step and the overlap warning are server computations proved by the
  *   integration tests; the screens only show what the server returns.
  * - The print form and the numbering are the next slices.

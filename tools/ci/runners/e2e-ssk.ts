@@ -60,7 +60,7 @@ const BUDGET_MINUTES = {
   e2e: 60
 } as const;
 
-/** The roles the installation guide gives a server (docs/ssk/penerapan.md); the migrations create both without a login. */
+/** The roles docs/ssk/penerapan.md gives a server; the migrations create both without a login. */
 const WEB_ROLE = "awcms_app";
 const WORKER_ROLE = "awcms_worker";
 

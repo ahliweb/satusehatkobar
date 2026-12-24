@@ -20,9 +20,9 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so the
- *   row level security policies are not exercised: they are proved as the runtime role
- *   by `tests/integration/ssk-budget-code-db.integration.test.ts`.
+ * - What each row level security policy allows. In the leg `local-ci/e2e-ssk` the app
+ *   connects as the runtime role, so they apply here;
+ *   `tests/integration/ssk-budget-code-db.integration.test.ts` proves them one by one.
  * - A list without a funding source (TST-079-6): the specs of one run share a tenant,
  *   so another spec's entries may be on the list. The mock suite covers it.
  */
