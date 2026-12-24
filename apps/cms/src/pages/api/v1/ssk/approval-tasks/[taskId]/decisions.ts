@@ -96,7 +96,8 @@ export const POST = defineTenantRoute<Prepared>({
     const ctx = await enterSskActorContext(tx, {
       tenantId,
       tenantUserId: actor,
-      permissionKey
+      permissionKey,
+      about: { approvalStepId: prepared.taskId }
     });
     const refused = async (reason: string): Promise<void> => {
       await recordMasterDataAudit(tx, audit, {

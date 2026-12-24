@@ -53,7 +53,8 @@ export const GET = defineTenantRoute<ReadPrepared>({
     const ctx = await enterSskActorContext(tx, {
       tenantId,
       tenantUserId: actor,
-      permissionKey: "ssk.duty_costs.read"
+      permissionKey: "ssk.duty_costs.read",
+      about: { dutyOrderId: prepared.dutyOrderId }
     });
     const costs = await readCosts(tx, ctx, prepared.dutyOrderId);
 

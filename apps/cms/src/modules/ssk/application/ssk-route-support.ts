@@ -25,14 +25,17 @@ export function dutyOrderNotFound(): Response {
   return fail(404, "NOT_FOUND", "Duty order not found.");
 }
 
+/** `dutyOrderId` is the one order the request is about, or `null` when it reads a list. */
 export function openDutyOrderReadContext(
   tx: Bun.SQL,
   tenantId: string,
-  tenantUserId: string
+  tenantUserId: string,
+  dutyOrderId: string | null
 ): Promise<SskActorContext> {
   return enterSskActorContext(tx, {
     tenantId,
     tenantUserId,
-    permissionKey: "ssk.duty_orders.read"
+    permissionKey: "ssk.duty_orders.read",
+    about: dutyOrderId === null ? undefined : { dutyOrderId }
   });
 }

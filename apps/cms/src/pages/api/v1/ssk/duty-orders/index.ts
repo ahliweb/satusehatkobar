@@ -105,7 +105,8 @@ export const GET = defineTenantRoute<ListPrepared>({
     const ctx = await openDutyOrderReadContext(
       tx,
       tenantId,
-      auth.context.tenantUserId
+      auth.context.tenantUserId,
+      null
     );
     const page = await listDutyOrders(
       tx,

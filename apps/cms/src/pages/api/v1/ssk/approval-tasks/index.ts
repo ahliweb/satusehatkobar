@@ -61,7 +61,8 @@ export const GET = defineTenantRoute<Prepared>({
     const ctx = await enterSskActorContext(tx, {
       tenantId,
       tenantUserId: auth.context.tenantUserId,
-      permissionKey: "ssk.duty_decisions.approve"
+      permissionKey: "ssk.duty_decisions.approve",
+      about: { openSteps: true }
     });
     const page = await listApprovalTasks(
       tx,
