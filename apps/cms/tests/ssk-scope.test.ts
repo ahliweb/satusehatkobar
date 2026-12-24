@@ -16,9 +16,10 @@ import {
   unitAndDescendants,
   type SskUnitNode
 } from "../src/modules/ssk/domain/scope";
+import type { SskScopeId } from "../src/modules/ssk/domain/ssk-permissions";
 
 // Two institutions. Institution A (office a0): a0 > a1 > a2, and a0 > a3.
-// Institution B (office b0): b0 > b1.
+// Institution B (office b0): b0 > b1. Nobody heads any of them.
 const UNITS: SskUnitNode[] = [
   {
     id: "ua0",
@@ -51,7 +52,7 @@ const UNITS: SskUnitNode[] = [
     institutionOfficeId: "b0"
   },
   { id: "ub1", officeId: "b1", parentOfficeId: "b0", institutionOfficeId: "b0" }
-];
+].map((unit) => ({ ...unit, headed: false }));
 
 describe("role codes", () => {
   test("ssk_<role> maps to the product role, anything else is ignored", () => {
@@ -120,7 +121,8 @@ describe("unit scope", () => {
         id: "ub9",
         officeId: "b9",
         parentOfficeId: "a1",
-        institutionOfficeId: "b0"
+        institutionOfficeId: "b0",
+        headed: false
       }
     ];
 
@@ -136,13 +138,15 @@ describe("unit scope", () => {
         id: "x",
         officeId: "ox",
         parentOfficeId: "oy",
-        institutionOfficeId: "i"
+        institutionOfficeId: "i",
+        headed: false
       },
       {
         id: "y",
         officeId: "oy",
         parentOfficeId: "ox",
-        institutionOfficeId: "i"
+        institutionOfficeId: "i",
+        headed: false
       }
     ];
 
@@ -210,6 +214,32 @@ describe("visibility", () => {
 
     expect([...visibility.unitIds].sort()).toEqual(["ua1", "ua2"]);
     expect(visibility.own).toBe(true);
+  });
+});
+
+describe("the units a person heads (ALG-007 step 7, OD-31)", () => {
+  // The head of ua1, which has ua2 below it.
+  const units = UNITS.map((unit) => ({ ...unit, headed: unit.id === "ua1" }));
+  const reached = (scope: SskScopeId, actorUnitId: string | null) =>
+    [
+      ...resolveVisibility({ scopes: [scope], actorUnitId, units }).unitIds
+    ].sort();
+
+  test("a headed unit is reached next to the own unit, without the units below it", () => {
+    expect(reached("unit_and_headed", "ub0")).toEqual(["ua1", "ub0", "ub1"]);
+  });
+
+  test("it is reached without an employment, and the own unit keeps what is below it", () => {
+    expect(reached("unit_and_headed", null)).toEqual(["ua1"]);
+    expect(reached("unit_and_headed", "ua1")).toEqual(["ua1", "ua2"]);
+  });
+
+  test("no other scope reaches it", () => {
+    for (const scope of ["unit", "lembaga"] as const) {
+      expect(reached(scope, "ub1")).not.toContain("ua1");
+    }
+    expect(reached("milik", "ub1")).toEqual([]);
+    expect(reached("langkah", "ub1")).toEqual([]);
   });
 });
 
