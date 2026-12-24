@@ -10,7 +10,10 @@
  *   2. The admin e2e specs (`apps/cms/tests/e2e/admin-ssk-*.e2e.ts`) against a
  *      built `apps/cms`, started on a free loopback port, over a disposable
  *      `postgres:18.7` that this leg migrates. The tenant comes from the real
- *      `POST /api/v1/setup/initialize`, as in upstream's `e2e-smoke` job.
+ *      `POST /api/v1/setup/initialize`, as in upstream's `e2e-smoke` job. The app
+ *      logs in to the database as a real server does, so row level security and the
+ *      column grants apply to every page; the specs keep the owner's login for what
+ *      they write themselves.
  *
  * Ownership and cleanup: the container is named uniquely, labelled with
  * `ci-lokal.run` when that variable is set, and removed (with its anonymous
@@ -22,6 +25,7 @@
  * and so does a run that finds no `admin-ssk-*.e2e.ts` spec, no passed test, or
  * any skipped test: a spec that skips itself when its environment is missing
  * (the documents spec needs `SSK_FILE_STORE_DIR`) would otherwise pass unseen.
+ * An app that is connected to the database as anyone but the web role fails it too.
  * The leg gives the app and the specs one private file store, created in the
  * system temp directory and removed with the container.
  *
@@ -47,12 +51,18 @@ const POSTGRES_DB = "awcms";
 const BUDGET_MINUTES = {
   install: 20,
   browserInstall: 20,
-  mock: 20,
+  // As long as the page tests: the suite grows with every screen, and a busy host needs 1.6 s a test.
+  mock: 60,
   dockerRun: 5,
   migrate: 20,
+  psql: 5,
   build: 30,
   e2e: 60
 } as const;
+
+/** The roles the installation guide gives a server (docs/ssk/penerapan.md); the migrations create both without a login. */
+const WEB_ROLE = "awcms_app";
+const WORKER_ROLE = "awcms_worker";
 
 const READY_ATTEMPTS = 60;
 const PROBE_PATH = "/__e2e_probe";
@@ -102,6 +112,30 @@ export function listSskAdminSpecs(cmsDir: string): string[] {
     .map((name) => `tests/e2e/${name}`);
 }
 
+type Env = Record<string, string | undefined>;
+
+/**
+ * The environment of the app server: the leg's own, with the database logins the installation
+ * guide asks of a server. The owner of the database is a superuser, for whom no row level security
+ * policy and no column grant counts: with that login, a page passes that a real server refuses.
+ * The setup login stays empty, as in the guide, and empty counts as unset.
+ */
+export function serverEnv(env: Env, databaseUrl: (role: string) => string): Env {
+  return {
+    ...env,
+    DATABASE_URL: databaseUrl(WEB_ROLE),
+    WORKER_DATABASE_URL: databaseUrl(WORKER_ROLE),
+    SETUP_DATABASE_URL: ""
+  };
+}
+
+/** What is wrong with the roles the app server is connected as, or null when it is the web role alone. */
+export function loginProblem(roles: string[]): string | null {
+  const others = roles.filter((role) => role !== WEB_ROLE);
+  if (others.length > 0) return `the app is connected to the database as ${others.join(", ")}, not as ${WEB_ROLE}`;
+  return roles.length > 0 ? null : "the app has no database connection to check";
+}
+
 export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<LegOutcome> {
   const start = performance.now();
   const { worktreeRoot, evidenceDir } = ctx;
@@ -146,6 +180,12 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
     durationMs: performance.now() - start,
     evidenceDir
   });
+  // One command as the owner of the disposable database; its answer is one bare line per row.
+  const psql = (name: string, sql: string) =>
+    run(["docker", "exec", containerName, "psql", "-U", POSTGRES_USER, "-d", POSTGRES_DB, "-XAt", "-c", sql], {
+      logFile: log(name),
+      timeoutMs: stepBudgetMs(BUDGET_MINUTES.psql)
+    });
 
   try {
     const specs = listSskAdminSpecs(cmsDir);
@@ -218,11 +258,11 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
 
     if (!(await waitForPostgres(containerName))) return fail("postgres:18.7 did not become ready in time");
 
-    const databaseUrl = `postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:${dbPort}/${POSTGRES_DB}`;
+    const databaseUrl = (role: string) => `postgres://${role}:${POSTGRES_PASSWORD}@127.0.0.1:${dbPort}/${POSTGRES_DB}`;
     const baseUrl = `http://127.0.0.1:${port}`;
-    const appEnv: Record<string, string | undefined> = {
+    const appEnv: Env = {
       ...process.env,
-      DATABASE_URL: databaseUrl,
+      DATABASE_URL: databaseUrl(POSTGRES_USER),
       HOST: "127.0.0.1",
       PORT: String(port),
       APP_URL: baseUrl,
@@ -244,6 +284,12 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
     });
     if (migrate.exitCode !== 0) return fail(describeFailure("db:migrate", migrate));
 
+    const logins = await psql(
+      "database-logins",
+      [WEB_ROLE, WORKER_ROLE].map((role) => `ALTER ROLE ${role} LOGIN PASSWORD '${POSTGRES_PASSWORD}';`).join(" ")
+    );
+    if (logins.exitCode !== 0) return fail(describeFailure("the logins of the app", logins));
+
     const build = await run(["bun", "run", "build"], {
       cwd: cmsDir,
       env: appEnv,
@@ -255,7 +301,7 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
     const serverLog = log("server");
     const server = Bun.spawn(["bun", "./dist/standalone-entry.mjs"], {
       cwd: cmsDir,
-      env: appEnv as Record<string, string>,
+      env: serverEnv(appEnv, databaseUrl) as Record<string, string>,
       stdin: "ignore",
       stdout: Bun.file(serverLog),
       stderr: Bun.file(serverLog),
@@ -285,6 +331,16 @@ export async function runE2eSskLeg(context: string, ctx: LegContext): Promise<Le
     if (typeof tenantId !== "string" || tenantId === "") {
       return fail(`setup/initialize did not return a tenantId (status ${setup.status})`);
     }
+
+    // No spec has run yet, so every other connection is the app's.
+    const connected = await psql(
+      "app-connections",
+      "SELECT DISTINCT usename FROM pg_stat_activity " +
+        "WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()"
+    );
+    if (connected.exitCode !== 0) return fail(describeFailure("the look at the app's connections", connected));
+    const problem = loginProblem(connected.stdout.split("\n").filter(Boolean));
+    if (problem) return fail(problem);
 
     // `--project=write --no-deps`: the SSK specs belong to the write wave and seed
     // their own sessions, so the owner login project is not needed.
@@ -362,10 +418,14 @@ async function waitForServer(
   return { ok: false, detail: `the app server never became ready on ${baseUrl}` };
 }
 
+/**
+ * Asks over TCP. On its first start the image runs a temporary server that answers on the socket
+ * alone and then stops it, so a yes from the socket can come just before a moment without a server.
+ */
 async function waitForPostgres(containerName: string, attempts = 60): Promise<boolean> {
   for (let i = 0; i < attempts; i++) {
     const result = Bun.spawnSync(
-      ["docker", "exec", containerName, "pg_isready", "-U", POSTGRES_USER, "-d", POSTGRES_DB],
+      ["docker", "exec", containerName, "pg_isready", "-h", "127.0.0.1", "-U", POSTGRES_USER, "-d", POSTGRES_DB],
       { stdout: "ignore", stderr: "ignore" }
     );
     if (result.exitCode === 0) return true;
