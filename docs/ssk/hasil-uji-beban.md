@@ -8,7 +8,7 @@
 
 Dokumen ini mencatat **pengukuran**, bukan klaim. Semua angka berasal dari satu mesin, dengan aplikasi, PostgreSQL, dan pembangkit beban di mesin yang sama. Angka ini **bukan kapasitas staging atau produksi**. NFR-01 menyebut "uji beban di staging" sebagai cara mengukur ([blueprint.md](blueprint.md) bagian 6); pengukuran di staging adalah langkah operator di bagian "Langkah pemilik dan operator" di bawah, dan belum dilakukan.
 
-**Ringkasnya:** pada satu tahun data (4.300 ST), setiap bacaan layar SSK yang diukur selesai di bawah 500 ms sesudah perbaikan #307; sebelumnya 8 dari 38 tidak. Pada lima tahun data (20.000 ST), lima bacaan kepala dan penyetuju akhir di lembaga tersibuk masih melewatinya (#308).
+**Ringkasnya:** pada satu tahun data (4.300 ST), p95 setiap bacaan layar SSK yang diukur di bawah 500 ms sesudah perbaikan #307; sebelumnya 8 dari 38 tidak. Pada lima tahun data (20.000 ST), lima bacaan kepala dan penyetuju akhir di lembaga tersibuk masih melewatinya (#308).
 
 ## Apa yang diukur dan terhadap apa
 
@@ -22,7 +22,8 @@ Semuanya hanya terhadap build lokal dan basis data sekali pakai milik sendiri. A
 
 ```bash
 # 1. PostgreSQL sekali pakai (contoh), lalu migrasi dan build di apps/cms
-docker run -d --name ssk-uji --cpus=1 -e POSTGRES_USER=awcms -e POSTGRES_PASSWORD=<sandi-lokal> \
+#    Dengan "-c jit=off" sesudah nama image, JIT mati untuk seluruh server.
+docker run -d --name ssk-uji --cpus=2 -e POSTGRES_USER=awcms -e POSTGRES_PASSWORD=<sandi-lokal> \
   -e POSTGRES_DB=awcms -p 127.0.0.1:<port>:5432 postgres:18.7
 export DATABASE_URL=postgres://awcms:<sandi-lokal>@127.0.0.1:<port>/awcms
 cd apps/cms && bun run db:migrate && bun run build
@@ -35,6 +36,9 @@ DATABASE_URL=postgres://awcms_app:<sandi-lokal>@127.0.0.1:<port>/awcms \
 
 # 3. Uji beban pada satu tahun data (membuat tenant sekali pakai lewat setup/initialize, atau --tenant-id)
 bun run ssk:load -- --base-url http://127.0.0.1:4390 --history 4000 --json hasil.json
+#    Lima tahun data, tanpa tahap 150 per detik
+bun run ssk:load -- --base-url http://127.0.0.1:4390 --history 19700 \
+  --stage peak:1.5:60 --stage burst:15:30 --json hasil-lima-tahun.json
 
 # 4. Uji ponsel (butuh E2E_TENANT_ID dari tenant yang sama)
 E2E_BASE_URL=http://127.0.0.1:4390 E2E_TENANT_ID=<id> \
@@ -54,51 +58,56 @@ Beban dibangkitkan **terbuka** (arrival tetap per detik, tidak menunggu jawaban)
 
 ## Hasil pada satu dan lima tahun data
 
-Diukur 25 Desember 2026, 01.37 sampai 01.56 WIB. "Sebelum" adalah build dari commit `e234bb950`; "sesudah" adalah build yang sama ditambah perubahan #307. Pemanasan 10 detik tidak dihitung. Setiap keadaan dijalankan sekali, jadi sebaran antar jalan belum diketahui.
+Diukur 25 Desember 2026, 01.30 sampai 02.47 WIB. "Sebelum" adalah build dari commit `e234bb950`; "sesudah" adalah build yang sama ditambah perubahan #307. Keduanya diukur dua kali pada satu tahun data. Untuk memisahkan kedua perbaikannya, build lama juga diukur satu kali pada server yang JIT-nya dimatikan. Lima tahun data diukur satu kali, hanya sesudah perbaikan. Pemanasan 10 detik tidak dihitung. Jalan percobaan dengan alat atau kueri yang belum final tidak dimuat.
 
 - **Mesin:** 4 CPU logis (Intel Xeon E-2324G), RAM 15 GiB, Bun 1.4.5, dipakai bersama pekerjaan lain dengan beban rata-rata 22 sampai 44. Aplikasi dan pembangkit beban di mesin yang sama.
 - **Basis data:** PostgreSQL 18.7 dalam kontainer yang dibatasi 2 CPU, dengan setelan bawaan. Aplikasi tersambung sebagai `awcms_app`.
 - **Isi, satu tahun:** 4.300 ST, 8.600 langkah persetujuan, 8.300 keputusan, dan 4.040 surat, mengikuti perkiraan 4.000 ST per tahun di [system-design.md](system-design.md) bagian 6.
 - **Isi, lima tahun:** 20.000 ST, 40.000 langkah, 39.700 keputusan, dan 19.740 surat.
-- Separuh riwayatnya milik satu lembaga. Riwayat tidak menambah pegawai atau peristiwa audit; peristiwa audit tidak dibaca layar SSK mana pun.
+- **Riwayat:** separuhnya milik satu lembaga. Ia tidak menambah peristiwa audit, yang tidak dibaca layar SSK mana pun.
+- **Pegawai:** 308 orang di 25 unit, pada kedua isi.
 
 ### Beban campuran
 
-| Data       | Kode    | Tahap                   | Terjadwal | Berhasil | p50      | p95      | Maks       |
-| ---------- | ------- | ----------------------- | --------- | -------- | -------- | -------- | ---------- |
-| satu tahun | sebelum | jam tersibuk, 1,5/detik | 90        | 90       | 50,1 ms  | 137,8 ms | 2.519,7 ms |
-| satu tahun | sesudah | jam tersibuk, 1,5/detik | 90        | 90       | 33,6 ms  | 83,3 ms  | 158,8 ms   |
-| satu tahun | sebelum | lonjakan, 15/detik      | 450       | 429      | 257,6 ms | 2.261 ms | 11.358 ms  |
-| satu tahun | sesudah | lonjakan, 15/detik      | 450       | 450      | 43,4 ms  | 112 ms   | 251,8 ms   |
-| lima tahun | sesudah | jam tersibuk, 1,5/detik | 90        | 90       | 64,5 ms  | 243,7 ms | 507,6 ms   |
-| lima tahun | sesudah | lonjakan, 15/detik      | 450       | 450      | 96,6 ms  | 442,8 ms | 1.450,2 ms |
+Dua angka berarti dua jalan. Waktu dalam milidetik.
 
-Yang tidak berhasil dijawab 503, karena antrean kerja interaktif sudah penuh. Pada tahap 150 per detik dengan satu tahun data, 397 dari 4.500 permintaan terlayani sebelum perbaikan dan 1.453 sesudahnya, atau sekitar 47 per detik. Karena ada galat, p95 tahap itu tidak dibandingkan dengan sasaran.
+| Data       | Kode              | Tahap                   | Berhasil             | p50           | p95             | Maks              |
+| ---------- | ----------------- | ----------------------- | -------------------- | ------------- | --------------- | ----------------- |
+| satu tahun | sebelum           | jam tersibuk, 1,5/detik | 90 dari 90           | 50,1 dan 60,8 | 138 dan 3.219   | 2.520 dan 6.967   |
+| satu tahun | sebelum           | lonjakan, 15/detik      | 429 dan 239 dari 450 | 258 dan 2.007 | 2.261 dan 2.620 | 11.358 dan 16.311 |
+| satu tahun | sebelum, JIT mati | jam tersibuk, 1,5/detik | 90 dari 90           | 52,3          | 177             | 3.207             |
+| satu tahun | sebelum, JIT mati | lonjakan, 15/detik      | 383 dari 450         | 894           | 2.358           | 15.026            |
+| satu tahun | sesudah           | jam tersibuk, 1,5/detik | 90 dari 90           | 33,6 dan 68,8 | 83,3 dan 183    | 159 dan 270       |
+| satu tahun | sesudah           | lonjakan, 15/detik      | 450 dari 450         | 43,4 dan 65,4 | 112 dan 211     | 252 dan 370       |
+| lima tahun | sesudah           | jam tersibuk, 1,5/detik | 90 dari 90           | 64,5          | 244             | 508               |
+| lima tahun | sesudah           | lonjakan, 15/detik      | 450 dari 450         | 96,6          | 443             | 1.450             |
+
+Yang gagal dijawab 503, karena antrean kerja interaktif sudah penuh. Satu pengecualian pada jalan kedua: pencarian pegawai yang dihentikan batas waktu kueri 15 detik, dan dijawab 404. Kedua jalan kode lama berbeda jauh pada jam tersibuk, karena tahap itu hanya berisi 90 permintaan: pencarian pegawai yang lambat tiga kali muncul pada jalan pertama dan tujuh kali pada jalan kedua.
+
+Pada tahap 150 per detik dengan satu tahun data, 397 dan 223 dari 4.500 permintaan terlayani sebelum perbaikan, dan 1.453 dan 955 sesudahnya, atau sekitar 47 dan 31 per detik. Karena ada galat, p95 tahap itu tidak dibandingkan dengan sasaran.
 
 ### Setiap bacaan, satu per satu
 
-Dua puluh kali per bacaan, tanpa beban lain dari alat uji, di lembaga yang memiliki separuh riwayatnya. Angkanya p50 / p95 dalam milidetik.
+Dua puluh kali per bacaan, tanpa beban lain dari alat uji, di lembaga yang memiliki separuh riwayatnya. Angkanya p95 dalam milidetik, dan dua angka berarti dua jalan. Yang dimuat hanya bacaan yang melewati 500 ms pada salah satu keadaan. Yang tertinggi dari 29 bacaan lainnya 417 ms, yaitu daftar ST penyetuju akhir pada lima tahun data.
 
-| Pembaca         | Bacaan                      | Satu tahun, sebelum | Satu tahun, sesudah | Lima tahun, sesudah |
-| --------------- | --------------------------- | ------------------- | ------------------- | ------------------- |
-| pegawai         | cari pegawai                | 2.119 / 2.203       | 35 / 44             | 37 / 41             |
-| kepala          | antrean persetujuan         | 2.268 / 2.393       | 154 / 179           | 615 / 690           |
-| kepala          | daftar ST                   | 77 / 103            | 78 / 96             | 270 / 386           |
-| kepala          | detail ST                   | 525 / 572           | 109 / 123           | 425 / 484           |
-| kepala          | jejak ST                    | 602 / 628           | 165 / 182           | 779 / 950           |
-| penyetuju akhir | antrean persetujuan         | 107 / 122           | 96 / 129            | 478 / 525           |
-| penyetuju akhir | daftar ST                   | 84 / 120            | 88 / 145            | 267 / 417           |
-| penyetuju akhir | detail ST                   | 549 / 577           | 109 / 159           | 349 / 521           |
-| penyetuju akhir | jejak ST                    | 637 / 761           | 159 / 192           | 657 / 779           |
-| admin lembaga   | cari di daftar jabatan      | 2.262 / 2.483       | 59 / 73             | 61 / 106            |
-| admin lembaga   | jabatan yang belum tercatat | 2.373 / 2.554       | 103 / 123           | 106 / 130           |
+| Pembaca         | Bacaan                      | Sebelum         | Sebelum, JIT mati | Sesudah     | Lima tahun, sesudah |
+| --------------- | --------------------------- | --------------- | ----------------- | ----------- | ------------------- |
+| pegawai         | cari pegawai                | 2.203 dan 3.034 | 3.392             | 44 dan 123  | 41                  |
+| kepala          | antrean persetujuan         | 2.393 dan 3.310 | 260               | 179 dan 296 | 690                 |
+| kepala          | detail ST                   | 572 dan 1.158   | 153               | 123 dan 227 | 484                 |
+| kepala          | jejak ST                    | 628 dan 1.087   | 288               | 182 dan 346 | 950                 |
+| penyetuju akhir | antrean persetujuan         | 122 dan 238     | 171               | 129 dan 249 | 525                 |
+| penyetuju akhir | detail ST                   | 577 dan 1.058   | 227               | 159 dan 311 | 521                 |
+| penyetuju akhir | jejak ST                    | 761 dan 1.073   | 344               | 192 dan 391 | 779                 |
+| admin lembaga   | cari di daftar jabatan      | 2.483 dan 3.246 | 3.184             | 73 dan 143  | 106                 |
+| admin lembaga   | jabatan yang belum tercatat | 2.554 dan 3.365 | 3.112             | 123 dan 221 | 130                 |
 
-Ke-27 bacaan lainnya selesai di bawah 300 ms (p95) pada ketiga pengukuran. Pada satu tahun data, delapan bacaan melewati 500 ms sebelum perbaikan dan tidak satu pun sesudahnya. Pada lima tahun data, lima bacaan kepala dan penyetuju akhir masih melewatinya, dan pada tahap lonjakan antrean persetujuan mencapai p95 1.076 ms. Sebabnya dicatat di #308.
+Pada satu tahun data, delapan bacaan melewati 500 ms sebelum perbaikan, tiga bila hanya JIT yang mati, dan tidak satu pun sesudah perbaikan. Pada lima tahun data, lima bacaan kepala dan penyetuju akhir masih melewatinya, dan pada tahap lonjakan antrean persetujuan mencapai p95 1.076 ms. Sebabnya dicatat di #308.
 
 ### Penyebab dan perbaikannya
 
-- **Kompilasi JIT.** PostgreSQL mengompilasi kueri yang perkiraan biayanya melewati sebuah batas. Aturan akses setiap tabel SSK membaca tabel SSK lain yang juga beraturan, dan semuanya masuk ke perkiraan itu. Kueri yang selesai dalam puluhan milidetik karena itu lebih dulu dikompilasi selama sekitar dua detik. Transaksi SSK sekarang mematikan JIT untuk dirinya sendiri; setelan server tidak disentuh.
-- **Pencarian pegawai.** Di balik aturan akses, PostgreSQL mengira sebuah nama hanya cocok dengan satu orang, dan tabel kantor yang kecil, yang tidak pernah dianalisis sendiri, dikira berisi satu baris. Ia lalu memasangkan setiap pegawai dengan setiap kantor, dan membaca semua pegawai sekali lagi untuk setiap pasangan. Kuerinya sekarang menentukan dulu siapa yang ada di halaman hasilnya; nama unit dan jabatan baru digabungkan sesudah itu.
+- **Kompilasi JIT.** PostgreSQL mengompilasi kueri yang perkiraan biayanya melewati sebuah batas. Aturan akses setiap tabel SSK membaca tabel SSK lain yang juga beraturan, dan semuanya masuk ke perkiraan itu. Antrean persetujuan seorang kepala, detail ST, dan jejak ST melewatinya. Dicatat terpisah dengan `auto_explain` pada 4.200 ST: kueri yang mencari langkah seorang kepala dikompilasi selama 2,2 sampai 3,1 detik, dan tanpa JIT selesai dalam 41 milidetik. Transaksi SSK sekarang mematikan JIT untuk dirinya sendiri; setelan server tidak disentuh.
+- **Pencarian pegawai.** JIT bukan sebabnya: tanpa JIT pun p95 ketiganya tetap di atas tiga detik. Aturan akses tabel jabatan mencari ST yang diikuti setiap orang, sehingga perkiraan biayanya naik bersama jumlah ST, sampai rencana yang baik tampak sama mahalnya dengan yang buruk. PostgreSQL lalu memasangkan setiap pegawai dengan setiap kantor, dan membaca semua pegawai sekali lagi untuk setiap pasangan. Dengan 426 pegawai, kueri lama pemilih pelaksana membaca 16 juta baris begitu ada 400 ST, dan kurang dari 4.000 tanpa ST itu. Kuerinya sekarang menentukan dulu siapa yang ada di halaman hasilnya; nama unit dan jabatan baru digabungkan sesudah itu.
 
 Siapa yang melihat apa tidak berubah. Uji integrasi `ssk-read-volume-db` menjaga keduanya dengan memeriksa setelan JIT dan menghitung baris yang dibaca, bukan waktunya, sehingga hasilnya tidak bergantung pada kesibukan mesin.
 
@@ -125,6 +134,7 @@ Pemanasan 10 detik, tidak dihitung. Satu jalan penuh; tidak diulang, sehingga se
 
 - Staging, dan jaringan nyata antara pengguna dan server (Cloudflare, Traefik).
 - Beban saat pemindai berkas, pekerja, dan cadangan berjalan.
+- Jumlah pegawai yang nyata, yang belum diketahui, dan pencarian pegawai oleh auditor, yang membaca semua lembaga. Kuerinya saja sudah dicoba dengan 2.000 pegawai di 120 unit: 7.000 sampai 14.000 baris terbaca, dan jalan pertamanya 46 sampai 210 ms.
 - Bacaan yang isinya tidak bertambah bersama ST, yaitu alur persetujuan, templat naskah, daftar kode rekening, dan logo, serta pratinjau langkah persetujuan dan unduhan pindaian.
 - Penulisan di bawah beban (menyetujui, menerbitkan) dan nomor surat di bawah persaingan; yang terakhir dibuktikan oleh uji integrasi, bukan oleh angka waktu.
 - Memori dan CPU aplikasi per tahap: tidak direkam oleh alat ini.

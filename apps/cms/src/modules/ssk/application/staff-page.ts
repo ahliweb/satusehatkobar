@@ -3,10 +3,10 @@
  * The executor picker (REQ-007) and the list of positions (REQ-078) both start from it.
  *
  * It reads only what decides who is on the page. The name of the unit and the position a
- * caller joins to the page, which is short (issue #307). In one join with the offices,
- * PostgreSQL paired every person with every office and read all employees once for each
- * pair: behind a row policy it takes a name filter to match one person, and it expects
- * one row of a tenant in a table too small to be analysed on its own, like the offices.
+ * caller joins to the page, which is short (issue #307). The policy of the positions
+ * looks for the duty orders of a person. In one join with everybody its estimated cost
+ * grew with the orders, until a good plan looked no cheaper than a bad one; PostgreSQL
+ * then paired every person with every office and read all employees once for each pair.
  *
  * The units come from the actor context, which has read them already.
  */

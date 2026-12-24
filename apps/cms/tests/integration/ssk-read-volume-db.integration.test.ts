@@ -3,15 +3,15 @@
  * NFR-01), against a real PostgreSQL, as the least-privilege runtime role with FORCE
  * RLS in force.
  *
- * PostgreSQL chooses how to run a statement from estimates, and two of them go wrong
- * behind the row policies:
+ * PostgreSQL chooses how to run a statement from its estimated cost, and every row policy
+ * that the statement passes through adds to it. That goes wrong in two ways:
  *
- *   - Every policy that a statement passes through adds to its estimated cost. The sum
- *     crosses the limit for just-in-time compilation long before the statement is slow,
- *     and compiling it then takes seconds.
- *   - A name filter is taken to match one person, and one row is expected of a tenant in
- *     a table too small for the automatic ANALYZE. A search that joined the two first
- *     read every employee once for each pair of an employee and an office.
+ *   - The sum crosses the limit for just-in-time compilation long before the statement
+ *     is slow, and compiling it then takes seconds.
+ *   - The policy of the positions looks for the duty orders of a person, so its cost
+ *     grows with the orders, until a good plan for a search of the staff looks no cheaper
+ *     than a bad one. The old searches then read every employee once for each pair of an
+ *     employee and an office.
  *
  * The tests look at the setting and count the rows that were read. Neither depends on
  * how busy the machine is. What the reads take in time is measured by `bun run ssk:load`.
@@ -92,9 +92,8 @@ async function neverAnalysed(
  * been analysed, the small ones never are. From here on the transaction is the runtime
  * role. Returns the employments in the order both lists promise: by name, then by id.
  *
- * No test reads the orders, but the policy of the positions looks for those of a person.
- * With their number its estimated cost grows, until a good plan for a search looks no
- * cheaper than a bad one.
+ * No test reads the orders. Their number is what makes the policy of the positions look
+ * dear.
  */
 async function growTheDinas(tx: Bun.TransactionSQL): Promise<string[]> {
   const by = world.users.creatorBidang;

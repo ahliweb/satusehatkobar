@@ -241,7 +241,7 @@ Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan
 
 **Pengulangan aman.** Setiap tulis membawa `Idempotency-Key`. Permintaan ulang dengan isi sama menerima jawaban pertama; isi berbeda menerima 409. Pengguna yang menekan tombol dua kali karena jaringan lambat tidak membuat dua ST atau dua nomor.
 
-**Tanpa kompilasi JIT.** Setiap transaksi yang membuka konteks pelaku SSK mematikan kompilasi JIT PostgreSQL untuk transaksi itu (#307). Aturan akses per baris membaca tabel SSK lain yang juga beraturan, sehingga perkiraan biaya kuerinya melewati batas JIT. Pada satu tahun data, antrean persetujuan seorang kepala dijawab dalam 2,3 detik dengan JIT dan 0,2 detik tanpanya. Setelan server tidak disentuh.
+**Tanpa kompilasi JIT.** Setiap transaksi yang membuka konteks pelaku SSK mematikan kompilasi JIT PostgreSQL untuk transaksi itu (#307). Aturan akses per baris membaca tabel SSK lain yang juga beraturan, sehingga perkiraan biaya kuerinya melewati batas JIT. Pada satu tahun data, p95 antrean persetujuan seorang kepala 2,4 sampai 3,3 detik dengan JIT dan 0,3 detik tanpanya. Setelan server tidak disentuh.
 
 ## 6. Kapasitas
 
@@ -260,7 +260,7 @@ Beban di bawah berasal dari asumsi konsep lama (OD-12), **bukan pengukuran**.
 
 Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk transaksi penting. Pada lonjakan di atas, yang terpakai kurang dari satu. Satu server dengan 4 vCPU, RAM 12 GB, dan disk 200 GB cukup sebagai titik awal; 4 GB di antaranya untuk pemindai. Angka ini diuji di staging sebelum dipakai.
 
-**Yang sudah terukur, di mesin kerja dan bukan di staging** ([hasil-uji-beban.md](hasil-uji-beban.md)): pada satu tahun data, lonjakan 15 permintaan per detik dijawab dengan p95 112 ms tanpa penolakan.
+**Yang sudah terukur, di mesin kerja dan bukan di staging** ([hasil-uji-beban.md](hasil-uji-beban.md)): pada satu tahun data, lonjakan 15 permintaan per detik dijawab dengan p95 112 dan 211 ms pada dua jalan, tanpa penolakan.
 
 **Tambahan E1.** Jumlah RT di kabupaten belum diketahui. Dengan andaian 1.000 akun yang masing-masing membuka jadwal dua kali seminggu dan lima permintaan per kunjungan, tambahannya sekitar 1.400 permintaan per hari, atau kurang dari 10% beban di atas. Yang bertambah berarti adalah pekerjaan admin mengelola akun, bukan beban server.
 
@@ -268,7 +268,7 @@ Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk tran
 
 1. **Penyimpanan pindaian**, terutama bila operator memindai berwarna. Tindakan: panduan 200 dpi hitam putih, batas 10 MB.
 2. **Memori pemindai.** Tindakan: pindahkan ke server lain; hanya `jobs` yang memanggilnya.
-3. **Antrean kerja interaktif**, pada sekitar 160 permintaan per detik dengan asumsi waktu database 50 milidetik, atau sekitar 10 kali lonjakan di atas. Pada satu tahun data di mesin kerja yang sibuk, antreannya sudah penuh ketika yang terlayani sekitar 47 per detik.
+3. **Antrean kerja interaktif**, pada sekitar 160 permintaan per detik dengan asumsi waktu database 50 milidetik, atau sekitar 10 kali lonjakan di atas. Pada satu tahun data di mesin kerja yang sibuk, antreannya sudah penuh ketika yang terlayani 31 sampai 47 per detik.
 4. **Waktu jawab layar pejabat**, sesudah beberapa tahun data, karena setiap permintaannya membawa ID semua ST yang pernah ia tangani (#308).
 
 Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari keempatnya.
