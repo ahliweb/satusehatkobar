@@ -339,13 +339,15 @@ export function mountSskAgendaDetail(
     if (offers("propose"))
       actions.append(
         actionButton(say("actPropose"), "data-ssk-propose", {
-          id: "ssk-agenda-propose"
+          id: "ssk-agenda-propose",
+          class: "btn-primary"
         })
       );
     if (offers("confirm"))
       actions.append(
         actionButton(say("actConfirm"), "data-ssk-confirm", {
-          id: "ssk-agenda-confirm"
+          id: "ssk-agenda-confirm",
+          class: "btn-primary"
         })
       );
     if (refused.includes("selfConfirm")) {

@@ -214,6 +214,10 @@ export function normalizeDecimal(input: string): string | null {
   return `${match[1]}.${(match[2] ?? "").padEnd(2, "0")}`;
 }
 
+/** A stored number as a person writes it: `2.00` is `2`, `100000.50` is `100000,50`. */
+export const plainDecimal = (stored: string): string =>
+  stored.replace(/\.00$/, "").replace(".", ",");
+
 export type CostRow = {
   component: SskCostComponent;
   memberId: string;
@@ -391,9 +395,9 @@ export function draftOf(
         memberId: line.memberId ?? "",
         fundingSource: line.fundingSource,
         accountCode: line.accountCode ?? "",
-        quantity: line.quantity,
+        quantity: plainDecimal(line.quantity),
         unitLabel: line.unitLabel,
-        unitPrice: line.unitPrice
+        unitPrice: plainDecimal(line.unitPrice)
       })),
       departFrom: costs?.departFrom ?? "",
       transportMode: costs?.transportMode ?? ""

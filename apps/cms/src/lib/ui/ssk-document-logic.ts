@@ -38,9 +38,13 @@ export async function checkSignedFile(file: Blob): Promise<FileProblem | null> {
     : "not_pdf";
 }
 
-/** `2.0 MB`, `340 KB`: the size of a stored file as a person reads it. */
+/** `2,3 MB`, `340 KB`: the size of a stored file as a person reads it. */
 export function formatBytes(bytes: number): string {
-  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
+  if (bytes >= 1_048_576) {
+    const size = (bytes / 1_048_576).toFixed(1);
+
+    return `${size.replace(".0", "").replace(".", ",")} MB`;
+  }
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
 
   return `${bytes} B`;

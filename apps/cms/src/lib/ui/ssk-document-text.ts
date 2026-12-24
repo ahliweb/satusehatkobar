@@ -308,3 +308,15 @@ export function sayDocument(text: SskDocumentText) {
 }
 
 export type SayDocument = ReturnType<typeof sayDocument>;
+
+/** What a letter is called: an SPD by its executor, as far as the duty order is known. */
+export function letterName(
+  say: SayDocument,
+  letter: SskDocument,
+  members: readonly SskMember[] = []
+): string {
+  if (letter.documentType === "st") return say("typeSt");
+  const executor = members.find(({ id }) => id === letter.memberId);
+
+  return executor ? say("typeSpdFor", { name: executor.name }) : say("typeSpd");
+}

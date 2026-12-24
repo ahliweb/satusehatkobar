@@ -84,7 +84,11 @@ const screen = await loadAdminScreen({
 });
 ---
 
-<AdminLayout title={text.issueTitle} description={text.issueDescription}>
+<AdminLayout
+  title={text.issueTitle}
+  description={text.issueDescription}
+  breadcrumb={text.listTitle}
+>
   {screen.state === "denied" && (
     <p class="state-notice fade-in-up" id="ssk-doc-denied">
       {text.issueDenied}
