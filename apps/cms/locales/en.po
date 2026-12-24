@@ -17999,6 +17999,12 @@ msgstr ""
 msgid "You created this agenda, so another officer of the unit confirms it."
 msgstr ""
 
+msgid "Only an authorized officer of {unit} can decide on this agenda."
+msgstr ""
+
+msgid "You do not work in {unit}, so its own staff create the duty order from this agenda."
+msgstr ""
+
 msgid "Returned by an officer of the unit on {when}."
 msgstr ""
 

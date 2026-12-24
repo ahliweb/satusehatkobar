@@ -46,6 +46,7 @@ Sistem HARUS mensyaratkan konfirmasi pejabat unit sebelum sebuah agenda dapat me
 - **TST-002-3:** Given agenda yang diajukan, When pejabat unit mengembalikannya dengan alasan, Then pembuatnya melihat di daftar bahwa drafnya dikembalikan dan membaca alasan, waktu, serta pihaknya di detail agenda.
 - **TST-002-4:** Given draf yang dikembalikan, When pembuatnya mengubah lalu mengajukannya lagi, Then alasan pengembaliannya tetap terbaca oleh pejabat yang meninjaunya sampai agendanya dikonfirmasi.
 - **TST-002-5:** Given agenda usulan unit A dan Plh kepala unit A yang bekerja di unit lain, When ia mengonfirmasi atau mengembalikannya dalam masa jabatannya, Then keputusannya berlaku sama dengan keputusan kepala definitif.
+- **TST-002-6:** Given agenda usulan unit A dan pejabat yang membacanya tanpa menjabat di unit A, When ia membukanya, Then tombol Konfirmasi, Kembalikan, dan Batalkan tidak ada, dan layar menyebut bahwa pejabat unit A yang memutuskannya.
 
 ### REQ-003 Mencari agenda
 
@@ -89,6 +90,7 @@ Sistem HARUS menyalin judul, waktu, dan lokasi agenda ke draf ST sehingga peruba
 - **TST-005-2:** Given ST sudah dibuat dari agenda, When judul agenda diubah, Then judul ST tidak berubah.
 - **TST-005-3:** Given ST yang dibuat dari agenda, When rinciannya atau tinjauan persetujuannya dibuka, Then tanggal agenda asalnya tampil, juga bagi pejabat yang tidak boleh membuka agenda itu.
 - **TST-005-4:** Given ST yang berlangsung lebih lama daripada agenda asalnya, When pembuatnya membuka langkah Periksa atau pejabat membuka tinjauannya, Then peringatan menyebut tanggal dan jumlah hari keduanya, dan ST tetap dapat diajukan serta diputuskan.
+- **TST-005-5:** Given agenda dikonfirmasi milik unit A dan pembaca yang tidak boleh membuat ST untuk unit A, When ia membuka agenda itu atau tautan formulir ST-nya, Then tombol dan formulirnya tidak ada, dan layar menyebut bahwa pegawai unit A yang membuatnya.
 
 ### REQ-006 Membuat ST tanpa agenda
 

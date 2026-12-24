@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.11`
+- Version: `v0.3.12`
 - Last updated: `2026-12-24`
-- Changeset: `ALG-007 butir 7 baru: unit yang dipimpin menurut register pejabat (REQ-003, OD-31, #292). Sebelumnya: ALG-002 butir 6 dan garis waktu: kapan dan oleh siapa ST menjadi ditandatangani (REQ-027, #288). Sebelumnya: ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-001: yang disebut jawaban agenda tentang pembacanya (REQ-002, REQ-005, #294). Sebelumnya: ALG-007 butir 7 baru: unit yang dipimpin menurut register pejabat (REQ-003, OD-31, #292). Sebelumnya: ALG-002 butir 6 dan garis waktu: kapan dan oleh siapa ST menjadi ditandatangani (REQ-027, #288). Sebelumnya: ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -14,12 +14,20 @@ Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 men
 | -------------------------- | ---------- | ----------------------------------------------------------------------------------------- | --------- |
 | -                          | buat       | pembuat anggota unit                                                                      | draft     |
 | draft                      | ajukan     | isian wajib lengkap                                                                       | proposed  |
-| proposed                   | konfirmasi | pejabat unit yang berlaku (pejabat langkah pertama ALG-003 untuk unit itu), bukan pembuat | confirmed |
+| proposed                   | konfirmasi | pejabat unit yang berlaku, jabatan apa pun (usulan OD-32), bukan pembuat                  | confirmed |
 | proposed                   | kembalikan | pejabat unit, alasan diisi                                                                | draft     |
 | draft, proposed, confirmed | batalkan   | tidak ada ST aktif, alasan diisi                                                          | cancelled |
 | confirmed                  | selesai    | waktu selesai sudah lewat                                                                 | completed |
 
 **Invarian:** agenda `cancelled` dan `completed` tidak berubah lagi. ST hanya dapat dibuat dari `confirmed`. ST aktif berarti status selain `rejected`, `cancelled`, dan `revoked`.
+
+**Yang disebut jawaban tentang pembacanya.** Setiap agenda yang dikirim API memuat tiga isian yang dihitung pada permintaan itu dan tidak bergantung pada statusnya:
+
+- `createdByMe`: pembaca membuatnya.
+- `mayDecide`: pembaca memegang jabatan yang berlaku di unit agenda itu, dan `ssk.agendas.approve` menjangkau unit itu.
+- `mayCreateDutyOrder`: `ssk.duty_orders.create` menjangkau unit itu.
+
+Layar memakainya supaya tidak menawarkan tindakan yang akan ditolak. Yang memutuskan tetap API dan basis data.
 
 ### ALG-002 Status Surat Tugas
 
@@ -328,6 +336,11 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 6. **Badan permintaan** wajib UTF-8 yang utuh dan paling dalam delapan tingkat. Urutan bita yang rusak ditolak seperti JSON yang rusak.
 
 ## Changelog
+
+### 2026-12-24 - v0.3.12
+
+- ALG-001: tiga isian yang menyebut apa yang boleh dilakukan pembaca atas sebuah agenda, `createdByMe`, `mayDecide`, dan `mayCreateDutyOrder` (REQ-002, REQ-005, #294).
+- ALG-001: konfirmasi menerima jabatan apa pun yang berlaku di unit itu, sebagai usulan OD-32. Sebelumnya tertulis pejabat langkah pertama ALG-003; kodenya tidak pernah begitu.
 
 ### 2026-12-24 - v0.3.11
 

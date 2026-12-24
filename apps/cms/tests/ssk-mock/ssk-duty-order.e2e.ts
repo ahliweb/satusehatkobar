@@ -393,6 +393,8 @@ test.describe("starting a draft", () => {
     status: "confirmed",
     activeDutyOrders: 0,
     createdByMe: false,
+    mayDecide: false,
+    mayCreateDutyOrder: true,
     rowVersion: 3,
     ...over
   });
@@ -447,6 +449,28 @@ test.describe("starting a draft", () => {
       "harus dikonfirmasi"
     );
     await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+  });
+
+  test("TST-005-5: the link to the form for an agenda of another unit says who creates the duty order, and offers no form", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceBody(
+      page,
+      "GET",
+      `/api/v1/ssk/agendas/${AGENDA_ID}`,
+      200,
+      ok(agenda({ mayCreateDutyOrder: false }))
+    );
+    await page.goto(`${harness.origin}/duty-order-new?agendaId=${AGENDA_ID}`);
+
+    await expect(page.locator("#ssk-dutynew-other-unit")).toHaveText(
+      "Anda tidak bekerja di Bidang Contoh A, jadi ST dari agenda ini dibuat pegawai unit itu."
+    );
+    await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+    await expect(page.locator("#ssk-dutynew-back")).toBeVisible();
+    await expectNoSeriousViolation(page);
+    await noHorizontalScroll(page);
   });
 
   test("TST-005-2 (screen side): the detail of an order never reads the agenda, so a changed agenda title cannot reach it", async ({
@@ -2151,6 +2175,14 @@ for (const { width, height } of [
 
       await page.locator("#ssk-duty-save").click();
       await page.mouse.wheel(0, 9999);
+      // The page arrives a moment after the wheel; the answer comes only then.
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollHeight - innerHeight - scrollY
+          )
+        )
+        .toBeLessThan(1);
       release();
       await expectStart(page, "members");
       await expectInView(page.locator("#ssk-flash"));

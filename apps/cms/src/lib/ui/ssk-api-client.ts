@@ -399,6 +399,10 @@ export type SskAgenda = {
   activeDutyOrders: number;
   /** true when the reader created the agenda (SOD-07: its creator does not confirm it). */
   createdByMe: boolean;
+  /** true when the reader decides on the agendas of this unit: they hold an office there now. */
+  mayDecide: boolean;
+  /** true when the reader may create duty orders for this unit. */
+  mayCreateDutyOrder: boolean;
   rowVersion: number;
 };
 

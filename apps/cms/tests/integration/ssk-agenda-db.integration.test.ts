@@ -15,6 +15,8 @@
  *              scope; a reader whose scope does not reach the agenda reads neither.
  *   TST-002-5  an acting head who works in another unit finds the proposal among what
  *              waits for them, and confirms or returns it.
+ *   TST-002-6  an agenda tells its reader whether they decide on it, and it tells what the
+ *              server then does.
  *   TST-003-1  three agendas of unit A and two of unit B in one month: an employee
  *              of unit A sees three, of unit B two, the auditor all five.
  *   TST-003-2  a keyword that matches nothing returns an empty page.
@@ -28,6 +30,7 @@
  *   TST-004-2  an agenda with an active duty order is not cancelled, and the answer
  *              names the tracking code, also when the caller cannot see that order.
  *   TST-004-4  the acting head cancels an agenda of the unit with a reason.
+ *   TST-005-5  an agenda tells its reader whether they may create a duty order for its unit.
  *   ALG-001    every transition the guard refuses is tried against the table, as a
  *              writer that skips the API would.
  *   RLS        another unit and another tenant read and write nothing.
@@ -460,6 +463,45 @@ async function events(tx: Bun.TransactionSQL, agendaId: string) {
 }
 
 const REASON = "Kegiatan ditunda ke triwulan berikutnya.";
+
+const inDays = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString();
+
+/** Somebody who works in unit B and holds an office of `unitId`, as its acting head unless told otherwise. */
+async function officerFromB(
+  unitId: string,
+  office: {
+    roleKey?: string;
+    capacity?: string;
+    from?: string;
+    to?: string | null;
+  } = {},
+  roles: readonly string[] = ["ssk_pejabat"]
+): Promise<string> {
+  const userId = await seedUser(TENANT, "Pejabat Contoh 05");
+
+  await seedMember(
+    TENANT,
+    userId,
+    world.officeB,
+    roles,
+    String(99510000 + counter)
+  );
+  await seedOfficeHolder(
+    TENANT,
+    unitId,
+    userId,
+    world.users.auditor,
+    office.roleKey,
+    {
+      capacity: office.capacity ?? "acting_absent",
+      from: office.from ?? inDays(-1),
+      to: office.to === undefined ? inDays(30) : office.to
+    }
+  );
+
+  return userId;
+}
 
 suite("ssk agendas: the database layer", () => {
   beforeAll(async () => {
@@ -1444,45 +1486,6 @@ suite("ssk agendas: the database layer", () => {
   // --- OD-31: the head of a unit who works elsewhere ----------------------------------------------
 
   describe("the head of a unit who works elsewhere (ALG-007 step 7, OD-31)", () => {
-    const inDays = (days: number) =>
-      new Date(Date.now() + days * 86_400_000).toISOString();
-
-    /** Somebody who works in unit B and holds an office of `unitId`, as its acting head unless told otherwise. */
-    async function officerFromB(
-      unitId: string,
-      office: {
-        roleKey?: string;
-        capacity?: string;
-        from?: string;
-        to?: string | null;
-      } = {},
-      roles: readonly string[] = ["ssk_pejabat"]
-    ): Promise<string> {
-      const userId = await seedUser(TENANT, "Pejabat Contoh 05");
-
-      await seedMember(
-        TENANT,
-        userId,
-        world.officeB,
-        roles,
-        String(99510000 + counter)
-      );
-      await seedOfficeHolder(
-        TENANT,
-        unitId,
-        userId,
-        world.users.auditor,
-        office.roleKey,
-        {
-          capacity: office.capacity ?? "acting_absent",
-          from: office.from ?? inDays(-1),
-          to: office.to === undefined ? inDays(30) : office.to
-        }
-      );
-
-      return userId;
-    }
-
     // Other tests of this file leave agendas in unit A behind; these are told from them by title.
     const OF_A = "OD-31 A";
     const BELOW_A = "OD-31 di bawah A";
@@ -1723,6 +1726,266 @@ suite("ssk agendas: the database layer", () => {
             { unitId: world.units.a, agendaId: null, title: "ST Contoh" }
           )
         ).toEqual({ outcome: "scope_denied" });
+      });
+    });
+  });
+
+  // --- ALG-001: what an agenda says about its reader ------------------------------------------------
+
+  describe("what an agenda tells its reader (ALG-001)", () => {
+    // Other tests of this file leave agendas behind; these are told from them by title.
+    const TOLD = "Contoh untuk pembacanya";
+
+    /** What the reader is told about one agenda, by the list and by the agenda itself; `null` when out of scope. */
+    async function toldTo(
+      tx: Bun.TransactionSQL,
+      userId: string,
+      agendaId: string
+    ) {
+      const ctx = await enter(tx, userId, "ssk.agendas.read");
+      const one = await getAgendaInScope(tx, ctx, agendaId);
+      const page = await listAgendas(
+        tx,
+        ctx,
+        { status: null, from: null, to: null, search: TOLD, limit: 50 },
+        null
+      );
+
+      expect(page.items.find((item) => item.id === agendaId) ?? null).toEqual(
+        one
+      );
+
+      return one;
+    }
+
+    /** One draft in unit A, one in the unit below it and one in unit B. */
+    async function oneInEachUnit(tx: Bun.TransactionSQL): Promise<string[]> {
+      const { a, belowA, b } = world.units;
+      const { empA1, empB1 } = world.users;
+      const ids: string[] = [];
+
+      for (const [unitId, writer] of [
+        [a, empA1],
+        [belowA, empA1],
+        [b, empB1]
+      ] as const) {
+        ids.push((await draft(tx, writer, unitId, { title: TOLD })).id);
+      }
+
+      return ids;
+    }
+
+    test("TST-002-6: a reader decides where they hold an office now, and nowhere else", async () => {
+      const { users, units } = world;
+      const readers: [string, (boolean | null)[]][] = [
+        // reader, what the agendas of unit A, of the unit below it and of unit B say
+        [users.headA, [true, false, null]],
+        [users.headSelfA, [true, false, null]],
+        [users.pejabatNoOffice, [false, false, null]],
+        [users.empA1, [false, false, null]],
+        [users.auditor, [false, false, false]],
+        [users.headB, [null, null, true]],
+        [await officerFromB(units.a), [true, null, false]],
+        [
+          await officerFromB(units.b, { from: inDays(-30), to: inDays(-1) }),
+          [null, null, false]
+        ],
+        // The office without the role that decides.
+        [await officerFromB(units.b, {}, ["ssk_pegawai"]), [null, null, false]]
+      ];
+
+      await rolledBack(TENANT, async (tx) => {
+        const ids = await oneInEachUnit(tx);
+        const said: (boolean | null)[][] = [];
+
+        for (const [reader] of readers) {
+          const row: (boolean | null)[] = [];
+
+          for (const id of ids) {
+            row.push((await toldTo(tx, reader, id))?.mayDecide ?? null);
+          }
+          said.push(row);
+        }
+        expect(said).toEqual(readers.map(([, expected]) => expected));
+      });
+    });
+
+    test("TST-005-5: a reader creates duty orders for their own unit and those below it, whatever else they read", async () => {
+      const { users, units } = world;
+      const readers: [string, (boolean | null)[]][] = [
+        [users.empA1, [true, true, null]],
+        [users.headSelfA, [true, true, null]],
+        [users.headA, [false, false, null]],
+        [users.auditor, [false, false, false]],
+        [
+          await officerFromB(units.a, {}, ["ssk_pegawai", "ssk_pejabat"]),
+          [false, null, true]
+        ],
+        // An auditor reads every unit, also when they work in one.
+        [
+          await officerFromB(units.b, {}, ["ssk_pegawai", "ssk_auditor"]),
+          [false, false, true]
+        ]
+      ];
+
+      await rolledBack(TENANT, async (tx) => {
+        const ids = await oneInEachUnit(tx);
+        const said: (boolean | null)[][] = [];
+
+        for (const [reader] of readers) {
+          const row: (boolean | null)[] = [];
+
+          for (const id of ids) {
+            row.push(
+              (await toldTo(tx, reader, id))?.mayCreateDutyOrder ?? null
+            );
+          }
+          said.push(row);
+        }
+        expect(said).toEqual(readers.map(([, expected]) => expected));
+      });
+    });
+
+    test("what the agenda says is what the server does", async () => {
+      const { users, units } = world;
+      const headBelow = await officerFromB(units.belowA);
+      const readers = {
+        empA1: users.empA1,
+        headA: users.headA,
+        headSelfA: users.headSelfA,
+        pejabatNoOffice: users.pejabatNoOffice,
+        auditor: users.auditor,
+        headB: users.headB,
+        headBelow,
+        actingInA: await officerFromB(units.a, {}, [
+          "ssk_pegawai",
+          "ssk_pejabat"
+        ]),
+        formerInB: await officerFromB(units.b, {
+          from: inDays(-30),
+          to: inDays(-1)
+        })
+      };
+      const written = [
+        // unit, who writes its agendas, who confirms them
+        ["a", units.a, users.empA2, users.headA],
+        ["belowA", units.belowA, users.empA2, headBelow],
+        ["b", units.b, users.empB1, users.headB]
+      ] as const;
+
+      await rolledBack(TENANT, async (tx) => {
+        const said: string[] = [];
+        const done: string[] = [];
+
+        for (const [reader, userId] of Object.entries(readers)) {
+          for (const [unit, unitId, writer, confirmer] of written) {
+            const waiting = () => proposed(tx, writer, { unitId, title: TOLD });
+            const returned = await waiting();
+            const cancelled = await waiting();
+            const confirmed = await waiting();
+            const told = await toldTo(tx, userId, returned.id);
+
+            await move(
+              tx,
+              confirmer,
+              "ssk.agendas.approve",
+              confirmed,
+              "confirm"
+            );
+            for (const [action, says, outcome] of [
+              [
+                "return",
+                told?.mayDecide,
+                await move(
+                  tx,
+                  userId,
+                  "ssk.agendas.approve",
+                  returned,
+                  "return",
+                  REASON
+                )
+              ],
+              [
+                "cancel",
+                told?.mayDecide,
+                await move(
+                  tx,
+                  userId,
+                  "ssk.agendas.cancel",
+                  cancelled,
+                  "cancel",
+                  REASON
+                )
+              ],
+              [
+                "createDutyOrder",
+                told?.mayCreateDutyOrder,
+                await createDutyOrder(
+                  tx,
+                  await enter(tx, userId, "ssk.duty_orders.create"),
+                  { unitId, agendaId: confirmed.id, title: null }
+                )
+              ]
+            ] as const) {
+              if (says) said.push(`${reader} ${action} ${unit}`);
+              if (outcome.outcome === "ok") {
+                done.push(`${reader} ${action} ${unit}`);
+              }
+            }
+          }
+        }
+        expect(done).toEqual(said);
+        expect(done).toContain("actingInA return a");
+        expect(done).toContain("actingInA createDutyOrder b");
+      });
+    });
+
+    test("the answer to a write says it too, of the one who wrote", async () => {
+      const { empA1, headSelfA } = world.users;
+      const { a } = world.units;
+      const acting = await officerFromB(a, {}, ["ssk_pegawai", "ssk_pejabat"]);
+
+      await rolledBack(TENANT, async (tx) => {
+        for (const [writer, mayDecide] of [
+          [empA1, false],
+          [headSelfA, true]
+        ] as const) {
+          const told = { mayDecide, mayCreateDutyOrder: true };
+          const written = await draft(tx, writer, a);
+
+          expect(written).toMatchObject(told);
+          expect(
+            await updateAgenda(
+              tx,
+              await enter(tx, writer, "ssk.agendas.update"),
+              written.id,
+              bodyFor(a, { rowVersion: written.rowVersion })
+            )
+          ).toMatchObject({ outcome: "ok", agenda: told });
+          expect(
+            await move(
+              tx,
+              writer,
+              "ssk.agendas.update",
+              { ...written, rowVersion: written.rowVersion + 1 },
+              "propose"
+            )
+          ).toMatchObject({ outcome: "ok", agenda: told });
+        }
+
+        // Who confirms for another unit does not create its duty order.
+        expect(
+          await move(
+            tx,
+            acting,
+            "ssk.agendas.approve",
+            await proposed(tx),
+            "confirm"
+          )
+        ).toMatchObject({
+          outcome: "ok",
+          agenda: { mayDecide: true, mayCreateDutyOrder: false }
+        });
       });
     });
   });

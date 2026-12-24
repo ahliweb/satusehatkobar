@@ -2,9 +2,10 @@
  * Stage 11.3 evidence of issue S1/10: the agenda list and calendar
  * (`/admin/ssk-agendas`, UI-02) and the agenda detail (`/admin/ssk-agendas/[id]`,
  * UI-03) against the REAL server and database, for REQ-001 to REQ-004
- * (TST-001-1, TST-001-2, TST-002-1 to TST-002-5, TST-003-1, TST-003-2, TST-003-4,
- * TST-004-1 to TST-004-3), and for REQ-082 the agendas on the home screen
- * (`/admin/ssk-home`, UI-01: TST-082-2, TST-082-3).
+ * (TST-001-1, TST-001-2, TST-002-1 to TST-002-6, TST-003-1, TST-003-2, TST-003-4,
+ * TST-004-1 to TST-004-3), for REQ-005 the step from an agenda to its duty order
+ * (TST-005-5), and for REQ-082 the agendas on the home screen (`/admin/ssk-home`,
+ * UI-01: TST-082-2, TST-082-3).
  *
  * Every scenario drives the page the way an employee or an officer does (the form,
  * the search box, the action buttons, the reason dialog) and then reads the
@@ -248,6 +249,21 @@ async function advance(agendaId: string, status: "proposed" | "confirmed") {
     UPDATE awcms_ssk_agendas SET status = ${status}, row_version = row_version + 1
     WHERE tenant_id = ${world.tenantId} AND id = ${agendaId}
   `;
+}
+
+/** Makes the actor the acting head of unit A for a month, and returns the id of the term. */
+async function seedActingHead(actor: SskActor, decree: string) {
+  const rows = (await world.sql`
+    INSERT INTO awcms_ssk_office_holders
+      (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
+       effective_from, effective_to, created_by)
+    VALUES (${world.tenantId}, ${world.units.pkm1}, 'unit_head', ${actor.tenantUserId},
+            'acting_absent', ${decree}, now() - interval '1 day',
+            now() + interval '30 days', ${world.admin.tenantUserId})
+    RETURNING id
+  `) as { id: string }[];
+
+  return rows[0]!.id;
 }
 
 async function agendaOf(agendaId: string): Promise<AgendaRow> {
@@ -655,15 +671,7 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
       roles: [{ roleCode: "ssk_pejabat", keys: OFFICER_KEYS }],
       officeId: world.offices.pkm2
     });
-    const [term] = (await world.sql`
-      INSERT INTO awcms_ssk_office_holders
-        (tenant_id, unit_id, role_key, tenant_user_id, capacity, decree_ref,
-         effective_from, effective_to, created_by)
-      VALUES (${world.tenantId}, ${world.units.pkm1}, 'unit_head', ${acting.tenantUserId},
-              'acting_absent', 'SK Contoh E2E 03', now() - interval '1 day',
-              now() + interval '30 days', ${world.admin.tenantUserId})
-      RETURNING id
-    `) as { id: string }[];
+    const term = await seedActingHead(acting, "SK Contoh E2E 03");
 
     await advance(id, "proposed");
     await openFromHome(page, acting, "Periksa", { id, title });
@@ -685,11 +693,88 @@ test.describe("admin ssk agendas against the real server (issue S1/10)", () => {
     await world.sql`
       UPDATE awcms_ssk_office_holders
       SET revoked_at = now(), revoke_reason = 'Pejabat definitif kembali bertugas.'
-      WHERE id = ${term!.id}
+      WHERE id = ${term}
     `;
     await page.goto(`/admin/ssk-agendas/${id}`);
     await expect(page.locator("#ssk-agenda-load-error")).toHaveText(
       "Data tidak ditemukan."
+    );
+  });
+
+  test("REQ-002 TST-002-6: an official who works in unit A and holds no office there reads who decides, and gets no buttons", async ({
+    page
+  }) => {
+    const id = await seedDraft({
+      unitId: world.units.pkm1,
+      creator: employeeA,
+      title: `Rapat Tanpa Jabatan Contoh ${world.run} 10`,
+      day: 25
+    });
+    const official = await world.addActor({
+      label: "agenda-no-office",
+      displayName: `Pejabat Tanpa Jabatan Contoh ${world.run}`,
+      roles: [{ roleCode: "ssk_pejabat", keys: OFFICER_KEYS }],
+      officeId: world.offices.pkm1
+    });
+
+    await advance(id, "proposed");
+    await openDetail(page, official, id);
+    await expect(page.locator("#ssk-agenda-next-step")).toHaveText(
+      `Hanya pejabat yang berwenang di ${world.names.pkm1} yang dapat memutuskan agenda ini.`
+    );
+    await expect(page.locator("#ssk-agenda-actions button")).toHaveCount(0);
+
+    // The server refuses the same decision made directly.
+    const refused = await sendFromPage(
+      page,
+      "POST",
+      `/api/v1/ssk/agendas/${id}/confirm`,
+      { rowVersion: (await agendaOf(id)).row_version }
+    );
+
+    expect(refused).toMatchObject({ status: 403, code: "NOT_OFFICE_HOLDER" });
+    expect((await agendaOf(id)).status).toBe("proposed");
+  });
+
+  test("REQ-005 TST-005-5: an acting head who is an employee of unit B confirms an agenda of unit A, and its duty order is left to the employees of unit A", async ({
+    page
+  }) => {
+    const id = await seedDraft({
+      unitId: world.units.pkm1,
+      creator: employeeA,
+      title: `Rapat Plh Pegawai Contoh ${world.run} 11`,
+      day: 26
+    });
+    const acting = await world.addActor({
+      label: "agenda-acting-writer",
+      displayName: `Pejabat Plh Pegawai Contoh ${world.run}`,
+      roles: [
+        { roleCode: "ssk_pegawai", keys: EMPLOYEE_KEYS },
+        { roleCode: "ssk_pejabat", keys: OFFICER_KEYS }
+      ],
+      officeId: world.offices.pkm2
+    });
+    const whose = `Anda tidak bekerja di ${world.names.pkm1}, jadi ST dari agenda ini dibuat pegawai unit itu.`;
+
+    await seedActingHead(acting, "SK Contoh E2E 04");
+    await advance(id, "proposed");
+    await openDetail(page, acting, id);
+    await page.locator("#ssk-agenda-confirm").click();
+    await expect(page.locator("#ssk-flash")).toHaveText("Agenda dikonfirmasi.");
+    await expect(page.locator("#ssk-agenda-next-step")).toHaveText(whose);
+    await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(0);
+
+    // The link to the form, as a colleague may send it, says the same.
+    await page.goto(`/admin/ssk-duty-orders/new?agendaId=${id}`);
+    await expect(page.locator("#ssk-dutynew-other-unit")).toHaveText(whose);
+    await expect(page.locator("#ssk-dutynew-form")).toHaveCount(0);
+
+    // An employee of unit A goes from the agenda to the form.
+    await openDetail(page, employeeA, id);
+    await page.locator("#ssk-agenda-create-duty-order").click();
+    await expect(page.locator("#ssk-dutynew-form")).toBeVisible();
+    await expect(page.locator("#ssk-dutynew-unit-fixed")).toContainText(
+      world.names.pkm1
     );
   });
 
