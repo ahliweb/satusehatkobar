@@ -23,6 +23,7 @@ import {
   wibLocalToInstant,
   type SskAgendaCapabilities
 } from "../src/lib/ui/ssk-agenda-logic";
+import type { SskAgenda, SskAgendaStatus } from "../src/lib/ui/ssk-api-client";
 
 const ALL: SskAgendaCapabilities = {
   create: true,
@@ -94,27 +95,34 @@ describe("the month", () => {
   });
 });
 
+/** An agenda as its reader gets it: an officer and an employee of its unit, unless told otherwise. */
+const seen = (
+  status: SskAgendaStatus,
+  createdByMe: boolean,
+  over: Partial<Pick<SskAgenda, "mayDecide" | "mayCreateDutyOrder">> = {}
+) => ({
+  status,
+  createdByMe,
+  mayDecide: true,
+  mayCreateDutyOrder: true,
+  ...over
+});
+
 describe("what an agenda offers (ALG-001)", () => {
   test("a creator edits and proposes a draft, and may cancel it", () => {
-    const plan = planAgendaActions({ status: "draft", createdByMe: true }, ALL);
+    const plan = planAgendaActions(seen("draft", true), ALL);
 
     expect(plan.offered).toEqual(["edit", "propose", "cancel"]);
   });
 
   test("someone else's draft offers nothing to edit", () => {
-    const plan = planAgendaActions(
-      { status: "draft", createdByMe: false },
-      ALL
-    );
+    const plan = planAgendaActions(seen("draft", false), ALL);
 
     expect(plan.offered).toEqual(["cancel"]);
   });
 
   test("TST-002-1: an officer confirms or returns a proposal made by someone else", () => {
-    const plan = planAgendaActions(
-      { status: "proposed", createdByMe: false },
-      ALL
-    );
+    const plan = planAgendaActions(seen("proposed", false), ALL);
 
     expect(plan.offered).toContain("confirm");
     expect(plan.offered).toContain("return");
@@ -122,10 +130,7 @@ describe("what an agenda offers (ALG-001)", () => {
   });
 
   test("TST-002-2: the creator who is also an officer cannot confirm, and the refusal says why", () => {
-    const plan = planAgendaActions(
-      { status: "proposed", createdByMe: true },
-      ALL
-    );
+    const plan = planAgendaActions(seen("proposed", true), ALL);
 
     expect(plan.offered).not.toContain("confirm");
     expect(plan.refused).toEqual([
@@ -135,24 +140,70 @@ describe("what an agenda offers (ALG-001)", () => {
 
   test("a confirmed agenda offers the duty order only to a reader who may create one", () => {
     expect(
-      planAgendaActions(
-        { status: "confirmed", createdByMe: false },
-        { ...ALL, createDutyOrder: false }
-      ).offered
+      planAgendaActions(seen("confirmed", false), {
+        ...ALL,
+        createDutyOrder: false
+      }).offered
     ).not.toContain("createDutyOrder");
   });
 
   test("a confirmed agenda offers the duty order, and a cancelled one nothing", () => {
+    expect(planAgendaActions(seen("confirmed", false), ALL).offered).toContain(
+      "createDutyOrder"
+    );
+    expect(planAgendaActions(seen("cancelled", true), ALL).offered).toEqual([]);
+    expect(planAgendaActions(seen("completed", true), ALL).offered).toEqual([]);
+  });
+
+  test("TST-002-6: an official without an office in the unit is offered no decision, and told who decides", () => {
+    const elsewhere = { mayDecide: false };
+
+    expect(planAgendaActions(seen("proposed", false, elsewhere), ALL)).toEqual({
+      offered: [],
+      refused: [{ action: "confirm", reason: "notOfficer" }]
+    });
+    // A draft and a confirmed agenda wait for no decision, so nothing is said about one.
+    for (const status of ["draft", "confirmed"] as const) {
+      const plan = planAgendaActions(seen(status, false, elsewhere), ALL);
+
+      expect(plan.offered).not.toContain("cancel");
+      expect(plan.refused).toEqual([]);
+    }
+  });
+
+  test("a creator cancels their own agenda also where they hold no office", () => {
     expect(
-      planAgendaActions({ status: "confirmed", createdByMe: false }, ALL)
-        .offered
-    ).toContain("createDutyOrder");
+      planAgendaActions(seen("proposed", true, { mayDecide: false }), ALL)
+    ).toEqual({
+      offered: ["cancel"],
+      refused: [{ action: "confirm", reason: "notOfficer" }]
+    });
+  });
+
+  test("TST-005-5: a confirmed agenda of another unit offers no duty order, and says who creates it", () => {
     expect(
-      planAgendaActions({ status: "cancelled", createdByMe: true }, ALL).offered
-    ).toEqual([]);
-    expect(
-      planAgendaActions({ status: "completed", createdByMe: true }, ALL).offered
-    ).toEqual([]);
+      planAgendaActions(
+        seen("confirmed", false, { mayCreateDutyOrder: false }),
+        ALL
+      )
+    ).toEqual({
+      offered: ["cancel"],
+      refused: [{ action: "createDutyOrder", reason: "otherUnit" }]
+    });
+  });
+
+  test("a reader without the permission is told nothing about the action", () => {
+    const elsewhere = { mayDecide: false, mayCreateDutyOrder: false };
+
+    for (const status of ["proposed", "confirmed"] as const) {
+      expect(
+        planAgendaActions(seen(status, false, elsewhere), {
+          ...ALL,
+          approve: false,
+          createDutyOrder: false
+        }).refused
+      ).toEqual([]);
+    }
   });
 
   test("without a permission the control is not offered", () => {
@@ -164,9 +215,7 @@ describe("what an agenda offers (ALG-001)", () => {
       createDutyOrder: false
     };
 
-    expect(
-      planAgendaActions({ status: "draft", createdByMe: true }, none).offered
-    ).toEqual([]);
+    expect(planAgendaActions(seen("draft", true), none).offered).toEqual([]);
   });
 });
 

@@ -34,9 +34,10 @@ type ListPrepared = { list: ListParams; filters: AgendaListFilters };
  * calendar days, both included), in start order, keyset paginated (REQ-003). `status`
  * narrows by status and `search` matches the title and the place. `awaitingMe=true`
  * leaves only the agendas on which the caller has the next move, the longest wait first
- * (REQ-082). Each row says whether the caller created it (`createdByMe`) and how many
- * duty orders are active on it. The scope is applied by the query and again by row level
- * security, so an employee of one unit never sees another unit's agendas (TST-003-1).
+ * (REQ-082). Each row says whether the caller created it (`createdByMe`), what they may do
+ * with it (`mayDecide`, `mayCreateDutyOrder`) and how many duty orders are active on it.
+ * The scope is applied by the query and again by row level security, so an employee of one
+ * unit never sees another unit's agendas (TST-003-1).
  */
 export const GET = defineTenantRoute<ListPrepared>({
   workClass: "interactive",
@@ -116,7 +117,7 @@ export const POST = defineTenantRoute<CreatePrepared>({
       actorTenantUserId: actor,
       requestPayload: prepared.input,
       replay: async (status, stored) => {
-        const row = await readAgenda(tx, tenantId, actor, stored.id);
+        const row = await readAgenda(tx, ctx, stored.id);
 
         return row ? replayJson(status, row) : accessDenied();
       },

@@ -6,8 +6,9 @@
  * - **From an agenda.** The agenda is read and shown; its unit is the unit of the
  *   draft and the title is optional, because the server copies the title, time
  *   and place of the agenda into the draft and keeps them as they were (TST-005-1,
- *   TST-005-2). An agenda that is not confirmed offers no form: the server refuses
- *   it too (`STATE_CONFLICT`).
+ *   TST-005-2). An agenda that is not confirmed offers no form, and neither does one
+ *   of a unit for which this person creates no duty orders: the server refuses both
+ *   (`STATE_CONFLICT`, `ACCESS_DENIED`), and the page says who creates it (TST-005-5).
  * - **Without an agenda.** The person picks a unit and types a title; the basis of
  *   the assignment is asked in the first step of the wizard and checked at
  *   submission (TST-006-1, TST-006-2).
@@ -253,6 +254,14 @@ export function mountSskDutyOrderNew(
       state.agenda = result.data;
       if (result.data.status !== "confirmed") {
         problem(say("errAgendaNotConfirmed"), "ssk-dutynew-not-confirmed");
+
+        return;
+      }
+      if (!result.data.mayCreateDutyOrder) {
+        problem(
+          say("errAgendaOtherUnit", { unit: result.data.unit.name }),
+          "ssk-dutynew-other-unit"
+        );
 
         return;
       }

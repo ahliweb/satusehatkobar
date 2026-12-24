@@ -213,10 +213,13 @@ export type AgendaActionPlan = {
   /** Controls the screen renders and enables. */
   offered: AgendaAction[];
   /**
-   * Controls the screen renders disabled because the rule says no, each with the
-   * reason it shows beside it (rule 4 of docs/ssk/ux.md).
+   * The next step of the agenda where this reader does not take it, although their role
+   * takes it elsewhere, with the reason the screen gives (rule 4 of docs/ssk/ux.md).
    */
-  refused: { action: AgendaAction; reason: "selfConfirm" }[];
+  refused: {
+    action: AgendaAction;
+    reason: "selfConfirm" | "notOfficer" | "otherUnit";
+  }[];
 };
 
 /**
@@ -224,10 +227,17 @@ export type AgendaActionPlan = {
  * creator; a proposal is confirmed or returned by an officer of the unit, never
  * confirmed by its creator (SOD-07); a draft, a proposal or a confirmed agenda is
  * cancelled by its creator or an officer; only a confirmed agenda opens a duty
- * order, and only for a reader who may create one. A cancelled or completed agenda no longer changes.
+ * order, and only for a reader who may create one for its unit. A cancelled or
+ * completed agenda no longer changes.
+ *
+ * `caps` says what the reader's roles allow at all, the agenda itself whether that
+ * reaches its unit: the server decides both the same way.
  */
 export function planAgendaActions(
-  agenda: Pick<SskAgenda, "status" | "createdByMe">,
+  agenda: Pick<
+    SskAgenda,
+    "status" | "createdByMe" | "mayDecide" | "mayCreateDutyOrder"
+  >,
   caps: SskAgendaCapabilities
 ): AgendaActionPlan {
   const offered: AgendaAction[] = [];
@@ -238,18 +248,21 @@ export function planAgendaActions(
     offered.push("edit", "propose");
   }
   if (status === "proposed" && caps.approve) {
-    if (agenda.createdByMe)
+    if (!agenda.mayDecide)
+      refused.push({ action: "confirm", reason: "notOfficer" });
+    else if (agenda.createdByMe)
       refused.push({ action: "confirm", reason: "selfConfirm" });
     else offered.push("confirm");
-    offered.push("return");
+    if (agenda.mayDecide) offered.push("return");
   }
   if (status === "confirmed" && caps.createDutyOrder) {
-    offered.push("createDutyOrder");
+    if (agenda.mayCreateDutyOrder) offered.push("createDutyOrder");
+    else refused.push({ action: "createDutyOrder", reason: "otherUnit" });
   }
   if (
     (status === "draft" || status === "proposed" || status === "confirmed") &&
     caps.cancel &&
-    (agenda.createdByMe || caps.approve)
+    (agenda.createdByMe || agenda.mayDecide)
   ) {
     offered.push("cancel");
   }

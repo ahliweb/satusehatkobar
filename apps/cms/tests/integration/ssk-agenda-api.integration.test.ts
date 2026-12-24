@@ -107,6 +107,8 @@ type Agenda = {
   lastReason: AgendaReason | null;
   activeDutyOrders: number;
   createdByMe: boolean;
+  mayDecide: boolean;
+  mayCreateDutyOrder: boolean;
   rowVersion: number;
 };
 type Page<T> = { items: T[]; nextCursor: string | null };
@@ -533,7 +535,8 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
     name: string,
     actor: Actor,
     agenda: Agenda,
-    extra: Record<string, unknown> = {}
+    extra: Record<string, unknown> = {},
+    key?: string
   ) =>
     call<Agenda>(
       handler,
@@ -542,7 +545,8 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
       actor.token,
       {
         params: { agendaId: agenda.id },
-        body: { rowVersion: agenda.rowVersion, ...extra }
+        body: { rowVersion: agenda.rowVersion, ...extra },
+        key
       }
     );
   const propose = (actor: Actor, agenda: Agenda) =>
@@ -738,7 +742,7 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
 
       expect(first.status).toBe(201);
       expect(replay.status).toBe(201);
-      expect(replay.body.data!.id).toBe(first.body.data!.id);
+      expect(replay.body.data).toEqual(first.body.data);
       expect(other.status).toBe(409);
       expect(other.body.error?.code).toBe("IDEMPOTENCY_CONFLICT");
 
@@ -748,6 +752,55 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
       `) as { n: number }[];
 
       expect(rows[0]!.n).toBe(1);
+    });
+
+    test("a move sent twice under one Idempotency-Key answers twice the same, also about its reader", async () => {
+      if (!handlerReady) return;
+      const twice = async (
+        handler: Parameters<typeof invoke>[0],
+        name: string,
+        actor: Actor,
+        agenda: Agenda,
+        extra?: Record<string, unknown>
+      ) => {
+        const send = () =>
+          act(handler, name, actor, agenda, extra, `ag-twice-${name}`);
+        const first = await send();
+        const second = await send();
+
+        expect(first.status).toBe(200);
+        expect(second.status).toBe(200);
+        expect(second.body.data).toEqual(first.body.data);
+
+        return first.body.data!;
+      };
+      const reason = { reason: REASON };
+      const created = (
+        await create(fx.empA1, body({ title: "Agenda dikirim dua kali" }))
+      ).body.data!;
+      const proposal = await twice(proposeAgenda, "propose", fx.empA1, created);
+      const returned = await twice(
+        returnAgenda,
+        "return",
+        fx.headA,
+        proposal,
+        reason
+      );
+      const confirmed = await twice(
+        confirmAgenda,
+        "confirm",
+        fx.headA,
+        (await propose(fx.empA1, returned)).body.data!
+      );
+      const cancelled = await twice(
+        cancelAgenda,
+        "cancel",
+        fx.empA1,
+        confirmed,
+        reason
+      );
+
+      expect(cancelled.status).toBe("cancelled");
     });
 
     test("a unit the caller does not belong to is 403; an unknown unit is 403, not a hint that it exists", async () => {
@@ -1342,8 +1395,19 @@ suite("ssk agendas HTTP surface (issue S1/09)", () => {
         status: "draft",
         statusSince: await reasonGivenAt(agenda.id, REASON)
       });
+      // The same agenda, told to its creator instead of to the officer who sent it back.
+      expect(returned).toMatchObject({
+        createdByMe: false,
+        mayDecide: true,
+        mayCreateDutyOrder: false
+      });
       expect(page.body.data!.items).toEqual([
-        { ...returned, createdByMe: true }
+        {
+          ...returned,
+          createdByMe: true,
+          mayDecide: false,
+          mayCreateDutyOrder: true
+        }
       ]);
 
       // A colleague reads the same draft, and the officer has done their part.

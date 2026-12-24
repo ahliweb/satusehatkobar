@@ -18,6 +18,9 @@
  * Issue #279 added what the reader sees of a return or a cancellation afterwards: the
  * mark in the list and the reason, the time and the party in the detail (TST-002-3,
  * TST-002-4, TST-004-3).
+ *
+ * Issue #294 added what the page offers a reader who may not take the next step, by what
+ * the server says of them: nothing, and who takes it (TST-002-6, TST-005-5).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -60,6 +63,8 @@ function agenda(over: Record<string, unknown>) {
     lastReason: null,
     activeDutyOrders: 0,
     createdByMe: false,
+    mayDecide: true,
+    mayCreateDutyOrder: true,
     rowVersion: 3,
     ...over
   };
@@ -470,6 +475,155 @@ test.describe("REQ-002 Konfirmasi agenda", () => {
     );
     await expect(page.locator("#ssk-agenda-reason")).toHaveCount(0);
   });
+});
+
+/** The page as a reader sees it who may not take the next step: at 360 px, with no axe finding. */
+async function expectReadable(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+
+  expect(
+    results.violations.filter(
+      (violation) =>
+        violation.impact === "serious" || violation.impact === "critical"
+    )
+  ).toEqual([]);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    )
+  ).toBeLessThanOrEqual(0);
+}
+
+test.describe("what the server would refuse is not offered (#294)", () => {
+  const decisions = (page: Page) =>
+    page.locator("#ssk-agenda-confirm, #ssk-agenda-return, #ssk-agenda-cancel");
+  const nextStep = (page: Page) => page.locator("#ssk-agenda-next-step");
+
+  test("TST-002-6 an official without an office in the unit reads who decides, and gets no buttons", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceOne(page, agenda({ status: "proposed", mayDecide: false }));
+    await openDetail(page);
+
+    await expect(nextStep(page)).toHaveText(
+      "Hanya pejabat yang berwenang di Bidang Contoh A yang dapat memutuskan agenda ini."
+    );
+    await expect(decisions(page)).toHaveCount(0);
+    await expectReadable(page);
+  });
+
+  for (const status of ["draft", "confirmed", "cancelled"]) {
+    test(`TST-002-6 the same official gets no "Batalkan" on an agenda that is ${status}, and no words about a decision`, async ({
+      page
+    }) => {
+      await forceOne(page, agenda({ status, mayDecide: false }));
+      await openDetail(page, "&without=createDutyOrder");
+
+      await expect(page.locator("#ssk-agenda-facts")).toBeVisible();
+      await expect(decisions(page)).toHaveCount(0);
+      await expect(nextStep(page)).toHaveCount(0);
+    });
+  }
+
+  test("a creator who holds no office in the unit still cancels their proposal", async ({
+    page
+  }) => {
+    await forceOne(
+      page,
+      agenda({ status: "proposed", createdByMe: true, mayDecide: false })
+    );
+    await openDetail(page);
+
+    await expect(page.locator("#ssk-agenda-cancel")).toBeEnabled();
+    await expect(page.locator("#ssk-agenda-confirm")).toHaveCount(0);
+    await expect(page.locator("#ssk-agenda-return")).toHaveCount(0);
+    await expect(nextStep(page)).toContainText("Hanya pejabat yang berwenang");
+  });
+
+  test("TST-005-5 a confirmed agenda of another unit offers no duty order and says who creates it", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await forceOne(page, agenda({ mayCreateDutyOrder: false }));
+    await openDetail(page);
+
+    await expect(nextStep(page)).toHaveText(
+      "Anda tidak bekerja di Bidang Contoh A, jadi ST dari agenda ini dibuat pegawai unit itu."
+    );
+    await expect(page.locator("#ssk-agenda-create-duty-order")).toHaveCount(0);
+    // The officer of the unit keeps what is theirs.
+    await expect(page.locator("#ssk-agenda-cancel")).toBeEnabled();
+    await expectReadable(page);
+  });
+
+  test("an officer of the unit who works in it reads no such line", async ({
+    page
+  }) => {
+    for (const status of ["proposed", "confirmed"]) {
+      await forceOne(page, agenda({ status }));
+      await openDetail(page);
+      await expect(page.locator("#ssk-agenda-cancel")).toBeEnabled();
+      await expect(nextStep(page)).toHaveCount(0);
+    }
+  });
+
+  test("an officer whose term ended while the page was open is told so, and the buttons go", async ({
+    page
+  }) => {
+    await forceOne(page, agenda({ status: "proposed" }));
+    await openDetail(page);
+    await forceError(
+      page,
+      "POST",
+      `${AGENDAS}/${ID(201)}/confirm`,
+      403,
+      "NOT_OFFICE_HOLDER"
+    );
+    await forceOne(page, agenda({ status: "proposed", mayDecide: false }));
+
+    await page.locator("#ssk-agenda-confirm").click();
+
+    await expect(page.locator("#ssk-agenda-problem")).toContainText(
+      "tidak sedang menjabat"
+    );
+    await expect(decisions(page)).toHaveCount(0);
+    await expect(nextStep(page)).toBeVisible();
+  });
+
+  // A return names the office; a cancellation is refused with the bare code (`sskAgendaCancel`).
+  for (const [action, code, words] of [
+    ["return", "NOT_OFFICE_HOLDER", "tidak sedang menjabat"],
+    ["cancel", "ACCESS_DENIED", "tidak berwenang"]
+  ] as const) {
+    test(`an officer whose term ended while they wrote a reason is told so on the page, and the buttons go: ${action}`, async ({
+      page
+    }) => {
+      await forceOne(page, agenda({ status: "proposed" }));
+      await openDetail(page);
+      await forceError(
+        page,
+        "POST",
+        `${AGENDAS}/${ID(201)}/${action}`,
+        403,
+        code
+      );
+      await forceOne(page, agenda({ status: "proposed", mayDecide: false }));
+
+      await page.locator(`#ssk-agenda-${action}`).click();
+      await page.locator("#ssk-reason-reason").fill(RETURN_REASON);
+      await page.locator("#ssk-reason-submit").click();
+
+      await expect(page.locator("#ssk-agenda-problem")).toContainText(words);
+      await expect(page.locator("#ssk-reason-dialog")).toBeHidden();
+      await expect(decisions(page)).toHaveCount(0);
+      await expect(nextStep(page)).toBeVisible();
+    });
+  }
 });
 
 for (const [id, status, givenBy, words] of [

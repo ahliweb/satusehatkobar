@@ -82,7 +82,7 @@ export const POST = defineTenantRoute<Prepared>({
       actorTenantUserId: actor,
       requestPayload: { id: prepared.agendaId, ...prepared.input },
       replay: async (status, stored) => {
-        const row = await readAgenda(tx, tenantId, actor, stored.id);
+        const row = await readAgenda(tx, ctx, stored.id);
 
         return row ? replayJson(status, row) : notFound();
       },

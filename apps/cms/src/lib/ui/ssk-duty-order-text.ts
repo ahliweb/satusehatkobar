@@ -126,6 +126,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     errAgendaNotConfirmed: t(
       "The agenda must be confirmed before a duty order is created from it."
     ),
+    errAgendaOtherUnit: t(
+      "You do not work in {unit}, so its own staff create the duty order from this agenda."
+    ),
     createDraft: t("Create the draft"),
 
     // ---- UI-05 and UI-06: the wizard and the detail

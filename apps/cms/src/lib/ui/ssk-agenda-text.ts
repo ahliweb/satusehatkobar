@@ -140,6 +140,12 @@ export function buildSskAgendaText(t: Translator["t"]) {
     noteSelfConfirm: t(
       "You created this agenda, so another officer of the unit confirms it."
     ),
+    noteNotOfficer: t(
+      "Only an authorized officer of {unit} can decide on this agenda."
+    ),
+    noteOtherUnit: t(
+      "You do not work in {unit}, so its own staff create the duty order from this agenda."
+    ),
     returnedByOfficer: t("Returned by an officer of the unit on {when}."),
     returnedByCreator: t("Returned by its author on {when}."),
     cancelledByOfficer: t("Cancelled by an officer of the unit on {when}."),
