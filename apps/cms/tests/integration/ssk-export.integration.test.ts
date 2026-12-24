@@ -75,7 +75,10 @@ import {
   exportTenant
 } from "../../src/modules/ssk/application/exit-export";
 import { verifyExportDirectory } from "../../src/modules/ssk/application/exit-export-verify";
-import { issueDocuments } from "../../src/modules/ssk/application/document-issue";
+import {
+  issueDocuments,
+  revokeDocument
+} from "../../src/modules/ssk/application/document-issue";
 import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
 import type { SskFileScanner } from "../../src/modules/ssk/application/file-scanner";
 import {
@@ -781,6 +784,39 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       expect((await verifyExportDirectory(out)).ok).toBe(true);
 
       await getAdminSql()`DELETE FROM awcms_ssk_document_files WHERE document_id = ${documentB}::uuid`;
+    });
+
+    test("TST-027-6: the scan of a letter that was revoked meanwhile is withheld, and the run does not wait for it", async () => {
+      const letter = await issuedDocument(false);
+
+      await upload(store.store, letter, pdf("tst-exit-revoked"));
+      await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(tx, world.users.kadis, "ssk.documents.revoke");
+        const revoked = await revokeDocument(
+          tx,
+          ctx,
+          letter,
+          "Tanggal salah tercetak."
+        );
+
+        expect(revoked.outcome).toBe("ok");
+      });
+
+      const { out, result } = await exportTo({ status: "complete" });
+      const manifest = await readManifest(out);
+
+      expect(result.counts.pendingLive).toBe(0);
+      expect(
+        manifest.files.filter((file) => file.documentId === letter)
+      ).toMatchObject([
+        {
+          scanStatus: "pending",
+          superseded: false,
+          path: null,
+          withheld: "not_clean"
+        }
+      ]);
+      expect((await verifyExportDirectory(out)).ok).toBe(true);
     });
 
     test("the same tenant exported twice gives the same tables, snapshots and originals", async () => {

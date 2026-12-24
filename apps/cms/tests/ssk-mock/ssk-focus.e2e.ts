@@ -164,6 +164,7 @@ const LETTER = {
   status: "issued",
   contentSha256: "b".repeat(64),
   signedFile: null as unknown,
+  replacement: null,
   revokeReason: null
 };
 const SIGNED = {
@@ -171,6 +172,7 @@ const SIGNED = {
   fileSha256: "c".repeat(64),
   byteSize: 2048,
   scanStatus: "pending",
+  rejectionReason: null as string | null,
   uploadedAt: "2027-02-04T04:00:00Z"
 };
 const ENTRY = {
@@ -1001,6 +1003,12 @@ test.describe("a list that is drawn again under the reader", () => {
         now.signedFile.scanStatus = "clean";
         now.status = "signed";
         await expect(page.locator("[data-ssk-scan='clean']")).toBeVisible();
+        await expect(page.locator("#ssk-doc-flash")).toBeVisible();
+      },
+      refuse: async () => {
+        now.signedFile.scanStatus = "rejected";
+        now.signedFile.rejectionReason = "encrypted";
+        await expect(page.locator("#ssk-doc-problem")).toBeVisible();
       }
     };
   }
@@ -1038,6 +1046,25 @@ test.describe("a list that is drawn again under the reader", () => {
     await endCheck();
     await expect(letter).toBeFocused();
     expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("leaves the reader who gives a reason below the letters there, when a check rejects a file", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    const { refuse } = await openPendingLetter(page);
+
+    await page.locator(`[data-ssk-revoke="${LETTER.id}"]`).click();
+    const reason = page.locator("#ssk-doc-reason");
+
+    await reason.fill("Tanggal pelaksa");
+    await refuse();
+    await expect(reason).toBeFocused();
+    await expect(reason).toBeInViewport();
+    await page.keyboard.type("naan salah tercetak.");
+    await expect(reason).toHaveValue("Tanggal pelaksanaan salah tercetak.");
+    // The result stands above, and was not brought to the reader.
+    await expect(page.locator("#ssk-doc-problem")).not.toBeInViewport();
   });
 
   test("does not take up the keyboard that the reader has put down", async ({
