@@ -36,8 +36,9 @@
  *
  * - A real phone, a real mobile network, and a person's judgement ("task success in a
  *   usability test" is the measure of REQ-037, run by the owner, issue K/02).
- * - The app connects as the database superuser here, as the rest of the suite does, so
- *   row level security is proved by the integration tests, not by this file.
+ * - What each row level security policy allows. In the leg `local-ci/e2e-ssk` the app
+ *   connects as the runtime role, so they apply here; the integration tests prove them
+ *   one by one.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";

@@ -35,13 +35,12 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so the
- *   row level security policies and the guard triggers' actor-bound branches are not
- *   exercised: they are proved as the runtime role by
+ * - What each row level security policy and guard trigger allows. In the leg
+ *   `local-ci/e2e-ssk` the app connects as the runtime role, so they apply here;
  *   `tests/integration/ssk-issuance-db.integration.test.ts`,
  *   `ssk-document-api.integration.test.ts`, `ssk-signed-file-db.integration.test.ts`
- *   and `ssk-file-scan.integration.test.ts` (TST-025-2 and the attacks that must
- *   fail).
+ *   and `ssk-file-scan.integration.test.ts` prove them one by one (TST-025-2 and the
+ *   attacks that must fail).
  * - Who signs a travel order (TST-050-1, TST-050-2) is proved by
  *   `ssk-issuance-db.integration.test.ts` and the mock suite, and the cost step of the
  *   form by `admin-ssk-duty-orders.e2e.ts`. The costs of the one costed order here

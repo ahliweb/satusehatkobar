@@ -1,7 +1,8 @@
 /**
  * The `local-ci/e2e-ssk` runner's pure helpers (issue #207). No docker, no
- * network, no browser: the spec discovery, the verdict on a Playwright run, and
- * what the mock suite's configuration does with a test that fails.
+ * network, no browser: the spec discovery, the verdict on a Playwright run, the
+ * database logins of the app server, and what the mock suite's configuration does
+ * with a test that fails.
  */
 import { afterEach, beforeEach, describe, test } from "bun:test";
 import assert from "node:assert/strict";
@@ -9,7 +10,14 @@ import { existsSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../tools/ci/lib/exec.ts";
-import { passedCount, skippedCount, suiteVerdict, listSskAdminSpecs } from "../tools/ci/runners/e2e-ssk.ts";
+import {
+  listSskAdminSpecs,
+  loginProblem,
+  passedCount,
+  serverEnv,
+  skippedCount,
+  suiteVerdict
+} from "../tools/ci/runners/e2e-ssk.ts";
 import { removeTempTree } from "./support/temp-tree.mjs";
 
 const cmsDir = new URL("../apps/cms", import.meta.url).pathname;
@@ -51,6 +59,24 @@ describe("tools/ci/runners/e2e-ssk.ts", () => {
     }
     const onDisk = readdirSync(`${cmsDir}/tests/e2e`).filter((n) => /^admin-ssk-.+\.e2e\.ts$/.test(n));
     assert.equal(specs.length, onDisk.length);
+  });
+
+  test("the app server gets the logins of a real server, and keeps none of the owner's", () => {
+    const owner = "postgres://awcms:owner@127.0.0.1:5432/awcms";
+    const leg = { PORT: "4321", DATABASE_URL: owner, WORKER_DATABASE_URL: owner, SETUP_DATABASE_URL: owner };
+    assert.deepEqual(serverEnv(leg, (role) => `postgres://${role}@db`), {
+      PORT: "4321",
+      DATABASE_URL: "postgres://awcms_app@db",
+      WORKER_DATABASE_URL: "postgres://awcms_worker@db",
+      SETUP_DATABASE_URL: ""
+    });
+  });
+
+  test("a server that is connected as anyone but the web role is refused by name", () => {
+    assert.equal(loginProblem(["awcms_app"]), null);
+    assert.match(loginProblem(["awcms"]), /connected to the database as awcms, not as awcms_app/);
+    assert.match(loginProblem(["awcms_app", "awcms"]), /connected to the database as awcms, not as awcms_app/);
+    assert.match(loginProblem([]), /no database connection/);
   });
 });
 

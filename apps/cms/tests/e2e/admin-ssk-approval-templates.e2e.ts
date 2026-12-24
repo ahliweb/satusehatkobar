@@ -21,11 +21,11 @@
  *
  * ## What it does not prove
  *
- * - The app connects as the database superuser here (the suite's convention), so
- *   the row level security policies are not exercised: they are proved as the
- *   runtime role by `tests/integration/ssk-approval-template-db.integration.test.ts`.
- *   The immutability and separation of duties below are trigger rules that hold
- *   for every role, which is why they can be tried from here.
+ * - What each row level security policy allows. In the leg `local-ci/e2e-ssk` the app
+ *   connects as the runtime role, so they apply here;
+ *   `tests/integration/ssk-approval-template-db.integration.test.ts` proves them one
+ *   by one. The immutability and separation of duties below are trigger rules that
+ *   hold for every role.
  * - A second factor cannot be enrolled from a test, so the session's step-up
  *   proof is stamped fresh in the database, which is what a verified code does.
  *   The refusal of a lapsed proof and the code dialog are proved by the units
