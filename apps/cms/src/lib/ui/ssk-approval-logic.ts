@@ -29,21 +29,18 @@ export function isIssued(status: SskDutyOrderStatus): boolean {
   return status === "issued" || status === "signed";
 }
 
-const HOLDER = {
+export type DutyOrderHolder = "author" | "official" | "operator";
+
+const HOLDER: Partial<Record<SskDutyOrderStatus, DutyOrderHolder>> = {
   draft: "author",
   returned: "author",
   in_review: "official",
   approved: "operator"
-} as const satisfies Partial<Record<SskDutyOrderStatus, string>>;
-
-export type DutyOrderHolder = (typeof HOLDER)[keyof typeof HOLDER];
+};
 
 /** Who has to act on a duty order now; nobody once it was issued or has ended. */
 export function holderOf(status: SskDutyOrderStatus): DutyOrderHolder | null {
-  return (
-    (HOLDER as Partial<Record<SskDutyOrderStatus, DutyOrderHolder>>)[status] ??
-    null
-  );
+  return HOLDER[status] ?? null;
 }
 
 /** Since when the official or the letter operator has it; `null` when unknown. */
