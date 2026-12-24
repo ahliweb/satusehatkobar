@@ -99,7 +99,7 @@ Detail agenda, ST, surat, dan pratinjau cetak menyebut daftar induknya di jejak 
 16. Formulir di halaman tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Dialog boleh ditutup selama dikirim; jawabannya tetap sampai (aturan 13). Isian yang belum disimpan tetap ada saat bagiannya digambar ulang, dan baris daftar tetap ada bila lanjutannya gagal dimuat. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
 17. Teks yang ditempel dibersihkan dari karakter tak terlihat di depan penulisnya, dan jumlahnya disebut di bawah isian itu (ALG-013). Membatalkannya dengan papan ketik tetap berfungsi, dan teks biasa masuk apa adanya tanpa pemberitahuan. Karakter tak terlihat yang masuk dengan cara lain ditolak server, dan penolakannya menunjuk isian serta posisinya.
 18. Teks beberapa baris (keterangan agenda, uraian tugas, dasar penugasan, dan alasan) tampil dengan baris yang sama seperti saat ditulis, di layar maupun di surat cetak. Kata yang lebih lebar dari layar, misalnya tautan, dipatahkan, sehingga halaman tidak bergeser ke samping.
-19. Layar hanya menyatakan yang pasti saat itu. Bagian yang masih dibaca disebut sedang dimuat, bukan gagal. Persiapan sebuah tindakan tampil bersama tindakannya, jadi hanya kepada yang dapat melakukannya saat itu. Langkah yang belum dimulai tidak disebut menunggu keputusan. Angka ditulis seperti orang menulisnya: "2 hari", bukan "2.00 hari".
+19. Layar hanya menyatakan yang pasti saat itu. Bagian yang masih dibaca disebut sedang dimuat, bukan gagal. Persiapan sebuah tindakan tampil bersama tindakannya, jadi hanya kepada yang dapat melakukannya saat itu. Langkah yang belum dimulai tidak disebut menunggu keputusan. Angka ditulis seperti orang menulisnya: "2 hari", bukan "2.00 hari". Hasil hitungan atau pemeriksaan hanya tampil selama yang dihitung atau diperiksa belum berubah: baris biaya yang sedang diubah tidak lagi menyebut jumlah lamanya, dan pemeriksaan bentrok yang diulang tidak menampilkan hasil yang lalu.
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -198,7 +198,7 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 
 ### 2026-12-24 - v0.3.17
 
-- Bagian 3, aturan 19 yang baru: layar hanya menyatakan yang pasti saat itu (REQ-026, #301).
+- Bagian 3, aturan 19 yang baru: layar hanya menyatakan yang pasti saat itu (REQ-009, REQ-010, REQ-026, #301).
 - Bagian 3, aturan 1: tindakan utamanya adalah langkah berikutnya menurut keadaan objeknya dan pembacanya. Di UI-03 itu Ajukan, Konfirmasi, atau Buat ST (REQ-002, #301).
 - Bagian 2: persiapan penerbitan tampil bersama formulirnya, pratinjau cetak menyebut pelaksana setiap SPD, dan jejak halaman menyebut daftar induknya. Pengguna belum mengujinya.
 

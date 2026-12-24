@@ -19,8 +19,9 @@
  *   remembers things is not the order of the form.
  * - **Costs are the server's arithmetic (REQ-009).** A cost line is typed as a
  *   quantity and a unit price; the amount of a line and the total are what the
- *   server returned, shown as text. The screen never multiplies and never sends an
- *   amount (TST-009-1, TST-009-2).
+ *   server returned, shown as text, the amount only while its line says what was
+ *   saved. The screen never multiplies and never sends an amount (TST-009-1,
+ *   TST-009-2).
  * - **Costs are for those who work with them (REQ-034).** A reader without the
  *   permission to read costs sees only that the order has cost or has none
  *   (TST-034-1); a refusal of the cost read is worded, not hidden (TST-034-2).

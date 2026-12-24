@@ -58,7 +58,7 @@ Setiap irisan dikerjakan berurutan: layar terhadap mock (11.1), server dan datab
 | Susulan agenda | REQ-002, REQ-004, REQ-005 | S1/46 layar agenda menawarkan tindakan yang pasti ditolak server (#294) | M | S1/45 |
 | Susulan agenda | REQ-001, REQ-005, REQ-006 | S1/47 formulir agenda dan ST memuat unit yang pasti ditolak server (#296) | M | S1/46 |
 | Susulan penerbitan surat | REQ-023, REQ-024, REQ-026 | S1/48 surat dari ST berbiaya dengan dua pelaksana atau lebih tidak dapat terbit (#299) | S | S1/19 |
-| Susulan layar | REQ-002, REQ-009, REQ-014, REQ-026 | S1/49 layar yang menyatakan hal yang tidak benar pada saat itu (#301) | S | S1/48 |
+| Susulan layar | REQ-002, REQ-009, REQ-010, REQ-014, REQ-026 | S1/49 layar yang menyatakan hal yang tidak benar pada saat itu (#301) | S | S1/48 |
 
 ## Fase E1: setelah Gerbang 9 slice E1
 
@@ -110,7 +110,7 @@ Tujuan satu kalimat, REQ dan TST yang dipenuhi, kriteria penerimaan, yang tidak 
 
 ### 2026-12-24 - v0.3.21
 
-- Fase S1: S1/49 layar yang menyatakan hal yang tidak benar pada saat itu (REQ-002, REQ-009, REQ-014, REQ-026, #301).
+- Fase S1: S1/49 layar yang menyatakan hal yang tidak benar pada saat itu (REQ-002, REQ-009, REQ-010, REQ-014, REQ-026, #301).
 
 ### 2026-12-24 - v0.3.20
 

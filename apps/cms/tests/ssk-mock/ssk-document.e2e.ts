@@ -514,9 +514,12 @@ test.describe("UI-08: issuing the letters", () => {
       201,
       ok({ documents: lettersOfAll() })
     );
+    // The order cannot be read again at that moment, so the page still holds it as approved.
+    await forceError(page, "GET", ORDER_PATH, 500, "INTERNAL_ERROR");
     await page.locator("#ssk-doc-issue-send").click();
     await expect(page.locator("[data-ssk-number]")).toHaveCount(4);
     await expect(page.locator("#ssk-doc-checks")).toHaveCount(0);
+    await expect(page.locator("#ssk-doc-issue-form")).toHaveCount(0);
   });
 
   test("an order that ended without letters is not prepared for any", async ({

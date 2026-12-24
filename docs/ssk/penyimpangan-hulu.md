@@ -203,7 +203,7 @@ Modul `ssk` aditif, tetapi beberapa registri dan uji milik hulu di `apps/cms` ha
 | `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 771.800 B (terukur 771.602 B) beserta satu paragraf docblock; selisih 313 B: pemuat pilihan unit yang kini dipakai bersama oleh ketiga formulir, dan kalimat tentang unit yang ditutup dan akun tanpa unit | S1/47 (#296) |
 | `apps/cms/locales/en.po`, `id.po`, `apps/cms/src/lib/i18n/catalogs/id.generated.ts` | Tiga msgid: akun yang tidak tercatat bekerja di unit yang aktif, di formulir agenda dan di formulir ST, dan unit agenda yang sudah tidak aktif | S1/47 (#296) |
 | `apps/cms/openapi/awcms-public-api.openapi.yaml`, `apps/cms/docs/awcms/api-reference.md`, `apps/cms/fixtures/api-contract/contract-fixtures.json` | Hasil bangkitan: saringan baru pada daftar unit, dan satu isian baru pada jawaban API agenda | S1/47 (#296) |
-| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 772.300 B (terukur 772.104 B) beserta satu paragraf docblock; selisih 502 B: nama pelaksana SPD di pratinjau cetak, layar surat yang membaca templat dan penanda tangan hanya bagi yang dapat menerbitkan, dan angka ST yang tampil seperti orang menulisnya | S1/49 (#301) |
+| `apps/cms/scripts/client-asset-budget.ts` | `APP_BUDGET_BYTES` naik menjadi 772.400 B (terukur 772.251 B) beserta satu paragraf docblock; selisih 649 B: nama pelaksana SPD di pratinjau cetak, layar surat yang membaca templat dan penanda tangan hanya bagi yang dapat menerbitkan, angka ST yang tampil seperti orang menulisnya, dan jumlah biaya yang tampil selama barisnya belum diubah | S1/49 (#301) |
 
 Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`, `module-composition-inventory.json`, `PROJECT_STATE*` untuk jumlah layar), `PROJECT_STATE*`, `fixtures/api-contract/contract-fixtures.json`, bundel OpenAPI) dibangkitkan ulang, tidak digabung dengan tangan.
 
@@ -211,7 +211,7 @@ Berkas hasil bangkitan (`docs/awcms/*` inventaris (termasuk `repo-inventory.md`,
 
 ### 2026-12-24 - v0.51.0
 
-- Baris S1/49 (#301): `APP_BUDGET_BYTES` 772.300 B.
+- Baris S1/49 (#301): `APP_BUDGET_BYTES` 772.400 B.
 
 ### 2026-12-24 - v0.50.0
 
