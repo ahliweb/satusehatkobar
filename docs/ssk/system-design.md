@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.1.14`
+- Version: `v0.1.15`
 - Last updated: `2026-12-25`
-- Changeset: `Bagian 5 dan 6: JIT mati selama transaksi SSK, dan yang terukur pada satu tahun data (NFR-01, #307). Sebelumnya: Lapis API: cakupan agenda seorang pejabat juga mengikuti register pejabat (OD-31, #292). Sebelumnya: Bagian 9: berkas surat yang dicabut tidak dihitung menunggu (REQ-027, #290). Sebelumnya: Bagian 4.4: pindaian ST yang bersih juga menandatangani ST-nya (REQ-027, #288). Sebelumnya: Bagian 4.5: isi Beranda (REQ-082, #283). Sebelumnya: Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
+- Changeset: `Bagian 5 dan 6: permintaan menyebut ST yang dituju, dan yang tersisa sesudah bertahun-tahun (NFR-01, #308). Sebelumnya: Bagian 5 dan 6: JIT mati selama transaksi SSK, dan yang terukur pada satu tahun data (NFR-01, #307). Sebelumnya: Lapis API: cakupan agenda seorang pejabat juga mengikuti register pejabat (OD-31, #292). Sebelumnya: Bagian 9: berkas surat yang dicabut tidak dihitung menunggu (REQ-027, #290). Sebelumnya: Bagian 4.4: pindaian ST yang bersih juga menandatangani ST-nya (REQ-027, #288). Sebelumnya: Bagian 4.5: isi Beranda (REQ-082, #283). Sebelumnya: Bagian 1, 4.4, dan 7: pindaian di bucket privat, dan urutan unggah menurut kode (ADR-SSK-0015). Sebelumnya: Bagian 1, 4.4, 7, dan 10: pemindai clamd menurut kode (ADR-SSK-0008). Sebelumnya: Bagian 1: ekspor keluar sebagai komponen dengan peran basis data sendiri (ADR-SSK-0016). Sebelumnya: Bagian 3 dan 8: S1 sudah dibangun dan staging sudah dipasang; pernyataan lama dikoreksi. Sebelumnya: Bagian 10: batas memori dan jam cadangan ditulis sebagai langkah operator di runbook-operasi.md (S1/26); nilainya tetap menunggu pemilik. Sebelumnya: Bagian 9 dan 10: metrik S1 ada (S1/25), keadaan nyata tiap baris, celah kesiapan dan metrik. Sebelumnya: Bagian 3: kerangka modul, izin, dan dua lapis otorisasi dibangun (S1/01). Sebelumnya: Pemantauan: batas tunggu bawaan 2 hari kerja (OD-07). Sebelumnya: Bagian 8: alamat lingkungan ssk.dinkes.top dan ssk-staging.dinkes.top beserta variabel yang diisi saat pemasangan. Sebelumnya: versi awal: komponen, alur, transaksi, akses mitra, TTE, SRIKANDI, kapasitas, kegagalan, dan celah platform.`
 
 Dokumen ini menjelaskan bagaimana slice S1, E1, dan E2 dibangun dan dijalankan. Tujuan dan batasnya ada di [blueprint.md](blueprint.md), tabelnya di [data-model.md](data-model.md), aturannya di [algoritma.md](algoritma.md). **Slice S1 sudah dibangun (S1/01 sampai S1/26); E1, E2, dan T1 belum.** Keadaan nyata tiap bagian ada di [status.md](status.md). Yang ditandai "platform" sudah ada di repo ini dan sudah diperiksa di kodenya.
 
@@ -243,6 +243,8 @@ Tingkat isolasi `READ COMMITTED`. Ketepatan dijaga kunci dan batasan unik, bukan
 
 **Tanpa kompilasi JIT.** Setiap transaksi yang membuka konteks pelaku SSK mematikan kompilasi JIT PostgreSQL untuk transaksi itu (#307). Aturan akses per baris membaca tabel SSK lain yang juga beraturan, sehingga perkiraan biaya kuerinya melewati batas JIT. Pada satu tahun data, p95 antrean persetujuan seorang kepala 2,4 sampai 3,3 detik dengan JIT dan 0,3 detik tanpanya. Setelan server tidak disentuh.
 
+**Permintaan menyebut apa yang dituju.** Aturan akses mencocokkan setiap baris dengan daftar ID ST yang dibawa konteks pelaku. Untuk seorang pejabat, sesudah beberapa tahun, isinya ribuan ST yang pernah ia tangani, dan PostgreSQL menelusurinya sekali lagi untuk setiap aturan di sebuah kueri (#308). Karena itu permintaan tentang satu ST atau satu langkah hanya membawa ID ST itu, dan antrean persetujuan hanya ST yang langkahnya terbuka. Daftar ST menentukan dulu ST mana yang ada di halamannya, lalu membaca isinya dengan ID halaman itu saja. Penyempitan ini hanya dapat mengurangi ID yang dibawa; yang boleh dilihat tetap ditentukan aturan yang sama.
+
 ## 6. Kapasitas
 
 Beban di bawah berasal dari asumsi konsep lama (OD-12), **bukan pengukuran**.
@@ -260,7 +262,7 @@ Beban di bawah berasal dari asumsi konsep lama (OD-12), **bukan pengukuran**.
 
 Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk transaksi penting. Pada lonjakan di atas, yang terpakai kurang dari satu. Satu server dengan 4 vCPU, RAM 12 GB, dan disk 200 GB cukup sebagai titik awal; 4 GB di antaranya untuk pemindai. Angka ini diuji di staging sebelum dipakai.
 
-**Yang sudah terukur, di mesin kerja dan bukan di staging** ([hasil-uji-beban.md](hasil-uji-beban.md)): pada satu tahun data, lonjakan 15 permintaan per detik dijawab dengan p95 112 dan 211 ms pada dua jalan, tanpa penolakan.
+**Yang sudah terukur, di mesin kerja dan bukan di staging** ([hasil-uji-beban.md](hasil-uji-beban.md)): lonjakan 15 permintaan per detik dijawab tanpa penolakan, dengan p95 112 dan 211 ms pada satu tahun data dan 303 dan 255 ms pada lima tahun, masing-masing dua jalan.
 
 **Tambahan E1.** Jumlah RT di kabupaten belum diketahui. Dengan andaian 1.000 akun yang masing-masing membuka jadwal dua kali seminggu dan lima permintaan per kunjungan, tambahannya sekitar 1.400 permintaan per hari, atau kurang dari 10% beban di atas. Yang bertambah berarti adalah pekerjaan admin mengelola akun, bukan beban server.
 
@@ -269,7 +271,7 @@ Platform menyediakan 8 koneksi serentak untuk kerja interaktif dan 10 untuk tran
 1. **Penyimpanan pindaian**, terutama bila operator memindai berwarna. Tindakan: panduan 200 dpi hitam putih, batas 10 MB.
 2. **Memori pemindai.** Tindakan: pindahkan ke server lain; hanya `jobs` yang memanggilnya.
 3. **Antrean kerja interaktif**, pada sekitar 160 permintaan per detik dengan asumsi waktu database 50 milidetik, atau sekitar 10 kali lonjakan di atas. Pada satu tahun data di mesin kerja yang sibuk, antreannya sudah penuh ketika yang terlayani 31 sampai 47 per detik.
-4. **Waktu jawab layar pejabat**, sesudah beberapa tahun data, karena setiap permintaannya membawa ID semua ST yang pernah ia tangani (#308).
+4. **Daftar ST, surat, dan buku nomor seorang pejabat**, karena permintaannya tetap membawa ID semua ST yang pernah ia tangani (#308). Pada lima tahun data p95-nya 212 sampai 436 ms. Di atas 20.000 ST per pejabat, yang tertua tidak tampil dan suratnya tidak dapat ia buka atau cabut. Batas ini tidak mengenai admin lembaga, operator surat, dan auditor.
 
 Memecah aplikasi menjadi beberapa layanan tidak menyelesaikan satu pun dari keempatnya.
 
@@ -368,6 +370,10 @@ Ditemukan dengan memeriksa kode platform, bukan dokumennya. Empat baris terakhir
 - **OD-17.** Bila naskah elektronik hanya boleh dibuat di SRIKANDI, jalur TTE dan pembuat PDF tidak dibangun. Jalur SRIKANDI tidak terpengaruh.
 
 ## Changelog
+
+### 2026-12-25 - v0.1.15
+
+- Bagian 5: permintaan tentang satu ST, satu langkah, atau antrean hanya membawa ID ST yang dituju. Bagian 6: yang terukur pada lima tahun data, dan yang tersisa bagi seorang pejabat sesudahnya (NFR-01, #308).
 
 ### 2026-12-25 - v0.1.14
 

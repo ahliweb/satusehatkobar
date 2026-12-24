@@ -87,7 +87,8 @@ const OFFICIAL_KEYS = [
   "ssk.duty_orders.read",
   "ssk.duty_costs.read",
   "ssk.duty_decisions.approve",
-  "ssk.duty_decisions.reject"
+  "ssk.duty_decisions.reject",
+  "ssk.documents.read"
 ] as const;
 const OPERATOR_KEYS = [
   "ssk.units.read",
@@ -658,10 +659,10 @@ type Who = { lab: Lab; user: User; random: () => number };
 
 /**
  * The reads of each role, with the weight of each in that role's traffic. They are the
- * list and detail reads of the screens in S1 (`docs/ssk/ux.md`): the home and the queue
- * of an official, the lists, the detail and the executor picker of an employee, the
- * letters of the letter office. Weights are a judgement, stated here and in the report,
- * not a measured mix.
+ * list and detail reads of the screens in S1 (`docs/ssk/ux.md`): the home, the queue and
+ * the letters of an official, the lists, the detail and the executor picker of an
+ * employee, the letters of the letter office. Weights are a judgement, stated here and in
+ * the report, not a measured mix.
  */
 const READS: Record<Role, Read[]> = {
   employee: [
@@ -739,6 +740,31 @@ const READS: Record<Role, Read[]> = {
       operation: "agendas:waiting",
       weight: 0,
       path: () => "/api/v1/ssk/agendas?awaitingMe=true&limit=50"
+    },
+    {
+      operation: "duty-orders:search",
+      weight: 0,
+      path: () => "/api/v1/ssk/duty-orders?limit=25&search=Contoh"
+    },
+    {
+      operation: "duty-orders:documents",
+      weight: 0,
+      path: (who) => orderPath(who, "/documents")
+    },
+    {
+      operation: "documents:get",
+      weight: 0,
+      path: (who) => documentPath(who, "")
+    },
+    {
+      operation: "documents:print",
+      weight: 0,
+      path: (who) => documentPath(who, "/print")
+    },
+    {
+      operation: "document-numbers:list",
+      weight: 0,
+      path: () => "/api/v1/ssk/document-numbers?limit=25"
     }
   ],
   operator: [

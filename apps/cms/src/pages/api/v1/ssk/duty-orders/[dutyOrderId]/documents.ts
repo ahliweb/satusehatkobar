@@ -47,7 +47,8 @@ export const GET = defineTenantRoute<ListPrepared>({
     const ctx = await enterSskActorContext(tx, {
       tenantId,
       tenantUserId: actor,
-      permissionKey: "ssk.documents.read"
+      permissionKey: "ssk.documents.read",
+      about: { dutyOrderId: prepared.dutyOrderId }
     });
     const documents = await listDocumentsOfOrder(tx, ctx, prepared.dutyOrderId);
 
