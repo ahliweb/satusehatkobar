@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.13`
+- Version: `v0.3.14`
 - Last updated: `2026-12-24`
-- Changeset: `ALG-007 butir 8 baru: unit yang dapat dipilih untuk agenda atau ST baru. ALG-001: unitActive pada jawaban agenda (REQ-001, REQ-005, REQ-006, #296). Sebelumnya: ALG-001: yang disebut jawaban agenda tentang pembacanya (REQ-002, REQ-005, #294). Sebelumnya: ALG-007 butir 7 baru: unit yang dipimpin menurut register pejabat (REQ-003, OD-31, #292). Sebelumnya: ALG-002 butir 6 dan garis waktu: kapan dan oleh siapa ST menjadi ditandatangani (REQ-027, #288). Sebelumnya: ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
+- Changeset: `ALG-004: pemeriksaan buku nomor saat transaksi penerbitan ditutup (REQ-026, #299). Sebelumnya: ALG-007 butir 8 baru: unit yang dapat dipilih untuk agenda atau ST baru. ALG-001: unitActive pada jawaban agenda (REQ-001, REQ-005, REQ-006, #296). Sebelumnya: ALG-001: yang disebut jawaban agenda tentang pembacanya (REQ-002, REQ-005, #294). Sebelumnya: ALG-007 butir 7 baru: unit yang dipimpin menurut register pejabat (REQ-003, OD-31, #292). Sebelumnya: ALG-002 butir 6 dan garis waktu: kapan dan oleh siapa ST menjadi ditandatangani (REQ-027, #288). Sebelumnya: ALG-002: isi garis waktu ST. ALG-003: nama pejabat yang disebut garis waktu (REQ-013, #287). Sebelumnya: ALG-013 baru: teks isian, bentuk baku, dan karakter yang ditolak (REQ-081, #276). Sebelumnya: ALG-009 butir 1 dan 13: logo daerah dan logo UPTD pada kop surat (REQ-080, #251). Sebelumnya: ALG-006: sumber dana dan kode rekening harus aktif di daftar bersama saat disimpan dan saat diajukan (REQ-079, #260). ALG-009 butir 10: yang dicetak kodenya. Sebelumnya: ALG-007 butir 6: unit pegawai adalah unit pada masa kerja yang mencakup hari ini (REQ-033, #254). Sebelumnya: ALG-009 butir 12: jabatan mana yang dicetak (REQ-078, #249). Sebelumnya: ALG-009: isi ST, sepuluh baris formulir SPD, delapan bagian halaman belakang, akun tanpa jumlah uang, dan isian yang dicetak titik-titik (#250). Sebelumnya: ALG-003: penyetuju kepala UPTD yang bertugas tidak lagi berlabel usulan (OD-06). Sebelumnya: ALG-003 dan ALG-002: bagaimana keputusan dijalankan di kode (S1/16): wewenang dibaca ulang, kapasitas tercatat, urutan kunci, dan ST keluar dari peninjauan hanya lewat keputusan. Sebelumnya: ALG-012: foto tamu wajib (butir 3), tidak dikoreksi (butir 11), dan kolom foto pada tabel siapa melihat apa (butir 12); butir 13 penghapusan foto lebih dulu. Sebelumnya: ALG-012 buku tamu, QR, dan kata sandi titik.`
 
 Spesifikasi lengkap (status, syarat, invarian) wajib di sini karena slice S1 menyangkut uang, perubahan status, dan konkurensi. Kode galat mengikuti `kontrak/openapi.yaml`.
 
@@ -113,7 +113,7 @@ Dalam transaksi penerbitan:
 4. Untuk SPD, ulangi per pelaksana menurut `sort_no`.
 5. Bekukan cuplikan, hitung sidik jari, dan simpan dokumen.
 
-Bila transaksi gagal, pencacah ikut batal sehingga tidak ada nomor yang hilang. Pencabutan mengubah status nomor menjadi `void` dan tidak menurunkan pencacah. Tahun mengikuti tanggal WIB saat terbit.
+Bila transaksi gagal, pencacah ikut batal sehingga tidak ada nomor yang hilang. Saat transaksi ditutup, basis data memeriksa setiap deret yang pencacahnya diubah transaksi itu: pencacahnya harus sama dengan nomor tertinggi deret itu di buku nomor. Yang dibandingkan adalah pencacah pada akhir transaksi, karena satu penerbitan mengambil satu nomor SPD untuk setiap pelaksana dari deret yang sama. Pencabutan mengubah status nomor menjadi `void` dan tidak menurunkan pencacah. Tahun mengikuti tanggal WIB saat terbit.
 
 Perbup 7/2025 Pasal 22 menyerahkan penomoran ke aturan lain, sehingga pola resmi belum diketahui (OD-03). Contoh di dokumen dan prototipe berawalan `CONTOH/` supaya tidak disangka nomor sah.
 
@@ -339,6 +339,10 @@ Berlaku untuk setiap teks yang diterima SSK: semua teks di badan JSON, kata kunc
 6. **Badan permintaan** wajib UTF-8 yang utuh dan paling dalam delapan tingkat. Urutan bita yang rusak ditolak seperti JSON yang rusak.
 
 ## Changelog
+
+### 2026-12-24 - v0.3.14
+
+- ALG-004: pemeriksaan buku nomor saat transaksi penerbitan ditutup membandingkan nomor tertinggi dengan pencacah pada akhir transaksi, supaya satu penerbitan dapat mengambil beberapa nomor SPD (REQ-026, #299).
 
 ### 2026-12-24 - v0.3.13
 

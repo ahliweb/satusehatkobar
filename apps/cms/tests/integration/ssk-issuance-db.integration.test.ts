@@ -71,6 +71,7 @@ import {
   dayAt,
   employmentOf,
   endEmployment,
+  endRequest,
   enter,
   fill,
   hire,
@@ -271,17 +272,24 @@ async function approvedOrder(
   return approve(tx, order, options.withCost);
 }
 
+/** Of a test whose own COMMIT ends the request, and so has to run the rules kept for it. */
+const COMMITS = { commits: true };
+
 async function issue(
   tx: Bun.TransactionSQL,
   order: { id: string; rowVersion: number },
-  by = world.users.operatorDinas
+  by = world.users.operatorDinas,
+  { commits } = { commits: false }
 ): Promise<IssueOutcome> {
   const ctx = await enter(tx, by, "ssk.documents.publish");
-
-  return issueDocuments(tx, ctx, order.id, {
+  const result = await issueDocuments(tx, ctx, order.id, {
     datedOn: DATED_ON,
     rowVersion: order.rowVersion
   });
+
+  if (!commits) await endRequest(tx);
+
+  return result;
 }
 
 async function issued(
@@ -302,11 +310,15 @@ async function revoke(
   tx: Bun.TransactionSQL,
   by: string,
   documentId: string,
-  reason = REASON
+  reason = REASON,
+  { commits } = { commits: false }
 ) {
   const ctx = await enter(tx, by, "ssk.documents.revoke");
+  const result = await revokeDocument(tx, ctx, documentId, reason);
 
-  return revokeDocument(tx, ctx, documentId, reason);
+  if (!commits) await endRequest(tx);
+
+  return result;
 }
 
 /** What the timeline of an order says about its letters, as its creator reads it. */
@@ -600,6 +612,83 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
         ]);
       });
     });
+
+    test("TST-026-1: the ST and the three SPD are kept once their issue commits, and one committed revocation ends them all", async () => {
+      // As in production: every request is a transaction of its own that is closed.
+      const request = <T>(fn: (tx: Bun.TransactionSQL) => Promise<T>) =>
+        withTenantOrThrow(getRuntimeSql(), TENANT, fn);
+      const executors: string[] = [];
+
+      // People of its own: an order that a failure here leaves behind stops no other test.
+      for (const last of [1, 2, 3]) {
+        const person = await seedPerson({
+          name: `Pegawai Contoh Bertiga 0${last}`,
+          officeCode: "bidang",
+          roles: ["ssk_pegawai"],
+          employeeNo: `9970004${last}`
+        });
+
+        executors.push(person.employmentId);
+      }
+
+      const order = await request((tx) =>
+        approvedOrder(tx, {
+          withCost: true,
+          executors,
+          title: "Perjalanan Contoh Bertiga"
+        })
+      );
+      const result = await request((tx) =>
+        issue(tx, order, world.users.operatorDinas, COMMITS)
+      );
+
+      if (result.outcome !== "ok") {
+        throw new Error(`issue refused: ${JSON.stringify(result)}`);
+      }
+
+      const kept = async () =>
+        (await getAdminSql()`
+          SELECT d.document_type, d.status, n.status AS number_status,
+                 (n.value - min(n.value) OVER (PARTITION BY n.sequence_id))::int AS step,
+                 (s.last_value = max(n.value) OVER (PARTITION BY n.sequence_id)) AS counter_is_highest
+          FROM awcms_ssk_documents d
+          JOIN awcms_ssk_document_numbers n ON n.id = d.number_id
+          JOIN awcms_ssk_number_sequences s ON s.id = n.sequence_id
+          WHERE d.duty_order_id = ${order.id}::uuid
+          ORDER BY d.document_type DESC, n.value
+        `) as Record<string, unknown>[];
+      const letters = (status: string, numberStatus: string) =>
+        (
+          [
+            ["st", 0],
+            ["spd", 0],
+            ["spd", 1],
+            ["spd", 2]
+          ] as const
+        ).map(([documentType, step]) => ({
+          document_type: documentType,
+          status,
+          number_status: numberStatus,
+          step,
+          counter_is_highest: true
+        }));
+
+      expect(await kept()).toEqual(letters("issued", "issued"));
+
+      // Revoking the ST ends the three SPD and the order with it, in one transaction.
+      const revoked = await request((tx) =>
+        revoke(tx, world.users.kadis, result.documents[0]!.id, REASON, COMMITS)
+      );
+
+      expect(revoked.outcome).toBe("ok");
+      expect(await kept()).toEqual(letters("revoked", "void"));
+
+      const rows = (await getAdminSql()`
+        SELECT status FROM awcms_ssk_duty_orders WHERE id = ${order.id}::uuid
+      `) as { status: string }[];
+
+      expect(rows[0]!.status).toBe("revoked");
+    });
   });
 
   // --- TST-023 ------------------------------------------------------------------------------
@@ -617,7 +706,9 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
       ];
       const results = await Promise.all(
         orders.map((order) =>
-          withTenantOrThrow(getRuntimeSql(), TENANT, (tx) => issue(tx, order))
+          withTenantOrThrow(getRuntimeSql(), TENANT, (tx) =>
+            issue(tx, order, world.users.operatorDinas, COMMITS)
+          )
         )
       );
 
@@ -1945,6 +2036,27 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           },
           /NUMBER_GAP/
         );
+      });
+    });
+
+    test("a series that the session cannot read when the transaction closes is refused, not passed over", async () => {
+      await rolledBack(async (tx) => {
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await sequenceOf(tx, world.users.operatorDinas);
+
+        // The number book is out of reach of an employee: the check has nothing to compare.
+        await enter(tx, world.users.creatorBidang, "ssk.duty_orders.read");
+        await refusedInSavepoint(
+          tx,
+          async (sp) => {
+            await sp`SET CONSTRAINTS ALL IMMEDIATE`;
+          },
+          /NUMBER_GAP/
+        );
+
+        // The one who took the number closes the same series.
+        await enter(tx, world.users.operatorDinas, "ssk.documents.publish");
+        await endRequest(tx);
       });
     });
 
