@@ -141,6 +141,8 @@ paths:
                       lastReason: null
                       activeDutyOrders: 1
                       createdByMe: false
+                      mayDecide: false
+                      mayCreateDutyOrder: true
                       rowVersion: 3
                   nextCursor: null
                 meta:
@@ -257,6 +259,8 @@ paths:
                   lastReason: null
                   activeDutyOrders: 0
                   createdByMe: true
+                  mayDecide: false
+                  mayCreateDutyOrder: true
                   rowVersion: 1
                 meta:
                   correlationId: corr-contoh-0001
@@ -355,6 +359,7 @@ paths:
         - REQ-002
         - REQ-003
         - REQ-004
+        - REQ-005
       parameters:
         - name: agendaId
           in: path
@@ -402,6 +407,8 @@ paths:
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: false
+                  mayDecide: false
+                  mayCreateDutyOrder: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -535,6 +542,8 @@ paths:
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: true
+                  mayDecide: false
+                  mayCreateDutyOrder: true
                   rowVersion: 2
                 meta:
                   correlationId: corr-contoh-0001
@@ -718,6 +727,8 @@ paths:
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: true
+                  mayDecide: false
+                  mayCreateDutyOrder: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -901,6 +912,8 @@ paths:
                   lastReason: null
                   activeDutyOrders: 1
                   createdByMe: false
+                  mayDecide: true
+                  mayCreateDutyOrder: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -1105,6 +1118,8 @@ paths:
                     at: 2027-01-20T03:15:00Z
                   activeDutyOrders: 1
                   createdByMe: false
+                  mayDecide: true
+                  mayCreateDutyOrder: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -1294,6 +1309,8 @@ paths:
                     at: 2027-01-22T02:00:00Z
                   activeDutyOrders: 0
                   createdByMe: true
+                  mayDecide: false
+                  mayCreateDutyOrder: true
                   rowVersion: 3
                 meta:
                   correlationId: corr-contoh-0001
@@ -15481,6 +15498,8 @@ components:
         - lastReason
         - activeDutyOrders
         - createdByMe
+        - mayDecide
+        - mayCreateDutyOrder
         - rowVersion
       properties:
         id:
@@ -15528,6 +15547,12 @@ components:
         createdByMe:
           type: boolean
           description: "true bila pembaca membuat agenda ini; pembuatnya tidak mengonfirmasinya (SOD-07) dan hanya pembuatnya mengubah drafnya."
+        mayDecide:
+          type: boolean
+          description: "true bila pembaca pejabat yang memutuskan agenda unit ini: ia memegang jabatan yang berlaku di unit itu, dan izin memutuskannya menjangkau unit itu (ALG-001). Tidak bergantung pada status, dan pembuatnya tetap tidak mengonfirmasinya (SOD-07)."
+        mayCreateDutyOrder:
+          type: boolean
+          description: "true bila izin pembaca untuk membuat ST menjangkau unit agenda ini. ST tetap hanya dibuat dari agenda yang dikonfirmasi."
         rowVersion:
           type: integer
     AgendaReason:

@@ -7,10 +7,10 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ | Layar | Ancaman | Aturan | Tes | Operasi |
 | --- | --- | --- | --- | --- | --- |
 | REQ-001 | UI-02, UI-03 | tidak ada | ALG-001 | TST-001-1, TST-001-2 | `sskAgendaCreate`, `sskAgendaUpdate` |
-| REQ-002 | UI-02, UI-03 | THR-004 | ALG-001 | TST-002-1, TST-002-2, TST-002-3, TST-002-4, TST-002-5 | `sskAgendaList`, `sskAgendaGet`, `sskAgendaPropose`, `sskAgendaConfirm`, `sskAgendaReturn` |
+| REQ-002 | UI-02, UI-03 | THR-004 | ALG-001 | TST-002-1, TST-002-2, TST-002-3, TST-002-4, TST-002-5, TST-002-6 | `sskAgendaList`, `sskAgendaGet`, `sskAgendaPropose`, `sskAgendaConfirm`, `sskAgendaReturn` |
 | REQ-003 | UI-02 | THR-001 | ALG-007 | TST-003-1, TST-003-2, TST-003-3, TST-003-4 | `sskAgendaList`, `sskAgendaGet` |
 | REQ-004 | UI-03 | tidak ada | ALG-001 | TST-004-1, TST-004-2, TST-004-3, TST-004-4 | `sskAgendaGet`, `sskAgendaCancel` |
-| REQ-005 | UI-03, UI-05, UI-06, UI-07 | tidak ada | ALG-002 | TST-005-1, TST-005-2, TST-005-3, TST-005-4 | `sskDutyOrderCreate`, `sskDutyOrderGet` |
+| REQ-005 | UI-03, UI-05, UI-06, UI-07 | tidak ada | ALG-002 | TST-005-1, TST-005-2, TST-005-3, TST-005-4, TST-005-5 | `sskAgendaGet`, `sskDutyOrderCreate`, `sskDutyOrderGet` |
 | REQ-006 | UI-05 | tidak ada | ALG-002 | TST-006-1, TST-006-2 | `sskDutyOrderCreate`, `sskDutyOrderUpdate` |
 | REQ-007 | UI-05 | THR-002 | ALG-002, ALG-007 | TST-007-1, TST-007-2, TST-007-3, TST-007-4 | `sskDutyOrderUpdate`, `sskStaffSearch` |
 | REQ-008 | UI-05 | tidak ada | ALG-005 | TST-008-1, TST-008-2 | `sskDutyOrderUpdate` |
