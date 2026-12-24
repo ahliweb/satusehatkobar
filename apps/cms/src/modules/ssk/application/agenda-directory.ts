@@ -15,6 +15,8 @@
  *
  * Reads are narrowed to the scope of the caller's permission with an explicit
  * predicate (the API's own copy of the rule); row level security is the second.
+ * Every agenda says what its reader may do with it (`mayDecide`,
+ * `mayCreateDutyOrder`), so that a screen offers what the server accepts.
  */
 import {
   encodeKeysetCursor,
@@ -51,6 +53,10 @@ export type AgendaView = {
   lastReason: AgendaReasonView | null;
   activeDutyOrders: number;
   createdByMe: boolean;
+  /** The caller decides on the agendas of this unit; its creator still does not confirm it. */
+  mayDecide: boolean;
+  /** The caller creates duty orders for this unit; the agenda still has to be confirmed. */
+  mayCreateDutyOrder: boolean;
   rowVersion: number;
 };
 
@@ -70,6 +76,8 @@ type AgendaRow = {
   status_since: Date | string;
   row_version: number;
   created_by: string;
+  may_decide: boolean;
+  may_create_duty_order: boolean;
   active_orders: number | string;
   last_reason: string | null;
   last_reason_at: Date | string | null;
@@ -112,15 +120,19 @@ function toView(row: AgendaRow, actorId: string): AgendaView {
         : null,
     activeDutyOrders: Number(row.active_orders),
     createdByMe: row.created_by === actorId,
+    mayDecide: row.may_decide,
+    mayCreateDutyOrder: row.may_create_duty_order,
     rowVersion: Number(row.row_version)
   };
 }
 
-function agendaColumns(tx: Bun.SQL) {
+function agendaColumns(tx: Bun.SQL, ctx: SskActorContext) {
   return tx`
     a.id, a.unit_id, o.office_name AS unit_name, u.org_level, u.letter_code,
     a.title, a.description, a.starts_at, a.ends_at, a.location_text,
     a.region_code, a.status, ev.status_since, a.row_version, a.created_by,
+    ${decidedByCaller(tx, ctx)} AS may_decide,
+    ${agendaScope(tx, ctx, reachOf(ctx, "ssk.duty_orders.create"))} AS may_create_duty_order,
     cardinality(awcms_ssk_agenda_active_order_codes(a.id)) AS active_orders,
     r.reason AS last_reason, r.created_at AS last_reason_at,
     r.created_by AS last_reason_by
@@ -170,6 +182,18 @@ function agendaScope(
 }
 
 /**
+ * The agendas of the units on which the caller decides: an office there now, within the reach
+ * of `ssk.agendas.approve`. `moveAgenda` asks the same of whoever confirms, returns or, without
+ * being its creator, cancels one.
+ */
+function decidedByCaller(tx: Bun.SQL, ctx: SskActorContext) {
+  return tx`(
+    ${agendaScope(tx, ctx, reachOf(ctx, "ssk.agendas.approve"))}
+    AND awcms_ssk_is_unit_officer(a.tenant_id, a.unit_id, ${ctx.actorId}::uuid)
+  )`;
+}
+
+/**
  * The agendas on which the caller has the next move (REQ-082): a proposal, for the office
  * holders of its unit but not for the one who wrote it (SOD-07), and a draft that was sent
  * back, for its creator. A draft carries a reason only when it was sent back.
@@ -178,8 +202,7 @@ function awaitsCaller(tx: Bun.SQL, ctx: SskActorContext) {
   return tx`(
     (a.status = 'proposed'
       AND a.created_by <> ${ctx.actorId}::uuid
-      AND ${agendaScope(tx, ctx, reachOf(ctx, "ssk.agendas.approve"))}
-      AND awcms_ssk_is_unit_officer(a.tenant_id, a.unit_id, ${ctx.actorId}::uuid))
+      AND ${decidedByCaller(tx, ctx)})
     OR (a.status = 'draft'
       AND r.reason IS NOT NULL
       AND a.created_by = ${ctx.actorId}::uuid
@@ -208,7 +231,7 @@ export async function listAgendas(
   const cursorId = cursor ? cursor.id : null;
 
   const rows = (await tx`
-    SELECT ${agendaColumns(tx)},
+    SELECT ${agendaColumns(tx, ctx)},
            ${tx.unsafe(utcMicrosecondTextSql(orderedBy))} AS page_cursor
     FROM ${agendaFrom(tx)}
     WHERE a.tenant_id = ${ctx.tenantId}
@@ -247,7 +270,7 @@ export async function getAgendaInScope(
   agendaId: string
 ): Promise<AgendaView | null> {
   const rows = (await tx`
-    SELECT ${agendaColumns(tx)}
+    SELECT ${agendaColumns(tx, ctx)}
     FROM ${agendaFrom(tx)}
     WHERE a.tenant_id = ${ctx.tenantId} AND a.id = ${agendaId}::uuid
       AND ${agendaScope(tx, ctx)}
@@ -259,17 +282,16 @@ export async function getAgendaInScope(
 /** One agenda with no scope filter: for the row a write just made, or an id the caller already proved. */
 export async function readAgenda(
   tx: Bun.SQL,
-  tenantId: string,
-  actorId: string,
+  ctx: SskActorContext,
   agendaId: string
 ): Promise<AgendaView | null> {
   const rows = (await tx`
-    SELECT ${agendaColumns(tx)}
+    SELECT ${agendaColumns(tx, ctx)}
     FROM ${agendaFrom(tx)}
-    WHERE a.tenant_id = ${tenantId} AND a.id = ${agendaId}::uuid
+    WHERE a.tenant_id = ${ctx.tenantId} AND a.id = ${agendaId}::uuid
   `) as AgendaRow[];
 
-  return rows[0] ? toView(rows[0], actorId) : null;
+  return rows[0] ? toView(rows[0], ctx.actorId) : null;
 }
 
 // --- database refusals ----------------------------------------------------------------
@@ -412,7 +434,7 @@ export async function createAgenda(
       : { outcome: "scope_denied" };
   }
 
-  const agenda = await readAgenda(tx, ctx.tenantId, ctx.actorId, id);
+  const agenda = await readAgenda(tx, ctx, id);
 
   if (!agenda) {
     throw new Error("ssk: the agenda draft just written cannot be read");
@@ -528,7 +550,7 @@ export async function updateAgenda(
     return { outcome: "stale" };
   }
 
-  const agenda = await readAgenda(tx, ctx.tenantId, ctx.actorId, agendaId);
+  const agenda = await readAgenda(tx, ctx, agendaId);
 
   return agenda ? { outcome: "ok", agenda } : { outcome: "not_found" };
 }
@@ -689,7 +711,7 @@ export async function moveAgenda(
     return { outcome: "stale" };
   }
 
-  const agenda = await readAgenda(tx, ctx.tenantId, ctx.actorId, agendaId);
+  const agenda = await readAgenda(tx, ctx, agendaId);
 
   return agenda ? { outcome: "ok", agenda } : { outcome: "not_found" };
 }

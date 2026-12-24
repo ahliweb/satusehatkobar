@@ -594,6 +594,36 @@ test.describe("what the server would refuse is not offered (#294)", () => {
     await expect(decisions(page)).toHaveCount(0);
     await expect(nextStep(page)).toBeVisible();
   });
+
+  // A return names the office; a cancellation is refused with the bare code (`sskAgendaCancel`).
+  for (const [action, code, words] of [
+    ["return", "NOT_OFFICE_HOLDER", "tidak sedang menjabat"],
+    ["cancel", "ACCESS_DENIED", "tidak berwenang"]
+  ] as const) {
+    test(`an officer whose term ended while they wrote a reason is told so on the page, and the buttons go: ${action}`, async ({
+      page
+    }) => {
+      await forceOne(page, agenda({ status: "proposed" }));
+      await openDetail(page);
+      await forceError(
+        page,
+        "POST",
+        `${AGENDAS}/${ID(201)}/${action}`,
+        403,
+        code
+      );
+      await forceOne(page, agenda({ status: "proposed", mayDecide: false }));
+
+      await page.locator(`#ssk-agenda-${action}`).click();
+      await page.locator("#ssk-reason-reason").fill(RETURN_REASON);
+      await page.locator("#ssk-reason-submit").click();
+
+      await expect(page.locator("#ssk-agenda-problem")).toContainText(words);
+      await expect(page.locator("#ssk-reason-dialog")).toBeHidden();
+      await expect(decisions(page)).toHaveCount(0);
+      await expect(nextStep(page)).toBeVisible();
+    });
+  }
 });
 
 for (const [id, status, givenBy, words] of [

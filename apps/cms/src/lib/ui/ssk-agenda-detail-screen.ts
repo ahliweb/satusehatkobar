@@ -10,17 +10,20 @@
  * ## What the screen offers, and what it does not decide
  *
  * - **The next step of ALG-001, for this reader.** `planAgendaActions` turns the
- *   status, the permissions the page found and `createdByMe` into the controls: a
- *   draft is edited and proposed by its creator; a proposal is confirmed or
- *   returned by an officer; a confirmed agenda offers "Create duty order"; every
- *   state before the end offers "Cancel". A control the rule forbids is rendered
- *   with its reason rather than hidden (rule 4 of docs/ssk/ux.md): the creator who
- *   is also an officer sees why they cannot confirm their own agenda (SOD-07).
- * - **The server decides.** Whether the reader is the officer of THIS unit, whether
- *   a duty order is still active, whether the version is current: the screen sends
- *   the request and says what the contract's code means. `SELF_DECISION` names the
- *   rule and asks for another officer (TST-002-2); `AGENDA_HAS_ACTIVE_ORDER` lists
- *   the tracking codes of the duty orders that stop a cancellation (TST-004-2).
+ *   status, the permissions the page found and what the agenda says about its reader
+ *   (`createdByMe`, `mayDecide`, `mayCreateDutyOrder`) into the controls: a draft is
+ *   edited and proposed by its creator; a proposal is confirmed or returned by an
+ *   officer of its unit; a confirmed agenda offers "Create duty order"; every state
+ *   before the end offers "Cancel". Where the reader does not take the next step, the
+ *   screen says why (rule 4 of docs/ssk/ux.md): the creator who is also an officer
+ *   finds the button disabled with its reason (SOD-07), and somebody who holds no
+ *   office in the unit, or does not work there, reads who does it (TST-002-6,
+ *   TST-005-5).
+ * - **The server decides.** Whether the reader's term has ended since, whether a duty
+ *   order is still active, whether the version is current: the screen sends the
+ *   request and says what the contract's code means. `SELF_DECISION` names the rule
+ *   and asks for another officer (TST-002-2); `AGENDA_HAS_ACTIVE_ORDER` lists the
+ *   tracking codes of the duty orders that stop a cancellation (TST-004-2).
  * - **A reason, always.** Returning and cancelling ask for one in a dialog (rule 5
  *   of docs/ssk/ux.md), 10 to 1000 characters. The reader of a returned or cancelled
  *   agenda finds it above the facts, with the time and the side that gave it; it goes
@@ -99,6 +102,14 @@ const REASON_KEY: Record<
 };
 
 type ReasonMode = "return" | "cancel";
+
+/** Refusals that say the agenda on the screen, or what its reader may do with it, is out of date. */
+const OUT_OF_DATE: readonly string[] = [
+  "STALE_VERSION",
+  "NOT_FOUND",
+  "NOT_OFFICE_HOLDER",
+  "ACCESS_DENIED"
+];
 
 export function mountSskAgendaDetail(
   root: HTMLElement,
@@ -255,7 +266,7 @@ export function mountSskAgendaDetail(
         : await api.cancelAgenda(agenda.id, agenda.rowVersion, reason);
 
     if (!result.ok) {
-      if (result.code === "STALE_VERSION" || result.code === "NOT_FOUND") {
+      if (OUT_OF_DATE.includes(result.code)) {
         closeReason();
         await reload();
         notices.complain(agendaFailureText(result, say));
@@ -321,9 +332,13 @@ export function mountSskAgendaDetail(
     const plan = planAgendaActions(agenda, caps);
     const offers = (action: AgendaAction): boolean =>
       plan.offered.includes(action);
-    const refusedSelf = plan.refused.some(
-      (entry) => entry.action === "confirm" && entry.reason === "selfConfirm"
-    );
+    const refused = plan.refused.map((entry) => entry.reason);
+    const unit = agenda.unit.name;
+    const whoElse = refused.includes("notOfficer")
+      ? say("noteNotOfficer", { unit })
+      : refused.includes("otherUnit")
+        ? say("noteOtherUnit", { unit })
+        : null;
     const actions = el("div", {
       class: "row-actions",
       id: "ssk-agenda-actions"
@@ -347,7 +362,7 @@ export function mountSskAgendaDetail(
           id: "ssk-agenda-confirm"
         })
       );
-    if (refusedSelf) {
+    if (refused.includes("selfConfirm")) {
       actions.append(
         actionButton(say("actConfirm"), "data-ssk-confirm", {
           id: "ssk-agenda-confirm",
@@ -430,6 +445,13 @@ export function mountSskAgendaDetail(
           { id: "ssk-agenda-orders" },
           say("activeOrders", { count: String(agenda.activeDutyOrders) })
         ),
+        whoElse
+          ? el(
+              "p",
+              { id: "ssk-agenda-next-step", class: "cell-muted" },
+              whoElse
+            )
+          : null,
         actions,
         editHost
       )
@@ -497,9 +519,7 @@ export function mountSskAgendaDetail(
     const result = await run(agenda);
 
     if (!result.ok) {
-      const stale = result.code === "STALE_VERSION";
-
-      if (stale || result.code === "NOT_FOUND") await reload();
+      if (OUT_OF_DATE.includes(result.code)) await reload();
       notices.complain(agendaFailureText(result, say));
 
       return;

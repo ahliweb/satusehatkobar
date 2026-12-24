@@ -17915,6 +17915,12 @@ msgstr "Selesai. Agenda yang selesai tidak berubah lagi."
 msgid "You created this agenda, so another officer of the unit confirms it."
 msgstr "Anda membuat agenda ini, jadi pejabat lain di unit ini yang mengonfirmasinya."
 
+msgid "Only an authorized officer of {unit} can decide on this agenda."
+msgstr "Hanya pejabat yang berwenang di {unit} yang dapat memutuskan agenda ini."
+
+msgid "You do not work in {unit}, so its own staff create the duty order from this agenda."
+msgstr "Anda tidak bekerja di {unit}, jadi ST dari agenda ini dibuat pegawai unit itu."
+
 msgid "Returned by an officer of the unit on {when}."
 msgstr "Dikembalikan pejabat unit pada {when}."
 
