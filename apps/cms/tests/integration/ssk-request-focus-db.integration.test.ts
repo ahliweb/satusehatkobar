@@ -273,21 +273,6 @@ suite("ssk requests about some of the orders (issue #308)", () => {
     });
   });
 
-  test("what a request shows of some of its orders is read with their ids alone, and one that is not among its own stays closed", async () => {
-    await rolledBack(async (tx) => {
-      const first = await waitingOrder(tx);
-      const second = await waitingOrder(tx);
-      const foreign = await orderElsewhere(tx);
-      const ctx = await open(tx, world.users.headBidang, READ);
-
-      expect(
-        await withinOrders(tx, ctx, [first, foreign], () => openOrders(tx))
-      ).toEqual([first]);
-      // The request then goes on with all of them.
-      expect(await openOrders(tx)).toEqual([first, second].sort());
-    });
-  });
-
   test("so does the request of an employee who travels on several orders", async () => {
     await rolledBack(async (tx) => {
       const executor = world.employments.headBidang2;
@@ -320,6 +305,21 @@ suite("ssk requests about some of the orders (issue #308)", () => {
         expect(await openOrders(tx)).toEqual([]);
         expect(await getDutyOrder(tx, ctx, order)).toBeNull();
       }
+    });
+  });
+
+  test("what a request shows of some of its orders is read with their ids alone, and one that is not among its own stays closed", async () => {
+    await rolledBack(async (tx) => {
+      const first = await waitingOrder(tx);
+      const second = await waitingOrder(tx);
+      const foreign = await orderElsewhere(tx);
+      const ctx = await open(tx, world.users.headBidang, READ);
+
+      expect(
+        await withinOrders(tx, ctx, [first, foreign], () => openOrders(tx))
+      ).toEqual([first]);
+      // The request then goes on with all of them.
+      expect(await openOrders(tx)).toEqual([first, second].sort());
     });
   });
 
