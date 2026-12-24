@@ -130,12 +130,11 @@ describe("what an agenda offers (ALG-001)", () => {
   });
 
   test("TST-002-2: the creator who is also an officer cannot confirm, and the refusal says why", () => {
-    const plan = planAgendaActions(seen("proposed", true), ALL);
-
-    expect(plan.offered).not.toContain("confirm");
-    expect(plan.refused).toEqual([
-      { action: "confirm", reason: "selfConfirm" }
-    ]);
+    // Taking one's own proposal back is no decision on it: that stays possible.
+    expect(planAgendaActions(seen("proposed", true), ALL)).toEqual({
+      offered: ["return", "cancel"],
+      refused: [{ action: "confirm", reason: "selfConfirm" }]
+    });
   });
 
   test("a confirmed agenda offers the duty order only to a reader who may create one", () => {

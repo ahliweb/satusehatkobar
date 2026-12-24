@@ -588,11 +588,13 @@ test.describe("what the server would refuse is not offered (#294)", () => {
 
     await page.locator("#ssk-agenda-confirm").click();
 
+    await expect(decisions(page)).toHaveCount(0);
+    await expect(nextStep(page)).toBeVisible();
+    // Looked at last: the page that was read again must not take it away.
+    await expect(page.locator("#ssk-agenda-problem")).toBeVisible();
     await expect(page.locator("#ssk-agenda-problem")).toContainText(
       "tidak sedang menjabat"
     );
-    await expect(decisions(page)).toHaveCount(0);
-    await expect(nextStep(page)).toBeVisible();
   });
 
   // A return names the office; a cancellation is refused with the bare code (`sskAgendaCancel`).
@@ -618,10 +620,11 @@ test.describe("what the server would refuse is not offered (#294)", () => {
       await page.locator("#ssk-reason-reason").fill(RETURN_REASON);
       await page.locator("#ssk-reason-submit").click();
 
-      await expect(page.locator("#ssk-agenda-problem")).toContainText(words);
       await expect(page.locator("#ssk-reason-dialog")).toBeHidden();
       await expect(decisions(page)).toHaveCount(0);
       await expect(nextStep(page)).toBeVisible();
+      await expect(page.locator("#ssk-agenda-problem")).toBeVisible();
+      await expect(page.locator("#ssk-agenda-problem")).toContainText(words);
     });
   }
 });
