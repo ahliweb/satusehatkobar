@@ -62,6 +62,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
       "The units could not be loaded. Reload the page to choose one."
     ),
     unitPlaceholder: t("Choose a unit"),
+    noUnit: t(
+      "You are not registered as working in any unit today, so you cannot create a duty order yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+    ),
 
     // ---- UI-04: the list
     listTitle: t("Duty orders"),
@@ -128,6 +131,9 @@ export function buildSskDutyOrderText(t: Translator["t"]) {
     ),
     errAgendaOtherUnit: t(
       "You do not work in {unit}, so its own staff create the duty order from this agenda."
+    ),
+    errAgendaUnitInactive: t(
+      "{unit} is no longer active, so no new duty order can be created for it. If the activity goes ahead, plan it in a unit that is still active."
     ),
     createDraft: t("Create the draft"),
 

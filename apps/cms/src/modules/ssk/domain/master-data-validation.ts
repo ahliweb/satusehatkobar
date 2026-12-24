@@ -53,6 +53,7 @@ export const MASTER_DATA_MESSAGES = {
   letterCode: "Kode surat hanya huruf besar, angka, dan tanda hubung.",
   textTooLong: "Isian ini terlalu panjang.",
   status: "Status harus aktif atau tidak aktif.",
+  mayCreate: "Isi agenda atau duty_order.",
   rowVersion: "Nomor versi tidak sah.",
   roleKey: "Jabatan tidak dikenal.",
   capacity: "Kapasitas harus definitif, Plt, atau Plh.",
@@ -128,6 +129,29 @@ function bodyNotObject(): Validated<never> {
 }
 
 // --- units ---------------------------------------------------------------------
+
+/** What a form can offer a unit for (`mayCreate` of `sskUnitList`, ALG-007 step 8). */
+export const UNIT_PURPOSES = ["agenda", "duty_order"] as const;
+export type UnitPurpose = (typeof UNIT_PURPOSES)[number];
+
+/** `mayCreate` of `sskUnitList`, or the field error to answer with. */
+export function validateUnitListQuery(
+  url: URL
+): Validated<{ mayCreate: UnitPurpose | null }> {
+  const mayCreate = url.searchParams.get("mayCreate");
+  const errors: FieldError[] = [];
+
+  if (mayCreate && !(UNIT_PURPOSES as readonly string[]).includes(mayCreate)) {
+    errors.push({
+      field: "mayCreate",
+      message: MASTER_DATA_MESSAGES.mayCreate
+    });
+  }
+
+  return finish(errors, {
+    mayCreate: (mayCreate || null) as UnitPurpose | null
+  });
+}
 
 export type UnitWriteInput = {
   officeId: string;

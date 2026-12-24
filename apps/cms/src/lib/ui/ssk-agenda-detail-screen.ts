@@ -16,9 +16,9 @@
  *   officer of its unit; a confirmed agenda offers "Create duty order"; every state
  *   before the end offers "Cancel". Where the reader does not take the next step, the
  *   screen says why (rule 4 of docs/ssk/ux.md): the creator who is also an officer
- *   finds the button disabled with its reason (SOD-07), and somebody who holds no
- *   office in the unit, or does not work there, reads who does it (TST-002-6,
- *   TST-005-5).
+ *   finds the button disabled with its reason (SOD-07), somebody who holds no office in
+ *   the unit, or does not work there, reads who does it (TST-002-6, TST-005-5), and
+ *   where the unit is no longer active everybody reads that (TST-005-6).
  * - **The server decides.** Whether the reader's term has ended since, whether a duty
  *   order is still active, whether the version is current: the screen sends the
  *   request and says what the contract's code means. `SELF_DECISION` names the rule
@@ -72,6 +72,7 @@ import {
   styled,
   wordsAbout
 } from "./ssk-ui-kit";
+import { unitsToChooseFrom } from "./ssk-unit-choice";
 
 export type SskAgendaDetailOptions = {
   text: SskAgendaText;
@@ -128,8 +129,8 @@ export function mountSskAgendaDetail(
 
   const state = {
     agenda: null as SskAgenda | null,
-    units: [] as SskUnit[],
-    unitsFailed: false,
+    /** The units a draft can move to; `null` until they are known. */
+    units: null as SskUnit[] | null,
     editing: false,
     reasonMode: null as ReasonMode | null
   };
@@ -161,27 +162,6 @@ export function mountSskAgendaDetail(
     "margin-block-start": "var(--sp-4)"
   });
 
-  async function loadUnits(): Promise<void> {
-    const units: SskUnit[] = [];
-    let cursor: string | undefined;
-
-    for (let page = 0; page < 4; page += 1) {
-      const result = await api.listUnits({ limit: "50", cursor });
-
-      if (!result.ok) {
-        state.unitsFailed = true;
-
-        return;
-      }
-      units.push(
-        ...result.data.items.filter((unit) => unit.status === "active")
-      );
-      if (!result.data.nextCursor) break;
-      cursor = result.data.nextCursor;
-    }
-    state.units = units;
-  }
-
   /** The form takes the place of the actions, which act on the draft as it was saved. */
   function setEditing(editing: boolean): void {
     const actions = body.querySelector<HTMLElement>("#ssk-agenda-actions");
@@ -192,13 +172,17 @@ export function mountSskAgendaDetail(
   }
 
   function openEdit(agenda: SskAgenda): void {
-    const known = state.units.some((unit) => unit.id === agenda.unit.id);
-    const options_ = known
-      ? state.units
-      : [...state.units, { id: agenda.unit.id, name: agenda.unit.name }];
+    const offered: Pick<SskUnit, "id" | "name">[] = state.units ?? [];
 
-    editForm.setUnits(options_, agenda.unit.id);
-    if (state.unitsFailed) editForm.unitsFailed();
+    // The unit of the draft stays, also when its creator works elsewhere by now or the unit
+    // was closed: only a change of it asks for one of the others (TST-001-5).
+    editForm.setUnits(
+      offered.some((unit) => unit.id === agenda.unit.id)
+        ? offered
+        : [...offered, agenda.unit],
+      agenda.unit.id
+    );
+    if (!state.units) editForm.unitsFailed();
     editForm.write(agendaToFormValues(agenda));
     editForm.clearErrors();
     setEditing(true);
@@ -334,11 +318,13 @@ export function mountSskAgendaDetail(
       plan.offered.includes(action);
     const refused = plan.refused.map((entry) => entry.reason);
     const unit = agenda.unit.name;
-    const whoElse = refused.includes("notOfficer")
+    const nextStep = refused.includes("notOfficer")
       ? say("noteNotOfficer", { unit })
-      : refused.includes("otherUnit")
-        ? say("noteOtherUnit", { unit })
-        : null;
+      : refused.includes("unitInactive")
+        ? say("noteUnitInactive", { unit })
+        : refused.includes("otherUnit")
+          ? say("noteOtherUnit", { unit })
+          : null;
     const actions = el("div", {
       class: "row-actions",
       id: "ssk-agenda-actions"
@@ -445,11 +431,11 @@ export function mountSskAgendaDetail(
           { id: "ssk-agenda-orders" },
           say("activeOrders", { count: String(agenda.activeDutyOrders) })
         ),
-        whoElse
+        nextStep
           ? el(
               "p",
               { id: "ssk-agenda-next-step", class: "cell-muted" },
-              whoElse
+              nextStep
             )
           : null,
         actions,
@@ -605,7 +591,7 @@ export function mountSskAgendaDetail(
   onAction("[data-ssk-retry-agenda]", () => void reload());
 
   void (async () => {
-    if (caps.update) await loadUnits();
+    if (caps.update) state.units = await unitsToChooseFrom(api, "agenda");
     await reload();
   })();
 }

@@ -17921,6 +17921,15 @@ msgstr "Hanya pejabat yang berwenang di {unit} yang dapat memutuskan agenda ini.
 msgid "You do not work in {unit}, so its own staff create the duty order from this agenda."
 msgstr "Anda tidak bekerja di {unit}, jadi ST dari agenda ini dibuat pegawai unit itu."
 
+msgid "You are not registered as working in any unit today, so you cannot plan an agenda yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+msgstr "Hari ini Anda tidak tercatat bekerja di unit mana pun, jadi agenda belum dapat Anda rencanakan. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya."
+
+msgid "You are not registered as working in any unit today, so you cannot create a duty order yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+msgstr "Hari ini Anda tidak tercatat bekerja di unit mana pun, jadi ST belum dapat Anda buat. Minta bagian kepegawaian mencatat tempat kerja Anda. Bila sudah tercatat, minta admin lembaga Anda memeriksa pendaftaran unitnya."
+
+msgid "{unit} is no longer active, so no new duty order can be created for it. If the activity goes ahead, plan it in a unit that is still active."
+msgstr "{unit} sudah tidak aktif, jadi ST baru untuk unit itu tidak dapat dibuat. Bila kegiatannya tetap berjalan, rencanakan di unit yang masih aktif."
+
 msgid "Returned by an officer of the unit on {when}."
 msgstr "Dikembalikan pejabat unit pada {when}."
 

@@ -58,6 +58,9 @@ export function buildSskAgendaText(t: Translator["t"]) {
       "The units could not be loaded. Reload the page to choose one."
     ),
     unitPlaceholder: t("Choose a unit"),
+    noUnit: t(
+      "You are not registered as working in any unit today, so you cannot plan an agenda yet. Ask the personnel division to record where you work. If that is recorded, ask the administrator of your institution to check how the unit is registered."
+    ),
     hintDescription: t(
       "No personal data: no names, phone numbers or patient details."
     ),
@@ -145,6 +148,9 @@ export function buildSskAgendaText(t: Translator["t"]) {
     ),
     noteOtherUnit: t(
       "You do not work in {unit}, so its own staff create the duty order from this agenda."
+    ),
+    noteUnitInactive: t(
+      "{unit} is no longer active, so no new duty order can be created for it. If the activity goes ahead, plan it in a unit that is still active."
     ),
     returnedByOfficer: t("Returned by an officer of the unit on {when}."),
     returnedByCreator: t("Returned by its author on {when}."),

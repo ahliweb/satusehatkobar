@@ -403,6 +403,8 @@ export type SskAgenda = {
   mayDecide: boolean;
   /** true when the reader may create duty orders for this unit. */
   mayCreateDutyOrder: boolean;
+  /** false when this unit is no longer active: nobody creates a duty order for it. */
+  unitActive: boolean;
   rowVersion: number;
 };
 
@@ -891,8 +893,13 @@ export function createSskApi(options: SskApiOptions = {}) {
   }
 
   return {
-    listUnits: (query?: { search?: string; cursor?: string; limit?: string }) =>
-      read<SskPage<SskUnit>>("/units", compact(query)),
+    /** With `mayCreate` only the units for which the reader may create one (ALG-007 step 8). */
+    listUnits: (query?: {
+      search?: string;
+      cursor?: string;
+      limit?: string;
+      mayCreate?: "agenda" | "duty_order";
+    }) => read<SskPage<SskUnit>>("/units", compact(query)),
     createUnit: (body: SskUnitWrite) => write<SskUnit>("POST", "/units", body),
     updateUnit: (unitId: string, body: SskUnitWrite) =>
       write<SskUnit>("PATCH", `/units/${encodeURIComponent(unitId)}`, body),
