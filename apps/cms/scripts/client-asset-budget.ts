@@ -2490,8 +2490,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * (+187 B: it says who takes the next step where the reader does not), its rules (+151 B)
  * and the form of a new duty order (+114 B, the same for its agenda). Same rounding rule
  * as the raises above.
+ *
+ * **The agenda and duty order forms of Satu Sehat Kobar S1/47 (derived product) then raise
+ * it to 771,800 B**, MEASURED 771,602 B on a local build of the S1/47 head (+313 B over the
+ * 771,289 B of S1/46). The delta is the loader of the units a form offers (+278 B, one chunk
+ * now instead of a copy per form, which takes 149 B off the two agenda screens), the form of
+ * a new duty order (+114 B: it says that a unit is closed, or that its writer works in none)
+ * and the rules of an agenda (+70 B). Same rounding rule as the raises above.
  */
-export const APP_BUDGET_BYTES = 771_400;
+export const APP_BUDGET_BYTES = 771_800;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.
