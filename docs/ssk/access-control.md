@@ -82,7 +82,7 @@ Administrator platform mengelola tenant dan akun. Peran itu tidak mendapat izin 
 
 Cakupan `unit` mencakup unit itu dan turunannya **di dalam lembaga yang sama**. Unit pengguna adalah tempat ia bekerja hari ini menurut data kepegawaian ([algoritma.md](algoritma.md) ALG-007 butir 6): mutasi yang dicatat lebih awal baru memindahkan aksesnya pada harinya. Kepala puskesmas melihat agenda pustu dan poskesdes di bawahnya, tetapi tidak agenda puskesmas lain. ST lebih sempit: pejabat membacanya saat langkahnya tiba, dan sesudahnya.
 
-**Agenda unit yang dipimpin** terbuka bagi peran `pejabat` di mana pun ia bekerja (OD-31, ALG-007 butir 7). Selama register pejabat mencatat seseorang sebagai kepala sebuah unit, baik definitif, Plt, maupun Plh, ia membaca, mengonfirmasi, mengembalikan, dan membatalkan agenda unit itu. Begitu masanya habis atau diakhiri, agenda itu dijawab tidak ditemukan. Cakupan ini sempit:
+**Agenda unit yang dipimpin** terbuka bagi peran `pejabat` di mana pun ia bekerja (OD-31, ALG-007 butir 7). Selama register pejabat mencatat seseorang sebagai kepala sebuah unit, baik definitif, Plt, maupun Plh, ia membaca, mengonfirmasi, mengembalikan, dan membatalkan agenda unit itu. Begitu masanya habis atau diakhiri, agenda itu dijawab tidak ditemukan. Siapa yang boleh memutuskan tidak berubah: setiap pemegang jabatan yang berlaku di unit itu, bukan hanya kepalanya. Yang baru hanya bahwa kepalanya melihat agenda itu juga bila ia bekerja di unit lain. Cakupan ini sempit:
 
 - Unit di bawahnya tidak ikut. Plt. Kepala Puskesmas dari dinas melihat agenda atas nama puskesmas itu, tetapi tidak agenda pustu dan poskesdes di bawahnya.
 - Jabatan lain di register, misalnya sekretaris, verifikator keuangan, atau penerbit SPD, tidak membukanya.

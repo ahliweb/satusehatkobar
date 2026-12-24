@@ -218,26 +218,33 @@ describe("visibility", () => {
 });
 
 describe("the units a person heads (ALG-007 step 7, OD-31)", () => {
-  // The head of ua1, which has ua2 below it.
-  const units = UNITS.map((unit) => ({ ...unit, headed: unit.id === "ua1" }));
+  // The head of two units: ua1, which has ua2 below it, and ua3.
+  const units = UNITS.map((unit) => ({
+    ...unit,
+    headed: unit.id === "ua1" || unit.id === "ua3"
+  }));
   const reached = (scope: SskScopeId, actorUnitId: string | null) =>
     [
       ...resolveVisibility({ scopes: [scope], actorUnitId, units }).unitIds
     ].sort();
 
-  test("a headed unit is reached next to the own unit, without the units below it", () => {
-    expect(reached("unit_and_headed", "ub0")).toEqual(["ua1", "ub0", "ub1"]);
+  test("every headed unit is reached next to the own unit, without the units below it", () => {
+    expect(reached("unit_and_headed", "ub0")).toEqual([
+      "ua1",
+      "ua3",
+      "ub0",
+      "ub1"
+    ]);
   });
 
-  test("it is reached without an employment, and the own unit keeps what is below it", () => {
-    expect(reached("unit_and_headed", null)).toEqual(["ua1"]);
-    expect(reached("unit_and_headed", "ua1")).toEqual(["ua1", "ua2"]);
+  test("they are reached without an employment, and the own unit keeps what is below it", () => {
+    expect(reached("unit_and_headed", null)).toEqual(["ua1", "ua3"]);
+    expect(reached("unit_and_headed", "ua1")).toEqual(["ua1", "ua2", "ua3"]);
   });
 
-  test("no other scope reaches it", () => {
-    for (const scope of ["unit", "lembaga"] as const) {
-      expect(reached(scope, "ub1")).not.toContain("ua1");
-    }
+  test("no other scope reaches them", () => {
+    expect(reached("unit", "ub1")).toEqual(["ub1"]);
+    expect(reached("lembaga", "ub1")).toEqual(["ub0", "ub1"]);
     expect(reached("milik", "ub1")).toEqual([]);
     expect(reached("langkah", "ub1")).toEqual([]);
   });

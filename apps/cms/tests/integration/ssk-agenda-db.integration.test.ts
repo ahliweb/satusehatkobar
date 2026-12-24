@@ -1454,7 +1454,7 @@ suite("ssk agendas: the database layer", () => {
         roleKey?: string;
         capacity?: string;
         from?: string;
-        to?: string;
+        to?: string | null;
       } = {},
       roles: readonly string[] = ["ssk_pejabat"]
     ): Promise<string> {
@@ -1476,7 +1476,7 @@ suite("ssk agendas: the database layer", () => {
         {
           capacity: office.capacity ?? "acting_absent",
           from: office.from ?? inDays(-1),
-          to: office.to ?? inDays(30)
+          to: office.to === undefined ? inDays(30) : office.to
         }
       );
 
@@ -1635,6 +1635,30 @@ suite("ssk agendas: the database layer", () => {
           reason: REASON,
           created_by: acting
         });
+      });
+    });
+
+    test("a definitive head who works elsewhere reads the agendas of every unit they head", async () => {
+      const { a, belowA } = world.units;
+      const definitive = { capacity: "definitive", to: null };
+      const head = await officerFromB(a, {
+        ...definitive,
+        roleKey: "final_approver"
+      });
+
+      await seedOfficeHolder(
+        TENANT,
+        belowA,
+        head,
+        world.users.auditor,
+        "unit_head",
+        { ...definitive, from: inDays(-1) }
+      );
+
+      await rolledBack(TENANT, async (tx) => {
+        await agendaOf(tx, a, OF_A);
+        await agendaOf(tx, belowA, BELOW_A);
+        expect(await titles(tx, head)).toEqual([OF_A, BELOW_A]);
       });
     });
 
