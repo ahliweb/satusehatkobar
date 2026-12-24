@@ -424,9 +424,10 @@ async function move(
 /** A proposed agenda of unit A written by `empA1`. */
 async function proposed(
   tx: Bun.TransactionSQL,
-  userId = world.users.empA1
+  userId = world.users.empA1,
+  over: Partial<AgendaWriteInput> = {}
 ): Promise<AgendaView> {
-  const created = await draft(tx, userId, world.units.a);
+  const created = await draft(tx, userId, world.units.a, over);
   const result = await move(
     tx,
     userId,
@@ -1480,12 +1481,20 @@ suite("ssk agendas: the database layer", () => {
       return userId;
     }
 
+    // Other tests of this file leave agendas in unit A behind; these are told from them by title.
+    const OF_A = "OD-31 A";
+    const BELOW_A = "OD-31 di bawah A";
+    const OF_B = "OD-31 B";
+
     const agendaOf = (
       tx: Bun.TransactionSQL,
       unitId: string,
       title: string,
       writtenBy = world.users.empA1
     ) => draft(tx, writtenBy, unitId, { title });
+
+    const waitingInA = (tx: Bun.TransactionSQL) =>
+      proposed(tx, world.users.empA1, { title: OF_A });
 
     /** What a reader is shown: by the list, and by the policies to a statement without a scope of its own. */
     async function titles(
@@ -1502,7 +1511,7 @@ suite("ssk agendas: the database layer", () => {
           from: null,
           to: null,
           awaitingMe,
-          search: null,
+          search: "OD-31",
           limit: 50
         },
         null
@@ -1510,9 +1519,9 @@ suite("ssk agendas: the database layer", () => {
       const shown = page.items.map((item) => item.title).sort();
 
       if (!awaitingMe) {
-        const rows = (await tx`SELECT title FROM awcms_ssk_agendas`) as {
-          title: string;
-        }[];
+        const rows = (await tx`
+          SELECT title FROM awcms_ssk_agendas WHERE title LIKE 'OD-31%'
+        `) as { title: string }[];
 
         expect(rows.map((row) => row.title).sort()).toEqual(shown);
       }
@@ -1524,15 +1533,11 @@ suite("ssk agendas: the database layer", () => {
       const acting = await officerFromB(world.units.a);
 
       await rolledBack(TENANT, async (tx) => {
-        const headed = await agendaOf(tx, world.units.a, "Agenda A");
-        const below = await agendaOf(
-          tx,
-          world.units.belowA,
-          "Agenda di bawah A"
-        );
+        const headed = await agendaOf(tx, world.units.a, OF_A);
+        const below = await agendaOf(tx, world.units.belowA, BELOW_A);
 
-        await agendaOf(tx, world.units.b, "Agenda B", world.users.empB1);
-        expect(await titles(tx, acting)).toEqual(["Agenda A", "Agenda B"]);
+        await agendaOf(tx, world.units.b, OF_B, world.users.empB1);
+        expect(await titles(tx, acting)).toEqual([OF_A, OF_B]);
 
         const ctx = await enter(tx, acting, "ssk.agendas.read");
 
@@ -1553,9 +1558,9 @@ suite("ssk agendas: the database layer", () => {
       const ended = await officerFromB(world.units.a);
 
       await rolledBack(TENANT, async (tx) => {
-        const agenda = await proposed(tx);
+        const agenda = await waitingInA(tx);
 
-        expect(await titles(tx, ended)).toEqual([agenda.title]);
+        expect(await titles(tx, ended)).toEqual([OF_A]);
         await getAdminSql()`
           UPDATE awcms_ssk_office_holders
           SET revoked_at = now(), revoke_reason = 'Pejabat definitif kembali bertugas.'
@@ -1589,9 +1594,9 @@ suite("ssk agendas: the database layer", () => {
           ["return", "draft", REASON],
           ["confirm", "confirmed", null]
         ] as const) {
-          const agenda = await proposed(tx);
+          const agenda = await waitingInA(tx);
 
-          expect(await titles(tx, acting, true)).toEqual([agenda.title]);
+          expect(await titles(tx, acting, true)).toEqual([OF_A]);
           expect(
             await move(
               tx,
@@ -1617,7 +1622,7 @@ suite("ssk agendas: the database layer", () => {
       const acting = await officerFromB(world.units.a);
 
       await rolledBack(TENANT, async (tx) => {
-        const agenda = await proposed(tx);
+        const agenda = await waitingInA(tx);
 
         expect(
           await move(tx, acting, "ssk.agendas.cancel", agenda, "cancel", REASON)
@@ -1635,8 +1640,8 @@ suite("ssk agendas: the database layer", () => {
       const { a, belowA } = world.units;
       const officers: [string, string, string, string[]][] = [
         // unit, office, role of the account, what it opens
-        [a, "final_approver", "ssk_pejabat", ["Agenda A"]],
-        [belowA, "unit_head", "ssk_pejabat", ["Agenda di bawah A"]],
+        [a, "final_approver", "ssk_pejabat", [OF_A]],
+        [belowA, "unit_head", "ssk_pejabat", [BELOW_A]],
         [belowA, "final_approver", "ssk_pejabat", []],
         [a, "secretary", "ssk_pejabat", []],
         [a, "admin_head", "ssk_pejabat", []],
@@ -1651,8 +1656,8 @@ suite("ssk agendas: the database layer", () => {
       }
 
       await rolledBack(TENANT, async (tx) => {
-        await agendaOf(tx, a, "Agenda A");
-        await agendaOf(tx, belowA, "Agenda di bawah A");
+        await agendaOf(tx, a, OF_A);
+        await agendaOf(tx, belowA, BELOW_A);
 
         const shown: string[][] = [];
 

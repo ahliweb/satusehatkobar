@@ -12,6 +12,9 @@
  * - `milik`: rows the user created, or executes ("milik" through membership is
  *   found by the probe read of the application layer).
  * - `unit`: the user's unit and its descendants, within the SAME institution.
+ * - `unit_and_headed`: the same, and every unit the user heads today by the register
+ *   of officials, wherever they work (OD-31). Only that unit: what is below it stays
+ *   closed.
  * - `lembaga`: every unit of the user's institution (a dinas, or one UPTD or
  *   puskesmas). Never another institution.
  * - `semua`: every unit of the tenant.
@@ -42,6 +45,8 @@ export type SskUnitNode = {
   parentOfficeId: string | null;
   /** `awcms_ssk_units.institution_office_id` */
   institutionOfficeId: string;
+  /** The actor is its head today, definitive or acting, by the register of officials. */
+  headed: boolean;
 };
 
 export type SskVisibility = {
@@ -216,6 +221,13 @@ export function resolveVisibility(input: {
           }
         }
         break;
+      case "unit_and_headed":
+        for (const unit of input.units) {
+          if (unit.headed) {
+            unitIds.add(unit.id);
+          }
+        }
+      // falls through
       case "unit":
         if (input.actorUnitId) {
           for (const id of unitAndDescendants(input.units, input.actorUnitId)) {
