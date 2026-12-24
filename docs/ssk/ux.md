@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.16`
+- Version: `v0.3.17`
 - Last updated: `2026-12-24`
-- Changeset: `Bagian 2: formulir agenda dan ST hanya memuat unit yang akan diterima server (REQ-001, REQ-005, REQ-006, #296); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 4: detail agenda hanya menawarkan tindakan yang akan diterima server (REQ-002, REQ-005, #294); belum diuji pengguna. Sebelumnya: Aturan layar 14: hasil yang datang kemudian (REQ-027, #290); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 5: pemegang ST, alasan di atas isinya, dan wizard yang hanya untuk pembuatnya (REQ-013, #287); belum diuji pengguna. Sebelumnya: Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
+- Changeset: `Aturan layar 19 dan 1: layar hanya menyatakan yang pasti saat itu, dan tombol utamanya langkah berikutnya (REQ-002, REQ-026, #301); belum diuji pengguna. Sebelumnya: Bagian 2: formulir agenda dan ST hanya memuat unit yang akan diterima server (REQ-001, REQ-005, REQ-006, #296); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 4: detail agenda hanya menawarkan tindakan yang akan diterima server (REQ-002, REQ-005, #294); belum diuji pengguna. Sebelumnya: Aturan layar 14: hasil yang datang kemudian (REQ-027, #290); belum diuji pengguna. Sebelumnya: Bagian 2 dan aturan layar 5: pemegang ST, alasan di atas isinya, dan wizard yang hanya untuk pembuatnya (REQ-013, #287); belum diuji pengguna. Sebelumnya: Bagian 2: isi Beranda (REQ-082, #283); belum diuji pengguna. Sebelumnya: UXT-003 menunjuk skenario peringatan "Lebih lama dari agendanya" (REQ-005, #281). Sebelumnya: Aturan layar 5: alasan yang wajib diketik terbaca lagi (REQ-002, REQ-004, REQ-031, #279). Sebelumnya: Aturan layar 18: teks beberapa baris (REQ-081, #277). Sebelumnya: Aturan layar 17: teks yang ditempel (REQ-081, #276). Sebelumnya: Aturan layar 15 dan 16: tempat papan ketik sesudah sebuah tindakan, dan isian yang belum disimpan (#272). Sebelumnya: UI-10 juga memuat logo kop surat (REQ-080, #251); belum diuji pengguna. Sebelumnya: Aturan layar 13 dan 14: penolakan server sampai ke pengguna, dan hasil sebuah tindakan terlihat tanpa menggulir (#266). Sebelumnya: UI-25: layar daftar bersama sumber dana dan kode rekening (REQ-079, #260); belum diuji pengguna. Sebelumnya: Aturan layar 11 dan 12: letak label, petunjuk, galat, pilihan, dan tombol utama di formulir dan dialog (#265). Sebelumnya: UI-10 juga memuat pangkat dan jabatan pegawai (REQ-078, #249); belum diuji pengguna. Sebelumnya: Foto tamu menjadi bagian UXT-011 dan UXT-012 (keputusan pemilik 2026-12-17, OD-23 bagian foto); tidak ada tugas baru. Sebelumnya: keputusan pemilik 2026-12-17 atas celah rencana uji S1 (isu 152): admin organisasi masuk komposisi peserta, tugas UXT-013 untuk verifikator keuangan, UXT-005 khusus operator dinas, kriteria UXT-003 dipertegas, UXT-006 melewati konfirmasi kata sandi. Uji belum dilakukan.`
 
 Prototipe: buka `design/prototype/index.html` di peramban. Semua datanya sintetis dan tersimpan di memori halaman saja.
 
@@ -43,7 +43,7 @@ Diagram menunjukkan bahwa tidak ada langkah bagi mitra selain membaca dan menand
 | --- | --- | --- | --- |
 | UI-01 | Beranda | Apa yang menunggu saya? | Buka yang paling lama menunggu |
 | UI-02 | Daftar dan kalender agenda | Kegiatan apa di unit saya? Draf mana yang dikembalikan? | Buat agenda |
-| UI-03 | Detail agenda | Sudah boleh dibuatkan ST? Bila dikembalikan atau dibatalkan, mengapa? | Buat ST |
+| UI-03 | Detail agenda | Sudah boleh dibuatkan ST? Bila dikembalikan atau dibatalkan, mengapa? | Menurut status: Ajukan, Konfirmasi, atau Buat ST |
 | UI-04 | Daftar Surat Tugas | Di mana ST saya? | Buat ST |
 | UI-05 | Wizard Surat Tugas | Apa yang masih kurang? | Ajukan |
 | UI-06 | Detail dan garis waktu | Siapa memegangnya sekarang? Bila dikembalikan atau berakhir, oleh siapa dan mengapa? | Menurut status |
@@ -75,9 +75,13 @@ Detail agenda (UI-03) hanya menawarkan tindakan yang akan diterima server. Pejab
 
 Formulir agenda (UI-02, UI-03) dan formulir ST tanpa agenda (UI-05) hanya memuat unit yang boleh dipakai pembuatnya, dan unit satu-satunya sudah terpilih. Akun yang hari ini tidak tercatat bekerja di unit yang aktif membaca sebabnya dan siapa yang mengaturnya, sebagai ganti formulir (REQ-001, REQ-006).
 
+Layar surat sebuah ST (UI-08) menyebut templat yang berlaku dan penanda tangan SPD bersama formulir penerbitannya, jadi hanya kepada yang boleh menerbitkan dan selama suratnya belum terbit. Pratinjau cetak (UI-09) menyebut pelaksana SPD yang akan dicetak, dan daftar surat lain di bawahnya menyebut pelaksana setiap SPD (REQ-026).
+
+Detail agenda, ST, surat, dan pratinjau cetak menyebut daftar induknya di jejak halaman.
+
 ## 3. Aturan layar
 
-1. Satu tindakan utama per layar.
+1. Satu tindakan utama per layar: langkah berikutnya menurut keadaan objeknya dan pembacanya. Bila pembacanya tidak punya langkah berikutnya, tidak ada tombol utama.
 2. Status selalu berupa teks dan ikon, tidak hanya warna.
 3. Setiap daftar punya empat keadaan: memuat, kosong, tanpa hasil, gagal.
 4. Tindakan yang tidak boleh dilakukan menjelaskan alasannya, misalnya "Anda pelaksana ST ini", dan menyebut siapa yang melakukannya bila itu orang lain.
@@ -95,6 +99,7 @@ Formulir agenda (UI-02, UI-03) dan formulir ST tanpa agenda (UI-05) hanya memuat
 16. Formulir di halaman tidak dapat diubah selama dikirim, jadi jawabannya datang pada isian yang sama. Dialog boleh ditutup selama dikirim; jawabannya tetap sampai (aturan 13). Isian yang belum disimpan tetap ada saat bagiannya digambar ulang, dan baris daftar tetap ada bila lanjutannya gagal dimuat. Bila orang lain mengubah datanya lebih dulu, layar memuat isi yang baru dan mengatakannya, sehingga simpanan berikutnya dapat diterima.
 17. Teks yang ditempel dibersihkan dari karakter tak terlihat di depan penulisnya, dan jumlahnya disebut di bawah isian itu (ALG-013). Membatalkannya dengan papan ketik tetap berfungsi, dan teks biasa masuk apa adanya tanpa pemberitahuan. Karakter tak terlihat yang masuk dengan cara lain ditolak server, dan penolakannya menunjuk isian serta posisinya.
 18. Teks beberapa baris (keterangan agenda, uraian tugas, dasar penugasan, dan alasan) tampil dengan baris yang sama seperti saat ditulis, di layar maupun di surat cetak. Kata yang lebih lebar dari layar, misalnya tautan, dipatahkan, sehingga halaman tidak bergeser ke samping.
+19. Layar hanya menyatakan yang pasti saat itu. Bagian yang masih dibaca disebut sedang dimuat, bukan gagal. Persiapan sebuah tindakan tampil bersama tindakannya, jadi hanya kepada yang dapat melakukannya saat itu. Langkah yang belum dimulai tidak disebut menunggu keputusan. Angka ditulis seperti orang menulisnya: "2 hari", bukan "2.00 hari".
 
 Komponen dan token mengikuti admin `apps/cms`. Prototipe meniru perilakunya, bukan kodenya.
 
@@ -190,6 +195,12 @@ Belum ada. Tabel diisi setelah uji dengan pegawai.
 | belum diuji | - | - | - | - |
 
 ## Changelog
+
+### 2026-12-24 - v0.3.17
+
+- Bagian 3, aturan 19 yang baru: layar hanya menyatakan yang pasti saat itu (REQ-026, #301).
+- Bagian 3, aturan 1: tindakan utamanya adalah langkah berikutnya menurut keadaan objeknya dan pembacanya. Di UI-03 itu Ajukan, Konfirmasi, atau Buat ST (REQ-002, #301).
+- Bagian 2: persiapan penerbitan tampil bersama formulirnya, pratinjau cetak menyebut pelaksana setiap SPD, dan jejak halaman menyebut daftar induknya. Pengguna belum mengujinya.
 
 ### 2026-12-24 - v0.3.16
 

@@ -1407,7 +1407,9 @@ test.describe("UI-05: the approval steps that will apply", () => {
         step(3, { roleKey: "final_approver", isFinal: true })
       ])
     );
-    const states = page.locator("#ssk-duty-preview-table tbody td .status-badge");
+    const states = page.locator(
+      "#ssk-duty-preview-table tbody .admin-status-pill"
+    );
 
     await expect(states).toContainText([
       "Menunggu giliran",

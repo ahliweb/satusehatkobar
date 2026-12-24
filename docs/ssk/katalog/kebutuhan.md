@@ -385,6 +385,7 @@ Sistem HARUS menyediakan tampilan cetak ST, dan SPD per pelaksana bila ST berbia
 
 - **TST-026-1:** Given ST berbiaya dengan 3 pelaksana, When operator menerbitkan, Then tersedia 1 ST dan 3 SPD.
 - **TST-026-2:** Given ST tidak berbiaya, When operator menerbitkan, Then hanya ST yang tersedia.
+- **TST-026-3:** Given surat terbit dari ST berbiaya dengan 3 pelaksana, When pratinjau cetak salah satu SPD dibuka, Then layar menyebut pelaksana SPD itu, dan daftar surat lain dari ST yang sama menyebut pelaksana setiap SPD.
 
 ### REQ-027 Mengunggah dokumen bertanda tangan
 

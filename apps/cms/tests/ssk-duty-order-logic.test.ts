@@ -23,6 +23,7 @@ import {
   missingForSubmission,
   missingItems,
   normalizeDecimal,
+  plainDecimal,
   splitConflicts,
   stepOfMissing,
   unsavedSteps,
@@ -194,6 +195,22 @@ describe("normalizeDecimal", () => {
       "1.234"
     ]) {
       expect(normalizeDecimal(bad)).toBeNull();
+    }
+  });
+});
+
+describe("plainDecimal", () => {
+  test("a stored number reads as a person writes it, and is read back as the same number", () => {
+    for (const [stored, written] of [
+      ["2.00", "2"],
+      ["150000.00", "150000"],
+      ["100.00", "100"],
+      ["0.00", "0"],
+      ["1.50", "1,50"],
+      ["100000.05", "100000,05"]
+    ] as const) {
+      expect(plainDecimal(stored)).toBe(written);
+      expect(normalizeDecimal(written)).toBe(stored);
     }
   });
 });
@@ -414,6 +431,13 @@ function typed(edit: (draft: WizardDraft) => void = () => {}): WizardDraft {
 
   return draft;
 }
+
+test("the forms start from the saved numbers as a person writes them", () => {
+  expect(typed().costs.rows[0]).toMatchObject({
+    quantity: "3",
+    unitPrice: "250000,50"
+  });
+});
 
 describe("a step with a change that was not saved (TST-011-3)", () => {
   const unsaved = (draft: WizardDraft): DraftStep[] =>

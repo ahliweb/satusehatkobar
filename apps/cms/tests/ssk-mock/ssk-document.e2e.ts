@@ -28,7 +28,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { startHarness, type HarnessRequest } from "./harness";
-import { expectInView } from "./helpers";
+import { expectInView, hold } from "./helpers";
 
 let harness: Awaited<ReturnType<typeof startHarness>>;
 
@@ -538,7 +538,7 @@ test.describe("UI-08: issuing the letters", () => {
     await openOrder(page);
     const checks = page.locator("#ssk-doc-checks");
 
-    await expect(checks.getByRole("status")).toHaveText(["Memuat.", "Memuat."]);
+    await expect(checks.getByRole("status")).toHaveText("Memuat…");
     await expect(checks).not.toContainText("tidak dapat dibaca");
     for (const release of releases) release();
     await expect(page.locator("#ssk-doc-template-st")).toContainText("versi 3");
@@ -622,7 +622,8 @@ test.describe("UI-08: the letters of an order", () => {
     await expect(
       page.locator(`[data-ssk-template-version="${ST}"]`)
     ).toHaveText("Versi 3");
-    await expect(page.locator("#ssk-doc-template-st")).toContainText("versi 4");
+    // The version is the letter's own: what is in force now is not even asked for.
+    expect(only(await requests(page), "GET", TEMPLATES)).toHaveLength(0);
   });
 
   test("an SPD row names its executor", async ({ page }) => {
