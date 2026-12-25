@@ -787,11 +787,12 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         });
 
       beforeAll(async () => {
-        // All of one moment, so that the id alone decides their order.
+        // All of one moment, so that the id alone decides their order. The dash in the names is
+        // one character of three bytes, and the manifest counts bytes.
         await getAdminSql()`
           INSERT INTO awcms_ssk_budget_codes (tenant_id, kind, code, name, created_by)
           SELECT ${TENANT_B}::uuid, 'account_code', 'CONTOH.' || n,
-                 'Rekening Contoh ' || n, ${foreignUser}::uuid
+                 'Rekening Contoh – ' || n, ${foreignUser}::uuid
           FROM generate_series(1, 1234) AS n
         `;
       });

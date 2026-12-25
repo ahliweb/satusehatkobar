@@ -25,8 +25,8 @@
  * It does not prove that the data is complete against the source (the source is not
  * here); the export's own integration test does that against a database.
  *
- * An export of some years is tens of thousands of small files and a few large tables. They are
- * read by their place on the disk, a table goes through memory one row at a time, and only what
+ * An export of some years is tens of thousands of small files and a few large tables. The files
+ * are read by their place on the disk, a table is taken apart one row at a time, and only what
  * has a content to compare is read a second time, a group of files after another.
  */
 import { lstat, readdir, readFile } from "node:fs/promises";
