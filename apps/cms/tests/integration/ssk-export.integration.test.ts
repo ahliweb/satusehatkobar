@@ -1278,10 +1278,12 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     expect(first).toEqual(
       files.toSorted((a, b) => places.get(a)! - places.get(b)!)
     );
+
+    const again = read.slice(files.length);
+    const compared = again.filter((name) => !name.startsWith("tables/"));
+
     // Then again only what has a content to compare: the tables, the letters and the rounds.
-    expect(
-      new Set(read.slice(files.length).map((name) => path.dirname(name)))
-    ).toEqual(
+    expect(new Set(again.map((name) => path.dirname(name)))).toEqual(
       new Set([
         "tables",
         "snapshots/documents",
@@ -1289,6 +1291,11 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         "snapshots/round-parts"
       ])
     );
+    // These by inode number too, and not a round with its two parts and then the next round.
+    expect(compared).toEqual(
+      compared.toSorted((a, b) => places.get(a)! - places.get(b)!)
+    );
+    expect(new Set(compared).size).toBe(compared.length);
   });
 
   describe("the offline check refuses what was changed", () => {

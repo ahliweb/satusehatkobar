@@ -56,6 +56,9 @@ const FINGERPRINTED = new Set(
   ).map((entry) => entry.table)
 );
 
+/** So many letters and rounds are in memory at once while they are compared. */
+export const COMPARED_TOGETHER = 2_000;
+
 export type VerifyIssue = {
   path: string;
   problem: string;
