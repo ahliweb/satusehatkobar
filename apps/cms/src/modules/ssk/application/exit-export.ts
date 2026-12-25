@@ -83,7 +83,8 @@ export type ExitExportFailureCode =
   | "store_unavailable"
   | "verification_failed"
   | "interrupted"
-  | "folder_left";
+  | "folder_left"
+  | "not_audited";
 
 export class ExitExportError extends Error {
   constructor(
@@ -265,24 +266,26 @@ async function writeAudit(
   );
 }
 
-/** Best effort: the error that ended the export is the one to report, not one from here. */
+/** Whether the audit has the row; an error from here must not hide the one that ended the export. */
 async function auditFailure(
   sql: Bun.SQL,
   tenantId: string,
   operatorId: string,
   event: Parameters<typeof recordExportAudit>[2]
-): Promise<void> {
+): Promise<boolean> {
   // The second attempt names nobody: the database refuses an operator who was deactivated
   // while the export ran, and the failure must still leave a row.
   for (const actor of [operatorId, null]) {
     try {
       await writeAudit(sql, tenantId, actor, event);
 
-      return;
+      return true;
     } catch {
       // tx-swallow-ok: pooled client, not a transaction; the write above ran in its own.
     }
   }
+
+  return false;
 }
 
 /** Writes a file below `root`, creating the folders it needs; the file is private to its owner. */
@@ -302,6 +305,11 @@ async function writeBelow(
         sha256: sha256OfText(content)
       }
     : { bytes: content.length, sha256: sha256OfBytes(content) };
+}
+
+/** The folder an export writes until its copy is sound and gets the name `outDir`. */
+export function unfinishedFolder(outDir: string): string {
+  return `${path.resolve(outDir)}.partial`;
 }
 
 /** A text file below `root` that grows piece by piece; its size and SHA-256 come at the end. */
@@ -599,7 +607,7 @@ export async function exportTenant(
 
   const exportId = input.exportId ?? randomUUID();
   const outDir = path.resolve(input.outDir);
-  const staging = `${outDir}.partial`;
+  const staging = unfinishedFolder(outDir);
 
   if (await pathExists(outDir)) {
     throw new ExitExportError(
@@ -726,7 +734,7 @@ export async function exportTenant(
         () => false
       ));
 
-    await auditFailure(sql, tenantId, operatorId, {
+    const audited = await auditFailure(sql, tenantId, operatorId, {
       action: "exportFailed",
       exportId,
       attributes: {
@@ -736,14 +744,20 @@ export async function exportTenant(
       }
     });
 
-    if (!removed) {
-      throw new ExitExportError(
-        "folder_left",
-        `The export did not finish and its folder could not be removed: ${staging}. It is confidential: remove it yourself.`,
-        { cause: error }
-      );
+    if (removed && audited) {
+      throw error;
     }
 
-    throw error;
+    // What is left to the operator counts for more than what went wrong first.
+    throw new ExitExportError(
+      removed ? "not_audited" : "folder_left",
+      [
+        removed
+          ? "The export did not finish; nothing of it was kept."
+          : `The export did not finish and its folder could not be removed: ${staging}. It is confidential: remove it yourself.`,
+        ...(audited ? [] : ["The audit could not record it."])
+      ].join(" "),
+      { cause: error }
+    );
   }
 }

@@ -140,19 +140,22 @@ Siapa yang melihat apa tidak berubah. Uji integrasi `ssk-read-volume-db` memerik
 
 Diukur 25 Desember 2026, antara 07.06 dan 11.55 WIB, di mesin yang sama dan pada isi lima tahun yang sama: 444.253 baris di 22 tabel, dengan 91.579 cuplikan. Penyimpanan pindaiannya kosong, jadi foldernya tidak memuat PDF: 91.603 berkas, 209 MB. "Sebelum" berarti kode sampai #312, "sesudah" berarti #314.
 
-| Yang diukur                                     | Sebelum                                | Sesudah            |
-| ----------------------------------------------- | -------------------------------------- | ------------------ |
-| Puncak memori ekspor                            | 1,8 sampai 2,8 GiB                     | 387 sampai 474 MiB |
-| Puncak memori pemeriksaan (`ssk:export:verify`) | 1,4 sampai 2,0 GiB                     | 349 sampai 403 MiB |
-| Di wadah yang dibatasi 2 GiB                    | selesai                                | selesai            |
-| Di wadah yang dibatasi 1 GiB                    | mati karena kehabisan memori, dua kali | selesai            |
-| Di wadah yang dibatasi 512 MiB, lalu 384 MiB    | tidak dicoba                           | selesai            |
-| Pemeriksaan bila foldernya belum ada di cache   | 2.134 detik                            | 115 detik          |
+| Yang diukur                                     | Sebelum                                | Sesudah                      |
+| ----------------------------------------------- | -------------------------------------- | ---------------------------- |
+| Puncak memori ekspor                            | 1,8 sampai 2,8 GiB                     | 387 sampai 474 MiB           |
+| Puncak memori pemeriksaan (`ssk:export:verify`) | 1,4 sampai 2,0 GiB                     | 349 sampai 403 MiB           |
+| Di wadah yang dibatasi 2 GiB                    | selesai                                | selesai                      |
+| Di wadah yang dibatasi 1 GiB                    | mati karena kehabisan memori, dua kali | selesai                      |
+| Di wadah yang dibatasi 512 MiB, lalu 384 MiB    | tidak dicoba                           | selesai                      |
+| Di wadah yang dibatasi 256 MiB                  | tidak dicoba                           | mati karena kehabisan memori |
+| Pemeriksaan bila foldernya belum ada di cache   | 2.134 detik                            | 115 detik                    |
+
+Puncak memori adalah memori residen terbesar prosesnya di host, tanpa batas. Batas wadah dihitung dengan cara lain, jadi kedua angka itu tidak sebanding langsung. Wadahnya tidak diberi swap.
 
 Waktunya bergantung pada kesibukan mesin. Dijalankan bergantian pada beban rata-rata sekitar 27, ekspor kode lama memakan 35 detik dan pemeriksaannya 14 detik, dengan kode baru 21 dan 7 detik. Pada jalan sebelum itu mesinnya jauh lebih sibuk, dengan beban rata-rata sampai 65 dan swap yang hampir penuh: kode lama memakan 20 menit 27 detik dan pemeriksaannya 26 menit 21 detik. Kode baru yang menyusul, ketika bebannya sudah turun ke 28, memakan 27 dan 7 detik.
 
 - **Memori.** Kode lama mengumpulkan semua baris ke-22 tabel sebelum menulis berkas pertamanya. Sekarang barisnya dibaca lewat cursor, 500 sekali baca, dari satu saat yang sama di basis data. Yang tetap di memori adalah satu baris per berkas untuk manifest, dan pada pemeriksaan isi tabel yang sedang diperiksa.
-- **Pemeriksaan.** Urutan nama di sebuah direktori tidak mengikuti letak berkasnya di disk, jadi puluhan ribu berkas kecil dibaca melompat-lompat, dan sebagian besar dua kali. Sekarang urutannya mengikuti nomor inode. Yang dibaca dua kali hanya tabel, surat, dan putaran, yang isinya harus dicocokkan, dan surat serta putaran itu sekelompok demi sekelompok.
+- **Pemeriksaan.** Urutan nama di sebuah direktori tidak mengikuti letak berkasnya di disk, jadi puluhan ribu berkas kecil dibaca melompat-lompat, dan sebagian besar dua kali. Sekarang urutannya mengikuti nomor inode. Yang dibaca dua kali hanya tabel, surat, dan putaran beserta bagiannya, karena isinya harus dicocokkan. Surat dan putaran itu dibaca sekelompok demi sekelompok.
 - **Isinya sama.** Folder buatan kode lama dan kode baru dari basis data yang sama berisi berkas yang sama bita demi bita. Hanya manifestnya yang berbeda, pada ID dan waktu ekspor.
 
 Yang belum diukur: ekspor dengan pindaian bertanda tangan. Pindaian dibaca satu per satu, paling besar 10 MiB, jadi yang bertambah waktunya, bukan memorinya.

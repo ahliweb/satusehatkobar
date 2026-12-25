@@ -67,7 +67,7 @@ Halaman ini mencatat keadaan nyata, bukan rencana. Keadaan fondasi yang diwarisi
 
 ### 2026-12-25 - v0.2.71
 
-- Ekspor keluar yang dihentikan (REQ-034, REQ-035, REQ-036, #312): Ctrl-C, `docker stop`, dan terminal yang terputus kini selalu menunggu foldernya dihapus dan catatan gagalnya ditulis. Sebelumnya, pada pengukuran dengan terminal sungguhan, 3 dari 5 Ctrl-C meninggalkan folder dengan biaya dan NIP lengkap tanpa catatan gagal di audit. Folder yang tidak bisa dihapus kini disebut ke operator dan ditandai di audit. Ekspor yang dilewati karena ekspor lain masih berjalan tidak lagi berakhir dengan kode 0, kode untuk ekspor yang lengkap. Tanpa migrasi, izin, atau perubahan API. Belum dipasang di server.
+- Ekspor keluar yang dihentikan (REQ-034, REQ-035, REQ-036, #312): sesudah Ctrl-C, `docker stop` dengan waktu tunggu yang cukup, atau terminal yang terputus, perintahnya kini baru berakhir bila foldernya sudah dihapus dan catatan gagalnya ditulis. Sebelumnya, pada pengukuran dengan terminal sungguhan, 3 dari 5 Ctrl-C meninggalkan folder dengan biaya dan NIP lengkap tanpa catatan gagal di audit. Folder yang tidak bisa dihapus kini disebut ke operator dan ditandai di audit, dan kegagalan yang tidak bisa dicatat di audit dikatakan ke operator. Ekspor yang dilewati karena ekspor lain masih berjalan tidak lagi berakhir dengan kode 0, kode untuk ekspor yang lengkap. Tanpa migrasi, izin, atau perubahan API. Belum dipasang di server.
 
 ### 2026-12-25 - v0.2.70
 

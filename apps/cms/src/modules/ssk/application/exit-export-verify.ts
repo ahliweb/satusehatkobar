@@ -83,17 +83,20 @@ export type VerifyResult = {
   };
 };
 
-async function listFiles(root: string, relative = ""): Promise<string[]> {
+async function listFiles(
+  root: string,
+  relative = "",
+  found: string[] = []
+): Promise<string[]> {
   const entries = await readdir(path.join(root, relative), {
     withFileTypes: true
   });
-  const found: string[] = [];
 
   for (const entry of entries) {
     const next = relative === "" ? entry.name : `${relative}/${entry.name}`;
 
     if (entry.isDirectory()) {
-      found.push(...(await listFiles(root, next)));
+      await listFiles(root, next, found);
     } else if (entry.isFile()) {
       found.push(next);
     } else {
@@ -358,26 +361,33 @@ export async function verifyExportDirectory(
     snapshot.table === "awcms_ssk_duty_order_rounds";
   const partOf = (snapshot: ManifestSnapshot, kind: "identities" | "costs") =>
     partFiles.get(`${snapshot.rowId} ${kind}`) ?? "";
+  /** What a content is made of: the snapshot, and of a round the two parts taken out of it. */
+  const filesOf = (snapshot: ManifestSnapshot): string[] =>
+    isRound(snapshot)
+      ? [
+          snapshot.path,
+          partOf(snapshot, "identities"),
+          partOf(snapshot, "costs")
+        ]
+      : [snapshot.path];
 
   for (let at = 0; at < manifest.snapshots.length; at += COMPARED_TOGETHER) {
     const together = manifest.snapshots.slice(at, at + COMPARED_TOGETHER);
     const contents = new Map<string, Buffer | null>();
     const needed = together
       .filter((snapshot) => !isUnproven(snapshot))
-      .flatMap((snapshot) =>
-        isRound(snapshot)
-          ? [
-              snapshot.path,
-              partOf(snapshot, "identities"),
-              partOf(snapshot, "costs")
-            ]
-          : [snapshot.path]
-      )
+      .flatMap(filesOf)
       .filter((name) => place.has(name))
       .sort((a, b) => place.get(a)! - place.get(b)!);
 
     for (const name of needed) {
-      contents.set(name, await read(name));
+      const bytes = await read(name);
+
+      if (bytes === null) {
+        fail(name, "it could not be read a second time");
+      }
+
+      contents.set(name, bytes);
     }
 
     // A missing part shows below, as a round that does not hash to its fingerprint.
@@ -413,6 +423,11 @@ export async function verifyExportDirectory(
           );
         }
 
+        continue;
+      }
+
+      // Named above. What nobody could read says nothing about the record.
+      if (filesOf(snapshot).some((name) => contents.get(name) === null)) {
         continue;
       }
 
