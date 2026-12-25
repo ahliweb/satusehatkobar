@@ -19,19 +19,20 @@
  *     there);
  *   - an existing output folder is never written over;
  *   - a folder that is not a sound copy is removed, not kept;
- *   - a run that is stopped (SIGINT, SIGTERM) removes its folder too, and says so in the audit.
+ *   - a run that is stopped (Ctrl-C, a lost terminal, `docker stop`) removes its folder too,
+ *     says so in the audit, and lives until both are done, however many signals follow;
+ *   - a folder that cannot be removed is named here and marked in the audit.
  *
- * Exit code: 0 complete, non-zero otherwise, as every job of this repository; the telemetry
- * `status` says `partial` (a clean original could not be written, a scan still waits for the
- * scanner, or a letter or a round differs from its recorded fingerprint) or `failed`. 64 is
- * bad usage, 1 also a refused connection.
+ * Exit code: 0 complete, 1 otherwise; the telemetry `status` says `partial` (a clean original
+ * could not be written, a scan still waits for the scanner, or a letter or a round differs
+ * from its recorded fingerprint), `failed`, `terminated`, `timeout` or `skipped` (another
+ * export is still running, and this one wrote nothing). 64 is bad usage, 1 also a refused
+ * connection.
  *
  * Check a copy later, anywhere, with `bun run ssk:export:verify -- --dir=<folder>`.
  */
 import {
-  applyJobExitCode,
   formatJobOutcomeLine,
-  isJobResultOk,
   parseJobCliArgs,
   type JobHandlerResult,
   printJobTelemetry,
@@ -39,6 +40,7 @@ import {
   writeJobTelemetry
 } from "../src/lib/jobs/job-runner";
 import { logScriptFailure } from "../src/lib/logging/error-log";
+import { safeErrorDetail } from "../src/lib/logging/error-sanitizer";
 import { exportTenant } from "../src/modules/ssk/application/exit-export";
 import {
   assertConnectedAsExportRole,
@@ -52,6 +54,37 @@ import { requireSskFileStore } from "../src/modules/ssk/infrastructure/file-stor
  * operator watches this one, so the limit is there only for a run that hangs.
  */
 const TIMEOUT_MS = 4 * 60 * 60 * 1000;
+
+/** Ctrl-C, `docker stop`, and a terminal that was lost. */
+const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+/**
+ * Keeps the process alive through every stop signal until the returned function is called.
+ * The job runner aborts the run on the first one and then lets go of them all, while the
+ * folder is still being removed. A second one follows easily: the terminal sends a Ctrl-C to
+ * the whole group, and `bun run` passes it on to this process once more.
+ */
+function outliveStopSignals(): () => void {
+  let told = false;
+  const tell = () => {
+    if (!told) {
+      told = true;
+      console.error(
+        "ssk:export is stopping. Wait until this command ends: its last lines say what became of the folder."
+      );
+    }
+  };
+
+  for (const name of STOP_SIGNALS) {
+    process.on(name, tell);
+  }
+
+  return () => {
+    for (const name of STOP_SIGNALS) {
+      process.off(name, tell);
+    }
+  };
+}
 
 function option(name: string): string | undefined {
   const prefix = `--${name}=`;
@@ -108,12 +141,14 @@ async function main() {
             };
           }
 
+          const release = outliveStopSignals();
+
           running = exportTenant(connection, tenantId, {
             store,
             operatorId,
             outDir,
             signal: ctx.signal
-          });
+          }).finally(release);
 
           const exported = await running;
 
@@ -151,20 +186,32 @@ async function main() {
           };
         }
       },
-      { sql: connection, dryRun: cliOptions.dryRun }
+      {
+        sql: connection,
+        dryRun: cliOptions.dryRun,
+        terminationSignals: STOP_SIGNALS
+      }
     );
 
     printJobTelemetry(result);
     await writeJobTelemetry(result, cliOptions.jsonOutputPath);
 
-    if (!isJobResultOk(result)) {
+    // A job on a timer may skip a run, because the next one makes up for it. Nothing makes up
+    // for a skipped export, so only a complete one ends with 0.
+    if (result.status !== "success") {
       console.error(formatJobOutcomeLine(result));
+      process.exitCode = 1;
     }
 
-    applyJobExitCode(result);
+    // A stopped run is reported at once, while the export is still removing its folder. What
+    // became of the folder can only be said after that.
+    if (result.status === "terminated" || result.status === "timeout") {
+      await running?.catch((error) =>
+        console.error(`ssk:export: ${safeErrorDetail(error)}`)
+      );
+    }
   } finally {
-    // A stopped run is reported at once, while the export is still removing its folder and
-    // writing its audit row. Both must end before the connection does.
+    // The folder and the audit row are settled before the connection closes.
     await running?.catch(() => undefined);
     await sql?.close({ timeout: 1 });
   }

@@ -25,9 +25,9 @@
  * number does not decide how much memory an export takes. The folder is written under a
  * `.partial` name, checked by the same verification the operator can run offline
  * (`application/exit-export-verify.ts`), and renamed to its final name only when the copy
- * is sound; a failure removes it. Nothing is ever written over an existing folder. Every
- * export is audited: one row when it starts and one when it ends (`ssk.export.*`), with
- * the operator's id, codes and counts only (REQ-036).
+ * is sound; a failure removes it, and says so when it cannot. Nothing is ever written over
+ * an existing folder. Every export is audited: one row when it starts and one when it ends
+ * (`ssk.export.*`), with the operator's id, codes and counts only (REQ-036).
  */
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
@@ -71,14 +71,16 @@ export type ExitExportFailureCode =
   | "output_invalid"
   | "store_unavailable"
   | "verification_failed"
-  | "interrupted";
+  | "interrupted"
+  | "folder_left";
 
 export class ExitExportError extends Error {
   constructor(
     readonly code: ExitExportFailureCode,
-    message: string
+    message: string,
+    options?: ErrorOptions
   ) {
-    super(message);
+    super(message, options);
     this.name = "ExitExportError";
   }
 }
@@ -591,7 +593,12 @@ export async function exportTenant(
     written.push({ path: "manifest.json", sha256: manifestResult.sha256 });
     await writeBelow(staging, "SHA256SUMS", checksumList(written));
 
-    const { issues } = await verifyExportDirectory(staging);
+    const { issues } = await verifyExportDirectory(staging, () =>
+      stopIfAborted(input.signal)
+    );
+
+    stopIfAborted(input.signal);
+
     const damaged = issues.filter((issue) => !issue.contentMismatch).length;
 
     if (damaged > 0) {
@@ -606,8 +613,6 @@ export async function exportTenant(
       missing + mismatched + pendingLive + snapshotsMismatched > 0
         ? "partial"
         : "complete";
-
-    stopIfAborted(input.signal);
 
     // Before the rename: the database refuses this row when the operator is no longer valid,
     // and a folder with the costs in it must not exist without the row that says so.
@@ -644,20 +649,32 @@ export async function exportTenant(
       }
     };
   } catch (error) {
-    if (stagingCreated) {
-      // Our own half-written folder, created by this run a moment ago: confidential data
-      // must not be left behind by a failure.
-      await rm(staging, { recursive: true, force: true });
-    }
+    // Our own half-written folder, created by this run a moment ago: confidential data must
+    // not be left behind by a failure. A volume that no longer takes writes keeps it.
+    const removed =
+      !stagingCreated ||
+      (await rm(staging, { recursive: true, force: true }).then(
+        () => true,
+        () => false
+      ));
 
     await auditFailure(sql, tenantId, operatorId, {
       action: "exportFailed",
       exportId,
       attributes: {
         operationId: "sskExport",
-        reason: error instanceof ExitExportError ? error.code : "export_failed"
+        reason: error instanceof ExitExportError ? error.code : "export_failed",
+        ...(removed ? {} : { status: "folder_left" })
       }
     });
+
+    if (!removed) {
+      throw new ExitExportError(
+        "folder_left",
+        `The export did not finish and its folder could not be removed: ${staging}. It is confidential: remove it yourself.`,
+        { cause: error }
+      );
+    }
 
     throw error;
   }

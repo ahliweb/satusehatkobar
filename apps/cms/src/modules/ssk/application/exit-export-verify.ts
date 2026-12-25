@@ -93,8 +93,13 @@ async function listFiles(root: string, relative = ""): Promise<string[]> {
   return found;
 }
 
+/**
+ * `beforeRead` is called before each file is read, and what it throws ends the check: a large
+ * folder on a slow disk takes many minutes, and an export that is stopped must not sit them out.
+ */
 export async function verifyExportDirectory(
-  dir: string
+  dir: string,
+  beforeRead: () => void = () => undefined
 ): Promise<VerifyResult> {
   const issues: VerifyIssue[] = [];
   const counts = { files: 0, tables: 0, rows: 0, snapshots: 0, pdfs: 0 };
@@ -114,6 +119,11 @@ export async function verifyExportDirectory(
     return result();
   }
 
+  const readBelow = (relative: string): Promise<Buffer> => {
+    beforeRead();
+
+    return readFile(path.join(root, relative));
+  };
   const present = await listFiles(root);
 
   counts.files = present.length;
@@ -152,9 +162,7 @@ export async function verifyExportDirectory(
       continue;
     }
 
-    const bytes = await readFile(path.join(root, name));
-
-    hashes.set(name, sha256OfBytes(bytes));
+    hashes.set(name, sha256OfBytes(await readBelow(name)));
   }
 
   for (const [name, expected] of listed.entries) {
@@ -205,9 +213,7 @@ export async function verifyExportDirectory(
   }
 
   const read = async (relative: string): Promise<Buffer | null> =>
-    isSafeExportPath(relative)
-      ? readFile(path.join(root, relative)).catch(() => null)
-      : null;
+    isSafeExportPath(relative) ? readBelow(relative).catch(() => null) : null;
   const claimed = new Set<string>(["manifest.json", "SHA256SUMS"]);
   /** `<round id> <part kind>` to the file of that part. */
   const partFiles = new Map<string, string>();
