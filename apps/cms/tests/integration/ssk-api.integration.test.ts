@@ -483,7 +483,7 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
     expect(exec.body.data!.items[0]!.memberCount).toBe(1);
   });
 
-  test("keyset pagination walks the auditor's whole scope exactly once", async () => {
+  test("keyset pagination walks the auditor's whole scope exactly once, newest first", async () => {
     if (!handlerReady) return;
     const seen: string[] = [];
     let cursor: string | null = null;
@@ -504,9 +504,14 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
     } while (cursor && pages < 10);
 
     expect(pages).toBe(2);
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(seen.sort()).toEqual(
-      [fx.orders.own, fx.orders.foreign, fx.orders.viaMember, ...fx.many].sort()
+    // In the order in which the fixture made them, turned around.
+    expect(seen).toEqual(
+      [
+        fx.orders.own,
+        fx.orders.foreign,
+        fx.orders.viaMember,
+        ...fx.many
+      ].reverse()
     );
   });
 
@@ -558,6 +563,21 @@ suite("ssk HTTP surface: duty orders (issue S1/01)", () => {
     );
 
     expect(mine.body.data!.items).toEqual([]);
+
+    // An order is one's own by having created it or by travelling on it.
+    for (const [reader, order] of [
+      [fx.creator, fx.orders.own],
+      [fx.exec, fx.orders.viaMember]
+    ] as const) {
+      const page = await call<Page>(
+        listDutyOrders,
+        "/api/v1/ssk/duty-orders",
+        reader.token,
+        { query: "mine=true" }
+      );
+
+      expect(page.body.data!.items.map((entry) => entry.id)).toEqual([order]);
+    }
 
     // The auditor reads every order and none waits for them; `false` is the whole list.
     for (const [query, waiting] of [
