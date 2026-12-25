@@ -76,7 +76,11 @@ import {
 } from "./ssk-approval-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
-import { acquireAdvisoryLock } from "../../src/lib/jobs/advisory-lock";
+import {
+  acquireAdvisoryLock,
+  JOB_LOCK_NAMESPACE
+} from "../../src/lib/jobs/advisory-lock";
+import { DEFAULT_LOCK_RELEASE_GRACE_MS } from "../../src/lib/jobs/job-runner";
 import {
   ExitExportError,
   exportTenant
@@ -1468,6 +1472,44 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       ]);
     });
 
+    test("a failure that the audit does not take is told to the operator", async () => {
+      const base = await scratchDir();
+      const admin = getAdminSql();
+      const before = (await auditRows()).length;
+
+      await admin.unsafe(`
+        CREATE FUNCTION refuse_failed_exports() RETURNS trigger LANGUAGE plpgsql
+        AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
+        CREATE TRIGGER refuse_failed_exports BEFORE INSERT ON awcms_audit_events
+        FOR EACH ROW WHEN (NEW.action = 'ssk.export.failed')
+        EXECUTE FUNCTION refuse_failed_exports();
+      `);
+
+      try {
+        await expect(
+          run(path.join(base, "export"), {
+            store: {
+              ...store.store,
+              async get() {
+                throw new SskFileStoreError("unavailable", "down");
+              }
+            }
+          })
+        ).rejects.toMatchObject({
+          code: "not_audited",
+          message: expect.stringContaining("nothing of it was kept"),
+          cause: { code: "store_unavailable" }
+        });
+      } finally {
+        await admin.unsafe("DROP FUNCTION refuse_failed_exports() CASCADE");
+      }
+
+      expect(await readdir(base)).toEqual([]);
+      expect(
+        (await auditRows()).slice(before).map((row) => row.action)
+      ).toEqual(["ssk.export.started"]);
+    });
+
     test("an inactive tenant is not exported and nothing is written", async () => {
       await getAdminSql()`UPDATE awcms_tenants SET status = 'suspended' WHERE id = ${TENANT_B}`;
 
@@ -1878,6 +1920,120 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       expect(await auditRows()).toHaveLength(before);
     });
 
+    /** The command of this tenant's operator, writing `<base>/export`. */
+    const exporting = (
+      base: string,
+      files: string,
+      env: Record<string, string> = {}
+    ) =>
+      start(
+        [
+          "scripts/ssk-export.ts",
+          `--tenant-id=${TENANT}`,
+          `--operator-id=${world.users.operatorDinas}`,
+          `--out=${path.join(base, "export")}`,
+          `--json-output=${path.join(files, "telemetry.json")}`
+        ],
+        {
+          SSK_EXPORT_DATABASE_URL: exportUrl,
+          SSK_FILE_STORE_DIR: files,
+          ...env
+        }
+      );
+
+    /** What `look` finds, once it finds something; the command must not end before. */
+    async function whileRunning<T>(
+      child: ReturnType<typeof start>,
+      look: () => Promise<T | undefined>
+    ): Promise<T> {
+      for (;;) {
+        const found = await look();
+
+        if (found !== undefined) {
+          return found;
+        }
+
+        expect([child.exitCode, child.signalCode]).toEqual([null, null]);
+        await Bun.sleep(50);
+      }
+    }
+
+    /** Until the command waits for somebody who has locked `table`. */
+    const waitsFor = (child: ReturnType<typeof start>, table: string) =>
+      whileRunning(child, async () => {
+        const [row] = (await getAdminSql()`
+          SELECT count(*)::int AS n FROM pg_locks
+          WHERE NOT granted AND relation = ${table}::regclass
+        `) as { n: number }[];
+
+        return row!.n > 0 || undefined;
+      });
+
+    /** Sends the signal, and returns when the job runner has reported the stop. */
+    async function stop(
+      child: ReturnType<typeof start>,
+      files: string,
+      signal: NodeJS.Signals
+    ): Promise<void> {
+      child.kill(signal);
+      await whileRunning(
+        child,
+        async () => existsSync(path.join(files, "telemetry.json")) || undefined
+      );
+    }
+
+    const auditSince = async (before: number) =>
+      (await auditRows())
+        .slice(before)
+        .map((row) => [row.action, row.attributes.reason]);
+    const STOPPED = [
+      ["ssk.export.started", undefined],
+      ["ssk.export.failed", "interrupted"]
+    ];
+
+    /**
+     * Runs the command and holds it, on any machine, where it reads its first signed original:
+     * its tables and letters are written by then. It goes on when `meanwhile` has ended.
+     */
+    async function heldAtAnOriginal(
+      meanwhile: (held: {
+        child: ReturnType<typeof start>;
+        base: string;
+        files: string;
+      }) => Promise<void>,
+      env: Record<string, string> = {}
+    ) {
+      const base = await scratchDir();
+      const files = await scratchDir();
+      const original = path.join(files, [...store.objects.keys()][0]!);
+
+      // A pipe in the place of the original: who reads it waits until somebody has written.
+      await mkdir(path.dirname(original), { recursive: true });
+      expect((await Bun.$`mkfifo ${original}`).exitCode).toBe(0);
+
+      const child = exporting(base, files, env);
+
+      try {
+        // Refused until the export has the other end open.
+        const pipe = await whileRunning(child, () =>
+          open(original, constants.O_WRONLY | constants.O_NONBLOCK).catch(
+            () => undefined
+          )
+        );
+
+        try {
+          expect(await readdir(base)).toEqual(["export.partial"]);
+          await meanwhile({ child, base, files });
+        } finally {
+          await pipe.close();
+        }
+
+        return { ...(await ended(child)), base };
+      } finally {
+        child.kill("SIGKILL");
+      }
+    }
+
     test("stopped by a signal, it ends only after its failed row is written", async () => {
       const base = await scratchDir();
       const before = (await auditRows()).length;
@@ -1892,30 +2048,8 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
           await tx.unsafe(
             "LOCK TABLE awcms_ssk_document_files IN ACCESS EXCLUSIVE MODE"
           );
-          child = start(
-            [
-              "scripts/ssk-export.ts",
-              `--tenant-id=${TENANT}`,
-              `--operator-id=${world.users.operatorDinas}`,
-              `--out=${path.join(base, "export")}`
-            ],
-            {
-              SSK_EXPORT_DATABASE_URL: exportUrl,
-              SSK_FILE_STORE_DIR: await scratchDir()
-            }
-          );
-
-          for (let waiting = 0; waiting === 0; await Bun.sleep(100)) {
-            expect(child.exitCode).toBeNull();
-
-            const [row] = (await getAdminSql()`
-              SELECT count(*)::int AS n FROM pg_stat_activity
-              WHERE usename = ${SSK_EXPORT_ROLE_NAME} AND wait_event_type = 'Lock'
-            `) as { n: number }[];
-
-            waiting = row!.n;
-          }
-
+          child = exporting(base, await scratchDir());
+          await waitsFor(child, "awcms_ssk_document_files");
           child.kill("SIGTERM");
           // Longer than the second it gives its connection to close.
           await Bun.sleep(2_500);
@@ -1932,90 +2066,161 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       }
 
       expect(await readdir(base)).toEqual([]);
-      expect(
-        (await auditRows())
-          .slice(before)
-          .map((row) => [row.action, row.attributes.reason])
-      ).toEqual([
+      expect(await auditSince(before)).toEqual(STOPPED);
+    });
+
+    test("stopped when it has ended already, it keeps the folder and says so", async () => {
+      const base = await scratchDir();
+      const files = await scratchDir();
+      const before = (await auditRows()).length;
+      const [reading, ending] = [0, 1].map(
+        () =>
+          new Bun.SQL(adminUrlForDatabase(EPHEMERAL_DATABASE_NAME), { max: 1 })
+      ) as [Bun.SQL, Bun.SQL];
+      let child: ReturnType<typeof start> | undefined;
+
+      try {
+        await ending.begin(async (audit) => {
+          await reading.begin(async (tx) => {
+            await tx.unsafe(
+              "LOCK TABLE awcms_ssk_document_files IN ACCESS EXCLUSIVE MODE"
+            );
+            child = exporting(base, files);
+            await waitsFor(child, "awcms_ssk_document_files");
+            await audit.unsafe(
+              "LOCK TABLE awcms_audit_events IN EXCLUSIVE MODE"
+            );
+          });
+
+          // It reads on, checks its folder, and then waits to write its finished row.
+          await waitsFor(child!, "awcms_audit_events");
+          await stop(child!, files, "SIGINT");
+        });
+
+        const { code, output } = await ended(child!);
+        const out = path.join(base, "export");
+
+        expect(code).toBe(1);
+        expect(output).toContain(`came too late: the folder is kept, ${out}`);
+        expect(await readdir(base)).toEqual(["export"]);
+        expect((await verifyExportDirectory(out)).ok).toBe(true);
+      } finally {
+        child?.kill("SIGKILL");
+        await Promise.all(
+          [reading, ending].map((sql) => sql.close({ timeout: 1 }))
+        );
+      }
+
+      expect(await auditSince(before)).toEqual([
         ["ssk.export.started", undefined],
-        ["ssk.export.failed", "interrupted"]
+        ["ssk.export.finished", undefined]
       ]);
+    });
+
+    test("stopped, it names the folder at once, and again when it could not remove it", async () => {
+      const before = (await auditRows()).length;
+      let left = "";
+
+      try {
+        const { code, output } = await heldAtAnOriginal(
+          async ({ child, base, files }) => {
+            left = path.join(base, "export.partial");
+            // As on a volume that no longer takes writes: nothing in there can go.
+            await chmod(path.join(left, "tables"), 0o500);
+            await stop(child, files, "SIGINT");
+          }
+        );
+
+        expect(code).toBe(1);
+        expect(output).toContain(`is stopping. Its folder is ${left}.`);
+        expect(output).toContain(`could not be removed: ${left}.`);
+      } finally {
+        await chmod(path.join(left, "tables"), 0o700);
+      }
+
+      expect((await auditRows()).slice(before).at(-1)!.attributes).toEqual({
+        operationId: "sskExport",
+        reason: "interrupted",
+        status: "folder_left"
+      });
+    });
+
+    describe("a clean-up that takes longer than the job runner waits for it", () => {
+      /** The wait of the runner for a stopped job, as short as makes no difference. */
+      async function impatient(): Promise<Record<string, string>> {
+        const preload = path.join(await scratchDir(), "impatient.ts");
+
+        await writeFile(
+          preload,
+          `const wait = globalThis.setTimeout;
+          globalThis.setTimeout = ((run, ms, ...rest) =>
+            wait(run, ms === ${DEFAULT_LOCK_RELEASE_GRACE_MS} ? 1 : ms, ...rest)) as typeof wait;`
+        );
+
+        return { BUN_OPTIONS: `--preload=${preload}` };
+      }
+
+      test("no other export starts before the folder is gone", async () => {
+        const before = (await auditRows()).length;
+        const { base } = await heldAtAnOriginal(
+          async ({ child, files }) => {
+            await stop(child, files, "SIGINT");
+            await Bun.sleep(300);
+
+            const second = await acquireAdvisoryLock(
+              getAdminSql(),
+              "ssk:export"
+            );
+
+            await second?.release();
+            expect(second).toBeNull();
+          },
+          await impatient()
+        );
+
+        expect(await readdir(base)).toEqual([]);
+        expect(await auditSince(before)).toEqual(STOPPED);
+      });
+
+      test("the folder goes too when the connection of its lock was lost", async () => {
+        const before = (await auditRows()).length;
+        const { base } = await heldAtAnOriginal(
+          async ({ child, files }) => {
+            const ended = (await getAdminSql()`
+            SELECT pg_terminate_backend(pid, 5000) AS ended FROM pg_locks
+            WHERE locktype = 'advisory' AND classid = ${JOB_LOCK_NAMESPACE}
+          `) as { ended: boolean }[];
+
+            expect(ended).toEqual([{ ended: true }]);
+            await stop(child, files, "SIGINT");
+            await Bun.sleep(300);
+          },
+          await impatient()
+        );
+
+        expect(await readdir(base)).toEqual([]);
+        expect(await auditSince(before)).toEqual(STOPPED);
+      });
     });
 
     // One Ctrl-C can arrive twice: the terminal signals the whole group, and `bun run` passes
     // it on once more. SIGHUP is a terminal that was lost, SIGTERM is `docker stop`.
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
       test(`TST-036-5: ${signal} twice while it writes leaves no folder and a failed row`, async () => {
-        const base = await scratchDir();
-        const files = await scratchDir();
-        const telemetry = path.join(files, "telemetry.json");
-        const original = path.join(files, [...store.objects.keys()][0]!);
         const before = (await auditRows()).length;
-
-        // A pipe in the place of the signed original holds the export there, on any machine,
-        // with its tables and its letters written.
-        await mkdir(path.dirname(original), { recursive: true });
-        expect((await Bun.$`mkfifo ${original}`).exitCode).toBe(0);
-
-        const child = start(
-          [
-            "scripts/ssk-export.ts",
-            `--tenant-id=${TENANT}`,
-            `--operator-id=${world.users.operatorDinas}`,
-            `--out=${path.join(base, "export")}`,
-            `--json-output=${telemetry}`
-          ],
-          { SSK_EXPORT_DATABASE_URL: exportUrl, SSK_FILE_STORE_DIR: files }
-        );
-        const until = async <T>(look: () => Promise<T | undefined>) => {
-          for (;;) {
-            const found = await look();
-
-            if (found !== undefined) {
-              return found;
-            }
-
-            expect([child.exitCode, child.signalCode]).toEqual([null, null]);
-            await Bun.sleep(50);
-          }
-        };
-
-        try {
-          // Refused until the export has the other end open.
-          const pipe = await until(() =>
-            open(original, constants.O_WRONLY | constants.O_NONBLOCK).catch(
-              () => undefined
-            )
-          );
-
-          try {
-            expect(await readdir(base)).toEqual(["export.partial"]);
-            child.kill(signal);
+        const { code, output, base } = await heldAtAnOriginal(
+          async ({ child, files }) => {
             // The runner reports the stop once it has let go of its signals.
-            await until(async () => existsSync(telemetry) || undefined);
+            await stop(child, files, signal);
             child.kill(signal);
-          } finally {
-            await pipe.close();
           }
+        );
 
-          const { code, output } = await ended(child);
-
-          expect(await readdir(base)).toEqual([]);
-          expect(code).toBe(1);
-          expect(output.match(/is stopping/g)).toHaveLength(1);
-          expect(output).toContain("nothing of it was kept");
-        } finally {
-          child.kill("SIGKILL");
-        }
-
-        expect(
-          (await auditRows())
-            .slice(before)
-            .map((row) => [row.action, row.attributes.reason])
-        ).toEqual([
-          ["ssk.export.started", undefined],
-          ["ssk.export.failed", "interrupted"]
-        ]);
+        expect(await readdir(base)).toEqual([]);
+        expect(code).toBe(1);
+        expect(output.match(/is stopping/g)).toHaveLength(1);
+        expect(output).toContain("nothing of it was kept");
+        expect(await auditSince(before)).toEqual(STOPPED);
       });
     }
   });
