@@ -19,9 +19,9 @@
  *     there);
  *   - an existing output folder is never written over;
  *   - a folder that is not a sound copy is removed, not kept;
- *   - a run that is stopped (Ctrl-C, a lost terminal, `docker stop`) removes its folder too,
- *     says so in the audit, and lives until both are done, however many signals follow; no
- *     other export starts before that;
+ *   - a run that is stopped (Ctrl-C, Ctrl-\, a lost terminal, `docker stop`) removes its
+ *     folder too, says so in the audit, and lives until both are done, however many signals
+ *     follow; no other export starts before that;
  *   - a folder that cannot be removed is named here and marked in the audit, and a failure
  *     that the audit could not record is told here.
  *
@@ -60,8 +60,16 @@ import { requireSskFileStore } from "../src/modules/ssk/infrastructure/file-stor
  */
 const TIMEOUT_MS = 4 * 60 * 60 * 1000;
 
-/** Ctrl-C, `docker stop`, and a terminal that was lost. */
-const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+/**
+ * Ctrl-C, `docker stop`, a terminal that was lost, and Ctrl-\. The last one ends a process
+ * with a core dump: a server that keeps those would hold the exported rows on its own disk.
+ */
+const STOP_SIGNALS: NodeJS.Signals[] = [
+  "SIGINT",
+  "SIGTERM",
+  "SIGHUP",
+  "SIGQUIT"
+];
 
 /**
  * Keeps the process alive through every stop signal until the returned function is called.
