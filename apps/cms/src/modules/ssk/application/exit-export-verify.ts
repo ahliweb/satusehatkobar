@@ -24,6 +24,10 @@
  *
  * It does not prove that the data is complete against the source (the source is not
  * here); the export's own integration test does that against a database.
+ *
+ * An export of some years is tens of thousands of small files and a few large tables. They are
+ * read by their place on the disk, a table goes through memory one row at a time, and only what
+ * has a content to compare is read a second time.
  */
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -38,8 +42,8 @@ import {
   EXIT_VERSIONS,
   isSafeExportPath,
   parseChecksumList,
-  parseCsvDocument,
   picturePath,
+  readCsvDocument,
   sha256OfBytes,
   type ExitManifest
 } from "../domain/exit-export";
@@ -94,12 +98,28 @@ async function listFiles(root: string, relative = ""): Promise<string[]> {
 }
 
 /**
- * `beforeRead` is called before each file is read, and what it throws ends the check: a large
- * folder on a slow disk takes many minutes, and an export that is stopped must not sit them out.
+ * The files by their inode numbers, which is about how they lie on the disk. A directory names
+ * them in no such order, and a disk that has to seek for each of them reads the tens of
+ * thousands of files of an export ten times slower that way.
+ */
+async function inDiskOrder(root: string, names: string[]): Promise<string[]> {
+  const places = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      inode: (await lstat(path.join(root, name))).ino
+    }))
+  );
+
+  return places.sort((a, b) => a.inode - b.inode).map(({ name }) => name);
+}
+
+/**
+ * `beforeRead` is called with each file before it is read, and what it throws ends the check: a
+ * large folder on a slow disk takes minutes, and an export that is stopped must not sit them out.
  */
 export async function verifyExportDirectory(
   dir: string,
-  beforeRead: () => void = () => undefined
+  beforeRead: (file: string) => void = () => undefined
 ): Promise<VerifyResult> {
   const issues: VerifyIssue[] = [];
   const counts = { files: 0, tables: 0, rows: 0, snapshots: 0, pdfs: 0 };
@@ -120,7 +140,7 @@ export async function verifyExportDirectory(
   }
 
   const readBelow = (relative: string): Promise<Buffer> => {
-    beforeRead();
+    beforeRead(relative);
 
     return readFile(path.join(root, relative));
   };
@@ -156,12 +176,11 @@ export async function verifyExportDirectory(
   }
 
   const hashes = new Map<string, string>();
+  const listable = present.filter(
+    (name) => !name.includes("\u0000") && name !== "SHA256SUMS"
+  );
 
-  for (const name of present) {
-    if (name.includes("\u0000") || name === "SHA256SUMS") {
-      continue;
-    }
-
+  for (const name of await inDiskOrder(root, listable)) {
     hashes.set(name, sha256OfBytes(await readBelow(name)));
   }
 
@@ -214,6 +233,9 @@ export async function verifyExportDirectory(
 
   const read = async (relative: string): Promise<Buffer | null> =>
     isSafeExportPath(relative) ? readBelow(relative).catch(() => null) : null;
+  /** What the first pass found; null for a file that is not there. */
+  const sha256Of = (relative: string): string | null =>
+    isSafeExportPath(relative) ? (hashes.get(relative) ?? null) : null;
   const claimed = new Set<string>(["manifest.json", "SHA256SUMS"]);
   /** `<round id> <part kind>` to the file of that part. */
   const partFiles = new Map<string, string>();
@@ -234,11 +256,20 @@ export async function verifyExportDirectory(
       fail(table.file, "the size differs from the manifest");
     }
 
-    if (sha256OfBytes(bytes) !== table.sha256) {
+    if (sha256Of(table.file) !== table.sha256) {
       fail(table.file, "the SHA-256 differs from the manifest");
     }
 
-    const parsed = parseCsvDocument(bytes.toString("utf8"));
+    const picture = EXIT_TABLES.find(
+      (entry) => entry.table === table.table
+    )?.picture;
+    const isParts = table.table === "awcms_ssk_duty_order_round_parts";
+    const needed: (string | null)[][] = [];
+    const parsed = readCsvDocument(bytes.toString("utf8"), (row) => {
+      if (isParts || picture) {
+        needed.push(row);
+      }
+    });
 
     if (!parsed.ok) {
       fail(table.file, `not a valid CSV: ${parsed.reason}`);
@@ -249,28 +280,24 @@ export async function verifyExportDirectory(
       fail(table.file, "the header differs from the manifest columns");
     }
 
-    if (parsed.rows.length !== table.rows) {
+    if (parsed.rows !== table.rows) {
       fail(table.file, "the row count differs from the manifest");
     }
 
-    counts.rows += parsed.rows.length;
+    counts.rows += parsed.rows;
 
-    if (table.table === "awcms_ssk_duty_order_round_parts") {
+    if (isParts) {
       const [id, roundId, partKind] = ["id", "round_id", "part_kind"].map(
         (column) => parsed.header.indexOf(column)
       ) as [number, number, number];
 
-      for (const row of parsed.rows) {
+      for (const row of needed) {
         partFiles.set(
           `${row[roundId]} ${row[partKind]}`,
           `${table.jsonColumns[0]?.directory}/${row[id]}.json`
         );
       }
     }
-
-    const picture = EXIT_TABLES.find(
-      (entry) => entry.table === table.table
-    )?.picture;
 
     if (picture) {
       const [id, mediaType, recorded] = [
@@ -283,19 +310,19 @@ export async function verifyExportDirectory(
         number
       ];
 
-      for (const row of parsed.rows) {
+      for (const row of needed) {
         const file = picturePath(
           picture.directory,
           `${row[id]}`,
           `${row[mediaType]}`
         );
-        const content = await read(file);
+        const sha256 = sha256Of(file);
 
         claimed.add(file);
 
-        if (content === null) {
+        if (sha256 === null) {
           fail(file, "the picture is missing");
-        } else if (sha256OfBytes(content) !== row[recorded]) {
+        } else if (sha256 !== row[recorded]) {
           fail(file, "the picture does not match the recorded SHA-256");
         }
       }
@@ -315,30 +342,26 @@ export async function verifyExportDirectory(
   }
 
   // --- snapshots -----------------------------------------------------------------------
-  const readPart = async (
-    roundId: string,
-    kind: "identities" | "costs"
-  ): Promise<CanonicalValue> => {
-    const bytes = await read(partFiles.get(`${roundId} ${kind}`) ?? "");
-
-    // A missing part shows below, as a round that does not hash to its fingerprint.
-    return bytes === null
+  const readPart = (roundId: string, kind: "identities" | "costs") =>
+    read(partFiles.get(`${roundId} ${kind}`) ?? "");
+  // A missing part shows below, as a round that does not hash to its fingerprint.
+  const valueOf = (bytes: Buffer | null) =>
+    bytes === null
       ? null
       : (JSON.parse(bytes.toString("utf8")) as CanonicalValue);
-  };
 
   for (const snapshot of manifest.snapshots) {
     counts.snapshots += 1;
     claimed.add(snapshot.path);
 
-    const bytes = await read(snapshot.path);
+    const sha256 = sha256Of(snapshot.path);
 
-    if (bytes === null) {
+    if (sha256 === null) {
       fail(snapshot.path, "the snapshot file is missing");
       continue;
     }
 
-    if (sha256OfBytes(bytes) !== snapshot.sha256) {
+    if (sha256 !== snapshot.sha256) {
       fail(snapshot.path, "the SHA-256 differs from the manifest");
     }
 
@@ -355,16 +378,22 @@ export async function verifyExportDirectory(
     }
 
     if (!unproven) {
+      const isRound = snapshot.table === "awcms_ssk_duty_order_rounds";
+      const own = await read(snapshot.path);
+      const identities = isRound
+        ? await readPart(snapshot.rowId, "identities")
+        : null;
+      const costs = isRound ? await readPart(snapshot.rowId, "costs") : null;
+
       try {
-        const value = JSON.parse(bytes.toString("utf8")) as CanonicalValue;
-        const content =
-          snapshot.table === "awcms_ssk_duty_order_rounds"
-            ? reconstructRoundSnapshot({
-                masked: value,
-                identities: await readPart(snapshot.rowId, "identities"),
-                costs: await readPart(snapshot.rowId, "costs")
-              })
-            : value;
+        const value = valueOf(own);
+        const content = isRound
+          ? reconstructRoundSnapshot({
+              masked: value,
+              identities: valueOf(identities),
+              costs: valueOf(costs)
+            })
+          : value;
 
         if (contentSha256(content) !== snapshot.recordedContentSha256) {
           issues.push({
@@ -392,11 +421,11 @@ export async function verifyExportDirectory(
     counts.pdfs += 1;
     claimed.add(file.path);
 
-    const bytes = await read(file.path);
+    const sha256 = sha256Of(file.path);
 
-    if (bytes === null) {
+    if (sha256 === null) {
       fail(file.path, "the signed original is missing");
-    } else if (sha256OfBytes(bytes) !== file.recordedSha256) {
+    } else if (sha256 !== file.recordedSha256) {
       fail(
         file.path,
         "the signed original does not match the recorded SHA-256"
