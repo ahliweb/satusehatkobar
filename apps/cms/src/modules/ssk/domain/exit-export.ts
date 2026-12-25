@@ -95,31 +95,35 @@ export function sha256OfBytes(bytes: Uint8Array): string {
 // --- CSV -----------------------------------------------------------------------------------
 
 /**
- * A document of `columns` and `rows`. A cell is written by `csvCellForWrite` in its
+ * The rows of a document, without its header. A cell is written by `csvCellForWrite` in its
  * reversible mode, inline in the `map` below because `tests/csv-formula-neutralisation
  * .test.ts` holds every comma-joined row in `src/` to that: a NULL is an empty cell and
  * an empty text is `""`, the one thing this file adds.
  */
+export function csvRows(rows: readonly (readonly (string | null)[])[]): string {
+  const lines = rows.map((row) =>
+    row
+      .map((value) =>
+        value === null
+          ? ""
+          : value === ""
+            ? '""'
+            : csvCellForWrite(value, { reversible: true })
+      )
+      .join(",")
+  );
+
+  return lines.map((line) => `${line}\r\n`).join("");
+}
+
+/** A document of `columns` and `rows`. */
 export function csvDocument(
   columns: readonly string[],
   rows: readonly (readonly (string | null)[])[]
 ): string {
-  const lines = [
-    columns.map((column) => csvCellForWrite(column)).join(","),
-    ...rows.map((row) =>
-      row
-        .map((value) =>
-          value === null
-            ? ""
-            : value === ""
-              ? '""'
-              : csvCellForWrite(value, { reversible: true })
-        )
-        .join(",")
-    )
-  ];
+  const header = columns.map((column) => csvCellForWrite(column)).join(",");
 
-  return `${lines.join("\r\n")}\r\n`;
+  return `${header}\r\n${csvRows(rows)}`;
 }
 
 export type CsvParseResult =
@@ -127,115 +131,102 @@ export type CsvParseResult =
   | { ok: false; reason: string };
 
 /**
- * Reads a document written by {@link csvDocument}: RFC 4180 with CRLF, quoted cells,
- * `""` for a quote inside a cell. A quoted empty cell is the empty text, an unquoted
- * empty cell is NULL. Every other cell is passed through `restoreCsvCell`, which undoes
- * the formula apostrophe. The header is not restored (column names are code).
+ * Reads a document written by {@link csvDocument} and hands over one row at a time, so that a
+ * large table need not be in memory as rows: RFC 4180 with CRLF, quoted cells, `""` for a
+ * quote inside a cell. A quoted empty cell is the empty text, an unquoted empty cell is NULL.
+ * Every other cell is passed through `restoreCsvCell`, which undoes the formula apostrophe.
+ * The header is not restored (column names are code). When the document is refused, the rows
+ * before the fault have been handed over.
  */
-export function parseCsvDocument(text: string): CsvParseResult {
-  const records: { value: string; quoted: boolean }[][] = [];
-  let record: { value: string; quoted: boolean }[] = [];
-  let value = "";
-  let quoted = false;
-  let inQuotes = false;
+export function readCsvDocument(
+  text: string,
+  each: (row: (string | null)[]) => void
+):
+  { ok: true; header: string[]; rows: number } | { ok: false; reason: string } {
+  const unquotedEnd = /[,\r\n]/g;
+  let header: string[] | undefined;
+  let rows = 0;
+  let record: (string | null)[] = [];
   let at = 0;
 
-  const endCell = () => {
-    record.push({ value, quoted });
-    value = "";
-    quoted = false;
-  };
-
   while (at < text.length) {
-    const char = text[at]!;
+    let cell: string | null;
+    let end: number;
 
-    if (inQuotes) {
-      if (char === '"') {
-        if (text[at + 1] === '"') {
-          value += '"';
-          at += 2;
-          continue;
-        }
+    if (text[at] === '"') {
+      end = text.indexOf('"', at + 1);
 
-        inQuotes = false;
-        at += 1;
-        continue;
+      while (end !== -1 && text[end + 1] === '"') {
+        end = text.indexOf('"', end + 2);
       }
 
-      value += char;
-      at += 1;
+      if (end === -1) {
+        return { ok: false, reason: "a quoted cell is never closed" };
+      }
+
+      cell = text.slice(at + 1, end).replaceAll('""', '"');
+      end += 1;
+    } else {
+      unquotedEnd.lastIndex = at;
+      end = unquotedEnd.exec(text)?.index ?? text.length;
+      cell = end === at ? null : text.slice(at, end);
+    }
+
+    record.push(cell);
+
+    if (text[end] === ",") {
+      at = end + 1;
       continue;
     }
 
-    if (char === '"' && value === "" && !quoted) {
-      inQuotes = true;
-      quoted = true;
-      at += 1;
-      continue;
-    }
+    if (text[end] === "\r" && text[end + 1] === "\n") {
+      if (header === undefined) {
+        header = record.map((name) => name ?? "");
+      } else if (record.length !== header.length) {
+        return {
+          ok: false,
+          reason: `a row has ${record.length} cells, the header has ${header.length}`
+        };
+      } else {
+        rows += 1;
+        each(
+          record.map((value) => (value === null ? null : restoreCsvCell(value)))
+        );
+      }
 
-    if (char === ",") {
-      endCell();
-      at += 1;
-      continue;
-    }
-
-    if (char === "\r" && text[at + 1] === "\n") {
-      endCell();
-      records.push(record);
       record = [];
-      at += 2;
+      at = end + 2;
       continue;
     }
 
-    if (char === "\n" || char === "\r") {
-      return { ok: false, reason: "a bare line break outside a quoted cell" };
+    if (end === text.length) {
+      break;
     }
 
-    if (quoted) {
-      return { ok: false, reason: "text after the closing quote of a cell" };
-    }
-
-    value += char;
-    at += 1;
+    return {
+      ok: false,
+      reason:
+        text[end] === "\r" || text[end] === "\n"
+          ? "a bare line break outside a quoted cell"
+          : "text after the closing quote of a cell"
+    };
   }
 
-  if (inQuotes) {
-    return { ok: false, reason: "a quoted cell is never closed" };
-  }
-
-  if (value !== "" || quoted || record.length > 0) {
+  if (record.length > 0) {
     return { ok: false, reason: "the last row does not end with a line break" };
   }
 
-  const first = records[0];
+  return header === undefined
+    ? { ok: false, reason: "no header row" }
+    : { ok: true, header, rows };
+}
 
-  if (!first) {
-    return { ok: false, reason: "no header row" };
-  }
+/** {@link readCsvDocument} with every row at once. */
+export function parseCsvDocument(text: string): CsvParseResult {
+  const rows: (string | null)[][] = [];
+  const read = readCsvDocument(text, (row) => rows.push(row));
 
-  const header = first.map((cell) => cell.value);
-
-  for (const row of records.slice(1)) {
-    if (row.length !== header.length) {
-      return {
-        ok: false,
-        reason: `a row has ${row.length} cells, the header has ${header.length}`
-      };
-    }
-  }
-
-  return {
-    ok: true,
-    header,
-    rows: records
-      .slice(1)
-      .map((row) =>
-        row.map((cell) =>
-          cell.value === "" && !cell.quoted ? null : restoreCsvCell(cell.value)
-        )
-      )
-  };
+  return read.ok ? { ...read, rows } : read;
 }
 
 /** The bytes a snapshot is written as: indented JSON with a final newline. */
