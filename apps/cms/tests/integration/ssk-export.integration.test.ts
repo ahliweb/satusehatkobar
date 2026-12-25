@@ -76,10 +76,7 @@ import {
 } from "./ssk-approval-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
-import {
-  acquireAdvisoryLock,
-  JOB_LOCK_NAMESPACE
-} from "../../src/lib/jobs/advisory-lock";
+import { acquireAdvisoryLock } from "../../src/lib/jobs/advisory-lock";
 import { DEFAULT_LOCK_RELEASE_GRACE_MS } from "../../src/lib/jobs/job-runner";
 import {
   ExitExportError,
@@ -2101,7 +2098,9 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         const out = path.join(base, "export");
 
         expect(code).toBe(1);
-        expect(output).toContain(`came too late: the folder is kept, ${out}`);
+        expect(output).toContain(
+          `had already ended: its folder is kept, ${out}`
+        );
         expect(await readdir(base)).toEqual(["export"]);
         expect((await verifyExportDirectory(out)).ok).toBe(true);
       } finally {
@@ -2145,62 +2144,63 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       });
     });
 
-    describe("a clean-up that takes longer than the job runner waits for it", () => {
-      /** The wait of the runner for a stopped job, as short as makes no difference. */
-      async function impatient(): Promise<Record<string, string>> {
-        const preload = path.join(await scratchDir(), "impatient.ts");
+    test("no other export starts while a stopped one still has its folder", async () => {
+      const before = (await auditRows()).length;
+      const preload = path.join(await scratchDir(), "impatient.ts");
 
-        await writeFile(
-          preload,
-          `const wait = globalThis.setTimeout;
-          globalThis.setTimeout = ((run, ms, ...rest) =>
-            wait(run, ms === ${DEFAULT_LOCK_RELEASE_GRACE_MS} ? 1 : ms, ...rest)) as typeof wait;`
+      // What the runner waits by default for a stopped job, cut short.
+      await writeFile(
+        preload,
+        `const wait = globalThis.setTimeout;
+        globalThis.setTimeout = ((run, ms, ...rest) =>
+          wait(run, ms === ${DEFAULT_LOCK_RELEASE_GRACE_MS} ? 1 : ms, ...rest)) as typeof wait;`
+      );
+
+      const { base } = await heldAtAnOriginal(
+        async ({ child, files }) => {
+          await stop(child, files, "SIGINT");
+          await Bun.sleep(300);
+
+          const other = await acquireAdvisoryLock(getAdminSql(), "ssk:export");
+
+          await other?.release();
+          expect(other).toBeNull();
+        },
+        { BUN_OPTIONS: `--preload=${preload}` }
+      );
+
+      expect(await readdir(base)).toEqual([]);
+      expect(await auditSince(before)).toEqual(STOPPED);
+    });
+
+    test("when the database is gone, it still says what became of the folder", async () => {
+      const before = (await auditRows()).length;
+      const admin = getAdminSql();
+      let left = "";
+
+      try {
+        const { code, output } = await heldAtAnOriginal(async ({ base }) => {
+          left = path.join(base, "export.partial");
+          await chmod(path.join(left, "tables"), 0o500);
+          await admin.unsafe(`ALTER ROLE ${SSK_EXPORT_ROLE_NAME} NOLOGIN`);
+          await admin`
+            SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity
+            WHERE usename = ${SSK_EXPORT_ROLE_NAME}
+          `;
+        });
+
+        expect(code).toBe(1);
+        expect(output).toContain(
+          `could not be removed: ${left}. It is confidential: remove it yourself. The audit could not record it.`
         );
-
-        return { BUN_OPTIONS: `--preload=${preload}` };
+      } finally {
+        await admin.unsafe(`ALTER ROLE ${SSK_EXPORT_ROLE_NAME} LOGIN`);
+        await chmod(path.join(left, "tables"), 0o700);
       }
 
-      test("no other export starts before the folder is gone", async () => {
-        const before = (await auditRows()).length;
-        const { base } = await heldAtAnOriginal(
-          async ({ child, files }) => {
-            await stop(child, files, "SIGINT");
-            await Bun.sleep(300);
-
-            const second = await acquireAdvisoryLock(
-              getAdminSql(),
-              "ssk:export"
-            );
-
-            await second?.release();
-            expect(second).toBeNull();
-          },
-          await impatient()
-        );
-
-        expect(await readdir(base)).toEqual([]);
-        expect(await auditSince(before)).toEqual(STOPPED);
-      });
-
-      test("the folder goes too when the connection of its lock was lost", async () => {
-        const before = (await auditRows()).length;
-        const { base } = await heldAtAnOriginal(
-          async ({ child, files }) => {
-            const ended = (await getAdminSql()`
-            SELECT pg_terminate_backend(pid, 5000) AS ended FROM pg_locks
-            WHERE locktype = 'advisory' AND classid = ${JOB_LOCK_NAMESPACE}
-          `) as { ended: boolean }[];
-
-            expect(ended).toEqual([{ ended: true }]);
-            await stop(child, files, "SIGINT");
-            await Bun.sleep(300);
-          },
-          await impatient()
-        );
-
-        expect(await readdir(base)).toEqual([]);
-        expect(await auditSince(before)).toEqual(STOPPED);
-      });
+      expect(await auditSince(before)).toEqual([
+        ["ssk.export.started", undefined]
+      ]);
     });
 
     // One Ctrl-C can arrive twice: the terminal signals the whole group, and `bun run` passes

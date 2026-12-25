@@ -20,8 +20,10 @@
  *   - an existing output folder is never written over;
  *   - a folder that is not a sound copy is removed, not kept;
  *   - a run that is stopped (Ctrl-C, a lost terminal, `docker stop`) removes its folder too,
- *     says so in the audit, and lives until both are done, however many signals follow;
- *   - a folder that cannot be removed is named here and marked in the audit.
+ *     says so in the audit, and lives until both are done, however many signals follow; no
+ *     other export starts before that;
+ *   - a folder that cannot be removed is named here and marked in the audit, and a failure
+ *     that the audit could not record is told here.
  *
  * Exit code: 0 complete, 1 otherwise; the telemetry `status` says `partial` (a clean original
  * could not be written, a scan still waits for the scanner, or a letter or a round differs
@@ -41,7 +43,10 @@ import {
 } from "../src/lib/jobs/job-runner";
 import { logScriptFailure } from "../src/lib/logging/error-log";
 import { safeErrorDetail } from "../src/lib/logging/error-sanitizer";
-import { exportTenant } from "../src/modules/ssk/application/exit-export";
+import {
+  exportTenant,
+  unfinishedFolder
+} from "../src/modules/ssk/application/exit-export";
 import {
   assertConnectedAsExportRole,
   assertNoSharedLogins,
@@ -62,15 +67,16 @@ const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
  * Keeps the process alive through every stop signal until the returned function is called.
  * The job runner aborts the run on the first one and then lets go of them all, while the
  * folder is still being removed. A second one follows easily: the terminal sends a Ctrl-C to
- * the whole group, and `bun run` passes it on to this process once more.
+ * the whole group, and `bun run` passes it on to this process once more. The folder is named
+ * at once: a database or a store that no longer answers can keep it there for good.
  */
-function outliveStopSignals(): () => void {
+function outliveStopSignals(folder: string): () => void {
   let told = false;
   const tell = () => {
     if (!told) {
       told = true;
       console.error(
-        "ssk:export is stopping. Wait until this command ends: its last lines say what became of the folder."
+        `ssk:export is stopping. Its folder is ${folder}. Wait until this command ends: its last lines say what became of it.`
       );
     }
   };
@@ -130,6 +136,8 @@ async function main() {
         description:
           "Writes the exit export of one tenant (CSV per table, JSON per snapshot, signed originals with SHA-256, manifest) into a new folder.",
         timeoutMs: TIMEOUT_MS,
+        // For as long as a stopped export still has its folder.
+        lockReleaseGraceMs: TIMEOUT_MS,
         handler: async (ctx): Promise<JobHandlerResult> => {
           const store = requireSskFileStore();
 
@@ -141,7 +149,7 @@ async function main() {
             };
           }
 
-          const release = outliveStopSignals();
+          const release = outliveStopSignals(unfinishedFolder(outDir));
 
           running = exportTenant(connection, tenantId, {
             store,
@@ -191,23 +199,35 @@ async function main() {
         dryRun: cliOptions.dryRun,
         terminationSignals: STOP_SIGNALS
       }
-    );
+    ).catch((error: unknown) => {
+      // The runner cannot let go of its lock on a connection that was lost, and throws that
+      // instead of its result.
+      logScriptFailure("ssk:export", error);
 
-    printJobTelemetry(result);
-    await writeJobTelemetry(result, cliOptions.jsonOutputPath);
+      return null;
+    });
 
-    // A job on a timer may skip a run, because the next one makes up for it. Nothing makes up
-    // for a skipped export, so only a complete one ends with 0.
-    if (result.status !== "success") {
-      console.error(formatJobOutcomeLine(result));
-      process.exitCode = 1;
+    if (result) {
+      printJobTelemetry(result);
+      await writeJobTelemetry(result, cliOptions.jsonOutputPath);
+
+      // A job on a timer may skip a run, because the next one makes up for it. Nothing makes
+      // up for a skipped export, so only a complete one ends with 0.
+      if (result.status !== "success") {
+        console.error(formatJobOutcomeLine(result));
+        process.exitCode = 1;
+      }
     }
 
     // A stopped run is reported at once, while the export is still removing its folder. What
     // became of the folder can only be said after that.
-    if (result.status === "terminated" || result.status === "timeout") {
-      await running?.catch((error) =>
-        console.error(`ssk:export: ${safeErrorDetail(error)}`)
+    if (!result || ["terminated", "timeout"].includes(result.status)) {
+      await running?.then(
+        (exported) =>
+          console.error(
+            `ssk:export: the export had already ended: its folder is kept, ${exported.outDir}`
+          ),
+        (error) => console.error(`ssk:export: ${safeErrorDetail(error)}`)
       );
     }
   } finally {
