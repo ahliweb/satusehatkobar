@@ -17,8 +17,9 @@ It holds **no patient data** and does not replace SRIKANDI.
 | Connection to BSrE and SRIKANDI | **None.** Only a local simulation |
 | API contract with a generated mock | Draft |
 | Clickable prototype | Ready for usability tests; none has been held |
-| SSK features (module `ssk`) | **Not built.** They wait for Gate 9 |
-| Staging and production | None |
+| SSK features (module `ssk`) | Slice S1 is in the code and has no recorded installation on a server. Work started under an owner exception ([ADR-SSK-0014](docs/ssk/adr/0014-pengecualian-gerbang-oleh-pemilik.md)); Gate 9 has not passed |
+| Staging | Running since 17 December 2026 with one synthetic tenant |
+| Production | None |
 
 The live record is [`docs/ssk/status.md`](docs/ssk/status.md).
 
