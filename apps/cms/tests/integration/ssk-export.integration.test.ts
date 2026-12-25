@@ -309,10 +309,10 @@ async function upload(
   });
 }
 
-/** The same connection; every answer of a transaction is also handed to `see`. */
+/** The same connection; every answer of a transaction goes to `see` first, which may take its time. */
 function watchAnswers(
   sql: Bun.SQL,
-  see: (rows: Record<string, unknown>[]) => void
+  see: (rows: Record<string, unknown>[]) => unknown
 ): Bun.SQL {
   const through = <T extends object>(
     target: T,
@@ -334,7 +334,7 @@ function watchAnswers(
             unsafe: async (text: string, values?: unknown[]) => {
               const rows = await tx.unsafe(text, values);
 
-              see([...rows]);
+              await see([...rows]);
 
               return rows;
             }
@@ -770,6 +770,114 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       expect(pictures).toEqual([1, 1, 1]);
     });
 
+    describe("a table with more rows than one answer holds", () => {
+      const file = "tables/awcms_ssk_budget_codes.csv";
+      const isCode = (row?: Record<string, unknown>) =>
+        row?.kind === "account_code";
+      const exportOfB = (
+        see: (rows: Record<string, unknown>[]) => unknown,
+        outDir: string,
+        signal?: AbortSignal
+      ) =>
+        exportTenant(watchAnswers(exportSql, see), TENANT_B, {
+          store: store.store,
+          operatorId: foreignUser,
+          outDir,
+          signal
+        });
+
+      beforeAll(async () => {
+        // All of one moment, so that the id alone decides their order.
+        await getAdminSql()`
+          INSERT INTO awcms_ssk_budget_codes (tenant_id, kind, code, name, created_by)
+          SELECT ${TENANT_B}::uuid, 'account_code', 'CONTOH.' || n,
+                 'Rekening Contoh ' || n, ${foreignUser}::uuid
+          FROM generate_series(1, 1234) AS n
+        `;
+      });
+
+      test("is whole and in its order, and the rows of an answer are on the disk before the next one is asked for", async () => {
+        const out = path.join(await scratchDir(), "export");
+        const answers: number[] = [];
+        const onDisk: number[] = [];
+        const rowsOf = async (dir: string) => {
+          const read = parseCsvDocument(
+            await readFile(path.join(dir, file), "utf8")
+          );
+
+          return read.ok
+            ? read.rows.map((row) => row[read.header.indexOf("id")])
+            : [];
+        };
+
+        await exportOfB(async (rows) => {
+          answers.push(rows.length);
+
+          if (isCode(rows[0])) {
+            onDisk.push((await rowsOf(`${out}.partial`)).length);
+          }
+        }, out);
+
+        const stored = (await getAdminSql()`
+          SELECT id FROM awcms_ssk_budget_codes
+          WHERE tenant_id = ${TENANT_B} ORDER BY created_at, id
+        `) as { id: string }[];
+
+        expect(stored).toHaveLength(1234);
+        expect(await rowsOf(out)).toEqual(stored.map((row) => row.id));
+        expect(Math.max(...answers)).toBe(500);
+        expect(onDisk).toEqual([0, 500, 1000]);
+      });
+
+      test("a stop while it is read does not wait for the rest of it", async () => {
+        const base = await scratchDir();
+        const stop = new AbortController();
+        let answers = 0;
+
+        await expect(
+          exportOfB(
+            (rows) => {
+              if (isCode(rows[0])) {
+                answers += 1;
+                stop.abort();
+              }
+            },
+            path.join(base, "export"),
+            stop.signal
+          )
+        ).rejects.toMatchObject({ code: "interrupted" });
+        expect(answers).toBe(1);
+        expect(await readdir(base)).toEqual([]);
+      });
+    });
+
+    test("all tables are of one moment: a row committed while the export runs is in none of them", async () => {
+      const out = path.join(await scratchDir(), "export");
+      const late: string[] = [];
+      const watched = watchAnswers(exportSql, async (rows) => {
+        // The units are read first, the budget codes long after them.
+        if (late.length === 0 && rows[0]?.org_level !== undefined) {
+          const [row] = (await getAdminSql()`
+            INSERT INTO awcms_ssk_budget_codes (tenant_id, kind, code, name, created_by)
+            VALUES (${TENANT}, 'account_code', 'CONTOH.TERLAMBAT',
+                    'Rekening Contoh Terlambat', ${world.users.auditor}::uuid)
+            RETURNING id
+          `) as { id: string }[];
+
+          late.push(row!.id);
+        }
+      });
+
+      await exportTenant(watched, TENANT, {
+        store: store.store,
+        operatorId: world.users.operatorDinas,
+        outDir: out
+      });
+
+      expect(late).toHaveLength(1);
+      expect(await allText(out)).not.toContain(late[0]!);
+    });
+
     test("a live file still waiting for the scanner is withheld and the run is partial", async () => {
       const waiting = await upload(store.store, documentB, pdf("tst-exit-b"));
 
@@ -1145,6 +1253,49 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       expect(await allText(other)).not.toContain(TENANT);
       expect((await verifyExportDirectory(other)).ok).toBe(true);
     });
+  });
+
+  test("the check reads the files as they lie on the disk, and an original or a picture only once", async () => {
+    const { out } = await exportTo();
+    const read: string[] = [];
+
+    expect(
+      (await verifyExportDirectory(out, (file) => read.push(file))).issues
+    ).toEqual([]);
+
+    const files = (await walk(out)).filter((name) => name !== "SHA256SUMS");
+    const places = new Map(
+      await Promise.all(
+        files.map(
+          async (name) =>
+            [name, (await stat(path.join(out, name))).ino] as const
+        )
+      )
+    );
+    const first = read.slice(0, files.length);
+
+    // Once through the whole folder, by inode number.
+    expect(first).toEqual(
+      files.toSorted((a, b) => places.get(a)! - places.get(b)!)
+    );
+
+    const again = read.slice(files.length);
+    const compared = again.filter((name) => !name.startsWith("tables/"));
+
+    // Then again only what has a content to compare: the tables, the letters and the rounds.
+    expect(new Set(again.map((name) => path.dirname(name)))).toEqual(
+      new Set([
+        "tables",
+        "snapshots/documents",
+        "snapshots/rounds",
+        "snapshots/round-parts"
+      ])
+    );
+    // These by inode number too, and not a round with its two parts and then the next round.
+    expect(compared).toEqual(
+      compared.toSorted((a, b) => places.get(a)! - places.get(b)!)
+    );
+    expect(new Set(compared).size).toBe(compared.length);
   });
 
   describe("the offline check refuses what was changed", () => {

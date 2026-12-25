@@ -12,22 +12,28 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { validateEnv } from "../scripts/validate-env";
-import { verifyExportDirectory } from "../src/modules/ssk/application/exit-export-verify";
+import {
+  COMPARED_TOGETHER,
+  verifyExportDirectory
+} from "../src/modules/ssk/application/exit-export-verify";
 import {
   SSK_EXPORT_ROLE_INSERT_COLUMNS,
   SSK_EXPORT_ROLE_READ_COLUMNS,
   SSK_WORKER_READ_COLUMNS,
   type ColumnGrants
 } from "../src/modules/ssk/domain/database-grants";
+import { contentSha256 } from "../src/modules/ssk/domain/duty-order-snapshot";
 import {
   checksumList,
   csvDocument,
+  csvRows,
   EXIT_FORMAT_VERSION,
   EXIT_SCOPE_CODE,
   EXIT_VERSIONS,
@@ -36,6 +42,7 @@ import {
   parseCsvDocument,
   sha256OfBytes,
   sha256OfText,
+  snapshotText,
   type ExitManifest
 } from "../src/modules/ssk/domain/exit-export";
 import {
@@ -190,25 +197,32 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
     return dir;
   }
 
-  /** The folder with a changed manifest and a checksum list that agrees with it. */
-  function withManifest(change: Partial<ExitManifest>): string {
-    const manifest = JSON.stringify({
-      ...(JSON.parse(files["manifest.json"]!) as ExitManifest),
-      ...change
-    });
+  /** The folder with a changed manifest, and other files, and a checksum list that agrees with them. */
+  function withManifest(
+    change: Partial<ExitManifest>,
+    others: Record<string, string> = {}
+  ): string {
+    const written: Record<string, string> = {
+      ...others,
+      "manifest.json": JSON.stringify({
+        ...(JSON.parse(files["manifest.json"]!) as ExitManifest),
+        ...change
+      })
+    };
     const listed = parseChecksumList(files["SHA256SUMS"]!);
 
     if (!listed.ok) {
       throw new Error(listed.reason);
     }
 
+    for (const [name, text] of Object.entries(written)) {
+      listed.entries.set(name, sha256OfText(text));
+    }
+
     return folder({
-      "manifest.json": manifest,
+      ...written,
       SHA256SUMS: checksumList(
-        [...listed.entries].map(([name, sha256]) => ({
-          path: name,
-          sha256: name === "manifest.json" ? sha256OfText(manifest) : sha256
-        }))
+        [...listed.entries].map(([name, sha256]) => ({ path: name, sha256 }))
       )
     });
   }
@@ -313,6 +327,100 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
         problem: "the tables are not those of this format version"
       }
     ]);
+  });
+
+  test("the letters of many years are compared a group at a time, a group by its place on the disk, and a changed one is found in each", async () => {
+    const manifest = JSON.parse(files["manifest.json"]!) as ExitManifest;
+    const table = manifest.tables.find(
+      (entry) => entry.table === "awcms_ssk_documents"
+    )!;
+    const letters = Array.from(
+      { length: 2 * COMPARED_TOGETHER + 1 },
+      (_, index) => {
+        const rowId = `99000000-0000-4000-8000-${`${index}`.padStart(12, "0")}`;
+
+        return {
+          index,
+          rowId,
+          name: `snapshots/documents/${rowId}.json`,
+          text: snapshotText({ letter: index })
+        };
+      }
+    );
+    // The first and the last letter of each group.
+    const changed = [0, 1, 2]
+      .flatMap((group) => [
+        group * COMPARED_TOGETHER,
+        (group + 1) * COMPARED_TOGETHER - 1
+      ])
+      .filter((index) => index < letters.length);
+    const csv = `${files[table.file]!}${csvRows(
+      letters.map(({ rowId }) =>
+        table.columns.map((column) => (column === "id" ? rowId : null))
+      )
+    )}`;
+    const dir = withManifest(
+      {
+        tables: manifest.tables.map((entry) =>
+          entry === table
+            ? {
+                ...entry,
+                rows: entry.rows + letters.length,
+                bytes: Buffer.byteLength(csv),
+                sha256: sha256OfText(csv)
+              }
+            : entry
+        ),
+        snapshots: [
+          ...letters.map(({ index, rowId, name, text }) => ({
+            table: table.table,
+            column: "content_snapshot",
+            rowId,
+            path: name,
+            bytes: Buffer.byteLength(text),
+            sha256: sha256OfText(text),
+            recordedContentSha256: contentSha256({
+              letter: changed.includes(index) ? -1 : index
+            })
+          })),
+          ...manifest.snapshots
+        ]
+      },
+      // Written from the last to the first: they do not lie on the disk as the manifest lists them.
+      Object.fromEntries([
+        [table.file, csv],
+        ...letters.toReversed().map(({ name, text }) => [name, text])
+      ])
+    );
+    const read: string[] = [];
+    const result = await verifyExportDirectory(dir, (name) => read.push(name));
+
+    expect(changed).toHaveLength(5);
+    expect(result.issues).toEqual(
+      changed.map((index) => ({
+        path: letters[index]!.name,
+        problem: "the content does not hash to the recorded content_sha256",
+        contentMismatch: true
+      }))
+    );
+
+    const names = letters.map(({ name }) => name);
+    const places = new Map(
+      names.map((name) => [name, statSync(path.join(dir, name)).ino])
+    );
+    const group = (first: number) =>
+      names
+        .slice(first, first + COMPARED_TOGETHER)
+        .sort((a, b) => places.get(a)! - places.get(b)!);
+
+    const wanted = [0, 1, 2].flatMap((at) => group(at * COMPARED_TOGETHER));
+    // The first pass reads all of them, the second one group after another.
+    const again = read.filter((name) => places.has(name)).slice(names.length);
+
+    // By position, because a list of 4,001 names says nothing when it differs.
+    expect(names.findIndex((name, at) => name !== wanted[at])).not.toBe(-1);
+    expect(again).toHaveLength(wanted.length);
+    expect(again.findIndex((name, at) => name !== wanted[at])).toBe(-1);
   });
 
   test("the export writes version 4 now, with the logos of the letterhead, and says that the costs and numbers are inside", () => {
