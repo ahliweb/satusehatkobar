@@ -22,8 +22,8 @@
  *
  * Reads happen in one `REPEATABLE READ`, read-only transaction, so the tables agree with
  * each other. It hands over some hundred rows at a time and the pictures of the logos one by
- * one, and each batch is written before the next is read, so that the years of data do not
- * decide how much memory an export takes.
+ * one, and each batch is written before the next is read. What an export keeps in memory for
+ * long is a line per file, for the manifest, and not what the files hold.
  *
  * The folder is written under a `.partial` name, checked by the same verification the
  * operator can run offline (`application/exit-export-verify.ts`), and renamed to its final
@@ -321,6 +321,270 @@ async function growBelow(root: string, relative: string, first: string) {
   };
 }
 
+/**
+ * Writes everything into `staging`: the tables with what belongs to their rows, the originals,
+ * the manifest and the checksum list. The lists behind the manifest are as long as the folder
+ * has files. They end with this function, before the check makes its own.
+ */
+async function writeFolder(
+  sql: Bun.SQL,
+  tenantId: string,
+  input: ExitExportInput & { exportId: string; staging: string }
+): Promise<{
+  manifestSha256: string;
+  counts: Omit<ExitExportResult["counts"], "snapshotsMismatched">;
+}> {
+  const { exportId, staging } = input;
+  const tables: ManifestTable[] = [];
+  const snapshots: ManifestSnapshot[] = [];
+  const files: ManifestFile[] = [];
+  const written: { path: string; sha256: string }[] = [];
+  // The scan leaves the file of a revoked letter pending for good. It is withheld like
+  // any other that is not clean, but nobody waits for it (REQ-027).
+  const revoked = new Set<string>();
+  const originals: RowText[] = [];
+
+  const track = async (
+    relative: string,
+    content: string | Uint8Array
+  ): Promise<{ bytes: number; sha256: string }> => {
+    stopIfAborted(input.signal);
+
+    const result = await writeBelow(staging, relative, content);
+
+    written.push({ path: relative, sha256: result.sha256 });
+
+    return result;
+  };
+
+  const writeTable = async (
+    tx: Bun.TransactionSQL,
+    table: ExitTable
+  ): Promise<void> => {
+    const relative = `tables/${table.table}.csv`;
+    const csv = await growBelow(
+      staging,
+      relative,
+      csvDocument(table.columns, [])
+    );
+    let count = 0;
+
+    for await (const rows of readRows(tx, tenantId, table)) {
+      stopIfAborted(input.signal);
+      count += rows.length;
+      await csv.add(
+        csvRows(
+          rows.map((row) => table.columns.map((column) => row[column] ?? null))
+        )
+      );
+
+      for (const row of rows) {
+        if (table.picture) {
+          const { column, directory } = table.picture;
+
+          await track(
+            picturePath(directory, row.id!, row.media_type!),
+            await readPicture(tx, tenantId, table.table, column, row.id!)
+          );
+        }
+
+        for (const json of table.json ?? []) {
+          const raw = row[json.column] ?? null;
+
+          if (raw === null) {
+            continue;
+          }
+
+          const id = row.id;
+
+          if (!id || !isUuid(id)) {
+            throw new Error("ssk exit export: a row has no id");
+          }
+
+          const file = `snapshots/${json.directory}/${id}.json`;
+          const stored = await track(
+            file,
+            snapshotText(JSON.parse(raw) as CanonicalValue)
+          );
+
+          snapshots.push({
+            table: table.table,
+            column: json.column,
+            rowId: id,
+            path: file,
+            bytes: stored.bytes,
+            sha256: stored.sha256,
+            // Of a letter and of a round; the other snapshots have no fingerprint.
+            recordedContentSha256: row.content_sha256 ?? null
+          });
+        }
+
+        if (table.table === "awcms_ssk_documents") {
+          if (row.status === "revoked") {
+            revoked.add(row.id!);
+          }
+        } else if (table.table === "awcms_ssk_document_files") {
+          originals.push(row);
+        }
+      }
+    }
+
+    const result = csv.end();
+
+    written.push({ path: relative, sha256: result.sha256 });
+    tables.push({
+      table: table.table,
+      file: relative,
+      columns: [...table.columns],
+      rows: count,
+      bytes: result.bytes,
+      sha256: result.sha256,
+      jsonColumns: (table.json ?? []).map((json) => ({
+        column: json.column,
+        directory: `snapshots/${json.directory}`
+      })),
+      picture: table.picture
+    });
+  };
+
+  await withTenantOrThrow(
+    sql,
+    tenantId,
+    async (tx) => {
+      await tx.unsafe(
+        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+      );
+      await tx.unsafe("SET LOCAL TIME ZONE 'UTC'");
+
+      for (const table of EXIT_TABLES) {
+        stopIfAborted(input.signal);
+        await writeTable(tx, table);
+      }
+    },
+    { workClass: "maintenance" }
+  );
+
+  let missing = 0;
+  let mismatched = 0;
+  let pendingLive = 0;
+  let notClean = 0;
+
+  for (const row of originals) {
+    const fileId = row.id!;
+    const documentId = row.document_id!;
+    const scanStatus = row.scan_status!;
+    const recordedSha256 = row.file_sha256!;
+    const superseded = row.superseded_at !== null;
+    const entry: ManifestFile = {
+      fileId,
+      documentId,
+      scanStatus,
+      superseded,
+      recordedSha256,
+      byteSize: Number(row.byte_size),
+      path: null,
+      withheld: null
+    };
+
+    if (scanStatus !== "clean") {
+      // A file that is not clean has not been checked: its bytes are never handed on.
+      entry.withheld = "not_clean";
+      notClean += 1;
+      pendingLive +=
+        scanStatus === "pending" && !superseded && !revoked.has(documentId)
+          ? 1
+          : 0;
+      files.push(entry);
+      continue;
+    }
+
+    stopIfAborted(input.signal);
+
+    let bytes: Uint8Array | null;
+
+    try {
+      bytes = await input.store.get(row.storage_key!, MAX_SIGNED_FILE_BYTES);
+    } catch (error) {
+      if (error instanceof SskFileStoreError) {
+        throw new ExitExportError(
+          "store_unavailable",
+          "The private file store could not be read."
+        );
+      }
+
+      throw error;
+    }
+
+    if (bytes === null) {
+      entry.withheld = "object_missing";
+      missing += 1;
+    } else if (sha256OfBytes(bytes) !== recordedSha256) {
+      entry.withheld = "fingerprint_mismatch";
+      mismatched += 1;
+    } else {
+      entry.path = `files/${documentId}/${fileId}.pdf`;
+      await track(entry.path, bytes);
+    }
+
+    files.push(entry);
+  }
+
+  const rowsTotal = tables.reduce((sum, table) => sum + table.rows, 0);
+  const filesWritten = files.filter((file) => file.path !== null).length;
+  const manifest: ExitManifest = {
+    format: EXIT_FORMAT,
+    formatVersion: EXIT_FORMAT_VERSION,
+    exportId,
+    tenantId,
+    exportedAt: (input.now?.() ?? new Date()).toISOString(),
+    scope: EXIT_SCOPE_CODE,
+    csv: {
+      encoding: "UTF-8",
+      lineEnding: "CRLF",
+      nullCell: "empty",
+      emptyTextCell: '""',
+      formulaNeutralisation: CSV_NEUTRALISATION_NOTE
+    },
+    tables,
+    snapshots,
+    files,
+    notExported: Object.entries(EXIT_NOT_EXPORTED).map(([table, reason]) => ({
+      table,
+      reason
+    })),
+    totals: {
+      rows: rowsTotal,
+      snapshots: snapshots.length,
+      files: files.length,
+      filesWritten
+    }
+  };
+  const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
+  const manifestResult = await writeBelow(
+    staging,
+    "manifest.json",
+    manifestText
+  );
+
+  written.push({ path: "manifest.json", sha256: manifestResult.sha256 });
+  await writeBelow(staging, "SHA256SUMS", checksumList(written));
+
+  return {
+    manifestSha256: manifestResult.sha256,
+    counts: {
+      tables: tables.length,
+      rows: rowsTotal,
+      snapshots: snapshots.length,
+      files: files.length,
+      filesWritten,
+      filesWithheldNotClean: notClean,
+      filesMissing: missing,
+      filesMismatched: mismatched,
+      pendingLive
+    }
+  };
+}
+
 export async function exportTenant(
   sql: Bun.SQL,
   tenantId: string,
@@ -334,7 +598,6 @@ export async function exportTenant(
   }
 
   const exportId = input.exportId ?? randomUUID();
-  const now = input.now ?? (() => new Date());
   const outDir = path.resolve(input.outDir);
   const staging = `${outDir}.partial`;
 
@@ -401,241 +664,11 @@ export async function exportTenant(
     await mkdir(staging, { mode: 0o700 });
     stagingCreated = true;
 
-    const tables: ManifestTable[] = [];
-    const snapshots: ManifestSnapshot[] = [];
-    const files: ManifestFile[] = [];
-    const written: { path: string; sha256: string }[] = [];
-    // The scan leaves the file of a revoked letter pending for good. It is withheld like
-    // any other that is not clean, but nobody waits for it (REQ-027).
-    const revoked = new Set<string>();
-    const originals: RowText[] = [];
-
-    const track = async (
-      relative: string,
-      content: string | Uint8Array
-    ): Promise<{ bytes: number; sha256: string }> => {
-      stopIfAborted(input.signal);
-
-      const result = await writeBelow(staging, relative, content);
-
-      written.push({ path: relative, sha256: result.sha256 });
-
-      return result;
-    };
-
-    const writeTable = async (
-      tx: Bun.TransactionSQL,
-      table: ExitTable
-    ): Promise<void> => {
-      const relative = `tables/${table.table}.csv`;
-      const csv = await growBelow(
-        staging,
-        relative,
-        csvDocument(table.columns, [])
-      );
-      let count = 0;
-
-      for await (const rows of readRows(tx, tenantId, table)) {
-        stopIfAborted(input.signal);
-        count += rows.length;
-        await csv.add(
-          csvRows(
-            rows.map((row) =>
-              table.columns.map((column) => row[column] ?? null)
-            )
-          )
-        );
-
-        for (const row of rows) {
-          if (table.picture) {
-            const { column, directory } = table.picture;
-
-            await track(
-              picturePath(directory, row.id!, row.media_type!),
-              await readPicture(tx, tenantId, table.table, column, row.id!)
-            );
-          }
-
-          for (const json of table.json ?? []) {
-            const raw = row[json.column] ?? null;
-
-            if (raw === null) {
-              continue;
-            }
-
-            const id = row.id;
-
-            if (!id || !isUuid(id)) {
-              throw new Error("ssk exit export: a row has no id");
-            }
-
-            const file = `snapshots/${json.directory}/${id}.json`;
-            const stored = await track(
-              file,
-              snapshotText(JSON.parse(raw) as CanonicalValue)
-            );
-
-            snapshots.push({
-              table: table.table,
-              column: json.column,
-              rowId: id,
-              path: file,
-              bytes: stored.bytes,
-              sha256: stored.sha256,
-              // Of a letter and of a round; the other snapshots have no fingerprint.
-              recordedContentSha256: row.content_sha256 ?? null
-            });
-          }
-
-          if (table.table === "awcms_ssk_documents") {
-            if (row.status === "revoked") {
-              revoked.add(row.id!);
-            }
-          } else if (table.table === "awcms_ssk_document_files") {
-            originals.push(row);
-          }
-        }
-      }
-
-      const result = csv.end();
-
-      written.push({ path: relative, sha256: result.sha256 });
-      tables.push({
-        table: table.table,
-        file: relative,
-        columns: [...table.columns],
-        rows: count,
-        bytes: result.bytes,
-        sha256: result.sha256,
-        jsonColumns: (table.json ?? []).map((json) => ({
-          column: json.column,
-          directory: `snapshots/${json.directory}`
-        })),
-        picture: table.picture
-      });
-    };
-
-    await withTenantOrThrow(
-      sql,
-      tenantId,
-      async (tx) => {
-        await tx.unsafe(
-          "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-        );
-        await tx.unsafe("SET LOCAL TIME ZONE 'UTC'");
-
-        for (const table of EXIT_TABLES) {
-          stopIfAborted(input.signal);
-          await writeTable(tx, table);
-        }
-      },
-      { workClass: "maintenance" }
-    );
-
-    let missing = 0;
-    let mismatched = 0;
-    let pendingLive = 0;
-    let notClean = 0;
-
-    for (const row of originals) {
-      const fileId = row.id!;
-      const documentId = row.document_id!;
-      const scanStatus = row.scan_status!;
-      const recordedSha256 = row.file_sha256!;
-      const superseded = row.superseded_at !== null;
-      const entry: ManifestFile = {
-        fileId,
-        documentId,
-        scanStatus,
-        superseded,
-        recordedSha256,
-        byteSize: Number(row.byte_size),
-        path: null,
-        withheld: null
-      };
-
-      if (scanStatus !== "clean") {
-        // A file that is not clean has not been checked: its bytes are never handed on.
-        entry.withheld = "not_clean";
-        notClean += 1;
-        pendingLive +=
-          scanStatus === "pending" && !superseded && !revoked.has(documentId)
-            ? 1
-            : 0;
-        files.push(entry);
-        continue;
-      }
-
-      stopIfAborted(input.signal);
-
-      let bytes: Uint8Array | null;
-
-      try {
-        bytes = await input.store.get(row.storage_key!, MAX_SIGNED_FILE_BYTES);
-      } catch (error) {
-        if (error instanceof SskFileStoreError) {
-          throw new ExitExportError(
-            "store_unavailable",
-            "The private file store could not be read."
-          );
-        }
-
-        throw error;
-      }
-
-      if (bytes === null) {
-        entry.withheld = "object_missing";
-        missing += 1;
-      } else if (sha256OfBytes(bytes) !== recordedSha256) {
-        entry.withheld = "fingerprint_mismatch";
-        mismatched += 1;
-      } else {
-        entry.path = `files/${documentId}/${fileId}.pdf`;
-        await track(entry.path, bytes);
-      }
-
-      files.push(entry);
-    }
-
-    const rowsTotal = tables.reduce((sum, table) => sum + table.rows, 0);
-    const filesWritten = files.filter((file) => file.path !== null).length;
-    const manifest: ExitManifest = {
-      format: EXIT_FORMAT,
-      formatVersion: EXIT_FORMAT_VERSION,
+    const { manifestSha256, counts } = await writeFolder(sql, tenantId, {
+      ...input,
       exportId,
-      tenantId,
-      exportedAt: now().toISOString(),
-      scope: EXIT_SCOPE_CODE,
-      csv: {
-        encoding: "UTF-8",
-        lineEnding: "CRLF",
-        nullCell: "empty",
-        emptyTextCell: '""',
-        formulaNeutralisation: CSV_NEUTRALISATION_NOTE
-      },
-      tables,
-      snapshots,
-      files,
-      notExported: Object.entries(EXIT_NOT_EXPORTED).map(([table, reason]) => ({
-        table,
-        reason
-      })),
-      totals: {
-        rows: rowsTotal,
-        snapshots: snapshots.length,
-        files: files.length,
-        filesWritten
-      }
-    };
-    const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-    const manifestResult = await writeBelow(
-      staging,
-      "manifest.json",
-      manifestText
-    );
-
-    written.push({ path: "manifest.json", sha256: manifestResult.sha256 });
-    await writeBelow(staging, "SHA256SUMS", checksumList(written));
+      staging
+    });
 
     const { issues } = await verifyExportDirectory(staging, () =>
       stopIfAborted(input.signal)
@@ -653,10 +686,12 @@ export async function exportTenant(
     }
 
     const snapshotsMismatched = issues.length;
-    const status =
-      missing + mismatched + pendingLive + snapshotsMismatched > 0
-        ? "partial"
-        : "complete";
+    const notAsRecorded =
+      counts.filesMissing +
+      counts.filesMismatched +
+      counts.pendingLive +
+      snapshotsMismatched;
+    const status = notAsRecorded > 0 ? "partial" : "complete";
 
     // Before the rename: the database refuses this row when the operator is no longer valid,
     // and a folder with the costs in it must not exist without the row that says so.
@@ -667,7 +702,7 @@ export async function exportTenant(
         operationId: "sskExport",
         scope: EXIT_SCOPE_CODE,
         status,
-        count: tables.length
+        count: counts.tables
       }
     });
 
@@ -678,19 +713,8 @@ export async function exportTenant(
       exportId,
       status,
       outDir,
-      manifestSha256: manifestResult.sha256,
-      counts: {
-        tables: tables.length,
-        rows: rowsTotal,
-        snapshots: snapshots.length,
-        snapshotsMismatched,
-        files: files.length,
-        filesWritten,
-        filesWithheldNotClean: notClean,
-        filesMissing: missing,
-        filesMismatched: mismatched,
-        pendingLive
-      }
+      manifestSha256,
+      counts: { ...counts, snapshotsMismatched }
     };
   } catch (error) {
     // Our own half-written folder, created by this run a moment ago: confidential data must
