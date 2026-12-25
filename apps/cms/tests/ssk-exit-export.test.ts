@@ -107,17 +107,16 @@ describe("csv written and read back", () => {
   });
 
   test("a document that is not what the writer produces is refused with a reason", () => {
-    expect(parseCsvDocument("")).toEqual({
-      ok: false,
-      reason: "no header row"
-    });
-    expect(parseCsvDocument("a,b\r\n1\r\n")).toMatchObject({ ok: false });
-    expect(parseCsvDocument("a,b\r\n1,2")).toMatchObject({ ok: false });
-    expect(parseCsvDocument('a\r\n"never closed\r\n')).toMatchObject({
-      ok: false
-    });
-    expect(parseCsvDocument("a,b\n1,2\n")).toMatchObject({ ok: false });
-    expect(parseCsvDocument('a\r\n"x"y\r\n')).toMatchObject({ ok: false });
+    for (const [document, reason] of [
+      ["", "no header row"],
+      ["a,b\r\n1\r\n", "a row has 1 cells, the header has 2"],
+      ["a,b\r\n1,2", "the last row does not end with a line break"],
+      ['a\r\n"never closed\r\n', "a quoted cell is never closed"],
+      ["a,b\n1,2\n", "a bare line break outside a quoted cell"],
+      ['a\r\n"x"y\r\n', "text after the closing quote of a cell"]
+    ] as const) {
+      expect(parseCsvDocument(document)).toEqual({ ok: false, reason });
+    }
   });
 
   test("a table with no rows is a header and nothing else", () => {

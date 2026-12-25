@@ -38,6 +38,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { constants, existsSync } from "node:fs";
 import {
+  appendFile,
   chmod,
   cp,
   mkdir,
@@ -1299,6 +1300,27 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     expect(new Set(compared).size).toBe(compared.length);
   });
 
+  test("the check is stopped before any file it would read, also when it reads one again", async () => {
+    const { out } = await exportTo();
+    const files = (await walk(out)).length - 1;
+
+    // The first file of all, the first table, and the first letter or round that is compared.
+    for (const at of [1, files + 1, files + EXIT_TABLES.length + 1]) {
+      let read = 0;
+
+      await expect(
+        verifyExportDirectory(out, () => {
+          read += 1;
+
+          if (read === at) {
+            throw new Error("stopped here");
+          }
+        })
+      ).rejects.toThrow("stopped here");
+      expect(read).toBe(at);
+    }
+  });
+
   describe("the offline check refuses what was changed", () => {
     async function copyOfExport() {
       const { out } = await exportTo();
@@ -1464,6 +1486,35 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         path: stray,
         problem: "present but not described by the manifest"
       });
+    });
+
+    test("a letter and an original that were changed or are missing are found, although the checksum list agrees with them", async () => {
+      const copy = await copyOfExport();
+      const names = await walk(copy);
+      const letter = names.find((name) =>
+        name.startsWith("snapshots/documents/")
+      )!;
+      const original = names.find((name) => name.startsWith("files/"))!;
+
+      // One more line break: the letter still says the same, but it is not the file that was written.
+      await appendFile(path.join(copy, letter), "\n");
+      await appendFile(path.join(copy, original), "\n");
+      await rewriteChecksums(copy);
+      expect((await verifyExportDirectory(copy)).issues).toEqual([
+        { path: letter, problem: "the SHA-256 differs from the manifest" },
+        {
+          path: original,
+          problem: "the signed original does not match the recorded SHA-256"
+        }
+      ]);
+
+      await rm(path.join(copy, letter));
+      await rm(path.join(copy, original));
+      await rewriteChecksums(copy);
+      expect((await verifyExportDirectory(copy)).issues).toEqual([
+        { path: letter, problem: "the snapshot file is missing" },
+        { path: original, problem: "the signed original is missing" }
+      ]);
     });
 
     test("a folder that is not there fails by name", async () => {
