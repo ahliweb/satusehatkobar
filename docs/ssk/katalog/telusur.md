@@ -47,7 +47,7 @@ Satu baris per kebutuhan. Izin per operasi ada di [api.md](api.md).
 | REQ-033 | UI-04 | THR-001 | ALG-007 | TST-033-1, TST-033-2, TST-033-3 | `sskDutyOrderGet`, `sskDutyOrderList` |
 | REQ-034 | UI-06, UI-07 | THR-002 | tidak ada | TST-034-1, TST-034-2, TST-034-3, TST-034-4 | `sskDutyCostsGet` |
 | REQ-035 | UI-05, UI-09 | THR-002 | tidak ada | TST-035-1, TST-035-2, TST-035-3 | `sskStaffSearch`, `sskDocumentPrint` |
-| REQ-036 | UI-06 | THR-008 | tidak ada | TST-036-1, TST-036-2, TST-036-3, TST-036-4 | `sskDutyOrderTimeline` |
+| REQ-036 | UI-06 | THR-008 | tidak ada | TST-036-1, TST-036-2, TST-036-3, TST-036-4, TST-036-5, TST-036-6 | `sskDutyOrderTimeline` |
 | REQ-037 | UI-01, UI-07 | tidak ada | tidak ada | TST-037-1, TST-037-2 | `sskApprovalTaskList`, `sskApprovalDecide` |
 | REQ-041 | UI-03 | THR-015, THR-017 | ALG-008 | TST-041-1, TST-041-2 | `sskAgendaShareGet`, `sskAgendaSharePublish` |
 | REQ-042 | UI-13 | THR-014, THR-018 | ALG-008 | TST-042-1, TST-042-2 | `sskExternalScheduleList`, `sskExternalScheduleGet` |

@@ -618,6 +618,8 @@ Sistem HARUS mencatat pelaku, waktu, objek, dan hasil setiap tulis dan setiap pe
 - **TST-036-2:** Given catatan audit penerbitan ST, When isinya diperiksa, Then tidak ada nama atau NIP pelaksana.
 - **TST-036-3:** Given ekspor keluar tanpa ID operator, atau dengan ID yang bukan pengguna aktif tenant itu, When perintah dijalankan, Then ekspor ditolak sebelum data dibaca dan ID yang tidak sah meninggalkan catatan gagal.
 - **TST-036-4:** Given ekspor keluar yang selesai, When catatan auditnya dibaca, Then ID pengguna operator ada pada catatan mulai dan selesai, tanpa nama, NIP, atau angka biaya.
+- **TST-036-5:** Given ekspor keluar yang sedang menulis foldernya, When operator menekan Ctrl-C, sekali atau berkali-kali, atau terminalnya terputus, Then tidak ada folder yang tertinggal dan jejak audit mencatat ekspor yang gagal.
+- **TST-036-6:** Given folder ekspor yang gagal dihapus, When ekspor berakhir, Then operator membaca nama folder yang tertinggal dan catatan gagalnya menandai hal itu.
 
 ### REQ-037 Dapat dipakai di ponsel
 

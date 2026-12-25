@@ -19,7 +19,9 @@
  *   - a letter or a round that differs from its recorded fingerprint is reported;
  *   - tenant isolation: another tenant's rows never appear;
  *   - fail closed: an existing folder, an unreadable store, an inactive tenant and a signal
- *     stop the export, and a failure leaves no half-written folder behind.
+ *     stop the export, and a failure leaves no half-written folder behind;
+ *   - TST-036-5, TST-036-6: that holds too when the signal comes twice, and a folder that
+ *     cannot be removed is named to the operator and marked in the audit.
  *
  * Which columns the two roles hold is in `ssk-export-role.integration.test.ts`.
  *
@@ -34,9 +36,13 @@ import {
   test
 } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { constants, existsSync } from "node:fs";
 import {
+  chmod,
   cp,
+  mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rm,
@@ -70,6 +76,7 @@ import {
 } from "./ssk-approval-fixtures";
 import { seedPublishedTemplate } from "./ssk-version-fixtures";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
+import { acquireAdvisoryLock } from "../../src/lib/jobs/advisory-lock";
 import {
   ExitExportError,
   exportTenant
@@ -1398,6 +1405,69 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       ]);
     });
 
+    test("stopped while it checks its folder, it does not read the rest first", async () => {
+      const base = await scratchDir();
+      const list = path.join(base, "export.partial", "SHA256SUMS");
+      let looks = 0;
+      // The list is the last file written. The stop comes at the second look after it.
+      const signal = {
+        get aborted() {
+          looks += existsSync(list) ? 1 : 0;
+
+          return looks > 1;
+        }
+      } as AbortSignal;
+
+      await expect(
+        run(path.join(base, "export"), { signal })
+      ).rejects.toMatchObject({ code: "interrupted" });
+      expect(looks).toBe(2);
+      expect(await readdir(base)).toEqual([]);
+    });
+
+    test("TST-036-6: a folder that cannot be removed is named to the operator and marked in the audit", async () => {
+      const base = await scratchDir();
+      const left = path.join(base, "export.partial");
+      const before = (await auditRows()).length;
+
+      try {
+        await expect(
+          run(path.join(base, "export"), {
+            store: {
+              ...store.store,
+              async get() {
+                // As on a volume that no longer takes writes: nothing in there can go.
+                await chmod(path.join(left, "tables"), 0o500);
+
+                throw new SskFileStoreError("unavailable", "down");
+              }
+            }
+          })
+        ).rejects.toMatchObject({
+          code: "folder_left",
+          message: expect.stringContaining(left)
+        });
+      } finally {
+        await chmod(path.join(left, "tables"), 0o700);
+      }
+
+      expect(
+        (await auditRows())
+          .slice(before)
+          .map((row) => [row.action, row.attributes])
+      ).toEqual([
+        ["ssk.export.started", expect.anything()],
+        [
+          "ssk.export.failed",
+          {
+            operationId: "sskExport",
+            reason: "store_unavailable",
+            status: "folder_left"
+          }
+        ]
+      ]);
+    });
+
     test("an inactive tenant is not exported and nothing is written", async () => {
       await getAdminSql()`UPDATE awcms_tenants SET status = 'suspended' WHERE id = ${TENANT_B}`;
 
@@ -1776,6 +1846,38 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
       }
     });
 
+    test("started while another export runs, it writes nothing and does not end like a complete one", async () => {
+      const base = await scratchDir();
+      const before = (await auditRows()).length;
+      // What a running export holds, under the name of its job.
+      const other = await acquireAdvisoryLock(getAdminSql(), "ssk:export");
+
+      expect(other).not.toBeNull();
+
+      try {
+        const { code, output } = await command(
+          [
+            "scripts/ssk-export.ts",
+            `--tenant-id=${TENANT}`,
+            `--operator-id=${world.users.operatorDinas}`,
+            `--out=${path.join(base, "export")}`
+          ],
+          {
+            SSK_EXPORT_DATABASE_URL: exportUrl,
+            SSK_FILE_STORE_DIR: await scratchDir()
+          }
+        );
+
+        expect(output).toContain("ssk:export (skipped, ");
+        expect(code).toBe(1);
+      } finally {
+        await other?.release();
+      }
+
+      expect(await readdir(base)).toEqual([]);
+      expect(await auditRows()).toHaveLength(before);
+    });
+
     test("stopped by a signal, it ends only after its failed row is written", async () => {
       const base = await scratchDir();
       const before = (await auditRows()).length;
@@ -1839,5 +1941,82 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
         ["ssk.export.failed", "interrupted"]
       ]);
     });
+
+    // One Ctrl-C can arrive twice: the terminal signals the whole group, and `bun run` passes
+    // it on once more. SIGHUP is a terminal that was lost, SIGTERM is `docker stop`.
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+      test(`TST-036-5: ${signal} twice while it writes leaves no folder and a failed row`, async () => {
+        const base = await scratchDir();
+        const files = await scratchDir();
+        const telemetry = path.join(files, "telemetry.json");
+        const original = path.join(files, [...store.objects.keys()][0]!);
+        const before = (await auditRows()).length;
+
+        // A pipe in the place of the signed original holds the export there, on any machine,
+        // with its tables and its letters written.
+        await mkdir(path.dirname(original), { recursive: true });
+        expect((await Bun.$`mkfifo ${original}`).exitCode).toBe(0);
+
+        const child = start(
+          [
+            "scripts/ssk-export.ts",
+            `--tenant-id=${TENANT}`,
+            `--operator-id=${world.users.operatorDinas}`,
+            `--out=${path.join(base, "export")}`,
+            `--json-output=${telemetry}`
+          ],
+          { SSK_EXPORT_DATABASE_URL: exportUrl, SSK_FILE_STORE_DIR: files }
+        );
+        const until = async <T>(look: () => Promise<T | undefined>) => {
+          for (;;) {
+            const found = await look();
+
+            if (found !== undefined) {
+              return found;
+            }
+
+            expect([child.exitCode, child.signalCode]).toEqual([null, null]);
+            await Bun.sleep(50);
+          }
+        };
+
+        try {
+          // Refused until the export has the other end open.
+          const pipe = await until(() =>
+            open(original, constants.O_WRONLY | constants.O_NONBLOCK).catch(
+              () => undefined
+            )
+          );
+
+          try {
+            expect(await readdir(base)).toEqual(["export.partial"]);
+            child.kill(signal);
+            // The runner reports the stop once it has let go of its signals.
+            await until(async () => existsSync(telemetry) || undefined);
+            child.kill(signal);
+          } finally {
+            await pipe.close();
+          }
+
+          const { code, output } = await ended(child);
+
+          expect(await readdir(base)).toEqual([]);
+          expect(code).toBe(1);
+          expect(output.match(/is stopping/g)).toHaveLength(1);
+          expect(output).toContain("nothing of it was kept");
+        } finally {
+          child.kill("SIGKILL");
+        }
+
+        expect(
+          (await auditRows())
+            .slice(before)
+            .map((row) => [row.action, row.attributes.reason])
+        ).toEqual([
+          ["ssk.export.started", undefined],
+          ["ssk.export.failed", "interrupted"]
+        ]);
+      });
+    }
   });
 });
