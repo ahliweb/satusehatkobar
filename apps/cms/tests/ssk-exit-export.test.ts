@@ -413,11 +413,14 @@ describe("a folder of format version 1, from before ADR-SSK-0016", () => {
         .slice(first, first + COMPARED_TOGETHER)
         .sort((a, b) => places.get(a)! - places.get(b)!);
 
-    expect(group(0)).not.toEqual(names.slice(0, COMPARED_TOGETHER));
+    const wanted = [0, 1, 2].flatMap((at) => group(at * COMPARED_TOGETHER));
     // The first pass reads all of them, the second one group after another.
-    expect(read.filter((name) => places.has(name)).slice(names.length)).toEqual(
-      [0, 1, 2].flatMap((at) => group(at * COMPARED_TOGETHER))
-    );
+    const again = read.filter((name) => places.has(name)).slice(names.length);
+
+    // By position, because a list of 4,001 names says nothing when it differs.
+    expect(names.findIndex((name, at) => name !== wanted[at])).not.toBe(-1);
+    expect(again).toHaveLength(wanted.length);
+    expect(again.findIndex((name, at) => name !== wanted[at])).toBe(-1);
   });
 
   test("the export writes version 4 now, with the logos of the letterhead, and says that the costs and numbers are inside", () => {

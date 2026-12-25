@@ -27,7 +27,7 @@
  *
  * An export of some years is tens of thousands of small files and a few large tables. They are
  * read by their place on the disk, a table goes through memory one row at a time, and only what
- * has a content to compare is read a second time.
+ * has a content to compare is read a second time, a group of files after another.
  */
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -45,7 +45,8 @@ import {
   picturePath,
   readCsvDocument,
   sha256OfBytes,
-  type ExitManifest
+  type ExitManifest,
+  type ManifestSnapshot
 } from "../domain/exit-export";
 import { EXIT_TABLES } from "../domain/exit-tables";
 
@@ -56,7 +57,11 @@ const FINGERPRINTED = new Set(
   ).map((entry) => entry.table)
 );
 
-/** So many letters and rounds are in memory at once while they are compared. */
+/**
+ * So many snapshots are compared at once. The two parts of a round lie far from it on the disk:
+ * read one round after another they cost a seek each, and read all together they would be in
+ * memory all together.
+ */
 export const COMPARED_TOGETHER = 2_000;
 
 export type VerifyIssue = {
@@ -179,11 +184,12 @@ export async function verifyExportDirectory(
   }
 
   const hashes = new Map<string, string>();
-  const listable = present.filter(
-    (name) => !name.includes("\u0000") && name !== "SHA256SUMS"
+  const onDisk = await inDiskOrder(
+    root,
+    present.filter((name) => !name.includes("\u0000") && name !== "SHA256SUMS")
   );
 
-  for (const name of await inDiskOrder(root, listable)) {
+  for (const name of onDisk) {
     hashes.set(name, sha256OfBytes(await readBelow(name)));
   }
 
@@ -345,56 +351,78 @@ export async function verifyExportDirectory(
   }
 
   // --- snapshots -----------------------------------------------------------------------
-  const readPart = (roundId: string, kind: "identities" | "costs") =>
-    read(partFiles.get(`${roundId} ${kind}`) ?? "");
-  // A missing part shows below, as a round that does not hash to its fingerprint.
-  const valueOf = (bytes: Buffer | null) =>
-    bytes === null
-      ? null
-      : (JSON.parse(bytes.toString("utf8")) as CanonicalValue);
+  const place = new Map(onDisk.map((name, index) => [name, index]));
+  const isUnproven = (snapshot: ManifestSnapshot) =>
+    snapshot.redacted || snapshot.recordedContentSha256 === null;
+  const isRound = (snapshot: ManifestSnapshot) =>
+    snapshot.table === "awcms_ssk_duty_order_rounds";
+  const partOf = (snapshot: ManifestSnapshot, kind: "identities" | "costs") =>
+    partFiles.get(`${snapshot.rowId} ${kind}`) ?? "";
 
-  for (const snapshot of manifest.snapshots) {
-    counts.snapshots += 1;
-    claimed.add(snapshot.path);
+  for (let at = 0; at < manifest.snapshots.length; at += COMPARED_TOGETHER) {
+    const together = manifest.snapshots.slice(at, at + COMPARED_TOGETHER);
+    const contents = new Map<string, Buffer | null>();
+    const needed = together
+      .filter((snapshot) => !isUnproven(snapshot))
+      .flatMap((snapshot) =>
+        isRound(snapshot)
+          ? [
+              snapshot.path,
+              partOf(snapshot, "identities"),
+              partOf(snapshot, "costs")
+            ]
+          : [snapshot.path]
+      )
+      .filter((name) => place.has(name))
+      .sort((a, b) => place.get(a)! - place.get(b)!);
 
-    const sha256 = sha256Of(snapshot.path);
-
-    if (sha256 === null) {
-      fail(snapshot.path, "the snapshot file is missing");
-      continue;
+    for (const name of needed) {
+      contents.set(name, await read(name));
     }
 
-    if (sha256 !== snapshot.sha256) {
-      fail(snapshot.path, "the SHA-256 differs from the manifest");
-    }
+    // A missing part shows below, as a round that does not hash to its fingerprint.
+    const valueOf = (name: string) => {
+      const bytes = contents.get(name) ?? null;
 
-    const unproven =
-      snapshot.redacted || snapshot.recordedContentSha256 === null;
+      return bytes === null
+        ? null
+        : (JSON.parse(bytes.toString("utf8")) as CanonicalValue);
+    };
 
-    // Only a version 1 folder may leave a letter or a round without its fingerprint.
-    if (
-      unproven &&
-      manifest.formatVersion > 1 &&
-      FINGERPRINTED.has(snapshot.table)
-    ) {
-      fail(snapshot.path, "the manifest names no fingerprint to check it by");
-    }
+    for (const snapshot of together) {
+      counts.snapshots += 1;
+      claimed.add(snapshot.path);
 
-    if (!unproven) {
-      const isRound = snapshot.table === "awcms_ssk_duty_order_rounds";
-      const own = await read(snapshot.path);
-      const identities = isRound
-        ? await readPart(snapshot.rowId, "identities")
-        : null;
-      const costs = isRound ? await readPart(snapshot.rowId, "costs") : null;
+      const sha256 = sha256Of(snapshot.path);
+
+      if (sha256 === null) {
+        fail(snapshot.path, "the snapshot file is missing");
+        continue;
+      }
+
+      if (sha256 !== snapshot.sha256) {
+        fail(snapshot.path, "the SHA-256 differs from the manifest");
+      }
+
+      // Only a version 1 folder may leave a letter or a round without its fingerprint.
+      if (isUnproven(snapshot)) {
+        if (manifest.formatVersion > 1 && FINGERPRINTED.has(snapshot.table)) {
+          fail(
+            snapshot.path,
+            "the manifest names no fingerprint to check it by"
+          );
+        }
+
+        continue;
+      }
 
       try {
-        const value = valueOf(own);
-        const content = isRound
+        const value = valueOf(snapshot.path);
+        const content = isRound(snapshot)
           ? reconstructRoundSnapshot({
               masked: value,
-              identities: valueOf(identities),
-              costs: valueOf(costs)
+              identities: valueOf(partOf(snapshot, "identities")),
+              costs: valueOf(partOf(snapshot, "costs"))
             })
           : value;
 
