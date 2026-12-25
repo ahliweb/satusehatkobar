@@ -2204,8 +2204,8 @@ suite("ssk exit export (S1/24, EXIT-001)", () => {
     });
 
     // One Ctrl-C can arrive twice: the terminal signals the whole group, and `bun run` passes
-    // it on once more. SIGHUP is a terminal that was lost, SIGTERM is `docker stop`.
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    // it on once more. SIGQUIT is Ctrl-\, SIGTERM `docker stop`, SIGHUP a terminal that was lost.
+    for (const signal of ["SIGINT", "SIGQUIT", "SIGTERM", "SIGHUP"] as const) {
       test(`TST-036-5: ${signal} twice while it writes leaves no folder and a failed row`, async () => {
         const before = (await auditRows()).length;
         const { code, output, base } = await heldAtAnOriginal(
