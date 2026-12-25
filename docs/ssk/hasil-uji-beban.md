@@ -2,9 +2,9 @@
 
 ## Metadata
 
-- Version: `v0.3.0`
+- Version: `v0.3.1`
 - Last updated: `2026-12-25`
-- Changeset: `Lima tahun data sebelum dan sesudah #308, dan sepuluh bacaan tambahan bagi pejabat (NFR-01). Sebelumnya: Hasil pada satu tahun data, sebelum dan sesudah #307, dan pada lima tahun data; pilihan baru pada alatnya (NFR-01). Sebelumnya: Dokumen awal (S1/23): alat uji beban ssk:load, spesifikasi e2e admin-ssk-mobile.e2e.ts, angka terukur secara lokal, temuan topbar 20 piksel terlalu lebar pada layar 360 piksel, dan langkah pemilik untuk staging dan ponsel nyata.`
+- Changeset: `Ekspor keluar pada lima tahun data, sebelum dan sesudah #314 (REQ-036). Sebelumnya: Lima tahun data sebelum dan sesudah #308, dan sepuluh bacaan tambahan bagi pejabat (NFR-01). Sebelumnya: Hasil pada satu tahun data, sebelum dan sesudah #307, dan pada lima tahun data; pilihan baru pada alatnya (NFR-01). Sebelumnya: Dokumen awal (S1/23): alat uji beban ssk:load, spesifikasi e2e admin-ssk-mobile.e2e.ts, angka terukur secara lokal, temuan topbar 20 piksel terlalu lebar pada layar 360 piksel, dan langkah pemilik untuk staging dan ponsel nyata.`
 
 Dokumen ini mencatat **pengukuran**, bukan klaim. Semua angka berasal dari satu mesin, dengan aplikasi, PostgreSQL, dan pembangkit beban di mesin yang sama. Angka ini **bukan kapasitas staging atau produksi**. NFR-01 menyebut "uji beban di staging" sebagai cara mengukur ([blueprint.md](blueprint.md) bagian 6); pengukuran di staging adalah langkah operator di bagian "Langkah pemilik dan operator" di bawah, dan belum dilakukan.
 
@@ -136,6 +136,30 @@ Keputusan bukan bacaan, jadi tidak ada di tabel di atas. Diukur pada satu sambun
 
 Siapa yang melihat apa tidak berubah. Uji integrasi `ssk-read-volume-db` memeriksa setelan JIT, menghitung baris yang dibaca, dan mencatat ID yang dibawa, bukan waktunya, sehingga hasilnya tidak bergantung pada kesibukan mesin. `ssk-request-focus-db` membandingkan jawaban permintaan yang dipersempit dengan yang membawa semua ID, untuk keenam peran S1 dan kesembilan keadaan ST.
 
+## Ekspor keluar pada lima tahun data
+
+Diukur 25 Desember 2026, antara 07.06 dan 11.55 WIB, di mesin yang sama dan pada isi lima tahun yang sama: 444.253 baris di 22 tabel, dengan 91.579 cuplikan. Penyimpanan pindaiannya kosong, jadi foldernya tidak memuat PDF: 91.603 berkas, 209 MB. "Sebelum" berarti kode sampai #312, "sesudah" berarti #314.
+
+| Yang diukur                                     | Sebelum                                | Sesudah                      |
+| ----------------------------------------------- | -------------------------------------- | ---------------------------- |
+| Puncak memori ekspor                            | 1,8 sampai 2,8 GiB                     | 387 sampai 474 MiB           |
+| Puncak memori pemeriksaan (`ssk:export:verify`) | 1,4 sampai 2,0 GiB                     | 349 sampai 403 MiB           |
+| Di wadah yang dibatasi 2 GiB                    | selesai                                | selesai                      |
+| Di wadah yang dibatasi 1 GiB                    | mati karena kehabisan memori, dua kali | selesai                      |
+| Di wadah yang dibatasi 512 MiB, lalu 384 MiB    | tidak dicoba                           | selesai                      |
+| Di wadah yang dibatasi 256 MiB                  | tidak dicoba                           | mati karena kehabisan memori |
+| Pemeriksaan bila foldernya belum ada di cache   | 2.134 detik                            | 115 detik                    |
+
+Puncak memori adalah memori residen terbesar prosesnya di host, tanpa batas. Batas wadah dihitung dengan cara lain, jadi kedua angka itu tidak sebanding langsung. Wadahnya tidak diberi swap.
+
+Waktunya bergantung pada kesibukan mesin. Dijalankan bergantian pada beban rata-rata sekitar 27, ekspor kode lama memakan 35 detik dan pemeriksaannya 14 detik, dengan kode baru 21 dan 7 detik. Pada jalan sebelum itu mesinnya jauh lebih sibuk, dengan beban rata-rata sampai 65 dan swap yang hampir penuh: kode lama memakan 20 menit 27 detik dan pemeriksaannya 26 menit 21 detik. Kode baru yang menyusul, ketika bebannya sudah turun ke 28, memakan 27 dan 7 detik.
+
+- **Memori.** Kode lama mengumpulkan semua baris ke-22 tabel sebelum menulis berkas pertamanya. Sekarang barisnya dibaca lewat cursor, 500 sekali baca, dari satu saat yang sama di basis data. Yang tetap di memori adalah satu baris per berkas untuk manifest, dan pada pemeriksaan isi tabel yang sedang diperiksa.
+- **Pemeriksaan.** Urutan nama di sebuah direktori tidak mengikuti letak berkasnya di disk, jadi puluhan ribu berkas kecil dibaca melompat-lompat, dan sebagian besar dua kali. Sekarang urutannya mengikuti nomor inode. Yang dibaca dua kali hanya tabel, surat, dan putaran beserta bagiannya, karena isinya harus dicocokkan. Surat dan putaran itu dibaca sekelompok demi sekelompok.
+- **Isinya sama.** Folder buatan kode lama dan kode baru dari basis data yang sama berisi berkas yang sama bita demi bita. Hanya manifestnya yang berbeda, pada ID dan waktu ekspor.
+
+Yang belum diukur: ekspor dengan pindaian bertanda tangan. Pindaian dibaca satu per satu, paling besar 10 MiB, jadi yang bertambah waktunya, bukan memorinya.
+
 ## Hasil tanpa riwayat
 
 Diukur 18 Desember 2026, 04.46 UTC. Aplikasinya waktu itu tersambung sebagai superuser, jadi waktu yang dipakai aturan akses per baris tidak ikut terukur, dan mencari pegawai belum termasuk bacaannya. Build dari commit `180ed6b3b` ditambah perubahan irisan ini (satu perubahan CSS topbar, lihat temuan di bawah). Bun 1.4.5. Mesin: 4 CPU logis (Intel Xeon E-2324G), RAM 15 GiB, dipakai bersama pekerjaan lain; PostgreSQL 18.7 dalam kontainer dibatasi 1 CPU; aplikasi dan pembangkit beban di mesin yang sama.
@@ -193,6 +217,10 @@ Spesifikasi: `apps/cms/tests/e2e/admin-ssk-mobile.e2e.ts`, terhadap server dan P
 3. **Angka sasaran** yang masih `(ditetapkan pemilik; belum ditetapkan)`: waktu muat di ponsel, laju galat yang dapat diterima pada beban puncak, dan batas pengguna serentak.
 
 ## Changelog
+
+### 2026-12-25 - v0.3.1
+
+- Ekspor keluar dan pemeriksaannya pada lima tahun data: memori, waktu, dan wadah berbatas, sebelum dan sesudah #314.
 
 ### 2026-12-25 - v0.3.0
 

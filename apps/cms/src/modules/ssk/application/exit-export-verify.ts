@@ -24,6 +24,10 @@
  *
  * It does not prove that the data is complete against the source (the source is not
  * here); the export's own integration test does that against a database.
+ *
+ * An export of some years is tens of thousands of small files and a few large tables. The files
+ * are read by their place on the disk, a table is taken apart one row at a time, and only what
+ * has a content to compare is read a second time, a group of files after another.
  */
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -38,10 +42,11 @@ import {
   EXIT_VERSIONS,
   isSafeExportPath,
   parseChecksumList,
-  parseCsvDocument,
   picturePath,
+  readCsvDocument,
   sha256OfBytes,
-  type ExitManifest
+  type ExitManifest,
+  type ManifestSnapshot
 } from "../domain/exit-export";
 import { EXIT_TABLES } from "../domain/exit-tables";
 
@@ -51,6 +56,13 @@ const FINGERPRINTED = new Set(
     (entry) => entry.json && entry.columns.includes("content_sha256")
   ).map((entry) => entry.table)
 );
+
+/**
+ * So many snapshots are compared at once. The two parts of a round lie far from it on the disk:
+ * read one round after another they cost a seek each, and read all together they would be in
+ * memory all together.
+ */
+export const COMPARED_TOGETHER = 2_000;
 
 export type VerifyIssue = {
   path: string;
@@ -71,17 +83,20 @@ export type VerifyResult = {
   };
 };
 
-async function listFiles(root: string, relative = ""): Promise<string[]> {
+async function listFiles(
+  root: string,
+  relative = "",
+  found: string[] = []
+): Promise<string[]> {
   const entries = await readdir(path.join(root, relative), {
     withFileTypes: true
   });
-  const found: string[] = [];
 
   for (const entry of entries) {
     const next = relative === "" ? entry.name : `${relative}/${entry.name}`;
 
     if (entry.isDirectory()) {
-      found.push(...(await listFiles(root, next)));
+      await listFiles(root, next, found);
     } else if (entry.isFile()) {
       found.push(next);
     } else {
@@ -94,12 +109,28 @@ async function listFiles(root: string, relative = ""): Promise<string[]> {
 }
 
 /**
- * `beforeRead` is called before each file is read, and what it throws ends the check: a large
- * folder on a slow disk takes many minutes, and an export that is stopped must not sit them out.
+ * The files by their inode numbers, which is about how they lie on the disk. A directory names
+ * them in no such order, and a disk that has to seek for each of them reads the tens of
+ * thousands of files of an export ten times slower that way.
+ */
+async function inDiskOrder(root: string, names: string[]): Promise<string[]> {
+  const places = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      inode: (await lstat(path.join(root, name))).ino
+    }))
+  );
+
+  return places.sort((a, b) => a.inode - b.inode).map(({ name }) => name);
+}
+
+/**
+ * `beforeRead` is called with each file before it is read, and what it throws ends the check: a
+ * large folder on a slow disk takes minutes, and an export that is stopped must not sit them out.
  */
 export async function verifyExportDirectory(
   dir: string,
-  beforeRead: () => void = () => undefined
+  beforeRead: (file: string) => void = () => undefined
 ): Promise<VerifyResult> {
   const issues: VerifyIssue[] = [];
   const counts = { files: 0, tables: 0, rows: 0, snapshots: 0, pdfs: 0 };
@@ -120,7 +151,7 @@ export async function verifyExportDirectory(
   }
 
   const readBelow = (relative: string): Promise<Buffer> => {
-    beforeRead();
+    beforeRead(relative);
 
     return readFile(path.join(root, relative));
   };
@@ -156,12 +187,12 @@ export async function verifyExportDirectory(
   }
 
   const hashes = new Map<string, string>();
+  const onDisk = await inDiskOrder(
+    root,
+    present.filter((name) => !name.includes("\u0000") && name !== "SHA256SUMS")
+  );
 
-  for (const name of present) {
-    if (name.includes("\u0000") || name === "SHA256SUMS") {
-      continue;
-    }
-
+  for (const name of onDisk) {
     hashes.set(name, sha256OfBytes(await readBelow(name)));
   }
 
@@ -214,6 +245,9 @@ export async function verifyExportDirectory(
 
   const read = async (relative: string): Promise<Buffer | null> =>
     isSafeExportPath(relative) ? readBelow(relative).catch(() => null) : null;
+  /** What the first pass found; null for a file that is not there. */
+  const sha256Of = (relative: string): string | null =>
+    isSafeExportPath(relative) ? (hashes.get(relative) ?? null) : null;
   const claimed = new Set<string>(["manifest.json", "SHA256SUMS"]);
   /** `<round id> <part kind>` to the file of that part. */
   const partFiles = new Map<string, string>();
@@ -234,11 +268,20 @@ export async function verifyExportDirectory(
       fail(table.file, "the size differs from the manifest");
     }
 
-    if (sha256OfBytes(bytes) !== table.sha256) {
+    if (sha256Of(table.file) !== table.sha256) {
       fail(table.file, "the SHA-256 differs from the manifest");
     }
 
-    const parsed = parseCsvDocument(bytes.toString("utf8"));
+    const picture = EXIT_TABLES.find(
+      (entry) => entry.table === table.table
+    )?.picture;
+    const isParts = table.table === "awcms_ssk_duty_order_round_parts";
+    const needed: (string | null)[][] = [];
+    const parsed = readCsvDocument(bytes.toString("utf8"), (row) => {
+      if (isParts || picture) {
+        needed.push(row);
+      }
+    });
 
     if (!parsed.ok) {
       fail(table.file, `not a valid CSV: ${parsed.reason}`);
@@ -249,28 +292,24 @@ export async function verifyExportDirectory(
       fail(table.file, "the header differs from the manifest columns");
     }
 
-    if (parsed.rows.length !== table.rows) {
+    if (parsed.rows !== table.rows) {
       fail(table.file, "the row count differs from the manifest");
     }
 
-    counts.rows += parsed.rows.length;
+    counts.rows += parsed.rows;
 
-    if (table.table === "awcms_ssk_duty_order_round_parts") {
+    if (isParts) {
       const [id, roundId, partKind] = ["id", "round_id", "part_kind"].map(
         (column) => parsed.header.indexOf(column)
       ) as [number, number, number];
 
-      for (const row of parsed.rows) {
+      for (const row of needed) {
         partFiles.set(
           `${row[roundId]} ${row[partKind]}`,
           `${table.jsonColumns[0]?.directory}/${row[id]}.json`
         );
       }
     }
-
-    const picture = EXIT_TABLES.find(
-      (entry) => entry.table === table.table
-    )?.picture;
 
     if (picture) {
       const [id, mediaType, recorded] = [
@@ -283,19 +322,19 @@ export async function verifyExportDirectory(
         number
       ];
 
-      for (const row of parsed.rows) {
+      for (const row of needed) {
         const file = picturePath(
           picture.directory,
           `${row[id]}`,
           `${row[mediaType]}`
         );
-        const content = await read(file);
+        const sha256 = sha256Of(file);
 
         claimed.add(file);
 
-        if (content === null) {
+        if (sha256 === null) {
           fail(file, "the picture is missing");
-        } else if (sha256OfBytes(content) !== row[recorded]) {
+        } else if (sha256 !== row[recorded]) {
           fail(file, "the picture does not match the recorded SHA-256");
         }
       }
@@ -315,56 +354,92 @@ export async function verifyExportDirectory(
   }
 
   // --- snapshots -----------------------------------------------------------------------
-  const readPart = async (
-    roundId: string,
-    kind: "identities" | "costs"
-  ): Promise<CanonicalValue> => {
-    const bytes = await read(partFiles.get(`${roundId} ${kind}`) ?? "");
+  const place = new Map(onDisk.map((name, index) => [name, index]));
+  const isUnproven = (snapshot: ManifestSnapshot) =>
+    snapshot.redacted || snapshot.recordedContentSha256 === null;
+  const isRound = (snapshot: ManifestSnapshot) =>
+    snapshot.table === "awcms_ssk_duty_order_rounds";
+  const partOf = (snapshot: ManifestSnapshot, kind: "identities" | "costs") =>
+    partFiles.get(`${snapshot.rowId} ${kind}`) ?? "";
+  /** What a content is made of: the snapshot, and of a round the two parts taken out of it. */
+  const filesOf = (snapshot: ManifestSnapshot): string[] =>
+    isRound(snapshot)
+      ? [
+          snapshot.path,
+          partOf(snapshot, "identities"),
+          partOf(snapshot, "costs")
+        ]
+      : [snapshot.path];
+
+  for (let at = 0; at < manifest.snapshots.length; at += COMPARED_TOGETHER) {
+    const together = manifest.snapshots.slice(at, at + COMPARED_TOGETHER);
+    const contents = new Map<string, Buffer | null>();
+    const needed = together
+      .filter((snapshot) => !isUnproven(snapshot))
+      .flatMap(filesOf)
+      .filter((name) => place.has(name))
+      .sort((a, b) => place.get(a)! - place.get(b)!);
+
+    for (const name of needed) {
+      const bytes = await read(name);
+
+      if (bytes === null) {
+        fail(name, "it could not be read a second time");
+      }
+
+      contents.set(name, bytes);
+    }
 
     // A missing part shows below, as a round that does not hash to its fingerprint.
-    return bytes === null
-      ? null
-      : (JSON.parse(bytes.toString("utf8")) as CanonicalValue);
-  };
+    const valueOf = (name: string) => {
+      const bytes = contents.get(name) ?? null;
 
-  for (const snapshot of manifest.snapshots) {
-    counts.snapshots += 1;
-    claimed.add(snapshot.path);
+      return bytes === null
+        ? null
+        : (JSON.parse(bytes.toString("utf8")) as CanonicalValue);
+    };
 
-    const bytes = await read(snapshot.path);
+    for (const snapshot of together) {
+      counts.snapshots += 1;
+      claimed.add(snapshot.path);
 
-    if (bytes === null) {
-      fail(snapshot.path, "the snapshot file is missing");
-      continue;
-    }
+      const sha256 = sha256Of(snapshot.path);
 
-    if (sha256OfBytes(bytes) !== snapshot.sha256) {
-      fail(snapshot.path, "the SHA-256 differs from the manifest");
-    }
+      if (sha256 === null) {
+        fail(snapshot.path, "the snapshot file is missing");
+        continue;
+      }
 
-    const unproven =
-      snapshot.redacted || snapshot.recordedContentSha256 === null;
+      if (sha256 !== snapshot.sha256) {
+        fail(snapshot.path, "the SHA-256 differs from the manifest");
+      }
 
-    // Only a version 1 folder may leave a letter or a round without its fingerprint.
-    if (
-      unproven &&
-      manifest.formatVersion > 1 &&
-      FINGERPRINTED.has(snapshot.table)
-    ) {
-      fail(snapshot.path, "the manifest names no fingerprint to check it by");
-    }
+      // Only a version 1 folder may leave a letter or a round without its fingerprint.
+      if (isUnproven(snapshot)) {
+        if (manifest.formatVersion > 1 && FINGERPRINTED.has(snapshot.table)) {
+          fail(
+            snapshot.path,
+            "the manifest names no fingerprint to check it by"
+          );
+        }
 
-    if (!unproven) {
+        continue;
+      }
+
+      // Named above. What nobody could read says nothing about the record.
+      if (filesOf(snapshot).some((name) => contents.get(name) === null)) {
+        continue;
+      }
+
       try {
-        const value = JSON.parse(bytes.toString("utf8")) as CanonicalValue;
-        const content =
-          snapshot.table === "awcms_ssk_duty_order_rounds"
-            ? reconstructRoundSnapshot({
-                masked: value,
-                identities: await readPart(snapshot.rowId, "identities"),
-                costs: await readPart(snapshot.rowId, "costs")
-              })
-            : value;
+        const value = valueOf(snapshot.path);
+        const content = isRound(snapshot)
+          ? reconstructRoundSnapshot({
+              masked: value,
+              identities: valueOf(partOf(snapshot, "identities")),
+              costs: valueOf(partOf(snapshot, "costs"))
+            })
+          : value;
 
         if (contentSha256(content) !== snapshot.recordedContentSha256) {
           issues.push({
@@ -392,11 +467,11 @@ export async function verifyExportDirectory(
     counts.pdfs += 1;
     claimed.add(file.path);
 
-    const bytes = await read(file.path);
+    const sha256 = sha256Of(file.path);
 
-    if (bytes === null) {
+    if (sha256 === null) {
       fail(file.path, "the signed original is missing");
-    } else if (sha256OfBytes(bytes) !== file.recordedSha256) {
+    } else if (sha256 !== file.recordedSha256) {
       fail(
         file.path,
         "the signed original does not match the recorded SHA-256"
