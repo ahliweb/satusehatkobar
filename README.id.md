@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:711b3147481ed28a614be1f43032382e892ad5a7c17b470f1702c9e08ebf764a -->
+<!-- i18n-source-hash: sha256:443b361d57ee14a1deaa06073aabfe54ca6f78672b89b1dc3aedacd83447e176 -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
@@ -19,8 +19,9 @@ SSK **tidak memuat data pasien** dan tidak menggantikan aplikasi kearsipan nasio
 | Sambungan ke BSrE dan SRIKANDI | **Belum ada.** Baru simulasi lokal |
 | Kontrak API dengan mock yang dihasilkan | Draf |
 | Prototipe yang dapat diklik | Siap diuji; belum ada pengujian |
-| Fitur SSK (modul `ssk`) | **Belum dibangun.** Menunggu Gerbang 9 |
-| Staging dan produksi | Belum ada |
+| Fitur SSK (modul `ssk`) | Slice S1 ada di kode dan belum tercatat terpasang di server. Pengerjaannya dimulai atas pengecualian pemilik ([ADR-SSK-0014](docs/ssk/adr/0014-pengecualian-gerbang-oleh-pemilik.md)); Gerbang 9 belum lolos |
+| Staging | Berjalan sejak 17 Desember 2026 dengan satu tenant sintetis |
+| Produksi | Belum ada |
 
 Catatan terbarunya ada di [`docs/ssk/status.md`](docs/ssk/status.md).
 
