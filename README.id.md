@@ -1,6 +1,6 @@
 🇮🇩 Bahasa Indonesia · 🇬🇧 [English (source)](README.md)
 
-<!-- i18n-source-hash: sha256:443b361d57ee14a1deaa06073aabfe54ca6f78672b89b1dc3aedacd83447e176 -->
+<!-- i18n-source-hash: sha256:a3077cff8ec6e2b80e3b31bbb6e484df65d570c379cf4fcebe253832adb74fe9 -->
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![runtime](https://img.shields.io/badge/runtime-Bun-blue?logo=bun&logoColor=white)](https://bun.sh)
 
@@ -37,7 +37,7 @@ Catatan terbarunya ada di [`docs/ssk/status.md`](docs/ssk/status.md).
 
 ## Menjalankan di lokal
 
-Anda memerlukan Bun 1.4.5 dan Docker.
+Anda memerlukan Bun 1.5.0 dan Docker.
 
 ```bash
 cp .env.example .env

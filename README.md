@@ -35,7 +35,7 @@ The live record is [`docs/ssk/status.md`](docs/ssk/status.md).
 
 ## Run it locally
 
-You need Bun 1.4.5 and Docker.
+You need Bun 1.5.0 and Docker.
 
 ```bash
 cp .env.example .env
