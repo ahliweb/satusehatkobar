@@ -477,15 +477,21 @@ export async function exportTenant(
       }
     }
 
-    const fileRows = data.find(
-      (entry) => entry.table.table === "awcms_ssk_document_files"
-    )!.rows;
+    const rowsOf = (name: string) =>
+      data.find((entry) => entry.table.table === name)!.rows;
+    // The scan leaves the file of a revoked letter pending for good. It is withheld like
+    // any other that is not clean, but nobody waits for it (REQ-027).
+    const revoked = new Set(
+      rowsOf("awcms_ssk_documents")
+        .filter((row) => row.status === "revoked")
+        .map((row) => row.id)
+    );
     let missing = 0;
     let mismatched = 0;
     let pendingLive = 0;
     let notClean = 0;
 
-    for (const row of fileRows) {
+    for (const row of rowsOf("awcms_ssk_document_files")) {
       const fileId = row.id!;
       const documentId = row.document_id!;
       const scanStatus = row.scan_status!;
@@ -506,7 +512,10 @@ export async function exportTenant(
         // A file that is not clean has not been checked: its bytes are never handed on.
         entry.withheld = "not_clean";
         notClean += 1;
-        pendingLive += scanStatus === "pending" && !superseded ? 1 : 0;
+        pendingLive +=
+          scanStatus === "pending" && !superseded && !revoked.has(documentId)
+            ? 1
+            : 0;
         files.push(entry);
         continue;
       }

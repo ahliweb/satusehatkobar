@@ -177,14 +177,33 @@ export function buildSskDocumentText(t: Translator["t"]) {
     scanPending: t("Being checked"),
     scanClean: t("Checked, clean"),
     scanRejected: t("Rejected by the check"),
+    scanUnchecked: t("Not checked"),
     fingerprint: t("Fingerprint (SHA-256)"),
     downloadFile: t("Download"),
     pendingNote: t(
-      "The file is being checked. It cannot be opened until the check is clean; this page looks again by itself."
+      "The file is being checked and cannot be opened yet. If it is clean, the letter is signed at once; if it is rejected, the reason appears here."
     ),
-    rejectedNote: t(
-      "The check rejected this file. The letter is not signed yet; upload another file."
+    uncheckedNote: t(
+      "The letter was revoked before the check of this file ended."
     ),
+    rejectedEncrypted: t(
+      "This PDF is locked. Save it again without a password, then upload it."
+    ),
+    rejectedActiveContent: t(
+      "This PDF carries a script, a form or an attachment. Scan the letter straight to PDF, then upload it."
+    ),
+    rejectedDamaged: t(
+      "This file is damaged or not a complete PDF. Scan the letter again, then upload it."
+    ),
+    rejectedInfected: t(
+      "The scanner found a threat in this file. Do not open it; scan the letter again from paper, and tell the system administrator."
+    ),
+    notSignedYet: t("The letter is not signed yet."),
+    replacementLabel: t("Replacement file"),
+    replacementNote: t(
+      "The file above stays in force until this replacement is clean."
+    ),
+    oldFileStays: t("The old file stays in force."),
 
     // ---- upload
     uploadHeading: t("Upload the signed scan of {number}"),
@@ -204,7 +223,14 @@ export function buildSskDocumentText(t: Translator["t"]) {
     ),
     notUploaded: t("The file for {number} was not saved. {reason}"),
     uploaded: t(
-      "The file was uploaded and is being checked. The letter is signed once the check is clean."
+      "The file for {number} was uploaded and is being checked. The result appears here."
+    ),
+    checkClean: t(
+      "The file for {numbers} passed the check. The letter is signed now."
+    ),
+    checkRejected: t("The check rejected the file for {number}. {reason}"),
+    checkStopped: t(
+      "This page stopped waiting for the result of the check. Reload it later to see the result."
     ),
 
     // ---- revoke

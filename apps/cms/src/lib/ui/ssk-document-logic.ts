@@ -6,7 +6,11 @@
  * the screen from sending what it already knows will be refused. The browser side
  * of each TST scenario is in `tests/ssk-mock/ssk-document.e2e.ts`.
  */
-import type { SskDocument, SskDutyOrder } from "./ssk-api-client";
+import type {
+  SskDocument,
+  SskDutyOrder,
+  SskSignedFile
+} from "./ssk-api-client";
 
 /** NFR-07: a signed file is at most 10 MB (`awcms_ssk_document_files.byte_size`). */
 export const MAX_SIGNED_FILE_BYTES = 10_485_760;
@@ -63,10 +67,41 @@ export function countByType(documents: readonly SskDocument[]): {
   };
 }
 
-/** Whether any signed file still waits for its check. */
-export function hasPendingFile(documents: readonly SskDocument[]): boolean {
-  return documents.some(
-    (document) => document.signedFile?.scanStatus === "pending"
+/**
+ * How often the letter screen looks for the result of a check, and how many times: until
+ * the monitoring calls the scan late (`SSK_METRIC_LIMITS.pendingScanSeconds`).
+ */
+export const LOOK_EVERY_MS = 10_000;
+export const LOOKS = 90;
+
+export type FileOfLetter = { document: SskDocument; file: SskSignedFile };
+
+/** Not those of a revoked letter: the scan leaves them as they are (TST-027-6). */
+const filesThatCount = (documents: readonly SskDocument[]): FileOfLetter[] =>
+  documents
+    .filter(({ status }) => status !== "revoked")
+    .flatMap((document) =>
+      [document.signedFile, document.replacement].flatMap((file) =>
+        file ? { document, file } : []
+      )
+    );
+
+/** The files that still wait for their check. */
+export function waitingFiles(
+  documents: readonly SskDocument[]
+): SskSignedFile[] {
+  return filesThatCount(documents)
+    .map(({ file }) => file)
+    .filter(({ scanStatus }) => scanStatus === "pending");
+}
+
+/** The files of `awaited` whose check has ended. */
+export function judgedFiles(
+  documents: readonly SskDocument[],
+  awaited: ReadonlySet<string>
+): FileOfLetter[] {
+  return filesThatCount(documents).filter(
+    ({ file }) => file.scanStatus !== "pending" && awaited.has(file.id)
   );
 }
 

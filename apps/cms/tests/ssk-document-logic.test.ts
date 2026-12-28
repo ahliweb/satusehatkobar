@@ -6,17 +6,21 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import type { SskDocument } from "../src/lib/ui/ssk-api-client";
+import type { SskDocument, SskSignedFile } from "../src/lib/ui/ssk-api-client";
+import { SSK_METRIC_LIMITS } from "../src/modules/ssk/domain/ssk-metrics";
 import {
+  LOOK_EVERY_MS,
+  LOOKS,
   MAX_SIGNED_FILE_BYTES,
   canRevoke,
   canUpload,
   checkSignedFile,
   countByType,
   formatBytes,
-  hasPendingFile,
+  isCalendarDay,
+  judgedFiles,
   orderIsBehind,
-  isCalendarDay
+  waitingFiles
 } from "../src/lib/ui/ssk-document-logic";
 
 const doc = (over: Partial<SskDocument> = {}): SskDocument => ({
@@ -30,8 +34,21 @@ const doc = (over: Partial<SskDocument> = {}): SskDocument => ({
   status: "issued",
   contentSha256: "a".repeat(64),
   signedFile: null,
+  replacement: null,
   revokeReason: null,
   ...over
+});
+
+const file = (
+  id: string,
+  scanStatus: SskSignedFile["scanStatus"]
+): SskSignedFile => ({
+  id,
+  fileSha256: "b".repeat(64),
+  byteSize: 10,
+  scanStatus,
+  rejectionReason: scanStatus === "rejected" ? "damaged" : null,
+  uploadedAt: "2027-02-04T04:00:00Z"
 });
 
 describe("checkSignedFile", () => {
@@ -81,24 +98,64 @@ describe("what a letter takes", () => {
     expect(canUpload(doc({ status: "revoked" }))).toBe(false);
   });
 
-  test("counts letters by kind and finds a file still waiting for its check", () => {
-    const file = (scanStatus: "pending" | "clean") => ({
-      id: "00000000-0000-4000-8000-000000000751",
-      fileSha256: "b".repeat(64),
-      byteSize: 10,
-      scanStatus,
-      uploadedAt: "2027-02-04T04:00:00Z"
-    });
-    const all = [
-      doc(),
-      doc({ documentType: "spd" }),
-      doc({ documentType: "spd", signedFile: file("clean") })
-    ];
+  test("counts letters by kind", () => {
+    const spd = doc({ documentType: "spd" });
 
-    expect(countByType(all)).toEqual({ st: 1, spd: 2 });
-    expect(hasPendingFile(all)).toBe(false);
-    expect(hasPendingFile([...all, doc({ signedFile: file("pending") })])).toBe(
-      true
+    expect(countByType([doc(), spd, spd])).toEqual({ st: 1, spd: 2 });
+  });
+});
+
+describe("waiting for the check of a file (TST-027-4 to TST-027-6)", () => {
+  const letters = [
+    doc(),
+    doc({ signedFile: file("a", "pending") }),
+    doc({
+      status: "signed",
+      signedFile: file("b", "clean"),
+      replacement: file("c", "pending")
+    }),
+    doc({ status: "revoked", signedFile: file("d", "pending") })
+  ];
+
+  test("a file and a replacement wait, the file of a revoked letter does not", () => {
+    expect(waitingFiles(letters).map(({ id }) => id)).toEqual(["a", "c"]);
+  });
+
+  test("a result is a file that was waited for and is judged, on a letter that still counts", () => {
+    const [none, rejected, replaced, revoked] = [
+      doc(),
+      doc({ signedFile: file("a", "rejected") }),
+      doc({ status: "signed", signedFile: file("c", "clean") }),
+      doc({ status: "revoked", signedFile: file("d", "clean") })
+    ];
+    const all = [none!, rejected!, replaced!, revoked!];
+
+    expect(judgedFiles(all, new Set(["a", "c", "d"]))).toEqual([
+      { document: rejected!, file: rejected!.signedFile! },
+      { document: replaced!, file: replaced!.signedFile! }
+    ]);
+    // Read for the first time already judged: old news.
+    expect(judgedFiles(all, new Set())).toEqual([]);
+    expect(judgedFiles(letters, new Set(["a", "b", "c", "d"]))).toEqual([
+      { document: letters[2]!, file: letters[2]!.signedFile! }
+    ]);
+  });
+
+  test("a rejected replacement is a result too", () => {
+    const letter = doc({
+      status: "signed",
+      signedFile: file("b", "clean"),
+      replacement: file("c", "rejected")
+    });
+
+    expect(judgedFiles([letter], new Set(["c"]))).toEqual([
+      { document: letter, file: letter.replacement! }
+    ]);
+  });
+
+  test("the page waits as long as the monitoring does before it calls a scan late", () => {
+    expect(LOOK_EVERY_MS * LOOKS).toBe(
+      SSK_METRIC_LIMITS.pendingScanSeconds * 1000
     );
   });
 });

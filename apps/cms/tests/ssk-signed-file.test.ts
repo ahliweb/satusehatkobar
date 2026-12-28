@@ -15,6 +15,7 @@ import {
   judgeSignedFile,
   MAX_SIGNED_FILE_BYTES,
   newStorageKey,
+  rejectionReasonOf,
   sha256Hex
 } from "../src/modules/ssk/domain/signed-file";
 import { createFilesystemFileStore } from "../src/modules/ssk/infrastructure/filesystem-file-store";
@@ -34,6 +35,42 @@ const pdf = (padding = 0) => {
 
   return bytes;
 };
+
+describe("rejectionReasonOf (what the uploader is told, TST-027-4)", () => {
+  test("what the check itself found is told as something to put right", () => {
+    expect(rejectionReasonOf("encrypted")).toBe("encrypted");
+
+    for (const code of [
+      "script",
+      "launch_action",
+      "embedded_file",
+      "rich_media",
+      "form_submission"
+    ]) {
+      expect(rejectionReasonOf(code)).toBe("active_content");
+    }
+
+    for (const code of [
+      "type_empty",
+      "type_too_large",
+      "type_not_pdf",
+      "fingerprint_mismatch"
+    ]) {
+      expect(rejectionReasonOf(code)).toBe("damaged");
+    }
+  });
+
+  test("anything else is a finding of the scanner, whose name for it is not told", () => {
+    for (const code of [
+      "infected",
+      "win_test_eicar_hdb_1",
+      "constructor",
+      null
+    ]) {
+      expect(rejectionReasonOf(code)).toBe("infected");
+    }
+  });
+});
 
 describe("judgeSignedFile (type from content, exact ceiling)", () => {
   test("a PDF is accepted, version 1.x and 2.x", () => {

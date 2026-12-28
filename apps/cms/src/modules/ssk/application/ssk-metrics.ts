@@ -110,13 +110,18 @@ export async function collectSskMetrics(
           AND r.round_no = d.current_round
       `) as OpenStepRow[];
 
+      // Only the files the scan still judges (`file-scan.ts`): that of a revoked letter
+      // stays pending for good, and nobody waits for it (REQ-027).
       const scans = (await tx`
         SELECT count(*)::int AS n,
-               extract(epoch FROM ${now}::timestamptz - min(created_at)) AS age_seconds
-        FROM awcms_ssk_document_files
-        WHERE tenant_id = ${tenantId}::uuid
-          AND scan_status = 'pending'
-          AND superseded_at IS NULL
+               extract(epoch FROM ${now}::timestamptz - min(f.created_at)) AS age_seconds
+        FROM awcms_ssk_document_files f
+        JOIN awcms_ssk_documents d
+          ON d.tenant_id = f.tenant_id AND d.id = f.document_id
+        WHERE f.tenant_id = ${tenantId}::uuid
+          AND f.scan_status = 'pending'
+          AND f.superseded_at IS NULL
+          AND d.status IN ('issued', 'signed')
       `) as AgeRow[];
 
       const outbox = (await tx`

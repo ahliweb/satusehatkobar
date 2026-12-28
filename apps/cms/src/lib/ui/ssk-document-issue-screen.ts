@@ -24,6 +24,9 @@
  * - **It sends a file only after looking at it.** Size and the first bytes of the
  *   content are checked (a renamed file is not a PDF, TST-027-2); the server checks
  *   again, scans the file, and offers it for download only when it is clean.
+ * - **It does not leave the reader waiting in silence.** The scan is a job that runs
+ *   every few minutes. The page looks for its result, tells it with the number of the
+ *   letter, and says so when it stops looking (TST-027-4).
  *
  * Text nodes are built with DOM calls, never `innerHTML`.
  */
@@ -33,6 +36,8 @@ import type {
   SskDocument,
   SskDutyOrder,
   SskOfficeHolder,
+  SskRejectionReason,
+  SskSignedFile,
   SskTemplate
 } from "./ssk-api-client";
 import {
@@ -41,9 +46,12 @@ import {
   checkSignedFile,
   countByType,
   formatBytes,
-  hasPendingFile,
+  isCalendarDay,
+  judgedFiles,
+  LOOK_EVERY_MS,
+  LOOKS,
   orderIsBehind,
-  isCalendarDay
+  waitingFiles
 } from "./ssk-document-logic";
 import {
   sayDocument,
@@ -114,7 +122,7 @@ export type SskDocumentIssueOptions = {
   capabilities?: Partial<SskDocumentCapabilities>;
   /** Injectable clock, so a test can pin "today". */
   now?: () => Date;
-  /** How long a pending file waits before the screen looks again; tests make it short. */
+  /** How often the page looks for the result of a check; tests make it short. */
   pollMs?: number;
 };
 
@@ -126,7 +134,6 @@ export const askSskDocumentStepUpCode = askStepUpCodeIn(
   SSK_DOCUMENT_STEP_UP_DIALOG_ID
 );
 
-const MAX_POLLS = 24;
 const MAX_LIST_PAGES = 5;
 
 const DOCUMENT_STATUS_KEY: Record<SskDocument["status"], SskDocumentTextKey> = {
@@ -143,6 +150,34 @@ const DOCUMENT_STATUS_GLYPH: Record<SskDocument["status"], string> = {
   issued: "\u2026",
   signed: "\u2713",
   revoked: "\u2715"
+};
+
+/** `unchecked`: the letter was revoked first, and the scan leaves its file as it is. */
+type ScanState = SskSignedFile["scanStatus"] | "unchecked";
+
+const SCAN_KEY: Record<ScanState, SskDocumentTextKey> = {
+  pending: "scanPending",
+  clean: "scanClean",
+  rejected: "scanRejected",
+  unchecked: "scanUnchecked"
+};
+const SCAN_TONE: Record<ScanState, string> = {
+  pending: "warning",
+  clean: "success",
+  rejected: "danger",
+  unchecked: "neutral"
+};
+const SCAN_GLYPH: Record<ScanState, string> = {
+  pending: "\u2026",
+  clean: "\u2713",
+  rejected: "\u2715",
+  unchecked: "\u2013"
+};
+const REJECTION_KEY: Record<SskRejectionReason, SskDocumentTextKey> = {
+  encrypted: "rejectedEncrypted",
+  active_content: "rejectedActiveContent",
+  damaged: "rejectedDamaged",
+  infected: "rejectedInfected"
 };
 
 /**
@@ -181,9 +216,14 @@ export function mountSskDocumentIssue(
     holders: null as SskOfficeHolder[] | null,
     uploadFor: null as string | null,
     revokeFor: null as string | null,
-    polls: 0,
-    timer: null as ReturnType<typeof setTimeout> | null
+    /** The files whose result this page has not told yet. */
+    awaited: new Set<string>(),
+    /** An answer in flight is superseded by a newer request. */
+    asked: 0,
+    lookUntil: 0,
+    timer: undefined as ReturnType<typeof setTimeout> | undefined
   };
+  const lookMs = options.pollMs ?? LOOK_EVERY_MS;
 
   const notices = pageNotices("ssk-doc-flash", "ssk-doc-problem");
   const head = el("div", { id: "ssk-doc-head" });
@@ -246,10 +286,22 @@ export function mountSskDocumentIssue(
   }
 
   async function loadDocuments(): Promise<SskApiFailure | null> {
+    const asked = (state.asked += 1);
     const result = await api.listDocuments(orderId);
 
     if (!result.ok) return result;
-    state.documents = result.data.documents;
+    if (asked !== state.asked) return null;
+    const { documents } = result.data;
+    const untold = judgedFiles(documents, state.awaited);
+
+    state.awaited = new Set(
+      [...waitingFiles(documents), ...untold.map(({ file }) => file)].map(
+        ({ id }) => id
+      )
+    );
+    // The same letters are not drawn again: the reader may be marking a fingerprint.
+    if (JSON.stringify(documents) !== JSON.stringify(state.documents))
+      state.documents = documents;
 
     return null;
   }
@@ -610,7 +662,7 @@ export function mountSskDocumentIssue(
     notices.notify(
       say("issued", { st: String(counts.st), spd: String(counts.spd) })
     );
-    schedulePoll();
+    keepLooking();
   }
 
   // ---- drawing: the letters ---------------------------------------------------------
@@ -624,31 +676,23 @@ export function mountSskDocumentIssue(
     return member ? say("typeSpdFor", { name: member.name }) : say("typeSpd");
   }
 
-  function fileCell(document: SskDocument): Node {
-    const file = document.signedFile;
+  const rejectionText = ({ rejectionReason }: SskSignedFile): string =>
+    say(REJECTION_KEY[rejectionReason ?? "infected"]);
 
-    if (!file)
-      return el("span", { class: "cell-muted" }, say("documentsNoFile"));
-
-    const scanTone =
-      file.scanStatus === "clean"
-        ? "success"
-        : file.scanStatus === "pending"
-          ? "warning"
-          : "danger";
-    const scanGlyph =
-      file.scanStatus === "clean"
-        ? "\u2713"
-        : file.scanStatus === "pending"
-          ? "\u2026"
-          : "\u2715";
-    const scanWord =
-      file.scanStatus === "clean"
-        ? say("scanClean")
-        : file.scanStatus === "pending"
-          ? say("scanPending")
-          : say("scanRejected");
-
+  /** The file a letter shows, or the replacement that is not in force yet. */
+  function fileBlock(document: SskDocument, file: SskSignedFile): HTMLElement {
+    const replaces = file === document.replacement;
+    const revoked = document.status === "revoked";
+    const scan: ScanState =
+      revoked && file.scanStatus === "pending" ? "unchecked" : file.scanStatus;
+    const note = {
+      clean: null,
+      unchecked: say("uncheckedNote"),
+      pending: say(replaces ? "replacementNote" : "pendingNote"),
+      rejected: revoked
+        ? null
+        : `${rejectionText(file)} ${say(replaces ? "oldFileStays" : "notSignedYet")}`
+    }[scan];
     const sha = el("code", { class: "ssk-doc-sha" }, file.fileSha256);
 
     // A 64-character fingerprint has no break point; without this it pushes a
@@ -658,8 +702,9 @@ export function mountSskDocumentIssue(
 
     return el(
       "div",
-      { class: "ssk-doc-file", "data-ssk-scan": file.scanStatus },
-      pill(scanWord, scanTone, scanGlyph),
+      { class: "ssk-doc-file", "data-ssk-scan": scan },
+      replaces ? el("p", {}, el("strong", {}, say("replacementLabel"))) : null,
+      pill(say(SCAN_KEY[scan]), SCAN_TONE[scan], SCAN_GLYPH[scan]),
       el("br"),
       el("span", { class: "cell-muted" }, `${say("fingerprint")}: `),
       sha,
@@ -671,11 +716,22 @@ export function mountSskDocumentIssue(
             "data-ssk-download": document.id
           })
         : null,
-      file.scanStatus === "pending"
-        ? el("p", { class: "cell-muted" }, say("pendingNote"))
-        : null,
-      file.scanStatus === "rejected"
-        ? el("p", { class: "cell-muted" }, say("rejectedNote"))
+      note ? el("p", { class: "cell-muted" }, note) : null
+    );
+  }
+
+  function fileCell(document: SskDocument): Node {
+    const { signedFile, replacement, status } = document;
+
+    if (!signedFile)
+      return el("span", { class: "cell-muted" }, say("documentsNoFile"));
+
+    return el(
+      "div",
+      {},
+      fileBlock(document, signedFile),
+      replacement && status !== "revoked"
+        ? fileBlock(document, replacement)
         : null
     );
   }
@@ -967,10 +1023,11 @@ export function mountSskDocumentIssue(
 
       return;
     }
+    state.awaited.add(result.data.id);
     if (state.uploadFor === documentId) closePanel();
     await reloadAll();
-    notices.notify(say("uploaded"));
-    schedulePoll();
+    notices.notify(say("uploaded", { number: numberOf(documentId) }));
+    keepLooking();
   }
 
   async function submitRevoke({ form, data }: SubmitContext): Promise<void> {
@@ -1020,6 +1077,7 @@ export function mountSskDocumentIssue(
     if ([state.revokeFor, state.uploadFor].includes(documentId)) closePanel();
     await reloadAll();
     notices.notify(say("revoked"));
+    keepLooking();
   }
 
   // ---- loading and drawing everything ------------------------------------------------
@@ -1042,27 +1100,67 @@ export function mountSskDocumentIssue(
   const behind = (): boolean =>
     state.order !== null && orderIsBehind(state.order, state.documents);
 
-  /** Looks again while a file is being checked, and until the order says what its ST says. */
-  function schedulePoll(): void {
-    if (state.timer !== null) clearTimeout(state.timer);
-    state.timer = null;
-    if (!hasPendingFile(state.documents) && !behind()) return;
-    if (state.polls >= MAX_POLLS) return;
-    state.timer = setTimeout(async () => {
-      const shown = state.order;
-
-      state.polls += 1;
-      await loadDocuments();
-      if (behind()) await loadOrder();
-      const reading = [head, documentsHost].some((host) =>
-        host.contains(document.activeElement)
+  /** Tells the results that came in, and whether there were any. */
+  function tellResults(): boolean {
+    const judged = judgedFiles(state.documents, state.awaited);
+    const numbers = judged
+      .filter(({ file }) => file.scanStatus === "clean")
+      .map(({ document }) => document.number);
+    const refused = judged
+      .filter(({ file }) => file.scanStatus === "rejected")
+      .map(({ document, file }) =>
+        say("checkRejected", {
+          number: document.number,
+          reason: rejectionText(file)
+        })
       );
 
-      if (state.order && state.order !== shown) renderHead(state.order);
-      renderDocuments();
-      if (reading) resume(true);
-      schedulePoll();
-    }, options.pollMs ?? 5000);
+    for (const { file } of judged) state.awaited.delete(file.id);
+    if (refused.length > 0) {
+      // The line of what was done may still say that the file is being checked.
+      notices.clear();
+      notices.warn(refused.join(" "));
+    }
+    if (numbers.length > 0)
+      notices.note(say("checkClean", { numbers: numbers.join(", ") }));
+
+    return judged.length > 0;
+  }
+
+  async function look(): Promise<void> {
+    const { order, documents } = state;
+
+    await loadDocuments();
+    if (behind()) await loadOrder();
+    const reading = [head, documentsHost].some((host) =>
+      host.contains(document.activeElement)
+    );
+
+    if (state.order && state.order !== order) renderHead(state.order);
+    if (state.documents !== documents) renderDocuments();
+    if (reading) resume(true);
+    lookLater(tellResults());
+  }
+
+  /**
+   * Until every result is told and the order says what its ST says, or the time is over.
+   * After a result it looks once more in any case: the others are not far, and the word
+   * that the page stops would take the place of that result.
+   */
+  function lookLater(told = false): void {
+    clearTimeout(state.timer);
+    if (state.awaited.size === 0 && !behind()) return;
+    if (told || performance.now() < state.lookUntil) {
+      state.timer = setTimeout(look, lookMs);
+    } else if (state.awaited.size > 0) {
+      notices.note(say("checkStopped"));
+    }
+  }
+
+  /** Counts the time anew. By the clock, because a browser slows the timers of a hidden page. */
+  function keepLooking(): void {
+    state.lookUntil = performance.now() + lookMs * LOOKS;
+    lookLater();
   }
 
   async function start(): Promise<void> {
@@ -1122,7 +1220,7 @@ export function mountSskDocumentIssue(
       })
     );
     renderAll();
-    schedulePoll();
+    keepLooking();
     // The checks read two lists the issue itself does not need; they fill in after
     // the first paint, and a failure to read them only costs the hint.
     void Promise.all([

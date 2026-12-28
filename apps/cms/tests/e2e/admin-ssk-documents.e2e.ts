@@ -3,7 +3,7 @@
  * UI-08, `/admin/ssk-documents`, UI-08 and the number book, `/admin/ssk-documents/[id]`,
  * UI-09) against the REAL server and database, for REQ-023 to REQ-028, REQ-049 and
  * REQ-027 (TST-023-1, TST-023-2, TST-024-1, TST-024-2, TST-025-1, TST-026-2,
- * TST-027-1 to TST-027-3, TST-028-1, TST-028-2, TST-049-1), for REQ-013 why an order was
+ * TST-027-1 to TST-027-5, TST-028-1, TST-028-2, TST-049-1), for REQ-013 why an order was
  * revoked, on its own screen (UI-06: TST-013-3), for REQ-078 the whole way from the
  * units screen to the printed letter (TST-078-1), and for REQ-082 the home screen of
  * the letter office (`/admin/ssk-home`, UI-01: TST-082-4).
@@ -544,6 +544,18 @@ function pdfOf(label: string, size = 2 * 1024 * 1024): Buffer {
 const sha256 = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
 
+/** The scan job, in this process, over the private store and the database of the app. */
+async function scan(scanner: SskFileScanner) {
+  const store = resolveSskFileStore({ SSK_FILE_STORE_DIR: storeDir! });
+
+  if (!store.configured) throw new Error("the private store is not configured");
+
+  return scanPendingFilesForTenant(world.sql, world.tenantId, {
+    store: store.store,
+    scanner
+  });
+}
+
 // ---- the scenarios --------------------------------------------------------------
 
 test.describe("admin ssk documents against the real server (issue S1/22)", () => {
@@ -694,10 +706,10 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
       buffer: bytes
     });
     await page.locator("#ssk-doc-upload-send").click();
-
-    await expect
-      .poll(async () => (await filesOf(firstDocument.id)).length)
-      .toBe(1);
+    await expect(page.locator("#ssk-doc-flash")).toHaveText(
+      `Berkas untuk ${firstDocument.number} diunggah dan sedang diperiksa. Hasilnya tampil di sini.`
+    );
+    expect(await filesOf(firstDocument.id)).toHaveLength(1);
 
     const [file] = await filesOf(firstDocument.id);
 
@@ -718,15 +730,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(early.status).toBe(409);
 
     // No scanner is configured: the scan holds the file and the letter stays issued.
-    const store = resolveSskFileStore({ SSK_FILE_STORE_DIR: storeDir! });
-
-    if (!store.configured)
-      throw new Error("the private store is not configured");
-
-    const held = await scanPendingFilesForTenant(world.sql, world.tenantId, {
-      store: store.store,
-      scanner: unconfiguredFileScanner
-    });
+    const held = await scan(unconfiguredFileScanner);
 
     expect(held).toMatchObject({ held: 1, clean: 0, signed: 0 });
     expect((await filesOf(firstDocument.id))[0]!.scan_status).toBe("pending");
@@ -734,10 +738,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
 
     // The scan says clean (the fake of this file): the letter is signed.
     const scanner = fakeCleanScanner();
-    const done = await scanPendingFilesForTenant(world.sql, world.tenantId, {
-      store: store.store,
-      scanner
-    });
+    const done = await scan(scanner);
 
     expect(done).toMatchObject({ clean: 1, signed: 1, held: 0 });
     expect(scanner.calls).toBe(1);
@@ -748,6 +749,9 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     await expect(page.locator("#ssk-doc-head")).toContainText(
       "Ditandatangani",
       { timeout: 20_000 }
+    );
+    await expect(page.locator("#ssk-doc-flash")).toHaveText(
+      `Berkas untuk ${firstDocument.number} lolos pemeriksaan. Surat sudah bertanda tangan.`
     );
     await expect(page.locator(".ssk-doc-sha").first()).toContainText(
       fingerprint
@@ -786,6 +790,40 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     await expect(page.locator("#ssk-duty-events-table")).toContainText(
       "Pindaian bertanda tangan diterima"
     );
+  });
+
+  test("REQ-027 TST-027-4, TST-027-5: a locked replacement is rejected, the open screen says why with the number of the letter, and the scan in force stays", async ({
+    page
+  }) => {
+    const [inForce] = await filesOf(firstDocument.id);
+    const [file, replacement] = [0, 1].map((n) =>
+      page.locator(".ssk-doc-file").nth(n)
+    );
+
+    await signIn(page, operator);
+    await page.goto(documentsUrl(first.id));
+    await page.locator(`[data-ssk-upload="${firstDocument.id}"]`).click();
+    await page.locator("#ssk-doc-file").setInputFiles({
+      name: "pengganti.pdf",
+      mimeType: "application/pdf",
+      buffer: pdfOf("tst-027-4 << /Encrypt 9 0 R >>")
+    });
+    await page.locator("#ssk-doc-upload-send").click();
+    await expect(replacement!).toContainText("Berkas pengganti");
+    await expect(replacement!).toContainText("Sedang diperiksa");
+
+    expect(await scan(fakeCleanScanner())).toMatchObject({ rejected: 1 });
+    await expect(page.locator("#ssk-doc-problem")).toHaveText(
+      `Pemeriksaan menolak berkas untuk ${firstDocument.number}. PDF ini terkunci. Simpan ulang tanpa kata sandi, lalu unggah.`,
+      { timeout: 20_000 }
+    );
+    await expect(page.locator("#ssk-doc-flash")).toBeHidden();
+    await expect(replacement!).toContainText("Berkas yang lama tetap berlaku.");
+    await expect(file!.locator("[data-ssk-download]")).toHaveAttribute(
+      "href",
+      `/api/v1/ssk/documents/${firstDocument.id}/signed-files/${inForce!.id}`
+    );
+    expect(await statusOfDocument(firstDocument.id)).toBe("signed");
   });
 
   test("REQ-027 TST-027-2: a text file named .pdf is refused on the screen and by the server, and nothing is stored", async ({
@@ -900,6 +938,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     expect(html).toContain(firstDocument.number);
 
     // A revoked letter takes no file.
+    const files = await filesOf(firstDocument.id);
     const late = await api(
       operator,
       "POST",
@@ -909,7 +948,7 @@ test.describe("admin ssk documents against the real server (issue S1/22)", () =>
     );
 
     expect(late.status).toBeGreaterThanOrEqual(400);
-    expect(await filesOf(firstDocument.id)).toHaveLength(1);
+    expect(await filesOf(firstDocument.id)).toEqual(files);
 
     // TST-024-1: the next letter is not given the revoked number: the sequence goes on.
     const next = await approvedAndApproved("Surat Sesudah Pencabutan");

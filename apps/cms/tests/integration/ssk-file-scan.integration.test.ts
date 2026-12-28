@@ -16,6 +16,8 @@
  *              script is rejected by the scan and its document stays `issued`.
  *   TST-027-3  a clean scan of the ST signs the duty order and stands on its timeline;
  *              the scan of a travel order signs that letter only.
+ *   TST-027-4  a letter says why the check rejected its file.
+ *   TST-027-5  a replacement that waits or was rejected stands next to the file in force.
  * And what the database decides about the scanner's seat (`sql/9025`, `sql/9034`): the
  * worker's exact privileges, a document signed only by that seat and only with a clean
  * file, a duty order signed only by that seat and only once its ST is, a clean file
@@ -53,6 +55,7 @@ import {
   Rollback,
   seedApprovalWorld,
   seedOfficeHolder,
+  seedPerson,
   submit,
   TENANT,
   type ApprovalWorld
@@ -62,7 +65,10 @@ import { readSignedFile, uploadSignedFile } from "../support/ssk-signed-file";
 import { resetDatabaseCircuitBreakerForTests } from "../../src/lib/database/circuit-breaker";
 import { withTenantOrThrow } from "../../src/lib/database/tenant-context";
 import { STANDARD_BLOCKS } from "../../src/lib/ui/ssk-template-screen";
-import { getDocumentView } from "../../src/modules/ssk/application/document-directory";
+import {
+  getDocumentView,
+  listDocumentsOfOrder
+} from "../../src/modules/ssk/application/document-directory";
 import {
   issueDocuments,
   revokeDocument
@@ -73,6 +79,7 @@ import {
   listDutyOrders
 } from "../../src/modules/ssk/application/duty-order-directory";
 import { scanPendingFilesForTenant } from "../../src/modules/ssk/application/file-scan";
+import type { SignedFileView } from "../../src/modules/ssk/application/signed-file";
 import type { SskFileScanner } from "../../src/modules/ssk/application/file-scanner";
 import {
   SskFileStoreError,
@@ -428,6 +435,30 @@ async function statusOf(documentId: string) {
 
   return rows[0]!.status;
 }
+
+/** The files each letter of an order shows, as the letter officer reads them. */
+async function filesShown(orderId: string) {
+  return withTenantOrThrow(getRuntimeSql(), TENANT, async (tx) => {
+    const ctx = await enter(
+      tx,
+      world.users.operatorDinas,
+      "ssk.documents.read"
+    );
+    const letters = (await listDocumentsOfOrder(tx, ctx, orderId))!;
+    const one = await getDocumentView(tx, ctx, letters[0]!.id);
+
+    // The list and the single letter give the same answer.
+    expect(one).toEqual(letters[0]!);
+
+    return letters.map(({ signedFile, replacement }) => ({
+      signedFile: brief(signedFile),
+      replacement: brief(replacement)
+    }));
+  });
+}
+
+const brief = (file: SignedFileView | null) =>
+  file && [file.id, file.scanStatus, file.rejectionReason];
 
 /** The status of an order and its signature and revocation on the timeline, as `userId` reads them. */
 async function orderAsRead(
@@ -835,6 +866,113 @@ suite("ssk file scan (S1/21)", () => {
         scan_reason: "sig_found"
       });
       expect(await statusOf(document.id)).toBe("issued");
+    });
+
+    test("TST-027-4: the letter says why its file was rejected, and never the scanner's name for it", async () => {
+      const { orderId, document } = await issuedOrder();
+      const memory = memoryStore();
+      const infected = scannerSaying({
+        verdict: "infected",
+        reason: "win_test_eicar_hdb_1"
+      });
+
+      for (const [body, scanner, reason] of [
+        ["<< /Encrypt 9 0 R >>", cleanScanner(), "encrypted"],
+        ["<< /S /JavaScript >>", cleanScanner(), "active_content"],
+        ["not the end", cleanScanner(), "damaged"],
+        ["found", infected, "infected"]
+      ] as const) {
+        const bytes =
+          reason === "damaged" ? encoder.encode(body) : pdf(`\n${body}`);
+        const fileId = fileIdOf(await upload(memory.store, document.id, bytes));
+
+        expect(await filesShown(orderId)).toEqual([
+          { signedFile: [fileId, "pending", null], replacement: null }
+        ]);
+
+        await runScan(memory.store, scanner);
+
+        expect(await filesShown(orderId)).toEqual([
+          { signedFile: [fileId, "rejected", reason], replacement: null }
+        ]);
+      }
+    });
+
+    test("TST-027-5: a replacement that waits or was rejected stands next to the file in force, on its own letter only", async () => {
+      // Somebody of their own: two orders with costs on the same days are a conflict.
+      const { employmentId } = await seedPerson({
+        name: "Pelaksana Contoh 21",
+        officeCode: "bidang",
+        roles: [],
+        employeeNo: "990000000000000121"
+      });
+      const { orderId, document, travelOrder } = await issuedOrder(
+        true,
+        employmentId
+      );
+      const memory = memoryStore();
+      const add = async (letter: { id: string }, label: string) =>
+        fileIdOf(await upload(memory.store, letter.id, pdf(label)));
+      const [first, travel] = [
+        await add(document, "in-force"),
+        await add(travelOrder!, "travel")
+      ];
+
+      await runScan(memory.store, cleanScanner());
+
+      const inForce = [first, "clean", null];
+      const untouched = {
+        signedFile: [travel, "clean", null],
+        replacement: null
+      };
+
+      expect(await filesShown(orderId)).toEqual([
+        { signedFile: inForce, replacement: null },
+        untouched
+      ]);
+
+      const crooked = await add(document, "crooked");
+
+      expect(await filesShown(orderId)).toEqual([
+        { signedFile: inForce, replacement: [crooked, "pending", null] },
+        untouched
+      ]);
+
+      await runScan(
+        memory.store,
+        scannerSaying({ verdict: "infected", reason: "sig_found" })
+      );
+
+      expect(await filesShown(orderId)).toEqual([
+        {
+          signedFile: inForce,
+          replacement: [crooked, "rejected", "infected"]
+        },
+        untouched
+      ]);
+
+      // The file in force is still the one that is served.
+      await getAdminSql().begin(async (tx) => {
+        const ctx = await enter(
+          tx,
+          world.users.operatorDinas,
+          "ssk.documents.read"
+        );
+
+        expect(
+          (await readSignedFile(tx, ctx, memory.store, document.id, first))
+            .outcome
+        ).toBe("ok");
+      });
+
+      const better = await add(document, "better");
+
+      await runScan(memory.store, cleanScanner());
+
+      expect(await filesShown(orderId)).toEqual([
+        { signedFile: [better, "clean", null], replacement: null },
+        untouched
+      ]);
     });
 
     test("fails closed: with no scanner configured, an unavailable or a failing scanner, the file stays pending, unserved, and the document stays issued", async () => {

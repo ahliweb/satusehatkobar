@@ -543,6 +543,7 @@ suite("ssk issuance, numbering and revocation: database layer (S1/19)", () => {
           datedOn: DATED_ON,
           templateVersion: 1,
           signedFile: null,
+          replacement: null,
           revokeReason: null
         });
         expect(documents[0]!.number).toMatch(

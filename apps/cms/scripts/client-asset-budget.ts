@@ -2476,8 +2476,15 @@ export const READER_BUDGET_BYTES = 39_000;
  * 769,093 B of S1/42). The whole delta is the script of that one screen: the scan that
  * signs an ST signs its duty order too, so the screen reads the order again when its ST
  * has moved on. Same rounding rule as the raises above.
+ *
+ * **The letter screen of Satu Sehat Kobar S1/44 (derived product) then raises it to
+ * 771,000 B**, MEASURED 770,837 B on a local build of the S1/44 head (+1,521 B over the
+ * 769,316 B of S1/43). The delta is the script of that one screen, but for one line of the
+ * shared kit: the screen waits for the check of a scan, tells its result with the number of
+ * the letter, and shows a replacement below the scan in force. Same rounding rule as the
+ * raises above.
  */
-export const APP_BUDGET_BYTES = 769_500;
+export const APP_BUDGET_BYTES = 771_000;
 
 /**
  * Largest file at baseline 16,800 B (2026-08-05) + 25% was 21,000 B.

@@ -3695,6 +3695,7 @@ paths:
                       status: issued
                       contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                       signedFile: null
+                      replacement: null
                       revokeReason: null
                     - id: 00000000-0000-4000-8000-000000000702
                       dutyOrderId: 00000000-0000-4000-8000-000000000501
@@ -3706,6 +3707,7 @@ paths:
                       status: issued
                       contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                       signedFile: null
+                      replacement: null
                       revokeReason: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -3816,6 +3818,7 @@ paths:
                       status: issued
                       contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                       signedFile: null
+                      replacement: null
                       revokeReason: null
                     - id: 00000000-0000-4000-8000-000000000702
                       dutyOrderId: 00000000-0000-4000-8000-000000000501
@@ -3827,6 +3830,7 @@ paths:
                       status: issued
                       contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                       signedFile: null
+                      replacement: null
                       revokeReason: null
                     - id: 00000000-0000-4000-8000-000000000703
                       dutyOrderId: 00000000-0000-4000-8000-000000000501
@@ -3838,6 +3842,7 @@ paths:
                       status: issued
                       contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                       signedFile: null
+                      replacement: null
                       revokeReason: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -4010,6 +4015,7 @@ paths:
                   status: issued
                   contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                   signedFile: null
+                  replacement: null
                   revokeReason: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -4184,6 +4190,7 @@ paths:
                   fileSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                   byteSize: 2097152
                   scanStatus: pending
+                  rejectionReason: null
                   uploadedAt: 2027-02-03T04:00:00Z
                 meta:
                   correlationId: corr-contoh-0001
@@ -4487,6 +4494,7 @@ paths:
                   status: revoked
                   contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                   signedFile: null
+                  replacement: null
                   revokeReason: Tanggal pelaksanaan salah tercetak.
                 meta:
                   correlationId: corr-contoh-0001
@@ -11589,6 +11597,7 @@ paths:
                   status: issued
                   contentSha256: 3f1c0a5e7b2d4896a0c1e2f3048576b9d8c7a6f5e4d3c2b1a09f8e7d6c5b4a39
                   signedFile: null
+                  replacement: null
                   revokeReason: null
                 meta:
                   correlationId: corr-contoh-0001
@@ -16343,6 +16352,7 @@ components:
         - status
         - contentSha256
         - signedFile
+        - replacement
         - revokeReason
       properties:
         id:
@@ -16374,6 +16384,11 @@ components:
         contentSha256:
           type: string
         signedFile:
+          oneOf:
+            - $ref: "#/components/schemas/SignedFile"
+            - type: "null"
+        replacement:
+          description: "Pindaian pengganti yang belum berlaku: menunggu pemeriksaan atau ditolak. null bila tidak ada, dan selama signedFile sendiri belum bersih."
           oneOf:
             - $ref: "#/components/schemas/SignedFile"
             - type: "null"
@@ -16416,6 +16431,7 @@ components:
         - fileSha256
         - byteSize
         - scanStatus
+        - rejectionReason
         - uploadedAt
       properties:
         id:
@@ -16431,6 +16447,17 @@ components:
             - pending
             - clean
             - rejected
+        rejectionReason:
+          type:
+            - string
+            - "null"
+          enum:
+            - encrypted
+            - active_content
+            - damaged
+            - infected
+            - null
+          description: "Mengapa pemeriksaan menolak berkas ini; null selama tidak ditolak. encrypted: terkunci. active_content: memuat skrip, formulir, atau lampiran. damaged: bukan PDF yang utuh, atau isinya berubah sesudah diunggah. infected: pemindai menemukan ancaman, yang namanya tidak dikirim."
         uploadedAt:
           type: string
           format: date-time

@@ -263,6 +263,7 @@ type Doc = {
   status: string;
   contentSha256: string;
   signedFile: unknown;
+  replacement: unknown;
   revokeReason: string | null;
 };
 type Task = {
@@ -765,6 +766,7 @@ const suiteBody = () => {
       templateVersion: 1,
       status: "issued",
       signedFile: null,
+      replacement: null,
       revokeReason: null
     });
     expect(document.number).toMatch(/^CONTOH\/\d{3}\/DC\/\d{4}$/);
